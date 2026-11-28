@@ -111,7 +111,7 @@ class MediaProblemCodesTest {
     /** The import step's own refusal is passed through whole: the business tier's text is not a finite set. */
     @Test
     void aRefusedImportIsMediaImportRefused() throws Exception {
-        when(fetcher.fetch(any(), anyLong(), any()))
+        when(fetcher.fetchFile(any(), anyLong(), any()))
                 .thenThrow(new FetchRefusal("That address is not on the public internet."));
         try (MockedStatic<WebloggerRuntimeConfig> _ = uploads(true)) {
             oneField(json(status().isBadRequest(), post(MEDIA + "/imports"), "{\"url\":\"http://10.0.0.1/x.png\"}"),

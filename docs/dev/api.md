@@ -713,7 +713,9 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   `fields` returns `Object`, and its `@ApiResponse(content = @Content(schema = @Schema(implementation
   = ...)))` is what keeps openapi.json naming `EntryView`/`EntryPage`: `EntriesOpenApiTest` generates
   the document with springdoc and pins it. A write records an unknown name in its `FieldErrors`.
-- **`MediaImports` is the one import path**, shared by `media/imports` and the entry writes. It
+- **`MediaImports` is the one import path**, shared by `media/imports` (`importFile`, any type the
+  upload rules allow, through `RemoteImageFetcher.fetchFile`) and the entry writes (`importImage`,
+  images only). Both fetches share one download, so every network guard applies to both. It
   commits each file as it is stored (a file on disk must have its row), and logs the host only.
 - **Preview `warnings` come from `PreviewLint`, over the sanitizer's output.** Its attributes are
   always double-quoted, so a pattern is exact enough. The warnings are advice, never a refusal: the

@@ -11,15 +11,19 @@ import java.net.Socket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.hc.client5.http.DnsResolver;
@@ -46,10 +50,11 @@ import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.io.CloseMode;
 import org.apache.hc.core5.net.InetAddressUtils;
 import org.apache.hc.core5.util.Timeout;
+import com.wikantik.pressroom.util.Utilities;
 import org.springframework.stereotype.Component;
 
 /**
- * Fetches one image from a public URL for {@code media import}. Pressroom runs
+ * Fetches one image (or, with {@link #fetchFile}, one file) from a public URL for {@code media import}. Pressroom runs
  * inside a home network, so the fetcher must never become a way to reach it:
  * every address it connects to is checked (the client's own DnsResolver
  * refuses a host when ANY of its addresses is not public, and the connection
@@ -70,6 +75,10 @@ public class RemoteImageFetcher implements AutoCloseable {
     }
 
     static final String NOT_PUBLIC = "That address is not on the public internet.";
+    private static final String IMAGE_ACCEPT = "image/jpeg, image/png, image/gif, image/webp";
+    private static final String PDF = "application/pdf";
+    private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    private static final int PDF_WINDOW = 1024;
     static final String NOT_AN_IMAGE = "Not a JPEG, PNG, GIF or WebP image.";
     static final String TOO_SLOW = "The image server took too long.";
     private static final String NOT_A_URL = "That is not a valid http or https URL.";
@@ -119,6 +128,77 @@ public class RemoteImageFetcher implements AutoCloseable {
     }
 
     public FetchedImage fetch(String rawUrl, long maxBytes, String preferredName) throws FetchRefusal {
+        Fetched fetched = download(rawUrl, maxBytes, IMAGE_ACCEPT);
+        ImageKind kind = ImageKind.sniff(fetched.body()).orElseThrow(() -> new FetchRefusal(NOT_AN_IMAGE));
+        return new FetchedImage(fileName(preferredName, fetched.original(), kind.extension()), kind, fetched.body());
+    }
+
+    /**
+     * Fetches one file of any type from a public URL, under exactly the rules
+     * of {@link #fetch}: the same address checks, redirect handling, deadline
+     * and size cap, with no relaxation. The content type is the sniffed one
+     * when the bytes are an image or a PDF ({@code %PDF-} within the first
+     * 1024 bytes, as readers accept), else the response's {@code Content-Type}
+     * without parameters, else the one the URL's extension implies. The name's
+     * extension comes from the sniffed type, else the URL path's, else none.
+     * What is allowed is not decided here: the upload rules do that when the
+     * caller stores the file.
+     *
+     * <p>The whole body is held in memory, at most {@code maxBytes} (the
+     * per-file upload limit, 25 MB by default) per import; that is accepted
+     * at this install's scale.
+     */
+    public FetchedDocument fetchFile(String rawUrl, long maxBytes, String preferredName) throws FetchRefusal {
+        Fetched fetched = download(rawUrl, maxBytes, "*/*");
+        byte[] body = fetched.body();
+        Optional<ImageKind> image = ImageKind.sniff(body);
+        String sniffed = image.map(ImageKind::contentType).orElse(isPdf(body) ? PDF : null);
+        String extension = image.map(ImageKind::extension).orElse(isPdf(body) ? "pdf" : urlExtension(fetched.original()));
+        String contentType = sniffed != null ? sniffed : headerType(fetched.contentType());
+        String name = fileName(preferredName, fetched.original(), extension);
+        if (contentType == null) {
+            // The business tier cannot import ui.controllers.MediaUploads, whose
+            // effectiveContentType does this same lookup; store applies it again anyway.
+            contentType = headerType(Utilities.getContentTypeFromFileName(name));
+        }
+        return new FetchedDocument(name, contentType, body);
+    }
+
+    private static boolean isPdf(byte[] body) {
+        int end = Math.min(body.length, PDF_WINDOW) - PDF_MAGIC.length;
+        for (int i = 0; i <= end; i++) {
+            if (Arrays.equals(body, i, i + PDF_MAGIC.length, PDF_MAGIC, 0, PDF_MAGIC.length)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The header's media type without parameters, lower-cased; null for none or the generic octet-stream. */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Folds the server's Content-Type to lower case only to normalise what is stored and "
+                    + "shown. It decides nothing: the upload rules judge the stored type, and the one non-ASCII "
+                    + "fold onto ASCII (KELVIN SIGN to k) yields a type that is then checked under its folded "
+                    + "spelling, never one that escapes a rule it would match as typed.")
+    private static String headerType(String header) {
+        if (header == null) {
+            return null;
+        }
+        String type = header.substring(0, header.indexOf(';') < 0 ? header.length() : header.indexOf(';'))
+                .trim().toLowerCase(Locale.ROOT);
+        return type.isEmpty() || type.endsWith("/octet-stream") ? null : type;
+    }
+
+    /** The last path segment's extension, lower-cased, without the dot; null when it has none. */
+    private static String urlExtension(URI uri) {
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        Matcher m = EXTENSION.matcher(path.substring(path.lastIndexOf('/') + 1));
+        return m.find() ? m.group().substring(1).toLowerCase(Locale.ROOT) : null;
+    }
+
+    /** One GET with redirects followed and re-checked; the body under the cap and the last response's type. */
+    private Fetched download(String rawUrl, long maxBytes, String accept) throws FetchRefusal {
         URI original = parse(rawUrl);
         long deadline = System.nanoTime() + policy.deadline().toNanos();
         URI uri = original;
@@ -128,10 +208,9 @@ public class RemoteImageFetcher implements AutoCloseable {
             if (remaining <= 0) {
                 throw new FetchRefusal(TOO_SLOW);
             }
-            Answer answer = exchange(uri, remaining, maxBytes);
+            Answer answer = exchange(uri, remaining, maxBytes, accept);
             if (answer.location() == null) {
-                ImageKind kind = ImageKind.sniff(answer.body()).orElseThrow(() -> new FetchRefusal(NOT_AN_IMAGE));
-                return new FetchedImage(fileName(preferredName, original, kind), kind, answer.body());
+                return new Fetched(original, answer.body(), answer.contentType());
             }
             if (redirects == policy.maxRedirects()) {
                 throw new FetchRefusal("The image server redirected more than " + policy.maxRedirects() + " times.");
@@ -149,9 +228,9 @@ public class RemoteImageFetcher implements AutoCloseable {
             justification = "The rethrow of an unexpected runtime fault from the HTTP client, after one that "
                     + "the deadline caused has been turned into a refusal; it is not wrapped, so the "
                     + "caller sees the original.")
-    private Answer exchange(URI uri, long remainingNanos, long maxBytes) throws FetchRefusal {
+    private Answer exchange(URI uri, long remainingNanos, long maxBytes, String accept) throws FetchRefusal {
         HttpGet get = new HttpGet(uri);
-        get.setHeader(HttpHeaders.ACCEPT, "image/jpeg, image/png, image/gif, image/webp");
+        get.setHeader(HttpHeaders.ACCEPT, accept);
         ScheduledFuture<?> alarm = deadlines.schedule(get::cancel, remainingNanos, TimeUnit.NANOSECONDS);
         ClassicHttpResponse response = null;
         try {
@@ -182,12 +261,13 @@ public class RemoteImageFetcher implements AutoCloseable {
         int status = response.getCode();
         Header location = response.getFirstHeader(HttpHeaders.LOCATION);
         if (status >= 300 && status < 400 && location != null) {
-            return new Answer(location.getValue(), null);
+            return new Answer(location.getValue(), null, null);
         }
         if (status != HttpStatus.SC_OK) {
             throw new FetchRefusal("The image server answered " + status + ".");
         }
-        return new Answer(null, readCapped(response.getEntity(), maxBytes));
+        Header type = response.getFirstHeader(HttpHeaders.CONTENT_TYPE);
+        return new Answer(null, readCapped(response.getEntity(), maxBytes), type == null ? null : type.getValue());
     }
 
     /**
@@ -307,7 +387,7 @@ public class RemoteImageFetcher implements AutoCloseable {
      * at most 100 of them, no dot or dash at either end; the extension then
      * comes from the bytes.
      */
-    static String fileName(String preferred, URI original, ImageKind kind) {
+    static String fileName(String preferred, URI original, String extension) {
         String base = preferred;
         if (base == null || base.isBlank()) {
             String path = original.getPath() == null ? "" : original.getPath();
@@ -319,7 +399,8 @@ public class RemoteImageFetcher implements AutoCloseable {
             base = base.substring(0, MAX_NAME);
         }
         base = LOOSE_ENDS.matcher(base).replaceAll("");
-        return (base.isEmpty() ? "image" : base) + "." + kind.extension();
+        String stem = base.isEmpty() ? "image" : base;
+        return extension == null ? stem : stem + "." + extension;
     }
 
     private static String version() {
@@ -367,7 +448,11 @@ public class RemoteImageFetcher implements AutoCloseable {
     }
 
     /** What one request came back with: a redirect's Location, or else a body. */
-    private record Answer(String location, byte[] body) {
+    private record Answer(String location, byte[] body, String contentType) {
+    }
+
+    /** A completed download: the URL asked for (names come from it), the body and its Content-Type header. */
+    private record Fetched(URI original, byte[] body, String contentType) {
     }
 
     /** Resolves through the delegate, then refuses the host if ANY of its addresses fails the policy. */

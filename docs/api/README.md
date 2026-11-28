@@ -1475,7 +1475,7 @@ per-weblog tag cloud has never been large enough to need it.
 GET    /api/v1/weblogs/{handle}/media[?directoryId=&q=&type=&largerThan=&tags=&sort=&offset=&limit=]
 GET    /api/v1/weblogs/{handle}/media/{id}
 POST   /api/v1/weblogs/{handle}/media           multipart upload, one or more files
-POST   /api/v1/weblogs/{handle}/media/imports   import an image from a URL
+POST   /api/v1/weblogs/{handle}/media/imports   import a file from a URL
 PATCH  /api/v1/weblogs/{handle}/media/{id}
 POST   /api/v1/weblogs/{handle}/media/{id}/crop   crop an image (cannot be undone)
 PUT    /api/v1/weblogs/{handle}/media/{id}/content   replace a file's bytes (multipart `file`)
@@ -1546,11 +1546,16 @@ still a 2xx.
 
 **Import by URL.** `POST .../media/imports` with `{"url": "...", "name": "...",
 "directoryId": "...", "altText": "..."}` (only `url` is required) fetches one
-image and stores it exactly as an upload would, answering 201 with the
-`MediaView` and a `Location` header. Use its `id` as an entry's
-`featuredImageId`. The type is decided by the bytes, not the URL or the
-server's `Content-Type`: JPEG, PNG, GIF and WebP are accepted, SVG is refused,
-and the stored extension follows the real type. Only public hosts are fetched,
+file (an image or a document) and stores it exactly as an upload would,
+answering 201 with the `MediaView` and a `Location` header. Use an image's `id`
+as an entry's `featuredImageId`. The type is decided by the bytes when they are
+an image (JPEG, PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`,
+else by the URL's extension, and the stored extension follows a sniffed type.
+What is allowed is the upload rules' call: the site's allowed and forbidden file
+types, its per-file size (the body is read up to that limit) and the weblog's
+quota apply, and a refusal is a 400 `media.importRefused` on `url`. Entry
+writes (`featuredImageUrl`, `importExternalImages`) still import images only.
+Uploading a file stays REST-only. Only public hosts are fetched,
 on ports 80 and 443, following at most 3 redirects (each re-checked), within 30
 seconds overall. The site's per-file size limit and its uploads-enabled switch
 apply as they do for uploads. A refused URL is a 400 on `url` whose `detail` says why.
