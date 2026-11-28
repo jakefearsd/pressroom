@@ -132,6 +132,7 @@ class RuleProblemsTest {
         everythingWrong.setNewsletterListUuid("not-a-uuid");
         everythingWrong.setBusinessId("no-such-business");
         everythingWrong.setFrontPageId("no-such-page");
+        everythingWrong.setPrivacyPageId("no-such-page");
         everythingWrong.setPlaceType("Castle");
         everythingWrong.setPlaceCountry("Atlantis");
         everythingWrong.setPlaceLat("91");
