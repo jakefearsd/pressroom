@@ -108,6 +108,12 @@ class ContentAssetsRenderingTest {
     }
 
     @Test
+    void everySiteTemplateThatRendersContentShipsTheAssetsOnce() throws Exception {
+        switchTheme("site");
+        assertEveryContentTemplate("site");
+    }
+
+    @Test
     void everyTravelTemplateThatRendersContentShipsTheAssetsOnce() throws Exception {
         switchTheme("travel");
         assertEveryContentTemplate("travel");

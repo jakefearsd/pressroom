@@ -144,7 +144,7 @@ public final class SiteSettings {
      * their defaults.
      */
     public String siteClasses() {
-        StringBuilder classes = new StringBuilder()
+        StringBuilder classes = new StringBuilder(96)
                 .append("st-pal-").append(palette.name().toLowerCase(Locale.ROOT))
                 .append(" st-tp-").append(typePair.name().toLowerCase(Locale.ROOT))
                 .append(" st-hd-").append(header.name().toLowerCase(Locale.ROOT));

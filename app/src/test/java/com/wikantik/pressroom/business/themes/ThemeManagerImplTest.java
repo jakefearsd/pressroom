@@ -142,7 +142,7 @@ class ThemeManagerImplTest {
         List<SharedTheme> themes = themeManager.getEnabledThemesList();
 
         List<String> ids = themes.stream().map(SharedTheme::getId).toList();
-        assertTrue(ids.containsAll(List.of("journal", "portfolio", "travel", "frontpage")),
+        assertTrue(ids.containsAll(List.of("journal", "portfolio", "travel", "frontpage", "site")),
                 "every theme shipped in the themes directory must be offered: " + ids);
 
         List<String> names = themes.stream().map(SharedTheme::getName).toList();

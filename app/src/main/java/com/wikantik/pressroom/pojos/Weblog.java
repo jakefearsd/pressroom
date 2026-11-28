@@ -542,6 +542,8 @@ public class Weblog implements Serializable {
         return PageWidth.of(pageWidth);
     }
 
+    // CPD-OFF -- the pojo and its form bean name the same six site-look fields;
+    // the accessors are that list written twice (see WeblogEntry's CPD-OFF).
     /** The site theme's palette name (a hand-edited value reads as the default via {@link #siteSettings()}). */
     public String getSitePalette() {
         return sitePalette;
@@ -595,6 +597,7 @@ public class Weblog implements Serializable {
     public void setSiteLogoId(String siteLogoId) {
         this.siteLogoId = siteLogoId;
     }
+    // CPD-ON
 
     /** The site look to render: every stored value read leniently, unknown ones as their default. */
     public SiteSettings siteSettings() {

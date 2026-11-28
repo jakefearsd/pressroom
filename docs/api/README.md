@@ -754,6 +754,12 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `entryDisplayCount.outOfRange` | 400 | `invalid-request` | `entryDisplayCount` is below 1 or above the site's limit. |
 | `entryOrder.invalid` | 400 | `invalid-request` | `entryOrder` is not NEWEST or OLDEST. |
 | `pageWidth.invalid` | 400 | `invalid-request` | `pageWidth` is not STANDARD or WIDE. |
+| `sitePalette.invalid` | 400 | `invalid-request` | `sitePalette` is not one of the site theme's palettes. |
+| `siteTypePair.invalid` | 400 | `invalid-request` | `siteTypePair` is not one of the site theme's type pairs. |
+| `siteHeader.invalid` | 400 | `invalid-request` | `siteHeader` is not INLINE, CENTRED or MINIMAL. |
+| `siteDensity.invalid` | 400 | `invalid-request` | `siteDensity` is not COMFORTABLE or COMPACT. |
+| `siteImages.invalid` | 400 | `invalid-request` | `siteImages` is not ROUNDED or SQUARE. |
+| `siteLogo.invalid` | 400 | `invalid-request` | `siteLogo` is not a public image of this weblog. |
 | `business.unknown` | 400 | `invalid-request` | `businessId` names no business profile. |
 | `business.notFound` | 404 | `not-found` | No business profile has this id. |
 | `business.inUse` | 409 | `conflict` | A business profile some weblogs use cannot be deleted; `detail` says how many. |
