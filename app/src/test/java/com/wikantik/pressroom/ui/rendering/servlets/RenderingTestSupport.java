@@ -170,7 +170,7 @@ public final class RenderingTestSupport {
         return init(new PageServlet(TestUtils.weblogger()));
     }
 
-    static PreviewServlet previewServlet() throws ServletException {
+    public static PreviewServlet previewServlet() throws ServletException {
         return init(new PreviewServlet(TestUtils.weblogger()));
     }
 

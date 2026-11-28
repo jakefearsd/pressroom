@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+    ## $model.weblog.name is pre-escaped by WeblogWrapper#getName: emit it
+    ## bare. A meta title is the whole title: the editor's search preview
+    ## shows it alone.
+    #if($utils.isNotEmpty($model.weblogEntry.pojo.metaTitle))
+    <title>#showEntryTitle($model.weblogEntry)</title>
+    #else
+    <title>$utils.titleWithName($model.weblogEntry.title, $model.weblog.name)</title>
+    #end
+    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showAutodiscoveryLinks($model.weblog)
+    #showAnalyticsTrackingCode($model.weblog)
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    #showSeoHead()
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showEmbedAssets()
+    #showAudienceAssets()
+    #showMapAssets()
+    #showContentAssets()
+</head>
+<!-- permalink -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<a class="st-skip" href="#main">Skip to content</a>
+#set($stReading = true)
+#includeTemplate($model.weblog "_header")
+
+<main class="st-main" id="main">
+<div class="st-column">
+    #set($pager = $model.getWeblogEntriesPager())
+    ## Set when the post is a reader-visible part of a published strand: the
+    ## strand bar (in _day) and the part steps below replace Older/Newer.
+    #set($strandNav = $pager.strandNav)
+    #showWeblogEntriesPager($pager)
+
+    ## Share row, Nearby and Keep reading (weblog.vm documents the macro).
+    #showAfterEntry($model.weblogEntry)
+
+    #showComments($model.weblog $model.weblogEntry)
+
+    ## The neighbours on their own lines with their real titles, older on the
+    ## left. Titles are stored escaped and are emitted bare.
+    #if($strandNav)
+    <nav class="st-pager st-steps" aria-label="More posts">
+        #if($strandNav.previous)
+        <a class="st-step st-step-back" href="$url.entry($strandNav.previous.anchor)" rel="prev">
+            <span class="st-step-label">$text.get("entryMeta.strandPrevious")</span>
+            <span class="st-step-title">$strandNav.previous.title</span>
+        </a>
+        #else
+        <span class="st-step st-step-empty"></span>
+        #end
+        #if($strandNav.next)
+        <a class="st-step st-step-fwd" href="$url.entry($strandNav.next.anchor)" rel="next">
+            <span class="st-step-label">$text.get("entryMeta.strandNext")</span>
+            <span class="st-step-title">$strandNav.next.title</span>
+        </a>
+        #else
+        <a class="st-step st-step-fwd" href="$url.staticPage($strandNav.strand)">
+            <span class="st-step-label">$text.get("entryMeta.strandAllParts")</span>
+            <span class="st-step-title">$utils.escapeHTML($strandNav.strand.title)</span>
+        </a>
+        #end
+    </nav>
+    #else
+    #set($older = $pager.prevEntry)
+    #set($newer = $pager.nextEntry)
+    #if($older || $newer)
+    <nav class="st-pager st-steps" aria-label="More posts">
+        #if($older)
+        <a class="st-step st-step-back" href="$url.entry($older.anchor)" rel="prev">
+            <span class="st-step-label">$text.get("pager.older")</span>
+            <span class="st-step-title">$older.title</span>
+        </a>
+        #else
+        <span class="st-step st-step-empty"></span>
+        #end
+        #if($newer)
+        <a class="st-step st-step-fwd" href="$url.entry($newer.anchor)" rel="next">
+            <span class="st-step-label">$text.get("pager.newer")</span>
+            <span class="st-step-title">$newer.title</span>
+        </a>
+        #end
+    </nav>
+    #end
+    #end
+</div>
+</main>
+
+#includeTemplate($model.weblog "_footer")
+
+</body>
+</html>

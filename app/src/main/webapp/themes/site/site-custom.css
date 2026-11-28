@@ -338,6 +338,16 @@ body.st .st-wordmark { color: var(--s-ink); }
 }
 .st-menu a:hover { color: var(--s-ink); }
 .st-menu a[aria-current], .st-menu li.selected a { color: var(--s-ink); border-bottom-color: var(--s-accent); }
+/* The nav holds the category list and the page list side by side (with an
+   owner's menu, the one list). Before the narrow block, which hides it. */
+.st-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-space-2) 28px; }
+
+/* The blog's name is the list pages' h1 and the reading pages' p; either
+   way the wordmark inside carries the look. */
+.st-site { margin: 0; font-size: inherit; line-height: inherit; }
+/* Follow (the platform's, never on a site) sits beside the wordmark. */
+.st-header-in > .reader-follow { margin-right: auto; }
+body.st-hd-centred .st-header-in > .reader-follow { margin-right: 0; }
 
 /* Centred: wordmark over the menu. */
 body.st-hd-centred .st-header-in { flex-direction: column; gap: 14px; padding-top: 24px; padding-bottom: 16px; }
@@ -391,6 +401,11 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
         border-bottom: 1px solid var(--s-line);
         color: var(--s-ink);
     }
+    /* A pictured row puts its picture first; the pager steps stack. */
+    .st-entry-pictured { grid-template-columns: minmax(0, 1fr); }
+    .st-entry-pictured .st-thumb { order: -1; }
+    .st-steps { grid-template-columns: minmax(0, 1fr); }
+    .st-step-fwd { grid-column: 1; text-align: left; }
 }
 
 /* ---- main column, prose, entry lists ---- */
@@ -446,7 +461,7 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
 .st-footer .business-card-name { color: var(--s-ink); font-weight: 600; }
 .st-footer .colophon { margin-top: var(--s-space-5); padding-top: var(--s-space-4); border-top: 1px solid var(--s-line); }
 
-.st-search { display: flex; gap: var(--s-space-2); margin: 0 0 var(--s-space-5); }
+.st-search { display: flex; gap: var(--s-space-2); max-width: 32rem; margin: 0 0 var(--s-space-5); }
 .st-search input[type=search], .st-search input[type=text], .st-footer input[type=email] {
     flex: 1 1 12rem;
     min-width: 0;
@@ -466,3 +481,158 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
     font: 600 var(--s-fs-small) var(--s-font-body);
     cursor: pointer;
 }
+.st-footer-in { max-width: var(--s-wrap); margin: 0 auto; }
+
+/* body.st a (0,1,2) outranks a bare ".x a" (0,1,1), so the chrome's own link
+   colours name the body class too. The drawer rules still outrank these. */
+body.st .st-menu a { color: var(--s-ink-soft); }
+body.st .st-menu a:hover, body.st .st-menu a[aria-current], body.st .st-menu li.selected a { color: var(--s-ink); }
+body.st .st-view a, body.st .st-footer a { color: var(--s-ink-soft); }
+
+/* The colophon and More from the site (the platform's, never on a site). */
+body.st .colophon p { margin: 0 0 var(--s-space-1); }
+body.st .colophon a { color: inherit; text-decoration: underline; }
+body.st .colophon-meta span + span::before { content: "\00b7"; margin: 0 .5em; }
+body.st .more-from-site { margin-top: var(--s-space-5); }
+body.st .more-from-site-title, body.st .places-been-title { margin: 0 0 var(--s-space-2); color: var(--s-ink-soft); font-size: var(--s-fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+body.st .more-from-site-posts, body.st .places-been-list { margin: 0; padding: 0; list-style: none; }
+body.st .more-from-site-post { margin: 0 0 var(--s-space-2); }
+body.st .more-from-site-post a { color: var(--s-ink); text-decoration: none; }
+body.st .more-from-site-post a:hover { color: var(--s-accent); }
+body.st .more-from-site-blog { display: block; font-size: .75rem; }
+body.st .places-been-list li { display: inline; }
+body.st .places-been-list li + li::before { content: "\00b7"; margin: 0 .5em; }
+
+/* ---- the page templates' own pieces ---- */
+
+/* List pages and the post page share one centred column in the measure. */
+.st-column { max-width: var(--s-measure); margin: 0 auto; }
+.st-column .st-entries { max-width: none; }
+
+/* A category, tag or archive view names itself above the list. */
+.st-view-label { margin: 0 0 var(--s-space-1); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.st-view-name { margin: 0; color: var(--s-ink); font-size: var(--s-fs-h2); }
+.st-list-empty, .st-search-empty, .st-search-error { margin: var(--s-space-5) 0 0; color: var(--s-ink-soft); }
+
+/* Entry rows: the writing, then the featured image in its own column. */
+.st-entry-pictured { grid-template-columns: minmax(0, 1fr) 12rem; align-items: start; }
+.st-entry-text { min-width: 0; }
+.st-entry .st-sum { margin-top: var(--s-space-2); }
+.st-entry .st-meta { margin-top: var(--s-space-2); font-size: var(--s-fs-small); }
+.st-thumb { display: block; }
+.st-thumb img { aspect-ratio: 4 / 3; object-fit: cover; }
+body.st .entry-pinned { color: var(--s-accent); font-weight: 600; }
+
+/* The post page: category, title, byline, text, tags. */
+.st-crumb { margin: 0 0 var(--s-space-2); font-size: var(--s-fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+body.st .st-crumb a { color: var(--s-ink-soft); text-decoration: none; }
+body.st .st-crumb a:hover { color: var(--s-accent); }
+.st-h1 { margin: 0 0 var(--s-space-3); font-size: var(--s-fs-h1); }
+.st-byline { display: flex; flex-wrap: wrap; gap: 0 var(--s-space-3); margin: 0 0 var(--s-space-5); color: var(--s-ink-soft); font-size: var(--s-fs-small); }
+.st-tags { display: flex; flex-wrap: wrap; gap: var(--s-space-2); margin: var(--s-space-6) 0 0; }
+body.st .st-tags a { padding: 2px 10px; border: 1px solid var(--s-line); border-radius: 999px; color: var(--s-ink-soft); font-size: var(--s-fs-small); text-decoration: none; }
+body.st .st-tags a:hover { border-color: var(--s-accent); color: var(--s-accent); }
+
+/* A page: blocks take the site's width, running text keeps the measure. */
+.st-page > .st-h1 { max-width: var(--s-measure); }
+.st-page-prose { max-width: none; }
+.st-page-prose > :where(p, ul, ol, dl, h2, h3, h4, blockquote, pre, table, hr) { max-width: var(--s-measure); }
+
+/* Older and newer: two steps, the older one on the left. */
+.st-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-gap);
+    margin: var(--s-space-7) 0 0;
+    padding-top: var(--s-space-5);
+    border-top: 1px solid var(--s-line);
+}
+body.st a.st-step { display: block; color: var(--s-ink); text-decoration: none; }
+.st-step-fwd { grid-column: 2; text-align: right; }
+.st-step-label { display: block; color: var(--s-ink-soft); font-size: var(--s-fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.st-step-title { display: block; margin-top: var(--s-space-1); font-family: var(--s-font-head); font-weight: var(--s-head-weight); }
+body.st a.st-step:hover .st-step-title { color: var(--s-accent); }
+
+/* Search results: the search-again form and its pager. */
+.st-search-head { margin: 0 0 var(--s-space-5); }
+.st-search-pager { margin-top: var(--s-space-3); }
+body.st .search-hits { margin: 0 0 var(--s-space-3); color: var(--s-ink-soft); font-size: var(--s-fs-small); }
+body.st .search-pager { display: flex; flex-wrap: wrap; gap: var(--s-space-2) var(--s-space-4); font-size: var(--s-fs-small); }
+.st-search-head input[type=text], .st-search-head select, .st-search-head input[type=submit] {
+    padding: var(--s-space-2) var(--s-space-3);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-radius);
+    background: var(--s-surface);
+    color: var(--s-ink);
+    font: inherit;
+}
+
+/* The shared pieces the macros print unstyled: the business card, the
+   subscribe and contact forms, comments, strands, follow and the site bar. */
+.st-footer .business-card { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-space-2) var(--s-space-4); margin-bottom: var(--s-space-4); }
+.st-footer .business-card p { margin: 0; }
+.st-footer .business-card-book {
+    padding: 6px 14px;
+    border-radius: var(--s-radius);
+    background: var(--s-accent);
+    color: var(--s-accent-ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+body.st .newsletter-prompt { margin: 0 0 var(--s-space-2); color: var(--s-ink); font-weight: 600; }
+body.st .contact-form, body.st .newsletter-subscribe {
+    max-width: 30rem;
+    margin: var(--s-space-4) 0;
+    padding: var(--s-space-4) var(--s-space-5);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-radius);
+    background: var(--s-surface);
+}
+body.st .contact-form label, body.st .newsletter-subscribe label {
+    display: block;
+    margin-top: var(--s-space-3);
+    color: var(--s-ink-soft);
+    font-size: var(--s-fs-small);
+    font-weight: 600;
+}
+body.st .contact-form input, body.st .contact-form textarea,
+body.st .comments .comment-form textarea, body.st .newsletter-subscribe input[type=email] {
+    display: block;
+    width: 100%;
+    margin-top: var(--s-space-1);
+    padding: var(--s-space-2) var(--s-space-3);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-radius);
+    background: var(--s-paper);
+    color: var(--s-ink);
+    font: inherit;
+}
+body.st .contact-form textarea { min-height: 6rem; resize: vertical; }
+body.st .contact-form .audience-hp, body.st .newsletter-subscribe .audience-hp { position: absolute; left: -9999px; top: -9999px; }
+body.st .contact-form button, body.st .comments .comment-form button, body.st .newsletter-subscribe button {
+    margin-top: var(--s-space-3);
+    padding: var(--s-space-2) var(--s-space-5);
+    border: 1px solid var(--s-accent);
+    border-radius: var(--s-radius);
+    background: var(--s-accent);
+    color: var(--s-accent-ink);
+    font: 600 var(--s-fs-small) var(--s-font-body);
+    cursor: pointer;
+}
+body.st .audience-message { margin-top: var(--s-space-3); color: var(--s-accent); }
+body.st .comments { margin: var(--s-space-7) 0 0; }
+.strand-bar { margin: var(--s-space-2) 0 0; color: var(--s-ink-soft); font-size: var(--s-fs-small); }
+body.st .strand-bar a { color: inherit; }
+.strand-parts { margin: var(--s-space-6) 0 0; padding-left: var(--s-space-5); }
+.strand-part { margin: 0 0 var(--s-space-4); }
+.strand-part-excerpt { margin: var(--s-space-1) 0 0; color: var(--s-ink-soft); font-size: .9375rem; }
+body.st .reader-follow-masthead button, body.st .reader-save button {
+    padding: 4px 12px;
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-radius);
+    background: var(--s-surface);
+    color: var(--s-ink);
+    font: 600 var(--s-fs-small) var(--s-font-body);
+    cursor: pointer;
+}
+body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(--s-line); }

@@ -41,8 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * identical to today's". For each bundled theme, a blog with published nav
  * pages, a front door and two categories of its own renders its home page,
  * and the theme's nav block ({@code qj-nav}, {@code pf-nav}, {@code tg-nav},
- * frontpage's {@code fd-tabs}) must equal the golden copy beside this class
- * ({@code nav-golden-<theme>.html}), byte for byte.
+ * {@code st-menu}, frontpage's {@code fd-tabs}) must equal the golden copy
+ * beside this class ({@code nav-golden-<theme>.html}), byte for byte. The
+ * {@code site} golden was taken from that theme's first render: it is
+ * journal's nav byte for byte bar the opening tag and its first indent.
  *
  * <p>A golden changes only when the nav is meant to change; then regenerate
  * it from the new output and say why in the commit.
@@ -50,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NavGoldenCharacterisationTest {
 
     private static final Pattern NAV = Pattern.compile(
-            "<nav class=\"(?:qj-nav|pf-nav|tg-nav|fd-tabs)\"[^>]*>.*?</nav>", Pattern.DOTALL);
+            "<nav class=\"(?:qj-nav|pf-nav|tg-nav|st-menu|fd-tabs)\"[^>]*>.*?</nav>", Pattern.DOTALL);
 
     private final SiteChromeFixture fixture = new SiteChromeFixture("navgolden");
 
