@@ -27,6 +27,13 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
  * from the text as written only when the body holds an escape ({@code [[x]]}
  * is unescaped on the way); such a fixture carries a {@code written} field the
  * TypeScript side compares instead, and this test ignores it.
+ *
+ * <p><b>Adding a case.</b> Append an object to {@code cases} with {@code name}, {@code names}
+ * (the registered tag names the walk should know), {@code text} and {@code expect}: each tag the
+ * walk reports, inner tags first, as {@code name}, {@code attributes} (a list of
+ * {@code [key, value]} pairs in source order) and {@code body} (null for a tag with no closer).
+ * Add {@code written} when the body holds an escape. Run this class and
+ * {@code shortcodeParser.test.ts}; both read the same file.
  */
 class ShortcodeParserFixturesTest {
 

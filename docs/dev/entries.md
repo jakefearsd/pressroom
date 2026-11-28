@@ -360,6 +360,11 @@ and each part shows "Part N of M" with steps to the parts either side.
 ## Pages
 Static pages (`WeblogPage`, V014) are a separate entity from `WeblogEntry` on
 purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
+- **Blocks work in pages and posts** (`[hero]`, `[features]`, `[cards]`, `[timeline]`, `[posts]`,
+  `[section]`): they are shortcodes, expanded by the one `ShortcodeExpander` both
+  render through, and pages are where they are meant to be used (a front page or
+  a site's landing). Reference: `docs/api/README.md`, "Page blocks"; developer notes
+  in content-features.md, "Shortcodes".
 - **Page slug, strand and pin rules have one home** (spec `2026-11-20-jsp-rules-and-view-models-design.md`,
   Task 4): `PageRules` (slug shape, holder, strand switch), `StrandChoice` (the strand an entry joins) and
   `EntryPinRules` (the pin limit; in `ui.controllers`, not `business.EntryPins`, which must not import a

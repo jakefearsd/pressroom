@@ -236,6 +236,48 @@ Current facts about screens, by area.
   success message, not a new page).
 - The shell loads `pressroom-editor.css` (see "Structure").
 
+## Block forms (page blocks in the editor)
+
+Insert on a page block (`hasForm` on its card in `shortcodeCards.ts`) opens
+`BlockFormDialog` instead of pasting a snippet; **Edit block** (toolbar,
+`data-cmd="editBlock"`) opens the same form on the innermost block or child
+around the caret. Save writes only that block's text.
+
+- **Pieces** (`app/frontend/src/admin/editor/`): `shortcodeParser.ts` (the
+  expander's grammar in TypeScript), `blockSchemas.ts` (hand mirror of
+  `block-schemas.json`, drift-tested), `blockIcons.ts` (mirror of
+  `block-icons.txt`), `blockModel.ts` (a tag to a form model and back:
+  `modelFromTag`, `serializeBlock`, `validateBlock`), `blockLocate.ts` (the
+  block around a caret), `BlockFormDialog.tsx` (built on `FormDialog`; media
+  fields use `MediaChooser`; containers list their children with Edit, move,
+  remove and Add).
+- **The edit contract.** Nothing the form does not model is lost: unknown
+  attributes, text between children and unknown child tags are kept byte for
+  byte (`extras`, each child's `lead`, the `tail`); an empty value means the
+  attribute is omitted; a body with a newline is written on its own lines,
+  a one-line body inline; a section body is opaque and kept verbatim. A
+  `[/name]` typed in a body is written `[[/name]]`. A value holding both quote
+  kinds cannot be written, so the form refuses it (`blockForm.error.bothQuotes`)
+  and writes nothing. A block that does not parse (a container or `hero` with no
+  closer), a caret outside any block, or text changed under the open form leaves
+  the text untouched with a notice (`blockForm.unparsable`, `.notBlock`,
+  `.textChanged`). Validation keys are `block.error.required|choice|range`; a
+  container with no children is refused (`blockForm.error.noItems`), because it
+  would render as literal text.
+- **Labels.** Field labels are `block.<block>.<field>` and
+  `block.<block>.<child>.<field>`; composed keys are listed in the header
+  comment of `BlockFormDialog.tsx` for `MessageKeyTest`. Choice options show
+  their raw values.
+- **Shared fixtures.** `app/src/test/resources/shortcodes/block-forms.json` holds
+  nine cases (field list in content-features.md, "Shared test fixtures"):
+  `blockModel.test.ts` and `blockForms.test.tsx` check that the form writes
+  that text and that Edit reopens it with every value;
+  `BlockFormFixturesTest` checks the text renders its block. Add a case there
+  for every new block or form rule. A form-written container with prose between
+  children is kept by the editor but left as written text by the server.
+- **A new block** needs: schema JSON and TS mirror, card, labels in the bundle,
+  a fixture, and a handler (content-features.md).
+
 ## Agent accounts and API tokens
 
 Cards `docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `forms/forms-token-reveal.html`.

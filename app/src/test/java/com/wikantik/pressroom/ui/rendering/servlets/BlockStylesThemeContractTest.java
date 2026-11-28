@@ -60,7 +60,7 @@ class BlockStylesThemeContractTest {
             "src/main/resources/com/wikantik/pressroom/business/shortcodes/block-icons.txt");
 
     /** The contract table, verbatim. */
-    private static final List<String> PROPERTIES = List.of(
+    static final List<String> PROPERTIES = List.of(
             "--pb-ink", "--pb-ink-soft", "--pb-surface", "--pb-line", "--pb-accent", "--pb-accent-ink",
             "--pb-radius", "--pb-gap", "--pb-font-heading",
             "--pb-tone-soft-bg", "--pb-tone-soft-ink", "--pb-tone-strong-bg", "--pb-tone-strong-ink",

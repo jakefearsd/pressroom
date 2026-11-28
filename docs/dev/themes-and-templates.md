@@ -749,3 +749,63 @@ map assets without this macro fails the build.
 - Hex colours inside a Velocity template are safe only because no macro is
   named like one (`#d29922` is literal text). The same goes for the theme
   stylesheets, which Velocity renders too.
+
+### Block styling (page blocks)
+
+The showBlockStyles macro in `weblog.vm` styles the page blocks (`[hero]`,
+`[features]`, `[cards]`, `[timeline]`, `[posts]`, `[section]`; markup and
+rules in content-features.md, "Shortcodes"). `showContentAssets` calls it once,
+right after it sets `$pressroomContentScope`, so every head that ships the
+content assets ships the blocks: one `<style>` block and one
+`<link href="$url.site/images/blocks/icons.css">`.
+`BlockStylesThemeContractTest` pins both counts per theme.
+
+- **Scope and specificity.** Every rule is `:where($pressroomContentScope) .pb-...`,
+  specificity zero, so a theme's own rule for the same element wins. The one
+  selector outside the scope is `body:has(.pb-section) { overflow-x: clip }`
+  (the full-bleed section band is `100vw` and would scroll sideways under a
+  scrollbar); the test exempts exactly it. A band assumes a centred content
+  column; nested sections drop the bleed.
+- **The `--pb-*` contract.** Every colour, radius, gap and font the blocks use
+  is `var(--pb-x, fallback)`, and each shared theme sets all fifteen from its
+  own palette in its `*-custom.css` (so the blocks follow the theme's dark
+  switch). A theme that sets none still renders legibly on the fallbacks.
+  `light-dark()` is not used by the blocks; a declaration that does use it
+  follows a plain fallback (`ContentAssetsRenderingTest`).
+
+  | Property | Meaning | Fallback |
+  |---|---|---|
+  | `--pb-ink`, `--pb-ink-soft` | text, secondary text | `inherit` |
+  | `--pb-surface` | card and feature background | `transparent` |
+  | `--pb-line` | borders, timeline rail | `currentColor` |
+  | `--pb-accent`, `--pb-accent-ink` | button and accent band, text on it | `#2f5d8a`, `#ffffff` |
+  | `--pb-radius`, `--pb-gap` | corners, spacing | `6px`, `1.5rem` |
+  | `--pb-font-heading` | block headings (cannot be `inherit`: CSS-wide keyword) | `inherit` |
+  | `--pb-tone-soft-bg`/`-ink` | `tone="soft"` band | 6% tint of the text colour, `inherit` |
+  | `--pb-tone-strong-bg`/`-ink` | `tone="strong"` band | `#1f2328`, `#ffffff` |
+  | `--pb-tone-accent-bg`/`-ink` | `tone="accent"` band | the accent pair |
+
+  A custom theme sets the fifteen to get its own look; `BlockThemeRenderingTest`
+  checks the four shared themes.
+- **Contrast** (WCAG, light / dark, measured when the properties were chosen;
+  re-measure after changing a palette value). journal and frontpage: accent
+  button 5.76 / 6.91, soft band 13.34 / 10.68, strong band 14.75 / 13.72, muted
+  text on soft 4.60 / 5.19. portfolio (dark only): 7.68, 14.73, 15.72, 5.63.
+  travel (light only): 6.09, 12.66, 14.16, 4.64. All at least 4.5:1.
+- **Icons** are Lucide (ISC, with the Feather MIT notice; `NOTICE.txt`),
+  vendored by `bin/vendor-block-icons.sh` from a pinned `lucide-static`
+  release whose integrity hash is checked, 47 names in
+  `block-icons.txt` (the one list, mirrored in `blockIcons.ts`). Files live in
+  `webapp/images/blocks/icons/*.svg` with a `LICENSE`; `icons.css` gives
+  `.pb-icon` a mask over `currentColor` (so an icon takes the text colour) and
+  one `.pb-icon-<name>` rule per icon, referencing same-origin files, which is
+  why no CSP changes. `BlockStylesThemeContractTest.iconListMatchesFilesAndStylesheet`
+  keeps list, files and rules in step. To add an icon: add the name to the
+  list and the TS mirror, rerun the script, commit the files.
+- **CSP.** Blocks add no external origin, inline style or script: the icons
+  and block images are same-origin or already under `img-src * data:`.
+  `ThemeCspCoverageTest` and the per-theme `*ThemeRenderingTest` pins are
+  unchanged; `BlockThemeRenderingTest` renders all six blocks on each shared
+  theme and checks the page's CSP is the template's, byte for byte.
+- **Never restyle by renaming a class.** The class names are the contract
+  between the handlers and this stylesheet; change both in one commit.
