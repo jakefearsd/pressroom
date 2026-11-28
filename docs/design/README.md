@@ -17,6 +17,7 @@ Open one directly in a browser; there is no build step and no server.
 | [`editor/`](editor) | entry editor — writing surface & publish rail |
 | [`public/`](public) | travel and portfolio theme treatments |
 | [`journal/`](journal) | journal theme (home, permalink, page) and the front door |
+| [`site/`](site) | site theme (palettes and type pairs, headers, blocks, two home pages) |
 
 Every card's first line is a `@dsCard` marker naming its group, name and
 subtitle. `DesignCardsTest` enforces that marker, and that this directory and

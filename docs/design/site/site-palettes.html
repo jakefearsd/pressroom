@@ -1,0 +1,175 @@
+<!-- @dsCard group="Site theme" name="Site — Palettes &amp; Typeface Pairs" subtitle="Eight named palettes (light and dark) and six named typeface pairs: the closed lists behind the site theme settings" -->
+<!-- tokens
+Site theme token contract (working; the build may rename). Every colour, face and space in the
+site cards is one of these custom properties on the .pr-site root; palette and pair classes
+only set values. Block classes are prefixed pr-.
+
+PALETTE TOKENS (set by .pal-<name>; the closed list for the "palette" setting)
+  --s-paper --s-surface --s-ink --s-ink-soft --s-line --s-accent --s-accent-ink --s-band
+  chalk      --s-paper:#FAFAF8 --s-surface:#FFFFFF --s-ink:#1F2328 --s-ink-soft:#5F6670 --s-line:#E3E3DE --s-accent:#2F5D8A --s-accent-ink:#FFFFFF --s-band:#EEF0EE
+  harbor     --s-paper:#F6FAFA --s-surface:#FFFFFF --s-ink:#14292B --s-ink-soft:#587073 --s-line:#D8E5E5 --s-accent:#1F7A78 --s-accent-ink:#FFFFFF --s-band:#E3F0EF
+  linen      --s-paper:#FBF7F1 --s-surface:#FFFFFF --s-ink:#2B2520 --s-ink-soft:#6D6359 --s-line:#E8DFD2 --s-accent:#A4552B --s-accent-ink:#FFFFFF --s-band:#F1E8DA
+  sage       --s-paper:#F5F7F2 --s-surface:#FFFFFF --s-ink:#1F2A22 --s-ink-soft:#5C6B5F --s-line:#DDE4D8 --s-accent:#3F6B47 --s-accent-ink:#FFFFFF --s-band:#E6EDE0
+  plum       --s-paper:#FAF7FA --s-surface:#FFFFFF --s-ink:#261B29 --s-ink-soft:#6A5A6E --s-line:#E6DCE8 --s-accent:#7A3E86 --s-accent-ink:#FFFFFF --s-band:#F0E6F2
+  newsprint  --s-paper:#FFFFFF --s-surface:#FFFFFF --s-ink:#111111 --s-ink-soft:#555555 --s-line:#D6D6D6 --s-accent:#111111 --s-accent-ink:#FFFFFF --s-band:#F0F0F0
+  slate      --s-paper:#14181D --s-surface:#1B2027 --s-ink:#E6E9ED --s-ink-soft:#98A1AD --s-line:#2B323B --s-accent:#7FB0E0 --s-accent-ink:#0E1317 --s-band:#1B2027
+  ember      --s-paper:#1A1614 --s-surface:#231E1B --s-ink:#EFE8E1 --s-ink-soft:#A39689 --s-line:#352E29 --s-accent:#E0894F --s-accent-ink:#1A1008 --s-band:#231E1B
+
+TYPEFACE-PAIR TOKENS (set by .tp-<name>; the closed list for the "typeface pair" setting)
+  --s-font-head --s-font-body --s-head-weight --s-head-tracking
+  system
+             --s-font-head:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
+             --s-font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
+             --s-head-weight:650
+             --s-head-tracking:-.01em
+  studio
+             --s-font-head:Inter,system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-head-weight:650
+             --s-head-tracking:-.02em
+  editorial
+             --s-font-head:"Source Serif 4",Georgia,"Times New Roman",serif
+             --s-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-head-weight:600
+             --s-head-tracking:-.005em
+  plex
+             --s-font-head:"IBM Plex Serif",Georgia,serif
+             --s-font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-head-weight:600
+             --s-head-tracking:0
+  gallery
+             --s-font-head:"Cormorant Garamond",Garamond,Georgia,serif
+             --s-font-body:Jost,system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-head-weight:500
+             --s-head-tracking:.005em
+  warm
+             --s-font-head:"DM Serif Display",Georgia,serif
+             --s-font-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif
+             --s-head-weight:400
+             --s-head-tracking:0
+
+GLOBAL TOKENS (same for every palette; density and image treatment override a few)
+  type     --s-fs-body 1rem  --s-fs-lede 1.1875rem  --s-fs-h1 2.75rem  --s-fs-h2 1.75rem
+           --s-fs-h3 1.125rem  --s-fs-small .8125rem  --s-lh 1.6 (compact 1.5)
+  space    --s-space-1..8 = 4 8 12 16 24 32 48 72 px   --s-gap 24px (compact 16px)
+           --s-pad-x 32px  --s-pad-section 72px (compact 48px)  --s-wrap 1040px  --s-measure 62ch
+  shape    --s-radius 6px  --s-img-radius 6px  (square images: both 0)
+  hero     --s-hero-min 520px  --s-scrim (gradient over a behind-image)  --s-hero-ink #FFFFFF
+  image placeholders (cards only, not theme tokens)
+           --s-ph-sea --s-ph-dusk --s-ph-field --s-ph-stone --s-ph-sand --s-ph-rose
+
+BLOCK CLASSES (pr- prefix; modifiers after the block name)
+  pr-header (--inline --centred --minimal) pr-wordmark pr-logo pr-menu pr-menu-btn pr-drawer
+  pr-hero (--right default, --left, --behind) pr-btn (--ghost)
+  pr-features (--2 --3 --4) pr-feature   pr-cards (--list --grid --large) pr-card
+  pr-timeline pr-event   pr-posts pr-post   pr-section (--soft --accent --contrast)
+  pr-footer   density: pr-compact   image treatment: pr-square
+-->
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Site — Palettes and Typeface Pairs</title><style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#EDEDEA;color:#22262B;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px}
+  .doc-head{max-width:860px;margin-bottom:24px}
+  .doc-title{font-size:20px;font-weight:600;margin-bottom:6px}
+  .doc-sub{font-size:14.5px;line-height:1.55;color:#5A6168;margin-bottom:6px}
+  .doc-note{font-size:12px;line-height:1.5;color:#5A6168;max-width:700px}
+  .cap{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5A6168;font-weight:600;margin:28px 0 10px}
+  .panel{width:1100px;max-width:100%;border:1px solid var(--s-line);border-radius:6px;overflow:hidden}
+  /* ---- site theme tokens: palettes (each class sets the palette tokens) ---- */
+  .pal-chalk{--s-paper:#FAFAF8;--s-surface:#FFFFFF;--s-ink:#1F2328;--s-ink-soft:#5F6670;--s-line:#E3E3DE;--s-accent:#2F5D8A;--s-accent-ink:#FFFFFF;--s-band:#EEF0EE}
+  .pal-harbor{--s-paper:#F6FAFA;--s-surface:#FFFFFF;--s-ink:#14292B;--s-ink-soft:#587073;--s-line:#D8E5E5;--s-accent:#1F7A78;--s-accent-ink:#FFFFFF;--s-band:#E3F0EF}
+  .pal-linen{--s-paper:#FBF7F1;--s-surface:#FFFFFF;--s-ink:#2B2520;--s-ink-soft:#6D6359;--s-line:#E8DFD2;--s-accent:#A4552B;--s-accent-ink:#FFFFFF;--s-band:#F1E8DA}
+  .pal-sage{--s-paper:#F5F7F2;--s-surface:#FFFFFF;--s-ink:#1F2A22;--s-ink-soft:#5C6B5F;--s-line:#DDE4D8;--s-accent:#3F6B47;--s-accent-ink:#FFFFFF;--s-band:#E6EDE0}
+  .pal-plum{--s-paper:#FAF7FA;--s-surface:#FFFFFF;--s-ink:#261B29;--s-ink-soft:#6A5A6E;--s-line:#E6DCE8;--s-accent:#7A3E86;--s-accent-ink:#FFFFFF;--s-band:#F0E6F2}
+  .pal-newsprint{--s-paper:#FFFFFF;--s-surface:#FFFFFF;--s-ink:#111111;--s-ink-soft:#555555;--s-line:#D6D6D6;--s-accent:#111111;--s-accent-ink:#FFFFFF;--s-band:#F0F0F0}
+  .pal-slate{--s-paper:#14181D;--s-surface:#1B2027;--s-ink:#E6E9ED;--s-ink-soft:#98A1AD;--s-line:#2B323B;--s-accent:#7FB0E0;--s-accent-ink:#0E1317;--s-band:#1B2027}
+  .pal-ember{--s-paper:#1A1614;--s-surface:#231E1B;--s-ink:#EFE8E1;--s-ink-soft:#A39689;--s-line:#352E29;--s-accent:#E0894F;--s-accent-ink:#1A1008;--s-band:#231E1B}
+  /* ---- typeface pairs ---- */
+  .tp-system{--s-font-head:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--s-font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--s-head-weight:650;--s-head-tracking:-.01em}
+  .tp-studio{--s-font-head:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--s-font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:650;--s-head-tracking:-.02em}
+  .tp-editorial{--s-font-head:"Source Serif 4",Georgia,"Times New Roman",serif;--s-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:600;--s-head-tracking:-.005em}
+  .tp-plex{--s-font-head:"IBM Plex Serif",Georgia,serif;--s-font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:600;--s-head-tracking:0}
+  .tp-gallery{--s-font-head:"Cormorant Garamond",Garamond,Georgia,serif;--s-font-body:Jost,system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:500;--s-head-tracking:.005em}
+  .tp-warm{--s-font-head:"DM Serif Display",Georgia,serif;--s-font-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:400;--s-head-tracking:0}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:1100px}
+  .tile{background:var(--s-paper);color:var(--s-ink);border:1px solid var(--s-line);border-radius:6px;padding:14px;min-width:0}
+  .tile-name{font:650 14px var(--s-font-body);display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .tile-name span{font-weight:500;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--s-ink-soft)}
+  .sw{display:flex;gap:0;border-radius:4px;overflow:hidden;border:1px solid var(--s-line)}
+  .sw i{flex:1;height:28px}
+  .hexes{font:11px ui-monospace,Menlo,monospace;color:var(--s-ink-soft);margin:6px 0 10px;font-variant-numeric:tabular-nums}
+  .th{border:1px solid var(--s-line);border-radius:4px;overflow:hidden;background:var(--s-paper)}
+  .th-h{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--s-line)}
+  .th-h b{width:9px;height:9px;border-radius:2px;background:var(--s-accent)}
+  .th-h u{width:34px;height:5px;border-radius:3px;background:var(--s-ink)}
+  .th-h em{margin-left:auto;display:flex;gap:5px}.th-h s{width:14px;height:3px;border-radius:2px;background:var(--s-ink-soft)}
+  .th-hero{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;padding:12px 9px;align-items:center}
+  .l1{height:8px;width:90%;background:var(--s-ink);border-radius:3px;margin-bottom:6px}
+  .l2{height:4px;width:100%;background:var(--s-ink-soft);border-radius:2px;margin-bottom:4px;opacity:.7}.l2.s{width:70%}
+  .bt{display:block;width:38px;height:11px;background:var(--s-accent);border-radius:3px;margin-top:8px}
+  .img{aspect-ratio:1;background:var(--s-ph-dusk);border-radius:3px}
+  .th-band{height:12px;background:var(--s-band);border-top:1px solid var(--s-line)}
+  .pr-site{--s-ph-dusk:linear-gradient(160deg,#E4B48F,#6B4F7A);}
+  .pairs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1100px}
+  .pair{border:1px solid var(--s-line);border-radius:6px;padding:18px;background:var(--s-surface);color:var(--s-ink);min-width:0}
+  .pair .pn{font:600 11px var(--s-font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--s-ink-soft);margin-bottom:10px}
+  .pair h3{font-family:var(--s-font-head);font-weight:var(--s-head-weight);letter-spacing:var(--s-head-tracking);font-size:1.75rem;line-height:1.15;margin-bottom:8px}
+  .pair p{font-family:var(--s-font-body);font-size:.9375rem;line-height:1.6;color:var(--s-ink-soft)}
+  .pair .lic{font:11.5px/1.45 ui-monospace,Menlo,monospace;color:var(--s-ink-soft);margin-top:12px;border-top:1px solid var(--s-line);padding-top:8px}
+  .pair.dflt{border-color:var(--s-accent)}
+</style></head><body>
+<div class="doc-head"><h1 class="doc-title">Site theme — palettes and typeface pairs</h1>
+<p class="doc-sub">The two closed lists an owner chooses from. Six light palettes and two dark ones, each with its seven colour tokens plus the text colour on the accent, shown as a swatch row and a mini header-and-hero thumbnail. The full token names and values are in the comment at the top of this file.</p>
+<p class="doc-note">Each palette is a single panel here rather than a light/dark pair, because a palette is one fixed look. Palettes are named choices, never free colour. Defaults: Chalk and System.</p></div>
+<div class="cap">Palettes</div>
+<div class="grid">
+<div class="tile pr-site pal-chalk tp-system"><div class="tile-name">Chalk<span>light · default</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #FAFAF8 · ink #1F2328 · accent #2F5D8A</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-harbor tp-system"><div class="tile-name">Harbor<span>light · cool</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #F6FAFA · ink #14292B · accent #1F7A78</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-linen tp-system"><div class="tile-name">Linen<span>light · warm</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #FBF7F1 · ink #2B2520 · accent #A4552B</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-sage tp-system"><div class="tile-name">Sage<span>light · green</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #F5F7F2 · ink #1F2A22 · accent #3F6B47</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-plum tp-system"><div class="tile-name">Plum<span>light · rich</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #FAF7FA · ink #261B29 · accent #7A3E86</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-newsprint tp-system"><div class="tile-name">Newsprint<span>light · mono</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #FFFFFF · ink #111111 · accent #111111</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-slate tp-system"><div class="tile-name">Slate<span>dark · cool</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #14181D · ink #E6E9ED · accent #7FB0E0</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+<div class="tile pr-site pal-ember tp-system"><div class="tile-name">Ember<span>dark · warm</span></div>
+<div class="sw"><i style="background:var(--s-paper)" title="paper"></i><i style="background:var(--s-surface)" title="surface"></i><i style="background:var(--s-ink)" title="ink"></i><i style="background:var(--s-ink-soft)" title="ink-soft"></i><i style="background:var(--s-line)" title="line"></i><i style="background:var(--s-accent)" title="accent"></i><i style="background:var(--s-band)" title="band"></i></div>
+<div class="hexes">paper #1A1614 · ink #EFE8E1 · accent #E0894F</div>
+<div class="th"><div class="th-h"><b></b><u></u><em><s></s><s></s><s></s></em></div>
+<div class="th-hero"><div><p class="l1"></p><p class="l2"></p><p class="l2 s"></p><span class="bt"></span></div><div class="img"></div></div><div class="th-band"></div></div></div>
+</div>
+<div class="cap">Typeface pairs</div>
+<div class="pr-site pal-chalk"><div class="pairs">
+<div class="pair tp-system dflt"><div class="pn">System · default</div><h3>A calm, quiet page</h3><p>Whatever the visitor's device already has. Headings and body are the same face at different weights; instant to load and never wrong.</p><div class="lic">No files: uses system-ui. Nothing to self-host.</div></div>
+<div class="pair tp-studio "><div class="pn">Studio</div><h3>A calm, quiet page</h3><p>A single modern grotesque for headings and text. Neutral enough for any palette, tight tracking on headings.</p><div class="lic">Self-host: Inter (SIL OFL 1.1), variable file, latin subset.</div></div>
+<div class="pair tp-editorial "><div class="pn">Editorial</div><h3>A calm, quiet page</h3><p>A text serif for headings over a humanist sans for reading. Professional without being stiff; Jake's résumé site.</p><div class="lic">Self-host: Source Serif 4 + Source Sans 3 (SIL OFL 1.1), latin variable files.</div></div>
+<div class="pair tp-plex "><div class="pn">Plex</div><h3>A calm, quiet page</h3><p>Serif headings and sans text from one family, matching the admin's IBM Plex voice. Sturdy and technical.</p><div class="lic">Self-host: IBM Plex Serif + IBM Plex Sans (SIL OFL 1.1), 400/600 latin.</div></div>
+<div class="pair tp-gallery "><div class="pn">Gallery</div><h3>A calm, quiet page</h3><p>A high-contrast display serif over a geometric sans. Light and airy, made for photographs; Maiia's site.</p><div class="lic">Self-host: Cormorant Garamond + Jost (SIL OFL 1.1), latin subset.</div></div>
+<div class="pair tp-warm "><div class="pn">Warm</div><h3>A calm, quiet page</h3><p>A friendly display serif for headings with a low-contrast sans for text. Good for hospitality and small shops.</p><div class="lic">Self-host: DM Serif Display + DM Sans (SIL OFL 1.1), latin subset.</div></div>
+</div></div>
+</body></html>

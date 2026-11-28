@@ -3,8 +3,8 @@
 This is the design spec used to build the admin UI's preview cards and, from
 there, the shipped tokens/components.
 
-**This repository is the source of record.** All seventeen preview cards are
-committed under this directory (see [The cards](#the-cards-17) below) — spec
+**This repository is the source of record.** All twenty-seven preview cards are
+committed under this directory (see [The cards](#the-cards-27) below) — spec
 text and rendered cards travel together, so a checkout is enough to see the
 whole system and nothing can drift somewhere the repo cannot see. The
 companion claude.ai/design project "Pressroom Design System"
@@ -109,13 +109,13 @@ build, write or title anything for a social feed.
 - Each panel labeled "Light" / "Dark" in caps-label style.
 - Realistic Pressroom content ONLY (weblog "Coastal Guides", handle coastal-guides; entries like "Field Notes from the Coast", "Harbor Cottage Guide"; pages About/Contact; inquiry from "Maren Vole <maren@example.com>"). No lorem.
 
-## The cards (22)
+## The cards (27)
 
 All committed in this directory. The twelve below are the foundational set
 (built before the JSPs, as the spec for them); the five listed under *Shipped
 reference cards* further down were built alongside their templates. Paths are
 grouped to match each card's `@dsCard group=`.
-The three agent-account cards (2026-10-13) are in their own section near the end of this file; they are counted here too.
+The three agent-account cards (2026-10-13) and the five site-theme cards (2026-11-28) are in their own sections near the end of this file; they are counted here too.
 
 1. `foundations/`tokens-colors.html      group="Foundations" — both palettes as labeled swatch grids (name, hex, usage note per token).
 2. `foundations/`tokens-type.html        group="Foundations" — type specimen: caps-label, body para, section head, page title, mono data row; the self-hosting note.
@@ -215,6 +215,16 @@ Drawn ahead of the JSPs, per the cards-first rule
 - `tables/tables-users.html` — group="Tables" — Admin → Users: New person (the one primary) and New agent, All / People / Agents tabs over a server-side filter, and rows with the name over its mono username, kind, role, an Enabled/Disabled pill, a weblog count and a mono last-active.
 - `forms/forms-agent-page.html` — group="Forms" — an agent's page: Details (fixed username, name, notes, the Site administrator switch, Save), Status (one Disable or Enable that asks first), Weblogs (a level per membership with Change and Remove, then Add to weblog) and API tokens.
 - `forms/forms-token-reveal.html` — group="Forms" — the token form (label; Read, Write or Admin; all its weblogs or one; 30, 90 or 365 days or never) and the one-time reveal: the secret and an MCP snippet, each with Copy, then Done; and the already-shown state.
+
+## Drawn ahead of a build: the site theme (2026-11-28)
+
+Drawn ahead of the `site` theme, per the cards-first rule (`docs/superpowers/specs/2026-11-28-sites-from-pages-design.md`, phases 2 and 3). All five live under `docs/design/site/`, group="Site theme". Each shows one panel per palette rather than a light/dark pair, and says so in its note. Every colour, face and space is a `--s-` custom property; block classes are prefixed `pr-`. Both are a working contract the build may adjust; the token list is in the comment at the top of `site-palettes.html`.
+
+- `site/`site-palettes.html — eight named palettes (Chalk default, Harbor, Linen, Sage, Plum, Newsprint, and the dark Slate and Ember), each as a swatch row and a mini header-and-hero thumbnail; six named typeface pairs (System default, Studio, Editorial, Plex, Gallery, Warm), all openly licensed (SIL OFL) and self-hosted except System.
+- `site/`site-headers.html — the inline, centred and minimal-with-menu-button headers on Chalk, each at desktop and 360px, minimal shown with its menu open.
+- `site/`site-jakefear-home.html — the résumé site: Harbor, Editorial, inline header; hero (headshot, Download résumé), four features, six-entry timeline, soft section band, latest articles, accent band, footer with the business card.
+- `site/`site-maiia-home.html — the photography site: Ember, Gallery, minimal header, square images; hero behind the image, four services, large cards, contrast and accent bands, footer.
+- `site/`site-blocks.html — every block in the plain default look (Chalk, System): hero in its three sides, features in 2, 3 and 4 columns, cards as list, grid and large, timeline, posts and the four section tones.
 
 ## Quality bar
 

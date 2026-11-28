@@ -85,7 +85,8 @@ public class DesignCardsTest {
         // W1), +1 for editor-markdown-surface.html (Task A10).
         // +3 for the agent-accounts cards (tables-users, forms-agent-page,
         // forms-token-reveal; spec 2026-10-13, section 7).
-        assertEquals(22, cards().size(),
+        // +5 for the site theme cards (spec 2026-11-28-sites-from-pages).
+        assertEquals(27, cards().size(),
                 "expected the full committed card set; found: " + cards());
     }
 

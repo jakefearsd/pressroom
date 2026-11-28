@@ -1,0 +1,197 @@
+<!-- @dsCard group="Site theme" name="Site — Jake Fear Home" subtitle="Résumé site: Harbor palette, Editorial pair, inline header; hero, features, timeline, posts, section band, footer" -->
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Site — Jake Fear Home</title><style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#EDEDEA;color:#22262B;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:32px}
+  .doc-head{max-width:860px;margin-bottom:24px}
+  .doc-title{font-size:20px;font-weight:600;margin-bottom:6px}
+  .doc-sub{font-size:14.5px;line-height:1.55;color:#5A6168;margin-bottom:6px}
+  .doc-note{font-size:12px;line-height:1.5;color:#5A6168;max-width:700px}
+  .cap{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5A6168;font-weight:600;margin:28px 0 10px}
+  .panel{width:1100px;max-width:100%;border:1px solid var(--s-line);border-radius:6px;overflow:hidden}
+  /* ---- site theme tokens: palettes (each class sets the palette tokens) ---- */
+  .pal-chalk{--s-paper:#FAFAF8;--s-surface:#FFFFFF;--s-ink:#1F2328;--s-ink-soft:#5F6670;--s-line:#E3E3DE;--s-accent:#2F5D8A;--s-accent-ink:#FFFFFF;--s-band:#EEF0EE}
+  .pal-harbor{--s-paper:#F6FAFA;--s-surface:#FFFFFF;--s-ink:#14292B;--s-ink-soft:#587073;--s-line:#D8E5E5;--s-accent:#1F7A78;--s-accent-ink:#FFFFFF;--s-band:#E3F0EF}
+  .pal-linen{--s-paper:#FBF7F1;--s-surface:#FFFFFF;--s-ink:#2B2520;--s-ink-soft:#6D6359;--s-line:#E8DFD2;--s-accent:#A4552B;--s-accent-ink:#FFFFFF;--s-band:#F1E8DA}
+  .pal-sage{--s-paper:#F5F7F2;--s-surface:#FFFFFF;--s-ink:#1F2A22;--s-ink-soft:#5C6B5F;--s-line:#DDE4D8;--s-accent:#3F6B47;--s-accent-ink:#FFFFFF;--s-band:#E6EDE0}
+  .pal-plum{--s-paper:#FAF7FA;--s-surface:#FFFFFF;--s-ink:#261B29;--s-ink-soft:#6A5A6E;--s-line:#E6DCE8;--s-accent:#7A3E86;--s-accent-ink:#FFFFFF;--s-band:#F0E6F2}
+  .pal-newsprint{--s-paper:#FFFFFF;--s-surface:#FFFFFF;--s-ink:#111111;--s-ink-soft:#555555;--s-line:#D6D6D6;--s-accent:#111111;--s-accent-ink:#FFFFFF;--s-band:#F0F0F0}
+  .pal-slate{--s-paper:#14181D;--s-surface:#1B2027;--s-ink:#E6E9ED;--s-ink-soft:#98A1AD;--s-line:#2B323B;--s-accent:#7FB0E0;--s-accent-ink:#0E1317;--s-band:#1B2027}
+  .pal-ember{--s-paper:#1A1614;--s-surface:#231E1B;--s-ink:#EFE8E1;--s-ink-soft:#A39689;--s-line:#352E29;--s-accent:#E0894F;--s-accent-ink:#1A1008;--s-band:#231E1B}
+  /* ---- typeface pairs ---- */
+  .tp-system{--s-font-head:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--s-font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--s-head-weight:650;--s-head-tracking:-.01em}
+  .tp-studio{--s-font-head:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--s-font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:650;--s-head-tracking:-.02em}
+  .tp-editorial{--s-font-head:"Source Serif 4",Georgia,"Times New Roman",serif;--s-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:600;--s-head-tracking:-.005em}
+  .tp-plex{--s-font-head:"IBM Plex Serif",Georgia,serif;--s-font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:600;--s-head-tracking:0}
+  .tp-gallery{--s-font-head:"Cormorant Garamond",Garamond,Georgia,serif;--s-font-body:Jost,system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:500;--s-head-tracking:.005em}
+  .tp-warm{--s-font-head:"DM Serif Display",Georgia,serif;--s-font-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--s-head-weight:400;--s-head-tracking:0}
+  /* ---- site theme: global tokens (not palette-specific) ---- */
+  .pr-site{--s-fs-body:1rem;--s-fs-lede:1.1875rem;--s-fs-h1:2.75rem;--s-fs-h2:1.75rem;--s-fs-h3:1.125rem;--s-fs-small:.8125rem;--s-lh:1.6;
+    --s-space-1:4px;--s-space-2:8px;--s-space-3:12px;--s-space-4:16px;--s-space-5:24px;--s-space-6:32px;--s-space-7:48px;--s-space-8:72px;
+    --s-gap:var(--s-space-5);--s-pad-x:var(--s-space-6);--s-pad-section:var(--s-space-8);--s-wrap:1040px;--s-measure:62ch;
+    --s-radius:6px;--s-img-radius:6px;--s-hero-min:520px;--s-scrim:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.62));--s-hero-ink:#FFFFFF;
+    --s-ph-sea:linear-gradient(135deg,#8FB3BD,#2F5D6E);--s-ph-dusk:linear-gradient(160deg,#E4B48F,#6B4F7A);--s-ph-field:linear-gradient(140deg,#C9CF9B,#587A52);
+    --s-ph-stone:linear-gradient(135deg,#C8C3BA,#6E7178);--s-ph-sand:linear-gradient(150deg,#EAD7B7,#B98A5E);--s-ph-rose:linear-gradient(145deg,#EBC3C0,#9A5C6B);
+    background:var(--s-paper);color:var(--s-ink);font:400 var(--s-fs-body)/var(--s-lh) var(--s-font-body);-webkit-font-smoothing:antialiased}
+  .pr-site.pr-compact{--s-pad-section:var(--s-space-7);--s-gap:var(--s-space-4);--s-lh:1.5}
+  .pr-site.pr-square{--s-radius:0;--s-img-radius:0}
+  .pr-site a{color:var(--s-accent)}
+  .pr-site h1,.pr-site h2,.pr-site h3{font-family:var(--s-font-head);font-weight:var(--s-head-weight);letter-spacing:var(--s-head-tracking);text-wrap:balance;line-height:1.15}
+  .pr-wrap{max-width:var(--s-wrap);margin:0 auto;padding:0 var(--s-pad-x)}
+  .pr-icon{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .pr-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:var(--s-radius);background:var(--s-accent);color:var(--s-accent-ink)!important;font-weight:600;font-size:.9375rem;text-decoration:none;border:1px solid var(--s-accent)}
+  .pr-btn--ghost{background:transparent;color:var(--s-ink)!important;border-color:var(--s-line)}
+  .pr-btn .pr-icon{width:16px;height:16px}
+  .pr-ph{background:var(--s-ph-sea);border-radius:var(--s-img-radius)}
+  /* header */
+  .pr-header{border-bottom:1px solid var(--s-line);background:var(--s-paper)}
+  .pr-header__in{display:flex;align-items:center;justify-content:space-between;gap:var(--s-space-5);padding:18px var(--s-pad-x);max-width:var(--s-wrap);margin:0 auto}
+  .pr-wordmark{display:flex;align-items:center;gap:10px;font-family:var(--s-font-head);font-weight:var(--s-head-weight);font-size:1.25rem;color:var(--s-ink);text-decoration:none;letter-spacing:var(--s-head-tracking)}
+  .pr-logo{width:28px;height:28px;border-radius:var(--s-radius);background:var(--s-accent);color:var(--s-accent-ink);display:grid;place-items:center;font:700 12px var(--s-font-body)}
+  .pr-menu{display:flex;gap:28px;list-style:none}
+  .pr-menu a{color:var(--s-ink-soft);text-decoration:none;font-size:.9375rem;font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+  .pr-menu a[aria-current]{color:var(--s-ink);border-bottom-color:var(--s-accent)}
+  .pr-header--centred .pr-header__in{flex-direction:column;gap:14px;padding-top:24px;padding-bottom:16px}
+  .pr-menu-btn{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border:1px solid var(--s-line);border-radius:var(--s-radius);background:var(--s-surface);color:var(--s-ink);font:600 .875rem var(--s-font-body)}
+  .pr-menu-btn i{display:block;width:16px;height:2px;background:currentColor;box-shadow:0 5px currentColor,0 -5px currentColor}
+  .pr-drawer{border-top:1px solid var(--s-line);background:var(--s-surface);padding:8px var(--s-pad-x)}
+  .pr-drawer a{display:block;padding:12px 0;color:var(--s-ink);text-decoration:none;font-weight:500;border-bottom:1px solid var(--s-line)}
+  .pr-drawer a:last-child{border-bottom:0}
+  /* hero: --right (image right, default), --left, --behind */
+  .pr-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:var(--s-space-7);align-items:center;padding:var(--s-pad-section) var(--s-pad-x);max-width:var(--s-wrap);margin:0 auto}
+  .pr-hero--left .pr-hero__img{order:-1}
+  .pr-hero--left{grid-template-columns:.85fr 1.15fr}
+  .pr-hero__img{aspect-ratio:var(--pr-ar,4/5);background:var(--s-ph-dusk)}
+  .pr-hero h1{font-size:var(--s-fs-h1)}
+  .pr-hero__lede{font-size:var(--s-fs-lede);color:var(--s-ink-soft);margin:var(--s-space-4) 0 var(--s-space-5);max-width:var(--s-measure)}
+  .pr-hero__actions{display:flex;gap:12px;flex-wrap:wrap}
+  .pr-hero--behind{display:flex;align-items:flex-end;position:relative;max-width:none;min-height:var(--s-hero-min);padding:0;color:var(--s-hero-ink);background:var(--s-ph-dusk);overflow:hidden}
+  .pr-hero--behind:before{content:"";position:absolute;inset:0;background:var(--s-scrim)}
+  .pr-hero--behind .pr-hero__body{position:relative;padding:var(--s-space-8) var(--s-pad-x) var(--s-space-7);max-width:var(--s-wrap);margin:0 auto;width:100%}
+  .pr-hero--behind .pr-hero__lede{color:var(--s-hero-ink);opacity:.9}
+  .pr-hero--behind .pr-btn--ghost{color:var(--s-hero-ink)!important;border-color:rgba(255,255,255,.6)}
+  /* section band */
+  .pr-section{padding:var(--s-pad-section) 0;background:var(--s-paper);color:var(--s-ink)}
+  .pr-section--soft{background:var(--s-band)}
+  .pr-section--accent{background:var(--s-accent);color:var(--s-accent-ink)}
+  .pr-section--accent .pr-section__lede,.pr-section--accent .pr-feature p,.pr-section--accent .pr-event p{color:var(--s-accent-ink);opacity:.88}
+  .pr-section--accent a{color:var(--s-accent-ink)}
+  .pr-section--contrast{background:var(--s-ink);color:var(--s-paper)}
+  .pr-section--contrast .pr-section__lede{color:var(--s-paper);opacity:.75}
+  .pr-section--contrast .pr-btn{background:var(--s-paper);color:var(--s-ink)!important;border-color:var(--s-paper)}
+  .pr-section__head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-space-4);margin-bottom:var(--s-space-6)}
+  .pr-section__title{font-size:var(--s-fs-h2)}
+  .pr-section__lede{color:var(--s-ink-soft);max-width:var(--s-measure);margin-top:var(--s-space-2)}
+  .pr-more{font-size:.9375rem;font-weight:600;text-decoration:none}
+  /* features */
+  .pr-features{display:grid;grid-template-columns:repeat(var(--pr-cols,3),1fr);gap:var(--s-gap)}
+  .pr-features--2{--pr-cols:2}.pr-features--3{--pr-cols:3}.pr-features--4{--pr-cols:4}
+  .pr-feature .pr-icon{color:var(--s-accent);margin-bottom:var(--s-space-3)}
+  .pr-section--accent .pr-feature .pr-icon{color:var(--s-accent-ink)}
+  .pr-feature h3{font-size:var(--s-fs-h3);margin-bottom:var(--s-space-2)}
+  .pr-feature p{color:var(--s-ink-soft);font-size:.9375rem}
+  /* cards: --list, --grid, --large */
+  .pr-cards{display:grid;gap:var(--s-gap)}
+  .pr-card{color:inherit;text-decoration:none}
+  .pr-card h3{font-size:var(--s-fs-h3);margin:0 0 var(--s-space-1)}
+  .pr-card p{color:var(--s-ink-soft);font-size:.9375rem}
+  .pr-card__img{background:var(--s-ph-sea);border-radius:var(--s-img-radius)}
+  .pr-cards--list{gap:0}
+  .pr-cards--list .pr-card{display:grid;grid-template-columns:168px 1fr auto;gap:var(--s-space-5);align-items:center;padding:var(--s-space-4) 0;border-top:1px solid var(--s-line)}
+  .pr-cards--list .pr-card:last-child{border-bottom:1px solid var(--s-line)}
+  .pr-cards--list .pr-card__img{aspect-ratio:3/2}
+  .pr-cards--list .pr-icon{width:20px;height:20px;color:var(--s-ink-soft)}
+  .pr-cards--grid{grid-template-columns:repeat(3,1fr)}
+  .pr-cards--grid .pr-card{background:var(--s-surface);border:1px solid var(--s-line);border-radius:var(--s-radius);overflow:hidden}
+  .pr-cards--grid .pr-card__img{aspect-ratio:3/2;border-radius:0}
+  .pr-cards--grid .pr-card__body{padding:var(--s-space-4) var(--s-space-4) var(--s-space-5)}
+  .pr-cards--large{gap:var(--s-space-7)}
+  .pr-cards--large .pr-card__img{aspect-ratio:3/2}
+  .pr-cards--large .pr-card__body{display:flex;justify-content:space-between;gap:var(--s-space-5);padding-top:var(--s-space-3)}
+  .pr-cards--large h3{font-size:1.5rem}
+  .pr-cards--large p{max-width:46ch}
+  .pr-cards--large .pr-card__meta{font-size:var(--s-fs-small);color:var(--s-ink-soft);white-space:nowrap;letter-spacing:.04em;text-transform:uppercase}
+  /* timeline */
+  .pr-timeline{position:relative;list-style:none;display:grid;gap:var(--s-space-6)}
+  .pr-timeline:before{content:"";position:absolute;left:168px;top:6px;bottom:6px;width:1px;background:var(--s-line)}
+  .pr-event{display:grid;grid-template-columns:168px 1fr;gap:var(--s-space-6);position:relative}
+  .pr-event:after{content:"";position:absolute;left:162px;top:7px;width:13px;height:13px;border-radius:50%;background:var(--s-paper);border:2px solid var(--s-accent)}
+  .pr-section--soft .pr-event:after{background:var(--s-band)}
+  .pr-event__when{font-size:var(--s-fs-small);color:var(--s-ink-soft);font-variant-numeric:tabular-nums;letter-spacing:.03em;padding-top:3px}
+  .pr-event h3{font-size:var(--s-fs-h3)}
+  .pr-event__place{font-size:var(--s-fs-small);color:var(--s-ink-soft);margin-bottom:var(--s-space-1)}
+  .pr-event p{font-size:.9375rem;color:var(--s-ink-soft);max-width:var(--s-measure)}
+  /* posts */
+  .pr-posts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-gap)}
+  .pr-post{color:inherit;text-decoration:none}
+  .pr-post__img{aspect-ratio:16/10;background:var(--s-ph-stone);border-radius:var(--s-img-radius);margin-bottom:var(--s-space-3)}
+  .pr-post time{font-size:var(--s-fs-small);color:var(--s-ink-soft);font-variant-numeric:tabular-nums}
+  .pr-post h3{font-size:var(--s-fs-h3);margin:var(--s-space-1) 0 var(--s-space-2)}
+  .pr-post p{font-size:.9375rem;color:var(--s-ink-soft)}
+  /* footer */
+  .pr-footer{border-top:1px solid var(--s-line);background:var(--s-surface);color:var(--s-ink);padding:var(--s-space-7) 0 var(--s-space-5);font-size:.9375rem}
+  .pr-footer__grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:var(--s-space-6)}
+  .pr-footer h4{font-size:var(--s-fs-small);letter-spacing:.08em;text-transform:uppercase;color:var(--s-ink-soft);font-weight:600;margin-bottom:var(--s-space-3)}
+  .pr-footer p{color:var(--s-ink-soft)}
+  .pr-footer__name{font-family:var(--s-font-head);font-weight:var(--s-head-weight);font-size:1.25rem;color:var(--s-ink)}
+  .pr-footer__colophon{display:flex;justify-content:space-between;gap:var(--s-space-4);margin-top:var(--s-space-6);padding-top:var(--s-space-4);border-top:1px solid var(--s-line);font-size:var(--s-fs-small);color:var(--s-ink-soft)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.5 0 4 1.7 4.5 4.5"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z"/></symbol>
+<symbol id="i-mountain" viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 2-3 6 7z"/></symbol>
+<symbol id="i-frame" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><rect x="8" y="8" width="8" height="8"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+</defs></svg>
+<div class="doc-head"><h1 class="doc-title">Site theme — jakefear.com home</h1>
+<p class="doc-sub">Calm and professional: the Harbor palette (cool teal on near-white), the Editorial pair (Source Serif 4 headings, Source Sans 3 body), the inline header. Blocks used: hero (image left, a square headshot), features (4 columns), timeline, section band (soft tone), posts, then the footer.</p>
+<p class="doc-note">One light panel only: the dark treatment of this site is the Slate palette, shown on site-palettes.html. Every colour, face and space below is a --s- custom property; the pr- classes are the working block contract. Photo is a gradient placeholder.</p></div>
+<div class="cap">Harbor · Editorial · inline header · comfortable density · rounded images</div>
+<div class="panel pr-site pal-harbor tp-editorial">
+<header class="pr-header pr-header--inline"><div class="pr-header__in"><a class="pr-wordmark" href="#"><span class="pr-logo">JF</span>Jake Fear</a><ul class="pr-menu"><li><a href="#" aria-current="page">Home</a></li><li><a href="#">Résumé</a></li><li><a href="#">Articles</a></li><li><a href="#">Contact</a></li></ul></div></header>
+<section class="pr-hero pr-hero--left" style="--pr-ar:1/1">
+ <div class="pr-hero__body"><p class="pr-more" style="color:var(--s-ink-soft);text-transform:uppercase;letter-spacing:.08em;font-size:.8125rem;margin-bottom:12px">Product and engineering leader</p>
+ <h1>I build software teams that ship calmly.</h1>
+ <p class="pr-hero__lede">Twenty years across platform engineering, product delivery and small-business tooling. I help growing companies turn a tangle of systems into a few reliable ones, and the people running them into a team that likes Mondays.</p>
+ <div class="pr-hero__actions"><a class="pr-btn" href="#"><svg class="pr-icon"><use href="#i-download"/></svg>Download résumé</a><a class="pr-btn pr-btn--ghost" href="#">Get in touch</a></div></div>
+ <div class="pr-hero__img" style="background:var(--s-ph-sea)"></div>
+</section>
+<section class="pr-section pr-section--soft"><div class="pr-wrap">
+ <div class="pr-section__head"><div><h2 class="pr-section__title">What I do</h2><p class="pr-section__lede">Four things I am hired to do, most often in this order.</p></div></div>
+ <div class="pr-features pr-features--4">
+  <div class="pr-feature"><svg class="pr-icon"><use href="#i-compass"/></svg><h3>Technical strategy</h3><p>A roadmap a small team can actually finish, with the trade-offs written down.</p></div>
+  <div class="pr-feature"><svg class="pr-icon"><use href="#i-layers"/></svg><h3>Platform architecture</h3><p>Fewer moving parts: consolidate services, retire the fragile ones, document the rest.</p></div>
+  <div class="pr-feature"><svg class="pr-icon"><use href="#i-users"/></svg><h3>Engineering leadership</h3><p>Hiring, coaching and a delivery rhythm that survives the first bad quarter.</p></div>
+  <div class="pr-feature"><svg class="pr-icon"><use href="#i-gauge"/></svg><h3>Delivery and reliability</h3><p>Release pipelines, observability and on-call that lets people sleep.</p></div>
+ </div></div></section>
+<section class="pr-section"><div class="pr-wrap">
+ <div class="pr-section__head"><h2 class="pr-section__title">Career</h2><a class="pr-more" href="#">Full résumé (PDF)</a></div>
+ <ol class="pr-timeline">
+  <li class="pr-event"><div class="pr-event__when">2021 – present</div><div><h3>Principal consultant, Simple Agility</h3><div class="pr-event__place">Portland, Oregon · remote</div><p>Software and operations for small businesses: a shared publishing platform, back-office tooling and the observability to run them.</p></div></li>
+  <li class="pr-event"><div class="pr-event__when">2016 – 2021</div><div><h3>VP Engineering, Tidewater Logistics</h3><div class="pr-event__place">Seattle, Washington</div><p>Grew engineering from 9 to 46; moved a monolith to a dozen services without a customer-visible outage.</p></div></li>
+  <li class="pr-event"><div class="pr-event__when">2012 – 2016</div><div><h3>Director of Platform, Fieldnote</h3><div class="pr-event__place">Denver, Colorado</div><p>Built the platform group and the release process behind a field-service product used by 3,000 crews.</p></div></li>
+  <li class="pr-event"><div class="pr-event__when">2008 – 2012</div><div><h3>Senior engineer, Brightwater Systems</h3><div class="pr-event__place">Denver, Colorado</div><p>Payments and reporting services in Java; led the move to automated testing and continuous builds.</p></div></li>
+  <li class="pr-event"><div class="pr-event__when">2004 – 2008</div><div><h3>Software engineer, Cedar &amp; Pine</h3><div class="pr-event__place">Boulder, Colorado</div><p>Web applications for regional retailers, from first line of code to nightly deploys.</p></div></li>
+  <li class="pr-event"><div class="pr-event__when">2000 – 2004</div><div><h3>BSc Computer Science, University of Colorado</h3><div class="pr-event__place">Boulder, Colorado</div><p>Graduated with honours; teaching assistant for data structures.</p></div></li>
+ </ol></div></section>
+<section class="pr-section pr-section--soft"><div class="pr-wrap">
+ <div class="pr-section__head"><h2 class="pr-section__title">Latest articles</h2><a class="pr-more" href="#">All articles</a></div>
+ <div class="pr-posts">
+  <a class="pr-post" href="#"><div class="pr-post__img" style="background:var(--s-ph-sea)"></div><time>12 Nov 2026</time><h3>Why small teams should own fewer services</h3><p>Every service is a promise to keep running. A short audit for deciding which to keep.</p></a>
+  <a class="pr-post" href="#"><div class="pr-post__img" style="background:var(--s-ph-stone)"></div><time>29 Oct 2026</time><h3>Writing the runbook before the incident</h3><p>What to put in the first page, and what belongs in the second.</p></a>
+  <a class="pr-post" href="#"><div class="pr-post__img" style="background:var(--s-ph-field)"></div><time>3 Oct 2026</time><h3>Hiring your first platform engineer</h3><p>The three questions that told me more than any take-home exercise.</p></a>
+ </div></div></section>
+<section class="pr-section pr-section--accent"><div class="pr-wrap" style="text-align:center">
+ <h2 class="pr-section__title">Have a system that needs calming?</h2><p class="pr-section__lede" style="margin:8px auto 24px">I take on two or three engagements a year. Tell me what is on fire, or what is about to be.</p>
+ <a class="pr-btn pr-btn--ghost" style="color:var(--s-accent-ink)!important;border-color:var(--s-accent-ink)" href="#">Start a conversation</a></div></section>
+<footer class="pr-footer"><div class="pr-wrap"><div class="pr-footer__grid">
+ <div><div class="pr-footer__name">Jake Fear</div><p>Product and engineering leader</p><p style="margin-top:12px"><a href="#">jake@jakefear.example</a><br>+1 (555) 014-0172</p></div>
+ <div><h4>Portland</h4><p>1420 NW Lovejoy St, Suite 4<br>Portland, Oregon 97209<br>Mon – Thu, in person</p></div>
+ <div><h4>Lisbon</h4><p>Rua da Madalena 88, 2.º<br>1100-319 Lisboa, Portugal<br>March – October</p></div>
+</div><div class="pr-footer__colophon"><span>© 2026 Jake Fear. All rights reserved.</span><span><a href="#">Privacy</a> · Built with Pressroom</span></div></div></footer>
+</div>
+</body></html>
