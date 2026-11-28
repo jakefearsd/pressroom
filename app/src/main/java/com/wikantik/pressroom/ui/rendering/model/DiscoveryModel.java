@@ -138,7 +138,7 @@ public class DiscoveryModel implements Model {
      * fails leaves the block out rather than 500ing the page from its footer.
      */
     public List<WeblogEntryWrapper> moreFromSite(WeblogWrapper current) {
-        if (current == null || current.isSiteSpace() || !current.getShowMoreFromSite()) {
+        if (current == null || current.isSiteSpace() || !current.isMayShowOtherBlogs()) {
             return List.of();
         }
         try {

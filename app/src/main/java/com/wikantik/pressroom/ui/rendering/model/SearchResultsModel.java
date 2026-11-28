@@ -177,7 +177,7 @@ public class SearchResultsModel extends PageModel {
 		SearchHits own = indexMgr.find(
 				spec(SearchSpec.Scope.BLOG, handle, 0, OWN_IN_BLOG_VIEW), urlStrategy);
 		takeOwn(own);
-		if (searched != null && !Boolean.FALSE.equals(searched.getShowMoreFromSite())) {
+		if (searched != null && searched.mayShowOtherBlogs()) {
 			SearchHits others = indexMgr.find(
 					spec(SearchSpec.Scope.OTHER_BLOGS, handle, 0, OTHERS_IN_BLOG_VIEW), urlStrategy);
 			otherHits = others.hits();
