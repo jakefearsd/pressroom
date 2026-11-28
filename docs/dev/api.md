@@ -798,6 +798,26 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   field; `McpInstructions.TEXT` has one line on both (`McpInstructionsTest` requires the points; the text
   stays under 3,000 characters).
 
+## A weblog's menu
+
+- **`MenuApi`** (`GET`/`PUT /v1/weblogs/{handle}/menu`; public reference `docs/api/README.md`, "Menu") declares what
+  `WeblogSettingsApi` declares (weblog `ADMIN`, `GlobalPermission.LOGIN`, `@AdminScoped`, the read too): the spec
+  puts the menu with the blog's settings. Its own controller because the body and tag are its own.
+- **`MenuRules`** (`ui.controllers`, in `ScreenIndependenceTest`'s list) is the one home of the rules; a surface's
+  item record implements `MenuRules.Candidate` (`MenuDtos.MenuItem` does), so no copy of the fields sits between
+  them. Every broken rule is an `ItemError` with its index; the API raises each as a field error on
+  `items[i].<field>` (several make `request.invalidFields`). `kind` is a string on the wire, because MCP arguments
+  are derived only from strings, numbers, booleans, lists and records (`ArgumentDeriver`); `allowableValues` makes
+  it an enum in `openapi.json` and `schema.d.ts`.
+- **Rows, not content**: `weblog_menu_item` (V059), one row per item, page and category by id with `ON DELETE
+  CASCADE` (as is the weblog), so a deleted target takes its item and the weblog's removal needs no step of its
+  own. `WeblogMenuManager.replaceMenu` locks the weblog's menu until commit (`lockUntilCommit`), bulk-deletes the
+  old rows at once (EclipseLink writes inserts before deletes at commit, which would trip the unique
+  `(weblog_id, position)`), stores copies of the given items as new rows (an item read through `getMenu` is
+  managed: storing it would store nothing after the delete) and saves the weblog, which moves `lastModified`.
+- MCP: `weblogs` `get_menu` and `set_menu`. `McpInstructions` carries no line for it (the text sits at the
+  3,000-character cap); the actions' descriptions say what an item takes.
+
 ## Agent accounts
 
 - **An agent is a `pressroom_user` with `kind = AGENT` (V033)**: no password (`passphrase` is nullable

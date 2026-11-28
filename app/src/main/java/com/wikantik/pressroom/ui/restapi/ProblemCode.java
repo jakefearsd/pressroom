@@ -544,6 +544,18 @@ public enum ProblemCode {
     USER_OWN_PASSWORD_USE_PROFILE("user.ownPasswordUseProfile", ProblemType.CONFLICT, 0),
     /** {@code handle} names no weblog a membership can be granted on. */
     USER_WEBLOG_UNKNOWN("userWeblogs.weblogUnknown", ProblemType.INVALID_REQUEST, 0),
+    /** A weblog's menu was sent with more items than it may hold; {0} is the most. */
+    MENU_TOO_MANY("menu.tooMany", ProblemType.INVALID_REQUEST, 1),
+    /** A menu item's {@code kind} is not PAGE, POSTS, CATEGORY or URL. */
+    MENU_KIND_UNKNOWN("menuItem.kindUnknown", ProblemType.INVALID_REQUEST, 0),
+    /** A menu item carries a target field its kind does not use; {0} the kind, {1} the field. */
+    MENU_FIELD_NOT_FOR_KIND("menuItem.fieldNotForKind", ProblemType.INVALID_REQUEST, 2),
+    /** A menu item's {@code page} names no page of this weblog. */
+    MENU_PAGE_UNKNOWN("menuItem.pageUnknown", ProblemType.INVALID_REQUEST, 0),
+    /** A menu item's {@code category} names no category of this weblog. */
+    MENU_CATEGORY_UNKNOWN("menuItem.categoryUnknown", ProblemType.INVALID_REQUEST, 0),
+    /** A menu item's {@code url} is not an absolute http, https or mailto address, or names a user. */
+    MENU_URL_INVALID("menuItem.urlInvalid", ProblemType.INVALID_REQUEST, 0),
     /**
      * RFC 9457's {@code about:blank}, which MCP answers for an error reply
      * that brought no problem body of its own: the status is the reply's and

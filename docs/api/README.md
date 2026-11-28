@@ -66,6 +66,10 @@ worked changes):
   `category.imageInvalid`. See [Errors](#errors).
 - Neither new entry route is an MCP action: duplicating is an editing-screen convenience and sending a newsletter
   is a person's decision. See [MCP](#mcp).
+- `GET` and `PUT /api/v1/weblogs/{handle}/menu` read and replace a weblog's menu (the weblog's owner, with an
+  `ADMIN` token); MCP `weblogs` `get_menu` and `set_menu`. New problem codes `menu.tooMany`,
+  `menuItem.kindUnknown`, `menuItem.fieldNotForKind`, `menuItem.pageUnknown`, `menuItem.categoryUnknown`,
+  `menuItem.urlInvalid`. See [Menu](#menu).
 
 ## Changes in 0.16.3
 
@@ -152,6 +156,7 @@ Additive or narrower changes:
 - [Media](#media)
 - [Pages](#pages)
 - [Redirects](#redirects)
+- [Menu](#menu)
 - [Comments](#comments)
 - [Audits](#audits)
 - [Traffic](#traffic)
@@ -292,7 +297,7 @@ request: the token's `role`, and its `weblog` pin.
 |---------|--------|
 | `READ`  | GET only. |
 | `POST`  | GET, plus writes (POST/PATCH/DELETE) on ordinary content endpoints — entries, media, categories, pages. Still only what the owner's weblog permission allows: a contributor's (`EDIT_DRAFT`) token writes entries as the entry editor lets them (drafts; a publish is submitted for review, see [Entries](#entries)) and reads what the editor shows them, the categories, tags and media, but changes none of those. |
-| `ADMIN` | Everything `POST` can, plus every `/api/v1/admin/**` endpoint, the site-wide weblog list `GET /api/v1/weblogs`, one weblog's settings and theme (`PATCH /api/v1/weblogs/{handle}`; the `GET` is open to any weblog member and to `READ` tokens, see below, and its business picker `GET /api/v1/weblogs/{handle}/businesses`; not the per-weblog content APIs) and the Maintenance actions. |
+| `ADMIN` | Everything `POST` can, plus every `/api/v1/admin/**` endpoint, the site-wide weblog list `GET /api/v1/weblogs`, one weblog's settings and theme (`PATCH /api/v1/weblogs/{handle}`; the `GET` is open to any weblog member and to `READ` tokens, see below, and its business picker `GET /api/v1/weblogs/{handle}/businesses`; not the per-weblog content APIs), its menu (`GET`/`PUT /api/v1/weblogs/{handle}/menu`) and the Maintenance actions. |
 
 A non-write method (`GET`/`HEAD`) never needs more than `READ`. Anything else
 needs `POST` or `ADMIN`; a `READ`-role token gets a 403
@@ -789,6 +794,12 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `user.ownPasswordUseProfile` | 409 | `conflict` | `password` was sent for the caller's own account on `PATCH /v1/admin/users/{userName}`; use `PUT /v1/me/password`, which asks for the current password. |
 | `user.cantChangeOwnRole` | 409 | `conflict` | An administrator cannot remove their own administrator role. |
 | `userWeblogs.weblogUnknown` | 400 | `invalid-request` | `handle` names no existing weblog (the site space is never one). |
+| `menu.tooMany` | 400 | `invalid-request` | A menu was sent with more than 50 items. |
+| `menuItem.kindUnknown` | 400 | `invalid-request` | A menu item's `kind` is not `PAGE`, `POSTS`, `CATEGORY` or `URL`. |
+| `menuItem.fieldNotForKind` | 400 | `invalid-request` | A menu item carries a target its kind does not use (a `PAGE` item with a `url`). |
+| `menuItem.pageUnknown` | 400 | `invalid-request` | A menu item's `page` is not the id of a page of this weblog. |
+| `menuItem.categoryUnknown` | 400 | `invalid-request` | A menu item's `category` is not the id of a category of this weblog. |
+| `menuItem.urlInvalid` | 400 | `invalid-request` | A menu item's `url` is not an absolute `http`, `https` or `mailto` address, or carries a user name or password. |
 | `http.error` | the reply's (4xx) | `about:blank` | MCP only: a REST reply with no problem body of its own; `title` is the status phrase. |
 
 A 400 or 409 about one field carries `errors: [{"field", "message"}]`, where
@@ -1870,6 +1881,39 @@ whether a stale URL is still being asked for — and every *served* redirect
 also logs one line to the `pressroom.redirects` logger with the requested URI,
 referer, and user-agent for diagnosis.
 
+## Menu
+
+```
+GET /api/v1/weblogs/{handle}/menu
+PUT /api/v1/weblogs/{handle}/menu
+```
+
+A weblog's menu: the ordered items its pages show as their nav. Both routes are the weblog owner's, as its
+settings are (weblog `ADMIN`, an `ADMIN`-role token; the read too). Another weblog's menu, one your token is not
+pinned to, and the site space are a 404.
+
+Both answer, and `PUT` takes, `{"items": [...]}` in menu order. `PUT` replaces the whole menu; `{"items": []}`
+removes it, and the weblog shows its default nav again (its published nav pages, its posts and its categories).
+A saved menu changes the next render of every page. Each item:
+
+| Field | |
+|---|---|
+| `kind` | Required: `PAGE`, `POSTS`, `CATEGORY` or `URL`. |
+| `page` | A `PAGE` item's page: the id of a page of this weblog. A page in any status is accepted; one that is not published is left out of the menu until it is. |
+| `category` | A `CATEGORY` item's category: the id of a category of this weblog (a rename keeps the item). |
+| `url` | A `URL` item's address: an absolute `http` or `https` address with no user name or password, or a `mailto:` address; at most 2048 characters. `javascript:`, `data:`, `//host` and anything else are refused. |
+| `label` | Shown instead of the target's own title, at most 80 characters, plain text. Required on a `URL` item. |
+
+An item carries only its kind's field (a blank one counts as absent), and a menu holds at most 50 items. A
+refused `PUT` stores nothing and reports every broken rule on its item's index:
+
+```json
+{"status": 400, "code": "menuItem.urlInvalid",
+ "errors": [{"field": "items[1].url", "message": "url must be an http, https or mailto address, with no user name or password in it.", "code": "menuItem.urlInvalid"}]}
+```
+
+A page or category deleted later takes its item with it. MCP: `weblogs` `get_menu` and `set_menu`.
+
 ## Comments
 
 ```
@@ -2620,7 +2664,7 @@ claude mcp add --transport http pressroom https://blog.example.com/api/mcp \
 |---|---|
 | `whoami` | |
 | `site_info` | |
-| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses` |
+| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses`, `get_menu`, `set_menu` |
 | `entries` | `list`, `get`, `create`, `update`, `trash`, `restore`, `delete_forever`, `preview`, `revisions`, `revision`, `restore_revision`, `keep_revision`, `unkeep_revision` |
 | `categories` | `list`, `create`, `update`, `delete`, `list_tags` |
 | `media` | `list`, `get`, `import`, `update`, `crop`, `delete`, `list_directories`, `create_directory`, `delete_directory`, `update_directory` |

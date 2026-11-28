@@ -49,6 +49,7 @@ public abstract class WebloggerImpl implements Weblogger {
     private final FileContentManager   fileContentManager;
     private final WeblogPageManager    weblogPageManager;
     private final WeblogRedirectManager weblogRedirectManager;
+    private final WeblogMenuManager    weblogMenuManager;
     private final BusinessManager     businessManager;
     private final CommentManager      commentManager;
     private final EventManager         eventManager;
@@ -83,6 +84,7 @@ public abstract class WebloggerImpl implements Weblogger {
         FileContentManager   fileContentManager,
         WeblogPageManager    weblogPageManager,
         WeblogRedirectManager weblogRedirectManager,
+        WeblogMenuManager    weblogMenuManager,
         BusinessManager      businessManager,
         CommentManager       commentManager,
         EventManager         eventManager,
@@ -107,6 +109,7 @@ public abstract class WebloggerImpl implements Weblogger {
         this.fileContentManager  = fileContentManager;
         this.weblogPageManager   = weblogPageManager;
         this.weblogRedirectManager = weblogRedirectManager;
+        this.weblogMenuManager   = weblogMenuManager;
         this.businessManager     = businessManager;
         this.commentManager      = commentManager;
         this.eventManager        = eventManager;
@@ -228,6 +231,11 @@ public abstract class WebloggerImpl implements Weblogger {
     @Override
     public WeblogRedirectManager getWeblogRedirectManager() {
         return weblogRedirectManager;
+    }
+
+    @Override
+    public WeblogMenuManager getWeblogMenuManager() {
+        return weblogMenuManager;
     }
 
     @Override

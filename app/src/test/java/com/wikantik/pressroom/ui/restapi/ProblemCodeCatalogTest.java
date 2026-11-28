@@ -309,6 +309,12 @@ class ProblemCodeCatalogTest {
                         "user.cantDisableSelf",
                         "user.cantChangeOwnRole",
                         "userWeblogs.weblogUnknown",
+                        "menu.tooMany",
+                        "menuItem.kindUnknown",
+                        "menuItem.fieldNotForKind",
+                        "menuItem.pageUnknown",
+                        "menuItem.categoryUnknown",
+                        "menuItem.urlInvalid",
                         "user.ownPasswordUseProfile",
                         "http.error"),
                 Arrays.stream(ProblemCode.values()).map(ProblemCode::code).collect(Collectors.toSet()));

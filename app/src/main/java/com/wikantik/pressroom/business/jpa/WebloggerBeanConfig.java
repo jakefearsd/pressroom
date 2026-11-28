@@ -41,6 +41,7 @@ import com.wikantik.pressroom.business.EntryIndexer;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
+import com.wikantik.pressroom.business.WeblogMenuManager;
 import com.wikantik.pressroom.business.WeblogRedirectManager;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.CommentManager;
@@ -178,6 +179,11 @@ public class WebloggerBeanConfig {
     }
 
     @Bean
+    public WeblogMenuManager weblogMenuManager(@Lazy Weblogger weblogger, JPAPersistenceStrategy strategy) {
+        return new JPAWeblogMenuManagerImpl(weblogger, strategy);
+    }
+
+    @Bean
     public BusinessManager businessManager(JPAPersistenceStrategy strategy) {
         return new JPABusinessManagerImpl(strategy);
     }
@@ -275,6 +281,7 @@ public class WebloggerBeanConfig {
             FileContentManager fileContentManager,
             WeblogPageManager weblogPageManager,
             WeblogRedirectManager weblogRedirectManager,
+            WeblogMenuManager weblogMenuManager,
             BusinessManager businessManager,
             CommentManager commentManager,
             EventManager eventManager,
@@ -300,6 +307,7 @@ public class WebloggerBeanConfig {
                 fileContentManager,
                 weblogPageManager,
                 weblogRedirectManager,
+                weblogMenuManager,
                 businessManager,
                 commentManager,
                 eventManager,
