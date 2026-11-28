@@ -1,5 +1,5 @@
 /**
- * The field schemas of the page blocks (hero, features, cards, timeline, posts, section): what the
+ * The field schemas of the page blocks (hero, features, cards, timeline, posts, section, file): what the
  * block form shows and what the serialiser writes. A hand mirror of
  * app/src/main/resources/com/wikantik/pressroom/business/shortcodes/block-schemas.json, the single
  * source of truth the Java handlers read (a build-time JSON import would reach outside src);
@@ -81,6 +81,13 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
     fields: [
       { name: 'tone', kind: 'choice', required: false, choices: ['soft','strong','accent'] },
       { name: 'body', kind: 'opaque', required: true }
+    ],
+    child: null
+  },
+  file: {
+    fields: [
+      { name: 'id', kind: 'media', required: true, imagesOnly: false },
+      { name: 'title', kind: 'text', required: false }
     ],
     child: null
   }

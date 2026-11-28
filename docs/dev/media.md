@@ -20,6 +20,9 @@ resolves through the index at the end of `CLAUDE.md`.
   raster). Such a file is stored and served; it gets no thumbnail,
   renditions or crop, and a WARN says why. Every decode goes through it
   (`ImageDecodingTest` fails on a plain `ImageIO.read(...)` in main code).
+- **A content type may be 255 characters** (`ColumnWidths.MEDIA_CONTENT_TYPE`,
+  V062). It was 50 until 0.19.0, which refused every Office upload (a `.pptx`
+  is 73); `MediaUploads` refuses a longer type before opening the stream.
 - **Serving** (`MediaResponseHeaders`): a stored content type is the
   uploader's claim, so every response is `nosniff`; raster images, audio,
   video, PDF and plain text are inline; SVG is inline under a script-free
@@ -118,12 +121,24 @@ resolves through the index at the end of `CLAUDE.md`.
   controller snapshots `PressroomMessages.getErrorCount()` around each call,
   and a partly-failed batch shows both what landed and what did not.
 - **`MediaFile.sharedForGallery` / `pressroom_mediafile.is_public` are gone** (`V024`).
-- `EntryAddWithMediaFileController` (entry from selected files) seeds the
-  draft with `[image id=".."]`, not hand-built `<img>` markup, so alt text
-  and the rendition ladder arrive through the normal path.
+- "New entry from media" (`useMediaPrefill` in `EntryEditor.tsx`, once
+  `EntryAddWithMediaFileController`) seeds the draft with what the chooser
+  inserts (`mediaInsertText`): `[image id=".."]` for an image, `[file id=".."]`
+  for anything else, never hand-built `<img>` or `<a>` markup, so alt text, the
+  rendition ladder and the download card arrive through the normal path.
 - **`MediaFile.contentHash` (V032)** is SHA-256 lower-case hex, set from the bytes as they stream
   to disk in `persistNewMediaFile` (a `DigestInputStream`, so no upload is held in memory). It is
   cleared by `updateMediaFile(…, InputStream)` and `cropMediaFile`, since the file is no longer the
   bytes it was imported as. `MediaImports` matches per directory by it, and a file without one
   (from before V032) is simply not matched. There is no unique constraint, so two concurrent
   identical imports can both store.
+
+## No document previews
+
+A `[file]` card shows its type icon for every kind of file, PDFs included:
+Pressroom renders no document previews (Jake's ruling in Sites phase 4; the
+spec's first-page thumbnail was dropped). The dormant support phase 4 had built
+for one is gone: no `_pv` sibling file, no `?pv=true` serving branch (the
+parameter is ignored, so such a URL serves the original under the usual refusal
+rules; `MediaResourceServletPvParameterTest`), no preview URL on
+`URLStrategy` or `MediaFileWrapper`.

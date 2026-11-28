@@ -5,7 +5,6 @@ import { http, HttpResponse } from 'msw';
 import { diffLines } from '../../../src/admin/editor/RevisionsCard';
 import { SEO_DESCRIPTION_MAX, SEO_DESCRIPTION_MIN, SEO_TITLE_MAX } from '../../../src/admin/editor/EntryRail';
 import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
-import { markdownLink } from '../../../src/admin/screens/EntryEditor';
 import { API, cm, lastRequest, open, problem, resetState, server, state } from './harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
@@ -225,11 +224,10 @@ describe('trashed entries', () => {
 });
 
 describe('new entry from media (?mediaId=)', () => {
-  it('seeds the text with an [image] shortcode per image and a link for another file, skipping what is not found', async () => {
+  it('seeds the text with an [image] shortcode per image and a [file] shortcode for another file, skipping what is not found', async () => {
     open('/weblogs/alpha/entries/new?mediaId=img1&mediaId=gone&mediaId=doc1');
     await screen.findByLabelText('Category');
-    expect(cm().state.doc.toString()).toBe(
-      '[image id="img1"]\n\n<a href=\'https://x/m/doc1\'>guide.pdf</a> (99 bytes, application/pdf)');
+    expect(cm().state.doc.toString()).toBe('[image id="img1"]\n\n[file id="doc1"]');
   });
 
   it('shows another failure of the lookup rather than an empty editor', async () => {
@@ -241,10 +239,6 @@ describe('new entry from media (?mediaId=)', () => {
 });
 
 describe('units', () => {
-  it('markdownLink neutralises brackets, spaces and parentheses', () => {
-    expect(markdownLink('a [b].pdf', 'https://x/a b (1).pdf')).toBe('[a b.pdf](https://x/a%20b%20%281%29.pdf)');
-  });
-
   it('diffLines drops the file header and blank lines but keeps hunks', () => {
     expect(diffLines('--- a\n+++ b\n@@ -1 +1 @@\n-x\n+y\n context\n')).toEqual(['@@ -1 +1 @@', '-x', '+y', ' context']);
   });

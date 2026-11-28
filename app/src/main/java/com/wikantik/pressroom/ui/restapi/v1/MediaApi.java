@@ -137,7 +137,7 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
     }
 
     /**
-     * Import an image from a public URL through {@link MediaImports}: 201
+     * Import a file of any allowed type from a public URL through {@link MediaImports}: 201
      * with a Location for a new file, 200 with the file already in the
      * directory when the bytes match one. The checks before any network
      * request are this endpoint's own and log their refusal on the same
@@ -160,7 +160,7 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
         }
         MediaImports.Imported imported;
         try {
-            imported = MediaImports.importImage(weblogger, imageFetcher, weblog, directory,
+            imported = MediaImports.importFile(weblogger, imageFetcher, weblog, directory,
                     body.url(), body.name(), body.altText());
         } catch (MediaImports.ImportRefused e) {
             // The import step's own text, passed through whole (ImportRefused: safe to show).

@@ -26,7 +26,7 @@ function block(name: string, snippet: string): ShortcodeCard {
  * Labels: shortcode.image.label shortcode.gallery.label shortcode.map.label shortcode.cta.label
  * shortcode.faq.label shortcode.video.label shortcode.contact.label shortcode.subscribe.label
  * shortcode.hero.label shortcode.features.label shortcode.cards.label shortcode.timeline.label
- * shortcode.posts.label shortcode.section.label
+ * shortcode.posts.label shortcode.section.label shortcode.file.label
  */
 export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'image', labelKey: 'shortcode.image.label', snippet: '', usesMediaChooser: true },
@@ -53,5 +53,6 @@ export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   block('timeline',
     '[timeline]\n[event when="2020 to 2024" title="Role" place="Company"]What you did.[/event]\n[/timeline]'),
   block('posts', '[posts count="3" title="Latest articles"]'),
-  block('section', '[section tone="soft"]\nBlocks and text go here.\n[/section]')
+  block('section', '[section tone="soft"]\nBlocks and text go here.\n[/section]'),
+  block('file', '[file id="media-id" title="Document title"]')
 ];

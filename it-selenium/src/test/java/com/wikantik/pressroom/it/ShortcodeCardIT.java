@@ -65,7 +65,7 @@ class ShortcodeCardIT extends PressroomIT {
                 "Image…", "Photo gallery", "Map with pins",
                 "Call to action", "Questions and answers", "Video", "Contact form",
                 "Subscribe form", "Hero banner", "Feature columns", "Cards", "Timeline",
-                "Latest posts", "Section"));
+                "Latest posts", "Section", "Document download"));
 
         // The menu now hangs off a button INSIDE the toolbar, so the toolbar's
         // own overflow decides whether the menu is a menu or a 22px-tall

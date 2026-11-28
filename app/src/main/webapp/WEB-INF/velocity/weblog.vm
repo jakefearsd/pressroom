@@ -1409,7 +1409,7 @@ window.pressroomPreviewInit = (function (prev) {
 
 #**
 The showBlockStyles macro: the base look of the page blocks ([hero], [features],
-[cards], [timeline], [posts], [section]). The showContentAssets macro calls it, so it
+[cards], [timeline], [posts], [section], [file]). The showContentAssets macro calls it, so it
 ships in every bundled head, once, through the same path as the callouts.
 
 Every rule starts with :where($pressroomContentScope), which adds no specificity. Layout
@@ -1443,6 +1443,9 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
   posts     div.pb-posts (h2.pb-posts-title, div.pb-posts-list > div.pb-post
             (div.pb-post-media > a > picture > img, div.pb-post-body (p.pb-post-date,
             h3.pb-post-title > a)))
+  file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
+            (div.pb-file-thumb > span.pb-icon.pb-icon-NAME, div.pb-file-body
+            (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
 *#
 #macro(showBlockStyles)
 <link rel="stylesheet" href="$url.site/images/blocks/icons.css">
@@ -1747,6 +1750,51 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a { color: inherit; text-decoration: none; }
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a:hover { text-decoration: underline; }
 
+/* Files: a download card. The thumbnail is a fixed box, so the layout does not shift when a
+   preview arrives; the title's link stretches over the whole card. */
+:where($pressroomContentScope) .pb-file {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--pb-gap, 1.5rem);
+  align-items: center;
+  margin: var(--pb-gap, 1.5rem) 0;
+  padding: calc(var(--pb-gap, 1.5rem) / 2);
+  border: 1px solid var(--pb-line, currentColor);
+  border-radius: var(--pb-radius, 6px);
+  background-color: var(--pb-surface, transparent);
+  color: var(--pb-ink, inherit);
+}
+:where($pressroomContentScope) .pb-file-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: calc(var(--pb-radius, 6px) / 2);
+  color: var(--pb-accent, #2f5d8a);
+}
+:where($pressroomContentScope) :is(.pb-file-pdf, .pb-file-document, .pb-file-spreadsheet, .pb-file-slides, .pb-file-archive, .pb-file-other) .pb-file-thumb {
+  background-color: color-mix(in srgb, var(--pb-accent, #2f5d8a) 10%, transparent);
+}
+:where($pressroomContentScope) .pb-file-body { min-width: 0; }
+:where($pressroomContentScope) .pb-file .pb-file-title {
+  margin: 0 0 .25em;
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.1em;
+  line-height: 1.3;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+:where($pressroomContentScope) .pb-file .pb-file-title a { color: inherit; text-decoration: none; }
+:where($pressroomContentScope) .pb-file .pb-file-title a::after { content: ""; position: absolute; inset: 0; }
+:where($pressroomContentScope) .pb-file .pb-file-title a:hover { text-decoration: underline; }
+:where($pressroomContentScope) .pb-file .pb-file-meta { margin: 0; color: var(--pb-ink-soft, inherit); font-size: .9em; }
+:where($pressroomContentScope) .pb-file-type { text-transform: uppercase; letter-spacing: .04em; }
+:where($pressroomContentScope) .pb-file-size::before { content: "\00b7"; margin: 0 .5em; }
+:where($pressroomContentScope) :is(.pb-tone-accent, .pb-tone-strong) .pb-file .pb-file-thumb { color: inherit; }
+
 @media (max-width: 40rem) {
   :where($pressroomContentScope) .pb-hero { flex-direction: column; align-items: stretch; }
   :where($pressroomContentScope) :is(.pb-hero-left, .pb-hero-right) .pb-hero-media { order: 0; }
@@ -1755,6 +1803,7 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
   :where($pressroomContentScope) .pb-cols-2 { grid-template-columns: minmax(0, 1fr); }
   :where($pressroomContentScope) :is(.pb-cols-3, .pb-cols-4) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :where($pressroomContentScope) .pb-cards-list .pb-card { grid-template-columns: minmax(0, 1fr); }
+  :where($pressroomContentScope) .pb-file { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: calc(var(--pb-gap, 1.5rem) / 2); }
   :where($pressroomContentScope) .pb-timeline::before { left: .35em; }
   :where($pressroomContentScope) .pb-timeline .pb-event { grid-template-columns: minmax(0, 1fr); gap: .15em; padding-left: 1.5em; }
   :where($pressroomContentScope) .pb-event::after { left: 0; }

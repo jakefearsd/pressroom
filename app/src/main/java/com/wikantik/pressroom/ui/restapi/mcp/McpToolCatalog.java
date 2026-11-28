@@ -86,12 +86,12 @@ public final class McpToolCatalog {
                     action("delete", "Delete a category; moveTo names where its entries go.",
                             "DELETE " + W + "/categories/{id}"),
                     action("list_tags", "List the weblog's tags.", "GET " + W + "/tags")),
-            tool("media", "A weblog's media files and folders. Add an image with import (a public URL); "
+            tool("media", "A weblog's media files and folders. Add a file with import (a public URL); "
                     + "uploading files is REST-only.", false,
                     action("list", "List media files, optionally in one directory.", "GET " + W + "/media"),
                     action("get", "One media file.", "GET " + W + "/media/{id}"),
-                    action("import", "Import an image from a public http(s) URL; use its id as an entry's "
-                            + "featuredImageId.", "POST " + W + "/media/imports"),
+                    action("import", "Import an image or document from a public http(s) URL; an image's id works as "
+                            + "an entry's featuredImageId.", "POST " + W + "/media/imports"),
                     action("update", "Change alt text, focal point, name or directory.",
                             "PATCH " + W + "/media/{id}"),
                     action("crop", "Crop an image to a rectangle (x, y, width, height). It cannot be undone: the "
@@ -235,9 +235,9 @@ public final class McpToolCatalog {
                     + "the entry's text and fields already, and entries create makes a draft from them."),
             sessionOnly("POST " + W + "/entries/{id}/send-newsletter"),
             new Exclusion("POST " + W + "/media", "Multipart file upload; a tool call carries JSON. "
-                    + "Use media import to add an image by URL."),
+                    + "Use media import to add a file by URL."),
             new Exclusion("PUT " + W + "/media/{id}/content", "Multipart file replacement; a tool call carries "
-                    + "JSON. Import the new image by URL instead."),
+                    + "JSON. Import the new file by URL instead."),
             new Exclusion("GET /v1/meta/weblog-options", "A screen's picker (themes with previews, every locale and "
                     + "time zone); creating a weblog with a wrong theme answers with the themes on offer."),
             new Exclusion("GET " + W + "/themes", "A screen's picker; changing the theme with a wrong one answers "
