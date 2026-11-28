@@ -18,6 +18,7 @@
 package com.wikantik.pressroom.business;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The video, audio and caption files an author may upload, as one closed
@@ -46,6 +47,9 @@ public final class MediaKinds {
             Map.entry(M4A, M4A), Map.entry("audio/x-m4a", M4A), Map.entry("audio/m4a", M4A),
             Map.entry(OGG, OGG), Map.entry(VTT, VTT));
 
+    /** Stated types that say nothing about the content: the extension decides. */
+    private static final Set<String> EXTENSION_DECIDES = Set.of("application/octet-stream", "application/ogg");
+
     private static final Map<String, String> BY_EXTENSION = Map.ofEntries(
             Map.entry("mp4", MP4), Map.entry("m4v", MP4), Map.entry("webm", WEBM),
             Map.entry("mp3", MPEG), Map.entry("m4a", M4A),
@@ -55,7 +59,12 @@ public final class MediaKinds {
     private MediaKinds() {
     }
 
-    /** The kind of a file from its content type, else its extension; unknown or null is {@link Kind#NONE}. */
+    /**
+     * The kind of a file: its content type decides when it names a type; the
+     * extension decides only when the type is absent, blank, octet-stream or
+     * application/ogg. Any other type (text/html, application/pdf) is
+     * {@link Kind#NONE} whatever the name says.
+     */
     public static Kind kindOf(String contentType, String fileName) {
         String canonical = canonicalType(contentType, fileName);
         if (canonical == null) {
@@ -67,12 +76,20 @@ public final class MediaKinds {
         return canonical.startsWith("audio/") ? Kind.AUDIO : Kind.CAPTIONS;
     }
 
-    /** The canonical stored type for the file (the table above), or null when it is not one of ours. */
+    /**
+     * The canonical stored type for the file (the table above), or null when
+     * it is not one of ours. A stated type outside the table is never
+     * rescued by the extension; see {@link #kindOf}.
+     */
     public static String canonicalType(String contentType, String fileName) {
         if (contentType != null) {
-            String byType = BY_TYPE.get(baseType(contentType));
+            String base = baseType(contentType);
+            String byType = BY_TYPE.get(base);
             if (byType != null) {
                 return byType;
+            }
+            if (!base.isEmpty() && !EXTENSION_DECIDES.contains(base)) {
+                return null;
             }
         }
         if (fileName != null) {

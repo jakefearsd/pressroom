@@ -45,7 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -205,11 +207,19 @@ class MediaUploadsTest {
                 new PressroomMessages());
 
         ArgumentCaptor<MediaFile> captor = ArgumentCaptor.forClass(MediaFile.class);
-        verify(manager, org.mockito.Mockito.times(2))
-                .createMediaFile(org.mockito.ArgumentMatchers.eq(weblog), captor.capture(), any());
+        verify(manager, times(2))
+                .createMediaFile(eq(weblog), captor.capture(), any());
         assertEquals("text/vtt", captor.getAllValues().get(0).getContentType());
         assertEquals("audio/mp4", captor.getAllValues().get(1).getContentType());
         assertEquals("text/vtt", MediaUploads.effectiveContentType("application/octet-stream", "a.vtt"));
+    }
+
+    /** Characterisation: passes against the old code too; the old extension lookup is unchanged for non-AV files. */
+    @Test
+    void otherFilesClaimingOctetStreamKeepTheirOldEffectiveTypes() {
+        assertEquals("image/png", MediaUploads.effectiveContentType("application/octet-stream", "a.png"));
+        // the JDK type map does not know pdf, so the generic type stays
+        assertEquals("application/octet-stream", MediaUploads.effectiveContentType("application/octet-stream", "a.pdf"));
     }
 
     @Test

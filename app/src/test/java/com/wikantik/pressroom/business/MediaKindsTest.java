@@ -104,4 +104,13 @@ class MediaKindsTest {
         assertEquals("audio/ogg", MediaKinds.canonicalType("application/ogg", "a.opus"));
         assertEquals(Kind.NONE, MediaKinds.kindOf("application/ogg", "a.ogv"));
     }
+
+    @Test
+    void aKnownOtherTypeIsNotOverriddenByTheExtension() {
+        assertEquals(Kind.NONE, MediaKinds.kindOf("text/html", "x.mp4"));
+        assertEquals(Kind.NONE, MediaKinds.kindOf("application/pdf", "x.mp4"));
+        assertNull(MediaKinds.canonicalType("application/pdf", "x.mp4"));
+        assertNull(MediaKinds.canonicalType("text/html; charset=utf-8", "x.vtt"));
+        assertFalse(MediaKinds.isAv("text/html", "x.mp4"));
+    }
 }
