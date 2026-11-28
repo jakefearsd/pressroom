@@ -122,7 +122,7 @@ describe('SiteLook', () => {
     expect(row).not.toBeNull();
     expect(note?.contains(row)).toBe(false);
     expect(row).toHaveTextContent(/on every theme/);
-    expect(row.closest('[inert]')).toBeNull();
+    expect(row?.closest('[inert]')).toBeNull();
     expect(screen.getByRole('button', { name: 'Choose favicon image' })).toBeEnabled();
   });
 
