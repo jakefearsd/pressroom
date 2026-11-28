@@ -113,7 +113,7 @@ class WeblogSettingsApiCustomDomainTest {
         patch("vhostblog",
                 new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "moved.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
         assertEquals("moved.example.com",
                 get("vhostblog").customDomain());
     }
@@ -125,7 +125,7 @@ class WeblogSettingsApiCustomDomainTest {
                 patch("vhostblog",
                         new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "not a hostname",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
         assertEquals(400, thrown.getStatus());
     }
 
@@ -135,7 +135,7 @@ class WeblogSettingsApiCustomDomainTest {
                 patch("plainblog",
                         new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "vhost.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
         assertEquals(409, thrown.getStatus());
     }
 
@@ -149,7 +149,7 @@ class WeblogSettingsApiCustomDomainTest {
         AdminDtos.WeblogView view = patch("vhostblog",
                 new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "vhost.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
         assertEquals("vhost.example.com", view.customDomain());
     }
 
@@ -166,7 +166,7 @@ class WeblogSettingsApiCustomDomainTest {
                 patch("plainblog",
                         new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "blog.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
         assertEquals(400, thrown.getStatus());
     }
 
@@ -176,7 +176,7 @@ class WeblogSettingsApiCustomDomainTest {
         AdminDtos.WeblogView view = patch("plainblog",
                 new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "blog.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null));
         assertEquals("blog.example.com", view.customDomain());
     }
 
@@ -186,7 +186,7 @@ class WeblogSettingsApiCustomDomainTest {
                 patch("plainblog",
                         new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null,
                         "vhost.example.com",
-                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)));
         assertEquals(409, thrown.getStatus());
         assertEquals("customDomain", thrown.getFieldErrors().get(0).field());
     }

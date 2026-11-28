@@ -20,6 +20,7 @@ import com.wikantik.pressroom.business.discovery.DiscoveryStatus;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
+import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.AccountRoles;
 import com.wikantik.pressroom.ui.controllers.CustomDomainRules;
@@ -286,6 +287,23 @@ public final class AdminDtos {
                                       + "site's privacy page, if it has one). Kept while that page is a draft or "
                                       + "in the trash, when the footer falls back.")
                               String privacyPage,
+                              @Schema(description = "The colour set of the site theme: CHALK (the default), HARBOR, LINEN, SAGE, PLUM, NEWSPRINT, SLATE (dark) or EMBER (dark).",
+                                      allowableValues = {"CHALK", "HARBOR", "LINEN", "SAGE", "PLUM", "NEWSPRINT", "SLATE", "EMBER"})
+                              String sitePalette,
+                              @Schema(description = "The font pair of the site theme: SYSTEM (the default), STUDIO, EDITORIAL, PLEX, GALLERY or WARM.",
+                                      allowableValues = {"SYSTEM", "STUDIO", "EDITORIAL", "PLEX", "GALLERY", "WARM"})
+                              String siteTypePair,
+                              @Schema(description = "The header layout of the site theme: INLINE (the default), CENTRED or MINIMAL.",
+                                      allowableValues = {"INLINE", "CENTRED", "MINIMAL"})
+                              String siteHeader,
+                              @Schema(description = "The spacing of the site theme: COMFORTABLE (the default) or COMPACT.",
+                                      allowableValues = {"COMFORTABLE", "COMPACT"})
+                              String siteDensity,
+                              @Schema(description = "The image corners of the site theme: ROUNDED (the default) or SQUARE.",
+                                      allowableValues = {"ROUNDED", "SQUARE"})
+                              String siteImages,
+                              @Schema(description = "Id of an image in this blog's media shown as the site theme's logo; absent when there is none (the header then shows the blog name).")
+                              String siteLogo,
                               @Schema(description = "The same value as theme, under its older name.",
                                       deprecated = true)
                               String editorTheme,
@@ -317,7 +335,8 @@ public final class AdminDtos {
         public WeblogView withoutAdminOnlyFields() {
             return new WeblogView(id, handle, name, tagline, copyright, null, locale, timeZone,
                     entryDisplayCount, active, commentsEnabled, commentNotify, showMoreFromSite, shareRowEnabled,
-                    entryOrder, pageWidth, frontPage, privacyPage, editorTheme, theme, null, customDomain, icon, about,
+                    entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
+                    siteImages, siteLogo, editorTheme, theme, null, customDomain, icon, about,
                     newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
                     subscribeForm, customDomainOutsideCertZone);
         }
@@ -420,10 +439,27 @@ public final class AdminDtos {
                                        + "points to; without one the footer links the site's privacy page. Kept "
                                        + "while the page is a draft or trashed. Remove with clear.")
                                String privacyPage,
+                               @Schema(description = "The colour set of the site theme: CHALK (the default), HARBOR, LINEN, SAGE, PLUM, NEWSPRINT, SLATE (dark) or EMBER (dark). Any case; kept when the theme is not site. Not clearable.",
+                                       allowableValues = {"CHALK", "HARBOR", "LINEN", "SAGE", "PLUM", "NEWSPRINT", "SLATE", "EMBER"})
+                               String sitePalette,
+                               @Schema(description = "The font pair of the site theme: SYSTEM (the default), STUDIO, EDITORIAL, PLEX, GALLERY or WARM. Any case; kept when the theme is not site. Not clearable.",
+                                       allowableValues = {"SYSTEM", "STUDIO", "EDITORIAL", "PLEX", "GALLERY", "WARM"})
+                               String siteTypePair,
+                               @Schema(description = "The header layout of the site theme: INLINE (the default), CENTRED or MINIMAL. Any case; kept when the theme is not site. Not clearable.",
+                                       allowableValues = {"INLINE", "CENTRED", "MINIMAL"})
+                               String siteHeader,
+                               @Schema(description = "The spacing of the site theme: COMFORTABLE (the default) or COMPACT. Any case; kept when the theme is not site. Not clearable.",
+                                       allowableValues = {"COMFORTABLE", "COMPACT"})
+                               String siteDensity,
+                               @Schema(description = "The image corners of the site theme: ROUNDED (the default) or SQUARE. Any case; kept when the theme is not site. Not clearable.",
+                                       allowableValues = {"ROUNDED", "SQUARE"})
+                               String siteImages,
+                               @Schema(description = "Id of an image in this blog's media to show as the site theme's logo. Remove with clear.")
+                               String siteLogo,
                                @Schema(description = THEME_DESCRIPTION)
                                String theme,
                                @Schema(description = "Fields to remove: tagline, copyright, customDomain, icon, about, "
-                                       + "newsletterListUuid, businessId, frontPage, privacyPage, "
+                                       + "newsletterListUuid, businessId, frontPage, privacyPage, siteLogo, "
                                        + "placeType, placeLocality, placeRegion, placeCountry, placeLat with "
                                        + "placeLng, bookingUrl. Null never removes anything.")
                                List<String> clear) {
@@ -440,6 +476,7 @@ public final class AdminDtos {
             .field("businessId", b -> b.setBusinessId(null))
             .field("frontPage", b -> b.setFrontPageId(null))
             .field("privacyPage", b -> b.setPrivacyPageId(null))
+            .field("siteLogo", b -> b.setSiteLogo(null))
             .field("placeType", b -> b.setPlaceType(null))
             .field("placeLocality", b -> b.setPlaceLocality(null))
             .field("placeRegion", b -> b.setPlaceRegion(null))
@@ -485,6 +522,9 @@ public final class AdminDtos {
                 !Boolean.FALSE.equals(weblog.getShowMoreFromSite()),
                 !Boolean.FALSE.equals(weblog.getShareRowEnabled()), weblog.entryOrder().name(),
                 weblog.pageWidth().name(), weblog.getFrontPageId(), weblog.getPrivacyPageId(),
+                weblog.siteSettings().palette().name(), weblog.siteSettings().typePair().name(),
+                weblog.siteSettings().header().name(), weblog.siteSettings().density().name(),
+                weblog.siteSettings().images().name(), weblog.getSiteLogoId(),
                 weblog.getEditorTheme(),
                 weblog.getEditorTheme(), weblog.getCreatorUserName(), weblog.getCustomDomain(), weblog.getIconPath(),
                 weblog.getAbout(), weblog.getNewsletterListUuid(),
@@ -567,6 +607,12 @@ public final class AdminDtos {
         setIfPresent(enumName(patch.pageWidth(), PageWidth::parse), bean::setPageWidth);
         setIfPresent(patch.frontPage(), bean::setFrontPageId);
         setIfPresent(patch.privacyPage(), bean::setPrivacyPageId);
+        setIfPresent(enumName(patch.sitePalette(), SiteSettings.Palette::parse), bean::setSitePalette);
+        setIfPresent(enumName(patch.siteTypePair(), SiteSettings.TypePair::parse), bean::setSiteTypePair);
+        setIfPresent(enumName(patch.siteHeader(), SiteSettings.HeaderStyle::parse), bean::setSiteHeader);
+        setIfPresent(enumName(patch.siteDensity(), SiteSettings.Density::parse), bean::setSiteDensity);
+        setIfPresent(enumName(patch.siteImages(), SiteSettings.ImageStyle::parse), bean::setSiteImages);
+        setIfPresent(patch.siteLogo(), bean::setSiteLogo);
         setIfPresent(patch.customDomain(), bean::setCustomDomain);
         setIfPresent(patch.icon(), bean::setIcon);
         setIfPresent(patch.about(), bean::setAbout);

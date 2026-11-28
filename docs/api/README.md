@@ -386,7 +386,7 @@ The clearable fields, per resource:
   none; publishing with none means now, scheduling with none is refused) and
   `strand` (takes the entry out of its strand). `geoLatitude` and `geoLongitude` clear together, as a pair.
 - **Weblog:** `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `placeType`,
+  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `placeType`,
   `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`, `placeLng` and
   `bookingUrl`. `placeLat` and `placeLng` clear together.
 - **Page:** `metaTitle`, `searchDescription`, `canonicalUrl` and `ogImageId`.
@@ -2324,7 +2324,7 @@ with the new weblog and a `Location` header.
 `null`, is unchanged. To remove a value, name its field in `clear`
 (`"clear": ["about", "bookingUrl"]`); `clear` applies only to updates. The
 clearable weblog fields are `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`,
+`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`,
 `placeType`, `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`,
 `placeLng` and `bookingUrl`; `placeLat` and `placeLng` clear together, as a
 pair. The weblog view shows all of the fields below. The eleven settings

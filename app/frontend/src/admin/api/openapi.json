@@ -6674,6 +6674,35 @@
             "type" : "string",
             "description" : "Id of the published page of this blog the footer's privacy link points to; absent when none is chosen (the footer then links the site's privacy page, if it has one). Kept while that page is a draft or in the trash, when the footer falls back."
           },
+          "sitePalette" : {
+            "type" : "string",
+            "description" : "The colour set of the site theme: CHALK (the default), HARBOR, LINEN, SAGE, PLUM, NEWSPRINT, SLATE (dark) or EMBER (dark).",
+            "enum" : [ "CHALK", "HARBOR", "LINEN", "SAGE", "PLUM", "NEWSPRINT", "SLATE", "EMBER" ]
+          },
+          "siteTypePair" : {
+            "type" : "string",
+            "description" : "The font pair of the site theme: SYSTEM (the default), STUDIO, EDITORIAL, PLEX, GALLERY or WARM.",
+            "enum" : [ "SYSTEM", "STUDIO", "EDITORIAL", "PLEX", "GALLERY", "WARM" ]
+          },
+          "siteHeader" : {
+            "type" : "string",
+            "description" : "The header layout of the site theme: INLINE (the default), CENTRED or MINIMAL.",
+            "enum" : [ "INLINE", "CENTRED", "MINIMAL" ]
+          },
+          "siteDensity" : {
+            "type" : "string",
+            "description" : "The spacing of the site theme: COMFORTABLE (the default) or COMPACT.",
+            "enum" : [ "COMFORTABLE", "COMPACT" ]
+          },
+          "siteImages" : {
+            "type" : "string",
+            "description" : "The image corners of the site theme: ROUNDED (the default) or SQUARE.",
+            "enum" : [ "ROUNDED", "SQUARE" ]
+          },
+          "siteLogo" : {
+            "type" : "string",
+            "description" : "Id of an image in this blog's media shown as the site theme's logo; absent when there is none (the header then shows the blog name)."
+          },
           "editorTheme" : {
             "type" : "string",
             "deprecated" : true,
@@ -8211,13 +8240,42 @@
             "type" : "string",
             "description" : "Id of a published page of this blog the footer's privacy link points to; without one the footer links the site's privacy page. Kept while the page is a draft or trashed. Remove with clear."
           },
+          "sitePalette" : {
+            "type" : "string",
+            "description" : "The colour set of the site theme: CHALK (the default), HARBOR, LINEN, SAGE, PLUM, NEWSPRINT, SLATE (dark) or EMBER (dark). Any case; kept when the theme is not site. Not clearable.",
+            "enum" : [ "CHALK", "HARBOR", "LINEN", "SAGE", "PLUM", "NEWSPRINT", "SLATE", "EMBER" ]
+          },
+          "siteTypePair" : {
+            "type" : "string",
+            "description" : "The font pair of the site theme: SYSTEM (the default), STUDIO, EDITORIAL, PLEX, GALLERY or WARM. Any case; kept when the theme is not site. Not clearable.",
+            "enum" : [ "SYSTEM", "STUDIO", "EDITORIAL", "PLEX", "GALLERY", "WARM" ]
+          },
+          "siteHeader" : {
+            "type" : "string",
+            "description" : "The header layout of the site theme: INLINE (the default), CENTRED or MINIMAL. Any case; kept when the theme is not site. Not clearable.",
+            "enum" : [ "INLINE", "CENTRED", "MINIMAL" ]
+          },
+          "siteDensity" : {
+            "type" : "string",
+            "description" : "The spacing of the site theme: COMFORTABLE (the default) or COMPACT. Any case; kept when the theme is not site. Not clearable.",
+            "enum" : [ "COMFORTABLE", "COMPACT" ]
+          },
+          "siteImages" : {
+            "type" : "string",
+            "description" : "The image corners of the site theme: ROUNDED (the default) or SQUARE. Any case; kept when the theme is not site. Not clearable.",
+            "enum" : [ "ROUNDED", "SQUARE" ]
+          },
+          "siteLogo" : {
+            "type" : "string",
+            "description" : "Id of an image in this blog's media to show as the site theme's logo. Remove with clear."
+          },
           "theme" : {
             "type" : "string",
             "description" : "A shared theme id, for example journal: required on create; on update it switches the blog to that theme. A wrong one answers with the ones offered. Custom themes are managed in the admin UI. Not clearable."
           },
           "clear" : {
             "type" : "array",
-            "description" : "Fields to remove: tagline, copyright, customDomain, icon, about, newsletterListUuid, businessId, frontPage, privacyPage, placeType, placeLocality, placeRegion, placeCountry, placeLat with placeLng, bookingUrl. Null never removes anything.",
+            "description" : "Fields to remove: tagline, copyright, customDomain, icon, about, newsletterListUuid, businessId, frontPage, privacyPage, siteLogo, placeType, placeLocality, placeRegion, placeCountry, placeLat with placeLng, bookingUrl. Null never removes anything.",
             "items" : {
               "type" : "string"
             }

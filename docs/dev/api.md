@@ -770,6 +770,13 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   space and a lookup that cannot run fail closed), bean name `privacyPageId` (`WeblogSettingsApi.apiField`,
   `FormBodyParityTest` rename). `clear: ["privacyPage"]` removes it. Unlike `frontPage` it is never cleared
   by unpublishing or trashing the page. A save bumps `weblog.lastModified`.
+- **The site look is six weblog fields** (sites phase 2): `sitePalette`, `siteTypePair`, `siteHeader`,
+  `siteDensity`, `siteImages` (enum names, any case in, default when never set, always on the view and kept by
+  `withoutAdminOnlyFields`) and `siteLogo` (a media id; `clear: ["siteLogo"]`). Bean names are the same;
+  `WeblogSettingsRules` refuses an unknown value as `<field>.invalid` on that field, and a logo that is not a
+  public image of this blog as `siteLogo.invalid`. `@Schema` carries `allowableValues` but no `defaultValue`
+  (a default makes the generated TypeScript field required and breaks every existing patch call site).
+  Settings are kept when the theme is not `site` and ignored by it. `WeblogSettingsApiSiteLookTest`.
 - **Page trash over the API** (public table in `docs/api/README.md`, "Page trash"). `DELETE
   .../pages/{id}` trashes; `POST .../restore` and `POST .../delete-forever` work on trash only. `PagesApi`
   has three lookups: `requirePage(request, id)` for a read (a trashed page is a 404, read it from
