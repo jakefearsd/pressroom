@@ -84,6 +84,9 @@ class SiteChromeEmptyBlogTest {
             "travel:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
             "travel:Weblog|standard: $pager.nextLink", // null on the last page; tested with #if
             "travel:Weblog|standard: $pager.prevLink", // null on the first page; tested with #if
+            "weblog.vm: $model.getFavicon()", // null when the blog names no usable favicon (PageModel#getFavicon); assigned to $faviconImage, which is tested with #if
+            "weblog.vm: $faviconImage", // unset when the blog names no usable favicon; tested with #if($faviconImage), and the head carries the platform tag
+            "weblog.vm: faviconImage", // #set of a null favicon (no usable favicon)
             "weblog.vm: $analytics.websiteId()", // null unless the weblog is registered with Umami; tested with $utils.isNotEmpty
             "weblog.vm: $colophonFacts.copyrightText", // null unless the weblog sets copyright text; tested with $utils.isNotEmpty
             "weblog.vm: $colophonFacts.privacyUrl", // null unless a privacy URL is configured; tested with $utils.isNotEmpty

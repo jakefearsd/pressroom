@@ -59,6 +59,10 @@ class WeblogSettingsApiSiteLookTest {
         other.setId("other-id");
         when(media.getMediaFile("not-mine")).thenReturn(image("not-mine", other));
         when(media.getMediaFile("logo-ok")).thenReturn(image("logo-ok", weblog));
+        when(media.getMediaFile("fav-ok")).thenReturn(image("fav-ok", weblog));
+        MediaFile pdf = image("fav-pdf", weblog);
+        pdf.setContentType("application/pdf");
+        when(media.getMediaFile("fav-pdf")).thenReturn(pdf);
         weblog.setId("myblog-id");
         weblog.setHandle("myblog");
         weblog.setName("My Blog");
@@ -175,6 +179,50 @@ class WeblogSettingsApiSiteLookTest {
     }
 
     @Test
+    void patchSetsFaviconAndGetReturnsIt() throws Exception {
+        JsonNode view = patchWeblog(200, "{\"favicon\":\"fav-ok\"}");
+
+        assertEquals("fav-ok", weblog.getFaviconId());
+        assertEquals("fav-ok", view.path("favicon").asString());
+        assertEquals("fav-ok", read().path("favicon").asString());
+    }
+
+    @Test
+    void aForeignOrPrivateOrNonImageFaviconIs400FaviconInvalidOnTheField() throws Exception {
+        for (String id : new String[] {"not-mine", "fav-pdf", "missing"}) {
+            JsonNode problem = patchWeblog(400, "{\"favicon\":\"" + id + "\"}");
+            assertEquals("favicon.invalid", problem.path("errors").path(0).path("code").asString(), problem.toString());
+            assertEquals("favicon", problem.path("errors").path(0).path("field").asString(), problem.toString());
+        }
+        assertNull(weblog.getFaviconId());
+        verify(weblogs, never()).saveWeblog(weblog);
+    }
+
+    @Test
+    void clearFaviconRemovesIt() throws Exception {
+        weblog.setFaviconId("fav-ok");
+
+        JsonNode view = patchWeblog(200, "{\"clear\":[\"favicon\"]}");
+
+        assertNull(weblog.getFaviconId());
+        assertTrue(view.path("favicon").isMissingNode() || view.path("favicon").isNull(), view.toString());
+    }
+
+    @Test
+    void savingAFaviconBumpsLastModified() throws Exception {
+        // saveWeblog bumps lastModified (JPAWeblogManagerImpl); the page caches are flushed for this weblog.
+        try (MockedStatic<WebloggerRuntimeConfig> config = mockStatic(WebloggerRuntimeConfig.class);
+             MockedStatic<CacheManager> cache = mockStatic(CacheManager.class)) {
+            siteConfig(config);
+            mvc.perform(patch("/v1/weblogs/myblog").requestAttr("actionWeblog", weblog)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"favicon\":\"fav-ok\"}"))
+                    .andExpect(r -> assertEquals(200, r.getResponse().getStatus()));
+            verify(weblogs).saveWeblog(weblog);
+            cache.verify(() -> CacheManager.invalidate(weblog));
+        }
+    }
+
+    @Test
     void omittingTheFieldsLeavesThemUntouched() throws Exception {
         weblog.setSitePalette("EMBER");
         weblog.setSiteTypePair("WARM");
@@ -182,6 +230,7 @@ class WeblogSettingsApiSiteLookTest {
         weblog.setSiteDensity("COMPACT");
         weblog.setSiteImages("SQUARE");
         weblog.setSiteLogoId("logo-1");
+        weblog.setFaviconId("fav-1");
 
         patchWeblog(200, "{\"name\":\"Renamed\"}");
 
@@ -191,12 +240,14 @@ class WeblogSettingsApiSiteLookTest {
         assertEquals("COMPACT", weblog.getSiteDensity());
         assertEquals("SQUARE", weblog.getSiteImages());
         assertEquals("logo-1", weblog.getSiteLogoId());
+        assertEquals("fav-1", weblog.getFaviconId());
     }
 
     @Test
     void aReadOnlyMemberSeesTheLook() {
         weblog.setSitePalette("PLUM");
         weblog.setSiteLogoId("logo-1");
+        weblog.setFaviconId("fav-1");
 
         AdminDtos.WeblogView member = AdminDtos.toView(weblog, null).withoutAdminOnlyFields();
 
@@ -206,6 +257,7 @@ class WeblogSettingsApiSiteLookTest {
         assertEquals("COMFORTABLE", member.siteDensity());
         assertEquals("ROUNDED", member.siteImages());
         assertEquals("logo-1", member.siteLogo());
+        assertEquals("fav-1", member.favicon());
     }
 
     @Test

@@ -57,6 +57,7 @@ public class WeblogConfigBean {
     private String siteDensity = SiteSettings.Density.COMFORTABLE.name();
     private String siteImages = SiteSettings.ImageStyle.ROUNDED.name();
     private String siteLogo;
+    private String favicon;
     private String icon;
     private String about;
 
@@ -241,6 +242,14 @@ public class WeblogConfigBean {
     public void setSiteLogo(String siteLogo) {
         this.siteLogo = siteLogo;
     }
+
+    public String getFavicon() {
+        return favicon;
+    }
+
+    public void setFavicon(String favicon) {
+        this.favicon = favicon;
+    }
     // CPD-ON
 
     /** STANDARD or WIDE; a value no rule has judged yet when it comes from a request. */
@@ -387,6 +396,7 @@ public class WeblogConfigBean {
         setSiteDensity(dataHolder.siteSettings().density().name());
         setSiteImages(dataHolder.siteSettings().images().name());
         this.siteLogo = dataHolder.getSiteLogoId();
+        this.favicon = dataHolder.getFaviconId();
         this.newsletterListUuid = dataHolder.getNewsletterListUuid();
         this.customDomain = dataHolder.getCustomDomain();
         setIcon(dataHolder.getIconPath());
@@ -425,6 +435,7 @@ public class WeblogConfigBean {
         dataHolder.setSiteDensity(SiteSettings.Density.of(this.siteDensity).name());
         dataHolder.setSiteImages(SiteSettings.ImageStyle.of(this.siteImages).name());
         dataHolder.setSiteLogoId(StringUtils.trimToNull(this.siteLogo));
+        dataHolder.setFaviconId(StringUtils.trimToNull(this.favicon));
         dataHolder.setFrontPageId(StringUtils.trimToNull(this.frontPageId));
         dataHolder.setPrivacyPageId(StringUtils.trimToNull(this.privacyPageId));
         dataHolder.setIconPath(getIcon());

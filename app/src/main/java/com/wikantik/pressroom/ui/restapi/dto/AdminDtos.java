@@ -304,6 +304,8 @@ public final class AdminDtos {
                               String siteImages,
                               @Schema(description = "Id of an image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text); absent when there is none, and then the header shows the name.")
                               String siteLogo,
+                              @Schema(description = "Id of an image in this blog's media that browsers show as the site's favicon (the browser tab and bookmark icon), on every theme; absent when there is none.")
+                              String favicon,
                               @Schema(description = "The same value as theme, under its older name.",
                                       deprecated = true)
                               String editorTheme,
@@ -336,7 +338,7 @@ public final class AdminDtos {
             return new WeblogView(id, handle, name, tagline, copyright, null, locale, timeZone,
                     entryDisplayCount, active, commentsEnabled, commentNotify, showMoreFromSite, shareRowEnabled,
                     entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
-                    siteImages, siteLogo, editorTheme, theme, null, customDomain, icon, about,
+                    siteImages, siteLogo, favicon, editorTheme, theme, null, customDomain, icon, about,
                     newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
                     subscribeForm, customDomainOutsideCertZone);
         }
@@ -456,10 +458,12 @@ public final class AdminDtos {
                                String siteImages,
                                @Schema(description = "Id of a public image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text). An image that is no longer usable when a page is drawn shows the name instead. Kept when the theme is not site. Remove with clear.")
                                String siteLogo,
+                               @Schema(description = "Id of a public image in this blog's media that browsers show as the site's favicon (the browser tab and bookmark icon), on every theme. An image that is no longer usable when a page is drawn falls back to the default icon. Remove with clear.")
+                               String favicon,
                                @Schema(description = THEME_DESCRIPTION)
                                String theme,
                                @Schema(description = "Fields to remove: tagline, copyright, customDomain, icon, about, "
-                                       + "newsletterListUuid, businessId, frontPage, privacyPage, siteLogo, "
+                                       + "newsletterListUuid, businessId, frontPage, privacyPage, siteLogo, favicon, "
                                        + "placeType, placeLocality, placeRegion, placeCountry, placeLat with "
                                        + "placeLng, bookingUrl. Null never removes anything.")
                                List<String> clear) {
@@ -477,6 +481,7 @@ public final class AdminDtos {
             .field("frontPage", b -> b.setFrontPageId(null))
             .field("privacyPage", b -> b.setPrivacyPageId(null))
             .field("siteLogo", b -> b.setSiteLogo(null))
+            .field("favicon", b -> b.setFavicon(null))
             .field("placeType", b -> b.setPlaceType(null))
             .field("placeLocality", b -> b.setPlaceLocality(null))
             .field("placeRegion", b -> b.setPlaceRegion(null))
@@ -524,7 +529,7 @@ public final class AdminDtos {
                 weblog.pageWidth().name(), weblog.getFrontPageId(), weblog.getPrivacyPageId(),
                 weblog.siteSettings().palette().name(), weblog.siteSettings().typePair().name(),
                 weblog.siteSettings().header().name(), weblog.siteSettings().density().name(),
-                weblog.siteSettings().images().name(), weblog.getSiteLogoId(),
+                weblog.siteSettings().images().name(), weblog.getSiteLogoId(), weblog.getFaviconId(),
                 weblog.getEditorTheme(),
                 weblog.getEditorTheme(), weblog.getCreatorUserName(), weblog.getCustomDomain(), weblog.getIconPath(),
                 weblog.getAbout(), weblog.getNewsletterListUuid(),
@@ -613,6 +618,7 @@ public final class AdminDtos {
         setIfPresent(enumName(patch.siteDensity(), SiteSettings.Density::parse), bean::setSiteDensity);
         setIfPresent(enumName(patch.siteImages(), SiteSettings.ImageStyle::parse), bean::setSiteImages);
         setIfPresent(patch.siteLogo(), bean::setSiteLogo);
+        setIfPresent(patch.favicon(), bean::setFavicon);
         setIfPresent(patch.customDomain(), bean::setCustomDomain);
         setIfPresent(patch.icon(), bean::setIcon);
         setIfPresent(patch.about(), bean::setAbout);

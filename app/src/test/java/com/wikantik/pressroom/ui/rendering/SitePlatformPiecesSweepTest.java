@@ -36,6 +36,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -57,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * directives do not balance fails the test rather than being skipped.
  * "-" is a hit outside any macro.
  */
-class SitePlatformPiecesSweepTest {
+public class SitePlatformPiecesSweepTest {
 
     /** What a template uses to reach outside its blog. */
     private static final Map<String, Pattern> PROBES = probes();
@@ -99,16 +100,13 @@ class SitePlatformPiecesSweepTest {
 
     private static Map<String, String> allowed() {
         Map<String, String> a = new LinkedHashMap<>();
-        // the favicon: Open Question D, kept in phase 1; phase 2 does not deliver a
-        // per-site favicon either (an open item), so the site theme keeps it too
-        for (String theme : List.of("journal", "portfolio", "site", "travel")) {
-            for (String file : List.of("weblog.vm", "page.vm", "permalink.vm", "searchresults.vm")) {
-                a.put("themes/" + theme + "/" + file + "#-", "favicon $url.absoluteSite/favicon.svg: kept (Open Question D)");
-            }
-        }
-        a.put("WEB-INF/velocity/templates/weblog/page.vm#-", "favicon: kept (Open Question D)");
+        // the favicon fallback: the showFavicon macro in weblog.vm holds the platform tag for a blog that names
+        // no usable favicon; the heads call the macro and carry no literal tag. A blog's own favicon is the
+        // blog's own media address (FaviconHeadRenderingTest holds that on a custom domain).
+        a.put(WEBLOG_VM + "#showFavicon", "favicon fallback $url.absoluteSite/favicon.svg when the blog names no"
+                + " usable favicon (per-site favicon spec); a static asset, not a link (PLATFORM_LINK_ALLOW)");
         // the frontpage theme (row 13)
-        a.put("themes/frontpage/_header.vm#-", "favicon kept (D); brand link to the site, sign-in, You menu, Main menu,"
+        a.put("themes/frontpage/_header.vm#-", "brand link to the site, sign-in, You menu, Main menu,"
                 + " Sign out and the Directory tab: row 13, guarded on siteChrome (a site's brand is the blog's home,"
                 + " no account block, no Directory tab)");
         a.put("themes/frontpage/weblog.vm#-", "Latest across the site and New blogs ($site): other blogs on the"
@@ -124,8 +122,10 @@ class SitePlatformPiecesSweepTest {
         a.put("WEB-INF/velocity/templates/error-page.vm#-", "the error page's link home: not a blog page");
         a.put("WEB-INF/velocity/templates/feeds/site-entries-atom.vm#-", "the site-wide feed: not a blog page");
         a.put("WEB-INF/velocity/templates/weblog/site-styles.vm#-", "the site pages' fonts: " + SITE_SPACE_ONLY);
-        a.put("WEB-INF/velocity/templates/weblog/site-search.vm#-", SITE_SPACE_ONLY);
-        a.put("WEB-INF/velocity/templates/weblog/discovery.vm#-", SITE_SPACE_ONLY);
+        a.put("WEB-INF/velocity/templates/weblog/site-search.vm#-", SITE_SPACE_ONLY + "; its head keeps the platform"
+                + " favicon tag as literal markup, no blog being in scope");
+        a.put("WEB-INF/velocity/templates/weblog/discovery.vm#-", SITE_SPACE_ONLY + "; its head keeps the platform"
+                + " favicon tag as literal markup, no blog being in scope");
         a.put("WEB-INF/velocity/templates/weblog/discovery.vm#fdMedia", SITE_SPACE_ONLY);
         a.put("WEB-INF/velocity/templates/weblog/discovery.vm#fdKicker", SITE_SPACE_ONLY);
         a.put("WEB-INF/velocity/templates/weblog/discovery.vm#fdSpot", SITE_SPACE_ONLY);
@@ -216,8 +216,32 @@ class SitePlatformPiecesSweepTest {
         assertTrue(stale.isEmpty(), "listed but no longer found (remove the entry):\n  " + String.join("\n  ", stale));
     }
 
+    /**
+     * The platform favicon tag is written in exactly three places: the
+     * showFavicon macro, and the two heads with no blog in scope (the
+     * discovery page and the site search). A head that carries its own copy
+     * would ignore the blog's favicon.
+     */
+    @Test
+    void onlyTheMacroAndTheTwoSiteSpaceHeadsNameTheFaviconFile() throws IOException {
+        Path webapp = webappRoot();
+        Set<String> expected = Set.of(WEBLOG_VM, "WEB-INF/velocity/templates/weblog/discovery.vm",
+                "WEB-INF/velocity/templates/weblog/site-search.vm");
+        Set<String> found = new LinkedHashSet<>();
+        for (String root : List.of("themes", "WEB-INF/velocity")) {
+            try (Stream<Path> files = Files.walk(webapp.resolve(root))) {
+                for (Path template : files.filter(path -> path.toString().endsWith(".vm")).sorted().toList()) {
+                    if (blankComments(Files.readString(template, StandardCharsets.UTF_8)).contains("favicon.svg")) {
+                        found.add(webapp.relativize(template).toString().replace('\\', '/'));
+                    }
+                }
+            }
+        }
+        assertEquals(expected, found);
+    }
+
     /** The template text with every Velocity comment replaced by spaces, newlines kept, offsets unchanged. */
-    static String blankComments(String text) {
+    public static String blankComments(String text) {
         StringBuilder code = new StringBuilder(text);
         int i = 0;
         while (i < code.length() - 1) {

@@ -74,6 +74,7 @@ public class Weblog implements Serializable {
     private String  siteDensity     = SiteSettings.Density.COMFORTABLE.name();
     private String  siteImages      = SiteSettings.ImageStyle.ROUNDED.name();
     private String  siteLogoId;
+    private String  faviconId;
     private String  frontPageId;
     private String  privacyPageId;
     private Date    dateCreated      = new Date();
@@ -339,6 +340,7 @@ public class Weblog implements Serializable {
         this.setSiteDensity(other.getSiteDensity());
         this.setSiteImages(other.getSiteImages());
         this.setSiteLogoId(other.getSiteLogoId());
+        this.setFaviconId(other.getFaviconId());
         this.setFrontPageId(other.getFrontPageId());
         this.setPrivacyPageId(other.getPrivacyPageId());
         this.setLastModified(other.getLastModified());
@@ -596,6 +598,15 @@ public class Weblog implements Serializable {
 
     public void setSiteLogoId(String siteLogoId) {
         this.siteLogoId = siteLogoId;
+    }
+
+    /** The id of this blog's public image used as the site favicon, or null for the platform's. */
+    public String getFaviconId() {
+        return faviconId;
+    }
+
+    public void setFaviconId(String faviconId) {
+        this.faviconId = faviconId;
     }
     // CPD-ON
 

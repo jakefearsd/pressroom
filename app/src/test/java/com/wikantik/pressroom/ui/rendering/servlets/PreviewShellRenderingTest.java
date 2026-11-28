@@ -61,6 +61,9 @@ class PreviewShellRenderingTest {
             "journal:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
             "journal:Weblog|standard: $pager.nextLink", // null on the last page; tested with #if
             "journal:Weblog|standard: $pager.prevLink", // null on the first page; tested with #if
+            "weblog.vm: $model.getFavicon()", // null when the blog names no usable favicon (PageModel#getFavicon); assigned to $faviconImage, which is tested with #if
+            "weblog.vm: $faviconImage", // unset when the blog names no usable favicon; tested with #if($faviconImage), and the head carries the platform tag
+            "weblog.vm: faviconImage", // #set of a null favicon (no usable favicon)
             "weblog.vm: $discovery", // not loaded on a preview (rendering.previewModels); tested with #if in the more-from-the-site and places macros
             "weblog.vm: $colophonFacts.copyrightText", // null unless the weblog sets copyright text; tested with $utils.isNotEmpty
             "weblog.vm: $colophonFacts.privacyUrl", // null unless a privacy URL is configured; tested with $utils.isNotEmpty

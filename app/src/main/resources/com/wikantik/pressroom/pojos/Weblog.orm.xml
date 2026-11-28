@@ -122,6 +122,9 @@
 			<basic name="siteLogoId">
 				<column name="site_logo_id" insertable="true" updatable="true" unique="false"/>
 			</basic>
+			<basic name="faviconId">
+				<column name="favicon_id" insertable="true" updatable="true" unique="false"/>
+			</basic>
 			<basic name="frontPageId">
 				<column name="front_page_id" insertable="true" updatable="true" unique="false"/>
 			</basic>

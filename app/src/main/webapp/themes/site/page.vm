@@ -11,7 +11,7 @@
     #else
     <title>$utils.titleWithName($utils.escapeHTML($model.page.title), $model.weblog.name)</title>
     #end
-    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showFavicon($model.weblog)
     ## The site space has no posts, so no feed: that chrome is the blog's alone.
     #if(!$model.weblog.siteSpace)
     #showAutodiscoveryLinks($model.weblog)

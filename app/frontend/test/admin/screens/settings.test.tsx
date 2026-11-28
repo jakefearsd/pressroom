@@ -416,6 +416,31 @@ describe('WeblogSettings', () => {
   });
 });
 
+describe('favicon on the settings screen', () => {
+  it('removing the saved favicon sends clear, never a blank', async () => {
+    const user = userEvent.setup();
+    current = { ...current, favicon: 'm1' };
+    server.use(http.get(`${API}/weblogs/alpha/media/m1`, () => HttpResponse.json({ id: 'm1', name: 'f.png', url: '/f.png' })));
+    await open();
+    await user.click(await screen.findByRole('button', { name: 'Remove favicon' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(seen).toHaveLength(1); });
+    expect(seen[0]?.body).toEqual({ clear: ['favicon'] });
+  });
+
+  it('aServerErrorOnFaviconShowsOnThatField', async () => {
+    const user = userEvent.setup();
+    current = { ...current, favicon: 'm1' };
+    server.use(http.get(`${API}/weblogs/alpha/media/m1`, () => HttpResponse.json({ id: 'm1', name: 'f.png', url: '/f.png' })),
+      http.patch(`${API}/weblogs/alpha`, () => problem('favicon.invalid', 'Check the form.',
+        [{ field: 'favicon', message: 'Choose an image.' }])));
+    await open();
+    await user.click(await screen.findByRole('button', { name: 'Remove favicon' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose an image.')).toBeInTheDocument();
+  });
+});
+
 describe('buildPatch', () => {
   const before = valuesOf(alpha);
   it('is null when nothing changed, and defaults a sparse weblog to the JSP form defaults', () => {
@@ -437,12 +462,19 @@ describe('buildPatch', () => {
   it('unchangedSiteFieldsSendNothing', () => {
     expect(buildPatch(valuesOf({ ...alpha, sitePalette: 'SAGE', siteLogo: 'm1' } as never), valuesOf({ ...alpha, sitePalette: 'SAGE', siteLogo: 'm1' } as never))).toBeNull();
     expect(before).toMatchObject({ sitePalette: 'CHALK', siteTypePair: 'SYSTEM', siteHeader: 'INLINE',
-      siteDensity: 'COMFORTABLE', siteImages: 'ROUNDED', siteLogo: '' });
+      siteDensity: 'COMFORTABLE', siteImages: 'ROUNDED', siteLogo: '', favicon: '' });
   });
 
   it('buildPatchSendsOnlyChangedSiteFields', () => {
     expect(buildPatch(before, { ...before, siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' }))
       .toEqual({ siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' });
+  });
+
+  it('faviconIsSentWhenChosenAndClearedWhenRemoved', () => {
+    expect(buildPatch(before, { ...before, favicon: 'm3' })).toEqual({ favicon: 'm3' });
+    const had = { ...before, favicon: 'm3' };
+    expect(buildPatch(had, { ...had, favicon: '' })).toEqual({ clear: ['favicon'] });
+    expect(buildPatch(had, { ...had })).toBeNull();
   });
 
   it('aClearedLogoGoesInClearNotAsABlank', () => {

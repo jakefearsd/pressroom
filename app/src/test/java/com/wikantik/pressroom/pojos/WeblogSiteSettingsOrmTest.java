@@ -77,4 +77,16 @@ class WeblogSiteSettingsOrmTest {
         assertEquals("SQUARE", reread.getSiteImages());
         assertEquals("logo-media-id", reread.getSiteLogoId());
     }
+
+    @Test
+    void faviconIdRoundTripsThroughTheOrm() throws Exception {
+        assertNull(TestUtils.weblogger().getWeblogManager().getWeblog(weblog.getId()).getFaviconId());
+        Weblog attached = TestUtils.weblogger().getWeblogManager().getWeblog(weblog.getId());
+        attached.setFaviconId("favicon-media-id");
+        TestUtils.weblogger().getWeblogManager().saveWeblog(attached);
+        TestUtils.endSession(true);
+
+        Weblog reread = TestUtils.weblogger().getWeblogManager().getWeblog(weblog.getId());
+        assertEquals("favicon-media-id", reread.getFaviconId());
+    }
 }

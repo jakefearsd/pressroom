@@ -25,4 +25,16 @@ class McpSiteLookTest {
             assertTrue(description.contains(e.getValue()), e.getKey() + ": " + description);
         }
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mcpToolSchemaDescribesFavicon() {
+        ResolvedTool weblogs = McpToolCatalog.resolve(ApiRouteTables.real()).stream()
+                .filter(t -> t.name().equals("weblogs")).findFirst().orElseThrow();
+        Map<String, Object> props = (Map<String, Object>) ToolSchemas.inputSchema(weblogs).get("properties");
+        Map<String, Object> prop = (Map<String, Object>) props.get("favicon");
+        assertNotNull(prop);
+        String description = (String) prop.get("description");
+        assertTrue(description.contains("browser tab") && description.contains("clear"), description);
+    }
 }

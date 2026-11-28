@@ -107,7 +107,7 @@ class SiteLookMessageKeysTest {
         for (String suffix : BUNDLES.subList(1, BUNDLES.size())) {
             Properties bundle = load(suffix);
             for (String field : List.of("sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages",
-                    "siteLogo")) {
+                    "siteLogo", "favicon")) {
                 String key = "weblogSettings.error." + field;
                 String value = bundle.getProperty(key);
                 if (value == null || value.isBlank() || value.equals(english.getProperty(key))) {
