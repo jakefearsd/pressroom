@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.lang3.StringUtils;
+import com.wikantik.pressroom.business.Weblogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.commons.text.StringEscapeUtils;
@@ -47,10 +48,20 @@ import org.apache.commons.text.StringEscapeUtils;
  * that click -- but the thumbnail {@code <img>} above (YouTube's
  * {@code i.ytimg.com}) does load at render time, which sends the reader's IP
  * and referer to the provider's CDN like any other embedded image.
+ *
+ * <p>The same tag also plays an uploaded file, {@code [video id= poster=
+ * captions= lang= label= title=]} (built by {@link AvMarkup}): one handler
+ * answers to {@code video} and dispatches on the attributes. A non-blank
+ * {@code url} runs the embed code below, unchanged, even when {@code id} is
+ * given too; otherwise a non-blank {@code id} renders the player; otherwise
+ * the text stays as written.
  */
 public class VideoShortcode implements ShortcodeHandler {
 
     private static final Logger log = LoggerFactory.getLogger(VideoShortcode.class);
+
+    /** The media tier the {@code id=} form reads; null leaves that form as written. */
+    private final Weblogger weblogger;
 
     /** YouTube ids are [A-Za-z0-9_-]{11}; Vimeo ids are digits. */
     private record Provider(String name, Pattern urlPattern, Pattern idPattern,
@@ -77,6 +88,16 @@ public class VideoShortcode implements ShortcodeHandler {
                     Pattern.compile("^\\d+$"),
                     null));
 
+    /** The embed form only: an {@code id} alone is left as written. */
+    public VideoShortcode() {
+        this(null);
+    }
+
+    /** @param weblogger the tier the {@code id=} form reads media through; never dereferenced at construction */
+    public VideoShortcode(Weblogger weblogger) {
+        this.weblogger = weblogger;
+    }
+
     @Override
     public String getName() {
         return "video";
@@ -84,8 +105,21 @@ public class VideoShortcode implements ShortcodeHandler {
 
     @Override
     public ShortcodeCard getCard() {
-        return ShortcodeCard.snippet("video", "shortcode.video.label",
-                "[video url=\"https://youtu.be/dQw4w9WgXcQ\" caption=\"What this shows\"]");
+        return ShortcodeCard.snippet("video", "shortcode.video.label", "[video id=\"media-id\"]").withSchema();
+    }
+
+    /**
+     * The dispatch: a non-blank {@code url} (or neither attribute) goes to the embed handler,
+     * {@link #render(Map, String, ShortcodeContext)}, exactly as before; an {@code id} without one
+     * renders the uploaded file's player.
+     */
+    @Override
+    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                         ShortcodeReads reads) {
+        if (StringUtils.isNotBlank(attributes.get("url")) || StringUtils.isBlank(attributes.get("id"))) {
+            return render(attributes, body, content);
+        }
+        return AvMarkup.render(weblogger, true, attributes, body, content, reads);
     }
 
     @Override

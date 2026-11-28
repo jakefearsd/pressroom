@@ -189,5 +189,29 @@
     },
     "extras": [],
     "text": "[file id=\"m1\" title=\"CV\"]"
+  },
+  {
+    "note": "video with poster, captions, lang, label and a caption body",
+    "block": "video",
+    "values": {
+      "id": "m1",
+      "poster": "m3",
+      "captions": "m2",
+      "lang": "de",
+      "label": "Deutsch",
+      "body": "Filmed at dawn"
+    },
+    "extras": [],
+    "text": "[video id=\"m1\" poster=\"m3\" captions=\"m2\" lang=\"de\" label=\"Deutsch\"]Filmed at dawn[/video]"
+  },
+  {
+    "note": "audio with a caption",
+    "block": "audio",
+    "values": {
+      "id": "m1",
+      "body": "Recorded live"
+    },
+    "extras": [],
+    "text": "[audio id=\"m1\"]Recorded live[/audio]"
   }
 ]
