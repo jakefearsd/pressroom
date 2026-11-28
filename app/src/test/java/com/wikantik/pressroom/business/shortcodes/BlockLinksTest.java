@@ -129,6 +129,21 @@ class BlockLinksTest {
         verify(pages, never()).getPageBySlug(any(), anyString());
     }
 
+    /** A handler never throws: a runtime fault in the lookup or the url strategy drops the link and is not kept. */
+    @Test
+    void aRuntimeFailureIsNullAndReportsNullToReads() throws Exception {
+        when(weblogger.getUrlStrategy().getWeblogStaticPageURL(weblog, about, true))
+                .thenThrow(new IllegalStateException("no url strategy"));
+        when(pages.getPageBySlug(weblog, "broken")).thenThrow(new IllegalStateException("closed"));
+
+        assertNull(resolve("about"));
+        assertNull(resolve("broken"));
+        List<Weblog> expected = new ArrayList<>();
+        expected.add(null);
+        expected.add(null);
+        assertEquals(expected, reads);
+    }
+
     /** A degraded render (the button dropped because the lookup failed) must not be kept by the entry cache. */
     @Test
     void aFailedPageLookupIsNullAndReportsNullToReads() throws Exception {

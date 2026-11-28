@@ -17,7 +17,9 @@
  */
 package com.wikantik.pressroom.business.shortcodes;
 
+import java.util.Locale;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
@@ -57,6 +59,11 @@ final class BlockMarkup {
     /** A line holding nothing but spaces and tabs: commonmark's blank line. */
     private static final Pattern BLANK_LINE = Pattern.compile("(?m)^([ \\t]*)$");
 
+    /** One class name a block may emit. */
+    private static final Pattern CLASS_TOKEN = Pattern.compile("[a-z0-9-]+");
+
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
     private BlockMarkup() {
     }
 
@@ -84,7 +91,8 @@ final class BlockMarkup {
 
     /**
      * {@code <name class="cssClass">innerHtml</name>}; no class attribute
-     * when {@code cssClass} is blank. {@code innerHtml} is markup and is not
+     * when {@code cssClass} has no valid token (see {@link #choice} for
+     * author-derived suffixes, and classAttribute for the token rule). {@code innerHtml} is markup and is not
      * escaped: it is built from this class's own helpers.
      *
      * <p>The one reviewed place a block writes an element: the name is one
@@ -130,7 +138,34 @@ final class BlockMarkup {
         return "\n\n" + BLANK_LINE.matcher(normalised).replaceAll("$1<!---->") + "\n\n";
     }
 
+    /**
+     * An author-typed choice (a side, a tone, a column count) as one of the
+     * listed tokens: the value trimmed and lower-cased when {@code allowed}
+     * holds it, else {@code fallback} (which may be null: "no class").
+     * Every class suffix derived from an author's value goes through this,
+     * so no author text ever becomes a class name.
+     */
+    static String choice(String value, Set<String> allowed, String fallback) {
+        String token = value == null ? null : value.strip().toLowerCase(Locale.ROOT);
+        return token != null && allowed.contains(token) ? token : fallback;
+    }
+
+    /**
+     * {@code class="..."} of the valid tokens of {@code cssClass}, or
+     * nothing when it has none. A token is lower-case letters, digits and
+     * hyphens; any other token (markup, quotes, upper case) is dropped rather
+     * than escaped into the page.
+     */
     private static String classAttribute(String cssClass) {
-        return StringUtils.isBlank(cssClass) ? "" : " class=\"" + esc(cssClass) + "\"";
+        if (cssClass == null) {
+            return "";
+        }
+        StringJoiner tokens = new StringJoiner(" ");
+        for (String token : WHITESPACE.split(cssClass.strip())) {
+            if (CLASS_TOKEN.matcher(token).matches()) {
+                tokens.add(token);
+            }
+        }
+        return tokens.length() == 0 ? "" : " class=\"" + tokens + "\"";
     }
 }

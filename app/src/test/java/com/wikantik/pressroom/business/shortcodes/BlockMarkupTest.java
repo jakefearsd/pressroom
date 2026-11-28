@@ -19,6 +19,7 @@ package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import com.wikantik.pressroom.business.MarkdownRenderer;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -96,7 +98,28 @@ class BlockMarkupTest {
         assertEquals("<div class=\"pb-x\"><p>a</p></div>", BlockMarkup.tag("div", "pb-x", "<p>a</p>"));
         assertEquals("<p>x</p>", BlockMarkup.tag("p", null, "x"));
         assertEquals("<h3>x</h3>", BlockMarkup.tag("h3", " ", "x"));
-        assertEquals("<span class=\"a&quot;b\"></span>", BlockMarkup.tag("span", "a\"b", null));
+        assertEquals("<span class=\"pb-a pb-b\"></span>", BlockMarkup.tag("span", " pb-a\tpb-b ", null));
+    }
+
+    /** A class token is lower-case letters, digits and hyphens; anything else is dropped, never escaped through. */
+    @Test
+    void classTokensOutsideLettersDigitsAndHyphensAreDropped() {
+        assertEquals("<span class=\"pb-x\"></span>", BlockMarkup.tag("span", "pb-x Pb-Y a\"b <c> pb_z", ""));
+        assertEquals("<span></span>", BlockMarkup.tag("span", "a\"b", null));
+        assertEquals("<a class=\"pb-a\" href=\"https://example.com\">x</a>",
+                BlockMarkup.link("pb-a \" onclick=\"x", "https://example.com", "x"));
+    }
+
+    /** Every author-derived class suffix goes through choice: only a listed token comes back. */
+    @Test
+    void choiceReturnsOnlyAListedToken() {
+        Set<String> sides = Set.of("right", "left", "behind");
+        assertEquals("left", BlockMarkup.choice(" Left ", sides, "right"));
+        assertEquals("right", BlockMarkup.choice("left pb-hero", sides, "right"));
+        assertEquals("right", BlockMarkup.choice("unknown", sides, "right"));
+        assertEquals("right", BlockMarkup.choice(null, sides, "right"));
+        assertEquals("3", BlockMarkup.choice("3\"", Set.of("2", "3", "4"), "3"));
+        assertNull(BlockMarkup.choice("loud", Set.of("soft", "strong", "accent"), null));
     }
 
     /** {@code tag} writes no attribute but the class, so a link or an image never goes through it. */

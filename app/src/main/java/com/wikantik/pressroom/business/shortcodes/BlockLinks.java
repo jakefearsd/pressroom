@@ -73,7 +73,8 @@ final class BlockLinks {
                 return null;
             }
             return weblogger.getUrlStrategy().getWeblogStaticPageURL(weblog, page, true);
-        } catch (WebloggerException e) {
+        } catch (WebloggerException | RuntimeException e) {
+            // a handler never throws: any failure drops the link, and the render is not kept
             log.warn("A block could not look up page {} of weblog {}", value, weblog.getHandle(), e);
             reads.readFrom(null);
             return null;
