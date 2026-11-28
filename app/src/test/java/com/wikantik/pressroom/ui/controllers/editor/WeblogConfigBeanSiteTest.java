@@ -85,4 +85,23 @@ class WeblogConfigBeanSiteTest {
         assertEquals("ROUNDED", bean.getSiteImages());
         assertNull(bean.getSiteLogo());
     }
+
+    @Test
+    void beanCopiesFaviconBothWays() throws Exception {
+        Weblog source = new Weblog();
+        source.setFaviconId("fav-1");
+        WeblogConfigBean bean = new WeblogConfigBean();
+        assertNull(bean.getFavicon());
+        bean.copyFrom(source);
+        assertEquals("fav-1", bean.getFavicon());
+        Weblog target = new Weblog();
+        bean.copyTo(target, null);
+        assertEquals("fav-1", target.getFaviconId());
+        Weblog copy = new Weblog();
+        copy.setData(source);
+        assertEquals("fav-1", copy.getFaviconId());
+        bean.setFavicon("  ");
+        bean.copyTo(target, null);
+        assertNull(target.getFaviconId(), "a blank favicon clears it");
+    }
 }

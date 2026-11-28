@@ -283,6 +283,7 @@ class ProblemCodeCatalogTest {
                         "siteDensity.invalid",
                         "siteImages.invalid",
                         "siteLogo.invalid",
+                        "favicon.invalid",
                         "placeType.invalid",
                         "placeLocality.required",
                         "placeCountry.invalid",

@@ -158,4 +158,51 @@ class WeblogSettingsRulesSiteTest {
         bean.setSiteLogo("another-gone");
         expectOne(bean, "siteLogo", WeblogSettingsRules.Reason.SITE_LOGO);
     }
+
+    @Test
+    void aFaviconThatIsAPublicImageOfThisBlogIsAccepted() throws Exception {
+        file("mine", own, "image/png", false);
+        WeblogConfigBean bean = valid();
+        bean.setFavicon("mine");
+        assertEquals(List.of(), WeblogSettingsRules.check(bean, context));
+    }
+
+    @Test
+    void aForeignPrivateMissingOrNonImageFaviconIsRefusedOnTheFaviconField() throws Exception {
+        file("theirs", other, "image/png", false);
+        file("private", own, "image/png", true);
+        file("pdf", own, "application/pdf", false);
+        String message = null;
+        for (String id : List.of("theirs", "private", "pdf", "deleted")) {
+            WeblogConfigBean bean = valid();
+            bean.setFavicon(id);
+            expectOne(bean, "favicon", WeblogSettingsRules.Reason.FAVICON);
+            WeblogSettingsRules.Violation v = WeblogSettingsRules.check(bean, context).get(0);
+            assertEquals("weblogSettings.error.favicon", v.messageKey());
+            if (message == null) {
+                message = v.detail();
+            }
+            assertEquals(message, v.detail(), "one message for every case: " + id);
+        }
+    }
+
+    @Test
+    void anUnchangedStoredFaviconIsNotRejudged() {
+        own.setFaviconId("gone-since");
+        WeblogConfigBean bean = valid();
+        bean.setFavicon("gone-since");
+        assertEquals(List.of(), WeblogSettingsRules.check(bean, context));
+        bean.setFavicon("another-gone");
+        expectOne(bean, "favicon", WeblogSettingsRules.Reason.FAVICON);
+    }
+
+    @Test
+    void aBlankFaviconClearsIt() {
+        own.setFaviconId("old");
+        WeblogConfigBean bean = valid();
+        for (String blank : new String[] {null, "", "  "}) {
+            bean.setFavicon(blank);
+            assertEquals(List.of(), WeblogSettingsRules.check(bean, context), "blank: " + blank);
+        }
+    }
 }

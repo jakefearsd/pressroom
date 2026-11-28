@@ -760,6 +760,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `siteDensity.invalid` | 400 | `invalid-request` | `siteDensity` is not COMFORTABLE or COMPACT. |
 | `siteImages.invalid` | 400 | `invalid-request` | `siteImages` is not ROUNDED or SQUARE. |
 | `siteLogo.invalid` | 400 | `invalid-request` | `siteLogo` is not a public image of this weblog. |
+| `favicon.invalid` | 400 | `invalid-request` | `favicon` is not a public image of this weblog. |
 | `business.unknown` | 400 | `invalid-request` | `businessId` names no business profile. |
 | `business.notFound` | 404 | `not-found` | No business profile has this id. |
 | `business.inUse` | 409 | `conflict` | A business profile some weblogs use cannot be deleted; `detail` says how many. |

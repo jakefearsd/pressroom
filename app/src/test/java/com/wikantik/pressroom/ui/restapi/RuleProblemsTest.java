@@ -135,6 +135,7 @@ class RuleProblemsTest {
         everythingWrong.setSiteDensity("roomy");
         everythingWrong.setSiteImages("round");
         everythingWrong.setSiteLogo("no-such-media");
+        everythingWrong.setFavicon("no-such-media");
         everythingWrong.setCopyright("c".repeat(WeblogSettingsRules.MAX_TEXT + 1));
         everythingWrong.setNewsletterListUuid("not-a-uuid");
         everythingWrong.setBusinessId("no-such-business");
