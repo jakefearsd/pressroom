@@ -247,6 +247,11 @@
         "required": false
       },
       {
+        "name": "caption",
+        "kind": "text",
+        "required": false
+      },
+      {
         "name": "body",
         "kind": "markdown",
         "required": false

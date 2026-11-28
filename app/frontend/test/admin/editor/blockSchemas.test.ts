@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { BLOCK_ICON_NAMES } from '../../../src/admin/editor/blockIcons';
-import { BLOCK_SCHEMAS, BLOCK_TAG_NAMES, parentBlockOf, schemaOf } from '../../../src/admin/editor/blockSchemas';
+import { BLOCK_SCHEMAS, BLOCK_TAG_NAMES, chooserKindOf, parentBlockOf, schemaOf } from '../../../src/admin/editor/blockSchemas';
 import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
-import { modelFromTag, serializeBlock, validateBlock } from '../../../src/admin/editor/blockModel';
+import { emptyModel, modelFromTag, serializeBlock, validateBlock } from '../../../src/admin/editor/blockModel';
 import { parseShortcodes } from '../../../src/admin/editor/shortcodeParser';
 
 const RESOURCES = '../src/main/resources/com/wikantik/pressroom/business/shortcodes';
@@ -49,5 +49,41 @@ describe('blockSchemas', () => {
     expect(parentBlockOf('hero')).toBeNull();
     expect(schemaOf('image')).toBeNull();
     expect(schemaOf('hero')).toBe(BLOCK_SCHEMAS.hero);
+  });
+  it('videoFormHasIdPosterCaptionsLangLabelUrlAndCaption', () => {
+    expect(schemaOf('video')?.fields.map((f) => f.name)).toEqual(
+      ['id', 'poster', 'captions', 'lang', 'label', 'url', 'caption', 'body']);
+    // none is required by the schema itself: a file has an id, an embed has a url (validateBlock asks for one of them)
+    expect(schemaOf('video')?.fields.some((f) => f.required === true)).toBe(false);
+  });
+
+  it('audioFormHasIdAndCaption', () => {
+    expect(schemaOf('audio')?.fields.map((f) => [f.name, f.kind])).toEqual([['id', 'media'], ['body', 'markdown']]);
+  });
+
+  it('videoFieldsUseChoosersFiltered', () => {
+    const kind = (block: string, name: string) => {
+      const f = schemaOf(block)?.fields.find((x) => x.name === name);
+      if (f === undefined) throw new Error(`no ${block}.${name}`);
+      return chooserKindOf(block, f);
+    };
+    expect(kind('video', 'id')).toBe('video');
+    expect(kind('video', 'poster')).toBe('image');
+    expect(kind('video', 'captions')).toBe('captions');
+    expect(kind('audio', 'id')).toBe('audio');
+    expect(kind('hero', 'image')).toBe('image');
+    // every other media field keeps the unfiltered chooser
+    expect(kind('file', 'id')).toBeUndefined();
+    expect(kind('hero', 'file')).toBeUndefined();
+  });
+
+  it('videoNeedsAnIdOrAUrl', () => {
+    const model = (values: Record<string, string>) => ({ ...emptyModel('video'), values });
+    expect(validateBlock(model({ id: '', url: '' }))).toEqual({ id: 'block.video.error.source' });
+    expect(validateBlock(model({ id: '  ', url: ' ' }))).toEqual({ id: 'block.video.error.source' });
+    expect(validateBlock(model({ id: 'v1' }))).toEqual({});
+    expect(validateBlock(model({ url: 'https://youtu.be/dQw4w9WgXcQ' }))).toEqual({});
+    // a caption alone is not a source
+    expect(validateBlock(model({ caption: 'x' }))).toEqual({ id: 'block.video.error.source' });
   });
 });

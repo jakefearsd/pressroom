@@ -203,6 +203,10 @@ function check(prefix: string, fields: FieldSchema[], values: Record<string, str
 export function validateBlock(model: BlockModel): Record<string, string> {
   const errors: Record<string, string> = {};
   check('', requireSchema(model.name).fields, model.values, errors);
+  // Neither field is required on its own (a file has an id, an embed an address), but a bare [video] shows nothing.
+  if (model.name === 'video' && (model.values['id'] ?? '').trim() === '' && (model.values['url'] ?? '').trim() === '') {
+    errors['id'] = 'block.video.error.source';
+  }
   model.items.forEach((item, i) => check(`items.${i}.`, requireSchema(item.model.name).fields, item.model.values, errors));
   return errors;
 }

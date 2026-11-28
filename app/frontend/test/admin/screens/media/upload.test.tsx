@@ -13,6 +13,7 @@ beforeEach(() => {
   state.calls.length = 0;
   state.refusals.clear();
   state.uploadStatus = 'created';
+  state.limits = {};
   state.files = [];
   state.dirs = [
     { id: 'd-default', name: 'default', isPrivate: false, fileCount: 0 },
@@ -27,6 +28,14 @@ const png = (name: string, bytes = 10) => new File([new Uint8Array(bytes)], name
 const choose = async (...files: File[]) => {
   await userEvent.upload(await screen.findByLabelText('Choose media files to upload', { selector: 'input' }), files);
 };
+const MB = 1024 * 1024;
+/** A file that claims this size without holding the bytes. */
+const sized = (name: string, type: string, bytes: number) => {
+  const made = new File([new Uint8Array(1)], name, { type });
+  Object.defineProperty(made, 'size', { value: bytes });
+  return made;
+};
+const limit = () => document.getElementById('mediaUploadLimit');
 const uploads = () => state.calls.filter((c) => c.method === 'POST' && c.path === '/media');
 
 describe('Media upload form', () => {
@@ -319,5 +328,75 @@ describe('Media upload success page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Upload more' }));
     expect(await screen.findByRole('button', { name: 'Upload' })).toBeDisabled();
     expect(document.getElementById('mediaChosenFiles')).toBeEmptyDOMElement();
+  });
+});
+
+describe('Media upload size limits', () => {
+  beforeEach(() => { state.limits = { uploadFileBytes: 25 * MB, uploadAvBytes: 90 * MB }; });
+
+  it('showsTheAvLimitForAnMp4', async () => {
+    open();
+    await choose(sized('clip.mp4', 'video/mp4', 10 * MB));
+    await waitFor(() => { expect(limit()).toHaveTextContent('90.0 MB'); });
+    expect(limit()).not.toHaveTextContent('25.0 MB');
+  });
+
+  it('showsTheFileLimitForAPdf', async () => {
+    open();
+    await choose(sized('cv.pdf', 'application/pdf', 1 * MB));
+    await waitFor(() => { expect(limit()).toHaveTextContent('25.0 MB'); });
+    expect(limit()).not.toHaveTextContent('90.0 MB');
+  });
+
+  it('showsBothLimitsBeforeAnythingIsChosenOrWhenTheKindsMix', async () => {
+    open();
+    await waitFor(() => { expect(limit()).toHaveTextContent('25.0 MB'); });
+    expect(limit()).toHaveTextContent('90.0 MB');
+    await choose(sized('cv.pdf', 'application/pdf', 1 * MB), sized('song.mp3', 'audio/mpeg', 1 * MB));
+    expect(limit()).toHaveTextContent('25.0 MB');
+    expect(limit()).toHaveTextContent('90.0 MB');
+  });
+
+  it('decidesTheKindFromTheNameWhenTheBrowserGivesNoType', async () => {
+    open();
+    await choose(sized('clip.webm', '', 1 * MB));
+    await waitFor(() => { expect(limit()).toHaveTextContent('90.0 MB'); });
+    expect(limit()).not.toHaveTextContent('25.0 MB');
+    await choose(sized('de.vtt', 'text/vtt', 1000));
+    expect(limit()).toHaveTextContent('25.0 MB');
+    expect(limit()).not.toHaveTextContent('90.0 MB');
+  });
+
+  it('refusesLocallyAboveTheLimitWithTheSameMessage', async () => {
+    open();
+    await choose(sized('big.mp4', 'video/mp4', 91 * MB));
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent('File big.mp4 larger than maximum 90 MB allowed');
+    expect(banner).toHaveTextContent('local network');
+    expect(banner).toHaveTextContent('Large uploads');
+    expect(banner.innerHTML).not.toContain('<b>');
+    expect(uploads()).toHaveLength(0);
+    expect(screen.queryByText('Your upload was successful')).toBeNull();
+  });
+
+  it('refusesAPdfAtTheFileLimitButSendsTheVideoThatFits', async () => {
+    open();
+    await choose(sized('big.pdf', 'application/pdf', 26 * MB), sized('ok.mp4', 'video/mp4', 80 * MB));
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByText('Your upload was successful')).toBeInTheDocument();
+    expect(uploads()).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('File big.pdf larger than maximum 25 MB allowed');
+  });
+
+  it('showsNothingWhenMetaHasNoLimits', async () => {
+    state.limits = {};
+    open();
+    await choose(sized('big.mp4', 'video/mp4', 500 * MB));
+    await screen.findByText('big.mp4 (500.0 MB)', { exact: false });
+    expect(limit()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await screen.findByText('Your upload was successful');
+    expect(uploads()).toHaveLength(1);
   });
 });

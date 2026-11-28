@@ -54,7 +54,8 @@ function readStored(key: string): string | null {
 /**
  * New-from-media (EntryAddWithMediaFileController): the entry's text is seeded with what the
  * media chooser would insert for each chosen file (mediaInsertText: an [image] shortcode for an
- * image, a [file] card for anything else); ids that are not this weblog's (or no longer exist)
+ * image, a [video] or [audio] for those files, a [file] card for anything else; a captions file is
+ * skipped, it cannot stand alone); ids that are not this weblog's (or no longer exist)
  * are skipped, as the controller skipped them.
  */
 function useMediaPrefill(handle: string, ids: readonly string[]) {
@@ -69,7 +70,10 @@ function useMediaPrefill(handle: string, ids: readonly string[]) {
       for (const id of ids) {
         try {
           const file = await call(api.GET('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } } }));
-          inserts.push(mediaInsertText({ id: file.id ?? id, isImage: isImage(file) }));
+          const text = mediaInsertText({ id: file.id ?? id, isImage: isImage(file), contentType: file.contentType ?? '', name: file.name ?? '' });
+          if (text !== null) {
+            inserts.push(text);
+          }
         } catch (error) {
           if (!(error instanceof ApiError)) {
             throw error;
@@ -359,7 +363,10 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       set(`${target}Id`, media.id);
       setPickedUrls((urls) => ({ ...urls, [target]: `${media.url}?t=true` }));
     } else {
-      editor.current?.insert(mediaInsertText(media));
+      const text = mediaInsertText(media);
+      if (text !== null) {
+        editor.current?.insert(text);
+      }
     }
   };
 
@@ -478,7 +485,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
         </ConfirmDialog>
       ) : null}
       {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} onSelect={choose} onCancel={() => { setChooser(null); }} />
+        <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} hideCaptions onSelect={choose} onCancel={() => { setChooser(null); }} />
       )}
     </>
   );

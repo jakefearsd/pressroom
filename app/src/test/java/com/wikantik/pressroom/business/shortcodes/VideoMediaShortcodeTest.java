@@ -80,6 +80,7 @@ class VideoMediaShortcodeTest {
         fixture.addFile("v-private", "secret.mp4", "video/mp4", false, true);
         fixture.addFile("v-foreign", "theirs.mp4", "video/mp4", true, false);
         fixture.addFile("v-untyped", "named.mp4", null, false, false);
+        fixture.addFile("v-html", "named.mp4", "text/html", false, false);
         fixture.addFile("p-1", "poster.jpg", "image/jpeg", false, false);
         fixture.addFile("p-private", "poster.jpg", "image/jpeg", false, true);
         fixture.addFile("p-foreign", "poster.jpg", "image/jpeg", true, false);
@@ -262,6 +263,21 @@ class VideoMediaShortcodeTest {
     }
 
     @Test
+    void aForeignPosterAndTrackAreDroppedAndReportTheirOwner() {
+        // each foreign file is looked up (and so reported, for the render cache) even though only it is dropped
+        assertEquals(figure(" title=\"Sunset over the bay\"", MP4_SOURCE, ""),
+                render(Map.of("id", "v-mp4", "poster", "p-foreign", "captions", "c-foreign", "lang", "de")));
+        assertEquals(2, fixture.reads.stream().filter((w) -> "other".equals(w.getHandle())).count(),
+                fixture.reads.toString());
+    }
+
+    @Test
+    void aStoredTextHtmlFileNamedMp4RendersNothingAndReports() {
+        assertEquals("", render(Map.of("id", "v-html", "poster", "p-1")));
+        assertEquals(List.of("blog"), fixture.reads.stream().map(Weblog::getHandle).toList());
+    }
+
+    @Test
     void privateIdRendersEmptyAndReports() {
         assertEquals("", render(Map.of("id", "v-private", "poster", "p-1")));
         assertEquals(List.of("blog"), fixture.reads.stream().map(Weblog::getHandle).toList());
@@ -274,9 +290,9 @@ class VideoMediaShortcodeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a-mp3", "mf-1", "c-de", "v-untyped"})
+    @ValueSource(strings = {"a-mp3", "mf-1", "c-de", "v-untyped", "v-html"})
     void wrongKindRendersEmpty(String id) {
-        // v-untyped is named .mp4 but has no stored type: the stored type decides, never the name
+        // v-untyped is named .mp4 but has no stored type, v-html a stored text/html: the stored type decides, never the name
         assertEquals("", render(Map.of("id", id)));
         assertEquals(List.of("blog"), fixture.reads.stream().map(Weblog::getHandle).toList());
     }
@@ -368,7 +384,7 @@ class VideoMediaShortcodeTest {
         ShortcodeCard card = video.getCard();
         assertEquals("video", card.name());
         assertEquals("shortcode.video.label", card.labelKey());
-        assertEquals(List.of("id", "poster", "captions", "lang", "label", "url", "body"),
+        assertEquals(List.of("id", "poster", "captions", "lang", "label", "url", "caption", "body"),
                 card.schema().fields().stream().map(BlockSchema.Field::name).toList());
         assertEquals(Boolean.TRUE, card.schema().fields().get(1).imagesOnly());
         assertFalse(card.schema().fields().get(0).required(), "an embed has a url and no id");

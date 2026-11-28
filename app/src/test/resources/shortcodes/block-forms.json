@@ -213,5 +213,38 @@
     },
     "extras": [],
     "text": "[audio id=\"m1\"]Recorded live[/audio]"
+  },
+  {
+    "note": "video url only (embed) round-trips",
+    "block": "video",
+    "values": {
+      "url": "https://youtu.be/dQw4w9WgXcQ"
+    },
+    "extras": [],
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\"][/video]"
+  },
+  {
+    "note": "video embed with url and caption",
+    "block": "video",
+    "values": {
+      "url": "https://youtu.be/dQw4w9WgXcQ",
+      "caption": "Recorded at the festival"
+    },
+    "extras": [],
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\" caption=\"Recorded at the festival\"][/video]"
+  },
+  {
+    "note": "video with an unknown attribute keeps it",
+    "block": "video",
+    "values": {
+      "id": "m1"
+    },
+    "extras": [
+      [
+        "autoplay",
+        "yes"
+      ]
+    ],
+    "text": "[video id=\"m1\" autoplay=\"yes\"][/video]"
   }
 ]
