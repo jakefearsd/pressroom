@@ -197,6 +197,12 @@ opts in by markup, `data-reveal` on the input (it needs an `id`; on `<form:passw
   (refused with `business.inUse` while any weblog uses it); `Routes` pins `#businesses-list-marker` and the create
   form's `#bean_name`. Blog owners choose a business in Settings, section `#settings-business`. Saving a business
   touches `lastModified` of every weblog using it (content-features.md).
+- **Menu** (`/weblogs/:handle/menu`, rail entry `weblogMenu` under the Website group, admin only, not offered on
+  the site space): the blog's navigation items over `GET`/`PUT /v1/weblogs/{handle}/menu` (api.md, "A weblog's
+  menu"). Add, edit, up/down and drag reorder (`lib/reorder.ts`), remove behind `ConfirmDialog`; Save sends the
+  whole list. The screen checks what the API checks (50 items, label 80, `http`/`https`/`mailto` only, required
+  targets) and shows each refusal, the server's `items[i].field` ones included, on its own row. The rail row has a
+  `LegacyAdminRedirects` entry only so `MenuHelper.appPath` can find the route. `Routes` pins `#menu-screen`.
 - **Copyright**: Settings carries a per-blog `copyright` (V038, plain text, 255 max, blank stored as null so the
   footer falls back to "(c) year blog name"); `WeblogSettingsRules` bounds it; `/api/v1` mirrors `tagline`.
 - **Footer (colophon)**: `tiles/footer.jsp` (and the React frame) render one `Colophon.of(...)` record (holder =

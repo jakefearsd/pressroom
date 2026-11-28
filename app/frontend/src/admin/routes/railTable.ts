@@ -56,6 +56,7 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { id: 'templates', messageKey: 'tabbedmenu.website.pages', group: 'tabbedmenu.design', requires: weblog('admin'), feature: 'customThemes', path: '/weblogs/:handle/templates' },
 
   { id: 'weblogConfig', messageKey: 'tabbedmenu.website.settings', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/settings' },
+  { id: 'weblogMenu', messageKey: 'tabbedmenu.website.menu', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/menu' },
   { id: 'members', messageKey: 'tabbedmenu.website.members', group: 'tabbedmenu.website', requires: weblog('admin'), feature: 'groupBlogging', switchable: true, path: '/weblogs/:handle/members' },
 
   { id: 'globalConfig', messageKey: 'tabbedmenu.admin.config', group: 'tabbedmenu.admin', requires: admin, path: '/admin/config' },
