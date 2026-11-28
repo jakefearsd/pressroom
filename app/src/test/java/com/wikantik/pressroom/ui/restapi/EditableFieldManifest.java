@@ -71,7 +71,8 @@ final class EditableFieldManifest {
                 "customDomain", "icon", "about", "newsletterListUuid", "businessId", "placeType", "placeLocality",
                 "placeRegion", "placeCountry", "placeLat", "placeLng", "bookingUrl", "commentsEnabled",
                 "commentNotify", "showMoreFromSite", "shareRowEnabled", "entryOrder", "pageWidth", "frontPage",
-                "privacyPage", "sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages", "siteLogo"),
+                "privacyPage", "sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages", "siteLogo",
+                "favicon"),
                 new TreeMap<>(Map.of(
                         "theme", "The Theme page is its own screen; the settings form does not carry it.",
                         "clear", CLEAR)));

@@ -54,9 +54,7 @@ class FormBodyParityTest {
                 new Parity("WeblogConfigBean -> weblogSettings", WeblogConfigBean.class,
                         EditableFieldManifest.weblogSettings(),
                         Map.of("frontPageId", "frontPage", "privacyPageId", "privacyPage"),
-                        Map.of("handle", "The weblog's handle is the route's path variable and never changes.",
-                                "favicon", "Temporary: the site favicon reaches the API in Task 2 of the per-site "
-                                        + "favicon plan, which deletes this exclusion.")),
+                        Map.of("handle", "The weblog's handle is the route's path variable and never changes.")),
                 new Parity("TemplateEditBean -> template", TemplateEditBean.class, EditableFieldManifest.template(),
                         Map.of("contentsStandard", "contents", "manualContentType", "contentType"),
                         Map.of("id", "The template's id is the update route's path variable.",

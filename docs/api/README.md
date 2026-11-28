@@ -387,7 +387,7 @@ The clearable fields, per resource:
   none; publishing with none means now, scheduling with none is refused) and
   `strand` (takes the entry out of its strand). `geoLatitude` and `geoLongitude` clear together, as a pair.
 - **Weblog:** `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `placeType`,
+  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `favicon`, `placeType`,
   `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`, `placeLng` and
   `bookingUrl`. `placeLat` and `placeLng` clear together.
 - **Page:** `metaTitle`, `searchDescription`, `canonicalUrl` and `ogImageId`.
@@ -2219,6 +2219,12 @@ usable. Send `"clear": ["siteLogo"]` to remove it. The six are kept when the
 blog changes theme and ignored by every other theme; a save changes the next
 render of every page. The MCP `weblogs` tool's `update` action carries them.
 
+`favicon` is the id of a public image of this blog that browsers show in the
+tab and bookmarks, on every theme (another blog's file, a private or
+non-image file and an unknown id are a 400 `favicon.invalid` on that field).
+It is absent until set; send `"clear": ["favicon"]` to remove it. The
+MCP `weblogs` tool carries it too.
+
 An entry's `pinned` (default false) puts it at the top of its blog's home
 page, above the regular posts, on the first page only. It is a field of the
 entry view and of entry create and update; `false` unpins. A blog has at most
@@ -2510,7 +2516,7 @@ with the new weblog and a `Location` header.
 `null`, is unchanged. To remove a value, name its field in `clear`
 (`"clear": ["about", "bookingUrl"]`); `clear` applies only to updates. The
 clearable weblog fields are `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`,
+`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `favicon`,
 `placeType`, `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`,
 `placeLng` and `bookingUrl`; `placeLat` and `placeLng` clear together, as a
 pair. The weblog view shows all of the fields below. The eleven settings
