@@ -92,7 +92,18 @@ describe('shortcodeParser', () => {
     expect(names(text.indexOf('3'))).toEqual(['a']);
     expect(names(text.indexOf('4'))).toEqual([]);
     expect(names(text.indexOf('[a]'))).toEqual(['a']);
-    expect(names(text.indexOf('[a]') + '[a]1 [b]2[/b] 3[/a]'.length)).toEqual([]);
+    // A caret right after a closing bracket is still in that tag (where typing "]" leaves it).
+    expect(names(text.indexOf('[a]') + '[a]1 [b]2[/b] 3[/a]'.length)).toEqual(['a']);
+    expect(names(text.indexOf('[/b]') + '[/b]'.length)).toEqual(['a', 'b']);
+    expect(names(text.indexOf('[a]') + '[a]1 [b]2[/b] 3[/a] '.length)).toEqual([]);
+  });
+
+  it('the whitespace test spells the characters Java does not count as whitespace as escapes', () => {
+    const source = readFileSync('src/admin/editor/shortcodeParser.ts', 'utf8');
+    expect(source).not.toMatch(/[\u00A0\u2007\u202F]/);
+    // Java's stripTrailing keeps a no-break space (not Character.isWhitespace) and strips an en space.
+    expect(only(parseShortcodes('[b x=1 /\u00A0]', ['b'])).selfClosing).toBe(false);
+    expect(only(parseShortcodes('[b x=1 /\u2002]', ['b'])).selfClosing).toBe(true);
   });
 
   it('parses 100000 characters of unclosed prose in under 1 second', () => {

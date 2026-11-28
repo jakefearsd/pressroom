@@ -61,10 +61,10 @@ function isWs(c: string): boolean {
   return c !== '' && WS.includes(c);
 }
 
-/** Java's Character.isWhitespace, which is what stripTrailing and isBlank use. */
+/** Java's Character.isWhitespace, which is what stripTrailing and isBlank use: not the three no-break spaces. */
 function isJavaWhitespace(c: string): boolean {
   return isWs(c) || (c >= '\u001C' && c <= '\u001F')
-    || (/\s/.test(c) && c !== ' ' && c !== ' ' && c !== ' ');
+    || (/\s/.test(c) && c !== '\u00A0' && c !== '\u2007' && c !== '\u202F');
 }
 
 function stripTrailing(s: string): string {
@@ -251,6 +251,14 @@ export function parseShortcodes(text: string, names: readonly string[]): Tag[] {
   return parseLevel(text, 0, new Set(names.map(n => n.toLowerCase())), 0);
 }
 
+/**
+ * The registered tags of `text.slice(from, to)`, with offsets into the whole of `text`: how a container
+ * reads its own children (the Java BlockChildren parse of the body with the child name only).
+ */
+export function parseShortcodesIn(text: string, from: number, to: number, names: readonly string[]): Tag[] {
+  return parseLevel(text.slice(from, to), from, new Set(names.map(n => n.toLowerCase())), 0);
+}
+
 /** Tags in the Java walk order: a nested tag before its container, siblings in text order. */
 export function walkOrder(tags: readonly Tag[]): Tag[] {
   const out: Tag[] = [];
@@ -264,12 +272,15 @@ export function walkOrder(tags: readonly Tag[]): Tag[] {
   return out;
 }
 
-/** The chain of tags containing `offset`, outermost first (empty when none). */
+/**
+ * The chain of tags containing `offset`, outermost first (empty when none). A caret right after a tag's
+ * last bracket counts as inside it, as it is where an author stands after typing the tag.
+ */
 export function tagsAt(tags: readonly Tag[], offset: number): Tag[] {
   const chain: Tag[] = [];
   let level = tags;
   for (;;) {
-    const hit = level.find(t => t.from <= offset && offset < t.to);
+    const hit = level.find(t => t.from <= offset && offset <= t.to);
     if (hit === undefined) return chain;
     chain.push(hit);
     level = hit.children;

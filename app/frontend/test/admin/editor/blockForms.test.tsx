@@ -110,6 +110,7 @@ async function fill(scope: HTMLElement, schemaName: string, values: Record<strin
 
 const rows = (scope: HTMLElement) => within(scope).getAllByRole('listitem').map((li) => li.querySelector('.block-item-title')?.textContent);
 const save = (scope: HTMLElement) => userEvent.click(within(scope).getByRole('button', { name: 'Save' }));
+const cancelDialog = (scope: HTMLElement) => userEvent.click(within(scope).getByRole('button', { name: 'Cancel' }));
 
 describe('block forms: Insert', () => {
   it('choosing a block in the Insert menu opens its form, and saving writes the shortcode at the cursor', async () => {
@@ -530,5 +531,118 @@ describe('block forms: refusals leave the text alone', () => {
     const icon = field(form, 'feature.icon');
     const list = document.getElementById(icon.getAttribute('list') ?? '') as HTMLDataListElement;
     expect([...list.options].map((o) => o.value)).toContain('camera');
+  });
+});
+
+describe('block forms: what a writer is told', () => {
+  it('a link field says what it takes, and a link the page would drop blocks Save with a message', async () => {
+    await openEditor('');
+    const form = await insertBlock('hero');
+    setField(form, 'hero.body', 'Hello');
+    setField(form, 'hero.action', 'Call us');
+    const href = field(form, 'hero.href');
+    const hint = document.getElementById(href.getAttribute('aria-describedby')?.split(' ')[0] ?? '');
+    expect(hint?.textContent).toContain('mailto:');
+    setField(form, 'hero.href', 'tel:+15551234567');
+    await save(form);
+    expect(doc()).toBe('');
+    expect(href).toHaveAttribute('aria-invalid', 'true');
+    expect(within(form).getByText(/phone links, tel:, are not supported/)).toBeInTheDocument();
+    setField(form, 'hero.href', '/about');
+    await save(form);
+    expect(doc()).toBe('[hero side="right" action="Call us" href="/about"]Hello[/hero]');
+  });
+
+  it('an icon name outside the set blocks Save', async () => {
+    await openEditor('[features]\n[feature title="A" icon="kamera"][/feature]\n[/features]', 12);
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Feature' });
+    await save(form);
+    expect(within(form).getByText('Pick an icon from the list.')).toBeInTheDocument();
+    setField(form, 'feature.icon', 'camera');
+    await save(form);
+    expect(doc()).toBe('[features]\n[feature icon="camera" title="A"][/feature]\n[/features]');
+  });
+
+  it('a failed Save moves the focus to the first marked field and says so in a live region', async () => {
+    await openEditor('');
+    const form = await insertBlock('posts');
+    setField(form, 'posts.count', '40');
+    setField(form, 'posts.category', 'travel');
+    await save(form);
+    await waitFor(() => { expect(document.activeElement).toBe(field(form, 'posts.count')); });
+    expect(within(form).getByRole('status')).toHaveTextContent('Check the marked fields.');
+    expect(doc()).toBe('');
+  });
+
+  it('a media field that fails validation is marked and described on its button', async () => {
+    const image = BLOCK_SCHEMAS['hero']?.fields.find((f) => f.name === 'image');
+    if (image === undefined) throw new Error('no hero image field');
+    image.required = true;
+    try {
+      await openEditor('');
+      const form = await insertBlock('hero');
+      setField(form, 'hero.body', 'Hello');
+      await save(form);
+      const choose = within(mediaGroup(form, 'hero.image')).getByRole('button', { name: 'Choose…' });
+      expect(choose).toHaveAttribute('aria-invalid', 'true');
+      expect(document.getElementById(choose.getAttribute('aria-describedby') ?? '')).toHaveTextContent('Fill this in.');
+      await waitFor(() => { expect(document.activeElement).toBe(choose); });
+    } finally {
+      image.required = false;
+    }
+  });
+
+  it('choice values are shown in words, and the stored value is unchanged', async () => {
+    await openEditor('');
+    const form = await insertBlock('hero');
+    const side = field(form, 'hero.side') as unknown as HTMLSelectElement;
+    expect([...side.options].map((o) => o.textContent)).toEqual(['Right of the text', 'Left of the text', 'Behind the text']);
+    await cancelDialog(form);
+    const cards = await insertBlock('cards');
+    const style = field(cards, 'cards.style') as unknown as HTMLSelectElement;
+    expect([...style.options].map((o) => o.textContent)).toEqual(['List', 'Grid', 'Large']);
+    await cancelDialog(cards);
+    const section = await insertBlock('section');
+    const tone = field(section, 'section.tone') as unknown as HTMLSelectElement;
+    expect([...tone.options].map((o) => [o.value, o.textContent])).toEqual([['', ''], ['soft', 'Soft'], ['strong', 'Strong'], ['accent', 'Accent']]);
+  });
+
+  it('a container with text between its items says so, and one click removes that text', async () => {
+    const cards = fixtures.find((f) => f.block === 'cards') as Fixture;
+    await openEditor(cards.text, 2);
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Cards' });
+    expect(within(form).getByText(/Text between the items won’t appear on the page/)).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole('button', { name: 'Remove that text' }));
+    expect(within(form).queryByText(/Text between the items/)).toBeNull();
+    await save(form);
+    expect(doc()).toBe(cards.text.replace('\nbetween\n', '\n'));
+  });
+
+  it('a container whose items stand alone shows no such notice', async () => {
+    const timeline = fixtures.find((f) => f.block === 'timeline') as Fixture;
+    await openEditor(timeline.text, 2);
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Timeline' });
+    expect(within(form).queryByText(/Text between the items/)).toBeNull();
+  });
+
+  it('the focus is in the form when it opens', async () => {
+    await openEditor('');
+    const form = await insertBlock('hero');
+    await waitFor(() => { expect(form.contains(document.activeElement)).toBe(true); });
+  });
+
+  it('typing before the block while its form is open shifts its text: nothing is written, and the notice says why', async () => {
+    const text = 'Intro.\n\n[hero side="left"]Hi[/hero]';
+    await openEditor(text, text.indexOf('Hi'));
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Hero banner' });
+    await act(async () => { cm().dispatch({ changes: { from: 0, insert: 'New first line. ' } }); });
+    setField(form, 'hero.body', 'Changed');
+    await save(form);
+    expect(doc()).toBe(`New first line. ${text}`);
+    expect(within(status()).getByText('The text changed while the form was open, so nothing was written.')).toBeInTheDocument();
   });
 });

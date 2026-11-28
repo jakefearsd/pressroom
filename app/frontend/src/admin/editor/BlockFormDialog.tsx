@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useMediaFile } from '../api/media';
 import { FormDialog } from '../components/FormDialog';
 import { useT, type Translate } from '../i18n/messages';
@@ -10,7 +10,7 @@ import { useLatest } from './useLatest';
 
 /*
  * Message keys composed at run time, listed whole for MessageKeyTest:
- * block.error.required block.error.choice block.error.range
+ * block.error.required block.error.choice block.error.range block.error.href block.error.icon
  * block.hero.image block.hero.side block.hero.action block.hero.href block.hero.file block.hero.body
  * block.features.columns block.features.feature.label block.features.feature.icon block.features.feature.image
  * block.features.feature.title block.features.feature.body
@@ -20,6 +20,11 @@ import { useLatest } from './useLatest';
  * block.timeline.event.body
  * block.posts.count block.posts.category block.posts.title
  * block.section.tone
+ * Choice values in words (block.<block>.<field>.<value>):
+ * block.hero.side.right block.hero.side.left block.hero.side.behind
+ * block.features.columns.2 block.features.columns.3 block.features.columns.4
+ * block.cards.style.list block.cards.style.grid block.cards.style.large
+ * block.section.tone.soft block.section.tone.strong block.section.tone.accent
  */
 
 const isBody = (f: FieldSchema) => f.kind === 'markdown' || f.kind === 'opaque';
@@ -32,6 +37,16 @@ const valueOf = (m: BlockModel, name: string): string => m.values[name] ?? '';
 function labelPrefix(schemaName: string): string {
   const parent = parentBlockOf(schemaName);
   return parent === null ? `block.${schemaName}.` : `block.${parent}.${schemaName}.`;
+}
+
+/** A listed choice value in words; a value outside the list (hand-written) is shown as written. */
+function choiceLabel(t: Translate, prefix: string, field: FieldSchema, value: string): string {
+  return (field.choices ?? []).includes(value) ? t(`${prefix}${field.name}.${value}`) : value;
+}
+
+/** Whether a container has text (not just line breaks) between, before or after its items. */
+function hasTextBetween(model: BlockModel): boolean {
+  return model.items.some((item) => item.lead.trim() !== '') || (model.items.length > 0 && model.tail.trim() !== '');
 }
 
 /** What a block or child is called: its Insert card's label, or the child's own. */
@@ -103,6 +118,12 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
   const [chooser, setChooser] = useState<FieldSchema | null>(null);
   const [child, setChild] = useState<{ index: number; model: BlockModel } | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
+  // Bumped by each failed Save: the effect below then moves the focus to the first marked field.
+  const [failedSaves, setFailedSaves] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (failedSaves > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [failedSaves]);
   const schema = schemaOf(model.name);
   const fields = fieldsOf(model.name).filter((f) => f.kind !== 'opaque');
   const childName = schema?.child?.name;
@@ -119,10 +140,18 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
     setUnwritable(null);
   };
   const setItems = (items: BlockModel['items'], tail = model.tail) => { setModel((m) => ({ ...m, items, tail })); };
+  // The text between the items keeps the page from showing the block: one click takes it out, line breaks kept.
+  const removeTextBetween = () => {
+    const bare = (text: string) => (text.trim() === '' ? text : '\n');
+    setItems(model.items.map((item) => ({ ...item, lead: bare(item.lead) })), bare(model.tail));
+  };
 
   const save = () => {
     setTried(true);
-    if (Object.keys(problems(t, model)).length > 0) return;
+    if (Object.keys(problems(t, model)).length > 0) {
+      setFailedSaves((n) => n + 1);
+      return;
+    }
     try {
       serializeBlock(model);
     } catch (e) {
@@ -163,19 +192,26 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
     <>
       <FormDialog title={heading} saveLabel={t('blockForm.save')} onSave={save} onCancel={guardedCancel}
                   note={unwritable === null ? null : <p className="block-form-note" role="alert" style={{ color: 'var(--bad)' }}>{unwritable}</p>}>
-        <form className="form-stacked block-form" onSubmit={(e) => { e.preventDefault(); }}>
+        <form ref={formRef} className="form-stacked block-form" onSubmit={(e) => { e.preventDefault(); }}>
+          <div role="status" className="visually-hidden">{Object.keys(errors).length > 0 ? t('blockForm.error.summary') : ''}</div>
           {fields.map((f) => {
             const fieldId = `${id}-${f.name}`;
             const label = t(`${prefix}${f.name}`);
             const error = errors[f.name];
             const value = valueOf(model, f.name);
             const choices = f.choices ?? [];
-            const invalid = error === undefined ? {} : { 'aria-invalid': true, 'aria-describedby': `${fieldId}-error` };
+            const hintId = f.name === 'href' ? `${fieldId}-hint` : undefined;
+            const describedBy = [hintId, error === undefined ? undefined : `${fieldId}-error`].filter((x) => x !== undefined).join(' ');
+            const invalid = {
+              ...(error === undefined ? {} : { 'aria-invalid': true }),
+              ...(describedBy === '' ? {} : { 'aria-describedby': describedBy })
+            };
             const cls = (base: string) => (error === undefined ? base : `${base} is-invalid`);
             return (
               <div key={f.name} className="mb-3">
                 {f.kind === 'media' ? (
                   <MediaField handle={handle} id={fieldId} label={label} value={value} knownName={names[value]}
+                              invalid={error !== undefined}
                               onChoose={() => { setChooser(f); }} onRemove={() => { setValue(f.name, ''); }} />
                 ) : (
                   <>
@@ -183,9 +219,11 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                     {f.kind === 'choice' ? (
                       <select id={fieldId} className={cls('form-select')} value={value} {...invalid}
                               onChange={(e) => { setValue(f.name, e.target.value); }}>
-                        {f.defaultValue === undefined || value === '' ? <option value="">{f.defaultValue === undefined ? '' : `(${f.defaultValue})`}</option> : null}
+                        {f.defaultValue === undefined || value === '' ? (
+                          <option value="">{f.defaultValue === undefined ? '' : `(${choiceLabel(t, prefix, f, f.defaultValue)})`}</option>
+                        ) : null}
                         {value !== '' && !choices.includes(value) ? <option value={value}>{value}</option> : null}
-                        {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+                        {choices.map((c) => <option key={c} value={c}>{choiceLabel(t, prefix, f, c)}</option>)}
                       </select>
                     ) : f.kind === 'markdown' ? (
                       <textarea id={fieldId} className={cls('form-control')} rows={6} value={value} {...invalid}
@@ -197,6 +235,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                              {...(f.kind === 'icon' ? { list: `${fieldId}-icons` } : {})}
                              onChange={(e) => { setValue(f.name, e.target.value); }} />
                     )}
+                    {hintId === undefined ? null : <div id={hintId} className="form-text">{t('blockForm.hint.href')}</div>}
                     {f.kind === 'icon' ? (
                       <datalist id={`${fieldId}-icons`}>{BLOCK_ICON_NAMES.map((n) => <option key={n} value={n} />)}</datalist>
                     ) : null}
@@ -217,6 +256,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                     <li key={i} className="block-item d-flex flex-wrap align-items-center gap-2 py-1">
                       <span className="block-item-title flex-grow-1">{itemTitle === '' ? t('blockForm.untitled') : itemTitle}</span>
                       <button type="button" className="btn btn-sm btn-outline-secondary"
+                              {...(itemErrors.length === 0 ? {} : { 'aria-invalid': true, 'aria-describedby': itemErrors.map(([path]) => `${id}-${path}`).join(' ') })}
                               onClick={() => { setChild({ index: i, model: item.model }); }}>{t('blockForm.edit')}</button>
                       <button type="button" className="btn btn-sm btn-link" disabled={i === 0}
                               onClick={() => { move(i, i - 1); }}>{t('blockForm.up')}</button>
@@ -225,7 +265,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                       <button type="button" className="btn btn-sm btn-link"
                               onClick={() => { remove(i); }}>{t('blockForm.remove')}</button>
                       {itemErrors.map(([path, message]) => (
-                        <span key={path} className="invalid-feedback d-block w-100">
+                        <span key={path} id={`${id}-${path}`} className="invalid-feedback d-block w-100">
                           {`${t(`${labelPrefix(item.model.name)}${path.slice(path.lastIndexOf('.') + 1)}`)}: ${message}`}
                         </span>
                       ))}
@@ -233,8 +273,17 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                   );
                 })}
               </ol>
-              {errors['items'] === undefined ? null : <div className="invalid-feedback d-block">{errors['items']}</div>}
+              {errors['items'] === undefined ? null : <div id={`${id}-items-error`} className="invalid-feedback d-block">{errors['items']}</div>}
+              {hasTextBetween(model) ? (
+                <div className="block-form-between alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2">
+                  <span className="flex-grow-1">{t('blockForm.between.notice')}</span>
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={removeTextBetween}>
+                    {t('blockForm.between.remove')}
+                  </button>
+                </div>
+              ) : null}
               <button type="button" className="btn btn-sm btn-outline-secondary"
+                      {...(errors['items'] === undefined ? {} : { 'aria-invalid': true, 'aria-describedby': `${id}-items-error` })}
                       onClick={() => { setChild({ index: model.items.length, model: emptyModel(childName) }); }}>
                 {t('blockForm.addChild', childLabel)}
               </button>
@@ -260,8 +309,8 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
 }
 
 /** A media field: the chosen file's name (or its id, when the library cannot name it), Choose or Change, and Remove. */
-function MediaField({ handle, id, label, value, knownName, onChoose, onRemove }: {
-  handle: string; id: string; label: string; value: string; knownName: string | undefined;
+function MediaField({ handle, id, label, value, knownName, invalid, onChoose, onRemove }: {
+  handle: string; id: string; label: string; value: string; knownName: string | undefined; invalid: boolean;
   onChoose: () => void; onRemove: () => void;
 }) {
   const t = useT();
@@ -272,7 +321,8 @@ function MediaField({ handle, id, label, value, knownName, onChoose, onRemove }:
         {value === '' ? null : (
           <span className="block-media-name">{knownName ?? <FileName handle={handle} id={value} />}</span>
         )}
-        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onChoose}>
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onChoose}
+                {...(invalid ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})}>
           {t(value === '' ? 'blockForm.media.choose' : 'blockForm.media.change')}
         </button>
         {value === '' ? null : (

@@ -4,8 +4,9 @@
  * children, a section's body) is carried through verbatim, so editing one field rewrites that
  * field and nothing else. The grammar is shortcodeParser's; the fields are blockSchemas'.
  */
+import { BLOCK_ICON_NAMES } from './blockIcons';
 import { schemaOf, type FieldSchema } from './blockSchemas';
-import type { Tag } from './shortcodeParser';
+import { parseShortcodesIn, type Tag } from './shortcodeParser';
 
 export interface BlockModel {
   name: string;
@@ -50,12 +51,26 @@ function closerPattern(name: string): RegExp {
   return new RegExp(`\\[\\[/${name}\\]\\]`, 'gi');
 }
 
+/** Java's \s, the whitespace that may follow a tag name. */
+const TAG_WS = '[ \\t\\n\\u000B\\f\\r]';
+
+/** An opener of `name` as typed (not already the [[escape]]); group 1 is its attribute text. */
+function openerPattern(name: string): RegExp {
+  return new RegExp(`(?<!\\[)\\[${name}((?:${TAG_WS}[^\\]]*)?)\\](?!\\])`, 'gi');
+}
+
+/** The [[name ...]] escape of an opener; group 1 is its attribute text. */
+function escapedOpenerPattern(name: string): RegExp {
+  return new RegExp(`\\[\\[${name}((?:${TAG_WS}[^\\]]*)?)\\]\\]`, 'gi');
+}
+
 /** A markdown body as the form shows it: a body on its own lines loses the line break either side of it. */
 function bodyValue(raw: string, tagName: string): string {
   const lead = raw.startsWith('\r\n') ? 2 : raw.startsWith('\n') ? 1 : 0;
   const trail = raw.endsWith('\r\n') ? 2 : raw.endsWith('\n') ? 1 : 0;
   const inner = lead > 0 && trail > 0 && raw.length >= lead + trail ? raw.slice(lead, raw.length - trail) : raw;
-  return inner.replace(closerPattern(tagName), `[/${tagName}]`);
+  return inner.replace(closerPattern(tagName), `[/${tagName}]`)
+    .replace(escapedOpenerPattern(tagName), (_m, attrs: string) => `[${tagName}${attrs}]`);
 }
 
 /** The text `modelFromTag` reads: the tag and everything inside it, `text` being the whole document it was parsed from. */
@@ -82,7 +97,8 @@ export function modelFromTag(text: string, tag: Tag, schemaName: string): BlockM
   }
   if (schema.child) {
     let at = tag.bodyFrom;
-    for (const child of tag.children.filter((c) => c.name === schema.child?.name)) {
+    // The children as the container reads them: its child name only, in its own body.
+    for (const child of parseShortcodesIn(text, tag.bodyFrom, tag.bodyTo, [schema.child.name])) {
       model.items.push({ lead: text.slice(at, child.from), model: modelFromTag(text, child, child.name) });
       at = child.to;
     }
@@ -116,7 +132,9 @@ function quoted(field: string, value: string): string {
 }
 
 function markdownBody(value: string, tagName: string): string {
-  const escaped = value.replace(new RegExp(`\\[/${tagName}\\]`, 'gi'), `[[/${tagName}]]`);
+  // Its own closer and its own opener, typed as text, would change where the server ends the block.
+  const escaped = value.replace(new RegExp(`\\[/${tagName}\\]`, 'gi'), `[[/${tagName}]]`)
+    .replace(openerPattern(tagName), (_m, attrs: string) => `[[${tagName}${attrs}]]`);
   if (!value.includes('\n')) return escaped;
   const eol = value.includes('\r\n') ? '\r\n' : '\n';
   return `${eol}${escaped}${eol}`;
@@ -143,6 +161,24 @@ export function serializeBlock(model: BlockModel): string {
   return open + (schema.body.kind === 'opaque' ? raw : markdownBody(raw, model.name)) + closer;
 }
 
+/**
+ * The link shapes the page keeps (BlockLinks): an http(s) URL with a host, a mailto: address, a #fragment,
+ * or a page slug with at most one leading slash. Whether the slug names a published page only the server
+ * knows; any other shape would be dropped from the page without a word.
+ */
+const LINK_SHAPES: readonly RegExp[] = [
+  /^https?:\/\/[^\s/?#]+\S*$/i,
+  /^mailto:[^\s"'<>]+$/i,
+  /^#[^\s"'<>]+$/,
+  /^\/?[^\s:/#][^\s:]*$/
+];
+
+/** Whether an href is a shape the page keeps (blank is no link, which is fine). */
+export function isKeptLink(href: string): boolean {
+  const value = href.trim();
+  return value === '' || LINK_SHAPES.some((shape) => shape.test(value));
+}
+
 /** An opaque body (a section's) is the author's text, not the form's: the form never judges it. */
 function check(prefix: string, fields: FieldSchema[], values: Record<string, string>, errors: Record<string, string>): void {
   for (const f of fields.filter((field) => field.kind !== 'opaque')) {
@@ -152,6 +188,10 @@ function check(prefix: string, fields: FieldSchema[], values: Record<string, str
       errors[path] = 'block.error.required';
     } else if (f.kind === 'choice' && value !== '' && !(f.choices ?? []).includes(value)) {
       errors[path] = 'block.error.choice';
+    } else if (f.name === 'href' && !isKeptLink(value)) {
+      errors[path] = 'block.error.href';
+    } else if (f.kind === 'icon' && value.trim() !== '' && !BLOCK_ICON_NAMES.includes(value.trim().toLowerCase())) {
+      errors[path] = 'block.error.icon';
     } else if (f.kind === 'number' && value !== '') {
       const n = Number(value);
       if (!/^-?\d+$/.test(value) || n < (f.min ?? -Infinity) || n > (f.max ?? Infinity)) errors[path] = 'block.error.range';

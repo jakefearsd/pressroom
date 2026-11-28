@@ -147,6 +147,21 @@ describe('blockModel', () => {
     expect(serializeBlock(model)).toContain('a [/section] b');
   });
 
+  // An opener of the block's own name typed in its body would count as nesting on the server and move
+  // which closer ends the block: it is written as the [[name ...]] escape, and read back as typed.
+  it('escapes an opener of its own name typed in a body, so the server ends the block where the form did', () => {
+    const model = emptyModel('hero');
+    model.values.body = 'Write [hero side="left"] or [HERO] to make one';
+    const text = serializeBlock(model);
+    expect(text).toBe('[hero side="right"]Write [[hero side="left"]] or [[hero]] to make one[/hero]');
+    const [tag] = parseShortcodes(text, BLOCK_TAG_NAMES);
+    expect(tag?.to).toBe(text.length);
+    expect(parse(text).values.body).toBe('Write [hero side="left"] or [hero] to make one');
+    // other tags in the body are left alone: an [image] in a hero body is meant to render
+    model.values.body = 'a [image id="m1"] b [[hero]] c';
+    expect(serializeBlock(model)).toContain('a [image id="m1"] b [[hero]] c');
+  });
+
   it('reordering items moves each item with its lead', () => {
     const model = parse('[timeline]\n[event title="A"]a[/event]\nafter A\n[event title="B"]b[/event]\n[/timeline]');
     expect(model.items.map((i) => i.lead)).toEqual(['\n', '\nafter A\n']);
@@ -212,6 +227,23 @@ describe('blockModel', () => {
     expect(validateBlock(posts)).toEqual({});
     expect(validateBlock(parse('[hero side="left"]  [/hero]'))).toEqual({ body: 'block.error.required' });
     expect(validateBlock(parse('[hero side="left"]x[/hero]'))).toEqual({});
+  });
+
+  // What BlockLinks takes; anything else the server would drop without a word.
+  it('validateBlock refuses a link the page would drop, and an icon name the set does not have', () => {
+    const hero = parse('[hero action="Go"]x[/hero]');
+    for (const ok of ['about', '/about', ' about ', 'https://example.com/a?b=c', 'http://x.org', 'mailto:hi@example.com', '#contact', '']) {
+      hero.values.href = ok;
+      expect(validateBlock(hero), ok).toEqual({});
+    }
+    for (const bad of ['tel:+15551234567', 'javascript:alert(1)', 'ftp://x', 'two words', '/', '//host/x', '#', 'mailto:', 'https://']) {
+      hero.values.href = bad;
+      expect(validateBlock(hero), bad).toEqual({ href: 'block.error.href' });
+    }
+    const cards = parse('[cards]\n[card title="a" href="tel:1"]x[/card]\n[/cards]');
+    expect(validateBlock(cards)).toEqual({ 'items.0.href': 'block.error.href' });
+    const features = parse('[features]\n[feature title="a" icon="kamera"]x[/feature]\n[feature title="b" icon="camera"]y[/feature]\n[/features]');
+    expect(validateBlock(features)).toEqual({ 'items.0.icon': 'block.error.icon' });
   });
 
   it('an unclosed container throws BlockParseError', () => {

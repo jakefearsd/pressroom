@@ -29,7 +29,8 @@ describe('locateBlock', () => {
   });
 
   it('a cursor in the text between a container\'s children returns the container', () => {
-    const hit = locateBlock(PAGE, at('[/cards]') - 1);
+    // at('[/cards]') - 1 is right after [/card]'s bracket, which counts as inside the card.
+    const hit = locateBlock(PAGE, at('[/cards]'));
     expect(hit?.schemaName).toBe('cards');
   });
 
@@ -60,9 +61,22 @@ describe('locateBlock', () => {
     expect(hit?.parent).toBeNull();
   });
 
-  it('the end of a block is outside it', () => {
+  it('a caret right after a block\'s last bracket is still in it; one further is not', () => {
     const text = '[posts count="3"] tail';
     expect(locateBlock(text, text.indexOf(']'))?.schemaName).toBe('posts');
-    expect(locateBlock(text, text.indexOf(']') + 1)).toBeNull();
+    expect(locateBlock(text, text.indexOf(']') + 1)?.schemaName).toBe('posts');
+    expect(locateBlock(text, text.indexOf(']') + 2)).toBeNull();
+    const hero = '[hero]Hi[/hero]';
+    expect(locateBlock(hero, hero.length)?.schemaName).toBe('hero');
+  });
+
+  // The expander reads only the six block names at the top level; a container reads its own child name in
+  // its own body. A stray child tag outside a container must not swallow the container that follows it.
+  it('a stray child tag before a container does not hide the container or its children', () => {
+    const text = 'Note: [card title="stray"] here.\n[cards]\n[card title="b"]Body b[/card]\n[/cards]';
+    const hit = locateBlock(text, text.indexOf('Body b') + 2);
+    expect(hit?.schemaName).toBe('card');
+    expect(hit?.parent?.name).toBe('cards');
+    expect(text.slice(hit?.tag.from, hit?.tag.to)).toBe('[card title="b"]Body b[/card]');
   });
 });
