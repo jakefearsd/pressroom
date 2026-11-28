@@ -133,6 +133,24 @@ class BlockThemeRenderingTest {
         }
     }
 
+    /**
+     * The [video] and [audio] players' rules ride in the same shared block styles on every shared
+     * theme, once (their markup is covered with a mocked tier in the handler tests: this page has no
+     * uploaded file).
+     */
+    @Test
+    void everySharedThemeCarriesThePlayerStylesOnce() throws Exception {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
+            switchTheme(theme);
+            String body = render("/" + HANDLE + "/blocks");
+            for (String rule : List.of(".media-video .media-player {", ".media-audio .media-player {",
+                    ".media-caption {")) {
+                assertEquals(1, StringUtils.countMatches(body, rule), theme + " must carry " + rule + " once:\n" + body);
+            }
+            assertNoVelocityLeak(body, theme);
+        }
+    }
+
     @Test
     void theCspIsTheOneEachThemeTemplateAlwaysCarried() throws Exception {
         for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {

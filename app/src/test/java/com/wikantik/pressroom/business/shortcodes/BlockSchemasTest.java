@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BlockSchemasTest {
 
     private static final Set<String> NAMES =
-            Set.of("hero", "features", "cards", "timeline", "posts", "section", "file");
+            Set.of("hero", "features", "cards", "timeline", "posts", "section", "file", "video", "audio");
 
     @Test
     void loadsEverySchema() {
@@ -58,6 +58,24 @@ class BlockSchemasTest {
         assertTrue(section.fields().get(1).required(), "a blank section body renders nothing (SectionShortcode): required");
     }
 
+    /** The video form: the file, a poster image, a captions file and its words, an embed url and the caption. */
+    @Test
+    void videoAndAudioSchemas() {
+        BlockSchema video = BlockSchemas.of("video");
+        assertEquals(List.of("id", "poster", "captions", "lang", "label", "url", "body"),
+                video.fields().stream().map(BlockSchema.Field::name).toList());
+        assertEquals(List.of("media", "media", "media", "text", "text", "text", "markdown"),
+                video.fields().stream().map(BlockSchema.Field::kind).toList());
+        assertEquals(List.of(false, true, false), video.fields().subList(0, 3).stream()
+                .map(BlockSchema.Field::imagesOnly).toList());
+        assertTrue(video.fields().stream().noneMatch(BlockSchema.Field::required), "an id or a url, neither required");
+        BlockSchema audio = BlockSchemas.of("audio");
+        assertEquals(List.of("id", "body"), audio.fields().stream().map(BlockSchema.Field::name).toList());
+        assertTrue(audio.fields().get(0).required());
+        assertEquals(Boolean.FALSE, audio.fields().get(0).imagesOnly());
+        assertEquals("markdown", audio.fields().get(1).kind());
+    }
+
     @Test
     void containerBlocksDeclareAChildAndTheOthersDoNot() {
         assertEquals("feature", BlockSchemas.of("features").child().name());
@@ -67,7 +85,7 @@ class BlockSchemasTest {
                 BlockSchemas.of("timeline").child().fields().stream()
                         .map(BlockSchema.Field::name).toList());
         assertTrue(BlockSchemas.of("timeline").fields().isEmpty());
-        for (String plain : List.of("hero", "posts", "section")) {
+        for (String plain : List.of("hero", "posts", "section", "file", "video", "audio")) {
             assertNull(BlockSchemas.of(plain).child(), plain);
         }
     }

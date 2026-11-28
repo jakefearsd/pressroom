@@ -26,11 +26,14 @@ const LABELS: Record<string, string> = {
   'event.when': 'When', 'event.title': 'Title', 'event.place': 'Where', 'event.body': 'Text',
   'posts.count': 'How many', 'posts.category': 'Category', 'posts.title': 'Heading',
   'section.tone': 'Background',
-  'file.id': 'File', 'file.title': 'Title'
+  'file.id': 'File', 'file.title': 'Title',
+  'video.id': 'Video file', 'video.poster': 'Poster image', 'video.captions': 'Captions file',
+  'video.lang': 'Captions language', 'video.label': 'Captions label', 'video.url': 'YouTube or Vimeo address',
+  'video.body': 'Caption', 'audio.id': 'Audio file', 'audio.body': 'Caption'
 };
 const CARD_LABELS: Record<string, string> = {
   hero: 'Hero banner', features: 'Feature columns', cards: 'Cards', timeline: 'Timeline', posts: 'Latest posts', section: 'Section',
-  file: 'Document download'
+  file: 'Document download', video: 'Video', audio: 'Audio'
 };
 const CHILD_LABELS: Record<string, string> = { feature: 'Feature', card: 'Card', event: 'Event' };
 /** The fixtures' media ids, offered by the chooser under these names. */
@@ -155,7 +158,7 @@ describe('block forms: Insert', () => {
     });
 
   it('every block has a form-expressible fixture or its own Insert case below', () => {
-    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts', 'file']));
+    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts', 'file', 'video', 'audio']));
   });
 
   it('the features and cards Insert forms write their children in the order added', async () => {

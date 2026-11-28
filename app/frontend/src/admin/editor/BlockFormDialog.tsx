@@ -21,6 +21,8 @@ import { useLatest } from './useLatest';
  * block.posts.count block.posts.category block.posts.title
  * block.section.tone
  * block.file.id block.file.title
+ * block.video.id block.video.poster block.video.captions block.video.lang block.video.label block.video.url
+ * block.video.body block.audio.id block.audio.body
  * Choice values in words (block.<block>.<field>.<value>):
  * block.hero.side.right block.hero.side.left block.hero.side.behind
  * block.features.columns.2 block.features.columns.3 block.features.columns.4

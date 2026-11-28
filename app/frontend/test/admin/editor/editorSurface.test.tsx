@@ -81,7 +81,7 @@ describe('the writing surface: toolbar', () => {
     const menu = document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement;
     expect(menu).toHaveClass('show');
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(
-      ['Image…', 'Photo gallery', 'Map with pins', 'Call to action', 'Questions and answers', 'Video', 'Contact form', 'Subscribe form',
+      ['Image…', 'Photo gallery', 'Map with pins', 'Call to action', 'Questions and answers', 'Video', 'Audio', 'Contact form', 'Subscribe form',
        'Hero banner', 'Feature columns', 'Cards', 'Timeline', 'Latest posts', 'Section', 'Document download']);
     await userEvent.click(within(menu).getByRole('button', { name: 'Contact form' }));
     expect(doc()).toBe('[contact]');
@@ -255,7 +255,7 @@ describe('the writing surface: status line and guide', () => {
     const guide = document.getElementById('editorGuide') as HTMLElement;
     expect(guide).toHaveClass('offcanvas-end');
     expect(within(guide).getByText('Questions and answers')).toBeInTheDocument();
-    expect(guide.querySelectorAll('[data-shortcode]')).toHaveLength(15);
+    expect(guide.querySelectorAll('[data-shortcode]')).toHaveLength(16);
     const row = (key: string) => within(guide).getByText(key).closest('tr') as HTMLElement;
     expect(row('Publish')).toHaveTextContent('Ctrl+Enter');
     expect(row('Save draft')).toHaveTextContent('Ctrl+S');
