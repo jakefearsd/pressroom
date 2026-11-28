@@ -138,7 +138,8 @@ class BlockScreensIT extends PressroomIT {
             "  }",
             "}",
             "for (const a of document.querySelectorAll('.pb-card-body p a')) {",
-            "  a.scrollIntoView({block: 'center'}); const r = a.getBoundingClientRect();",
+            // a link that wraps has an empty middle: aim at its first line box, not its bounding box
+            "  a.scrollIntoView({block: 'center'}); const r = a.getClientRects()[0];",
             "  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);",
             "  if (hit !== a && !a.contains(hit)) problems.push('card text link covered by ' + (hit && hit.outerHTML.slice(0, 60)));",
             "}",
@@ -228,7 +229,8 @@ class BlockScreensIT extends PressroomIT {
         }
     }
 
-    private static JsonNode send(String token, String method, String path, Map<String, Object> body, int expected)
+    /** One API call with the token; asserts the status and answers the JSON body (SiteHomeScreensIT shares it). */
+    static JsonNode send(String token, String method, String path, Map<String, Object> body, int expected)
             throws Exception {
         HttpResponse<String> response = CLIENT.send(HttpRequest.newBuilder(URI.create(baseUrl() + path))
                 .timeout(Duration.ofSeconds(30))
@@ -240,8 +242,8 @@ class BlockScreensIT extends PressroomIT {
         return JSON.readTree(response.body());
     }
 
-    /** Uploads the bundled hawk.jpg and returns its media id. */
-    private static String upload(String token, String handle) throws Exception {
+    /** Uploads the bundled hawk.jpg and returns its media id (SiteHomeScreensIT shares it). */
+    static String upload(String token, String handle) throws Exception {
         String boundary = "----blockscreens" + System.nanoTime();
         byte[] image = Files.readAllBytes(testImage());
         byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"hawk.jpg\"\r\n"

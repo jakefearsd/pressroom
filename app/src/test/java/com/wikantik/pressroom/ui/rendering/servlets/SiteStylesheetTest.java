@@ -471,6 +471,68 @@ class SiteStylesheetTest {
         assertEquals("0 var(--s-pad-x)", wrap.value("padding"));
     }
 
+    /**
+     * Seen in the visual pass (SiteHomeScreensIT, 390px): phase 3 stacks a hero's parts in a
+     * column at phone widths, which put a hero-behind's text at the top of the picture. On a
+     * site the text stays at the foot, as on the card, at every width.
+     */
+    @Test
+    void aHeroBehindKeepsItsTextAtTheFootAtEveryWidth() {
+        Rule behind = ruleListing(rules, "body.st .pb-hero-behind");
+        assertEquals("row", behind.value("flex-direction"));
+        assertEquals("flex-end", behind.value("align-items"));
+        assertTrue(narrow.stream().noneMatch(r -> r.selector().contains("pb-hero-behind")
+                && r.value("flex-direction") != null), "no narrow rule turns it back");
+    }
+
+    /** Seen in the visual pass: a page whose text ends with a band left an empty strip above the footer; the cards' last band meets it. */
+    @Test
+    void aPageEndingWithABandMeetsTheFooter() {
+        String endsWithBand = "body.st .st-main:has(> .st-wrap > .st-page-prose > "
+                + ".pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent):last-child)";
+        assertEquals("0", ruleListing(rules, endsWithBand).value("padding-bottom"));
+        assertEquals("0", ruleListing(rules, endsWithBand + " + .st-footer").value("margin-top"));
+    }
+
+    /**
+     * Seen in the visual pass: phase 3's auto-fill tracks left three posts (and three grid cards)
+     * in the left half of the site's column; the cards show them across it.
+     */
+    @Test
+    void postsAndGridCardsSpreadAcrossTheColumn() {
+        assertEquals("repeat(auto-fit, minmax(14rem, 1fr))",
+                ruleListing(rules, "body.st .pb-posts-list").value("grid-template-columns"));
+        assertEquals("repeat(auto-fit, minmax(15rem, 1fr))",
+                ruleListing(rules, "body.st .pb-cards-grid").value("grid-template-columns"));
+    }
+
+    /**
+     * Seen in the visual pass at 1280px: the footer's padding sat outside its centred column,
+     * so its content started 32px left of the header's and the main's. Like the header, the
+     * footer's inner column carries the side padding.
+     */
+    @Test
+    void theFooterLinesUpWithTheHeaderAndTheMain() {
+        assertEquals("var(--s-space-6) 0", ruleListing(rules, ".st-footer").value("padding"));
+        Rule in = ruleListing(rules, ".st-footer-in");
+        assertEquals("var(--s-wrap)", in.value("max-width"));
+        assertEquals("0 var(--s-pad-x)", in.value("padding"));
+        assertEquals("var(--s-wrap)", ruleListing(wide(), ".st-header-in").value("max-width"));
+    }
+
+    /** Seen in the visual pass: the card gives a hero's text the wider share (1.15 to .85); an even split wrapped the intro onto three lines. */
+    @Test
+    void aHeroBesideItsPictureGivesTheTextTheWiderShare() {
+        assertEquals("1.15", ruleListing(rules, "body.st .pb-hero .pb-hero-body").value("flex-grow"));
+        assertEquals(".85", ruleListing(rules, "body.st .pb-hero .pb-hero-media").value("flex-grow"));
+    }
+
+    /** Seen in the visual pass: a 44px heading crowds a 390px screen; phones take a smaller h1 (heroes and posts alike). */
+    @Test
+    void phonesTakeASmallerHeading() {
+        assertEquals("2.25rem", ruleListing(narrow, "body.st").value("--s-fs-h1"));
+    }
+
     /** Every --s- token the stylesheet declares is read somewhere: a token nothing reads is a setting that does nothing. */
     @Test
     void everyDeclaredTokenIsRead() {

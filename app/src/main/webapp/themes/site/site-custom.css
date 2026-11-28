@@ -380,7 +380,7 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
 /* At 40rem and below every header collapses to the menu button and drawer. */
 @media (max-width: 40rem) {
     /* One narrower side padding for the header, the main column and the footer. */
-    body.st { --s-pad-x: var(--s-space-4); }
+    body.st { --s-pad-x: var(--s-space-4); --s-fs-h1: 2.25rem; }
     .st-header-in, body.st-hd-centred .st-header-in {
         flex-direction: row;
         padding: 14px var(--s-pad-x);
@@ -456,7 +456,7 @@ body.st .st-main:has(> .st-wrap) { max-width: none; padding-left: 0; padding-rig
 
 .st-footer {
     margin-top: var(--s-space-7);
-    padding: var(--s-space-6) var(--s-pad-x);
+    padding: var(--s-space-6) 0;
     border-top: 1px solid var(--s-line);
     background: var(--s-band);
     color: var(--s-ink-soft);
@@ -489,7 +489,9 @@ body.st .st-main:has(> .st-wrap) { max-width: none; padding-left: 0; padding-rig
     font: 600 var(--s-fs-small) var(--s-font-body);
     cursor: pointer;
 }
-.st-footer-in { max-width: var(--s-wrap); margin: 0 auto; }
+/* The inner column carries the side padding, as the header's does, so the
+   footer lines up with the header and the main at every width. */
+.st-footer-in { max-width: var(--s-wrap); margin: 0 auto; padding: 0 var(--s-pad-x); }
 
 /* body.st a (0,1,2) outranks a bare ".x a" (0,1,1), so the chrome's own link
    colours name the body class too. The drawer rules still outrank these. */
@@ -566,6 +568,9 @@ body.st .st-main:has(> .st-page > .st-page-prose > .pb-hero:first-child) { paddi
    take the section spacing, so the density setting reaches them; the hero's
    intro is the site's h1 size and its text the lede. */
 body.st .pb-hero { margin: var(--s-pad-section) 0; gap: var(--s-space-7); }
+/* The card's split: the text takes the wider share of a hero beside its picture. */
+body.st .pb-hero .pb-hero-body { flex-grow: 1.15; }
+body.st .pb-hero .pb-hero-media { flex-grow: .85; }
 body.st .pb-hero .pb-hero-body > :is(h1, h2):first-child { margin: 0 0 var(--s-space-4); font-size: var(--s-fs-h1); }
 body.st .pb-hero .pb-hero-body > p { max-width: var(--s-measure); color: var(--s-ink-soft); font-size: var(--s-fs-lede); }
 /* On a strong or accent band the lede keeps the band's ink. */
@@ -578,6 +583,7 @@ body.st .st-prose > .pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-acce
    (the page's main clips the overhang); in a post it stays in the column. */
 body.st .pb-hero-behind {
     display: flex;
+    flex-direction: row;
     align-items: flex-end;
     min-height: var(--s-hero-min);
     padding: 0;
@@ -597,6 +603,15 @@ body.st .st-page-prose > .pb-hero-behind {
     border-radius: 0;
 }
 body.st .st-page-prose > .pb-hero-behind:first-child { margin-top: 0; }
+
+/* A page whose text ends with a band: the band meets the footer, as on the cards. */
+body.st .st-main:has(> .st-wrap > .st-page-prose > .pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent):last-child) { padding-bottom: 0; }
+body.st .st-main:has(> .st-wrap > .st-page-prose > .pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent):last-child) + .st-footer { margin-top: 0; }
+
+/* Posts and grid cards spread across the site's column (phase 3's auto-fill
+   left empty tracks beside three items on a wide column). */
+body.st .pb-posts-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+body.st .pb-cards-grid { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 
 /* Older and newer: two steps, the older one on the left. */
 .st-steps {
