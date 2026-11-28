@@ -230,9 +230,13 @@
          <type>float</type>
          <default-value>25.00</default-value>
       </property-def>
+      <property-def  name="uploads.av.maxsize"  key="configForm.maxAvSize">
+         <type>float</type>
+         <default-value>90.00</default-value>
+      </property-def>
       <property-def  name="uploads.dir.maxsize"  key="configForm.maxDirSize">
          <type>float</type>
-         <default-value>1024.00</default-value>
+         <default-value>3072.00</default-value>
       </property-def>
       <property-def  name="uploads.exif.stripGps"  key="configForm.stripGpsData">
          <type>boolean</type>
