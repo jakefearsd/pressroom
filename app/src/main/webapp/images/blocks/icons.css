@@ -1,0 +1,58 @@
+/* Page-block icons: Lucide (ISC), vendored by bin/vendor-block-icons.sh into icons/.
+   One rule per name in block-icons.txt; the markup is <span class="pb-icon pb-icon-NAME"></span>.
+   The glyph is a mask over currentColor, so it takes the surrounding text colour. */
+.pb-icon {
+  display: inline-block;
+  width: 1.75em;
+  height: 1.75em;
+  background-color: currentColor;
+  -webkit-mask: var(--pb-icon) center / contain no-repeat;
+  mask: var(--pb-icon) center / contain no-repeat;
+}
+.pb-icon-mail { --pb-icon: url("icons/mail.svg"); }
+.pb-icon-phone { --pb-icon: url("icons/phone.svg"); }
+.pb-icon-map-pin { --pb-icon: url("icons/map-pin.svg"); }
+.pb-icon-globe { --pb-icon: url("icons/globe.svg"); }
+.pb-icon-calendar { --pb-icon: url("icons/calendar.svg"); }
+.pb-icon-clock { --pb-icon: url("icons/clock.svg"); }
+.pb-icon-user { --pb-icon: url("icons/user.svg"); }
+.pb-icon-users { --pb-icon: url("icons/users.svg"); }
+.pb-icon-briefcase { --pb-icon: url("icons/briefcase.svg"); }
+.pb-icon-building-2 { --pb-icon: url("icons/building-2.svg"); }
+.pb-icon-graduation-cap { --pb-icon: url("icons/graduation-cap.svg"); }
+.pb-icon-award { --pb-icon: url("icons/award.svg"); }
+.pb-icon-trophy { --pb-icon: url("icons/trophy.svg"); }
+.pb-icon-star { --pb-icon: url("icons/star.svg"); }
+.pb-icon-heart { --pb-icon: url("icons/heart.svg"); }
+.pb-icon-lightbulb { --pb-icon: url("icons/lightbulb.svg"); }
+.pb-icon-rocket { --pb-icon: url("icons/rocket.svg"); }
+.pb-icon-target { --pb-icon: url("icons/target.svg"); }
+.pb-icon-compass { --pb-icon: url("icons/compass.svg"); }
+.pb-icon-camera { --pb-icon: url("icons/camera.svg"); }
+.pb-icon-image { --pb-icon: url("icons/image.svg"); }
+.pb-icon-film { --pb-icon: url("icons/film.svg"); }
+.pb-icon-music { --pb-icon: url("icons/music.svg"); }
+.pb-icon-book-open { --pb-icon: url("icons/book-open.svg"); }
+.pb-icon-pen-tool { --pb-icon: url("icons/pen-tool.svg"); }
+.pb-icon-code { --pb-icon: url("icons/code.svg"); }
+.pb-icon-terminal { --pb-icon: url("icons/terminal.svg"); }
+.pb-icon-laptop { --pb-icon: url("icons/laptop.svg"); }
+.pb-icon-smartphone { --pb-icon: url("icons/smartphone.svg"); }
+.pb-icon-settings { --pb-icon: url("icons/settings.svg"); }
+.pb-icon-wrench { --pb-icon: url("icons/wrench.svg"); }
+.pb-icon-shield-check { --pb-icon: url("icons/shield-check.svg"); }
+.pb-icon-lock { --pb-icon: url("icons/lock.svg"); }
+.pb-icon-cloud { --pb-icon: url("icons/cloud.svg"); }
+.pb-icon-database { --pb-icon: url("icons/database.svg"); }
+.pb-icon-chart-bar { --pb-icon: url("icons/chart-bar.svg"); }
+.pb-icon-megaphone { --pb-icon: url("icons/megaphone.svg"); }
+.pb-icon-handshake { --pb-icon: url("icons/handshake.svg"); }
+.pb-icon-message-circle { --pb-icon: url("icons/message-circle.svg"); }
+.pb-icon-link { --pb-icon: url("icons/link.svg"); }
+.pb-icon-download { --pb-icon: url("icons/download.svg"); }
+.pb-icon-file-text { --pb-icon: url("icons/file-text.svg"); }
+.pb-icon-palette { --pb-icon: url("icons/palette.svg"); }
+.pb-icon-leaf { --pb-icon: url("icons/leaf.svg"); }
+.pb-icon-sun { --pb-icon: url("icons/sun.svg"); }
+.pb-icon-plane { --pb-icon: url("icons/plane.svg"); }
+.pb-icon-house { --pb-icon: url("icons/house.svg"); }

@@ -1,0 +1,168 @@
+[
+  {
+    "note": "every attribute, a body on two lines is written on its own lines, markdown kept",
+    "block": "hero",
+    "values": {
+      "image": "m1",
+      "side": "left",
+      "action": "Read more",
+      "href": "/about",
+      "body": "Intro **bold**\nSecond line"
+    },
+    "extras": [],
+    "text": "[hero image=\"m1\" side=\"left\" action=\"Read more\" href=\"/about\"]\nIntro **bold**\nSecond line\n[/hero]"
+  },
+  {
+    "note": "a one-line body is written inline",
+    "block": "hero",
+    "values": {
+      "body": "Short intro"
+    },
+    "extras": [],
+    "text": "[hero]Short intro[/hero]"
+  },
+  {
+    "note": "an unknown attribute after the modelled ones; blank line in the body; file=; a value holding a double quote is single-quoted",
+    "block": "hero",
+    "values": {
+      "side": "behind",
+      "action": "Say \"hi\"",
+      "file": "m2",
+      "body": "Line one\n\nLine two"
+    },
+    "extras": [
+      [
+        "data-x",
+        "a]b"
+      ]
+    ],
+    "text": "[hero side=\"behind\" action='Say \"hi\"' file=\"m2\" data-x=\"a]b\"]\nLine one\n\nLine two\n[/hero]"
+  },
+  {
+    "note": "a container with two children, one multi-line, one with an image and an unknown attribute",
+    "block": "features",
+    "values": {
+      "columns": "3"
+    },
+    "extras": [],
+    "items": [
+      {
+        "lead": "\n",
+        "values": {
+          "icon": "star",
+          "title": "First",
+          "body": "Describe it."
+        },
+        "extras": []
+      },
+      {
+        "lead": "\n",
+        "values": {
+          "icon": "heart",
+          "image": "m3",
+          "title": "Second",
+          "body": "Line one\n\nLine two"
+        },
+        "extras": [
+          [
+            "data-y",
+            "z"
+          ]
+        ]
+      }
+    ],
+    "tail": "\n",
+    "text": "[features columns=\"3\"]\n[feature icon=\"star\" title=\"First\"]Describe it.[/feature]\n[feature icon=\"heart\" image=\"m3\" title=\"Second\" data-y=\"z\"]\nLine one\n\nLine two\n[/feature]\n[/features]"
+  },
+  {
+    "note": "an unknown attribute on the container, an empty child body, text between the children",
+    "block": "cards",
+    "values": {
+      "style": "grid"
+    },
+    "extras": [
+      [
+        "data-x",
+        "1"
+      ]
+    ],
+    "items": [
+      {
+        "lead": "\n",
+        "values": {
+          "title": "First",
+          "href": "/about",
+          "body": "Describe it."
+        },
+        "extras": []
+      },
+      {
+        "lead": "\nbetween\n",
+        "values": {
+          "title": "Second"
+        },
+        "extras": []
+      }
+    ],
+    "tail": "\n",
+    "text": "[cards style=\"grid\" data-x=\"1\"]\n[card title=\"First\" href=\"/about\"]Describe it.[/card]\nbetween\n[card title=\"Second\"][/card]\n[/cards]"
+  },
+  {
+    "note": "a container without attributes",
+    "block": "timeline",
+    "values": {},
+    "extras": [],
+    "items": [
+      {
+        "lead": "\n",
+        "values": {
+          "when": "2020 to 2024",
+          "title": "Role",
+          "place": "Company",
+          "body": "What you did."
+        },
+        "extras": []
+      }
+    ],
+    "tail": "\n",
+    "text": "[timeline]\n[event when=\"2020 to 2024\" title=\"Role\" place=\"Company\"]What you did.[/event]\n[/timeline]"
+  },
+  {
+    "note": "no body, no closer",
+    "block": "posts",
+    "values": {
+      "count": "3",
+      "category": "travel",
+      "title": "Latest articles"
+    },
+    "extras": [],
+    "text": "[posts count=\"3\" category=\"travel\" title=\"Latest articles\"]"
+  },
+  {
+    "note": "nothing set",
+    "block": "posts",
+    "values": {},
+    "extras": [],
+    "text": "[posts]"
+  },
+  {
+    "note": "an opaque body holding a nested block, kept verbatim",
+    "block": "section",
+    "values": {
+      "tone": "soft",
+      "body": "\nBlocks and text go here.\n[hero side=\"left\"]\nInner\n[/hero]\n"
+    },
+    "extras": [],
+    "text": "[section tone=\"soft\"]\nBlocks and text go here.\n[hero side=\"left\"]\nInner\n[/hero]\n[/section]"
+  },
+  {
+    "note": "the section Insert form: the snippet's placeholder line as the body, so the band renders at once",
+    "block": "section",
+    "values": {
+      "tone": "accent",
+      "body": "\nBlocks and text go here.\n"
+    },
+    "extras": [],
+    "text": "[section tone=\"accent\"]\nBlocks and text go here.\n[/section]"
+  }
+]

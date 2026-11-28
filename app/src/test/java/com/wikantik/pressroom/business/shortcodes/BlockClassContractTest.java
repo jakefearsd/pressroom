@@ -1,0 +1,130 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ *  contributor license agreements.  The ASF licenses this file to You
+ * under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.  For additional information regarding
+ * copyright in this work, please see the NOTICE file in the top level
+ * directory of this distribution.
+ */
+package com.wikantik.pressroom.business.shortcodes;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.URLStrategy;
+import com.wikantik.pressroom.business.WeblogEntryManager;
+import com.wikantik.pressroom.pojos.WeblogEntry;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * The class contract between the block handlers and the showBlockStyles macro in
+ * {@code weblog.vm}: the {@code pb-} classes the six handlers emit, over every variant
+ * (each hero side, each tone, each column count, each card style, every optional part
+ * present), are exactly the classes the block styles name. A class styled but never
+ * emitted is dead CSS; a class emitted but never styled is a block part no theme sees
+ * laid out. The per-icon classes ({@code pb-icon-NAME}) are the icon stylesheet's, pinned
+ * by {@code BlockStylesThemeContractTest}, and left out on both sides.
+ */
+class BlockClassContractTest {
+
+    private static final Pattern EMITTED = Pattern.compile("class=\"([^\"]*)\"");
+    private static final Pattern STYLED = Pattern.compile("\\.(pb-[a-z0-9-]+)");
+
+    private static final String EVERY_VARIANT = String.join("\n\n",
+            "[hero image=\"mf-1\" side=\"right\" action=\"Go\" href=\"about\"]Hi[/hero]",
+            "[hero image=\"mf-1\" side=\"left\"]Hi[/hero]",
+            "[hero image=\"mf-1\" side=\"behind\"]Hi[/hero]",
+            "[section]Plain[/section]",
+            "[section tone=\"soft\"]Soft[/section]",
+            "[section tone=\"strong\"]Strong[/section]",
+            "[section tone=\"accent\"]Accent[/section]",
+            "[features columns=\"2\"][feature icon=\"star\" title=\"A\"]Body[/feature][/features]",
+            "[features columns=\"3\"][feature image=\"mf-1\" title=\"B\"]Body[/feature][/features]",
+            "[features columns=\"4\"][feature title=\"C\"]Body[/feature][/features]",
+            "[cards style=\"list\"][card image=\"mf-1\" title=\"A\" href=\"about\"]Body[/card][/cards]",
+            "[cards style=\"grid\"][card title=\"B\"]Body[/card][/cards]",
+            "[cards style=\"large\"][card title=\"C\"]Body[/card][/cards]",
+            "[timeline][event when=\"2020\" title=\"A\" place=\"Here\"]Body[/event][/timeline]",
+            "[posts title=\"Latest\"]");
+
+    @Test
+    void theHandlersEmitExactlyTheClassesTheBlockStylesName() throws Exception {
+        ChildBlockFixture tier = new ChildBlockFixture();
+        onePostWithAPicture(tier);
+        String html = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class))
+                .expand(tier.context, EVERY_VARIANT);
+
+        Set<String> emitted = new TreeSet<>();
+        Matcher classes = EMITTED.matcher(html);
+        while (classes.find()) {
+            for (String token : classes.group(1).split(" ")) {
+                if (token.startsWith("pb-") && !token.startsWith("pb-icon-")) {
+                    emitted.add(token);
+                }
+            }
+        }
+        Set<String> styled = new TreeSet<>();
+        Matcher selectors = STYLED.matcher(blockStyles());
+        while (selectors.find()) {
+            if (!selectors.group(1).startsWith("pb-icon-")) {
+                styled.add(selectors.group(1));
+            }
+        }
+
+        assertTrue(emitted.size() > 30, "every variant renders:\n" + html);
+        Set<String> dead = new TreeSet<>(styled);
+        dead.removeAll(emitted);
+        Set<String> unstyled = new TreeSet<>(emitted);
+        unstyled.removeAll(styled);
+        assertEquals(Set.of(), dead, "styled but never emitted");
+        assertEquals(Set.of(), unstyled, "emitted but never styled");
+    }
+
+    /** The rules of the showBlockStyles macro, comments and the markup-contract comment above it left out. */
+    private static String blockStyles() throws Exception {
+        String vm = Files.readString(Paths.get("src/main/webapp/WEB-INF/velocity/weblog.vm"), StandardCharsets.UTF_8);
+        int start = vm.indexOf("#macro(showBlockStyles)");
+        int end = vm.indexOf("\n#end", start);
+        assertTrue(start > 0 && end > start, "the showBlockStyles macro is in weblog.vm");
+        return vm.substring(start, end).replaceAll("(?s)/\\*.*?\\*/", "");
+    }
+
+    private static void onePostWithAPicture(ChildBlockFixture tier) throws Exception {
+        WeblogEntry post = new WeblogEntry();
+        post.setWebsite(tier.weblog);
+        post.setAnchor("hello");
+        post.setTitle("Hello");
+        post.setStatus(WeblogEntry.PubStatus.PUBLISHED);
+        post.setPubTime(new Timestamp(1_700_000_000_000L));
+        post.setFeaturedImageId("mf-1");
+        WeblogEntryManager entries = mock(WeblogEntryManager.class);
+        when(entries.getWeblogEntries(any())).thenReturn(List.of(post));
+        when(tier.weblogger.getWeblogEntryManager()).thenReturn(entries);
+        URLStrategy urls = tier.weblogger.getUrlStrategy();
+        when(urls.getWeblogEntryURL(any(com.wikantik.pressroom.pojos.Weblog.class), any(), any(), any(Boolean.class)))
+                .thenReturn("http://example.com/blog/entry/hello");
+    }
+}

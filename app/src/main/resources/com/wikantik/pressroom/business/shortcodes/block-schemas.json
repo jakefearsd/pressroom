@@ -1,0 +1,198 @@
+{
+  "hero": {
+    "fields": [
+      {
+        "name": "image",
+        "kind": "media",
+        "required": false,
+        "imagesOnly": true
+      },
+      {
+        "name": "side",
+        "kind": "choice",
+        "required": false,
+        "choices": [
+          "right",
+          "left",
+          "behind"
+        ],
+        "defaultValue": "right"
+      },
+      {
+        "name": "action",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "href",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "file",
+        "kind": "media",
+        "required": false,
+        "imagesOnly": false
+      },
+      {
+        "name": "body",
+        "kind": "markdown",
+        "required": true
+      }
+    ],
+    "child": null
+  },
+  "features": {
+    "fields": [
+      {
+        "name": "columns",
+        "kind": "choice",
+        "required": false,
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "defaultValue": "3"
+      }
+    ],
+    "child": {
+      "name": "feature",
+      "fields": [
+        {
+          "name": "icon",
+          "kind": "icon",
+          "required": false
+        },
+        {
+          "name": "image",
+          "kind": "media",
+          "required": false,
+          "imagesOnly": true
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "body",
+          "kind": "markdown",
+          "required": false
+        }
+      ]
+    }
+  },
+  "cards": {
+    "fields": [
+      {
+        "name": "style",
+        "kind": "choice",
+        "required": false,
+        "choices": [
+          "list",
+          "grid",
+          "large"
+        ],
+        "defaultValue": "list"
+      }
+    ],
+    "child": {
+      "name": "card",
+      "fields": [
+        {
+          "name": "image",
+          "kind": "media",
+          "required": false,
+          "imagesOnly": true
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "href",
+          "kind": "text",
+          "required": false
+        },
+        {
+          "name": "body",
+          "kind": "markdown",
+          "required": false
+        }
+      ]
+    }
+  },
+  "timeline": {
+    "fields": [],
+    "child": {
+      "name": "event",
+      "fields": [
+        {
+          "name": "when",
+          "kind": "text",
+          "required": false
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "place",
+          "kind": "text",
+          "required": false
+        },
+        {
+          "name": "body",
+          "kind": "markdown",
+          "required": false
+        }
+      ]
+    }
+  },
+  "posts": {
+    "fields": [
+      {
+        "name": "count",
+        "kind": "number",
+        "required": false,
+        "defaultValue": "3",
+        "min": 1,
+        "max": 12
+      },
+      {
+        "name": "category",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": false
+      }
+    ],
+    "child": null
+  },
+  "section": {
+    "fields": [
+      {
+        "name": "tone",
+        "kind": "choice",
+        "required": false,
+        "choices": [
+          "soft",
+          "strong",
+          "accent"
+        ]
+      },
+      {
+        "name": "body",
+        "kind": "opaque",
+        "required": true
+      }
+    ],
+    "child": null
+  }
+}

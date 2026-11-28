@@ -214,6 +214,93 @@ so a title with a quote or `</script>` stays inside its string.
   (`div.contact-form-unavailable`, key `shortcode.contact.siteSpace`):
   `ContactController` refuses the site space, so a form there would lose
   every message. A site inbox is a later follow-up.
+- **Page blocks** (`[hero]`, `[features]`/`[feature]`, `[cards]`/`[card]`,
+  `[timeline]`/`[event]`, `[posts]`, `[section]`; Sites phase 3). They work in
+  pages and posts alike, because they are ordinary shortcodes. Reference for
+  authors and agents: `docs/api/README.md`, "Page blocks". Developer notes:
+  - **Where they live.** `BlockShortcodes` registers the six handlers;
+    `BlockSchemas` reads `block-schemas.json`, the single source of the field
+    schemas (the editor's TypeScript mirror `blockSchemas.ts` is drift-tested
+    against it); `BlockMarkup`, `BlockChildren`, `BlockLinks`, `BlockIcons`,
+    `PublicMedia` and `ImageMarkup` are the shared helpers; the three
+    container blocks extend `ChildListShortcode`. Copy none of that skeleton
+    into a new block.
+  - **The markup contract** is the class names the base block styles style
+    (`weblog.vm`, the showBlockStyles macro, whose comment lists the markup;
+    table of properties and contrast in themes-and-templates.md). A handler
+    and the CSS change in one commit; `BlockClassContractTest` fails on a
+    class emitted and not styled, or styled and not emitted. A card's link is
+    on its title only (its stretched hit area covers the card; links in the
+    body sit above it). The hero picture loads eagerly and is decorative
+    (`alt=""`) when it sits behind the text.
+    Only `div span p h2 h3 ul ol li a img picture source figure figcaption`
+    plus `class` are used, so every block survives `HTMLSanitizer` unchanged
+    (`BlockAssertions.assertSurvivesSanitizer` in each handler test). Output is
+    `"\n\n" + html + "\n\n"` (`BlockMarkup.finish`), each blank line inside
+    it a `<!---->` so a CommonMark HTML block does not end early (CRLF and
+    fenced code with blank lines included).
+  - **Markdown inside a block** is rendered by `BlockMarkup.body` with the
+    same `MarkdownRenderer` the rest of the entry uses, then the whole entry
+    goes through the sanitizer as always: a block body renders exactly like
+    the same text outside (`BlockMarkupTest.bodyRendersExactlyLikeTheSameTextOutsideTheBlock`).
+    A child's body is Markdown too.
+  - **Children are not registered shortcodes** (like `[pin]` and `[q]`): the
+    expander leaves `[feature]`, `[card]`, `[event]` as written and the
+    container parses them out of its body with the expander's own grammar
+    (`BlockChildren`). A body that is anything but whitespace and well-formed
+    children (prose between cards, a different tag, a child that never closes)
+    is malformed: the whole block stays as written text.
+  - **Malformed means text left as written** (a handler returns null, never
+    throws). Required: `hero` and `section` need a non-blank body; each child
+    needs `title`; `features`, `cards`, `timeline` need at least one child.
+    A missing optional input drops only that part: an image id that is
+    unknown, private or another weblog's renders the block without the image
+    and reports the read through `ShortcodeReads`, as `[image]` does.
+  - **Every author-derived class suffix goes through `BlockMarkup.choice`**
+    (`side`, `tone`, `columns`, `style`): a value outside the documented set
+    falls back to the default (or no class), so an author never injects a
+    class name. Unknown icon names go through `BlockIcons` against
+    `block-icons.txt`: an unknown name renders no icon. Text values go through
+    `BlockMarkup.esc`; no block emits `style=` or a colour an author chose.
+  - **Facts worth knowing.** `[hero]` takes its button target from `href`
+    (resolved by `BlockLinks`: a published page slug, with or without one
+    leading slash, an http(s) URL, `mailto:` or `#fragment`; `tel:` is refused
+    because the sanitizer would strip it); when `href` does not
+    resolve it falls back to `file=`, a media id of any type (a PDF, a CV)
+    served by permalink; no target, no button. `[posts]` lists this weblog's
+    published posts newest first: `count` default 3, a value of 0 or below
+    clamps to 1, garbage falls back to 3, above 12 clamps to 12; an unknown
+    `category` or a blog with no posts renders the empty string (no heading).
+    `[posts]` renders no excerpt (it reads no post text, so it cannot recurse);
+    a post without a title is linked by its date.
+    `tone` is `soft|strong|accent`; `side` is `right|left|behind`.
+  - **Nesting.** `[section]` holds any blocks and prose: the expander
+    expands depth-first, so an inner block is HTML by the time the section
+    renders. Beyond the expander's depth limit (10) the inner text stays as
+    written; a hundred cards render without recursion trouble.
+  - **Freshness.** A `[posts]` list is kept in the entry HTML cache until
+    `weblog.lastModified` moves; saves, publishes, category renames and
+    deletes, and the scheduled-publish task all move it
+    (`PostsShortcodeFreshnessTest`). A failed lookup reports `readFrom(null)`
+    so the degraded text is never cached.
+  - **Forms.** Insert on a block opens a form (admin-ui.md, "Block forms").
+    A new block must add its card (`ShortcodeCard` with its `schema`), its
+    entry in `block-schemas.json` and `blockSchemas.ts`, and a case in the
+    shared `block-forms.json`.
+  - **Shared test fixtures.** `shortcodes/parser-fixtures.json` pins the
+    expander grammar for Java (`ShortcodeParserFixturesTest`, which runs
+    `walk` with silent handlers) and TypeScript (`shortcodeParser.test.ts`).
+    To add a case, append an object to `cases` with `name`, `names` (the
+    registered tag names), `text` and `expect` (each tag the walk reports, inner
+    first: `name`, `attributes` as pairs, `body` or null); when the body holds
+    an escape (`[[x]]`) the Java walk reports it unescaped, so also give
+    `written` (the body as written) for the TypeScript side. Run both suites.
+    `shortcodes/block-forms.json` is the editor's form contract, read by
+    `blockModel.test.ts` and `BlockFormFixturesTest`: each entry has `block`,
+    `values`, `extras` and `text`, plus `note` (why the case exists), and for a
+    container `items` (each `lead`, `values`, `extras`) and `tail`; the Java
+    reader treats an absent value as empty and substitutes a real media id for
+    `m1`, `m2`, `m3`.
 - `[[name ...]]` / `[[/name]]` escape a registered shortcode to literal text;
   unknown names and malformed input pass through byte-for-byte.
 - New handlers implement `ShortcodeHandler` and register in

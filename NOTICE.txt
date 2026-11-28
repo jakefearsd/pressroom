@@ -23,6 +23,12 @@ Copyright (c) 2010-2014 Pivotal, Inc. All Rights Reserved.
 
 The product includes icons by Mark James (http://www.famfamfam.com/lab/icons)
 
+The product includes the page-block icons from Lucide, lucide-static 1.83.0
+(https://lucide.dev, https://github.com/lucide-icons/lucide), under the ISC licence;
+portions derived from Feather are under the MIT licence
+(Copyright (c) 2013-present Cole Bemis). Both notices are in
+app/src/main/webapp/images/blocks/icons/LICENSE.
+
 The site theme self-hosts web fonts licensed under the SIL Open Font License,
 Version 1.1 (https://openfontlicense.org). Each licence text ships in
 app/src/main/webapp/themes/site/fonts/licenses/. The files are the Latin

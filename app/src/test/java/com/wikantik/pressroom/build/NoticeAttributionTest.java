@@ -57,7 +57,12 @@ class NoticeAttributionTest {
         kept.remove(at);
         // the derivation line is set off by a blank line; drop one with it
         kept.remove(at);
-        assertEquals(ORIGINAL, kept);
+        // The Apache notice comes first, unchanged; notices for what this product added since follow it.
+        assertTrue(kept.size() >= ORIGINAL.size(), "the notice is shorter than the original:\n" + text);
+        assertEquals(ORIGINAL, kept.subList(0, ORIGINAL.size()));
+        List<String> added = kept.subList(ORIGINAL.size(), kept.size());
+        assertTrue(added.isEmpty() || added.get(0).startsWith("The product includes "),
+                "an addition is a notice of its own, after a blank line: " + added);
     }
 
     @Test

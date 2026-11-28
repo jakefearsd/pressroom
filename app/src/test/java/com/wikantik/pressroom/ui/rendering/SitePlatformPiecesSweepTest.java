@@ -133,6 +133,9 @@ class SitePlatformPiecesSweepTest {
         a.put(WEBLOG_VM + "#showGalleryAssets", "photoswipe from $url.site/webjars: " + ASSET);
         a.put(WEBLOG_VM + "#showMapAssets", "leaflet from $url.site/webjars: " + ASSET);
         a.put(WEBLOG_VM + "#showContentAssets", "pressroom-content.js from $url.site/pressroom-ui/scripts: " + ASSET);
+        a.put(WEBLOG_VM + "#showBlockStyles", "the page blocks' icon stylesheet from $url.site/images/blocks (sites"
+                + " phase 3): a static asset, not a link; /images is not control plane, so it stays on a site's"
+                + " own domain");
         a.put(WEBLOG_VM + "#showPageMenu", "legacy rNavigationBar (site link, new entry, settings, sign in/out): row 15,"
                 + " no bundled caller but a documented custom-theme API, so guarded on siteChrome: nothing in SITE");
         a.put(WEBLOG_VM + "#showAuthorMenu", "the authoring menu into the admin: a custom-theme API with no bundled"

@@ -57,7 +57,7 @@ markup so a page does not look foreign inside any of them.
 <main>
     <article class="pressroom-content">
         <h1>$utils.escapeHTML($model.page.title)</h1>
-        $model.page.renderedContent
+        $!model.page.renderedContent
     </article>
 </main>
 </body>

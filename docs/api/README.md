@@ -158,6 +158,7 @@ Additive or narrower changes:
 - [Categories and tags](#categories-and-tags)
 - [Media](#media)
 - [Pages](#pages)
+- [Page blocks](#page-blocks)
 - [Redirects](#redirects)
 - [Menu](#menu)
 - [Comments](#comments)
@@ -1843,6 +1844,165 @@ Changing either needs publish rights (`POST` role), as every page and entry
 write does. Deleting a strand page keeps its posts and takes them out of it.
 Over MCP: `pages update` with `strand`, `pages set_parts` with `entries`, and
 `entries update` with `strand` or `clear`.
+
+## Page blocks
+
+Six shortcodes lay out a page, or a post, as sections: a hero, a feature list,
+cards, a timeline, a list of recent posts and a coloured band. They are written
+in the text of an entry or page like `[image]` (the editor's Insert menu opens a
+form for each), and every theme styles them. The text is rendered as Markdown
+inside each block, so `**bold**`, links and lists work in a body. Nothing here
+is a new API route: send the text in `text` (pages and entries) as
+always, and `pages preview` shows the result.
+
+A block that is malformed is not an error: the shortcode text stays as you
+wrote it, so read the preview. Rules for all six:
+
+- A **required** input that is missing leaves the whole block as text: a
+  `[hero]` or `[section]` with no body, a child with no `title`, a
+  `[features]`, `[cards]` or `[timeline]` with no child, or any text other than
+  children between the children.
+- An **optional** input that does not work is dropped alone: an `image` that
+  is not a public image of this weblog (unknown, private, or another weblog's)
+  renders the block without the picture; an unknown `icon` name shows no icon;
+  an unknown `href` target shows no link; a value outside a list of choices
+  falls back to the default.
+- `image` and `file` take a **media id** (from `media`), never a URL. `href`
+  takes one of this weblog's published page slugs (`about` or `/about`), a full
+  `http(s)` URL, a `mailto:` address, or a `#fragment` on the same page. Other
+  schemes (`tel:`, `javascript:`) are dropped: the content sanitizer allows
+  http, https and mailto only.
+- A body is Markdown. Start its lines at the left margin: a body indented four
+  spaces is a code block, as anywhere else in Markdown.
+- Attribute values are plain text; write a value with a double quote in single
+  quotes. Type `[[/hero]]` to show a closer as text. Blocks never take colours,
+  styles or classes.
+- Every block can be written in a page and in a post, and `[section]` may hold
+  any of the others.
+
+### `[hero]` (needs a body)
+
+A banner with a short text, an optional button and an optional picture. When
+the body starts with a heading (`## Title`), that heading is shown as the
+hero's large intro line.
+
+| Attribute | Meaning | Default |
+|---|---|---|
+| `image` | media id of a picture | none |
+| `side` | `right`, `left` or `behind`: where the picture sits (`behind` puts it under the text) | `right` |
+| `action` | button text | no button |
+| `href` | button target: page slug, URL, `mailto:` or `#fragment` | none |
+| `file` | media id of any file (a PDF), used as the button target when `href` is absent or does not resolve | none |
+
+The body is the hero's text. A button needs `action` and a target. With
+`side="behind"` the picture is decoration under the text (it gets no alt text);
+beside the text it keeps the picture's alt text.
+
+### `[features]` with `[feature]` children
+
+| `[features]` attribute | Meaning | Default |
+|---|---|---|
+| `columns` | `2`, `3` or `4` | `3` |
+
+| `[feature]` attribute | Meaning | Default |
+|---|---|---|
+| `title` | **required** | |
+| `icon` | an icon name (below) | none |
+| `image` | media id; wins over `icon` | none |
+
+The child body is its text (optional).
+
+### `[cards]` with `[card]` children
+
+| `[cards]` attribute | Meaning | Default |
+|---|---|---|
+| `style` | `list`, `grid` or `large` | `list` |
+
+| `[card]` attribute | Meaning | Default |
+|---|---|---|
+| `title` | **required** | |
+| `image` | media id | none |
+| `href` | page slug, URL, `mailto:` or `#fragment`; the whole card links there (links in the card's text still work) | no link |
+
+### `[timeline]` with `[event]` children
+
+`[timeline]` has no attributes.
+
+| `[event]` attribute | Meaning |
+|---|---|
+| `title` | **required** |
+| `when` | a date or period, shown beside the event (`2020 to 2024`) |
+| `place` | where |
+
+The child body is the event's text (optional).
+
+### `[posts]` (no body)
+
+A list of this weblog's latest published posts, newest first, with date, title
+and a link (and the featured image when it is public). It renders nothing at all
+(no heading) when there are no posts or the category is unknown.
+
+| Attribute | Meaning | Default |
+|---|---|---|
+| `count` | how many, 1 to 12 (0 or below becomes 1, above 12 becomes 12) | `3` (also for a value that is not a number) |
+| `category` | only posts in this category | all |
+| `title` | a heading above the list | none |
+
+A post published later by the schedule appears in the next render; the list
+follows the weblog's content (edits, trash, unpublish) like any other text.
+
+### `[section]` (needs a body)
+
+A full-width band around other content: Markdown text and any other blocks. A
+section with nothing inside it stays as text, so the Insert form starts it with
+a placeholder line to write over.
+
+| Attribute | Meaning | Default |
+|---|---|---|
+| `tone` | `soft`, `strong` or `accent`: the band's colour, from the theme | plain |
+
+### Icons
+
+`icon` accepts: mail, phone, map-pin, globe, calendar, clock, user, users,
+briefcase, building-2, graduation-cap, award, trophy, star, heart, lightbulb,
+rocket, target, compass, camera, image, film, music, book-open, pen-tool, code,
+terminal, laptop, smartphone, settings, wrench, shield-check, lock, cloud,
+database, chart-bar, megaphone, handshake, message-circle, link, download,
+file-text, palette, leaf, sun, plane, house.
+
+### Worked example
+
+```
+[hero image="4f1c2a" side="left" action="Book a call" href="contact"]
+## Websites that work for you
+
+Small teams, clear prices, no surprises.
+[/hero]
+
+[features columns="3"]
+[feature icon="rocket" title="Fast"]Live in two weeks.[/feature]
+[feature icon="shield-check" title="Safe"]Backed up every night.[/feature]
+[feature icon="handshake" title="Personal"]You talk to the person who builds it.[/feature]
+[/features]
+
+[section tone="soft"]
+## Recent work
+
+[cards style="grid"]
+[card image="9be0d3" title="Harbour Inn" href="harbour-inn"]A booking site.[/card]
+[card title="Studio Nine"]A portfolio.[/card]
+[/cards]
+[/section]
+
+[timeline]
+[event when="2024" title="Founded" place="Lisbon"]Two people and a laptop.[/event]
+[/timeline]
+
+[posts count="3" title="From the blog"]
+```
+
+Developer notes (markup, theme contract, test fixtures): `docs/dev/content-features.md`,
+"Shortcodes", and `docs/dev/themes-and-templates.md`, "Block styling".
 
 ## Redirects
 

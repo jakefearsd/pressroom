@@ -837,3 +837,77 @@ map assets without this macro fails the build.
 - Hex colours inside a Velocity template are safe only because no macro is
   named like one (`#d29922` is literal text). The same goes for the theme
   stylesheets, which Velocity renders too.
+
+### Block styling (page blocks)
+
+The showBlockStyles macro in `weblog.vm` styles the page blocks (`[hero]`,
+`[features]`, `[cards]`, `[timeline]`, `[posts]`, `[section]`; markup and
+rules in content-features.md, "Shortcodes"). `showContentAssets` calls it once,
+right after it sets `$pressroomContentScope`, so every head that ships the
+content assets ships the blocks: one `<style>` block and one
+`<link href="$url.site/images/blocks/icons.css">`.
+`BlockStylesThemeContractTest` pins both counts per theme.
+
+- **Scope and specificity.** Every rule starts `:where($pressroomContentScope)`,
+  which adds nothing. Layout rules name one block class (`.pb-cards-grid`), so a
+  theme's own rule for that class wins. The parts a theme's generic prose rules
+  would restyle are named as a compound that out-ranks them: titles
+  (`.pb-card .pb-card-title`, 0,2,0, beats `.tg-entry-content h3` and
+  `.fd-prose h3`, whose top margin pushed titles off their icons and timeline
+  dots), the button (`.pb-hero .pb-hero-actions a.pb-button`, 0,3,1, beats
+  `body.qj .qj-prose a`, 0,2,2, which painted its label in the button's own
+  colour), title links and links on strong and accent bands. A theme restyles
+  those by naming the pb- class under its body class. Every pb- class a handler
+  emits is styled and every one styled is emitted (`BlockClassContractTest`).
+- **Full-bleed bands.** A toned `[section]` paints the viewport's width with an
+  outset border image (`border-image: conic-gradient(var(--pb-band) 0 0) fill 0
+  / 0 / 0 100vmax`): paint, not layout, so it works for an off-centre column
+  (journal, travel) and never scrolls sideways; no page-level rule. A toned
+  section nested in another is a rounded panel in the column instead.
+- **Seen, not only tested.** The phase-3 fix wave looked at every block on the
+  four themes at 1280px and 390px (screenshots in the phase's SDD directory);
+  `BlockScreensIT` re-takes them and asserts the computed-style facts that broke
+  (button label colour, title beside its dot, no sideways scroll).
+- **The `--pb-*` contract.** Every colour, radius, gap and font the blocks use
+  is `var(--pb-x, fallback)`, and each shared theme sets all fifteen from its
+  own palette in its `*-custom.css` (so the blocks follow the theme's dark
+  switch). A theme that sets none still renders legibly on the fallbacks.
+  `light-dark()` is not used by the blocks; a declaration that does use it
+  follows a plain fallback (`ContentAssetsRenderingTest`).
+
+  | Property | Meaning | Fallback |
+  |---|---|---|
+  | `--pb-ink`, `--pb-ink-soft` | text, secondary text | `inherit` |
+  | `--pb-surface` | card and feature background | `transparent` |
+  | `--pb-line` | borders, timeline rail | `currentColor` |
+  | `--pb-accent`, `--pb-accent-ink` | button and accent band, text on it | `#2f5d8a`, `#ffffff` |
+  | `--pb-radius`, `--pb-gap` | corners, spacing | `6px`, `1.5rem` |
+  | `--pb-font-heading` | block headings (cannot be `inherit`: CSS-wide keyword) | `inherit` |
+  | `--pb-tone-soft-bg`/`-ink` | `tone="soft"` band | 6% tint of the text colour, `inherit` |
+  | `--pb-tone-strong-bg`/`-ink` | `tone="strong"` band | `#1f2328`, `#ffffff` |
+  | `--pb-tone-accent-bg`/`-ink` | `tone="accent"` band | the accent pair |
+
+  A custom theme sets the fifteen to get its own look; `BlockThemeRenderingTest`
+  checks the four shared themes.
+- **Contrast** (WCAG, light / dark, measured when the properties were chosen;
+  re-measure after changing a palette value). journal and frontpage: accent
+  button 5.76 / 6.91, soft band 13.34 / 10.68, strong band 14.75 / 13.72, muted
+  text on soft 4.60 / 5.19. portfolio (dark only): 7.68, 14.73, 15.72, 5.63.
+  travel (light only): 6.09, 12.66, 14.16, 4.64. All at least 4.5:1.
+- **Icons** are Lucide (ISC, with the Feather MIT notice; `NOTICE.txt`),
+  vendored by `bin/vendor-block-icons.sh` from a pinned `lucide-static`
+  release whose integrity hash is checked, 47 names in
+  `block-icons.txt` (the one list, mirrored in `blockIcons.ts`). Files live in
+  `webapp/images/blocks/icons/*.svg` with a `LICENSE`; `icons.css` gives
+  `.pb-icon` a mask over `currentColor` (so an icon takes the text colour) and
+  one `.pb-icon-<name>` rule per icon, referencing same-origin files, which is
+  why no CSP changes. `BlockStylesThemeContractTest.iconListMatchesFilesAndStylesheet`
+  keeps list, files and rules in step. To add an icon: add the name to the
+  list and the TS mirror, rerun the script, commit the files.
+- **CSP.** Blocks add no external origin, inline style or script: the icons
+  and block images are same-origin or already under `img-src * data:`.
+  `ThemeCspCoverageTest` and the per-theme `*ThemeRenderingTest` pins are
+  unchanged; `BlockThemeRenderingTest` renders all six blocks on each shared
+  theme and checks the page's CSP is the template's, byte for byte.
+- **Never restyle by renaming a class.** The class names are the contract
+  between the handlers and this stylesheet; change both in one commit.

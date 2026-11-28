@@ -120,6 +120,27 @@ body.qj {
     line-height: 1.55;
 }
 
+/* Page-block contract: the fifteen --pb-* properties the base block styles read (see the
+   showBlockStyles macro in weblog.vm), set from this theme's own tokens so the blocks follow
+   its palette. Text contrast, light / dark: accent button 5.76 / 6.91, soft band 13.34 / 10.68, strong band 14.75 / 13.72, muted text on soft band 4.60 / 5.19. */
+body.qj {
+    --pb-ink: var(--qj-ink);
+    --pb-ink-soft: var(--qj-ink-soft);
+    --pb-surface: var(--qj-surface);
+    --pb-line: var(--qj-line);
+    --pb-accent: var(--qj-accent);
+    --pb-accent-ink: var(--qj-paper);
+    --pb-radius: var(--qj-radius);
+    --pb-gap: 1.5rem;
+    --pb-font-heading: "IBM Plex Serif", Georgia, serif;
+    --pb-tone-soft-bg: var(--qj-accent-quiet);
+    --pb-tone-soft-ink: var(--qj-ink);
+    --pb-tone-strong-bg: var(--qj-ink);
+    --pb-tone-strong-ink: var(--qj-paper);
+    --pb-tone-accent-bg: var(--qj-accent);
+    --pb-tone-accent-ink: var(--qj-paper);
+}
+
 /* Page width = Wide, the blog setting (the body carries the wide class):
  * the same columns, wider, and a longer line. Every width above reads these
  * tokens, so this one rule is the whole of the wide layout. Below the wide
