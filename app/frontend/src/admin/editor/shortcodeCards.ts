@@ -1,3 +1,5 @@
+import { BLOCK_SCHEMAS, type BlockSchema } from './blockSchemas';
+
 export interface ShortcodeCard {
   name: string;
   /** Message key of the menu label. */
@@ -5,6 +7,16 @@ export interface ShortcodeCard {
   snippet: string;
   /** Opens the media chooser, which inserts the shortcode itself. */
   usesMediaChooser: boolean;
+  /** A page block: its fields, which the block form edits. */
+  schema?: BlockSchema;
+  /** True when Insert opens the block form instead of inserting `snippet`. */
+  hasForm?: boolean;
+}
+
+function block(name: string, snippet: string): ShortcodeCard {
+  const schema = BLOCK_SCHEMAS[name];
+  if (schema === undefined) throw new Error(`No block schema named ${name}`);
+  return { name, labelKey: `shortcode.${name}.label`, snippet, usesMediaChooser: false, schema, hasForm: true };
 }
 
 /**
@@ -13,6 +25,8 @@ export interface ShortcodeCard {
  * handlers' card names and fails when this list drifts from the registry.
  * Labels: shortcode.image.label shortcode.gallery.label shortcode.map.label shortcode.cta.label
  * shortcode.faq.label shortcode.video.label shortcode.contact.label shortcode.subscribe.label
+ * shortcode.hero.label shortcode.features.label shortcode.cards.label shortcode.timeline.label
+ * shortcode.posts.label shortcode.section.label
  */
 export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'image', labelKey: 'shortcode.image.label', snippet: '', usesMediaChooser: true },
@@ -29,5 +43,15 @@ export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'video', labelKey: 'shortcode.video.label',
     snippet: '[video url="https://youtu.be/dQw4w9WgXcQ" caption="What this shows"]', usesMediaChooser: false },
   { name: 'contact', labelKey: 'shortcode.contact.label', snippet: '[contact]', usesMediaChooser: false },
-  { name: 'subscribe', labelKey: 'shortcode.subscribe.label', snippet: '[subscribe]', usesMediaChooser: false }
+  { name: 'subscribe', labelKey: 'shortcode.subscribe.label', snippet: '[subscribe]', usesMediaChooser: false },
+  // The page blocks: snippets identical to the Java handlers' cards (the block form edits them after insertion).
+  block('hero', '[hero side="right"]\nA short, friendly introduction.\n[/hero]'),
+  block('features',
+    '[features columns="3"]\n[feature icon="star" title="First"]Describe it.[/feature]\n[feature icon="heart" title="Second"]Describe it.[/feature]\n[/features]'),
+  block('cards',
+    '[cards style="list"]\n[card title="First" href="/about"]Describe it.[/card]\n[card title="Second"]Describe it.[/card]\n[/cards]'),
+  block('timeline',
+    '[timeline]\n[event when="2020 to 2024" title="Role" place="Company"]What you did.[/event]\n[/timeline]'),
+  block('posts', '[posts count="3" title="Latest articles"]'),
+  block('section', '[section tone="soft"]\nBlocks and text go here.\n[/section]')
 ];
