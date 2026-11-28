@@ -22,6 +22,7 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -132,10 +133,15 @@ class MenuChromeCharacterisationTest {
         context.put("url", new UrlStub());
         VelocityEngine engine = new VelocityEngine();
         engine.init();
+        String template = Files.readString(WEBLOG_VM, StandardCharsets.UTF_8) + "\n";
+        // The template's own top-level output (the blank lines between its macro definitions) comes first
+        // and changes whenever a macro is added; only what the call adds after it is the menu's output.
+        StringWriter preamble = new StringWriter();
+        engine.evaluate(context, preamble, "menu-macros", template);
         StringWriter out = new StringWriter();
-        engine.evaluate(context, out, "menu-macros",
-                Files.readString(WEBLOG_VM, StandardCharsets.UTF_8) + "\n#" + call + "\n");
-        String html = out.toString();
+        engine.evaluate(context, out, "menu-macros", template + "#" + call + "\n");
+        assertTrue(out.toString().startsWith(preamble.toString()), "the template's preamble comes first");
+        String html = out.toString().substring(preamble.toString().length());
         assertFalse(html.contains("$menu") || html.contains("$item") || html.contains("$authorMenu")
                 || html.contains("$adminMenu"), "a Velocity reference leaked: " + html);
         return html;
