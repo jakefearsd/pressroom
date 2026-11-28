@@ -238,4 +238,22 @@ describe('blockModel', () => {
   it('serialises a block with an unknown name through its schema only', () => {
     expect(() => serializeBlock({ name: 'nope', values: {}, extras: [], items: [], tail: '' })).toThrow(/nope/);
   });
+
+  it('a block that takes no body but has one throws BlockParseError, so its text is never rewritten', () => {
+    const text = '[posts count="3"]x[/posts]';
+    const [tag] = parseShortcodes(text, BLOCK_TAG_NAMES);
+    if (tag === undefined) throw new Error('no tag');
+    expect(() => modelFromTag(text, tag, 'posts')).toThrow(BlockParseError);
+    // an empty closed form loses nothing and still reads
+    expect(parse('[posts][/posts]').values.count).toBe('');
+  });
+
+  it('a container\'s closer goes on its own line after an edit', () => {
+    const model = parse('[cards][card title="a"]x[/card][/cards]');
+    const first = model.items[0];
+    if (first === undefined) throw new Error('no item');
+    first.model.values.title = 'b';
+    expect(serializeBlock(model)).toBe('[cards][card title="b"]x[/card]\n[/cards]');
+    expect(serializeBlock(parse('[cards]\n[card title="a"]x[/card]\n[/cards]'))).toBe('[cards]\n[card title="a"]x[/card]\n[/cards]');
+  });
 });

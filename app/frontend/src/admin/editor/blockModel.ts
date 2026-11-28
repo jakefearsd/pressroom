@@ -77,6 +77,9 @@ export function modelFromTag(text: string, tag: Tag, schemaName: string): BlockM
   }
   const model: BlockModel = { name: schemaName, values, extras, items: [], tail: '' };
   if (!closed) return model;
+  if (!schema.child && body === null && tag.bodyTo > tag.bodyFrom) {
+    throw new BlockParseError(`[${tag.name}] takes no body, but has one`);
+  }
   if (schema.child) {
     let at = tag.bodyFrom;
     for (const child of tag.children.filter((c) => c.name === schema.child?.name)) {
