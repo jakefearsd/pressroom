@@ -276,6 +276,7 @@ class ProblemCodeCatalogTest {
                         "sameAs.tooMany",
                         "sameAs.entryInvalid",
                         "frontPage.invalid",
+                        "privacyPage.invalid",
                         "placeType.invalid",
                         "placeLocality.required",
                         "placeCountry.invalid",

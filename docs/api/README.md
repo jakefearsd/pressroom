@@ -383,7 +383,7 @@ The clearable fields, per resource:
   none; publishing with none means now, scheduling with none is refused) and
   `strand` (takes the entry out of its strand). `geoLatitude` and `geoLongitude` clear together, as a pair.
 - **Weblog:** `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-  `newsletterListUuid`, `businessId`, `frontPage`, `placeType`,
+  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `placeType`,
   `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`, `placeLng` and
   `bookingUrl`. `placeLat` and `placeLng` clear together.
 - **Page:** `metaTitle`, `searchDescription`, `canonicalUrl` and `ogImageId`.
@@ -760,6 +760,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `sameAs.tooMany` | 400 | `invalid-request` | A business has more than 10 `sameAs` links. |
 | `sameAs.entryInvalid` | 400 | `invalid-request` | A `sameAs` link is not a public http(s) URL of at most 255 characters. |
 | `frontPage.invalid` | 400 | `invalid-request` | `frontPage` is not a published page of this weblog. |
+| `privacyPage.invalid` | 400 | `invalid-request` | `privacyPage` is not a published page of this weblog. |
 | `placeType.invalid` | 400 | `invalid-request` | `placeType` is not LodgingBusiness. |
 | `placeLocality.required` | 400 | `invalid-request` | A `placeType` was set with no `placeLocality`. |
 | `placeCountry.invalid` | 400 | `invalid-request` | `placeCountry` is not a two-letter country code. |
@@ -2017,6 +2018,16 @@ another blog's page and an unknown id are all a 400 with an `errors` entry on
 `frontPage`, and nothing is stored. Making the front page a draft or deleting
 it clears the setting by itself. The site space has no front page.
 
+A weblog's `privacyPage` is the id of one of its published pages, the page its
+footer's privacy link points to; without one the footer links the install's
+privacy page, if it has one. A draft page, a trashed page, another blog's page,
+a site page and an unknown id are all a 400 `privacyPage.invalid` with an
+`errors` entry on `privacyPage`, and nothing is stored. Send
+`"clear": ["privacyPage"]` to remove it; the view omits the field when none is
+set. Unlike `frontPage`, making the page a draft or trashing it keeps the
+setting: the footer falls back to the install's page meanwhile, and the link
+returns when the page is published again. Deleting the page forever clears it.
+
 An entry's `pinned` (default false) puts it at the top of its blog's home
 page, above the regular posts, on the first page only. It is a field of the
 entry view and of entry create and update; `false` unpins. A blog has at most
@@ -2308,7 +2319,7 @@ with the new weblog and a `Location` header.
 `null`, is unchanged. To remove a value, name its field in `clear`
 (`"clear": ["about", "bookingUrl"]`); `clear` applies only to updates. The
 clearable weblog fields are `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-`newsletterListUuid`, `businessId`, `frontPage`,
+`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`,
 `placeType`, `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`,
 `placeLng` and `bookingUrl`; `placeLat` and `placeLng` clear together, as a
 pair. The weblog view shows all of the fields below. The eleven settings

@@ -22,11 +22,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPage;
 
 /**
  * The facts every footer shows: version, release date, copyright line and
@@ -43,7 +45,9 @@ import com.wikantik.pressroom.pojos.Weblog;
  * @param copyrightText   the blog's custom copyright notice, or null
  * @param copyrightHolder blog name (site name on admin screens), or ""
  * @param copyrightYear   current year in {@link #RELEASE_ZONE}
- * @param privacyUrl      absolute URL of the privacy page, or null
+ * @param privacyUrl      absolute URL of the privacy page, or null: the blog's chosen
+ *                        page while it is published, else the install's
+ *                        {@code site.privacy.page}, else null
  */
 public record Colophon(String version, String shortRevision, String releaseDate,
                        String copyrightText, String copyrightHolder, int copyrightYear,
@@ -101,8 +105,9 @@ public record Colophon(String version, String shortRevision, String releaseDate,
         }
 
         int year = clock.instant().atZone(RELEASE_ZONE).getYear();
+        String chosen = chosenPrivacyUrl(weblogger, weblog);
         return new Colophon(version, shortRevision, date, custom, holder, year,
-                privacyUrl(weblogger));
+                chosen != null ? chosen : privacyUrl(weblogger));
     }
 
     private static String shorten(String revision) {
@@ -132,7 +137,33 @@ public record Colophon(String version, String shortRevision, String releaseDate,
     }
 
     /**
-     * The privacy page's absolute URL, or null when none is configured or it
+     * The blog's own privacy page ({@code weblog.privacyPageId}): its URL when
+     * the page exists, belongs to this blog and is PUBLISHED, else null so the
+     * caller falls back to the install's setting. A draft, a trashed page, one
+     * that is gone and one of another blog (stored by hand; the settings rule
+     * refuses it) all read as "no choice". Looked up on every call and never
+     * written: the setting survives the page's absence and the link returns
+     * with the page. The site space has no choice of its own.
+     */
+    private static String chosenPrivacyUrl(Weblogger weblogger, Weblog weblog) {
+        try {
+            String id = weblog == null || weblog.isSiteSpace() ? null : weblog.getPrivacyPageId();
+            if (id == null || id.isBlank()) {
+                return null;
+            }
+            WeblogPage page = weblogger.getWeblogPageManager().getPage(id);
+            if (page == null || page.getStatus() != WeblogPage.PubStatus.PUBLISHED
+                    || page.getWeblog() == null || !Objects.equals(page.getWeblog().getId(), weblog.getId())) {
+                return null;
+            }
+            return weblogger.getUrlStrategy().getWeblogStaticPageURL(weblog, page, true);
+        } catch (WebloggerException | RuntimeException e) { // display path: fall back, never lose the footer
+            return null;
+        }
+    }
+
+    /**
+     * The install's privacy page's absolute URL, or null when none is configured or it
      * cannot be built. The setting is a {@link PageReference}: a bare slug is
      * a site page, {@code handle/slug} a blog's. Validated when the setting is
      * saved; the page is looked up here only so that a blog's front page is

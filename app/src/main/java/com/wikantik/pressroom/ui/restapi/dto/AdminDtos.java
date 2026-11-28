@@ -281,6 +281,11 @@ public final class AdminDtos {
                               @Schema(description = "Id of the published page shown at the blog's root; absent "
                                       + "when the root lists posts (they then live at /posts).")
                               String frontPage,
+                              @Schema(description = "Id of the published page of this blog the footer's privacy "
+                                      + "link points to; absent when none is chosen (the footer then links the "
+                                      + "site's privacy page, if it has one). Kept while that page is a draft or "
+                                      + "in the trash, when the footer falls back.")
+                              String privacyPage,
                               @Schema(description = "The same value as theme, under its older name.",
                                       deprecated = true)
                               String editorTheme,
@@ -312,7 +317,7 @@ public final class AdminDtos {
         public WeblogView withoutAdminOnlyFields() {
             return new WeblogView(id, handle, name, tagline, copyright, null, locale, timeZone,
                     entryDisplayCount, active, commentsEnabled, commentNotify, showMoreFromSite, shareRowEnabled,
-                    entryOrder, pageWidth, frontPage, editorTheme, theme, null, customDomain, icon, about,
+                    entryOrder, pageWidth, frontPage, privacyPage, editorTheme, theme, null, customDomain, icon, about,
                     newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
                     subscribeForm, customDomainOutsideCertZone);
         }
@@ -411,10 +416,14 @@ public final class AdminDtos {
                                @Schema(description = "Id of a published page of this blog to show at its root; the "
                                        + "post list then moves to /posts. Remove with clear.")
                                String frontPage,
+                               @Schema(description = "Id of a published page of this blog the footer's privacy link "
+                                       + "points to; without one the footer links the site's privacy page. Kept "
+                                       + "while the page is a draft or trashed. Remove with clear.")
+                               String privacyPage,
                                @Schema(description = THEME_DESCRIPTION)
                                String theme,
                                @Schema(description = "Fields to remove: tagline, copyright, customDomain, icon, about, "
-                                       + "newsletterListUuid, businessId, frontPage, "
+                                       + "newsletterListUuid, businessId, frontPage, privacyPage, "
                                        + "placeType, placeLocality, placeRegion, placeCountry, placeLat with "
                                        + "placeLng, bookingUrl. Null never removes anything.")
                                List<String> clear) {
@@ -430,6 +439,7 @@ public final class AdminDtos {
             .field("newsletterListUuid", b -> b.setNewsletterListUuid(null))
             .field("businessId", b -> b.setBusinessId(null))
             .field("frontPage", b -> b.setFrontPageId(null))
+            .field("privacyPage", b -> b.setPrivacyPageId(null))
             .field("placeType", b -> b.setPlaceType(null))
             .field("placeLocality", b -> b.setPlaceLocality(null))
             .field("placeRegion", b -> b.setPlaceRegion(null))
@@ -442,6 +452,8 @@ public final class AdminDtos {
     public static final List<String> WEBLOG_CLEARABLE = WEBLOG_CLEAR.names();
     /** The settings bean's name for the API's {@code frontPage}. */
     public static final String FRONT_PAGE_BEAN_FIELD = "frontPageId";
+    /** The settings bean's name for the API's {@code privacyPage}. */
+    public static final String PRIVACY_PAGE_BEAN_FIELD = "privacyPageId";
     public static final List<List<String>> WEBLOG_PAIRS = List.of(List.of("placeLat", "placeLng"));
 
     public static DiscoveryStatusView toView(DiscoveryStatus status) {
@@ -472,7 +484,8 @@ public final class AdminDtos {
                 !Boolean.FALSE.equals(weblog.getCommentNotify()),
                 !Boolean.FALSE.equals(weblog.getShowMoreFromSite()),
                 !Boolean.FALSE.equals(weblog.getShareRowEnabled()), weblog.entryOrder().name(),
-                weblog.pageWidth().name(), weblog.getFrontPageId(), weblog.getEditorTheme(),
+                weblog.pageWidth().name(), weblog.getFrontPageId(), weblog.getPrivacyPageId(),
+                weblog.getEditorTheme(),
                 weblog.getEditorTheme(), weblog.getCreatorUserName(), weblog.getCustomDomain(), weblog.getIconPath(),
                 weblog.getAbout(), weblog.getNewsletterListUuid(),
                 weblog.getBusiness() == null ? null : weblog.getBusiness().getId(),
@@ -553,6 +566,7 @@ public final class AdminDtos {
         setIfPresent(enumName(patch.entryOrder(), EntryOrder::parse), bean::setEntryOrder);
         setIfPresent(enumName(patch.pageWidth(), PageWidth::parse), bean::setPageWidth);
         setIfPresent(patch.frontPage(), bean::setFrontPageId);
+        setIfPresent(patch.privacyPage(), bean::setPrivacyPageId);
         setIfPresent(patch.customDomain(), bean::setCustomDomain);
         setIfPresent(patch.icon(), bean::setIcon);
         setIfPresent(patch.about(), bean::setAbout);
@@ -578,6 +592,9 @@ public final class AdminDtos {
         if (touched.contains("frontPage")) {
             // The bean (and so every rule violation) names it frontPageId.
             touched.add(FRONT_PAGE_BEAN_FIELD);
+        }
+        if (touched.contains("privacyPage")) {
+            touched.add(PRIVACY_PAGE_BEAN_FIELD);
         }
         return touched;
     }

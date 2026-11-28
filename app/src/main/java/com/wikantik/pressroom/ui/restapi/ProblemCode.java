@@ -476,6 +476,8 @@ public enum ProblemCode {
     SAME_AS_ENTRY_INVALID("sameAs.entryInvalid", ProblemType.INVALID_REQUEST, 1),
     /** {@code frontPage} is not a published page of this weblog. */
     FRONT_PAGE_INVALID("frontPage.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code privacyPage} is not a published page of this weblog. */
+    PRIVACY_PAGE_INVALID("privacyPage.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code placeType} is not LodgingBusiness. */
     PLACE_TYPE_INVALID("placeType.invalid", ProblemType.INVALID_REQUEST, 0),
     /** A {@code placeType} was set with no {@code placeLocality}. */

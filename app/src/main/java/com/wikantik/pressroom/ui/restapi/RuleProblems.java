@@ -51,6 +51,7 @@ public final class RuleProblems {
             case NOT_UUID -> ProblemCode.FIELD_NOT_UUID;
             case BUSINESS_UNKNOWN -> ProblemCode.BUSINESS_UNKNOWN;
             case FRONT_PAGE -> ProblemCode.FRONT_PAGE_INVALID;
+            case PRIVACY_PAGE -> ProblemCode.PRIVACY_PAGE_INVALID;
             case PLACE_TYPE -> ProblemCode.PLACE_TYPE_INVALID;
             case PLACE_LOCALITY_REQUIRED -> ProblemCode.PLACE_LOCALITY_REQUIRED;
             case PLACE_COUNTRY -> ProblemCode.PLACE_COUNTRY_INVALID;

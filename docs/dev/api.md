@@ -762,6 +762,14 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   maps it, and `FormBodyParityTest` records the rename). A lookup that cannot run, and the site space, fail
   closed. It is removed with `clear: ["frontPage"]` (`ClearFields`; null is never a value). The view omits
   it when unset. A save bumps `weblog.lastModified`, so rendered pages expire.
+- **`privacyPage` is a weblog field** (`WeblogView.privacyPage`, `WeblogPatch.privacyPage`): the id of a
+  published page of this blog whose address the footer's privacy link uses (else the install's
+  `site.privacy.page`; `themes-and-templates.md`, "The privacy link"). Same rule shape as `frontPage`
+  (`WeblogSettingsRules.checkPrivacyPage`: another blog's page, a site page, a draft, a trashed page and an
+  unknown id are one 400 `privacyPage.invalid` on `privacyPage`; the front-door page is allowed; the site
+  space and a lookup that cannot run fail closed), bean name `privacyPageId` (`WeblogSettingsApi.apiField`,
+  `FormBodyParityTest` rename). `clear: ["privacyPage"]` removes it. Unlike `frontPage` it is never cleared
+  by unpublishing or trashing the page. A save bumps `weblog.lastModified`.
 - **Page trash over the API** (public table in `docs/api/README.md`, "Page trash"). `DELETE
   .../pages/{id}` trashes; `POST .../restore` and `POST .../delete-forever` work on trash only. `PagesApi`
   has three lookups: `requirePage(request, id)` for a read (a trashed page is a 404, read it from

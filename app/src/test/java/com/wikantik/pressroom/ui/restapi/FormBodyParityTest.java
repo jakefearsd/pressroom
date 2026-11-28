@@ -53,7 +53,7 @@ class FormBodyParityTest {
         return Stream.of(
                 new Parity("WeblogConfigBean -> weblogSettings", WeblogConfigBean.class,
                         EditableFieldManifest.weblogSettings(),
-                        Map.of("frontPageId", "frontPage"),
+                        Map.of("frontPageId", "frontPage", "privacyPageId", "privacyPage"),
                         Map.of("handle", "The weblog's handle is the route's path variable and never changes.")),
                 new Parity("TemplateEditBean -> template", TemplateEditBean.class, EditableFieldManifest.template(),
                         Map.of("contentsStandard", "contents", "manualContentType", "contentType"),
