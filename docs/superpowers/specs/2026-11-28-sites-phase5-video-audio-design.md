@@ -1,7 +1,5 @@
 # Sites phase 5: video and audio (design)
 
-Status: DRAFT for Jake's review (2026-11-28). Not approved; nothing is built from it until he answers "Questions for Jake".
-
 Status: draft for Jake's approval. Parent: `2026-11-28-sites-from-pages-design.md`
 ("Phase 5", "Constraints", "Anti-goals"), which fixes this phase at the
 decision level and says it gets its own spec. Read that spec's phase 3
