@@ -117,6 +117,20 @@ class FurtherReadingTest {
         return reading.getRelated().stream().map(wrapper -> wrapper.getId()).toList();
     }
 
+    /** A site (custom domain) is one blog: Nearby is its own posts, the box is never read. */
+    @Test
+    void nearbyOnASiteNeverMixesInOtherBlogs() throws Exception {
+        home.setCustomDomain("harbour.sites.example.com");
+        WeblogEntry current = placed(home, "current", 0);
+        own.addAll(List.of(current, placed(home, "own-near", 0.2)));
+        others.add(placed(neighbour, "other-near", 0.1));
+
+        FurtherReading reading = FurtherReading.of(current, urls, weblogger);
+
+        assertEquals(List.of("own-near"), nearbyIds(reading));
+        verify(entries, never()).getPublishedEntriesInBox(any(), any(), anyInt());
+    }
+
     /** Criteria 4, 5 and 8. */
     @Test
     void otherBlogsFillWhatTheOwnBlogLeavesAndAreMarked() throws Exception {

@@ -105,6 +105,11 @@ public interface Weblogger {
     WeblogRedirectManager getWeblogRedirectManager();
 
     /**
+     * Get the WeblogMenuManager, which stores each weblog's menu rows.
+     */
+    WeblogMenuManager getWeblogMenuManager();
+
+    /**
      * Get the BusinessManager, which stores the shared business records.
      */
     BusinessManager getBusinessManager();

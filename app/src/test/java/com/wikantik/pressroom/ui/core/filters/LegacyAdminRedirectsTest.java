@@ -87,7 +87,7 @@ class LegacyAdminRedirectsTest {
         Map<String, String> routes = Map.of(
                 "weblogConfig", "settings", "themeEdit", "theme", "templates", "templates",
                 "stylesheetEdit", "stylesheet", "members", "members", "submissions", "inbox",
-                "weblogRemove", "remove");
+                "weblogRemove", "remove", "weblogMenu", "menu");
         for (Map.Entry<String, String> route : routes.entrySet()) {
             String legacy = "/pressroom-ui/authoring/" + route.getKey() + ".rol";
             assertRedirect("", legacy, Map.of("weblog", "it_weblog"),

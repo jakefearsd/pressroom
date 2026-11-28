@@ -31,6 +31,8 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.business.search.IndexManagerTest;
+import com.wikantik.pressroom.business.search.SearchSpec;
+import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -44,7 +46,15 @@ import static com.wikantik.pressroom.business.search.IndexManagerTest.createWebl
 import static com.wikantik.pressroom.ui.rendering.util.WeblogSearchRequest.SEARCH_SERVLET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SearchResultsModelTest {
@@ -132,6 +142,54 @@ class SearchResultsModelTest {
         } finally {
             indexManager.removeWeblogIndex(testWeblog);
         }
+    }
+
+    /**
+     * A site (a blog on its own domain) asks the index for its own hits and never for
+     * the other blogs', whatever showMoreFromSite says. The platform blog is the
+     * control: the same setup does ask.
+     */
+    @Test
+    void siteChromeBlogViewAsksNoOtherBlogsEvenWithShowMoreFromSiteOn() throws Exception {
+        testWeblog.setShowMoreFromSite(Boolean.TRUE);
+        IndexManager realIndex = TestUtils.weblogger().getIndexManager();
+
+        testWeblog.setCustomDomain(null);
+        IndexManager platformIndex = spy(realIndex);
+        runBlogView(platformIndex);
+        verify(platformIndex, atLeastOnce()).find(
+                argThat(spec -> spec.scope() == SearchSpec.Scope.OTHER_BLOGS), any());
+
+        testWeblog.setCustomDomain("harbour.sites.example.com");
+        IndexManager siteIndex = spy(realIndex);
+        SearchResultsModel model = runBlogView(siteIndex);
+        verify(siteIndex, never()).find(
+                argThat(spec -> spec.scope() == SearchSpec.Scope.OTHER_BLOGS), any());
+        assertTrue(model.getOtherHits().isEmpty());
+    }
+
+    private SearchResultsModel runBlogView(IndexManager index) throws Exception {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getServletPath()).thenReturn(SEARCH_SERVLET);
+        when(request.getRequestURL()).thenReturn(
+            new StringBuffer(String.format("http://localhost/%s", SEARCH_SERVLET)));
+        Weblogger tier = spy(TestUtils.weblogger());
+        doReturn(index).when(tier).getIndexManager();
+        WeblogSearchRequest searchRequest = new WeblogSearchRequest(tier, request);
+        searchRequest.setWeblogHandle(testWeblog.getHandle());
+        searchRequest.setWeblog(testWeblog);
+        searchRequest.setQuery("Enterprise");
+        searchRequest.setScopeBlog(false);
+        WeblogPageRequest pageRequest = new WeblogPageRequest();
+        Map<String, Object> initData = new HashMap<>();
+        initData.put("searchRequest", searchRequest);
+        initData.put("parsedRequest", pageRequest);
+        initData.put("pageRequest", pageRequest);
+        initData.put("weblogger", tier);
+        initData.put("urlStrategy", tier.getUrlStrategy());
+        SearchResultsModel model = new SearchResultsModel();
+        model.init(initData);
+        return model;
     }
 
     SearchResultsModel executeSearch(String term) throws WebloggerException {

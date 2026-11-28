@@ -762,6 +762,14 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   maps it, and `FormBodyParityTest` records the rename). A lookup that cannot run, and the site space, fail
   closed. It is removed with `clear: ["frontPage"]` (`ClearFields`; null is never a value). The view omits
   it when unset. A save bumps `weblog.lastModified`, so rendered pages expire.
+- **`privacyPage` is a weblog field** (`WeblogView.privacyPage`, `WeblogPatch.privacyPage`): the id of a
+  published page of this blog whose address the footer's privacy link uses (else the install's
+  `site.privacy.page`; `themes-and-templates.md`, "The privacy link"). Same rule shape as `frontPage`
+  (`WeblogSettingsRules.checkPrivacyPage`: another blog's page, a site page, a draft, a trashed page and an
+  unknown id are one 400 `privacyPage.invalid` on `privacyPage`; the front-door page is allowed; the site
+  space and a lookup that cannot run fail closed), bean name `privacyPageId` (`WeblogSettingsApi.apiField`,
+  `FormBodyParityTest` rename). `clear: ["privacyPage"]` removes it. Unlike `frontPage` it is never cleared
+  by unpublishing or trashing the page. A save bumps `weblog.lastModified`.
 - **Page trash over the API** (public table in `docs/api/README.md`, "Page trash"). `DELETE
   .../pages/{id}` trashes; `POST .../restore` and `POST .../delete-forever` work on trash only. `PagesApi`
   has three lookups: `requirePage(request, id)` for a read (a trashed page is a 404, read it from
@@ -797,6 +805,31 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
 - MCP: the `weblogs update` tool carries `frontPage` and `pages update` carries `navOrder` like any other
   field; `McpInstructions.TEXT` has one line on both (`McpInstructionsTest` requires the points; the text
   stays under 3,000 characters).
+
+## A weblog's menu
+
+- **`MenuApi`** (`GET`/`PUT /v1/weblogs/{handle}/menu`; public reference `docs/api/README.md`, "Menu") declares what
+  `WeblogSettingsApi` declares (weblog `ADMIN`, `GlobalPermission.LOGIN`, `@AdminScoped`, the read too): the spec
+  puts the menu with the blog's settings. Its own controller because the body and tag are its own.
+- **`MenuRules`** (`ui.controllers`, in `ScreenIndependenceTest`'s list) is the one home of the rules; a surface's
+  item record implements `MenuRules.Candidate` (`MenuDtos.MenuItem` does), so no copy of the fields sits between
+  them. Every broken rule is an `ItemError` with its index; the API raises each as a field error on
+  `items[i].<field>` (several make `request.invalidFields`). `kind` is a string on the wire, because MCP arguments
+  are derived only from strings, numbers, booleans, lists and records (`ArgumentDeriver`); `allowableValues` makes
+  it an enum in `openapi.json` and `schema.d.ts`.
+- **Rows, not content**: `weblog_menu_item` (V059), one row per item, page and category by id with `ON DELETE
+  CASCADE` (as is the weblog), so a deleted target takes its item and the weblog's removal needs no step of its
+  own. `WeblogMenuManager.replaceMenu` locks the weblog's menu until commit (`lockUntilCommit`), bulk-deletes the
+  old rows at once (EclipseLink writes inserts before deletes at commit, which would trip the unique
+  `(weblog_id, position)`), stores copies of the given items as new rows (an item read through `getMenu` is
+  managed: storing it would store nothing after the delete) and saves the weblog, which moves `lastModified`.
+- MCP: `weblogs` `get_menu` and `set_menu`. `McpInstructions` carries no line for it (the text sits at the
+  3,000-character cap); the actions' descriptions say what an item takes.
+- **A page in any status is accepted** at save (a page briefly in the trash must not block a save) and skipped at
+  render; the Menu screen marks such a row. Rendering (every bundled theme, the frontpage theme's tabs included,
+  and the fallback page template): `themes-and-templates.md`, "Blog root, post listing and the nav". The menu and
+  `privacyPage` bind no other repository (Pressroom-internal), so phase 1 adds no `SA-<n>` entry; the spec's launch
+  milestone does.
 
 ## Agent accounts
 

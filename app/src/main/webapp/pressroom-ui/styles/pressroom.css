@@ -1145,6 +1145,71 @@ table.mm_table_actions td {
     margin-right: 4px;
 }
 
+/* The Menu screen: one quiet row per item (grip, kind, target, label, actions) under a
+   single caps header; weight and colour carry the hierarchy, not size. */
+.menu-head,
+.menu-row {
+    display: grid;
+    grid-template-columns: 20px 9rem minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+}
+
+.menu-head {
+    padding: 0 0 4px 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.menu-head span:first-child {
+    grid-column: 2;
+}
+
+.menu-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.menu-row {
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+}
+
+.menu-row.is-dragging {
+    opacity: .5;
+}
+
+.menu-handle {
+    cursor: grab;
+    color: var(--ink-soft);
+}
+
+.menu-target-note {
+    color: var(--ink-soft);
+}
+
+.menu-actions {
+    white-space: nowrap;
+}
+
+.menu-actions .row-action:disabled {
+    opacity: .35;
+}
+
+.menu-row-error {
+    grid-column: 2 / -1;
+    margin-top: 4px;
+    color: var(--bad);
+}
+
+.menu-row-error p {
+    margin: 0;
+}
+
 .pages-order-form {
     display: inline-block;
     margin: 0 0 0 8px;

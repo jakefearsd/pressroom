@@ -533,9 +533,11 @@ public class UtilitiesModel implements Model {
         }
         URLStrategy urls = weblogger.getUrlStrategy();
         List<BreadcrumbJsonLd.Crumb> trail = new ArrayList<>();
-        trail.add(new BreadcrumbJsonLd.Crumb(
-                StringUtils.defaultIfBlank(WebloggerRuntimeConfig.getProperty("site.name"), homeLabel),
-                DiscoveryModel.siteHomeUrl(weblogger, urls)));
+        if (!blog.hasSiteChrome()) {
+            trail.add(new BreadcrumbJsonLd.Crumb(
+                    StringUtils.defaultIfBlank(WebloggerRuntimeConfig.getProperty("site.name"), homeLabel),
+                    DiscoveryModel.siteHomeUrl(weblogger, urls)));
+        }
         if (!blog.isSiteSpace()) {
             trail.add(new BreadcrumbJsonLd.Crumb(blog.getName(), urls.getWeblogURL(blog, null, true)));
         }

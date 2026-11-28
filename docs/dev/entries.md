@@ -488,7 +488,10 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   link (`themes-and-templates.md`, "Every link to a front page is the blog
   root"). A `noindex` page, or one whose canonical points elsewhere, may be
   chosen (the author's call); the setting's help says that its SEO settings
-  then apply to the blog root. Removing the whole weblog clears the id with its
+  then apply to the blog root. (The privacy page is the contrasting rule: a
+  blog's `privacyPageId` is kept through a draft or the trash and only
+  removing the page clears it; `themes-and-templates.md`, "The privacy link".)
+  Removing the whole weblog clears the id with its
   pages (`FrontPageInvariantTest`). Saved pages also enter the search index
   (`architecture.md`, "Document kinds"): PUBLISHED and not `noindex`.
 - **A new page with no slug takes it from its title**

@@ -310,8 +310,10 @@ making anonymous pages per-visitor.
   (both context paths).
 - **No reader controls on a blog with a custom domain** (accepted ruling):
   that host does not carry the site's session cookie, and `/pressroom-ui` is
-  cross-origin there, as for the comments slot. `UtilitiesModel.readerStateOn`
-  is the one gate.
+  cross-origin there. `UtilitiesModel.readerStateOn` gates the controls; since
+  sites phase 1 such a blog is a site and its macros also guard on
+  `siteChrome`, so it gets no reader bundle or You menu either
+  (`themes-and-templates.md`, "Site chrome").
 - **The "fresh browser" in `ReaderStateIT`** (accepted ruling) is the same
   driver with every cookie cleared (the provider's too) and the origin's
   local and session storage emptied: the feature's only client state.

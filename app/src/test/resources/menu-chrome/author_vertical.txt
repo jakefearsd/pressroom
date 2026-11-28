@@ -192,6 +192,7 @@
             </ul>
             <ul class="rMenu">
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.website):T(tabbedmenu.website.settings)</a></li>
+                <li class="rMenuItem"><a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.website):T(tabbedmenu.website.menu)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.website):T(tabbedmenu.website.members)</a></li>
             </ul>
 

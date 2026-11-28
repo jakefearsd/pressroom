@@ -252,6 +252,16 @@ public final class WeblogWrapper {
         return !Boolean.FALSE.equals(this.pojo.getShowMoreFromSite());
     }
 
+    /** Whether the blog renders as a site, without platform pieces ({@code $weblog.siteChrome}). */
+    public boolean isSiteChrome() {
+        return this.pojo.hasSiteChrome();
+    }
+
+    /** Whether a page may show other blogs' posts ({@code $weblog.mayShowOtherBlogs}). */
+    public boolean isMayShowOtherBlogs() {
+        return this.pojo.mayShowOtherBlogs();
+    }
+
     /** Whether a post page ends with the share row; null reads as true. Read by the showAfterEntry macro. */
     public boolean getShareRowEnabled() {
         return !Boolean.FALSE.equals(this.pojo.getShareRowEnabled());

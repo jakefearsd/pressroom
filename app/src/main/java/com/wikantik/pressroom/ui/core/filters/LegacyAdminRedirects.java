@@ -62,6 +62,8 @@ public record LegacyAdminRedirects(String legacyPath, String reactPath, Map<Stri
                     "/weblogs/{weblog}/templates/{id}", Map.of("weblog", "weblog", "id", "bean.id"), List.of()),
             weblogScreen("stylesheetEdit", "stylesheet"),
             weblogScreen("members", "members"),
+            // Sites phase 1: the blog menu has no JSP past; the row lets the rail find its React route.
+            weblogScreen("weblogMenu", "menu"),
             new LegacyAdminRedirects("/pressroom-ui/authoring/submissions.rol", "/weblogs/{weblog}/inbox",
                     Map.of("weblog", "weblog"), List.of("page")),
             weblogScreen("weblogRemove", "remove"),

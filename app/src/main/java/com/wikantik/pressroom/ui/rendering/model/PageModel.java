@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -39,6 +40,10 @@ import com.wikantik.pressroom.business.BlogStanding;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.MediaFile;
+import com.wikantik.pressroom.pojos.MenuKind;
+import com.wikantik.pressroom.pojos.WeblogCategory;
+import com.wikantik.pressroom.pojos.WeblogMenuItem;
+import com.wikantik.pressroom.util.I18nMessages;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -230,6 +235,155 @@ public class PageModel implements Model {
      */
     private static boolean isHttpOrHttps(String canonicalUrl) {
         return StringUtils.isNotBlank(canonicalUrl) && CANONICAL_URL_VALIDATOR.isValid(canonicalUrl);
+    }
+
+
+    /**
+     * One resolved item of the owner's menu, ready to emit. Velocity does not
+     * see record accessors, so the JavaBean getters are the contract. Neither
+     * text is escaped: the template escapes both at emission.
+     *
+     * @param label    the visible text, raw
+     * @param href     where it goes, raw (an outside address is as the owner typed it)
+     * @param current  whether this is the page being served
+     * @param external whether it leaves the blog (the template adds {@code rel="noopener"})
+     */
+    public record MenuLink(String label, String href, boolean current, boolean external) {
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getHref() {
+            return href;
+        }
+
+        public boolean isCurrent() {
+            return current;
+        }
+
+        public boolean isExternal() {
+            return external;
+        }
+    }
+
+
+    /**
+     * The blog owner's menu, resolved for this request: empty when the blog
+     * has no menu rows, in which case a theme draws the nav it always did.
+     * A page item counts only while the page is published (the remembered
+     * published list, never a query per item), a category item only while
+     * the category exists, and an item that resolves to nothing is left out
+     * so the page still renders. A page that is the blog's front page links
+     * to the blog root, and the posts item to {@code /posts} when the blog
+     * has a front page and to the root otherwise, both by the URL strategy.
+     * Takes the wrapper for the reason {@link #getNavPages} does.
+     */
+    public List<MenuLink> getMenu(WeblogWrapper menuWeblog) {
+        Weblog target = menuWeblog.getPojo();
+        List<WeblogMenuItem> rows;
+        try {
+            rows = weblogger.getWeblogMenuManager().getMenu(target);
+            if (rows.isEmpty()) {
+                return Collections.emptyList();
+            }
+            Map<String, WeblogPage> published = new HashMap<>();
+            for (WeblogPage page : weblogger.getWeblogPageManager().getPublishedPages(target)) {
+                published.put(page.getId(), page);
+            }
+            Map<String, WeblogCategory> categories = new HashMap<>();
+            for (WeblogCategory category : target.getWeblogCategories()) {
+                categories.put(category.getId(), category);
+            }
+            return resolveMenu(target, rows, published, categories);
+        } catch (WebloggerException ex) {
+            log.error("Error getting the menu for weblog - {}", menuWeblog, ex);
+            return Collections.emptyList();
+        }
+    }
+
+
+    private List<MenuLink> resolveMenu(Weblog target, List<WeblogMenuItem> rows,
+            Map<String, WeblogPage> published, Map<String, WeblogCategory> categories) {
+        List<MenuLink> links = new ArrayList<>(rows.size());
+        for (WeblogMenuItem row : rows) {
+            MenuLink link = resolveItem(target, row, published, categories);
+            if (link != null) {
+                links.add(link);
+            }
+        }
+        return links;
+    }
+
+
+    /** One row as a link, or null when it resolves to nothing (kind unknown, target gone, address unusable). */
+    private MenuLink resolveItem(Weblog target, WeblogMenuItem row,
+            Map<String, WeblogPage> published, Map<String, WeblogCategory> categories) {
+        String label = StringUtils.trimToNull(row.getLabel());
+        MenuKind kind = row.getKind();
+        if (kind == MenuKind.PAGE) {
+            return pageLink(target, label, published.get(row.getPageId()));
+        }
+        if (kind == MenuKind.POSTS) {
+            return new MenuLink(label != null ? label
+                    : I18nMessages.getMessages(pageRequest.getLocaleInstance()).getString("weblog.nav.posts"),
+                    urlStrategy.getWeblogCollectionURL(target, pageRequest.getLocale(), null, null, null, -1, true),
+                    isPostListing(), false);
+        }
+        if (kind == MenuKind.CATEGORY) {
+            return categoryLink(target, label, categories.get(row.getCategoryId()));
+        }
+        if (kind == MenuKind.URL && label != null && isSafeOutsideUrl(row.getOutsideUrl())) {
+            return new MenuLink(label, row.getOutsideUrl().trim(), false, true);
+        }
+        return null;
+    }
+
+
+    private MenuLink pageLink(Weblog target, String label, WeblogPage page) {
+        if (page == null) {
+            return null;
+        }
+        WeblogPage served = pageRequest.getPageSlug() == null ? null : pageRequest.getWeblogPageContent();
+        return new MenuLink(label != null ? label : page.getTitle(),
+                urlStrategy.getWeblogStaticPageURL(target, page, false),
+                served != null && page.getId().equals(served.getId()), false);
+    }
+
+
+    private MenuLink categoryLink(Weblog target, String label, WeblogCategory category) {
+        if (category == null) {
+            return null;
+        }
+        WeblogCategory served = pageRequest.getWeblogCategory();
+        return new MenuLink(label != null ? label : category.getName(),
+                urlStrategy.getWeblogCollectionURL(target, pageRequest.getLocale(),
+                        category.getName(), null, null, -1, true),
+                served != null && category.getId().equals(served.getId()), false);
+    }
+
+
+    /**
+     * An outside address a link may carry: save-time rules already refuse
+     * anything but http, https and mailto, and a row that predates or
+     * bypasses them (the API is not the only writer) is dropped here too.
+     */
+    private static boolean isSafeOutsideUrl(String address) {
+        if (StringUtils.isBlank(address)) {
+            return false;
+        }
+        String lower = address.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("mailto:");
+    }
+
+
+    /** The plain post listing: not an entry, a page, a category, a tag, a date archive or a search. */
+    private boolean isPostListing() {
+        return !isSearchResults() && pageRequest.getWeblogAnchor() == null
+                && pageRequest.getPageSlug() == null
+                && pageRequest.getWeblogCategoryName() == null && pageRequest.getWeblogCategory() == null
+                && pageRequest.getWeblogDate() == null
+                && (pageRequest.getTags() == null || pageRequest.getTags().isEmpty());
     }
 
 

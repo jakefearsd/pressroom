@@ -209,6 +209,8 @@ class EqualsContractTest {
 
                 new Specimen("WeblogRedirect (keyed on id)",
                         redirect("redirect-a"), redirect("redirect-a"), redirect("redirect-b")),
+                new Specimen("WeblogMenuItem (keyed on id)",
+                        menuItem("item-a", 0), menuItem("item-a", 1), menuItem("item-b", 0)),
 
                 new Specimen("ReaderComment (keyed on id)",
                         readerComment("rc-a"), readerComment("rc-a"), readerComment("rc-b")),
@@ -265,6 +267,15 @@ class EqualsContractTest {
         business.setId(id);
         business.setName("Acme");
         return business;
+    }
+
+    /** The position differs between equal rows: a row is its id, wherever it sits. */
+    private static WeblogMenuItem menuItem(String id, int position) {
+        WeblogMenuItem item = new WeblogMenuItem();
+        item.setId(id);
+        item.setKind(MenuKind.POSTS);
+        item.setPosition(position);
+        return item;
     }
 
     private static WeblogRedirect redirect(String id) {
