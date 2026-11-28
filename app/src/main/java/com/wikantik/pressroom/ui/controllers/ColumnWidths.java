@@ -24,7 +24,7 @@ package com.wikantik.pressroom.ui.controllers;
  * {@code ui.controllers} and may not import {@code ui.restapi}, whose
  * {@code ColumnLimits} delegates here for these. Sourced from
  * {@code bin/db/migrations/V002__baseline_schema.sql} and
- * {@code V024__media_alt_text.sql}; a migration that changes a width changes
+ * {@code V024__media_alt_text.sql} and {@code V062__media_content_type_width.sql}; a migration that changes a width changes
  * it here, once.
  */
 public final class ColumnWidths {
@@ -50,6 +50,8 @@ public final class ColumnWidths {
     public static final int DIRECTORY_NAME = 255;
     /** {@code pressroom_mediafile.name}. */
     public static final int MEDIA_NAME = 255;
+    /** {@code pressroom_mediafile.content_type} (V062: 50 refused the Office types). */
+    public static final int MEDIA_CONTENT_TYPE = 255;
     /** {@code pressroom_weblogpage.slug}. */
     public static final int PAGE_SLUG = 255;
 }

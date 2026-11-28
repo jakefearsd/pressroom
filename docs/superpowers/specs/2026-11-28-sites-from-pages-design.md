@@ -436,28 +436,12 @@ Rules every block follows:
   the media file's name as words), a type label and the size. It links to
   the media URL. Serving rules are unchanged: PDF opens inline, other types
   download as an attachment under the sandbox CSP (`MediaResponseHeaders`).
-- **PDF preview:** a PDF gets a first-page thumbnail at upload, shown on the
-  card. Rendering an untrusted PDF is bounded the way images are:
-  - limits on file size and page dimensions
-  - only the first page
-  - a time limit
-  - on any failure, the type icon and a WARN
-
-  This adds a PDF library (Apache PDFBox is the expected choice). It must
-  pass every gate as the rest of the code does (SpotBugs and find-sec-bugs
-  findings get fixes, not exclusions). The backfill on the Maintenance page
-  covers existing PDFs.
-
-  **Limits (my call):**
-  - Render in-process, but **after the upload commits**, on one bounded
-    background worker, so an upload never waits on a render.
-  - PDFBox uses temp-file-only memory.
-  - Only page 1 is rendered, refused when its declared size would exceed
-    the 64-megapixel bound `ImageDecoding` uses, at most 1600 px wide.
-  - Files over 50 MB get no preview.
-  - A render that has not finished within 20 seconds is abandoned and
-    logged. The worker can be lost to a truly stuck render until restart,
-    which is acceptable on this install's scale, and the WARN says so.
+- **PDF preview: dropped (Jake's ruling, 2026-11-28).** A PDF's card shows
+  the PDF type icon like any other document; no first-page thumbnail is
+  rendered and no PDF library is added. (The draft planned an in-process
+  PDFBox render after upload; an untrusted PDF's render could not be bounded
+  in memory in-process, and previews were dropped rather than built in a
+  child process.)
 - **The editor:** the media chooser inserts `[file id=".."]` for any file
   that is not an image, instead of a bare `[name](url)` link.
   `[hero action=… file=]` also points a button at a file, which covers
@@ -589,12 +573,11 @@ Decided at this level:
 
 ### Phase 4
 
-1. `[file id=]` for a PDF renders a card with a first-page thumbnail, the
-   type label "PDF", the size and the title. For a non-PDF it renders the
-   type icon. For a private or foreign id it renders nothing, as `[image]`
-   does.
-2. A PDF that is malformed, encrypted, oversized or slow to render stores
-   and serves normally and shows the type icon, with a WARN naming the file.
+1. `[file id=]` for a PDF renders a card with the PDF type icon, the type
+   label "PDF", the size and the title. For a non-PDF it renders its own type
+   icon. For a private or foreign id it renders nothing, as `[image]` does.
+2. Withdrawn with PDF previews (nothing renders a PDF, so every PDF stores and
+   serves normally and shows the type icon, as 1 says).
 3. The media chooser inserts `[file id=".."]` for a file that is not an
    image.
 4. `[hero action="Download résumé" file=".."]` renders a button linking to
@@ -614,8 +597,8 @@ Decided at this level:
   bundled.
 - Base block styles ship on every theme, not only on `site`.
 - `[section]` bands, and the `large` card style for Maiia's portfolio.
-- PDF first-page previews, with a PDF library added and bounded like image
-  decoding.
+- PDF first-page previews: dropped by Jake (2026-11-28); every card shows a
+  type icon.
 - Upload default limits rise to 25 MB per file and 1 GB per blog.
 - MCP `media import` widens to documents. Uploads stay REST-only.
 - Content moves by agent through MCP, with no CrafterCMS importer.

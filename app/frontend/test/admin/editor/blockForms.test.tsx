@@ -25,10 +25,12 @@ const LABELS: Record<string, string> = {
   'cards.style': 'Layout', 'card.image': 'Image', 'card.title': 'Title', 'card.href': 'Link', 'card.body': 'Text',
   'event.when': 'When', 'event.title': 'Title', 'event.place': 'Where', 'event.body': 'Text',
   'posts.count': 'How many', 'posts.category': 'Category', 'posts.title': 'Heading',
-  'section.tone': 'Background'
+  'section.tone': 'Background',
+  'file.id': 'File', 'file.title': 'Title'
 };
 const CARD_LABELS: Record<string, string> = {
-  hero: 'Hero banner', features: 'Feature columns', cards: 'Cards', timeline: 'Timeline', posts: 'Latest posts', section: 'Section'
+  hero: 'Hero banner', features: 'Feature columns', cards: 'Cards', timeline: 'Timeline', posts: 'Latest posts', section: 'Section',
+  file: 'Document download'
 };
 const CHILD_LABELS: Record<string, string> = { feature: 'Feature', card: 'Card', event: 'Event' };
 /** The fixtures' media ids, offered by the chooser under these names. */
@@ -153,7 +155,7 @@ describe('block forms: Insert', () => {
     });
 
   it('every block has a form-expressible fixture or its own Insert case below', () => {
-    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts']));
+    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts', 'file']));
   });
 
   it('the features and cards Insert forms write their children in the order added', async () => {
@@ -522,6 +524,19 @@ describe('block forms: refusals leave the text alone', () => {
     await userEvent.click(within(mediaGroup(form, 'hero.file')).getByRole('button', { name: 'Choose…' }));
     chooser = await screen.findByRole('dialog', { name: 'Choose an image' });
     expect(await within(chooser).findByLabelText('guide.pdf', { selector: '.mediaObject' })).toBeInTheDocument();
+  });
+
+  it('the file Insert form offers every file, not only images, and writes id and title', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const form = await insertBlock('file');
+    await userEvent.click(within(mediaGroup(form, 'file.id')).getByRole('button', { name: 'Choose…' }));
+    const chooser = await screen.findByRole('dialog', { name: 'Choose an image' });
+    expect(await within(chooser).findByLabelText('m2.pdf', { selector: '.mediaObject' })).toBeInTheDocument();
+    await userEvent.click(within(chooser).getByLabelText('m2.pdf', { selector: '.mediaObject' }));
+    setField(form, 'file.title', 'CV');
+    await save(form);
+    expect(doc()).toBe('[file id="m2" title="CV"]');
   });
 
   it('the icon field offers the icon names', async () => {

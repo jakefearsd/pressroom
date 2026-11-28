@@ -194,5 +194,21 @@
       }
     ],
     "child": null
+  },
+  "file": {
+    "fields": [
+      {
+        "name": "id",
+        "kind": "media",
+        "required": true,
+        "imagesOnly": false
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": false
+      }
+    ],
+    "child": null
   }
 }

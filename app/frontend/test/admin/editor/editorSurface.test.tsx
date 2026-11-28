@@ -82,7 +82,7 @@ describe('the writing surface: toolbar', () => {
     expect(menu).toHaveClass('show');
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(
       ['Image…', 'Photo gallery', 'Map with pins', 'Call to action', 'Questions and answers', 'Video', 'Contact form', 'Subscribe form',
-       'Hero banner', 'Feature columns', 'Cards', 'Timeline', 'Latest posts', 'Section']);
+       'Hero banner', 'Feature columns', 'Cards', 'Timeline', 'Latest posts', 'Section', 'Document download']);
     await userEvent.click(within(menu).getByRole('button', { name: 'Contact form' }));
     expect(doc()).toBe('[contact]');
     expect(menu).not.toHaveClass('show');
@@ -94,7 +94,7 @@ describe('the writing surface: toolbar', () => {
     expect(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' })).toBeInTheDocument();
   });
 
-  it('puts a chosen image in as an [image] shortcode and any other file as a Markdown link, then closes the chooser', async () => {
+  it('puts a chosen image in as an [image] shortcode and any other file as a [file] shortcode, then closes the chooser', async () => {
     state.entry['text'] = '';
     open('/weblogs/alpha/entries/e1');
     await ready();
@@ -104,7 +104,7 @@ describe('the writing surface: toolbar', () => {
     expect(screen.queryByRole('dialog', { name: 'Choose an image' })).toBeNull();
     await click('Insert media file');
     await userEvent.click(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' }));
-    expect(doc()).toBe('[image id="img1"][guide.pdf](https://x/m/doc1)');
+    expect(doc()).toBe('[image id="img1"][file id="doc1"]');
     await click('Insert media file');
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Choose an image' })).toBeNull();
@@ -255,7 +255,7 @@ describe('the writing surface: status line and guide', () => {
     const guide = document.getElementById('editorGuide') as HTMLElement;
     expect(guide).toHaveClass('offcanvas-end');
     expect(within(guide).getByText('Questions and answers')).toBeInTheDocument();
-    expect(guide.querySelectorAll('[data-shortcode]')).toHaveLength(14);
+    expect(guide.querySelectorAll('[data-shortcode]')).toHaveLength(15);
     const row = (key: string) => within(guide).getByText(key).closest('tr') as HTMLElement;
     expect(row('Publish')).toHaveTextContent('Ctrl+Enter');
     expect(row('Save draft')).toHaveTextContent('Ctrl+S');

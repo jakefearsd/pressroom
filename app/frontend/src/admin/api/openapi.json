@@ -7163,11 +7163,11 @@
         "properties" : {
           "url" : {
             "type" : "string",
-            "description" : "A public http or https URL of a JPEG, PNG, GIF or WebP image."
+            "description" : "A public http or https URL of a file of an allowed type."
           },
           "name" : {
             "type" : "string",
-            "description" : "A name. On import, the image's file name; the extension follows the image's real type."
+            "description" : "A name. On import, the file's name; the extension follows the file's real type."
           },
           "directoryId" : {
             "type" : "string",

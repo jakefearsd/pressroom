@@ -184,9 +184,10 @@ a race:
   that sign readers in through Keycloak (`SsoSignInIT`, `CommentsIT`,
   `AdminAttentionIT`, `CommentQueueIT`, `ReaderStateIT`): they read the
   seeded `site.absoluteurl`, so only its writer must be kept away.
-- **`PressroomIT.SHARED_MEDIA`** — held **write** by the five classes that
+- **`PressroomIT.SHARED_MEDIA`** — held **write** by the six classes that
   upload, crop or delete media on the shared `WEBLOG_HANDLE` (`GalleryIT`,
-  `MediaCropIT`, `MediaBulkUploadIT`, `EditorSeoIT`, `EditorUploadIT`); **read** by
+  `MediaCropIT`, `MediaBulkUploadIT`, `EditorSeoIT`, `EditorUploadIT`,
+  `FileBlockIT`); **read** by
   `ErrorCasesIT`, which only browses the media page.
 
 The `GLOBAL_CONFIG` read modes preserve the speed: readers exclude the

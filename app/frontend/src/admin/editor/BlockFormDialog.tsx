@@ -20,6 +20,7 @@ import { useLatest } from './useLatest';
  * block.timeline.event.body
  * block.posts.count block.posts.category block.posts.title
  * block.section.tone
+ * block.file.id block.file.title
  * Choice values in words (block.<block>.<field>.<value>):
  * block.hero.side.right block.hero.side.left block.hero.side.behind
  * block.features.columns.2 block.features.columns.3 block.features.columns.4

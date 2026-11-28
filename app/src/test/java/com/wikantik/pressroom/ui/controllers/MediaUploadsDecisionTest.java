@@ -78,11 +78,11 @@ class MediaUploadsDecisionTest {
 
     @Test
     void aContentTypeLongerThanTheColumnIsRefusedBeforeTheStreamIsOpened() throws Exception {
-        String docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        String tooLong = "application/" + "x".repeat(244);
         IOException[] opened = new IOException[1];
         MediaUploads.Source source = new MediaUploads.Source() {
             @Override public String fileName() { return "report.docx"; }
-            @Override public String contentType() { return docx; }
+            @Override public String contentType() { return tooLong; }
             @Override public long size() { return 3; }
             @Override public boolean isEmpty() { return false; }
             @Override public java.io.InputStream openStream() throws IOException {
@@ -94,8 +94,17 @@ class MediaUploadsDecisionTest {
         MediaUploads.Result result = store(source);
 
         assertEquals("error", result.status());
-        assertTrue(result.detail().contains("50 characters"), result.detail());
+        assertTrue(result.detail().contains("255 characters"), result.detail());
         assertNull(opened[0], "the refusal must come before the file is opened");
+    }
+
+    /** The Office types are 65 to 73 characters (V062 widened the column from 50): stored, not refused. */
+    @Test
+    void anOfficeDocumentsLongContentTypeIsStored() throws Exception {
+        MediaUploads.Result docx = store(MediaUploads.Source.of("report.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", new byte[] {1}));
+
+        assertEquals("created", docx.status(), docx.detail());
     }
 
     @Test

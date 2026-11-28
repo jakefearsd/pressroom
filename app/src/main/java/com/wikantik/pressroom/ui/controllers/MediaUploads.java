@@ -57,12 +57,10 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public final class MediaUploads {
 
-    // pressroom_mediafile.name / content_type column widths
-    // (bin/db/migrations/V002__baseline_schema.sql). Kept as local constants
-    // rather than importing com.wikantik.pressroom.ui.restapi.ColumnLimits
-    // -- see the class javadoc on why ui.controllers may not import ui.restapi.
-    private static final int MEDIA_NAME_MAX = 255;
-    private static final int MEDIA_CONTENT_TYPE_MAX = 50;
+    // pressroom_mediafile.name / content_type column widths (ColumnWidths, in
+    // this package: ui.controllers may not import ui.restapi.ColumnLimits).
+    private static final int MEDIA_NAME_MAX = ColumnWidths.MEDIA_NAME;
+    private static final int MEDIA_CONTENT_TYPE_MAX = ColumnWidths.MEDIA_CONTENT_TYPE;
 
     private MediaUploads() {
     }
@@ -207,8 +205,9 @@ public final class MediaUploads {
                     text.getString("mediaUploads.detail.nameTooLong", new Object[] {MEDIA_NAME_MAX}), null);
         }
 
-        // pressroom_mediafile.content_type is varchar(50) -- a real-world MIME
-        // type (a .docx's, for one, is 73 characters) can overflow it. Left
+        // pressroom_mediafile.content_type is varchar(255) (V062; it was 50,
+        // which a .docx's 71-character type overflowed) and a claimed MIME
+        // type can still overflow it. Left
         // unchecked this reached the manager and threw a bare
         // WebloggerException that the caller (the per-file loop) does not
         // catch, killing the WHOLE batch's 207 rather than failing just

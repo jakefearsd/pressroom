@@ -67,10 +67,10 @@ public final class MediaDtos {
             @Schema(description = "The file's tags, sorted; never null.") List<String> tags) {
     }
 
-    /** The body of POST /media/imports: an image to fetch from a public URL. */
+    /** The body of POST /media/imports: a file to fetch from a public URL. */
     public record MediaImport(
-            @Schema(description = "A public http or https URL of a JPEG, PNG, GIF or WebP image.") String url,
-            @Schema(description = "A name. On import, the image's file name; the extension follows the image's "
+            @Schema(description = "A public http or https URL of a file of an allowed type.") String url,
+            @Schema(description = "A name. On import, the file's name; the extension follows the file's "
                     + "real type.")
             String name,
             @Schema(description = "A directory id. On import, defaults to the weblog's default directory.")

@@ -210,8 +210,8 @@ class MediaFileLookupMoveAndTagsTest {
 
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
         MediaFile mf = mfMgr.getMediaFile(id);
-        // uploads.file.maxsize defaults to 2 MB; claim ten.
-        mf.setLength(10L * 1024 * 1024);
+        // uploads.file.maxsize defaults to 25 MB; claim a hundred.
+        mf.setLength(100L * 1024 * 1024);
         final Weblog weblog = testWeblog;
         FileIOException refused = assertThrows(FileIOException.class,
                 () -> mfMgr.updateMediaFile(weblog, mf,
