@@ -331,6 +331,10 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         if (owner != null && page.getId() != null && page.getId().equals(owner.getFrontPageId())) {
             owner.setFrontPageId(null);
         }
+        // Same for the privacy page (only its removal clears it, not unpublishing).
+        if (owner != null && page.getId() != null && page.getId().equals(owner.getPrivacyPageId())) {
+            owner.setPrivacyPageId(null);
+        }
 
         // update weblog last modified date.  date updated by saveWeblog()
         pressroom.getWeblogManager().saveWeblog(page.getWeblog());
@@ -451,6 +455,7 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         removePages.executeUpdate();
         // The FK would null the row; the managed weblog must not write it back.
         weblog.setFrontPageId(null);
+        weblog.setPrivacyPageId(null);
 
         // No search work here: removeWeblog, the only caller, takes every
         // document of the weblog's handle (pages included) out of the index

@@ -439,7 +439,7 @@ class WeblogsApiTest {
     @Test
     void aNonFiniteCoordinateIsRefused() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));
@@ -451,7 +451,7 @@ class WeblogsApiTest {
     @Test
     void aPatchWithSeveralBadFieldsNamesEveryOne() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(" ", "t".repeat(2000), null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));
@@ -605,6 +605,7 @@ class WeblogsApiTest {
             }
             case "bookingUrl" -> w.setBookingUrl("https://book.example.com");
             case "frontPage" -> w.setFrontPageId("p1");
+            case "privacyPage" -> w.setPrivacyPageId("p1");
             default -> throw new IllegalArgumentException("No fixture for " + name);
         }
     }
@@ -626,6 +627,7 @@ class WeblogsApiTest {
             case "placeLng" -> w.getPlaceLng();
             case "bookingUrl" -> w.getBookingUrl();
             case "frontPage" -> w.getFrontPageId();
+            case "privacyPage" -> w.getPrivacyPageId();
             default -> throw new IllegalArgumentException(name);
         };
     }
@@ -949,7 +951,7 @@ class WeblogsApiTest {
     @Test
     void aNonFiniteCoordinateNamesTheCoordinateField() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));

@@ -359,6 +359,19 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   `colophon-version`, `colophon-released`. Frontpage has no per-template
   footer: its `_footer.vm` carries the call and `weblog/page/directory`
   `#includeTemplate` it.
+- **The privacy link is resolved per call, in order** (`Colophon.of`): (1) the
+  blog's chosen page (`weblog.privacyPageId`, set on the settings screen, API
+  field `privacyPage`) when that page exists, belongs to this blog and is
+  PUBLISHED, through `urls.getWeblogStaticPageURL(blog, page, true)` (so on a
+  custom-domain blog it is that blog's own address); (2) else the install's
+  `site.privacy.page`, an absolute main-address URL; (3) else no
+  `colophon-privacy`. Nothing writes the setting: unlike the front door, a
+  draft or trashed page does not clear `privacyPageId`, the footer just falls
+  back while the page is away and the link returns with it (only removing the
+  page clears it, `PrivacyPageInvariantTest`). A change to the setting or to
+  the page bumps `weblog.lastModified`; a change to the install's
+  `site.privacy.page` still reaches a blog's cached pages only through
+  `SiteSettingsEffects`. Tests: `ColophonPrivacyTest`, `PrivacyLinkRenderingTest`.
 - **Escaping**: every `Colophon` string is raw (the blog name is stored with
   markup stripped but `&` intact), so the macro escapes each once with
   `$utils.escapeHTML`. `$text.get` does not escape and `MessageFormat` does

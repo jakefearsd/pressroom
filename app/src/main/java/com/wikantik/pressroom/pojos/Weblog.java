@@ -69,6 +69,7 @@ public class Weblog implements Serializable {
     private String  entryOrder       = EntryOrder.NEWEST.name();
     private String  pageWidth        = PageWidth.WIDE.name();
     private String  frontPageId;
+    private String  privacyPageId;
     private Date    dateCreated      = new Date();
     private int     entryDisplayCount = 15;
     private Date    lastModified     = new Date();
@@ -327,6 +328,7 @@ public class Weblog implements Serializable {
         this.setEntryOrder(other.getEntryOrder());
         this.setPageWidth(other.getPageWidth());
         this.setFrontPageId(other.getFrontPageId());
+        this.setPrivacyPageId(other.getPrivacyPageId());
         this.setLastModified(other.getLastModified());
         this.setWeblogCategories(new ArrayList<>(other.getWeblogCategories()));
         this.setSiteSpace(other.isSiteSpace());
@@ -480,6 +482,22 @@ public class Weblog implements Serializable {
 
     public void setFrontPageId(String frontPageId) {
         this.frontPageId = frontPageId;
+    }
+
+    /**
+     * The id of the page this blog's footer links as its privacy policy, or
+     * null (the footer falls back to the install's {@code site.privacy.page}).
+     * A plain id, not a relationship: pojos hold no business-tier type. Unlike
+     * the front page, nothing clears it when that page is unpublished or
+     * trashed: the link is resolved when the page renders ({@code Colophon})
+     * and returns with its page. Only the page's removal clears it.
+     */
+    public String getPrivacyPageId() {
+        return privacyPageId;
+    }
+
+    public void setPrivacyPageId(String privacyPageId) {
+        this.privacyPageId = privacyPageId;
     }
 
     /**

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -75,9 +75,11 @@ describe('WeblogSettings', () => {
     expect(screen.getByLabelText('Show the share row under posts')).not.toBeChecked();
     expect(screen.getByLabelText('Order posts')).toHaveValue('OLDEST');
     expect(screen.getByLabelText('Page width')).toHaveValue('STANDARD');
-    expect(await screen.findByRole('option', { name: 'Welcome' })).toBeInTheDocument();
+    // the page list feeds two selects: the home page and the privacy page
+    expect(await screen.findAllByRole('option', { name: 'Welcome' })).toHaveLength(2);
     expect(screen.queryByRole('option', { name: 'Draft one' })).toBeNull();
     expect(screen.getByLabelText('Home page')).toHaveValue('p1');
+    expect(screen.getByLabelText('Privacy page')).toHaveValue('');
     expect(screen.getByLabelText('Locale')).toHaveValue('en_US');
     expect(screen.getByLabelText('Time zone')).toHaveValue('Europe/Berlin');
     expect(await screen.findByRole('option', { name: 'Hotel Co' })).toBeInTheDocument();
@@ -151,6 +153,54 @@ describe('WeblogSettings', () => {
     await open(boot);
     expect(screen.queryByLabelText('Home page')).toBeNull();
     expect(screen.queryByText(/The page list could not be loaded/)).toBeNull();
+  });
+
+  it('offers the privacy page as a select of the published pages plus none, and saves the choice', async () => {
+    const user = userEvent.setup();
+    await open();
+    const select = await screen.findByLabelText('Privacy page');
+    expect(select).toHaveValue('');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent))
+      .toEqual(['None (use the site privacy page)', 'Welcome']);
+    await user.selectOptions(select, 'p1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.body).toEqual({ privacyPage: 'p1' });
+    expect(screen.getByLabelText('Privacy page')).toHaveValue('p1');
+    // choosing none again removes it
+    await user.selectOptions(screen.getByLabelText('Privacy page'), '');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(seen).toHaveLength(2); });
+    expect(seen[1]?.body).toEqual({ clear: ['privacyPage'] });
+  });
+
+  it('keeps a chosen page that is no longer published in the select, marked, and sends nothing for it', async () => {
+    current = { ...alpha, privacyPage: 'p2' };
+    await open();
+    const select = await screen.findByLabelText('Privacy page');
+    expect(select).toHaveValue('p2');
+    expect(within(select).getByRole('option', { name: /Draft one \(not published/ })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }));
+    expect(seen).toHaveLength(0);
+  });
+
+  it('shows a refused privacy page on its own control', async () => {
+    const user = userEvent.setup();
+    server.use(http.patch(`${API}/weblogs/alpha`, () => problem('privacyPage.invalid', 'Check the form.',
+      [{ field: 'privacyPage', message: 'Choose none or one of this blog\'s published pages.' }])));
+    await open();
+    await user.selectOptions(await screen.findByLabelText('Privacy page'), 'p1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Choose none or one of this blog/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Privacy page')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('offers no privacy page row on the site space either', async () => {
+    const boot = { ...editorBoot, site: { ...editorBoot.site, siteSpaceHandle: 'alpha' } };
+    await open(boot);
+    expect(screen.queryByLabelText('Privacy page')).toBeNull();
   });
 
   it('saves only what changed, blanks become clear, and says so; the PATCH carries the CSRF header', async () => {
