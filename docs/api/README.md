@@ -1837,7 +1837,7 @@ cards, a timeline, a list of recent posts and a coloured band. They are written
 in the text of an entry or page like `[image]` (the editor's Insert menu opens a
 form for each), and every theme styles them. The text is rendered as Markdown
 inside each block, so `**bold**`, links and lists work in a body. Nothing here
-is a new API route: send the text in `content` (pages) or `text` (entries) as
+is a new API route: send the text in `text` (pages and entries) as
 always, and `pages preview` shows the result.
 
 A block that is malformed is not an error: the shortcode text stays as you

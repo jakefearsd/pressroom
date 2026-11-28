@@ -255,26 +255,42 @@ around the caret. Save writes only that block's text.
   attributes, text between children and unknown child tags are kept byte for
   byte (`extras`, each child's `lead`, the `tail`); an empty value means the
   attribute is omitted; a body with a newline is written on its own lines,
-  a one-line body inline; a section body is opaque and kept verbatim. A
-  `[/name]` typed in a body is written `[[/name]]`. A value holding both quote
+  a one-line body inline; a section body is opaque and kept verbatim (and never
+  validated: Insert writes the snippet's placeholder line, since a blank
+  section renders as text). A `[/name]` or a `[name ...]` opener typed in a
+  body is written as its `[[...]]` escape, so the server ends the block where
+  the form did. Children are read only inside their container's body, as
+  `BlockChildren` reads them; a caret right after a tag's last bracket is inside
+  it. A value holding both quote
   kinds cannot be written, so the form refuses it (`blockForm.error.bothQuotes`)
   and writes nothing. A block that does not parse (a container or `hero` with no
   closer), a caret outside any block, or text changed under the open form leaves
   the text untouched with a notice (`blockForm.unparsable`, `.notBlock`,
-  `.textChanged`). Validation keys are `block.error.required|choice|range`; a
-  container with no children is refused (`blockForm.error.noItems`), because it
-  would render as literal text.
+  `.textChanged`). Validation keys are
+  `block.error.required|choice|range|href|icon`: an `href` must be a shape
+  `BlockLinks` keeps (page slug with at most one leading slash, http(s),
+  `mailto:`, `#fragment`; `tel:` is refused, the sanitizer would strip it) and
+  carries a hint (`blockForm.hint.href`); an icon must be one of
+  `BLOCK_ICON_NAMES`. A container with no children is refused
+  (`blockForm.error.noItems`), and one with text between its items shows
+  `blockForm.between.notice` with a one-click remove, because either renders as
+  literal text. A failed Save focuses the first `[aria-invalid]` control and
+  says `blockForm.error.summary` in a live region; media buttons, a child's
+  Edit and Add carry `aria-invalid`/`aria-describedby`.
 - **Labels.** Field labels are `block.<block>.<field>` and
   `block.<block>.<child>.<field>`; composed keys are listed in the header
   comment of `BlockFormDialog.tsx` for `MessageKeyTest`. Choice options show
-  their raw values.
+  `block.<block>.<field>.<value>` (a hand-written value outside the list shows
+  as written).
 - **Shared fixtures.** `app/src/test/resources/shortcodes/block-forms.json` holds
-  nine cases (field list in content-features.md, "Shared test fixtures"):
+  ten cases (field list in content-features.md, "Shared test fixtures"):
   `blockModel.test.ts` and `blockForms.test.tsx` check that the form writes
   that text and that Edit reopens it with every value;
   `BlockFormFixturesTest` checks the text renders its block. Add a case there
   for every new block or form rule. A form-written container with prose between
   children is kept by the editor but left as written text by the server.
+  `BlockFormsIT` inserts a section and cards through the forms in a browser and
+  reads them in the preview.
 - **A new block** needs: schema JSON and TS mirror, card, labels in the bundle,
   a fixture, and a handler (content-features.md).
 
