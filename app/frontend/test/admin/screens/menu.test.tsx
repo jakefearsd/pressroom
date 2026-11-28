@@ -98,10 +98,30 @@ describe('Menu', () => {
     expect(document.getElementById('menuSave')).toHaveAttribute('hidden');
     expect(within(row(0)).getByRole('button', { name: /^Move up/ })).toBeDisabled();
     expect(within(row(3)).getByRole('button', { name: /^Move down/ })).toBeDisabled();
-    fireEvent.dragStart(row(3));
+    const handle = row(3).querySelector('.menu-handle') as HTMLElement;
+    fireEvent.dragStart(handle);
+    expect(row(3)).toHaveClass('is-dragging');
     fireEvent.dragOver(row(0));
     fireEvent.drop(row(0));
     expect(order()).toEqual(['URL', 'PAGE', 'POSTS', 'CATEGORY']);
+    expect(rows().some((r) => r.classList.contains('is-dragging'))).toBe(false);
+  });
+
+  it('drags only by the grip, so the text fields keep their caret and selection', async () => {
+    await open();
+    await waitFor(() => { expect(rows()).toHaveLength(4); });
+    for (const r of rows()) {
+      expect(r).not.toHaveAttribute('draggable', 'true');
+      expect(r.querySelector('.menu-handle')).toHaveAttribute('draggable', 'true');
+    }
+  });
+
+  it('keeps a row whose page is in the trash on its stored page, marked, rather than Choose', async () => {
+    await open([{ kind: 'PAGE', page: 'binned', label: 'Old offer' }]);
+    const choose = await screen.findByLabelText('Page');
+    expect(choose).toHaveValue('binned');
+    expect(within(choose).getByRole('option', { selected: true }))
+      .toHaveTextContent('A page in the trash (left out of the menu until it is restored)');
   });
 
   it('removes an item only after the confirmation', async () => {

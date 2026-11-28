@@ -50,8 +50,9 @@ markup so a page does not look foreign inside any of them.
     <p><a href="$url.home">$model.weblog.name</a></p>
     ## the page-links macro emits bare list items, so the list is ours
     ## and with no category list here, neither is the link to the posts of a
-    ## blog whose root is a page
-    <nav><ul class="page-nav">#if($model.weblog.hasFrontDoor())<li class="page-nav-item"><a href="$url.posts">$text.get("weblog.nav.posts")</a></li>#end#showPageLinks($model.weblog)</ul></nav>
+    ## blog whose root is a page; an owner's menu replaces both (the nav is
+    ## then exactly the menu's items, posts among them only if it says so)
+    <nav><ul class="page-nav">#if($model.weblog.hasFrontDoor() && $model.getMenu($model.weblog).isEmpty())<li class="page-nav-item"><a href="$url.posts">$text.get("weblog.nav.posts")</a></li>#end#showPageLinks($model.weblog)</ul></nav>
 </header>
 <main>
     <article class="pressroom-content">

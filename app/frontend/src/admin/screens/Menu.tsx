@@ -232,6 +232,7 @@ export function Menu() {
             <ul className="menu-list">
               {current.map((row, index) => (
                 <MenuRow key={row.key} row={row} index={index} last={index === current.length - 1}
+                         dragging={dragging === index} pagesLoaded={pagesQuery.isSuccess}
                          errors={rowErrors.get(index) ?? {}}
                          pages={pages.map((p) => ({ id: p.id ?? '', title: p.title ?? '', published: p.status === 'PUBLISHED' }))}
                          categories={categories.map((c) => ({ id: c.id ?? '', name: c.name ?? '' }))}
@@ -239,6 +240,7 @@ export function Menu() {
                          onMove={(to) => { edit(moveItem(current, index, to)); }}
                          onRemove={() => { setRemoving(index); }}
                          onDragStart={() => { setDragging(index); }}
+                         onDragEnd={() => { setDragging(null); }}
                          onDrop={() => {
                            if (dragging !== null) {
                              edit(moveItem(current, dragging, index));
@@ -273,6 +275,10 @@ interface RowProps {
   row: Row;
   index: number;
   last: boolean;
+  /** This row is the one being dragged (styled `is-dragging`). */
+  dragging: boolean;
+  /** The page list has loaded, so a stored page missing from it is known to be in the trash. */
+  pagesLoaded: boolean;
   errors: RowErrors;
   pages: { id: string; title: string; published: boolean }[];
   categories: { id: string; name: string }[];
@@ -280,10 +286,14 @@ interface RowProps {
   onMove: (to: number) => void;
   onRemove: () => void;
   onDragStart: () => void;
+  onDragEnd: () => void;
   onDrop: () => void;
 }
 
-function MenuRow({ row, index, last, errors, pages, categories, onChange, onMove, onRemove, onDragStart, onDrop }: RowProps) {
+function MenuRow({
+  row, index, last, dragging, pagesLoaded, errors, pages, categories, onChange, onMove, onRemove, onDragStart, onDragEnd,
+  onDrop
+}: RowProps) {
   const t = useT();
   const id = useId();
   const name = itemName(t, row);
@@ -293,12 +303,24 @@ function MenuRow({ row, index, last, errors, pages, categories, onChange, onMove
   });
   const invalid = (field: Field, base: string) => (errors[field] === undefined ? base : `${base} is-invalid`);
   const messages = Object.values(errors);
+  // A page in the trash is not in the live page list; the row still names it (it is skipped at render).
+  const trashedPage = pagesLoaded && row.page !== '' && !pages.some((p) => p.id === row.page);
+  // Only the grip is draggable: a draggable row would turn a press in its text fields into a drag,
+  // losing the caret and text selection. The row is still where a drag lands.
   return (
-    <li className="menu-row" draggable data-menu-index={index} role="group" aria-label={t('weblogMenu.item', index + 1)}
-        onDragStart={onDragStart}
+    <li className={dragging ? 'menu-row is-dragging' : 'menu-row'} data-menu-index={index} role="group"
+        aria-label={t('weblogMenu.item', index + 1)}
         onDragOver={(event) => { event.preventDefault(); }}
         onDrop={(event) => { event.preventDefault(); onDrop(); }}>
-      <span className="bi bi-grip-vertical menu-handle" aria-hidden="true" />
+      <span className="bi bi-grip-vertical menu-handle" aria-hidden="true" draggable
+            onDragStart={(event) => {
+              const item = event.currentTarget.closest('li');
+              if (item !== null) {
+                event.dataTransfer?.setDragImage(item, 0, 0);
+              }
+              onDragStart();
+            }}
+            onDragEnd={onDragEnd} />
       <div className="menu-cell">
         <label htmlFor={`${id}-kind`} className="visually-hidden">{t('weblogMenu.kind')}</label>
         <select {...control('kind')} className="form-select form-select-sm menu-kind" value={row.kind}
@@ -313,6 +335,7 @@ function MenuRow({ row, index, last, errors, pages, categories, onChange, onMove
             <select {...control('page')} className={invalid('page', 'form-select form-select-sm menu-page')} value={row.page}
                     onChange={(event) => { onChange({ page: event.target.value }); }}>
               <option value="">{t('weblogMenu.choose')}</option>
+              {trashedPage ? <option value={row.page}>{t('weblogMenu.pageTrashed')}</option> : null}
               {pages.filter((p) => p.published || p.id === row.page).map((p) => (
                 <option key={p.id} value={p.id}>{p.published ? p.title : t('weblogMenu.unpublished', p.title)}</option>
               ))}

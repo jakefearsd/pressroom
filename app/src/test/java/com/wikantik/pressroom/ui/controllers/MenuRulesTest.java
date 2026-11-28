@@ -91,7 +91,10 @@ class MenuRulesTest {
         for (String hostile : List.of("javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,<b>hi</b>",
                 "ftp://files.example.com/", "//evil.example", "//evil.example/path", "https://u:p@h.example/",
                 "https://user@h.example/", "/relative/path", "https:///no-host", "https:\\\\evil.example",
-                "https://exa mple.com/", "mailto:", "vbscript:msgbox")) {
+                "https://exa mple.com/", "mailto:", "vbscript:msgbox",
+                // obfuscated schemes: case, a leading space, control characters inside or before, percent-encoding
+                "JAVASCRIPT:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "java\nscript:alert(1)",
+                "\u0000javascript:alert(1)", "%6aavascript:alert(1)")) {
             assertOneError(check(url("Link", hostile)), "items[0].url", ProblemCode.MENU_URL_INVALID);
         }
         assertOneError(check(url("Link", "   ")), "items[0].url", ProblemCode.FIELD_REQUIRED);

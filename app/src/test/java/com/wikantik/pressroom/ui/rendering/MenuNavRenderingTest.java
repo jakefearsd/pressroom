@@ -46,9 +46,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The owner's menu in the three bundled themes that draw their nav through
  * the page-links and category-list macros (journal, portfolio, travel), as a
  * platform blog and as a site (custom domain): sites phase 1, Task 7,
- * acceptance criteria 4, 6 and 8. The frontpage theme draws its own two tabs
- * and no macro; it keeps them, and {@code NavGoldenCharacterisationTest}
- * pins them.
+ * acceptance criteria 4, 6 and 8. The frontpage theme draws its own tabs and
+ * no macro: with menu rows its tabs are exactly the menu's items, and with
+ * none they are the tabs it always had ({@code NavGoldenCharacterisationTest}
+ * pins those).
  */
 class MenuNavRenderingTest {
 
@@ -58,6 +59,11 @@ class MenuNavRenderingTest {
             "<nav class=\"(?:qj-nav|pf-nav|tg-nav)\"[^>]*>.*?</nav>", Pattern.DOTALL);
     private static final Pattern ITEM = Pattern.compile(
             "<li class=\"page-nav-item menu-item\"><a href=\"([^\"]*)\"([^>]*)>(.*?)</a></li>");
+    private static final Pattern FD_TABS = Pattern.compile(
+            "<nav class=\"fd-tabs\"[^>]*>.*?</nav>", Pattern.DOTALL);
+    private static final Pattern FD_LINK = Pattern.compile("<a\\b[^>]*>(.*?)</a>", Pattern.DOTALL);
+    private static final Pattern FD_ITEM = Pattern.compile(
+            "<a class=\"menu-item\" href=\"([^\"]*)\"([^>]*)>(.*?)</a>");
     private static final Pattern HREF = Pattern.compile(
             "href=\"[^\"]*?(/(?:posts|category/[^\"/]*|about-us|visit))\"");
 
@@ -204,6 +210,77 @@ class MenuNavRenderingTest {
         }
     }
 
+    /**
+     * The frontpage theme draws its own tabs (no page-links macro); with menu
+     * rows they are exactly the menu's items, labels and addresses escaped,
+     * in both chrome modes and on every page type; "Recent posts" and
+     * "Directory" give way. Without rows the tabs are today's (the golden).
+     */
+    @Test
+    void theFrontpageThemesTabsAreExactlyTheMenuItems() throws Exception {
+        for (boolean site : List.of(false, true)) {
+            Weblog blog = fixture.blog(handle("frontpage", site), "frontpage", site);
+            saveMenu(blog,
+                    page(blog, SiteChromeFixture.PAGE_SLUG, null),
+                    url("Out & <b>about</b>", "https://example.org/x?a=1&b=2"),
+                    row(MenuKind.POSTS, null),
+                    category(blog, SiteChromeFixture.SECOND_CATEGORY, "The hills"));
+            for (PageType type : List.of(PageType.FRONT_DOOR, PageType.PAGE, PageType.POSTS, PageType.ENTRY,
+                    PageType.CATEGORY, PageType.SEARCH)) {
+                String label = "frontpage" + (site ? " site " : " platform ") + type;
+                String tabs = fdTabs(fixture.render(blog, type), label);
+                List<String> all = new ArrayList<>();
+                Matcher link = FD_LINK.matcher(tabs);
+                while (link.find()) {
+                    all.add(link.group(1));
+                }
+                assertEquals(List.of("About us", "Out &amp; &lt;b&gt;about&lt;/b&gt;", "Posts", "The hills"), all,
+                        label + ": the tabs are the menu, nothing else\n" + tabs);
+                List<String> hrefs = new ArrayList<>();
+                Matcher item = FD_ITEM.matcher(tabs);
+                while (item.find()) {
+                    hrefs.add(item.group(1));
+                }
+                assertEquals(4, hrefs.size(), label + "\n" + tabs);
+                assertTrue(hrefs.get(0).endsWith("/about-us"), hrefs.toString());
+                assertEquals("https://example.org/x?a=1&amp;b=2", hrefs.get(1));
+                assertTrue(hrefs.get(2).endsWith("/posts"), hrefs.toString());
+                assertTrue(hrefs.get(3).endsWith("/category/Hills"), hrefs.toString());
+                assertTrue(tabs.contains("href=\"https://example.org/x?a=1&amp;b=2\" rel=\"noopener\""), tabs);
+                assertEquals(type == PageType.PAGE || type == PageType.POSTS, tabs.contains("aria-current=\"page\""),
+                        label + ": the served page or the posts listing is the current item\n" + tabs);
+            }
+            String onPage = fdTabs(fixture.render(blog, PageType.PAGE), "page");
+            assertTrue(onPage.contains("aria-current=\"page\">About us</a>"), onPage);
+
+            saveMenu(blog);
+            String without = fdTabs(fixture.render(blog, PageType.POSTS), "no rows");
+            assertTrue(without.contains(">Recent posts</a>"), without);
+            assertFalse(without.contains("menu-item"), without);
+        }
+    }
+
+    /**
+     * A menu item for the page that is the blog's front door is the current
+     * item at the blog root, where that page is served, and the posts item
+     * is not; on {@code /posts} it is the other way round. A check, written
+     * after the menu shipped and passing against it: the front-door request
+     * already carries the page's slug.
+     */
+    @Test
+    void theFrontDoorsItemIsCurrentAtTheBlogRoot() throws Exception {
+        for (String theme : SiteChromeFixture.THEMES) {
+            Weblog blog = fixture.blog(handle(theme, false), theme, false);
+            saveMenu(blog, page(blog, SiteChromeFixture.FRONT_SLUG, "Home"), row(MenuKind.POSTS, null));
+            String root = menuNav(theme, fixture.render(blog, PageType.FRONT_DOOR));
+            assertTrue(root.contains("aria-current=\"page\">Home</a>"), theme + " root:\n" + root);
+            assertFalse(root.contains("aria-current=\"page\">Posts</a>"), theme + " root:\n" + root);
+            String posts = menuNav(theme, fixture.render(blog, PageType.POSTS));
+            assertTrue(posts.contains("aria-current=\"page\">Posts</a>"), theme + " posts:\n" + posts);
+            assertFalse(posts.contains("aria-current=\"page\">Home</a>"), theme + " posts:\n" + posts);
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static String handle(String theme, boolean site) {
@@ -214,6 +291,17 @@ class MenuNavRenderingTest {
         Matcher nav = NAV.matcher(body);
         assertTrue(nav.find(), label + ": no nav block:\n" + body);
         return nav.group();
+    }
+
+    private static String fdTabs(String body, String label) {
+        Matcher tabs = FD_TABS.matcher(body);
+        assertTrue(tabs.find(), label + ": no tabs:\n" + body);
+        return tabs.group();
+    }
+
+    /** The theme's nav block: the frontpage theme's tabs, the others' nav. */
+    private static String menuNav(String theme, String body) {
+        return "frontpage".equals(theme) ? fdTabs(body, theme) : nav(body, theme);
     }
 
     private static List<String> labels(String nav) {

@@ -1,12 +1,15 @@
 package com.wikantik.pressroom.ui.rendering;
 
 import com.wikantik.pressroom.TestUtils;
+import com.wikantik.pressroom.pojos.MenuKind;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogMenuItem;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.ui.rendering.servlets.RenderingTestSupport;
 import com.wikantik.pressroom.ui.rendering.velocity.InvalidReferenceRecorder;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -23,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a page the way the bundled themes do: "Page — Weblog", and an author's
  * meta title alone, as the whole title, since authors write a complete one
  * there. Reached through a CUSTOM theme with no templates of its own, so no
- * {@code _page} override can answer instead.
+ * {@code _page} override can answer instead. Its nav is the blog's: with
+ * menu rows exactly the menu's items (sites phase 1), else the posts link
+ * of a blog whose root is a page and the show-in-nav pages.
  */
 class FallbackPageTitleTest {
 
@@ -75,6 +81,11 @@ class FallbackPageTitleTest {
 
     @AfterEach
     void tearDown() throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setFrontPageId(null);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
         TestUtils.weblogger().getWeblogPageManager().removePages(TestUtils.getManagedWebsite(weblog));
         TestUtils.endSession(true);
         TestUtils.teardownWeblog(weblog.getId());
@@ -101,6 +112,39 @@ class FallbackPageTitleTest {
                 RenderingTestSupport.anonymousGet("/pressroom-ui/rendering/page", "/fallbacktitleblog/" + slug));
         assertEquals(200, response.getStatus());
         return response.getContentAsString();
+    }
+
+    @Test
+    void withMenuRowsTheNavIsExactlyTheMenuItems() throws Exception {
+        savePage("home", "Home", null);
+        savePage("about", "About", null);
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setFrontPageId(TestUtils.weblogger().getWeblogPageManager().getPageBySlug(managed, "home").getId());
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+        assertTrue(nav(render("about")).contains(">Posts</a>"), "without a menu, a front door's blog links its posts");
+
+        WeblogMenuItem item = new WeblogMenuItem();
+        item.setKind(MenuKind.PAGE);
+        item.setPageId(TestUtils.weblogger().getWeblogPageManager()
+                .getPageBySlug(TestUtils.getManagedWebsite(weblog), "about").getId());
+        TestUtils.weblogger().getWeblogMenuManager().replaceMenu(TestUtils.getManagedWebsite(weblog), List.of(item));
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+
+        String nav = nav(render("about"));
+        assertEquals(1, nav.split("<li", -1).length - 1, "one item, the menu's:\n" + nav);
+        assertTrue(nav.contains("menu-item") && nav.contains(">About</a>"), nav);
+        assertFalse(nav.contains(">Posts</a>"), "no posts link beside a menu:\n" + nav);
+    }
+
+    private static String nav(String body) {
+        int start = body.indexOf("<nav><ul class=\"page-nav\">");
+        assertTrue(start >= 0, "the fallback's nav:\n" + body);
+        return body.substring(start, body.indexOf("</nav>", start));
     }
 
     @Test

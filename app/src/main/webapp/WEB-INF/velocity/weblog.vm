@@ -305,7 +305,13 @@ caller passes nothing and gets no og:image on such a view, as before.
     #if ($seoCanonical)
     <meta property="og:url" content="$utils.escapeHTML($seoCanonical)">
     #end
+    ## A site (a blog with a custom domain) is its own site: its name, which
+    ## WeblogWrapper has already escaped; elsewhere the install's raw name.
+    #if ($model.weblog.siteChrome)
+    <meta property="og:site_name" content="$model.weblog.name">
+    #else
     <meta property="og:site_name" content="$utils.escapeHTML($config.siteName)">
+    #end
     ## dedicated og:image wins, else the featured image (wrapper getOgImage
     ## does not fall back on its own). A page has no featuredImage field of
     ## its own, so there is nothing to fall back to -- $model.pageOgImage is
@@ -1617,10 +1623,6 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.comments-slot'), function (slot) {
-    if (slot.getAttribute('data-unavailable') === 'custom-domain') {
-      slot.appendChild(element('p', 'comments-note', slot.getAttribute('data-msg-unavailable')));
-      return;
-    }
     var section = slot.closest('.comments');
     var entryId = slot.getAttribute('data-entry');
     var sessionUrl = slot.getAttribute('data-session');
@@ -1637,7 +1639,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     var text = {
       signIn: slot.getAttribute('data-msg-sign-in'),
-      unavailable: slot.getAttribute('data-msg-unavailable'),
       pending: slot.getAttribute('data-msg-pending'),
       awaiting: slot.getAttribute('data-msg-awaiting'),
       published: slot.getAttribute('data-msg-published'),
@@ -1685,8 +1686,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function reasonText(reason) {
-      if (reason === 'closed' || reason === 'comments-off' || reason === 'not-found') { return text.closed; }
-      if (reason === 'custom-domain') { return text.unavailable; }
+      // custom-domain: a page cached before its blog became a site, whose comments are read only now
+      if (reason === 'closed' || reason === 'comments-off' || reason === 'not-found'
+          || reason === 'custom-domain') { return text.closed; }
       return text.notAllowed;
     }
 
@@ -2329,11 +2331,13 @@ site's results page); $term must arrive escaped too.
 #**
 The search box of a blog's home page: "Search {blog} and the rest of {site}",
 or "Search {blog}" when the site has no name or the blog shows no other
-blogs' posts in its results (its "more from the site" setting is off). The
-blog name is escaped by WeblogWrapper, the site name is raw and escaped here.
+blogs' posts in its results ($weblog.mayShowOtherBlogs: its "more from the
+site" setting is off, or it is a site, a blog with a custom domain, whose
+search never leaves it). The blog name is escaped by WeblogWrapper, the site
+name is raw and escaped here.
 *#
 #macro(showBlogSearchBox $weblog)
-    #if($utils.isNotEmpty($config.siteName) && $weblog.showMoreFromSite)
+    #if($utils.isNotEmpty($config.siteName) && $weblog.mayShowOtherBlogs)
         #set($blogSearchPlaceholder = $text.get("search.placeholderBlog", [$weblog.name, $utils.escapeHTML($config.siteName)]))
     #else
         #set($blogSearchPlaceholder = $text.get("search.placeholderBlogOnly", [$weblog.name]))
@@ -3044,7 +3048,7 @@ before a word, which Velocity can read as a directive or a macro call.
   <div class="comments-slot" data-entry="$entry.id" data-permalink="$utils.escapeHTML($entry.relativePermalink)"
        data-session="$utils.escapeHTML($utils.commentEndpoints.session)" data-post="$utils.escapeHTML($utils.commentEndpoints.post)"
        data-delete="$utils.escapeHTML($utils.commentEndpoints.delete)"
-       data-msg-sign-in="$utils.escapeHTML($text.get("comments.signIn", [$utils.ssoProviderLabel]))" data-msg-unavailable="$utils.escapeHTML($text.get("comments.unavailableHere"))"
+       data-msg-sign-in="$utils.escapeHTML($text.get("comments.signIn", [$utils.ssoProviderLabel]))"
        data-msg-pending="$utils.escapeHTML($text.get("comments.pending"))" data-msg-awaiting="$utils.escapeHTML($text.get("comments.awaiting"))"
        data-msg-published="$utils.escapeHTML($text.get("comments.published"))" data-msg-error="$utils.escapeHTML($text.get("comments.error"))"
        data-msg-rate="$utils.escapeHTML($text.get("comments.rateLimited"))" data-msg-signed-in-as="$utils.escapeHTML($text.get("comments.signedInAs"))"

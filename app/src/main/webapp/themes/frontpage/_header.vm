@@ -112,9 +112,21 @@
       #end
       <a href="$url.site/pressroom-ui/siteDirectory.rol">Directory</a>
       #else
+## The owner's menu (sites phase 1), when the blog has one: exactly its
+## items, resolved by PageModel.getMenu and escaped here, in place of the
+## theme's own tabs, on a site and on the platform alike. (At column 0: an
+## indented line comment leaves its indent in the output, and the tabs
+## without a menu are pinned byte for byte by NavGoldenCharacterisationTest.)
+      #set($fdMenu = $model.getMenu($model.weblog))
+      #if(!$fdMenu.isEmpty())
+      #foreach($menuLink in $fdMenu)
+      <a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>
+      #end
+      #else
       <a href="$url.posts"#if($fdTab == "home") aria-current="page"#end>Recent posts</a>
       #if(!$fdSite)
       <a href="$url.page("directory")"#if($fdTab == "directory") aria-current="page"#end>Directory</a>
+      #end
       #end
       #end
   </nav>

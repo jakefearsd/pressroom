@@ -230,8 +230,11 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const frontPagesUnavailable = pages.isError;
   // A chosen page that is a draft or in the trash is still the setting (the footer falls back meanwhile):
   // show it, marked, rather than a select that claims "none" while the stored value says otherwise.
-  const stalePrivacy = values.privacyPage !== '' && !frontPages.some((p) => p.id === values.privacyPage)
-    ? (pages.data ?? []).find((p) => p.id === values.privacyPage)?.title ?? values.privacyPage : null;
+  // A page in the trash is not in the live page list at all: it is marked as such, never shown by its raw id.
+  // Undefined: nothing to mark (none chosen, a published page, or the list not loaded yet).
+  const stalePrivacy = pages.data === undefined || values.privacyPage === ''
+    || frontPages.some((p) => p.id === values.privacyPage)
+    ? undefined : pages.data.find((p) => p.id === values.privacyPage)?.title ?? null;
   // The address readers reach the weblog at is the server's to say (custom domain, virtual host, site url).
   const absolute = saved.absoluteUrl;
   // The site space is the hidden weblog for the site's own pages: it has no front door to choose.
@@ -358,8 +361,12 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
                  help={<div className="form-text">{t('weblogSettings.privacyPage.help')}</div>}>
               <select {...bind('privacyPage', 'form-select')}>
                 <option value="">{t('weblogSettings.privacyPage.none')}</option>
-                {stalePrivacy === null ? null
-                  : <option value={values.privacyPage}>{t('weblogSettings.privacyPage.stale', stalePrivacy)}</option>}
+                {stalePrivacy === undefined ? null : (
+                  <option value={values.privacyPage}>
+                    {stalePrivacy === null ? t('weblogSettings.privacyPage.trashed')
+                      : t('weblogSettings.privacyPage.stale', stalePrivacy)}
+                  </option>
+                )}
                 {frontPages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </select>{field('privacyPage')}
             </Row>

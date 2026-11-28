@@ -120,6 +120,94 @@ class SiteChromeSiteModeTest {
         assertTrue(platformDirectory.getContentAsString().contains("All weblogs"));
     }
 
+    /**
+     * A site's search box names the blog alone: "and the rest of {install}"
+     * offers a search a site never runs (its search stays on the blog). The
+     * same blog without a domain keeps the wording.
+     */
+    @Test
+    void aSitesSearchBoxNamesOnlyTheBlog() throws Exception {
+        for (String theme : List.of("journal", "portfolio", "travel")) {
+            Weblog site = fixture.blog("modebox" + theme, theme, true);
+            String body = fixture.render(site, PageType.POSTS);
+            assertTrue(body.contains("placeholder=\"Search Chrome Blog modebox" + theme + "\""),
+                    theme + ": the search box names the blog\n" + body);
+            assertFalse(body.contains("and the rest of"), theme + ": a site's search box offers the install\n" + body);
+        }
+        Weblog platform = fixture.blog("modeboxplat", "journal", false);
+        String body = fixture.render(platform, PageType.POSTS);
+        assertTrue(body.contains("placeholder=\"Search Chrome Blog modeboxplat and the rest of Chrome Site\""), body);
+    }
+
+    /**
+     * A site's og:site_name is the blog's name (escaped once, by the wrapper),
+     * not the install's: a link shared from a site names the site. The same
+     * blog without a domain names the install.
+     */
+    @Test
+    void aSitesOgSiteNameIsTheBlogsName() throws Exception {
+        for (String theme : SiteChromeFixture.THEMES) {
+            Weblog site = fixture.blog("modeog" + theme, theme, true);
+            rename(site, "Sea & Sky " + theme);
+            for (PageType type : List.of(PageType.FRONT_DOOR, PageType.POSTS, PageType.ENTRY)) {
+                String body = fixture.render(site, type);
+                // escaped once: twice would read "&amp;amp;"
+                assertTrue(body.contains("<meta property=\"og:site_name\" content=\"Sea &amp; Sky " + theme + "\">"),
+                        theme + " " + type + ": og:site_name is the blog\n" + body);
+            }
+        }
+        Weblog platform = fixture.blog("modeogplat", "journal", false);
+        assertTrue(fixture.render(platform, PageType.ENTRY)
+                .contains("<meta property=\"og:site_name\" content=\"Chrome Site\">"));
+    }
+
+    /**
+     * A frontpage-themed site pages through its own posts in the blog's
+     * order, so with oldest first the step further down the list (rel=next)
+     * leads to newer posts and says so, as the journal theme's steps do. The
+     * same site newest first keeps "Older" there.
+     */
+    @Test
+    void anOldestFirstFrontpageSiteLabelsItsStepsByItsOrder() throws Exception {
+        Weblog site = fixture.blog("modeorder", "frontpage", true);
+        listing(site, "OLDEST");
+        String oldest = pager(fixture.render(site, PageType.POSTS));
+        assertTrue(oldest.contains("rel=\"next\"><span class=\"fd-step-label\">Newer</span>"
+                + "<span class=\"fd-step-title\">More recent posts</span>"), oldest);
+        assertFalse(oldest.contains("Earlier posts"), oldest);
+
+        listing(site, "NEWEST");
+        String newest = pager(fixture.render(site, PageType.POSTS));
+        assertTrue(newest.contains("rel=\"next\"><span class=\"fd-step-label\">Older</span>"
+                + "<span class=\"fd-step-title\">Earlier posts</span>"), newest);
+    }
+
+    private static void rename(Weblog blog, String name) throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(blog);
+        managed.setName(name);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+    }
+
+    /** One post a page, in this order, so the two posts need a step. */
+    private static void listing(Weblog blog, String order) throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(blog);
+        managed.setEntryDisplayCount(1);
+        managed.setEntryOrder(order);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+    }
+
+    private static String pager(String body) {
+        int start = body.indexOf("<nav class=\"fd-pager");
+        assertTrue(start >= 0, "a pager:\n" + body);
+        return body.substring(start, body.indexOf("</nav>", start)).replaceAll(">\\s+<", "><");
+    }
+
     /** No other blog's name, posts or address, and none of the frontpage theme's lists of them. */
     private static void assertNoOtherBlog(String label, String body) {
         for (String other : List.of("Other Chrome Blog", "elsewhere", "chromemodeother", "Latest across the site",

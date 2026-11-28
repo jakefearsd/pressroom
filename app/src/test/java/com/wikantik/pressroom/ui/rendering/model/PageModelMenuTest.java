@@ -156,6 +156,22 @@ class PageModelMenuTest {
         assertEquals(List.of(), menu(request()));
     }
 
+    /**
+     * The render-side allow-list keeps what the save-time rules accept:
+     * mailto, and http in any letter case, as the owner typed them.
+     */
+    @Test
+    void mailtoAndUpperCaseHttpAreKept() throws Exception {
+        when(menus.getMenu(weblog)).thenReturn(List.of(
+                row(MenuKind.URL, "Write", null, null, "mailto:x@example.com"),
+                row(MenuKind.URL, "Shout", null, null, "HTTP://Example.com/x")));
+
+        List<MenuLink> links = menu(request());
+        assertEquals(List.of("mailto:x@example.com", "HTTP://Example.com/x"),
+                links.stream().map(MenuLink::getHref).toList());
+        assertEquals(List.of(true, true), links.stream().map(MenuLink::isExternal).toList());
+    }
+
     @Test
     void aManagerFailureDegradesToNoMenu() throws Exception {
         when(menus.getMenu(weblog)).thenThrow(new WebloggerException("boom"));

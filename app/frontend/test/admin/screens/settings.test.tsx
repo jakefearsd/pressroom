@@ -186,6 +186,16 @@ describe('WeblogSettings', () => {
     expect(seen).toHaveLength(0);
   });
 
+  it('marks a chosen page that is in the trash (not in the page list) without showing its raw id', async () => {
+    current = { ...alpha, privacyPage: 'trashed-id' };
+    await open();
+    const select = await screen.findByLabelText('Privacy page');
+    expect(select).toHaveValue('trashed-id');
+    const options = within(select).getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(options).toContain('A page in the trash (the footer links the site privacy page until it is restored)');
+    expect(options.some((o) => o.includes('trashed-id'))).toBe(false);
+  });
+
   it('shows a refused privacy page on its own control', async () => {
     const user = userEvent.setup();
     server.use(http.patch(`${API}/weblogs/alpha`, () => problem('privacyPage.invalid', 'Check the form.',

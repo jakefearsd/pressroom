@@ -600,7 +600,15 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   escaped at emission. Nothing is remembered between renders: a menu save
   goes through `saveWeblog`, which moves `lastModified`, so cached pages
   expire as for any other save. The frontpage theme draws its own tabs
-  (`fd-tabs`, no macro) and ignores the menu until the phase-2 site theme.
+  (`fd-tabs`, no macro): with rows its `_header.vm` emits exactly the menu's
+  items (`a.menu-item`, the same `getMenu` links, escaped, with
+  `aria-current` and `rel="noopener"`) in place of "Recent posts" and
+  "Directory", in both chrome modes; with none its tabs are unchanged (the
+  golden). The fallback `templates/weblog/page.vm` drops its own Posts link
+  when the blog has rows, so its nav is exactly the menu too. The menu
+  comment in `_header.vm` sits at column 0 on purpose: an indented `##` line
+  comment leaves its indent in the output, which the byte-for-byte golden
+  would catch.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 

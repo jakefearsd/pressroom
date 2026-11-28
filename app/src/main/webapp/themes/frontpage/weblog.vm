@@ -84,21 +84,24 @@
     #end
     ## Journal's Newer/Older steps, in place of "&lt; Previous | Next &gt;". The
     ## site pager runs newest first, so getNextLink() is older posts and
-    ## getPrevLink() newer ones; the older step comes first, on the left.
+    ## getPrevLink() newer ones; the older step comes first, on the left. A
+    ## site (a blog with a custom domain) pages through its own posts in the
+    ## blog's order, so with oldest first the labels swap, as journal's do.
+    #set($fdOldestFirst = $model.weblog.siteChrome && $model.weblog.oldestFirst)
     #if($pager.prevLink || $pager.nextLink)
     <nav class="fd-pager fd-steps" aria-label="More entries">
         #if($pager.nextLink)
         <a class="fd-step fd-step-back" href="$pager.nextLink" rel="next">
-            <span class="fd-step-label">$text.get("pager.older")</span>
-            <span class="fd-step-title">Earlier posts</span>
+            <span class="fd-step-label">#if($fdOldestFirst)$text.get("pager.newer")#{else}$text.get("pager.older")#end</span>
+            <span class="fd-step-title">#if($fdOldestFirst)More recent posts#{else}Earlier posts#end</span>
         </a>
         #else
         <span class="fd-step fd-step-empty"></span>
         #end
         #if($pager.prevLink)
         <a class="fd-step fd-step-fwd" href="$pager.prevLink" rel="prev">
-            <span class="fd-step-label">$text.get("pager.newer")</span>
-            <span class="fd-step-title">More recent posts</span>
+            <span class="fd-step-label">#if($fdOldestFirst)$text.get("pager.older")#{else}$text.get("pager.newer")#end</span>
+            <span class="fd-step-title">#if($fdOldestFirst)Earlier posts#{else}More recent posts#end</span>
         </a>
         #end
     </nav>
