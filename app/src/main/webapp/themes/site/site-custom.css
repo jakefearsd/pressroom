@@ -5,7 +5,8 @@
  * copied from the tokens comment of site-palettes.html and SiteStylesheetTest
  * fails when they drift. Palettes, pairs, density and image treatment are
  * closed lists: the page body carries the classes (see the class contract in
- * the phase 2 plan), and no setting is ever a free colour, font or length.
+ * docs/dev/themes-and-templates.md, "The site theme"), and no setting is
+ * ever a free colour, font or length.
  *
  * Fonts are self-hosted (CSP font-src 'self'). The Plex faces reuse the
  * webjar files journal-custom.css declares; the rest are vendored under
