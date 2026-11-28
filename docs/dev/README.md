@@ -25,7 +25,7 @@ then [architecture.md](architecture.md).
 | File | Covers |
 |---|---|
 | [entries.md](entries.md) | Entry editing, the entry list, tag counts, trash, order and pins, strands, pages |
-| [themes-and-templates.md](themes-and-templates.md) | Theme system, the built-in themes, templates and render-cache expiry, colophon, byline, search results, content assets |
+| [themes-and-templates.md](themes-and-templates.md) | Theme system, the built-in themes (the site theme and its settings), templates and render-cache expiry, colophon, byline, search results, content assets |
 | [media.md](media.md) | Uploads, renditions, `cwebp`, galleries |
 | [content-features.md](content-features.md) | SEO and structured data, breadcrumbs, travel, plugins, shortcodes |
 | [admin-ui.md](admin-ui.md) | The React admin: structure, routes, shared components, cutover checklist, what stays JSP |

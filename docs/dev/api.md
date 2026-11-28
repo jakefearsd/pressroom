@@ -776,7 +776,11 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   `WeblogSettingsRules` refuses an unknown value as `<field>.invalid` on that field, and a logo that is not a
   public image of this blog as `siteLogo.invalid`. `@Schema` carries `allowableValues` but no `defaultValue`
   (a default makes the generated TypeScript field required and breaks every existing patch call site).
-  Settings are kept when the theme is not `site` and ignored by it. `WeblogSettingsApiSiteLookTest`.
+  Settings are kept when the theme is not `site` and ignored by it. `WeblogSettingsApiSiteLookTest`. The MCP
+  `weblogs` `update` action takes the six as arguments (`McpSiteLookTest`); `McpInstructions` does not name
+  them (it sits at its 3,000-character budget; the tool schema carries their descriptions). The logo replaces
+  the text name in the header (alt = the blog name) and falls back to the name when it stops being usable at
+  render (`PageModel.getSiteLogo`); public text in `docs/api/README.md`, beside `privacyPage`.
 - **Page trash over the API** (public table in `docs/api/README.md`, "Page trash"). `DELETE
   .../pages/{id}` trashes; `POST .../restore` and `POST .../delete-forever` work on trash only. `PagesApi`
   has three lookups: `requirePage(request, id)` for a read (a trashed page is a 404, read it from
