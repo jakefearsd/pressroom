@@ -1,169 +1,117 @@
 # Entries, trash and pages
 
-> Wave 1 of the React admin migration replaced the entries list, the entry editor and the trash with React screens (docs/dev/admin-ui.md, "Per-wave notes"). The JSP, controller and form-bean details below describe the code that was deleted; the API, rules and hazards still apply.
+> The entries list, entry editor, pages and trash are React screens over `/api/v1` (docs/dev/admin-ui.md, "Per-wave notes"). Some editor passages below (`bean.*` field names, the CodeMirror seams, `PreviewServlet`) predate the React cutover; the rules, API and hazards apply, and a name that no longer resolves in `app/` is a stale name, not a rule to restore.
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
+Read before changing this area. Section names resolve the old "see CLAUDE.md, <section>" pointers.
 
 ## Comments
 Comments for signed-in readers are documented in `docs/dev/comments.md`
 (data model, `CommentService`, rendering and cache expiry, the page script,
-moderation, API, hazards). The W1 subsystem removed by V022 is not restored.
+moderation, API, hazards). The removed subsystem (V022) is not restored.
 
 A sweep for "comment" must leave alone:
 - **`pressroom_audit_log.comment_text`** — the audit log's own change note; a
   name collision only.
-- **`util/GenericThrottle`** — `CommentServlet` was only its most visible
-  caller; it throttles `ContactController` (`contact.throttle.*`),
-  `NewsletterController` (`newsletter.subscribe.throttle.*`) and
-  `PasswordResetController` (`passwordreset.throttle.*`).
+- **`util/GenericThrottle`** — it throttles `ContactController`
+  (`contact.throttle.*`), `NewsletterController`
+  (`newsletter.subscribe.throttle.*`) and `PasswordResetController`
+  (`passwordreset.throttle.*`).
 
-Search index: `IndexOperation` no longer writes `C_CONTENT` (`Field.Store.NO`)
-and `SearchOperation.SEARCH_FIELDS` is `{CONTENT, TITLE}`, not
-`{CONTENT, TITLE, C_CONTENT}`, so pre-wave comment text is already unsearchable
-without a rebuild. `C_NAME`/`C_EMAIL` (`Field.Store.YES`) do linger in a
-pre-wave index until the entry's document is replaced (Maintenance rebuild or
-incidental re-save) — minor PII residue worth clearing.
+Search index: `IndexOperation` no longer writes comment text, so it is
+unsearchable without a rebuild; comment name/email fields (stored) may linger in an
+index built before the removal until the entry's document is replaced
+(Maintenance rebuild or incidental re-save) — minor PII residue worth clearing.
 
 ## Entry editing
-- **Who may change an entry** (`BaseController.lookupChangeableEntry`):
-  saving over it, restoring a revision onto it and trashing it need an entry
-  of the action weblog that is not trashed; a contributor (EDIT_DRAFT, no
-  POST) additionally may change only their own entries that are still DRAFT
-  or PENDING. Anything else answers like an unknown id. Before 2026-11-03
-  (code review) a contributor could trash any post by id (ids are in page
-  source), restore old revisions onto live posts, and demote other people's
-  posts by saving them, and a save from a stale tab republished a trashed
-  entry. The rule lives in `ContributorRules` (`mayChange`, and `ceiling` for
-  the status a contributor's Publish becomes), which the entries API applies
-  too since 0.16.0: a contributor's token writes drafts there, with a 403
-  `entry.notChangeable` where the editor answers like an unknown id
+- **Who may change an entry**: saving over it, restoring a revision onto it
+  and trashing it need an entry of the action weblog that is not trashed; a
+  contributor (EDIT_DRAFT, no POST) additionally may change only their own
+  entries that are still DRAFT or PENDING. Anything else answers like an
+  unknown id (else a contributor could trash any post by id, restore old
+  revisions onto live posts, demote others' posts, and a stale tab could
+  republish a trashed entry). The rule lives in `ContributorRules`
+  (`mayChange`, and `ceiling` for the status a contributor's Publish becomes),
+  which `EntriesWriteApi` applies: a contributor's token writes drafts there,
+  with a 403 `entry.notChangeable` where a by-id lookup answers like an unknown id
   (`docs/dev/api.md`, "Contributors write drafts over the API").
-- **Layout**: `EntryEdit.jsp` (approved card:
-  `docs/design/editor/editor-writing-surface.html`) is a writing surface plus
-  a 252px publish rail. Main column: title (large serif, borderless —
-  **emphasis elsewhere is weight, never size**), the permalink as a mono line
-  with a copy control, the untouched `EntryEditor.jsp` include. Rail: Publish
-  box (status pill, the one visible time field, submit buttons), Organize box
-  (category/tags; locale is a hidden input), SEO drawer ("SEO and
-  sharing", `weblogEdit.seoSettings`, collapsed; PageEdit shares the
-  label), newsletter/revisions boxes
-  (`.editor-box`/`.rail-group-label`; no Bootstrap `.card` in the rail),
-  Delete as a quiet text link, last. **The submit buttons follow the
-  entry's state**: on an entry that is already published, an author sees
-  **Update** (primary, re-publishes) and **Unpublish** (back to draft),
-  not Publish / Save draft, and Ctrl+S (Cmd+S) clicks Update — the button
-  carrying `data-save-shortcut`. Before that, Ctrl+S on a live entry
-  clicked Save draft and silently unpublished it. A new, never-saved entry's
-  status line reads "Not saved" (`editorNotYetSaved`).
-  The `#entry` form is `display:contents`
-  so the newsletter/revisions boxes' own `<form>`s (own CSRF token and POST
-  target) sit in the rail's grid column without nesting.
-- **A picked featured/social image is validated at save** (2026-11):
-  `bean.featuredImageId`/`bean.ogImageId` (and the page editor's
-  `bean.ogImageId`) must name an image of the action weblog outside every
-  private directory — `WeblogOwnership.publicImage`, the same rule
-  `EntriesWriteApi` applies, through `BaseController.checkPickedImage`. The
-  renderers (`WeblogEntryWrapper.resolveMediaFile`, `PageModel.getPageOgImage`)
-  resolve the id globally, so a crafted POST used to make one blog's page
-  print another blog's (or a private directory's) media metadata. A blank id
-  (cleared) and the value already stored are accepted, so a deleted image
-  never blocks an unrelated save; a lookup that throws refuses. The editors'
-  thumbnail previews use `BaseController.pickedImageThumbnailURL`
-  (`WeblogOwnership.mediaFile`).
-- **The Summary drawer** (under the writing surface, `bean.summary`) is the
-  line under the title in entry lists and the Atom `<summary>`: its tip
-  (`weblogEdit.summary.tip`) says so and that, left empty, lists show the
-  post's first couple of sentences (`$entry.excerpt`, see
-  `themes-and-templates.md`). Three rows, not ten, and the drawer opens on
-  an entry that already has one. The API documents the field the same way
+- **Editor layout rules**: a writing surface plus a publish rail (approved
+  card: `docs/design/editor/editor-writing-surface.html`); **emphasis elsewhere
+  is weight, never size**. **The submit buttons follow the entry's state**: on
+  an already-published entry an author sees **Update** (primary, re-publishes)
+  and **Unpublish** (back to draft), not Publish / Save draft, and Ctrl+S
+  (Cmd+S) clicks Update (the button carrying `data-save-shortcut`) — Ctrl+S
+  once clicked Save draft on a live entry and silently unpublished it. A new,
+  never-saved entry's status line reads "Not saved" (`editorNotYetSaved`). The
+  newsletter/revisions boxes carry their own `<form>`s (own CSRF token and POST
+  target), so the entry form must not wrap them.
+- **A picked featured/social image is validated at save**:
+  `featuredImageId`/`ogImageId` (and the page editor's `ogImageId`) must name
+  an image of the action weblog outside every private directory —
+  `WeblogOwnership.publicImage`, the same rule `EntriesWriteApi`
+  and `PagesApi` apply, through `BaseApiController.checkImageId` (field error
+  `IMAGE_NOT_PUBLIC`). The renderers
+  (`WeblogEntryWrapper.resolveMediaFile`, `PageModel.getPageOgImage`) resolve
+  the id globally, so a crafted POST would make one blog's page print another
+  blog's (or a private directory's) media metadata. A blank id (cleared) and
+  the value already stored are accepted, so a deleted image never blocks an
+  unrelated save; a lookup that throws refuses.
+- **The Summary** is the line under the title in entry lists and the Atom
+  `<summary>`: its tip (`weblogEdit.summary.tip`) says so and that, left
+  empty, lists show the post's first couple of sentences (`$entry.excerpt`, see
+  `themes-and-templates.md`). The API documents the field the same way
   (`EntryWrite.summary`), which reaches the MCP entries tool.
-- **`bean.pubTimeLocal` is the only pubtime field and means the WEBLOG's
-  clock.** One `<input type="datetime-local">` replaced the old
-  three-`<select>` row. `EntryBean.getPubTime(TimeZone)` parses the
-  wall-clock string against the caller's `TimeZone`; `EntryEditController`
-  always passes `getActionWeblog(request).getTimeZoneInstance()`. A non-blank
-  value that fails to parse **throws**; the save is blocked with
-  `entryEdit.pubTimeInvalid` via `addFieldError` (marking and focusing
-  `entry_bean_pubTimeLocal`) through the normal `hasErrors` gate — the old
-  parser silently published "now". Blank still means publish now.
-  **The SEO card's `bean.eventStartLocal`/`eventEndLocal` share those
-  semantics**: wall-clock times in the weblog's zone, read and written
-  through `EntryFieldRules.parseEventTime`/`formatWallClock`, the same pair
-  `EntryDtos` uses for the API's `eventStart`/`eventEnd`, so the editor and
-  the API cannot disagree about an event's instant. The editor works to the
-  minute (`formatWallClock` drops seconds, so an unchanged editor save
-  truncates an API-set event time's seconds; ruled acceptable).
-- **The sidebar is retired.** `EntrySidebar.jsp` is deleted;
-  `PressroomViewResolver`'s `.EntryEdit` layout maps `"sidebar"` to
-  `tiles/empty.jsp`; its four recent-entries lists (20 each) are gone from
-  `EntryEditController` too.
+- **The publication time means the WEBLOG's clock.** The wall-clock string is
+  parsed against the weblog's `TimeZone` (`EntryFieldRules.parsePubTime`); a
+  non-blank value that fails to parse **throws**, and the API answers 400
+  `PUBTIME_INVALID` (`EntryDtos.pubTime`) — the old parser silently published
+  "now". Blank still means publish now. **Event
+  start/end share those semantics**: wall-clock times in the weblog's zone,
+  read and written through `EntryFieldRules.parseEventTime`/`formatWallClock`,
+  the same pair `EntryDtos` uses for the API's `eventStart`/`eventEnd`, so the
+  editor and the API cannot disagree about an event's instant. The editor
+  works to the minute (`formatWallClock` drops seconds, so an unchanged editor
+  save truncates an API-set event time's seconds; ruled acceptable).
 - **Entry plugins are gone; the shortcode render seam stays.**
-  `ConvertLineBreaksPlugin`, the "Plugins to apply" card and
-  `weblogentry.plugins`/`weblog.defaultplugins` (dropped V021, idempotent)
-  are deleted (see Plugin System). `PluginManagerImpl`/`WeblogEntryPlugin`
-  stay; `EntryRenderer` is the single render pipeline
-  (`applyWeblogEntryPlugins` is deleted) and applies every site-registered
-  plugin unconditionally.
+  The line-break plugin and `weblogentry.plugins`/`weblog.defaultplugins`
+  (dropped V021) are deleted (see Plugin System). `PluginManagerImpl`/
+  `WeblogEntryPlugin` stay; `EntryRenderer` is the single render pipeline and
+  applies every site-registered plugin unconditionally.
 - **Editor**: CodeMirror 6, built by Maven from `app/frontend/` (see "Frontend
-  build"); one global, `PressroomEditor.create(options)`, called from
-  `EditorScript.jsp`. `EditorSurface.jsp` (markup) and `EditorScript.jsp`
-  (script) are shared verbatim by the entry and page editors. `options`
-  carries `onSave`/`onPublish`/`onHelp` and `onBold`/`onItalic`/`onLink`,
-  bound to `Mod-s`/`Mod-Enter`/`Mod-/` and `Mod-b`/`Mod-i`/`Mod-k`
-  (`app/frontend/src/keys.js`, `hostBindings`; Mod is Ctrl, Cmd on macOS)
-  at `Prec.highest`, ahead of CM6's keymap — so Mod-i is italic, not
-  `selectParentSyntax`, and Ctrl+B/K never reach the browser's bookmarks
-  or search bar (unsupplied: CM6's default). The bold/italic/link bindings
-  run the toolbar's own commands. The title is a one-row
-  `textarea[name='bean.title']` that wraps and grows (`pressroomFitTitle`);
-  Enter moves to the body and a pasted line break becomes a space, so ITs
-  select it as `[name='bean.title']`, never `input[...]`. Exactly three seam
-  functions — `insertMediaFile`, `pressroomSetEntryText`, `pressroomGetEntryText` —
-  so replacing the editor is one file; Browser ITs use those and the `Editor`
-  test helper, never CM6's API.
+  build"); one global, `PressroomEditor.create(options)`. `options` carries
+  `onSave`/`onPublish`/`onHelp` and `onBold`/`onItalic`/`onLink`, bound to
+  `Mod-s`/`Mod-Enter`/`Mod-/` and `Mod-b`/`Mod-i`/`Mod-k`
+  (`app/frontend/src/keys.js`, `hostBindings`; Mod is Ctrl, Cmd on macOS) at
+  `Prec.highest`, ahead of CM6's keymap — so Mod-i is italic, not
+  `selectParentSyntax`, and Ctrl+B/K never reach the browser's bookmarks or
+  search bar. The title is a one-row wrapping `textarea[name='bean.title']`
+  (Enter moves to the body, a pasted line break becomes a space), so ITs select
+  it as `[name='bean.title']`, never `input[...]`. Exactly three seam
+  functions — `insertMediaFile`, `pressroomSetEntryText`,
+  `pressroomGetEntryText` — so replacing the editor is one file; Browser ITs
+  use those and the `Editor` test helper, never CM6's API.
   `pressroomEditorChangeListeners` is the fourth seam: every change-driven
   feature (autosave, live preview, word count) pushes a listener onto it.
   **Live preview is theme-true**: an iframe onto `PreviewServlet?shell=true`,
   which resolves the theme's own `_preview` template (or a shared shell) so
   the pane carries the weblog's real stylesheet; the editor posts rendered
-  fragments over `postMessage` after each debounced render, and
-  `#showPreviewShellScript` (`weblog.vm`) swaps `#previewArticle`'s content
-  and calls `window.pressroomPreviewInit` so galleries/maps/embeds initialise.
-  Paste/drop of an image posts to `mediaFileAdd!upload.rol` (the REST API's
-  `MediaUploads` helper) and inserts an `[image]` shortcode. The writing
-  guide (offcanvas, `Ctrl+/` or the toolbar help control) and status line
-  (word count/reading time; Unsaved/Draft-saved-locally/Saved) live there
-  too.
-- **Autosave is LOCAL ONLY; there is no server endpoint** —
-  `theme/scripts/pressroom-draft.js` writing to `localStorage`, installed from
-  `EntryEditor.jsp` and `PageEdit.jsp`. A server endpoint would multiply
-  `weblogentry_revision` rows against `entry.revisions.retention`'s default
-  **-1, keep everything** (see Revisions) and need a real entry row per
-  draft; the work that actually gets lost is lost in the browser, which
-  `localStorage` covers. Load-bearing:
+  fragments over `postMessage` after each debounced render, and the
+  `showPreviewShellScript` macro (`weblog.vm`) swaps `#previewArticle`'s
+  content and calls `window.pressroomPreviewInit` so galleries/maps/embeds
+  initialise. Paste/drop of an image posts to the media upload endpoint (the
+  REST API's `MediaUploads` helper) and inserts an `[image]` shortcode.
+- **Autosave is LOCAL ONLY; there is no server endpoint** (`localStorage`;
+  React `useDraftKeeper`/`drafts.ts`, for entries and pages alike). A server endpoint would multiply `weblogentry_revision` rows
+  against `entry.revisions.retention`'s default **-1, keep everything** (see
+  Revisions) and need a real entry row per draft; the work that actually gets
+  lost is lost in the browser. Load-bearing:
   - **Recovery compares content, never timestamps** (a check against
     `entry.updateTime` must reconcile browser, server and weblog clocks). A
     snapshot matching what the server just rendered is a completed save and
     is dropped silently.
-  - **`staleKeys` compare the editor text ALONE**, unlike the primary key's
-    whole-form comparison: saving a new entry redirects to `entryEdit`, where
-    `EntryBean.copyFrom` has populated `bean.status` and `bean.pubTimeLocal`
-    (empty on the add form), so a whole-form comparison never matches, the
-    `entryAdd:new` snapshot survives its own save, and the next blank editor
-    is handed the previous entry's text (`EntryAutosaveIT` caught this). The
-    consumption test is text **and** title, or reloading an entry's own tab
-    would delete a new-entry draft whose body was copied from it.
-  - **The field denylist is by NAME, not `type="hidden"`**:
-    `bean.featuredImageId`/`bean.ogImageId` are hidden inputs carrying real
-    author choices. `bean.status` is deliberately *not* excluded — a visible
-    `<select>` on the page editor, and on the entry editor the submit buttons'
-    `formaction` decides status regardless. So on a **page**,
-    `PageBean.copyTo` writes the submitted status through and Restore can put
-    a stored DRAFT/PUBLISHED choice back into that select (the one place
-    Restore changes something other than prose).
+  - **A snapshot is the editor text only** (`StoredDraft` is `{text, at}`);
+    status, pub time and image ids are never stored, so a restore cannot
+    overwrite a field the author chose after the draft (the old JSP drafts
+    kept a field denylist and `staleKeys` for this; both went with them).
   - **Submit saves the snapshot rather than clearing it**, so an expired
     session's login redirect does not take the text; the next load drops it
     by content comparison.
@@ -171,30 +119,24 @@ incidental re-save) — minor PII residue worth clearing.
     backup; it never auto-restores (an unreviewed snapshot must not overwrite
     the server's copy).
   - **A key names the user**:
-    `pressroom.draft.v1:<context path>:<user id>:<handle>:<action>:<id>`
-    (`EditorAutosaveWiringTest`). `localStorage` belongs to the browser, so a
+    `pressroom.appdraft.v1:<user name>:<handle>:<entry id or new>` (entries) or
+    `…:<handle>:pageEdit:<page id or new>` (pages), built in `useDraftKeeper`
+    from `APP_DRAFT_PREFIX`. `localStorage` belongs to the browser, so a
     key without the user offered the next member on a shared machine the last
-    one's draft. The Logout link also clears every `pressroom.draft.v1:` key
-    (a delegated click handler in `pressroom.js`, which every admin page
-    loads); a session that just expires keeps them, for its owner only.
+    one's draft. The Logout link also clears every draft key, current and legacy
+    `pressroom.draft.v1:` (`clearAllDrafts` in `drafts.ts`, wired in `Banner.tsx`); a session that just expires keeps them, for its owner only.
   Known limits (in the spec): two tabs on the same *new* entry share the one
   `…:new` slot (later debounce wins); a draft outlives a session that expires
-  without a logout, up to 30 days in that browser profile (offered only to
-  the same user); drafts written under the older user-less keys are never
-  offered again and age out through the 30-day sweep.
-  The leave-warning is bound **once** against a dirty flag under the
-  `beforeunload.pressroomLeaveWarning` namespace (not a fresh `beforeunload`
-  *and* `submit` handler per CodeMirror `change`, as before), and stays
-  despite drafts.
-- **Preview** is server-side (`entryEdit!preview.rol`): only the server can
-  expand shortcodes.
-- **List actions**: `Entries.jsp` is ONE form around the table — bulk
-  checkboxes, per-row duplicate and the action bar post through it, so the
-  duplicate control is a submit button carrying `name="duplicateId"`, not a
-  nested form. Bulk actions loop per id through `BaseController`'s
-  `lookupEntry`; delete goes through `trashEntry` so the Lucene index
-  cannot be orphaned. **Delete moves an entry to the trash** (W5, see Trash),
-  and the flash copy says so.
+  without a logout, up to 30 days in that browser profile (offered only to the
+  same user); drafts under the older user-less keys age out through the 30-day
+  sweep. The leave-warning is bound **once** against a dirty flag under the
+  `beforeunload.pressroomLeaveWarning` namespace (not a handler per CodeMirror
+  `change`), and stays despite drafts.
+- **Preview** is server-side (the preview endpoints in `EntriesWriteApi` and
+  `PagesApi`): only the server can expand shortcodes.
+- **List actions**: bulk actions loop per id through the ownership lookup;
+  delete goes through `trashEntry` so the Lucene index cannot be orphaned.
+  **Delete moves an entry to the trash** (see Trash), and the flash copy says so.
 - **Revisions**: `weblogentry_revision` (V010) keeps the pre-save title/text/
   summary of every content-changing save, snapshotted by a JPA `post-load`
   callback (`WeblogEntry.snapshotLoadedContent`) because `saveWeblogEntry`
@@ -209,8 +151,8 @@ incidental re-save) — minor PII residue worth clearing.
   pruner orders by it. A revision names the user whose save replaced it:
   callers pass the acting user to `saveWeblogEntry(entry, editor)` (the
   editor save/restore, the API's revision restore); the one-argument form is
-  for system callers and falls back to the entry's creator. Rendered as a rail box below the publish rail, own
-  form/CSRF per restore button.
+  for system callers and falls back to the entry's creator. The rail shows
+  them in a box below the publish rail, own form/CSRF per restore button.
 - **Revision notes** (V037, spec `docs/superpowers/specs/2026-10-24-agent-editing-and-seo-design.md`
   section 5): `weblogentry_revision.note` (nullable, 255) says why the save that left the
   revision was made. Only an API update sends one (`EntryWrite.revisionNote`, trimmed, blank is
@@ -219,7 +161,7 @@ incidental re-save) — minor PII residue worth clearing.
   calls; `recordRevision` sets it on the snapshot, null included, so a note never outlives its
   save. A save that changes no title/text/summary leaves no revision and its note is dropped. The
   rail shows a note on its own row under its revision (`fn:escapeXml`; `revision.note` is in
-  `EditorJspEscapingTest`'s list). The JSP editor has no note input. **Mockito trap:** an API
+  `EditorJspEscapingTest`'s list). The editor has no note input. **Mockito trap:** an API
   update saves through the three-argument form, a revision restore through the two-argument one;
   a test's "nothing saved" must `never()` all three forms, or it passes vacuously.
 - **Revisions in the API** (`EntriesApi.revisions`/`revision`, `EntriesWriteApi.restoreRevision`;
@@ -229,7 +171,7 @@ incidental re-save) — minor PII residue worth clearing.
   restore is the editor's (title/text/summary back through the two-argument save), refuses a
   trashed entry (409) and a stale `expectedContentHash` (409 `entry-changed`, the update's own
   `requireUnchanged`), and honours `fields`. Every revision id, `against` included, goes through
-  `WeblogOwnership.revision` (the editor's `lookupRevision` delegates there too): another
+  `WeblogOwnership.revision` (`EntryContent.revision` and `PageContent.revision` call it): another
   entry's revision is the unknown id's 404.
 
 **Controllers: always name `@RequestParam`/`@PathVariable` explicitly.** The
@@ -239,21 +181,15 @@ at runtime while unit tests (which call the method directly) pass;
 
 ## The entry list
 
-`entries.rol` and `GET /v1/weblogs/{handle}/entries` build the same query
-through `EntryListQuery` (`ui.view`, beside the view model it feeds): filters in, `WeblogEntrySearchCriteria`
+`GET /v1/weblogs/{handle}/entries` (the React list's source) builds its query
+through `EntryListQuery` (`ui.view`): filters in, `WeblogEntrySearchCriteria`
 and the trash rule (trash only when `TRASHED` is asked for by name) inside, one
-extra row fetched to answer "more?", an `EntryListPage` out. Each surface keeps
-its own parameter parsing. `EntryListView` (`ui.view`) is what `Entries.jsp`
-shows, as plain values; `EntriesController` only adds the urls. An unknown
-`bean.status` on `entries.rol` is no filter (the whole list), and so not counted
-as one: `EntryListView.Filters.any()` reads the status through
-`EntryListQuery.lenientStatus`, so an empty list under a stale status says "no
-entries yet", not "nothing matched". The API answers 400 for the same value.
-
-A negative `bean.page` on `entries.rol` is page 0 (clamped in `EntriesController`; it was a
-500 from `setFirstResult`), and one past `LAST_PAGE` is `LAST_PAGE`, where the offset (page
-times 30) still fits an int; above about 71.5 million it overflowed into the same negative
-offset. The API still validates its own `offset`.
+extra row fetched to answer "more?", an `EntryListPage` out. The API parses
+its own parameters strictly: an unknown `status` is 400
+(`EntryDtos.parseFilterStatus`), and `Paging.requireRange` rejects a negative
+`offset` or a `limit` below 1 (it was a 500 from `setFirstResult`; `limit=-2`
+once meant an unbounded read). `EntryListView` (`ui.view`) is what a list
+shows, as plain values.
 
 ## Tag counts
 
@@ -264,15 +200,11 @@ removed ones included, plus at commit whatever tags the entry has in the
 database); `TagAggregateStore` recounts those from the database at commit
 (see `database.md`). Nothing is derived from the entry as loaded, which a
 concurrent save of the same entry can have made stale. Callers only set
-the status. The `refreshAggregates` flag every
-caller had to remember was removed (2026-10-22): the API's PATCH never set
-it, so a draft published through the API was never counted and an
-unpublished one never uncounted; a tag dropped while unpublishing stayed
-counted; a future-dated publish was counted before the switch to SCHEDULED
-and again on promotion; and a second save in one session counted its added
-tags twice, because `addedTags`/`removedTags` were never reset (now
-`snapshotLoadedContent` resets them). `TagAggregateBookkeepingTest` walks
-each transition.
+the status; there is no `refreshAggregates` flag (callers that forgot it
+never counted an API-published draft, never uncounted an unpublished one,
+counted a future-dated publish twice, and counted a second save's added tags
+twice because `addedTags`/`removedTags` were never reset — `snapshotLoadedContent`
+resets them now). `TagAggregateBookkeepingTest` walks each transition.
 
 ## Trash (soft delete, W5)
 
@@ -300,46 +232,42 @@ the new dimension from spreading.
 - **Restore always goes to `DRAFT`, never `PUBLISHED`** — silent republishing
   to feeds, sitemap and subscribers is worse than one extra click; hence no
   column remembers the pre-trash status.
-- **`BaseController.trashEntry`** (was `removeEntryWithIndex`) is the
-  single authoring-side deletion seam, with `deleteEntryForever`
-  beside it. `WeblogEntryManager.removeWeblogEntry` remains the one
-  permanent-deletion path — `purgeTrash` calls it per entry, never a bulk
-  DELETE.
+- **`BaseController.trashEntry`** is the single authoring-side deletion seam,
+  with `deleteEntryForever` beside it. `WeblogEntryManager.removeWeblogEntry`
+  remains the one permanent-deletion path — `purgeTrash` calls it per entry,
+  never a bulk DELETE.
 - **The index steps are MORE necessary now the entry survives** — a `TRASHED`
-  entry left in Lucene is findable and links to a 404. Two live bugs:
+  entry left in Lucene is findable and links to a 404:
   - `ReIndexEntryOperation` is **asynchronous** and **re-fetches the entry by
-    id**, so the old flip-status-to-DRAFT-and-re-index trick only worked
-    because the row was gone before the job ran, and re-added trashed entries
-    once it survived. It now refuses to add a document for a
+    id**, so flip-status-and-re-index only worked while the row was gone
+    before the job ran; it now refuses to add a document for a
     non-`PUBLISHED` entry.
   - **`weblog.lastModified` must move whenever an entry enters or leaves
     `PUBLISHED`.** `CacheManager.invalidate` never reaches `WeblogPageCache`
     or the sitemap cache; only `lastModified` expires them (see Templates).
     `saveWeblogEntry` bumps when the entry is published now **or was loaded
-    as published** (the second half was missing until 2026-10: unpublishing
-    left the entry on cached pages and in the sitemap). `trashWeblogEntry`
-    keeps its own explicit bump from the in-memory status, for an entry
-    that was never loaded.
+    as published** (else unpublishing left the entry on cached pages and in
+    the sitemap). `trashWeblogEntry` keeps its own explicit bump from the
+    in-memory status, for an entry that was never loaded.
   Trashing a published entry takes its tags out of the tag cloud and
   restoring (to `DRAFT`) puts nothing back, both without help from the
-  caller: see Tag counts below.
+  caller: see Tag counts above.
 - **`entry.trash.retention.days`** — runtime property, default **30**, `-1`
   keeps forever. Swept by `TrashPurgeTask` beside `ScheduledEntriesTask`;
   re-read per sweep, not latched in `init()` (the third Configuration-scope
-  trap); per-weblog try/catch, and since 2026-11-03 one transaction per
-  weblog (it committed once at the end, so a commit-time failure in one
-  weblog undid every other's purge, every day). `ScheduledEntriesTask`
-  likewise promotes each due entry in its own transaction; a failing entry
-  stays SCHEDULED and is retried next minute. Both sweeps skip weblogs with
-  `visible = false` (nothing in the UI sets it today) and the trash sweep
-  skips the site space (which has no entries screens); whether a hidden
-  weblog's schedule and trash should keep running is an open product
-  question.
+  trap); per-weblog try/catch and one transaction per weblog (one end commit
+  let a commit-time failure in one weblog undo every other's purge).
+  `ScheduledEntriesTask` likewise promotes each due entry in its own
+  transaction; a failing entry stays SCHEDULED and is retried next minute.
+  Both sweeps skip weblogs with `visible = false` (nothing in the UI sets it
+  today) and the trash sweep skips the site space (which has no entries
+  screens); whether a hidden weblog's schedule and trash should keep running
+  is an open product question.
 - **Media files are deliberately NOT in the trash**: a soft-deleted
   media file still occupies disk, counts against `uploads.dir.maxsize`, keeps
   its renditions and stays reachable at its media URL unless every such path
   learns about trash — the spreading this design avoids. Pages have their own
-  trash since 0.13.0: see "Page trash" below.
+  trash: see "Page trash" below.
 - **A bare `--` inside an XML comment in `runtimeConfigDefs.xml` makes the
   parse fail SILENTLY**: `getRuntimeConfigDefs()` returns null and surfaces
   as unrelated NPEs elsewhere (it bit the `pom.xml` coverage comments too).
@@ -347,16 +275,16 @@ the new dimension from spreading.
 ## Order and pins
 - **Blog order** (`weblog.entry_order`, V047, `EntryOrder` NEWEST default |
   OLDEST). It sets the order of the blog's OWN listings: home, category, tag
-  and archive pages (Task 2 wired the queries). It does not touch feeds, the
-  site front page, site-wide lists, search or sitemaps (all newest first), nor
-  the Older/Newer links on a post, which stay chronological in both orders.
+  and archive pages. It does not touch feeds, the site front page, site-wide
+  lists, search or sitemaps (all newest first), nor the Older/Newer links on a
+  post, which stay chronological in both orders.
 - **One validation, two surfaces**: `WeblogSettingsRules` refuses anything
   `EntryOrder.parse` rejects (field `entryOrder`, message
   `weblogSettings.error.entryOrder`), for the settings form and for
   `PATCH /api/v1/weblogs/{handle}` (400 with a field error; the API has no 422).
   The bean stores `name()`; a stored unknown value reads as newest first
-  (`Weblog.entryOrder()`), and a form that omits the field resets the blog to NEWEST (the form binds a
-  fresh bean whose default is NEWEST).
+  (`Weblog.entryOrder()`), and a form that omits the field resets the blog to
+  NEWEST (the form binds a fresh bean whose default is NEWEST).
 - **Cache**: saving the settings goes through `saveWeblog`, which stamps
   `lastModified`, so rendered pages expire at once.
 - **Pins** (`weblogentry.pinned`, V047; not `pinnedtomain`, the legacy
@@ -373,7 +301,7 @@ the new dimension from spreading.
 - **Who may pin**: `WeblogPermission.POST`. The editor renders the checkbox
   only for `userAnAuthor` and applies `bean.pinned` only for a POST user, so
   an EDIT_DRAFT author's save (no field) keeps a publisher's pin; never move
-  the pin into `EntryBean.copyTo`. The API needs nothing extra: every entry
+  the pin into the shared field copy. The API needs nothing extra: every entry
   write declares POST, so a draft-only member is refused (403).
 - **Paths that could make a fourth**: `restoreWeblogEntry` clears the pin when
   3 others are pinned (counted while the entry is still TRASHED);
@@ -384,8 +312,8 @@ the new dimension from spreading.
   `.entry-pinned`) in its meta line.
 
 ## Strands
-Spec `docs/superpowers/specs/2026-11-15-ordering-strands-pages-design.md`,
-release 2. A strand is a page with `is_strand` (V048) carrying an ordered list
+Spec `docs/superpowers/specs/2026-11-15-ordering-strands-pages-design.md`.
+A strand is a page with `is_strand` (V048) carrying an ordered list
 of its blog's posts: its text frames the topic, its parts are listed beneath,
 and each part shows "Part N of M" with steps to the parts either side.
 - **Membership lives on the post** (`weblogentry.strand_page_id`,
@@ -407,13 +335,13 @@ and each part shows "Part N of M" with steps to the parts either side.
   its posts get no strand bar and keep the blog's Older/Newer
   (`WeblogEntriesPermalinkPager.getStrandNav` is null). Never a link to a 404.
 - **Editor surfaces** (all need `WeblogPermission.POST`): the page editor's
-  "This page is a strand" switch and Parts panel (`PageEditController`; every
-  member any status, trashed shown; up/down, drag, remove, "Add posts" of this
-  blog's live posts in no strand; the server trusts only the posted order of
-  `bean.partIds`); the entry editor's Strand select (`EntryEditController`,
-  this blog's strand pages, drafts included; a plain page, another blog's page
-  or an unknown id is one field error, `weblogEdit.error.notAStrand`; the
-  current strand re-sent changes nothing). Site pages have no strand.
+  strand switch and Parts panel (every member any status, trashed shown;
+  reorder, remove, "Add posts" of this blog's live posts in no strand; the
+  server trusts only the posted order of `bean.partIds`); the entry editor's
+  Strand select (this blog's strand pages, drafts included; a plain page,
+  another blog's page or an unknown id is one field error,
+  `weblogEdit.error.notAStrand`; re-sending the current strand changes
+  nothing). Site pages have no strand.
 - **API surfaces** (`docs/api/README.md`, "Strands"; `api.md`): page `strand`
   and read-only `parts`; `PUT .../pages/{id}/parts` replaces the membership
   (each refused id a 400 on `entries`); entry `strand` appends or moves,
@@ -436,7 +364,7 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   Task 4): `PageRules` (slug shape, holder, strand switch), `StrandChoice` (the strand an entry joins) and
   `EntryPinRules` (the pin limit; in `ui.controllers`, not `business.EntryPins`, which must not import a
   controller type). The editors and `PagesApi`/`EntriesWriteApi` call them; the page editor judges the slug
-  before the save and no longer reads `WebloggerException` text. Rules needing the store throw on a failed
+  before the save and does not read `WebloggerException` text. Rules needing the store throw on a failed
   lookup (the API's opaque 500); the screens catch it and refuse.
 - **Page trash** (V050; spec `2026-11-15-page-revisions-and-trash-design.md`,
   Part 1). Deleting a page sets `PubStatus.TRASHED` and `trashed_at`; nothing
@@ -455,12 +383,11 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
     names `PUBLISHED` (`WeblogPageRequest`, `PageReference`, the strand bar,
     search results, `IndexOperation.isIndexable`). `WeblogCreationRules`
     reads both lists, so a trashed site page still blocks a blog handle.
-  - **Two ownership lookups.** `WeblogOwnership.page` (`lookupPage`) answers
+  - **Two ownership lookups.** `WeblogOwnership.page` answers
     null for a trashed page, which closes the editor, preview, strand parts
     and the API's read and writes at once. `WeblogOwnership.trashedPage`
-    (`lookupTrashedPage`) answers only trash and serves three callers: the
-    trash view (`PagesTrashController`, `pagesTrash.rol`), restore and
-    delete forever. A new by-id page route uses the first unless it is one
+    answers only trash and serves three callers in `PagesApi`: the trash
+    list/read, restore and delete forever. A new by-id page route uses the first unless it is one
     of those three.
   - **Purge**: `TrashPurgeTask` runs a page pass after the entry pass, one
     transaction per weblog, the site space included, reading
@@ -470,8 +397,8 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   - The entry editor's Strand select adds the post's own strand when that is
     trashed (one by-id read), so the membership still shows; no other post
     can choose it.
-  - Browser tests that reuse a slug must clear the trash too
-    (`PressroomIT.deletePageForeverFromTrash`).
+  - Browser tests that reuse a slug must clear the trash too (delete the
+    page forever from the Pages trash screen, or through the API).
 - **Page revisions** (V051, `pressroom_weblogpage_revision`,
   `WeblogPageRevision`; spec Part 2). The entry mechanism, repeated:
   - A revision holds the **title and content** a save replaced, never a
@@ -485,16 +412,15 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
     After recording, the baseline is re-taken, so two saves in one session
     chain.
   - Retention is `page.revisions.retention` (default **50**, 0 none,
-    negative all), pruned inline at the write. Part 3 of the spec replaces
-    this prune and the entries' with one `RevisionRetention`; the `kept`
-    column exists for it and nothing sets it yet.
+    negative all), pruned inline at the write; "Revision retention" below
+    supersedes this prune and the entries' with one `RevisionRetention`.
   - `removePage` removes the page's revisions before the row and
     `removePages(weblog)` by weblog; the FK cascade is the backstop.
   - Revision ids resolve through `WeblogOwnership.pageRevision(id, page)`,
-    with the page already found by `lookupPage` (which refuses trash).
-  - Editor: the rail's Revisions box and diff modal on `PageEdit.jsp`,
-    `pageEdit!revisionDiff.rol` and `pageEdit!restoreRevision.rol`. The
-    diff fragment is `RevisionDiffHtml`, shared with the entry editor.
+    with the page already found by `WeblogOwnership.page` (which refuses trash).
+  - Editor: the rail's Revisions panel (`RevisionsPanel.tsx`), fed by
+    `PagesApi`'s revision list, read (with the server's `TextDiff.unified`
+    diff) and restore.
   - A mock-based test of a page save must verify the three-argument
     `savePage`: `never().savePage(any())` on the old form passes vacuously.
 - **Revision retention, posts and pages** (V052; spec Part 3). Neither
@@ -535,56 +461,44 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
     `revisions.coalesce.minutes` to 0 (`TestUtils.setRuntimeProperty`) unless
     coalescing is what it tests.
 - **Nav order**: `navOrder` is one 0-based sequence per blog (drafts and
-  non-nav pages included). The Pages screen reorders it with up/down buttons
-  and a drag handle (`pressroom-reorder.js`, shared with the strand Parts
-  panel, parameterised by selector), posting repeated `pageIds` to
-  `pagesOrder.rol` -> `WeblogPageManager.setNavOrder`, which numbers only this
-  blog's own named pages (stale, foreign, repeated ids skipped), lets unnamed
-  pages follow in their prior order, and bumps `lastModified`. The ids ride in
-  each row's hidden input with `form="pagesOrderForm"` because the rows sit
-  inside `#pageRemoveForm` (forms do not nest). Every row has the controls
-  whatever its status or nav flag. After a move the visible `navOrder` cells
-  are renumbered by the page script to the rows' positions (what Save order
-  stores), and the Save order button shows only once the order differs from
-  the loaded one. `pagesOrder.rol` is POST-only (GET is a 405), needs the
-  Pages screen's permission, and an empty or missing id list is a no-op with
-  no error. Slug and sibling fields are untouched by a reorder. The API
-  refuses a negative `navOrder` (400 on the field).
+  non-nav pages included). The Pages screen reorders it (up/down and drag,
+  `PagesList.tsx`; the strand Parts panel is `StrandParts.tsx`) by sending
+  `PATCH /v1/weblogs/{handle}/pages/{id}` with `navOrder` for each page whose
+  position changed. Every row has the controls whatever its status or nav
+  flag. Slug and sibling fields are untouched by a reorder. The API refuses a
+  negative `navOrder` (400 on the field). `WeblogPageManager.setNavOrder`
+  (numbers only this blog's own named pages, skips stale, foreign and repeated
+  ids, lets unnamed pages follow in their prior order, bumps `lastModified`)
+  has no production caller now; only tests exercise it.
 - **Front door**: a blog may make one published page its root
   (`weblog.front_page_id`, V049; chosen in the blog settings under "Order
-  posts", `WeblogConfig.jsp`, which offers only this blog's published pages,
-  titles through `fn:escapeXml`, never for the site space). Active exactly
-  when set. The page manager keeps it truthful at the write: `savePage` with
-  any status but PUBLISHED, `removePage` and `removePages` clear it in the
-  same save (in the managed weblog too) and bump `lastModified`;
-  **republishing does not restore it**, the author sets it again. Routing,
-  `/posts`, canonical and sitemap rules: `routing.md`, "A blog's front door";
-  the nav's leading "All" reads "Posts" and the front page is not a nav item
-  (`themes-and-templates.md`); the API field is `frontPage` (`api.md`). The
-  Pages screen marks the front page ("Home page" beside its title) and its
-  delete prompt says the post list returns to the root. **Every link to the front page is the blog root**,
-  not its slug: the nav, a strand's bar and "All parts" step (a strand page
-  may be the front door: one address for a tutorial's "start here"), the
-  Pages screen's view link and the privacy link (`themes-and-templates.md`,
-  "Every link to a front page is the blog root"). A `noindex` page, or one
-  whose canonical points elsewhere, may be chosen (the author's call); the
-  setting's help says that its SEO settings then apply to the blog root.
-  Removing the whole weblog clears the id with its pages
-  (`FrontPageInvariantTest`). Saved pages also enter the search index
+  posts", offering only this blog's published pages, never for the site
+  space). Active exactly when set. The page manager keeps it truthful at the
+  write: `savePage` with any status but PUBLISHED, `removePage` and
+  `removePages` clear it in the same save (in the managed weblog too) and bump
+  `lastModified`; **republishing does not restore it**, the author sets it
+  again. Routing, `/posts`, canonical and sitemap rules: `routing.md`, "A
+  blog's front door"; the nav's leading "All" reads "Posts" and the front page
+  is not a nav item (`themes-and-templates.md`); the API field is `frontPage`
+  (`api.md`). The Pages screen marks the front page ("Home page" beside its
+  title) and its delete prompt says the post list returns to the root. **Every
+  link to the front page is the blog root**, not its slug: the nav, a strand's
+  bar and "All parts" step (a strand page may be the front door: one address
+  for a tutorial's "start here"), the Pages screen's view link and the privacy
+  link (`themes-and-templates.md`, "Every link to a front page is the blog
+  root"). A `noindex` page, or one whose canonical points elsewhere, may be
+  chosen (the author's call); the setting's help says that its SEO settings
+  then apply to the blog root. Removing the whole weblog clears the id with its
+  pages (`FrontPageInvariantTest`). Saved pages also enter the search index
   (`architecture.md`, "Document kinds"): PUBLISHED and not `noindex`.
-- **A new page with no slug takes it from its title** (0.12.1,
-  `WeblogPage.slugFromTitle`: runs of letters and digits, lower-cased, joined
+- **A new page with no slug takes it from its title**
+  (`WeblogPage.slugFromTitle`: runs of letters and digits, lower-cased, joined
   by hyphens), in the editor and on an API create alike; the derived slug
   meets the rules a typed one does. An existing page's emptied slug is still
   an error, never a silent rename.
-- **`Pages.jsp` has a real `<thead>`** (its body rows reorder), so the
-  caps-label header rule in `pressroom.css` styles `thead` there and the
-  first body row only in tables with no `thead` (`:not(:has(> thead))`).
-  0.12.0 shipped the first page styled as a header (`PagesJspTest`).
 - **Routing**: a published page is served at `/<handle>/<slug>`. **Not
-  `/<handle>/page/<slug>`**, the CUSTOM-template route (see Templates); both
-  admin screens (editor, `Pages.jsp`) once emitted it, so `PageEditJspTest`
-  asserts them against each other. `ReservedSlugs` (shared by
+  `/<handle>/page/<slug>`**, the CUSTOM-template route (see Templates); the
+  admin screens once emitted it. `ReservedSlugs` (shared by
   `WeblogPageManager` at save and `WeblogPageRequest` at parse) is the one
   list of reserved slugs (`entry`/`category`/`tags`/`feed`/…). `savePage`
   (and the API's `PageDtos.requireUsableSlug`) also refuses a locale-shaped
@@ -624,9 +538,6 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   behind `PageModel.getNavPages` (see "Remembered lookups ride the same stamp"
   in `themes-and-templates.md`), so a page change that skipped `savePage`
   would leave the nav stale too.
-- **Editor**: `PageEditController`/`PagesController` reuse the entry editor's
-  shape via `PageBean`. `lookupPage` is the fourth by-id ownership member on
-  `BaseController` beside `lookupEntry`/`lookupTemplate`/`lookupCategory`
-  (see Categories), over the global `getPage`. The `showInNav` field marker
-  is `_showInNav`, **not** `_bean.showInNav` — the `bean.` prefix silently
-  breaks it; a unit test reads `PageEdit.jsp` to pin it.
+- **Editor**: `PageEditor.tsx` reuses the entry editor's shape over
+  `PagesApi`. `WeblogOwnership.page` is a by-id ownership member beside
+  `entry`/`template`/`category` (see Categories), over the global `getPage`.

@@ -1,17 +1,11 @@
 # Architecture
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
-
 ## Architecture Overview
 
 Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built with: <!-- rebrand:keep -->
 - **Runtime**: Spring Boot 4.2 executable WAR (`java -jar app/target/pressroom.war`
-  or an external servlet container), embedded Tomcat 11, **Java 25 — an LTS
-  release, and a decision (2026-09-15) to stay on it until Java 29 (LTS,
-  September 2027)**. Never bump to a six-month feature release (26/27/28).
+  or an external servlet container), embedded Tomcat 11, **Java 25 (LTS), held
+  until Java 29 (LTS, September 2027)**. Never bump to a six-month feature release (26/27/28).
   Seven pins move together when 29 arrives: the enforcer range `[25,26)`,
   the compiler `<release>`, PMD's `<targetJdk>`, all three workflows'
   `java-version`, and both `temurin` images in `Dockerfile`.
@@ -22,14 +16,14 @@ Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built w
 - **Persistence**: JPA/EclipseLink on PostgreSQL
 - **Templating**: Velocity for blog rendering, JSP/JSTL for admin UI
 - **Entry content**: Markdown, always; no per-entry format flag or column
-  (V009 dropped `content_type`/`content_src`). commonmark-java runs in
+  (no `content_type`/`content_src`). commonmark-java runs in
   `WeblogEntry.render()` **after** shortcode expansion, before sanitization
   (load-bearing: markdown-first escapes the quotes in `[gallery dir="x"]`).
   Raw HTML passes through commonmark by design; `HTMLSanitizer` (OWASP
   policy) is the only boundary.
 - **Search**: Apache Lucene 10, embedded, index on local disk
 - **DI Container**: one Spring container, **no static service locator**
-  (`WebloggerFactory` deleted 2026-08-22; spec
+  (spec
   `docs/superpowers/specs/2026-08-22-retire-static-service-locator-design.md`).
   Beans: `WebloggerBeanConfig` (`@Configuration @Lazy`,
   `com.wikantik.pressroom.business.jpa`), built lazily by
@@ -126,7 +120,7 @@ templates).
   `IllegalArgumentException`, never a whole-site search.
 - **Ranking**: relevance, not newest-first. Searched fields and weights:
   `title` 4, `tags` 3, `summary` 2, `blog` 0.5, `cattext` 1.5, `content` 1
-  (`SearchOperation.FIELD_BOOSTS`; `blog` was 2 until 2026-11-15, which lifted
+  (`SearchOperation.FIELD_BOOSTS`; `blog` is low because a higher weight lifted
   every post of a blog whose name held the word above better matches
   elsewhere; it stays searched so a post relying on its blog's name is still
   found). Words found together score more (`phraseBoost`, from two tokens): an
@@ -165,34 +159,22 @@ templates).
   blog's text is learned (`noteEveryWeblog`) at startup over a current index
   and when a full rebuild commits, so the first rename after a restart (every
   deploy) is caught too; if the blogs cannot be read then, that is logged and
-  a rename is caught from its blog's second save (final review, 2026-11-13).
-- **Upgrade rehearsal (2026-11-13)**: v0.9.2's index (no `.index-schema`) opened by this
-  build logs "Index schema is not version 2; rebuilding the index.", rebuilds in the
-  background, and leaves `.index-schema` holding `2`. Dev database, 2,994 posts, one of
-  them 86 KB with a word at about token 12,000: rebuild 3.9 s (v0.9.2 built its own in
-  0.7-0.9 s), index 12 MB (v0.9.2: 3.1 MB). Searching that word, and a word that is only
-  a tag, finds the post afterwards.
+  a rename is caught from its blog's second save.
 - **Input bounds on the anonymous endpoint** (`WeblogSearchRequest`): `q` is
   trimmed and cut to 255 code points (`MAX_QUERY_CODE_POINTS`, never inside
   a surrogate pair), whatever a form allowed; `page` is clamped to 0..49
   (500 hits considered, 10 a page), a non-numeric or negative one is 0
-  (`page=214748365` overflowed the offset into a 500 until the final
-  review). Every reader search input carries `maxlength="255"`
+  (`page=214748365` once overflowed the offset into a 500). Every reader search input carries `maxlength="255"`
   (`ThemeChromeConsistencyTest.everySearchInputCarriesTheQueryLimit`). No
   request throttle (an owner decision for later).
 - **A reader's query reaches only the searched fields** (the six above):
   `SearchOperation.SearchedFieldsOnly` reads any other "field:" a reader
-  names as plain words, and the index holds no author login. Both since
-  2026-11-03 (code review): "username:a*" enumerated author logins on a
-  public page. An index built before then still holds the login until it is
-  rebuilt, but the parser no longer lets a query reach it.
+  names as plain words, and the index holds no author login. ("username:a*"
+  once enumerated author logins on a public page).
 - **A query Lucene cannot run is the reader's error**: a regular expression
   too complex to determinize or more clauses than a search may hold is
-  recorded as the query's parse error and logged at DEBUG (until
-  2026-11-03 each such anonymous request logged ERROR with a stack trace).
-- **A site-wide rebuild replaces every document** (`writer.deleteAll()`;
-  until 2026-11-03 it deleted by a "constant" field no document carried, so
-  every entry indexed before it was then indexed twice).
+  recorded as the query's parse error and logged at DEBUG, not ERROR.
+- **A site-wide rebuild replaces every document** (`writer.deleteAll()`, not a delete by a field no document carries, which duplicated every entry).
 - **Index schema v3** (`LuceneIndexManager.SCHEMA_VERSION`; v3 added document kinds, so an index at v2 is emptied and rebuilt at the next start by the path below, `LuceneIndexManagerStartupTest`), stamped as text in
   `.index-schema` in the index directory, deleted with the index). The stamp
   certifies a **completed** build: it is written only when a full rebuild
@@ -221,8 +203,7 @@ templates).
   at index and query time, one instance per manager
   (`LuceneIndexManager.getAnalyzer()`, shared by parsing, snippets,
   MoreLikeThis and the writers' `LimitTokenCountAnalyzer` wrappers, whose
-  close does not close it; it was built by reflection per call until the
-  final review); token limit
+  close does not close it); token limit
   `lucene.analyzer.maxTokenCount=20000`. **Keyword fields never go through
   the analyzer** (a stemmed handle matched no blog, a stop-word handle
   dropped the weblog filter). **Handles keep their case**: they are
@@ -231,9 +212,7 @@ templates).
   writer and reader of `handle` (the BLOG filter, the eligible set, the
   other-blogs exclusion, delete-by-handle in rebuild and remove,
   MoreLikeThis, the conversion re-check) goes through `IndexUtil.handleKey` /
-  `handleTerm`; until the final review the term was lowercased, so a blog
-  with a capital in its handle was found in no scope and each rebuild
-  duplicated its documents. `locale` is indexed and queried lowercased. Index
+  `handleTerm`; lowercasing the term hides a blog with a capital in its handle from every scope and duplicates its documents on each rebuild. `locale` is indexed and queried lowercased. Index
   tests on a mocked tier must stub `Weblogger.getEntryRenderer()`
   (`PassthroughRenderer.install`), or every post indexes with empty content.
 - **Document kinds (schema 3)**: every document carries the keyword `kind`
@@ -284,8 +263,7 @@ templates).
   releases it, `refreshSearcher()` (`maybeRefreshBlocking`) makes the commit
   visible, so a search that starts after a write *returns* sees it, while a
   search during a write answers from the index as it was
-  (`SearchDuringWriteTest`; until 2026-10 searches took the read side of a
-  read/write lock and parked ~20 ms behind every entry save). Tests that
+  (`SearchDuringWriteTest`). Tests that
   schedule a background write must therefore wait for it, bounded (see
   `SearchIndexQueryTest.awaitTitles`), never rely on a search queueing
   behind it. A refresh that fails discards the searchers so the next search
@@ -304,8 +282,7 @@ templates).
   not tidy-up: a search reads its hits' stored fields
   (`convertHitsToEntryList`) *after* its query, so a write can retire the
   reader mid-search; closing it at the refresh would fail that search with
-  `AlreadyClosedException`, and never closing it (the behaviour before the
-  2026-10 leak fix) leaked every superseded reader's segment files until GC.
+  `AlreadyClosedException`, and never closing it leaks every superseded reader's segment files until GC.
   `SearchOperation` is `AutoCloseable` and holds the reference until
   closed — `search()` runs it in try-with-resources, and anything else that
   runs one must close it. `SharedReaderLifecycleTest` pins the counts and

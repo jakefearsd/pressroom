@@ -1,24 +1,18 @@
 # Build, testing and CI
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
-
 ## Git blame
 
 Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per
-checkout: the Phase 1 package move (to `com.wikantik.pressroom`) is recorded
-there, so blame reaches the real authors instead of the move commit.
+checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
 
 ## Frontend build
 
-- Maven builds the React admin bundle (which includes the CodeMirror editor) and the reader bundle: `frontend-maven-plugin`
+- Maven builds the React admin bundle (includes the CodeMirror editor) and the reader bundle: `frontend-maven-plugin`
   fetches a pinned Node `v26.13.1` into `app/frontend/node/`, then `npm ci`
   + esbuild at `generate-resources` (before every compile); never run `npm`
   by hand.
 - Both bundle URLs carry `?v=<application version>` (the shell via the bootstrap
-  `appVersion`; weblog.vm via the config model's colophon): the names are
+  `appVersion`; weblog.vm via the config model's colophon): names are
   unversioned and no Cache-Control is sent, so a release must change the URL.
 - Outputs `app/src/main/webapp/pressroom-ui/app/admin.js` and
   `.../scripts/pressroom-content.js` (git-ignored, regenerated) live under `src/main/webapp`, not
@@ -34,8 +28,7 @@ there, so blame reaches the real authors instead of the move commit.
   - `npm run build` = `openapi-typescript` (snapshot -> git-ignored
     `src/admin/api/schema.d.ts`) -> `tsc --noEmit` -> esbuild. A type error fails
     the Maven build (`generate-resources`, so `-DskipTests` does not skip it).
-    Output `app/src/main/webapp/pressroom-ui/app/admin.js` (git-ignored,
-    unhashed, loaded by the `app.rol` shell as `admin.js?v=<version>`).
+    Output `admin.js` (git-ignored, unhashed, loaded by the `app.rol` shell as `admin.js?v=<version>`).
   - `npm test` = the `node --test "test/*.test.mjs"` suite, `eslint
     --max-warnings=0` (React admin only), `vitest run --coverage` with floors
     on `src/admin` lines 90 / branches 80 (ratchet up only; `main.tsx`, the
@@ -64,32 +57,28 @@ there, so blame reaches the real authors instead of the move commit.
     (never a system npm). TypeScript is held at 5.9.x: `typescript-eslint`
     and `openapi-typescript` do not yet accept 6.1+/7.
 - **After bumping `nodeVersion`, `rm -rf app/frontend/node` on any existing
-  checkout.** The plugin unpacks the new tarball over the old one without
-  clearing it, leaving npm's own `node_modules` mixed across versions;
-  the symptom is `npm ci` dying with "Class extends value undefined is not
-  a constructor". CI and the Docker build start empty and never see it.
-- `mvn -pl app -DskipTests clean generate-resources`: cold ~8s, warm ~1.6s
-  — negligible against `verify`.
-- `docker build` starts from a fresh `maven` image (no `app/frontend/node/`
-  or `node_modules/`) so always pays the cold cost and needs
+  checkout.** The plugin unpacks the new tarball over the old one, mixing npm's
+  `node_modules` across versions; symptom: `npm ci` dying with "Class extends value undefined is not
+  a constructor". CI and Docker start empty and never see it.
+- `mvn -pl app -DskipTests clean generate-resources`: cold ~8s, warm ~1.6s.
+- `docker build` starts from a fresh `maven` image, so always pays the cold cost and needs
   `nodejs.org`/`registry.npmjs.org` (docker_deployment.md).
-- **Bundle size ruling**: `admin.js` is ~1.2 MB unminified-by-warning (esbuild flags it), served only
-  to signed-in admins from the one shell; accepted — the editor's fenced-code highlighting is the bulk
-  of what a split would save, and a separate editor bundle was retired in wave 5 with the last JSP that loaded it.
+- **Bundle size ruling**: `admin.js` is ~1.2 MB (esbuild warns), served only
+  to signed-in admins from the one shell; accepted. The editor's fenced-code highlighting is the bulk
+  of what a split would save.
 - **A second bundle, `pressroom-content.js`, serves readers** (entry
   `app/frontend/src/content.js`, same directory, same git-ignore, pinned by
   `EditorBundlePomTest`): highlight.js `11.12.0` core with 20 explicitly
   registered grammars, copy buttons, line numbers, heading anchors. ~83 KB
   minified / ~27 KB gzipped, injected by the content-asset macro only on a
-  page with a code block or content heading to enhance. Its pure halves
+  page with a code block or content heading. Its pure halves
   (`content-core.js`, `highlighter.js`) are covered by
   `test/content.test.mjs`. Being public, it is the one file under
   `/pressroom-ui` that `ControlPlaneHostFilter` leaves on a custom domain. See
   `themes-and-templates.md`, "Content assets".
 - Adding a dependency means regenerating `package-lock.json` with the
-  plugin's own Node, not a system one:
+  plugin's own Node (after one `generate-resources` has downloaded it):
   `cd app/frontend && node/node node/node_modules/npm/bin/npm-cli.js install <pkg>@<x.y.z> --save-exact`
-  (after one `generate-resources` has downloaded it).
 
 ## Testing Commands
 ```bash
@@ -145,43 +134,40 @@ mvn clean test && mvn jacoco:report -pl app  # coverage: app/target/site/jacoco/
 
 ## Unit-suite flakes root-caused
 
-Each entry: symptom, mechanism, fix, and how it was made to fail on demand.
-A flake goes here once it is explained; a rerun that passes explains nothing.
+Each entry: symptom, mechanism, fix. A flake goes here once it is explained;
+a rerun that passes explains nothing.
+
+**A failure that appears only in CI is usually run order, not CI.** JVM-global
+statics set once and torn down by one class (the `WebloggerRuntimeConfig`
+context URLs; a test that restores "nothing attached") break whichever class
+runs next in that fork. Check the job's duration before believing its name (a
+2-minute "IT" job ran no ITs), then reproduce with
+`-Dsurefire.runOrder=alphabetical` and the victim's class-name prefix. A green
+local suite is not evidence CI is healthy.
 
 - **`UserQueryAndRoleTest.listingIsPageable` / `listingIsTriStateOnEnabled`**
-  ("an offset must move the window", "got: []"), fixed 2026-10-03.
+  ("an offset must move the window", "got: []").
   `JPAUserManagerImpl.getUsers` turned a null `endDate` into "now" and
   compared `dateCreated < now`, so an account stamped in the same
-  millisecond as the listing was not listed. Warm, the class's `setUp` runs
-  in ~1 ms, so the newest fixture often shared the query's millisecond:
-  hidden from one query, visible to the next (which shifts an offset window
-  onto the row the first page already returned). A production bug: every
-  caller passes null and the interface documents null as "no bound". Now a
-  null date adds no predicate, as `JPAWeblogManagerImpl.getWeblogs` already
-  did. Reproduced by looping setUp + `listingWalksEveryUser...` + the two
-  tests in one JVM (the class's own method order): 100 of 900 failed before,
-  0 of 900 after; `aListingWithNoEndDateIncludesAnAccountStampedAtOrAfterNow`
+  millisecond as the listing was not listed (warm, `setUp` runs in ~1 ms).
+  A production bug: every caller passes null, which the interface documents
+  as "no bound". Now a null date adds no predicate, as
+  `JPAWeblogManagerImpl.getWeblogs` did. `aListingWithNoEndDateIncludesAnAccountStampedAtOrAfterNow`
   pins it deterministically with a `dateCreated` just ahead of the clock.
 
-- **`SearchIndexQueryTest.aSearchCanBeNarrowedToACategory`** (CI
-  35431937572, "got: []") **and `rebuildingAWeblogsIndexRestoresIt`**,
-  fixed 2026-10-03. `addEntryIndexOperation` only schedules the write, and
-  `setUp` returned with it still in flight 194-199 times in 200 (measured
-  by opening the index directly at the end of `setUp`), so each test's first
-  search depended on queueing behind that write. Even queued, it could lose:
-  `WriteToIndexOperation` invalidated the shared `IndexReader` *after*
-  releasing the write lock, so a search taking the read lock in that window
-  answered from the reader cached before the write (here, the previous
-  test's). `rebuilding...`'s own failure was not reproduced; the same
-  stale or premature empty search would let its "index is empty" wait pass
-  before the removal had run, leaving removal and rebuild to race on the
-  unordered thread pool. Fixed in production (reset before
-  unlock) and in the test (`setUp` waits for its own entries). Reproduced
-  naturally once in 240 with the JVM pinned to one core (`taskset -c 15`),
-  the test after `rebuilding...` as in CI; `SharedReaderHandoffTest` held
-  the window open deterministically (fails every run without the fix). That
-  test and the read lock went in 2026-10, when searches stopped waiting for
-  writes at all (`SearchDuringWriteTest`; docs/dev/architecture.md, Search).
+- **`SearchIndexQueryTest.aSearchCanBeNarrowedToACategory`** ("got: []")
+  **and `rebuildingAWeblogsIndexRestoresIt`**. `addEntryIndexOperation` only
+  schedules the write, and `setUp` returned with it still in flight (194-199
+  times in 200), so each test's first search depended on queueing behind it.
+  Even queued, it could lose: `WriteToIndexOperation` invalidated the shared
+  `IndexReader` *after* releasing the write lock, so a search in that window
+  answered from the previous reader. `rebuilding...`'s own failure was not
+  reproduced; the same stale or premature empty search would let its "index
+  is empty" wait pass before the removal ran, leaving removal and rebuild to
+  race on the unordered thread pool. Fixed in production (reset before
+  unlock) and in the test (`setUp` waits for its own entries).
+  The read lock was later dropped altogether (`SearchDuringWriteTest`;
+  docs/dev/architecture.md, Search).
   Residual: the hit filter dropped an entry with `pubTime == now` (strict
   `before`), so publish-then-search in one millisecond found nothing; now
   `!after(now)` (`anEntryPublishedAtExactlyNowIsFound`, also `SearchResultsModel`).
@@ -191,12 +177,11 @@ A flake goes here once it is explained; a rerun that passes explains nothing.
 `.github/workflows/main.yml`, split by cost:
 
 - **Every push and PR**: `build-test` — unit suite + diff-coverage gate,
-  ~6-8 minutes (2026-11, ~8,500 tests; surefire is ~80% of the Maven step,
+  ~6-8 minutes (~8,500 tests; surefire is ~80% of the Maven step,
   SpotBugs ~40 s, PMD ~15 s). It **installs `cwebp`** (`webp` package) first, load-bearing
   because `CwebpEncoder` is feature-detected: without the binary
   `CwebpEncoderTest`, `MediaFileTest` and `MediaResourceServletRenderingTest`
-  silently skip their WebP arms (until 2026-09-09 the shipped WebP path had
-  no executing coverage); `ItCiWorkflowTest` pins the step. A new
+  silently skip their WebP arms; `ItCiWorkflowTest` pins the step. A new
   `assumeTrue` on a binary must make CI provide it in the same commit — an
   assumption that never holds is worse than a missing test.
 - **Nightly (04:00 UTC), on a PR, or on demand**: `integration-test`, the
@@ -215,12 +200,9 @@ A flake goes here once it is explained; a rerun that passes explains nothing.
   `mvn install`, ~6-7.5 minutes) and `images` run side by side; `images`
   builds both Dockerfiles with `push: false` into the GitHub Actions layer
   cache, one scope per image (`pressroom-app`, `pressroom-caddy`, mode=max so
-  the builder stages are kept). `release` needs both, rebuilds from that
-  cache (every layer a hit, so no Maven build and no xcaddy compile) and
-  pushes. Until 2026-11-13 both builds ran after the suite, serially, and
-  shared the default cache scope, so each export replaced the other's:
-  xcaddy recompiled every release and the release job took 6.5-10.5
-  minutes (13-18 end to end). `ReleaseWorkflowCacheTest` pins the scopes and
+  the builder stages are kept; a shared scope made each export replace the
+  other's, recompiling xcaddy every release). `release` needs both, rebuilds from that
+  cache (every layer a hit) and pushes. `ReleaseWorkflowCacheTest` pins the scopes and
   that publishing still needs `test`.
 - `docker-compose.prod.yml` requires `IMAGE_VERSION` in `.env` (no floating
   default) so a deploy always names a tagged release.
@@ -241,7 +223,7 @@ bin/deploy-host.sh docker1 --url https://blog.wikantik.com/wikantik/
   when they already passed on this commit). The browser runs are
   `mvn verify -Pit -pl it-selenium`: they test the WAR that `clean install` just
   built (it-selenium reads `app/target/pressroom.war`), so the app is not rebuilt
-  (npm, the frontend tests, PMD, CPD, SpotBugs) twice more. Then it moves the four version strings
+  twice more. Then it moves the four version strings
   (the first `<version>` in each pom, and `IMAGE_VERSION` in `deploy/.env.example`),
   commits `release: X.Y.Z` and tags. Without `--push` it stops and prints the push;
   no agent passes `--push`.
@@ -262,40 +244,36 @@ bin/deploy-host.sh docker1 --url https://blog.wikantik.com/wikantik/
   the real scripts against stub `mvn`/`gh`/`ssh`/`docker`, a scratch git repo and a
   `file://` release.
 
-**The 403 on `POST /pressroom-ui/admin/createUser!save.rol` (mechanism
-established 2026-10-04; fixed).** Seen 2026-08-19 and 2026-09-14 in
-`ErrorCasesIT.aDuplicateUserNameIsRefused` (via `BrowserHealth`); the same
-POST reappeared in disguise in nightlies 35203024997 (09-17) and 36231322274
-(09-26), which failed `ErrorCasesIT.anUnknownWeblogIsNotFound` -- a test that
-never touches the browser, and the one that runs straight after it -- with
-"The browser is on .../createUser!save.rol but this recorder saw no network
-traffic at all". The test clicked Save, called `settle()`, asserted that no
-success banner showed, and signed out. Neither the click nor `settle()` waits
-for a submission that has not started yet, so the assertion read the FORM it
-had typed into (an absence, so it passed), `logout()` invalidated the
-session, and the POST went out afterwards with none: `CsrfFilter - Invalid
-CSRF token found`, 403. Where that 403 surfaced was timing only: in the same
-test's health check, or as a navigation committed during the next test,
-whose recorder was attached after all of its traffic. Not a server defect:
-refusing a POST with no session is correct. Reproduced on demand by
-repeating the pair with the submission held back 20-135 ms: 14 of 144
-failed, with both CI messages, and the app log held 70 `Invalid CSRF token`
-refusals; with `PressroomIT.clickAndAwaitNewPage` (wait for the old document
-to go stale), 0 and 0. The `MultiUserJourneyIT` `Element not found {#entry}`
-nightlies are the same defect. `docs/dev/browser-its.md`, "A click is not a
-barrier", has the family and `IT_LATE_CLICK_MS`.
+**The 403 on `POST /pressroom-ui/admin/createUser!save.rol` (fixed).**
+Seen in `ErrorCasesIT.aDuplicateUserNameIsRefused` (via `BrowserHealth`) and
+in disguise in `ErrorCasesIT.anUnknownWeblogIsNotFound` (never touches the
+browser; runs straight after it) as "The browser is on .../createUser!save.rol
+but this recorder saw no network traffic at all". The test clicked Save,
+called `settle()`, asserted that no success banner showed, and signed out.
+Neither the click nor `settle()` waits for a submission that has not started,
+so the assertion read the FORM (an absence, so it passed), `logout()`
+invalidated the session, and the POST went out with none: `CsrfFilter -
+Invalid CSRF token found`, 403. Not a server defect. Where the 403 surfaced
+was timing only. Fix: `PressroomIT.clickAndAwaitNewPage`; the
+`MultiUserJourneyIT` `Element not found {#entry}` nightlies are the same
+defect. `docs/dev/browser-its.md`, "A click is not a barrier", has the family
+and `IT_LATE_CLICK_MS`.
 
 The general rule stands: on the next unexplained 403, read
 `it-selenium/target/it-work/pressroom-<run id>/pressroom.log` (the IT app runs
 `CsrfFilter`, `ExceptionTranslationFilter` and the interceptor at DEBUG for
-this; every named logger also writes to the console, so the run's stdout log
-beside it carries the same lines), and capture what else was in flight from the failsafe report
-timestamps BEFORE rerunning anything -- an isolated rerun overwrites
-`it-selenium/target/failsafe-reports`.
+this; the run's stdout log beside it carries the same lines), and capture what
+else was in flight from the failsafe report timestamps BEFORE rerunning
+anything -- an isolated rerun overwrites `it-selenium/target/failsafe-reports`.
+
+
+**Never edit source or add a migration while a `mvn verify` runs**: the build's
+classpath copy goes stale (`SchemaMigrationTest.classpathCopyMatchesTheCanonicalMigrations`
+fails for a reason that is not in the code).
 
 ## Parallel agents in worktrees
 
-Moved from CLAUDE.md (2026-11-08); the rule stays there in short.
+The rule stays in CLAUDE.md in short.
 
 **Parallelising implementers means git worktrees — and a worktree's base
 MUST be pinned and verified before you dispatch into it.** Each worktree
@@ -329,3 +307,36 @@ agent's report (written to the main checkout, never inside the worktree)
 survives as a checklist. Corollary: **a worktree on a stale base may not
 even contain the quality gates**, so its `mvn verify` proves less than it
 looks (missing plugins in its `pom.xml` caught the case above).
+
+Merging parallel branches: **`git stash` is shared across worktrees** (agents
+keep patches as files); build after every cherry-pick before the next, because
+two branches that are each green can break master together (a test asserting a
+contract the other removed); compile `it-selenium` after each merge (a branch
+based before a shared `PressroomIT` helper change breaks only there).
+
+## Dependency refresh
+
+- `mvn versions:display-dependency-updates -DprocessDependencyManagement=false`
+  (otherwise the output drowns in Boot-BOM entries); leave BOM-managed libraries
+  to the BOM. Maven Central's search index lags: trust repository metadata, and
+  cross-check plugin pins against Central's `maven-metadata.xml`
+  (`display-plugin-updates` has missed a SpotBugs plugin release).
+- A webjar bump also edits the versioned `/webjars/<name>/<ver>/` URLs
+  (`WebjarReferenceTest`). A Selenium bump moves the `selenium-devtools-vNNN`
+  pin and the `BrowserHealth` imports to the newest CDP it ships. A Node bump on
+  an existing checkout needs `rm -rf app/frontend/node`.
+- Bisect a Boot-bump failure by importing one older BOM (or one artifact) above
+  the Boot BOM in `app/pom.xml`, test, restore.
+- Image digests: no buildx here, so query registry-1.docker.io with curl (token
+  from auth.docker.io) and read `JAVA_VERSION` in the config blob; the floating
+  `25-jre` tag can be ahead of the newest numbered tag.
+
+## Profiling recipe
+
+Run the packaged WAR with production-like config (caches on,
+`themes.reload.mode=false`, `api.throttle.threshold` raised; runtime properties
+by API PATCH), seed through the API, drive mixed reader/API load with k6, record
+with `jcmd <pid> JFR.start settings=profile` (the java process's pid, not `$!` of
+a nohup wrapper; raise `stackdepth` to 512 for Spring-deep stacks), and turn on
+`pg_stat_statements` on the dev DB with `ALTER SYSTEM` (revert afterwards).
+Compare A/B on CPU per request, not on throughput alone.

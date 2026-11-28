@@ -3,10 +3,8 @@
 Guidance for Claude Code in this repository. **This file is sent with every
 request and to every subagent, so it holds only rules, commands, the hazards
 that fail silently, and pointers.** Subsystem knowledge lives in `docs/dev/`
-and is read on demand: before changing an area, read its file (index at the
-end). New lessons go into the matching `docs/dev/` file, not here — keep this
-file under ~20 KB. (It was 115 KB on 2026-09-20: ~55K tokens re-sent on every
-request, ~73% of a session's input.)
+and is read on demand (index at the end). New lessons go into the matching
+`docs/dev/` file, not here; keep this file under ~15 KB.
 
 <!-- SIMPLE-AGILITY-AGENT-HEADER-START -->
 ## Simple Agility Architectural Context
@@ -18,7 +16,7 @@ This repository is part of the **Simple Agility** small-business ecosystem:
 - **Session start:** call `get_briefing(clusters=["pressroom"], prompt="<your first task>")` on the Wikantik knowledge MCP; the briefing carries this project's pages and the contracts it cites ([SA-13](https://wiki.wikantik.com/SimpleAgilityDecisionLog)).
 - **Role Boundary:** Implement and optimize Pressroom's core Java/Spring Boot capabilities, themes, and automation API; never break cross-product contracts or telemetry conventions.
 - **Record decisions:** when a change binds another repository (an API or event shape, a published port, a login or grant another product uses, a schema or view another product reads, a log or label name), add a new `SA-<n>` entry to `SimpleAgilityDecisionLog` (Decision, Why, Consequences) in the same piece of work, and link it from the normative page. Supersede, never rewrite.
-- **Field report:** at the end of substantive work, file one field report with `file_agent_report` on the Wikantik knowledge MCP (skill `agent-field-report` in `.claude/skills/`, canonical text on `SimpleAgilityAgentFieldReportSkill`; `SA-22`). One per task; `workspace` is `pressroom`.
+- **Field report:** at the end of substantive work, file one with `file_agent_report` on the Wikantik knowledge MCP (skill `agent-field-report`; `SA-22`). One per task; `workspace` is `pressroom`.
 <!-- SIMPLE-AGILITY-AGENT-HEADER-END -->
 
 ## Important Rules
@@ -57,7 +55,8 @@ This repository is part of the **Simple Agility** small-business ecosystem:
 - **Acceptance criteria live in the spec, not in the code review.** Work
   large enough for a spec under `docs/superpowers/specs/` states there what
   "done" means, concretely enough to write a test against. A requirement no
-  test could check is not yet a criterion.
+  test could check is not yet a criterion. Its plan under
+  `docs/superpowers/plans/` is deleted once the work ships (git keeps it).
 - **Characterisation tests are the exception**: when refactoring, the test
   is written first and passes immediately against the old code; say so in
   its javadoc, or a later reader takes it for one written backwards.
@@ -82,15 +81,12 @@ mvn -DskipTests=true install   # without tests
 # DEV_CONTEXT_PATH=/pressroom reproduces one (see Virtual hosts).
 ./pressroom dev
 
-# Or run the packaged WAR (default port 8080). -Dpressroom.custom.config is a JVM
-# system property, so it goes BEFORE -jar -- after it, it is an ignored program
-# argument and bootstrap fails ("No custom properties file found"). It must
-# name a real DB config:
+# Packaged WAR (default port 8080). -Dpressroom.custom.config goes BEFORE -jar
+# (after it, it is an ignored program argument: "No custom properties file found"):
 java -Dpressroom.custom.config=app/target/test-classes/pressroom-boot-dev.properties \
     -jar app/target/pressroom.war --server.port=8083
-# Health check (works before the tier bootstraps). Actuator is on its own
-# port, management.server.port=8090 (DispatcherServlet is *.rol only, so 8083
-# has no "/" catch-all). Never expose 8090 beyond the deploy host.
+# Health, before the tier bootstraps too. Actuator has its own port (8090);
+# never expose it beyond the deploy host:
 # curl http://localhost:8090/actuator/health
 
 # Database-only helpers
@@ -112,7 +108,6 @@ mvn test -Dtest=TestClassName   # one class
 mvn clean test && mvn jacoco:report -pl app  # coverage: app/target/site/jacoco/index.html
 mvn verify -Pit                 # browser ITs against the packaged WAR (docs/dev/browser-its.md)
 ```
-Fixture, mock and render-cache conventions for tests: `docs/dev/build-and-ci.md`.
 
 ## Gates (each one fails the build)
 
@@ -225,38 +220,22 @@ done.
 - **Vitest times out under heavy build load** (a parallel `mvn` or IT run):
   re-run the file alone before treating a timeout as a bug.
 
-## Module Organization
-
-- **`app/`** - The web application (executable WAR)
-- **`bin/db/`** - Schema migrations and the migrate/install scripts
-- **`deploy/`** - Production deploy script and Caddy/backup config for
-  `docker-compose.prod.yml` (see `docker_deployment.md`)
-- **`it-selenium/`** - Browser integration tests (Selenium, `mvn verify -Pit`
-  against the packaged executable WAR; docs/dev/browser-its.md)
-
 ## Where the rest lives
 
-Read the file before changing its area. Section names are the ones this file
-used to carry, so a code comment saying "see CLAUDE.md, <section>" resolves
-here.
+Read the area's file in `docs/dev/` before changing it. For a file over
+~25 KB, list its sections (`grep -n '^##' <file>`) and read the opening
+section plus the ones your change touches, not the whole file. A comment
+saying "see CLAUDE.md, <section>" names a section this file used to carry;
+`docs/dev/README.md`, "Former CLAUDE.md sections", maps it.
 
-| Former CLAUDE.md section(s) | Read |
-|---|---|
-| Frontend build; Testing Commands; Parallel agents in worktrees; CI: three tiers (incl. the `createUser!save.rol` 403, root-caused: `docs/dev/browser-its.md`, "A click is not a barrier") | `docs/dev/build-and-ci.md` |
-| Coverage gates; Static-analysis gates; Log-only catches | `docs/dev/quality-gates.md` |
-| The IT harness cleans up by identity; Permutation coverage; Browser ITs run class-parallel; BrowserHealth; Run the browser suite at BOTH context paths | `docs/dev/browser-its.md` |
-| Database; Schema changes | `docs/dev/database.md` |
-| Architecture Overview (DI rules, packages, patterns, Security Architecture, Database Schema, Search) | `docs/dev/architecture.md` |
-| Theme System; Themes; Templates (render-cache expiry, loader caching, Velocity leniency) | `docs/dev/themes-and-templates.md` |
-| Media Pipeline | `docs/dev/media.md` |
-| SEO; Travel; Plugin System; Shortcodes | `docs/dev/content-features.md` |
-| Configuration Files; Development vs Production; Configuration scope | `docs/dev/configuration.md` |
-| Passwords; The admin account tool (first admin, lost password) | `docs/dev/passwords.md` |
-| Admin UI (React structure, routes, shared components, cutover checklist, what stays JSP); Categories | `docs/dev/admin-ui.md` |
-| Comments; Entry editing; Trash; Pages | `docs/dev/entries.md` |
-| Redirects; Virtual hosts | `docs/dev/routing.md` |
-| Comments (reader) | `docs/dev/comments.md` |
-| Audience; Analytics | `docs/dev/audience-and-analytics.md` |
-| Automation API; MCP endpoint; New-weblog needs | `docs/dev/api.md` (public reference: `docs/api/README.md`) |
-| Reader sign-in (SSO) | `docs/dev/sso.md` |
-| Front page discovery (`/`, "more from the site", places) | `docs/dev/discovery.md` |
+- `build-and-ci.md`: frontend build, test commands, fixture/mock/render-cache conventions, flakes, CI tiers, worktrees
+- `quality-gates.md`: coverage and static-analysis gates, log-only and generic catches
+- `browser-its.md`: IT harness, permutations, class-parallel runs, BrowserHealth, both context paths
+- `architecture.md`: DI rules, packages, security, schema overview, search; `database.md`: schema changes
+- `themes-and-templates.md`: themes, templates, render-cache expiry, Velocity leniency
+- `entries.md`: entry editing, entry list, trash, order and pins, strands, pages
+- `admin-ui.md`: React admin structure, routes, shared components, what stays JSP, categories, tokens
+- `api.md`: automation API, problem codes, MCP, new-weblog needs (public reference `docs/api/README.md`)
+- `media.md`, `content-features.md` (SEO, travel, plugins, shortcodes), `configuration.md`,
+  `passwords.md`, `routing.md` (redirects, virtual hosts), `comments.md` (reader), `sso.md`,
+  `audience-and-analytics.md`, `discovery.md` (front page, places)

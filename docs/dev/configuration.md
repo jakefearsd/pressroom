@@ -1,9 +1,6 @@
 # Configuration
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
+Read before changing this area. "See CLAUDE.md, <section>" pointers resolve through the index at the end of `CLAUDE.md`.
 
 ## Configuration Files
 
@@ -50,11 +47,11 @@ resolves through the index at the end of `CLAUDE.md`.
   `depends_on: { provision: { condition: service_completed_successfully } }`,
   so ordering is compose's job, not a bash script's), `app`, `caddy` and
   `backup`.
-  Umami and listmonk are not part of this stack. Since 2026-11-24 they run in
-  the back-office suite (repo `jakefearsd/backoffice`, wiki
-  `SimpleAgilityBackOfficeSuite`, SA-15) on docker2, with their own databases,
-  backups, Umami retention and provisioning of the `pressroom` Umami account and
-  the Grafana views. Pressroom is an API client: nothing in the compose file
+  Umami and listmonk are not part of this stack: they run in the back-office
+  suite (repo `jakefearsd/backoffice`, wiki `SimpleAgilityBackOfficeSuite`,
+  SA-15) on docker2, with their own databases, backups, Umami retention and
+  provisioning of the `pressroom` Umami account and the Grafana views.
+  Pressroom is an API client: nothing in the compose file
   waits for, networks with, or holds the credentials of a suite service. The
   app and Caddy reach it only through settings
   (`PRESSROOM_ANALYTICS_UMAMI_APIURL`, `_USERNAME`, `_PASSWORD`, `_DASHBOARDURL`,
@@ -116,8 +113,7 @@ resolves through the index at the end of `CLAUDE.md`.
   `getPropertyWithConfigFallback` (non-blank row, else static) or
   `getBooleanProperty`. A saved non-blank row beats the variable. Shipped
   once: `getAbsoluteContextURL()` read only the row, so
-  `PRESSROOM_SITE_ABSOLUTEURL` never reached generated urls and they took the
-  first request's host (fixed 2026-10-10, `WebloggerRuntimeConfigTest`,
+  `PRESSROOM_SITE_ABSOLUTEURL` never reached generated urls (`WebloggerRuntimeConfigTest`,
   `SeoControllerTest.robotsAdvertisesTheEnvironmentSiteUrl...`). Tests set
   the static layer with `StaticConfigOverride` (restores on close).
 
@@ -132,18 +128,17 @@ resolves through the index at the end of `CLAUDE.md`.
    (`WeblogEntry`'s anchor separator was one) or a value latched in `init()`.
 
 Promoted: `groupblogging.enabled`, `user.hideUserNames`,
-`weblogentry.title.useUnderscoreSeparator` (`comment.throttle.enabled` went
-with comments, W1). Throttle *sizing* (threshold/interval/maxentries)
+`weblogentry.title.useUnderscoreSeparator`. Throttle *sizing* (threshold/interval/maxentries)
 sizes a fixed cache and stays startup-scoped; only the switch is hot.
 
 **Deliberately NOT promoted** (decide first):
 - `weblogAdminsUntrusted` — would put "disable HTML sanitization" on a
-  form. (`passwds.encryption.enabled` is gone entirely; see Passwords.)
+  form.
 - `rememberme.enabled`, `themes.reload.mode`, `users.firstUserAdmin` —
   structurally boot-scoped.
 - `search.enabled` — gates whether a Lucene index is built.
 
-## Generated secrets and reader throttles (0.18.0)
+## Generated secrets and reader throttles
 
 - **`GeneratedSecrets` pattern** (`mail.unsubscribe.secret`): a secret that
   is a `pressroom_properties` row, not a `runtimeConfigDefs.xml` property.

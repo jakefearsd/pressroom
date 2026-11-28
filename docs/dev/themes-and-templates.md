@@ -1,9 +1,7 @@
 # Themes and templates
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
+Read before changing themes, templates or render caches. Section names
+resolve the old "see CLAUDE.md, <section>" pointers.
 
 ## Theme System
 - **Shared themes** live under `/themes/`: `portfolio` (dark photo grid),
@@ -17,44 +15,34 @@ resolves through the index at the end of `CLAUDE.md`.
   `ThemeCspCoverageTest` enforces it for any theme CSS referencing
   `@font-face`, checking `/webjars/` fonts via
   `getResource("META-INF/resources/webjars/...")`, not the filesystem (Plex
-  is classpath-served, not under `webapp/`). Every shared theme, `frontpage`
-  included, ships a `_page` template (see Themes); `journal`'s is covered for
-  the `[contact]` slot and the draft-404 case.
-- **Retired**: `basic`, `fauxcoly`, `gaurav` — directories deleted;
-  `V018__retire_legacy_themes.sql` moves any weblog still on one to `journal`
-  (idempotent; a custom-theme weblog, `'custom'` in `editortheme`, is
-  untouched). The fixture theme (`TestUtils`, seeded IT weblog) is
-  `journal`; `ThemeMatrixIT` lists `journal`/`portfolio`/`travel`. Never
-  reintroduce a theme directory or a migration writing `editortheme` back
-  to one of these ids.
+  is classpath-served). Every shared theme, `frontpage` included, ships a
+  `_page` template (see Themes); `journal`'s is covered for the `[contact]`
+  slot and the draft-404 case.
+- **Retired**: `basic`, `fauxcoly`, `gaurav`; `V018__retire_legacy_themes.sql`
+  moves any weblog still on one to `journal` (a `'custom'` `editortheme` is
+  untouched). The fixture theme (`TestUtils`, seeded IT weblog) is `journal`;
+  `ThemeMatrixIT` lists `journal`/`portfolio`/`travel`. Never reintroduce a
+  theme directory or a migration writing `editortheme` back to one of these ids.
 - `frontpage` (the multi-weblog aggregator theme) uses the `fd-*` front-door
-  design, same `font-src` addition and self-hosted Plex as `journal`.
-  `_blogprofile.vm` and `_blogs.vm` are deleted with their `theme.xml`
-  registrations; directory cards link to the weblog.
-- **Entry titles are stored HTML-escaped; page titles are stored raw.**
-  `EntryBean.copyTo` runs `StringEscapeUtils.escapeHtml4` on the title once
-  at save, so `WeblogEntry.getTitle()` is already escaped and every theme
-  must emit `$entry.title` bare — `$utils.escapeHTML($entry.title)`
-  double-encodes to `&amp;amp;`. `PageBean.copyTo` copies `title` through
-  unescaped, so `WeblogPage.getTitle()` is raw and every page template must
-  call `$utils.escapeHTML($model.page.title)` (or `#showPageTitle`) itself,
-  as all three themes' `page.vm` do — skipping it is stored XSS once a title
-  carries `<script>`. `EditorJspEscapingTest` pins the admin-JSP side:
-  every author-controlled EL expression, `entry.title` included, goes through
-  `fn:escapeXml` (JSP fields get no save-time escaping).
+  design, same `font-src` addition and self-hosted Plex as `journal`;
+  directory cards link to the weblog.
+- **Entry titles are stored HTML-escaped; page titles raw** (CLAUDE.md, Escaping).
+  `EntryBean.copyTo` escapes once at save, so emit `$entry.title` bare
+  (`$utils.escapeHTML` double-encodes to `&amp;amp;`); `WeblogPage.getTitle()` is
+  raw, so every page template calls `$utils.escapeHTML($model.page.title)` (or
+  `#showPageTitle`), as all three themes' `page.vm` do — skipping it is stored
+  XSS. `EditorJspEscapingTest` pins the admin-JSP side: every author-controlled
+  EL expression, `entry.title` included, goes through `fn:escapeXml`.
 - **The `bean.*` form expressions are the dangerous twins of the display
-  expressions**: `value="${bean.name}"`, `<textarea>${bean.text}</...>`,
-  inline-JS `'${bean.link}'` are stored/reflected XSS. Two traps:
-  `EntryBean.copyFrom` runs `StringEscapeUtils.unescapeHtml4` on the title
-  (the author edits what they typed), so `bean.title` is raw though
-  `entry.title` is stored escaped; and a wrapper that escapes does not make
-  the pojo safe — `Weblog.getName()` is raw, `WeblogWrapper.getName()`
-  escapes on read, the settings screen reads the bean's raw value (React escapes on render). Guard a field by adding
-  it to `EditorJspEscapingTest`'s `AUTHOR_CONTROLLED` list in
-  **both** spellings. `<spring:message arguments="...">` does **not** escape
-  (`defaultHtmlEscape` is unset), so an argument is an injection point too.
-- Custom themes: per-weblog (see Themes); template types `.vm`, stylesheets,
-  resources; hot reload in dev.
+  expressions** (`value="${bean.name}"`, `<textarea>${bean.text}</...>`,
+  inline-JS `'${bean.link}'`: stored/reflected XSS). `EntryBean.copyFrom`
+  unescapes the title (the author edits what they typed), so `bean.title` is
+  raw though `entry.title` is stored escaped; and a wrapper that escapes does
+  not make the pojo safe — `Weblog.getName()` is raw, `WeblogWrapper.getName()`
+  escapes on read. Guard a field by adding it to `EditorJspEscapingTest`'s
+  `AUTHOR_CONTROLLED` list in **both** spellings. `<spring:message
+  arguments>` does **not** escape (`defaultHtmlEscape` is unset), so an
+  argument is an injection point too.
 
 ## Themes
 - A weblog runs either a **shared** theme (id from `themes/<id>/theme.xml`) or
@@ -62,33 +50,29 @@ resolves through the index at the end of `CLAUDE.md`.
   templates as the weblog's own rows and is one-way (it stops tracking the
   shared theme). `ThemeIT` therefore works on weblogs it creates itself;
   never switch the seeded IT weblog.
-- The React theme screen (`ThemeEdit.tsx`) shows its Save buttons only once something is proposed; pick
-  the theme (or the radio) first to reveal the right one.
+- The React theme screen (`ThemeEdit.tsx`) shows its Save buttons only once
+  something is proposed; pick the theme (or the radio) first.
 - A theme switch reaches readers via `saveWeblog` bumping `lastModified`, not
   `CacheManager.invalidate` — see Templates on `WeblogPageCache`.
 - **`themes.customtheme.allowed` (default `false`) gates only two of the
   Design tab's three items.** `themeEdit` (shared-theme selection, safe and
   reversible) is ungated; only `stylesheetEdit` and `templates` carry
-  `enabledProperty="themes.customtheme.allowed"` in `editor-menu.xml` (the
-  whole `tabbedmenu.design` group used to). The React home splits its theme
-  button the same way: shared-theme link unconditional, custom-theme link
-  behind the flag.
-- **`themes.customtheme.allowed` is enforced server side, not just in the menu** —
-  a hidden menu entry stops nobody calling `POST /v1/weblogs/{handle}/themes/custom`
-  directly. `SharedThemeRules.customViolation` checks it (the API answers
-  `theme.customisationDisabled`); the shared-theme switch never has. A
-  weblog already on a custom theme is grandfathered (disabling the option
-  must not strand it).
+  `enabledProperty="themes.customtheme.allowed"` in `editor-menu.xml`. The
+  React home splits its theme button the same way.
+- **It is enforced server side too** — a hidden menu entry stops nobody calling
+  `POST /v1/weblogs/{handle}/themes/custom`. `SharedThemeRules.customViolation`
+  checks it (the API answers `theme.customisationDisabled`); the shared-theme
+  switch never has. A weblog already on a custom theme is grandfathered.
 - `journal`, `travel`, `portfolio` and `frontpage` each ship a `_page` template
   (`themes/<id>/page.vm`; frontpage's is built on its `_header`/`_footer`,
   `article.fd-page.pressroom-content` with `.fd-prose`, and keeps the shared
-  header's embed assets so a `[video]` still plays); a `WeblogPage` reaches it via the
-  `StaticThemeTemplate` fallback, so a static page renders in the theme's
-  own chrome (travel's `tg-header`, portfolio's dark frame), not the fallback
-  template's bare `<h1>`. `TravelThemeRenderingTest`/
-  `PortfolioThemeRenderingTest` pin this: a page carrying `[contact]` must
-  render through the theme's header/prose classes and ship the audience
-  assets in the head, with an `assertFalse` on the fallback `<h1>`.
+  header's embed assets so a `[video]` still plays); a `WeblogPage` reaches it
+  via the `StaticThemeTemplate` fallback, so a static page renders in the
+  theme's own chrome, not the fallback template's bare `<h1>`.
+  `TravelThemeRenderingTest`/`PortfolioThemeRenderingTest` pin this: a page
+  carrying `[contact]` must render through the theme's header/prose classes and
+  ship the audience assets in the head, with an `assertFalse` on the fallback
+  `<h1>`.
 - **Site pages render through the same `_page`** (the site space runs one of
   `journal`, `portfolio`, `travel`, `frontpage`). The site has no posts, so
   each `page.vm` wraps the blog-only chrome in `#if(!$model.weblog.siteSpace)`:
@@ -109,91 +93,74 @@ resolves through the index at the end of `CLAUDE.md`.
   theme does not serve it by name; `rejectionReason` exempts it in the site
   space only) and else to the shared
   `WEB-INF/velocity/templates/weblog/discovery.vm`. **No bundled theme ships
-  one** since the 2026-11-03 redesign (frontpage's was removed), so `/` is
-  one page on every install: a standalone document with its own inline
+  one**, so `/` is one standalone page on every install with its own inline
   stylesheet (Quiet Instrument tokens plus six blog hues, Plex from the
-  webjars; the base of it, masthead and footer are shared with the site's
-  search page: discovery.md, "Site search"), not the site theme's chrome.
-  It reads `$discovery.frontPage`
-  (`DiscoveryModel`, in `rendering.pageModels`) and carries the stable
-  section classes `fd-discovery-headline`/`-popular`/`-latest`/`-blogs`/
-  `-different`/`-all`, which `DiscoveryFrontPageRenderingTest` and the
-  browser suite pin: each sits alone in its class attribute, carries no
-  style, and no section nests another (the tests read a marker up to its
-  first `</section>`). Restyle through the inner `fd-*` classes, never by
-  renaming a marker. Titles are emitted bare, names through the wrapper,
-  excerpts and taglines through `$utils.escapeHTML`, hrefs absolute and
-  escaped. A tagline is plain text, never HTML (`HTMLSanitizer.toPlainText`
-  decodes entities, so a stored `< &lt;img ...&gt;` came out as a live tag on
-  everyone's front page until 2026-11-03). Post counts go through
-  `$discovery.postCount($blog)`, one COUNT per blog per render;
-  `$blog.entryCount` is a query on every read. A hidden
-  `places-been` container marks where the places list goes. Spec:
-  `docs/superpowers/specs/2026-11-03-front-page-redesign-design.md`.
-- **The `<title>` rule, every theme.** The separator is " — " (an em dash,
-  the one the admin layouts use): "Entry — Weblog", "Page — Weblog",
-  "Search: q — Site". On a permalink or a page, a meta title set in the
-  editor's SEO drawer is the WHOLE `<title>`, with no weblog name appended,
-  because the editor's search preview shows it alone. The shared fallback
-  `templates/weblog/page.vm` follows the same rule.
+  webjars; base, masthead and footer shared with the site's search page:
+  discovery.md, "Site search"), not the site theme's chrome. It reads
+  `$discovery.frontPage` (`DiscoveryModel`, in `rendering.pageModels`) and
+  carries the stable section classes `fd-discovery-headline`/`-popular`/
+  `-latest`/`-blogs`/`-different`/`-all`, which `DiscoveryFrontPageRenderingTest`
+  and the browser suite pin: each sits alone in its class attribute, carries no
+  style, and no section nests another (the tests read a marker up to its first
+  `</section>`). Restyle through the inner `fd-*` classes, never by renaming a
+  marker. Titles are emitted bare, names through the wrapper, excerpts and
+  taglines through `$utils.escapeHTML`, hrefs absolute and escaped. A tagline
+  is plain text, never HTML (`HTMLSanitizer.toPlainText` decodes entities, so a
+  stored `&lt;img ...&gt;` would come out as a live tag). Post counts go through
+  `$discovery.postCount($blog)` (one COUNT per blog per render; `$blog.entryCount`
+  queries on every read). A hidden `places-been` container marks where the
+  places list goes. Spec: `docs/superpowers/specs/2026-11-03-front-page-redesign-design.md`.
+- **The `<title>` rule, every theme.** The view first, the weblog second,
+  joined by " — " (an em dash, as the admin layouts use): "Entry — Weblog",
+  "Page — Weblog", "Category — Weblog", "Tagged x — Weblog", "October 2026 —
+  Weblog" (date archive, from `$model.weblogDateLabel`), "Search: q — Site".
+  On a permalink or a page, a meta title set in the editor's SEO drawer is the
+  WHOLE `<title>`, no weblog name appended, because the editor's search
+  preview shows it alone. The shared fallback `templates/weblog/page.vm`
+  follows the same rule.
 - **The heading rule, every theme.** A list page (home, category, tag,
   date archive, search) is titled by the site name, an `h1`; each entry
   title in the list is an `h2`. A reading page (permalink, page, frontpage's
   `_page`) is titled by the entry or page title, an `h1`, and the site name
   becomes a `<p>` with the same class, so it looks the same and a body's
-  Markdown `##` lands one level under the title. A category or tag view
-  adds an `xx-view` caps label plus an `h2.xx-view-name`.
+  Markdown `##` lands one level under the title. A list view (category, tag,
+  date archive) says what it is in an `xx-view` caps block plus an
+  `h2.xx-view-name`, and has its own empty sentence.
   `ThemeChromeConsistencyTest`/`ThemeChromeRenderingTest` pin both rules.
 - **Theme copy stays English on purpose.** Chrome words that already have
   bundle keys use them (`pager.newer`/`pager.older`, `generic.edit`,
   `macro.weblog.searchbutton`, `mainPage.category`, and the frontpage
   header's `navigationBar.login`/`navigationBar.logout`/`mainPage.mainMenu`,
   shared with `bannerStatus.jsp`). The theme's own voice — empty states,
-  prompts, step titles, "Tagged", "Skip to content", "Pinned" — is written
-  into the templates in English, a deliberate decision rather than a gap;
-  `ThemeChromeConsistencyTest` pins the hard-coded words.
-
-- **Titles, headings and voice (all bundled themes).** A `<title>` names
-  the view first and the weblog second, joined by an em dash: "Entry —
-  Weblog", "Category — Weblog", "Tagged x — Weblog", "October 2026 —
-  Weblog" (date archive, from `$model.weblogDateLabel`); an entry's or
-  page's own meta title stands alone. On a reading page (permalink, page)
-  the entry or page title is the `h1` and the site name steps down to a `p`
-  with the same class; on a list the site name is the `h1` and the view
-  heading (`xx-view-name`) an `h2`. A list view (category, tag, date
-  archive) says what it is in an `xx-view` block and has its own empty
-  sentence. The themes' fixed reader copy ("Tagged", "Archive", the empty
-  sentences) is English by decision, not bundle keys.
+  prompts, step titles, "Tagged", "Archive", "Skip to content", "Pinned" — is
+  written into the templates in English, a deliberate decision rather than a
+  gap; `ThemeChromeConsistencyTest` pins the hard-coded words.
 - **The line under a title in an entry list is `$entry.excerpt`, every
   theme** (`WeblogEntryWrapper#getExcerpt`): the author's Summary (editor
   drawer, API `summary`) rendered and shown as plain text (passed over when
   it is the post's own text cut off part-way with nothing to say so,
-  `Excerpts.isClippedFrom`: agents stored 250-character cuts, "...for a
-  navigable harb"), else the search
-  description, else the post's opening (`Excerpts.opening`) — the first two
-  sentences of the writer's own paragraphs, a third when two come to under
-  100 characters, at most 300 (a sentence that would run past that is left
-  out, or, while the opening is still under 100, cut at a word with an
-  ellipsis), never a heading, code block, caption,
-  quotation, list item or shortcode/callout output (any `div` with a class).
-  It is plain text, so a template emits it as `$utils.escapeHTML($excerpt)`,
-  once — the old fallback, `removeHTML` over `displayContent`, returned
-  already-escaped text that had to be emitted bare. journal's `qj-sum`,
-  travel's `tg-card-excerpt` and portfolio's `pf-row-sum` all read it.
+  `Excerpts.isClippedFrom`), else the search description, else the post's
+  opening (`Excerpts.opening`) — the first two sentences of the writer's own
+  paragraphs, a third when two come to under 100 characters, at most 300 (a
+  sentence that would run past that is left out, or, while the opening is
+  still under 100, cut at a word with an ellipsis), never a heading, code
+  block, caption, quotation, list item or shortcode/callout output (any `div`
+  with a class). It is plain text, so a template emits it as
+  `$utils.escapeHTML($excerpt)`, once. journal's `qj-sum`, travel's
+  `tg-card-excerpt` and portfolio's `pf-row-sum` all read it.
 - **Portfolio lists in runs.** An entry with a featured image is a card in
   a justified `.pf-grid`; one without is a row (`article.pf-row`: an `h2`
   link, a mono date and category line, the excerpt) in a `.pf-list` in the
   reading measure. `_day.vm` opens a new run whenever the kind changes,
   carrying the open one across days in `$pfRun`; `weblog.vm` and
   `searchresults.vm` empty it before the pager and close the last run after,
-  inside one `div.pf-entries`. A text-heavy weblog on portfolio is a list;
-  the old no-image tile showed a title and nothing else.
-- **Pictures by default (2026-11-07).** A save gives an entry with no
-  featured image the first of its weblog's pictures in the text
-  (`LeadImages`, `WeblogOwnership.firstPublicImage`; API and editor). So the
-  travel and portfolio heroes print only when the text does not already show
-  that picture (`$entry.featuredImageInText`), or every such post would show
-  it twice. journal's list rows show the featured image in a third column
+  inside one `div.pf-entries`.
+- **Pictures by default.** A save gives an entry with no featured image the
+  first of its weblog's pictures in the text (`LeadImages`,
+  `WeblogOwnership.firstPublicImage`; API and editor). So the travel and
+  portfolio heroes print only when the text does not already show that picture
+  (`$entry.featuredImageInText`), or every such post would show it twice.
+  journal's list rows show the featured image in a third column
   (`.qj-entry-pictured`, `a.qj-thumb`, `aria-hidden`: the title is the link);
   on a phone it leads the row. Every list (journal rows, travel cards,
   portfolio cards and rows) shows `discovery.readingTime`, as the front page
@@ -203,13 +170,12 @@ resolves through the index at the end of `CLAUDE.md`.
   second `nav`, and styles both (`ThemePolishTest`).
 
 ## Templates
-- Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit screens
-  call it); it resolves client ids through `WeblogOwnership` (pinned by `TemplatesApiTest`).
+- Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit
+  screens call it); it resolves client ids through `WeblogOwnership` (pinned by
+  `TemplatesApiTest`).
 - **An existing template's action is fixed.** `TemplateEditBean.copyTo` never
-  applies `bean.action` (a crafted POST once
-  turned a custom template into a second WEBLOG/STYLESHEET one); the editor
-  shows the action without sending it. The template-language select, never
-  filled nor saved, is gone with `pageForm.templateLanguage` (2026-11).
+  applies `bean.action` (a crafted POST could turn a custom template into a
+  second WEBLOG/STYLESHEET one); the editor shows the action without sending it.
 - A CUSTOM template gets `link = name` and is served publicly at
   `/<handle>/page/<link>` — including on a weblog running a *shared* theme,
   via `WeblogSharedTheme.getTemplateByLink`'s fallback to the weblog's own
@@ -217,12 +183,12 @@ resolves through the index at the end of `CLAUDE.md`.
 - **`weblog.lastModified` only moves forward.** Every bump goes through
   `Weblog.touchLastModified()` (`saveWeblog`, the business-profile touch):
   now, or 1 ms past the stored value when the clock has not moved past it.
-  Two saves in one millisecond once stamped the same value, and a sitemap
-  cached between them was served after the second (the column is
-  `timestamp(3)`, so the 1 ms step survives storage;
-  `WeblogLastModifiedTest`). Never `setLastModified(new Date())` directly.
-  Not covered: two concurrent transactions that both read the same old
-  stamp in the same millisecond still write equal values.
+  Two saves in one millisecond would stamp the same value and a sitemap cached
+  between them would be served after the second (the column is
+  `timestamp(3)`, so the 1 ms step survives storage; `WeblogLastModifiedTest`).
+  Never `setLastModified(new Date())` directly. Not covered: two concurrent
+  transactions that both read the same old stamp in the same millisecond still
+  write equal values.
 - **Render-cache expiry.** `saveTemplate`/`removeTemplate` bump
   `weblog.lastModified`, the only thing that expires a rendered page:
   `WeblogPageCache` and `WeblogFeedCache` both pass
@@ -240,75 +206,66 @@ resolves through the index at the end of `CLAUDE.md`.
   weblog's `lastModified` as read, floored at the server start, and the
   discovery generation, compared separately; site-wide: the cache's
   invalidation version, which every clear moves) and pass it to `put`; `get`
-  serves an entry only while its basis is still current. Until 2026-11-03
-  (code review) entries were stamped at the put, so a render that missed
-  before an author's save and was stored after it passed as fresh, and a
-  site-wide render could outlive the eager clear it straddled.
+  serves an entry only while its basis is still current. (Stamping at the put
+  let a render that missed before an author's save and was stored after it
+  pass as fresh, and a site-wide render outlive the eager clear it straddled.)
   `RenderCacheTest` drives each interleaving. `CacheManager.clear()` empties
   the backing caches without moving the site-wide version.
-- **A cache key holds every input the render reads.** The keys are built by
-  hand from the parsed request, so a parameter that changes the output and is
+- **A cache key holds every input the render reads.** Keys are built by hand
+  from the parsed request, so a parameter that changes the output and is
   missing from the key lets an anonymous request cache one render over
-  another. Two such holes, closed 2026-11-03 (code review), with key tests in
-  `WeblogPageCacheTest`/`WeblogFeedCacheTest`/`SiteWideCacheTest`: a named
-  page with `?entry=x` now keys on `/entry/x/page/<name>` (it had shared the
-  permalink's key, so a theme stylesheet could be cached over a post), and a
-  feed's `?page=N` (N > 0) is part of its key (an empty page 9999 had been
-  cached over the feed). Adding a request parameter that a render reads means
-  adding it to `generateKey` in all three.
+  another. Key tests: `WeblogPageCacheTest`/`WeblogFeedCacheTest`/
+  `SiteWideCacheTest`. A named page with `?entry=x` keys on
+  `/entry/x/page/<name>` (not the permalink's key), and a feed's `?page=N`
+  (N > 0) is part of its key. A new render-read request parameter goes into
+  `generateKey` in all three.
 - **`?skipCache` is an author's, nobody else's.** `PageServlet` skips the
   cache read for it only when the signed-in user may edit the weblog
   (`WeblogEditors.userMayEdit`: global `login` plus EDIT_DRAFT); the fresh
   render still repopulates the entry, under the author's own key. From any
-  other reader it is ignored: before 2026-11-03 (code review) anyone could
-  append it to any url for a full render that overwrote the shared entry.
-  Nothing in the product sends it; the `skipCache` request ATTRIBUTE (POSTs,
-  `RenderingTestSupport`) is unaffected and skips both read and write.
+  other reader it is ignored (else anyone could force a full render that
+  overwrote the shared entry). Nothing in the product sends it; the
+  `skipCache` request ATTRIBUTE (POSTs, `RenderingTestSupport`) is unaffected
+  and skips both read and write.
 - **A Global Config save expires nothing by itself**, so a setting that
   reaches rendered pages must touch weblogs. The footer's privacy link is
   built from `site.privacy.page` (a `PageReference`: `slug` is a site page,
   `handle/slug` a blog's) and `site.absoluteurl`, and the front door is
   `site.frontpage.weblog.handle` / `site.frontpage.page`: when any of the four
-  changes, `SiteSettingsEffects` (from `PATCH /v1/admin/config`)
-  touches and saves every weblog, and the site space, via `touchLastModified()` and then calls
-  `CacheManager.invalidate(weblog)` for each, so every blog's cached pages and
-  feeds pick the link up on the next request. The invalidate is what clears
-  `SiteWideCache`, which serves the aggregated front page and ignores
-  `lastModified`. Side effects, accepted: every blog's `Last-Modified` and
-  sitemap `lastmod` move forward and each misses one conditional GET. The
-  copyright year is baked into cached pages, so for up to an hour after New
-  Year they show the old year.
+  changes, `SiteSettingsEffects` (from `PATCH /v1/admin/config`) saves every
+  weblog and the site space via `touchLastModified()` and calls
+  `CacheManager.invalidate(weblog)` for each (that clears `SiteWideCache`,
+  which serves the aggregated front page and ignores `lastModified`). Accepted
+  side effects: every blog's `Last-Modified` and sitemap `lastmod` move
+  forward and each misses one conditional GET. The copyright year is baked
+  into cached pages, so for up to an hour after New Year they show the old year.
 - **A deploy is a change too.** `Last-Modified` (and the 304 check) for a
   weblog's pages, feeds and stylesheet is `weblog.lastModified` or this
   server's start, whichever is later (`ServingSince`,
-  `RenderCaches.lastModifiedOf`). Dated by the weblog alone, a reader who had
-  the page before a deploy got 304 and kept the old markup; 0.3.1's list rows
-  reached nobody who had seen 0.3.0's tiles. `$model.weblog.stylesheet`
-  carries `?v=<that time in seconds>`: Cloudflare adds `max-age=14400` to a
-  `.css` the origin sends without `Cache-Control`, so a fixed address kept the
-  old rules for four hours, on browsers and at the edge alike. The `v`
-  parameter is a custom param, so it is part of the page-cache key; old
-  values expire with the stamp they carried.
+  `RenderCaches.lastModifiedOf`); dated by the weblog alone, a reader who had
+  the page before a deploy got 304 and kept the old markup.
+  `$model.weblog.stylesheet` carries `?v=<that time in seconds>`: Cloudflare
+  adds `max-age=14400` to a `.css` sent without `Cache-Control`, so a fixed
+  address kept the old rules for four hours. `v` is a custom param, so part of
+  the page-cache key; old values expire with the stamp they carried.
 - **Remembered lookups ride the same stamp.** Every render asks
   `getTemplateByAction` for the stylesheet override (a custom theme for its
-  templates too) and `getPublishedPages` for the nav; both answers change only
-  when an author saves, and an absent override was never remembered (a
-  profiled reader load ran ~786k template and ~278k page selects). Both
-  managers now hold each weblog's answer as **ids** in a `WeblogStampedCache`
-  stamped with `weblog.lastModified` and resolve them with `em.find` in the
-  caller's own EntityManager (the shared cache answers; no entity outlives its
-  unit of work). Two rules keep it right. Every change to a template's
-  action/weblog or a page's status/order/existence must move the stamp
-  (`saveTemplate`, `removeTemplate`, `savePage`, `removePage`, `saveWeblog` do;
+  templates too) and `getPublishedPages` for the nav; both change only when an
+  author saves. Both managers hold each weblog's answer as **ids** in a
+  `WeblogStampedCache` stamped with `weblog.lastModified` and resolve them with
+  `em.find` in the caller's own EntityManager (no entity outlives its unit of
+  work). Two rules keep it right. Every change to a template's action/weblog
+  or a page's status/order/existence must move the stamp (`saveTemplate`,
+  `removeTemplate`, `savePage`, `removePage`, `saveWeblog` do;
   `WeblogLookupCacheTest` pins each path, theme switch included). And a unit
   of work with `JPAPersistenceStrategy.hasUncommittedWork()` (an open
   transaction, or a failed commit not yet released) neither reads nor fills:
-  `importTheme` saves a template and then looks templates up in the same
+  `importTheme` saves a template then looks templates up in the same
   transaction, and its no-flush queries cannot see the new row while the
   weblog already carries the stamp about to commit. A remembered id that no
   longer resolves, a template whose action or weblog changed, or a page no
-  longer published, is a miss: a bulk JPQL statement changes rows without
-  moving the stamp (`removePages` is one, and also drops the slot after its
+  longer published, is a miss (a bulk JPQL statement such as `removePages`
+  changes rows without moving the stamp; it also drops the slot after its
   commit, but a reader can land between the two). The stale-id tests in
   `WeblogLookupCacheTest` reach each check with the slot still in place. A
   deleted weblog's slots are dropped after its commit.
@@ -316,66 +273,56 @@ resolves through the index at the end of `CLAUDE.md`.
   `WeblogEntryWrapper` calls on every live render -- keep each published
   entry's text, summary and display content in `EntryHtmlCache`
   (`cache.entryhtml.*`: 16 MB total, one slot at most 1/16 of it, one hour;
-  reads take no lock -- a cache-wide monitor convoyed every render under
-  load -- and eviction is approximate LRU by one `tryLock` holder),
-  so a page-cache miss no longer re-runs shortcodes + Markdown + sanitizer
-  for every entry on a list page. The same slot keeps what entry lists read
-  out of the text (`cachedOpening`, `cachedPlainText`: the excerpt and the
-  reading time), and only while it holds that text; re-reading every listed
-  post's whole HTML for them was most of an uncached front page (profiling,
-  2026-11-06). A slot is keyed by entry id, sanitizer
-  on/off, the weblog's absolute url (site url, captured address, custom
-  domain) and the relative context url, and is valid only while the entry's
-  text and summary (by value), `updateTime` and its weblog's `lastModified`
-  all match. Not kept: drafts (their saves do not bump `lastModified`), a
-  weblog with no stamp, any render while an entry plugin is registered, and
-  a render whose shortcodes read another weblog's data or failed a lookup
-  (`ShortcodeReads`, content-features.md, Shortcodes). **Previews never touch
-  it**: the plain `transformedText`/`displayContent` methods (editor and API
-  preview, newsletter) and a wrapper built with `PreviewURLStrategy` (the
-  preview servlet) always render. **Only the weblog's own editors preview
-  it** (`WeblogEditors.requesterMayEdit`, shared with private media): the
-  authoring path admits any editor of any weblog and `PreviewServlet` sits
-  outside `PressroomHandlerInterceptor`, so before 2026-11-03 (code review)
-  an editor of one blog could read another's drafts. `CacheManager` does not reach it, by
-  design; a change that reaches entry output without moving `lastModified`
-  is a stale-content bug for the page cache and this one alike (rendition
-  regeneration was one; it now bumps). Off in `pressroom-boot-dev.properties`
-  with the other render caches.
+  reads take no lock -- a cache-wide monitor convoyed every render under load
+  -- and eviction is approximate LRU by one `tryLock` holder), so a page-cache
+  miss does not re-run shortcodes + Markdown + sanitizer per entry on a list
+  page. The slot also keeps what lists read out of the text (`cachedOpening`,
+  `cachedPlainText`: excerpt and reading time), only while it holds that text.
+  A slot is keyed by entry id, sanitizer on/off, the weblog's absolute url
+  (site url, captured address, custom domain) and the relative context url, and
+  is valid only while the entry's text and summary (by value), `updateTime` and
+  its weblog's `lastModified` all match. Not kept: drafts (their saves do not
+  bump `lastModified`), a weblog with no stamp, any render while an entry
+  plugin is registered, and a render whose shortcodes read another weblog's
+  data or failed a lookup (`ShortcodeReads`, content-features.md, Shortcodes).
+  **Previews never touch it**: the plain `transformedText`/`displayContent`
+  methods (editor and API preview, newsletter) and a wrapper built with
+  `PreviewURLStrategy` (the preview servlet) always render. **Only the
+  weblog's own editors preview it** (`WeblogEditors.requesterMayEdit`, shared
+  with private media): `PreviewServlet` sits outside
+  `PressroomHandlerInterceptor` and the authoring path admits any editor of any
+  weblog, so without that check an editor of one blog could read another's
+  drafts. `CacheManager` does not reach it, by design; a change that reaches
+  entry output without moving `lastModified` is a stale-content bug for the
+  page cache and this one alike (rendition regeneration was one; it now
+  bumps). Off in `pressroom-boot-dev.properties` with the other render caches.
 - **A Velocity resource loader that cannot report modification may not be
   cached; the two settings only ever change together.** With `cache=true`
   Velocity reuses a parse tree whenever `isSourceModified` says "not stale",
   so a loader answering a constant `false` pins every template for the life of
   the JVM — edits do nothing until a restart, with no error.
-  `ThemeResourceLoader` used to answer that constant (hence
-  `resource.loader.theme.cache` false); it now reports the theme's real disk
-  timestamp, `0` → "modified" when it cannot tell, and is cached.
-  `PressroomResourceLoader` serves CUSTOM templates from database rows with no
-  timestamp and still answers a constant `false`, so
-  `resource.loader.pressroom.cache` must stay `false` until it reports a real
-  timestamp. `LoaderCachingContractTest` probes every *cached* loader with a
-  maximally stale resource and fails if one answers "unmodified"; loaders that
-  need a collaborator to answer (`webapp`, which asks the `ServletContext` for
-  a real file) are named there with a reason, the `QualityGatePomTest`
-  convention.
+  `ThemeResourceLoader` reports the theme's real disk timestamp (`0` →
+  "modified" when it cannot tell) and is cached. `PressroomResourceLoader`
+  serves CUSTOM templates from database rows with no timestamp and answers a
+  constant `false`, so `resource.loader.pressroom.cache` must stay `false`
+  until it reports a real timestamp. `LoaderCachingContractTest` probes every
+  *cached* loader with a maximally stale resource and fails if one answers
+  "unmodified"; loaders that need a collaborator to answer (`webapp`, which
+  asks the `ServletContext` for a real file) are named there with a reason,
+  the `QualityGatePomTest` convention.
 - **Velocity is lenient, so deleting a Java member is a live hazard.**
   `velocity.properties` sets no `runtime.references.strict` and turns off
   `runtime.log.invalid.reference`: a reference to a deleted field or getter
   neither throws nor logs — it prints as literal text (e.g.
-  `$entry.commentCount`) into the page (W1 shipped `journal/_day.vm`'s
-  `$entry.commentCount` and `feeds.vm`'s
-  `<comments>$url.comments(...)</comments>` this way). Any deletion of a Java
-  member a `.vm` can reach (pojo, wrapper, model) must `grep`
-  `app/src/main/webapp/themes` and `app/src/main/webapp/WEB-INF/velocity` for
-  it before being called done.
+  `$entry.commentCount`) into the page. Any deletion of a Java member a `.vm`
+  can reach (pojo, wrapper, model) must `grep` `app/src/main/webapp/themes`
+  and `app/src/main/webapp/WEB-INF/velocity` for it before being called done.
 - **A zero-argument macro name written bare inside a comment is INVOKED, not
   printed.** `#name` with no parentheses is a valid velocimacro call when
   `name` takes no arguments, inside a `//` JavaScript comment or a `/* */` CSS
-  one alike (it bit `weblog.vm`'s live-preview script via a
-  `#showPreviewShellScript` mention, and three themes' `*-custom.css` via
-  `#showAudienceAssets`/`#showWeblogCategoryLinksList`). Write "the showX
-  macro" in a comment, never `#showX` — `ThemeStylesheetTest` scans every
-  theme stylesheet for the bare form and fails the build.
+  one alike. Write "the showX macro" in a comment, never `#showX` —
+  `ThemeStylesheetTest` scans every theme stylesheet for the bare form and
+  fails the build.
 - **Pinned rows and listing order.** The home listing's `getEntries()`
   excludes the blog's pinned posts; `$pager.pinnedEntries` holds them (absent
   on the search-results pager, so treat null as empty). The
@@ -385,22 +332,21 @@ resolves through the index at the end of `CLAUDE.md`.
   (`PinnedRowsRenderingTest`, "only post is pinned"). In an oldest-first blog
   `nextLink` still means the forward position but leads to NEWER posts: label
   the page links from `$model.weblog.oldestFirst` (never the raw
-  `entryOrder` string), as the three article themes do; newest-first output
-  is unchanged.
+  `entryOrder` string), as the three article themes do.
 - **Page width (the blog setting, `weblog.page_width`, V053).** STANDARD or
-  WIDE; WIDE is the default since V054 (0.16.5), which also moved every
-  existing blog to it, and an unknown stored value reads as WIDE. The wrapper
-  answers `$model.weblog.wideLayout`. Every theme template
-  opens its body as `<body class="qj#if($model.weblog.wideLayout) qj-wide#end">`
-  (pf/tg/fd likewise; `PageWidthRenderingTest` scans every `.vm` for it, so a
-  new page template must copy it). Each stylesheet keeps its column widths as
-  tokens on `:root` (`--qj-page`/`--qj-entry`/`--qj-measure`, `--pf-measure`,
-  `--tg-page`/`--tg-entry`/`--tg-measure`, `--fd-page`/`--fd-measure`) and
-  one `body.<p>.<p>-wide` rule widens them. **A column width is always a
-  token**, never a literal, or the wide layout skips it. A blog with a
-  customised stylesheet (Stylesheet editor) keeps its copy's literal widths, so
-  WIDE does nothing there until the copy gains the tokens; the setting's help
-  text says so. Images are unaffected: `[image]` already asks for `100vw`.
+  WIDE; WIDE is the default (V054 moved every existing blog to it), and an
+  unknown stored value reads as WIDE. The wrapper answers
+  `$model.weblog.wideLayout`. Every theme template opens its body as
+  `<body class="qj#if($model.weblog.wideLayout) qj-wide#end">` (pf/tg/fd
+  likewise; `PageWidthRenderingTest` scans every `.vm`, so a new page template
+  must copy it). Each stylesheet keeps its column widths as tokens on `:root`
+  (`--qj-page`/`--qj-entry`/`--qj-measure`, `--pf-measure`, `--tg-page`/
+  `--tg-entry`/`--tg-measure`, `--fd-page`/`--fd-measure`) and one
+  `body.<p>.<p>-wide` rule widens them. **A column width is always a token**,
+  never a literal, or the wide layout skips it. A blog with a customised
+  stylesheet keeps its copy's literal widths, so WIDE does nothing there until
+  the copy gains the tokens (the setting's help text says so). Images are
+  unaffected: `[image]` already asks for `100vw`.
 
 ## The colophon (footer)
 
@@ -412,7 +358,7 @@ resolves through the index at the end of `CLAUDE.md`.
   `colophon-copyright`, `colophon-meta`, `colophon-privacy`,
   `colophon-version`, `colophon-released`. Frontpage has no per-template
   footer: its `_footer.vm` carries the call and `weblog/page/directory`
-  `#includeTemplate` it ("Powered by Roller" is gone <!-- rebrand:keep -->).
+  `#includeTemplate` it.
 - **Escaping**: every `Colophon` string is raw (the blog name is stored with
   markup stripped but `&` intact), so the macro escapes each once with
   `$utils.escapeHTML`. `$text.get` does not escape and `MessageFormat` does
@@ -427,7 +373,7 @@ resolves through the index at the end of `CLAUDE.md`.
   `ThemeColophonRenderingTest` renders the three blog themes end to end.
 - Styling is per theme (`body.qj/tg/pf/fd .colophon`), small and muted from
   that theme's own tokens.
-- **With reader sign-in on (0.18.0)** the colophon's Sign in gets the class
+- **With reader sign-in on** the colophon's Sign in gets the class
   `colophon-sign-in`, links to `login.rol` (not `$url.login`, which drops a
   return) and carries the page's return path; it is then the authors' way in,
   the header's being the provider's button. Under Places you've been a
@@ -444,10 +390,10 @@ resolves through the index at the end of `CLAUDE.md`.
   renders nothing on the site space, on an opted-out blog, or with no other
   eligible blog. Every non-site-space page carries `<span hidden
   data-places-record data-handle data-name data-url>` (opt-out does not stop
-  it) and the inline script, which keeps the current blog and the last five others in
-  `localStorage["pressroom.places"]` and fills every `[data-places]` with
-  `textContent`/`href` only. Both macros guard on `$discovery`, which is in
-  `rendering.pageModels` and `rendering.searchModels` but deliberately not
+  it) and the inline script, which keeps the current blog and the last five
+  others in `localStorage["pressroom.places"]` and fills every `[data-places]`
+  with `textContent`/`href` only. Both macros guard on `$discovery`, which is
+  in `rendering.pageModels` and `rendering.searchModels` but deliberately not
   `previewModels` (preview links, and an author's preview is not a visit),
   so a preview renders neither and records `$discovery` as an expected
   unresolved reference. The script may contain no `$` or `#`: Velocity reads
@@ -455,10 +401,9 @@ resolves through the index at the end of `CLAUDE.md`.
 
 ## Post byline (author, date, "Updated")
 
-0.9.1 (spec `docs/superpowers/specs/2026-11-12-patch-0-9-1-design.md`,
-section C; `EntryMetaRenderingTest`). In journal, travel and portfolio a post
-page names the author and the publication date between the title and the
-text, once each.
+Spec `docs/superpowers/specs/2026-11-12-patch-0-9-1-design.md`, section C;
+`EntryMetaRenderingTest`. In journal, travel and portfolio a post page names
+the author and the publication date between the title and the text, once each.
 
 - **Each theme prints its own date and lays out its own line**; the shared
   pieces are two macros in `weblog.vm`. The showEntryAuthor macro emits
@@ -472,11 +417,8 @@ text, once each.
   `$utils.updatedOnLaterDay` -> `DateUtil.isLaterCalendarDay` (pure, unit
   tested). `saveWeblogEntry` restamps `updateTime` on every save, so any
   save on a later day counts, whatever changed; a same-day fix shows nothing.
-- Journal already had author and date (its hard-coded "By" became the
-  message key); travel had the date and gained the author; **portfolio's date
-  moved** from the closing `.pf-entry-meta` line (after the text, which now
-  holds the category and the edit link) up to a new `.pf-entry-byline` under
-  the title.
+- Portfolio's date sits in `.pf-entry-byline` under the title; the closing
+  `.pf-entry-meta` line holds the category and the edit link.
 - List pages and static pages call neither macro.
 
 ## After the article (share, Nearby, Keep reading)
@@ -506,44 +448,42 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   Whatever is short is filled by the older rule, 2 points per shared tag + 3
   for the same category, newest first among equals, so the newest posts fill
   the list on an untagged blog and when search is off or fails (logged WARN).
-  A post under Nearby is not repeated. The index's picks are as fresh as the
-  index and the rendered page (see Freshness): a post edited to a new subject
-  is re-picked at the next render after the reindex.
-- **Nearby fills from other blogs** (0.9.1, spec
-  `2026-11-12-patch-0-9-1-design.md`). The blog's own posts always come
-  first; only when they leave one of the 3 places empty, and the post has
-  coordinates, one more query runs: `WeblogEntryManager.getPublishedEntriesInBox`,
-  bounded by `GeoBox.around` (the box holding 80 km, antimeridian and poles
-  included) and 50 rows, newest first. `DiscoveryEligibility` (discovery.md,
-  "Eligibility") then decides, the picker measures and sorts. A blog with
-  "more from the site" off asks no other blog. An other-blog item
-  (`NearbyEntry.otherBlog`) links the post's absolute permalink, never
-  `$url.entry` (that is this blog's address), and its meta line ends with
-  `span.entry-more-blog`, the blog's name printed bare (`WeblogWrapper`
-  escapes it). Keep reading stays same-blog. The 50 newest located posts in
-  the box are all that is looked at: in a region with more, an older, nearer
-  post of another blog can be missed.
+  The index's picks are as fresh as the index and the rendered page (see
+  Freshness): a post edited to a new subject is re-picked at the next render
+  after the reindex.
+- **Nearby fills from other blogs** (spec `2026-11-12-patch-0-9-1-design.md`).
+  The blog's own posts come first; only when they leave one of the 3 places
+  empty, and the post has coordinates, one more query runs:
+  `WeblogEntryManager.getPublishedEntriesInBox`, bounded by `GeoBox.around`
+  (the box holding 80 km, antimeridian and poles included) and 50 rows, newest
+  first. `DiscoveryEligibility` (discovery.md, "Eligibility") decides, the
+  picker measures and sorts. A blog with "more from the site" off asks no other
+  blog. An other-blog item (`NearbyEntry.otherBlog`) links the post's absolute
+  permalink, never `$url.entry` (this blog's address), and its meta line ends
+  with `span.entry-more-blog`, the blog's name printed bare (`WeblogWrapper`
+  escapes it). Keep reading stays same-blog. Only the 50 newest located posts
+  in the box are looked at: in a region with more, an older, nearer post of
+  another blog can be missed.
 - **The blog line and the subscribe form** (site-search spec, section 5).
   `showBlogLine($model.weblog)` (`weblog.vm`) prints `p.blog-line` under the
   title and byline: "From <blog> · 42 articles · latest 9 Nov 2026 ·
   Subscribe". It is called from each article theme's `_day.vm` (permalink
   branch), not `permalink.vm`, because the title block lives there; the
   preview shares `_day.vm`, so `PreviewPageModel.getBlogStanding()` is empty
-  and the macro prints nothing. `$model.blogStanding` (`BlogStanding`, JavaBean
-  getters, built once per render) is one query,
-  `WeblogEntryManager.getBlogStanding(weblog, now)`: PUBLISHED posts whose
-  pubTime has come, and the newest pubTime. `getEntryCount(Weblog)` is not
-  used: it counts every PUBLISHED row, a post due within the next minute
-  included. Under two posts the line is omitted. The date is absolute
-  (`d MMM yyyy`, the blog's locale and zone) because the page is cached; count
-  and date are as old as the last change to the blog. "Subscribe" links to
-  `div#subscribe.entry-subscribe`, which the showAfterEntry macro prints after
-  Keep reading (share row off or not, Nearby/Keep reading present or not) when
-  `weblog.subscribeFormShown`, with the prompt "New articles from {blog}". The
-  post page's footer no longer calls the form (every other page keeps its
-  footer form); `ThemeChromeConsistencyTest` expects permalink's footer to be
-  the home footer minus the form. The form's script (`showAudienceAssets`)
-  fills every `.subscribe-form-slot` on load, so the slot may sit anywhere.
+  and the macro prints nothing. `$model.blogStanding` (`BlogStanding`, built
+  once per render) is one query, `WeblogEntryManager.getBlogStanding(weblog,
+  now)`: PUBLISHED posts whose pubTime has come, and the newest pubTime
+  (`getEntryCount(Weblog)` is not used: it counts every PUBLISHED row, a post
+  due within the next minute included). Under two posts the line is omitted.
+  The date is absolute (`d MMM yyyy`, the blog's locale and zone) because the
+  page is cached; count and date are as old as the last change to the blog.
+  "Subscribe" links to `div#subscribe.entry-subscribe`, which the
+  showAfterEntry macro prints after Keep reading (whatever else is present)
+  when `weblog.subscribeFormShown`, with the prompt "New articles from
+  {blog}". The post page's footer does not call the form (every other page
+  keeps it); `ThemeChromeConsistencyTest` expects permalink's footer to be the
+  home footer minus the form. The form's script (`showAudienceAssets`) fills
+  every `.subscribe-form-slot` on load, so the slot may sit anywhere.
 - **Freshness** is the page cache's: a post page re-renders when
   `weblog.lastModified` moves or the discovery generation does, so a new post
   appears under its neighbours without any invalidation of its own. Another
@@ -572,15 +512,14 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   feed's alternate link and the search "Main" link. `URLModel.home(int)`
   (paging) and `getPosts()` are the listing; `home(String locale)` is the
   root in that locale. A new `$url.home` use means deciding which one it is.
-- **The "Posts" nav link** (0.12.1): with a front door the category list's
-  leading item (`showWeblogCategoryLinksList`) reads `weblog.nav.posts`
-  ("Posts") in place of `generic.all` ("All"); it already linked
-  `$url.posts`. 0.12.0 added a second "Posts" item in `showPageLinks`, so
-  every bundled theme showed "All" and "Posts" side by side, both to
-  `/posts`. A template with no category list links `$url.posts` itself: the
-  fallback `templates/weblog/page.vm` and `showPageMenu` do. The front page
-  is not a nav item (`PageModel.getNavPages` leaves it out): the blog's name
-  links the root it is served at. Pages are listed by `navOrder`.
+- **The "Posts" nav link**: with a front door the category list's leading item
+  (`showWeblogCategoryLinksList`) reads `weblog.nav.posts` ("Posts") in place
+  of `generic.all` ("All"); it links `$url.posts`. `showPageLinks` adds no
+  second "Posts" item (both would link `/posts`). A template with no category
+  list links `$url.posts` itself: the fallback `templates/weblog/page.vm` and
+  `showPageMenu` do. The front page is not a nav item
+  (`PageModel.getNavPages` leaves it out): the blog's name links the root it
+  is served at. Pages are listed by `navOrder`.
 - **Every link to a front page is the blog root**: `$url.staticPage` takes
   the page (`WeblogPage`) or its wrapper (`WeblogPageWrapper`, e.g.
   `$strandNav.strand`), never `.slug`, wherever a template links a page it
@@ -619,16 +558,15 @@ template (journal, portfolio, travel):
   a PUBLISHED strand page. When it is set, `permalink.vm` shows "Previous
   part"/"Next part" steps in place of the blog's Older/Newer, and the last
   part's next step is "All parts", back to the strand page (the root when it
-  is the front door; `StrandRenderingTest`); when it is null
-  the blog's Older/Newer stay. Because it is null outside a strand, its
-  references are on `ThemeReferenceLeakTest`'s allowlist of nulls a theme
-  tests with `#if`; a new theme using it adds its own lines there.
+  is the front door; `StrandRenderingTest`); when it is null the blog's
+  Older/Newer stay. Because it is null outside a strand, its references are on
+  `ThemeReferenceLeakTest`'s allowlist of nulls a theme tests with `#if`; a new
+  theme using it adds its own lines there.
 - **Freshness**: no cache work of its own. Every strand change bumps
   `weblog.lastModified`, which re-renders the strand page and every part
   (`StrandRenderingTest` renders, reorders or publishes a part, and renders
   again with no cache cleared). A scheduled part appears, numbered and
-  linked, when `ScheduledEntriesTask` publishes it: that save bumps the blog,
-  the same as it does for the blog's listings.
+  linked, when `ScheduledEntriesTask` publishes it: that save bumps the blog.
 - Styles (`.strand-parts`, `.strand-bar`) are in each theme's
   `*-custom.css`, unlike the after-article macro's inline style.
 
@@ -657,30 +595,28 @@ showSiteMasthead and showSiteFooter macros.
   `p.search-meta`), `a.search-all` (blog view, more than 8 own matches), then
   `h2.search-group.search-group-other`, its own `p.search-fallback` when the
   other blogs fell back, its list and `a.search-site`. The fallback line is
-  per section (`SearchResultsModel.isOwnFallback`/`isOtherFallback`); it was
-  one line over both until the final review, so it sat over this blog's
-  results that matched every word.
-- **The Pages group** (release 3): `$model.pageHits` is the list of
-  `PageHit(page, snippet)` records (at most 3, first results page only, none
-  under a category; the model and its read-side re-check are in
-  architecture.md, "Document kinds"). The group sits first in
-  `section.search-results`: `h2.search-group.search-group-pages` ("Pages",
-  `search.pages`), then `ol.search-list.search-pages`, one `li` per hit
-  from the srPageHit macro (title and snippet through `$utils.escapeHTML`,
-  href escaped via `$model.pageUrl($hit)`, the blog's name in the site view).
-  The snippet is the page's search description, else its opening sentences
-  (`WeblogPageWrapper.getExcerpt()`). The section now renders when *only*
-  pages match (it used to hide on zero post hits); in that case the blog view
-  prints "No posts in X matched." (`search.fromBlogNoPosts`, never "Nothing
-  in X matched" under a group that matched) and the site view prints no post
-  heading or list (never "0 articles across 0 blogs"). The empty lines of
+  per section (`SearchResultsModel.isOwnFallback`/`isOtherFallback`), else it
+  would sit over this blog's results that matched every word.
+- **The Pages group**: `$model.pageHits` is the list of `PageHit(page,
+  snippet)` records (at most 3, first results page only, none under a
+  category; model and read-side re-check: architecture.md, "Document kinds").
+  The group sits first in `section.search-results`:
+  `h2.search-group.search-group-pages` ("Pages", `search.pages`), then
+  `ol.search-list.search-pages`, one `li` per hit from the srPageHit macro
+  (title and snippet through `$utils.escapeHTML`, href escaped via
+  `$model.pageUrl($hit)`, the blog's name in the site view). The snippet is
+  the page's search description, else its opening sentences
+  (`WeblogPageWrapper.getExcerpt()`). The section renders when *only* pages
+  match; then the blog view prints "No posts in X matched."
+  (`search.fromBlogNoPosts`, never "Nothing in X matched" under a group that
+  matched) and the site view prints no post heading or list. The empty lines of
   the three `searchresults.vm`, frontpage's `weblog.vm` and `site-search.vm`
-  test `$model.pageHits.isEmpty()` with the post counts, so a pages-only
-  search never also says nothing matched (`SearchServletRenderingTest`, every
-  theme and the site search). A page whose content fails to render is left
-  out of the group and logged (`SearchResultsModel.pageHit`); it costs
-  neither the other pages nor the posts. No new CSS.
-  `ThemeReferenceLeakTest` renders each theme's search with a Pages group.
+  test `$model.pageHits.isEmpty()` with the post counts, so a pages-only search
+  never also says nothing matched (`SearchServletRenderingTest`, every theme
+  and the site search). A page whose content fails to render is left out and
+  logged (`SearchResultsModel.pageHit`); it costs neither the other pages nor
+  the posts. No new CSS. `ThemeReferenceLeakTest` renders each theme's search
+  with a Pages group.
 - **Counts**: one and many through `choice` formats ("1 article", "1 article
   across 1 blog", "1 more post from this blog"); Russian keeps its
   number-neutral "Статей: N" form and Japanese, Korean and Chinese have one
@@ -705,8 +641,7 @@ showSiteMasthead and showSiteFooter macros.
   selectors doubled), as in "After the article"; no `#` or `$` in it.
 - The empty and error lines stay in each theme; the empty line shows only
   when neither this blog nor another has a match.
-- `SearchResultsModel.getResults()` and the pager's `entries` argument are
-  gone; `SearchResultsPager.getEntries()` is an empty map (interface only).
+- `SearchResultsPager.getEntries()` is an empty map (interface only).
 
 ### The search boxes
 
@@ -716,19 +651,20 @@ showSiteMasthead and showSiteFooter macros.
 (`.site-search-go`, hidden visually in the themes' headers). Three wrappers
 build the placeholder: `showBlogSearchBox($weblog)` ("Search {blog} and the
 rest of {site}"; "Search {blog}" when the site has no name or the blog's
-`showMoreFromSite` is off, since its results then show no other blog), `showSiteSearchBox($weblog $term)`
-("Search all of {site}", else "Search every blog"; `$term` fills the input) --
-the front page's masthead and `site-search.vm` both call it, so both post to
-`<ctx>/search` -- and `showSearchBoxValue`, the shared core. The placeholder
-is an attribute and `$text.get` does not escape arguments: the blog name is
-already escaped by `WeblogWrapper`, the raw `$config.siteName` is escaped at
-the call. Keys: `search.placeholder{Blog,BlogOnly,Site,SiteOnly}`.
+`showMoreFromSite` is off, since its results then show no other blog),
+`showSiteSearchBox($weblog $term)` ("Search all of {site}", else "Search every
+blog"; `$term` fills the input) -- the front page's masthead and
+`site-search.vm` both call it, so both post to `<ctx>/search` -- and
+`showSearchBoxValue`, the shared core. The placeholder is an attribute and
+`$text.get` does not escape arguments: the blog name is already escaped by
+`WeblogWrapper`, the raw `$config.siteName` is escaped at the call. Keys:
+`search.placeholder{Blog,BlogOnly,Site,SiteOnly}`.
 
 Only a blog's HOME page has the box, in the `<header>` between tagline and nav
-(`weblog.vm` of journal, travel, portfolio); its footer form is gone there.
-Post, static and results pages keep their footer `form.qj-search`/`tg-search`/
-`pf-search`. `ThemeChromeConsistencyTest` knows the difference. The themes
-reuse their footer form's input styles for `.XX-header .site-search`.
+(`weblog.vm` of journal, travel, portfolio). Post, static and results pages
+keep their footer `form.qj-search`/`tg-search`/`pf-search`.
+`ThemeChromeConsistencyTest` knows the difference. The themes reuse their
+footer form's input styles for `.XX-header .site-search`.
 
 ## Content assets (callouts, code blocks, heading anchors)
 
@@ -763,21 +699,16 @@ map assets without this macro fails the build.
   `ContentAssetsRenderingTest`. The light titles of the callouts are one Primer
   step darker than their borders, because the GitHub base colours fall just
   under 4.5:1 on a tinted cream or paper canvas.
-- **Contrast, measured** (WCAG ratio, worst case across portfolio, travel,
-  journal light/dark and the UA canvas the frontpage fallback pages use):
-  code text 12.2, line numbers 5.2, language label 5.8, copy button 11.0, inline-code chip
-  10.7, table header 11.9. Token colours: light keyword #cf222e is the lowest
-  at 4.6, every other token is 5.0 or better. Callout titles: light 6.1 or
-  better, dark 4.8 (caution on journal dark) or better. Callout body text
-  12.1 or better, heading `#` at its hover opacity 5.4. Portfolio: content
-  link 7.7, hover 10.3, captions and quotes (`--pf-muted`) 6.0. Journal
-  links: 5.8 light, 6.9 dark.
-- **Author boxes** (inline-styled callouts in the post itself, 2026-11-07).
-  An inline style names one canvas, and the theme's scheme can pick the
-  other. Pale boxes with no text colour of their own went light on light in
-  journal's dark scheme and on portfolio, unreadable on phones in dark mode.
-  Text over a translucent tint with a colour chosen for a dark page went
-  light on white in a light scheme. Two rules, both `!important`, decide by
+- **Contrast** (WCAG, worst case across portfolio, travel, journal light/dark
+  and the UA canvas the frontpage fallback pages use) is at least 4.5:1
+  everywhere; the lowest are light keyword `#cf222e` 4.6 and the caution
+  callout title on journal dark 4.8. The light callout titles are one Primer
+  step darker than their borders for that reason. Re-measure after changing a
+  palette value.
+- **Author boxes** (inline-styled callouts in the post itself). An inline
+  style names one canvas and the theme's scheme can pick the other (pale boxes
+  with no text colour went light on light in dark schemes; text over a tint
+  chosen for a dark page went light on white). Two `!important` rules decide by
   what the author's own style says:
   - an inline background that is light (`#c`-`#f` hex, or `white`) and no inline
     `color` keeps a dark ink, `#1a202c`, in every scheme, as do links (`#0a3d91`)
@@ -785,12 +716,10 @@ map assets without this macro fails the build.
   - text over an `rgba()`/`hsla()` inline background follows the page's ink, on
     the box and on any child that names a colour without painting a background.
 
-  Contrast on the palest (`#fff`) and darkest (`#c0c0c0`) light backgrounds:
-  ink 9.0 or better, link 5.5, quote 5.4. The selectors match the sanitizer's
-  serialisation (`property:value;…`, no spaces), which
-  `ContentAssetsRenderingTest` checks by running real markup through the
-  pipeline. Inline colours with no background at all (a grey caption written
-  for one canvas) are not touched.
+  Worst-case contrast: ink 9.0, link 5.5, quote 5.4. The selectors match the
+  sanitizer's serialisation (`property:value;…`, no spaces), which
+  `ContentAssetsRenderingTest` checks with real markup. Inline colours with no
+  background at all are not touched.
 - **Script.** A classic bootstrap, shaped like the map assets. It injects
   `$url.site/pressroom-ui/scripts/pressroom-content.js` only after finding an
   unprocessed `pre > code` or content `h2`-`h4` with an id. Each call hands
@@ -807,17 +736,16 @@ map assets without this macro fails the build.
   `script-src 'self'`, so the filter exempts exactly
   `/pressroom-ui/scripts/pressroom-content.js`. Everything else under `/pressroom-ui` is
   still control plane.
-- **Theme fixes that came with it.** Portfolio's `body.pf a` (inherit, no
-  underline) stays for the chrome. Content links (`body.pf .pf-entry-content
-  a`) get the accent colour, an underline and a hover state, and captions
-  and quotes use `--pf-muted`. Journal's `.qj-prose a` (0,1,1) had never beaten
-  `body.qj a` (0,1,2), so post links rendered in the ink colour. The fix
-  prefixes it with `body.qj`. Both theme rules exclude `.cta-card` through
-  `:where(:not(...))`, which adds no specificity, so the heading anchor still
-  out-ranks them. Travel needed nothing. Frontpage's static pages render
-  under `body.fd` through its own `_page` (`.fd-prose`); its previews still
-  go through the shared fallback, whose body carries no `fd` class, so links
-  there keep the browser default.
+- **Theme link rules.** Portfolio's `body.pf a` (inherit, no underline) stays
+  for the chrome; content links (`body.pf .pf-entry-content a`) get the accent
+  colour, an underline and a hover state, and captions and quotes use
+  `--pf-muted`. Journal's `.qj-prose a` (0,1,1) cannot beat `body.qj a`
+  (0,1,2), so it is prefixed with `body.qj`. Both rules exclude `.cta-card`
+  through `:where(:not(...))`, which adds no specificity, so the heading
+  anchor still out-ranks them. Frontpage's static pages render under `body.fd`
+  through its own `_page` (`.fd-prose`); its previews go through the shared
+  fallback, whose body carries no `fd` class, so links there keep the browser
+  default.
 - Hex colours inside a Velocity template are safe only because no macro is
   named like one (`#d29922` is literal text). The same goes for the theme
   stylesheets, which Velocity renders too.

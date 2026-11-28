@@ -1,14 +1,8 @@
 # Database
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
-
 ## Database
 
-Pressroom is **PostgreSQL-only** — one engine for dev, test and production
-(Derby and the Velocity/Texen DDL generator are gone).
+Pressroom is **PostgreSQL-only** — one engine for dev, test and production.
 
 - **Development**: PostgreSQL 18 via `docker-compose.yml` (named volume; persists)
 - **Testing**: PostgreSQL 18 via Testcontainers, schema from the migration chain
@@ -17,9 +11,7 @@ Pressroom is **PostgreSQL-only** — one engine for dev, test and production
 
 **Four files name the server major, and `PostgresMajorPinTest` fails the build
 when they disagree**: both compose files, `PressroomPostgresContainer`
-(Testcontainers) and `it-selenium/pom.xml`. They had already drifted — the
-compose files pinned a digest while both harnesses floated on a bare tag —
-and nothing went red, which is the point: a suite green on a different major
+(Testcontainers) and `it-selenium/pom.xml`. Drift once went unnoticed (digest vs bare tag): a suite green on a different major
 than production proves nothing about production.
 
 **The 18 image mounts its data one directory higher.** `PGDATA` is
@@ -31,19 +23,17 @@ pre-18 cluster mounted at the new path is refused by the entrypoint rather
 than silently re-initialised — loud, but it does not say "your compose file
 is a major behind", which is why the test pins the path against the image.
 Production's volume is `pressroom-pgdata` (the 0.5.0 cutover copies it from
-the 0.4.x one, docs/dev/pressroom-cutover.md), never having been deployed
-on 16; **dev** renamed its volume to `pressroom-pgdata18` (compose project
-`pressroom`, so `pressroom_pressroom-pgdata18`) because the 16 cluster
-occupied the pre-rebrand volume `roller_roller-pgdata` (rebrand:keep).
+the 0.4.x one, docs/dev/pressroom-cutover.md); **dev** uses `pressroom-pgdata18`
+(compose project `pressroom`, so `pressroom_pressroom-pgdata18`) because the old 16 cluster
+occupies the pre-rebrand volume `roller_roller-pgdata` (rebrand:keep).
 
 **`pg_dump` refuses a server newer than itself, and the app image is also the
 backup runner**, so its client floor is declared in the `Dockerfile` as
 `ARG PG_CLIENT_MIN_MAJOR` and checked against the production server major by
-the same test. It is not decoration: `eclipse-temurin:25-jre` became Ubuntu
-26.04 at the pinned digest (`724cd0129`, 2026-08-19), moving the client from
-16 to 18 with no signal. While the server was still 16, every nightly dump
-was unrestorable by the `pg_restore` *inside* the postgres container
-(`unsupported version (1.16) in file header`) — backups sound, restores
+the same test. It is not decoration:
+a newer app-image client (`eclipse-temurin:25-jre` moved to Ubuntu 26.04, client 16 to 18, with no signal) against a
+16 server made every nightly dump unrestorable by the `pg_restore` *inside* the
+postgres container (`unsupported version (1.16) in file header`) — backups sound, restores
 broken, nothing red. Raise the floor and the server image together.
 
 **EclipseLink decrypts the JDBC password unless told not to.** It passes
@@ -53,11 +43,15 @@ its own AES-encrypted passwords. An even-length all-hex plaintext (`openssl
 rand -hex 24`) then fails decryption and the unit never deploys:
 `EclipseLink-7360 ... encrypted by deprecated algorithm`, a message that
 points everywhere but the cause. Plain JDBC with the same credentials works,
-so `DatabaseProvider`'s startup check passes. The 0.1.10 production deploy
-crash-looped on it. `JPAPersistenceStrategy` now sets
+so `DatabaseProvider`'s startup check passes. `JPAPersistenceStrategy` now sets
 `eclipselink.login.encryptor` to `PlaintextPasswordEncryptor` (identity both
 ways); `JPAPersistenceStrategyPasswordTest` bootstraps against a real role
 with a hex password. Anything else that builds an EMF must do the same.
+
+
+**SQL run beside a live app bypasses EclipseLink's shared cache**: an edit or a
+token revoke made in psql is masked until the entity is evicted or the app
+restarts. Change data through the managers (or the API), or restart.
 
 ### Shared cache sizes
 
@@ -66,16 +60,13 @@ EclipseLink's shared cache is sized in `pressroom.properties`
 `eclipselink.` key; `persistence.xml` properties are **not** read, since
 `PressroomPersistenceUnitInfo.getProperties()` is empty). Every type is
 `SoftWeak`: the N most recently cached objects are held softly, the rest
-weakly. **Entries 5000, revisions 100, everything else 1000.** Until
-2026-10-22 nothing was configured, so every type had EclipseLink's 100.
+weakly. **Entries 5000, revisions 100, everything else 1000.** EclipseLink's default is 100.
 
 - **Why it matters: a permalink is a find by id.**
   `getWeblogEntryByAnchor` maps the anchor to an id
   (`entryAnchorToIdMap`) and calls `em.find`, which costs no SQL while the
   entry is cached. At 100, entries past the most recent 100 went at every GC
-  and the next permalink re-read the row: a profiling run (10 weblogs x ~3k
-  entries) ran `SELECT ... FROM weblogentry WHERE (id = $1)` 207,012 times
-  for 207,005 permalinks, and each rebuilt entry then lazily re-read its tags.
+  and the next permalink re-read the row (and lazily re-read its tags).
   `EntryCacheSizeTest` reads 300 entries, collects garbage, reads them again:
   200 row reads at 100, none now.
 - **Memory bound.** Measured per cached entry: ~4.4 KB with three tags,
@@ -126,7 +117,7 @@ enforces discoverability, shape and idempotency. Three appliers read the same
 files: `bin/db/migrate.sh` (deploy), `DatabaseInstaller` (install wizard),
 and the test harness.
 
-Recent examples: `V039__weblog_site_space.sql` adds `weblog.site_space boolean
+Examples: `V039__weblog_site_space.sql` adds `weblog.site_space boolean
 NOT NULL DEFAULT false` and a partial unique index `weblog_one_site_space ON
 weblog (site_space) WHERE site_space` (at most one site space).
 `V040__privacy_page_reference.sql` rewrites `site.privacy.page` from a bare slug
@@ -182,17 +173,14 @@ silently loses the speed-up, never correctness.
 ### Entry tags and the shared cache
 
 EclipseLink's shared cache keeps an entry's loaded tags with it, but only
-for the entries it still holds (see "Shared cache sizes" above; at the old
-default of 100 an entry beyond that was weakly held and dropped at the next
-GC). Every list query
+for the entries it still holds (see "Shared cache sizes" above). Every list query
 still runs its SQL; a dropped entry is rebuilt from the row with its tags
-unloaded, and feeds and API lists then read each one's tags alone (418,547
-reads in a 4.5-minute profiling run, with concurrent renders queued on each
-entry's synchronized lazy load). **`getWeblogEntries` with `maxResults > 0`
+unloaded, and feeds and API lists then read each one's tags alone (with
+concurrent renders queued on each entry's synchronized lazy load). **`getWeblogEntries` with `maxResults > 0`
 (a page: feeds, the API list, theme pagers) asks for an IN batch of
 `e.tags` by query hint and loads the tags before returning**: one
 `entryid IN (...)` read per page, nothing per entry. Theme list pages, which
-show no tags, now pay that one read when their entries were rebuilt.
+show no tags, pay that one read when their entries were rebuilt.
 
 **Why not `<batch-fetch>` on the mapping** (tried, reverted): a batch value
 holder keeps the query that built its entry, and that query every row it
@@ -219,8 +207,7 @@ CONSTRAINT weta_weblog_tag_uq DO UPDATE` and then, in a second statement
 (a fresh READ COMMITTED snapshot, so it sees whoever held the lock before),
 recomputed: a weblog row from that weblog's entries, the site-wide row as
 the **sum of the tag's weblog rows** (each entry has one weblog, so it is the
-same number; until 2026-10-22 it rescanned every entry carrying the tag,
-~20 ms a save and the top database cost under load). A row at zero is
+same number; a rescan of every entry carrying the tag cost ~20 ms a save). A row at zero is
 deleted, after the sum. The sum is exact because every transaction that
 changes a weblog row takes the site-wide lock afterwards and holds it to
 commit, so the last to sum sees every other weblog row committed; summing
@@ -239,33 +226,26 @@ still has a row for at commit; each falls to zero and leaves the sums.
 From its first tag to its commit it holds the site-wide rows of all those
 tags, so saves on any weblog touching them wait that long (a few
 statements per tag).
-Until 2026-10-22 it bulk-DELETEd the weblog's rows mid-transaction, out of
-lock order, and recounted only the names its rows had when it started, so
-a draft published in that window left its new tag's site-wide row
-counting a deleted entry. Weblog deletion is one transaction (until
-2026-10-22 it committed three times on the way, so a failure part-way left
-a weblog without its media, or without its entries); its tag rows,
+Weblog deletion is one transaction: its tag rows,
 aggregates, entries and categories go in the one commit, and its media
-files leave the disk only after it (`WeblogDeletionAtomicityTest`).
+files leave the disk only after it (`WeblogDeletionAtomicityTest`); it must not bulk-DELETE the weblog's rows
+mid-transaction, out of lock order, or recount only the names it started with (a draft published
+in that window would leave a deleted entry counted in its site-wide row).
 Weblog creation (`addWeblog`, `getOrCreateSiteSpace`) is one transaction
-too since 2026-11-03: the weblog, its creator's permission, its categories
-and its media directory commit together (`WeblogCreationAtomicityTest`;
-before, the weblog row committed first, so a later failure left a weblog
-nobody could use).
+too: the weblog, its creator's permission, its categories
+and its media directory commit together (`WeblogCreationAtomicityTest`).
 **The recount depends on READ COMMITTED** (a fresh
 snapshot per statement), which nothing pins; under REPEATABLE READ the lock
 statement would fail with serialization errors instead (fails closed).
 **`lastused`** (behind popular-tags-in-the-last-N-days) moves only when a
 row is created or its count actually changes, not on every save that
-touches the tag, as it did before 2026-10-22. Two earlier designs failed:
-an unlocked read-modify-write (duplicate keys and lost increments: a
-2026-10-22 profiling run had 21 HTTP 500s in 1,500 creates, 152 of 210 rows
-low), then atomic per-save deltas taken from the entry as loaded (two saves
+touches the tag. Two designs failed:
+an unlocked read-modify-write (duplicate keys and lost increments, HTTP 500s), then atomic per-save deltas taken from the entry as loaded (two saves
 of the same entry, both loaded as a draft, each added the tag: a double-
 clicked publish counted 2). Tag reads inside the saving transaction see the
-old counts until it commits. V034 made the constraint `UNIQUE NULLS NOT
-DISTINCT`, so it also guards the site-wide rows a plain `UNIQUE` let
-duplicate, and recomputed every total. The entity is `cacheable="false"`:
+old counts until it commits. The constraint is `UNIQUE NULLS NOT
+DISTINCT` (V034), so it also guards the site-wide rows a plain `UNIQUE` lets
+duplicate. The entity is `cacheable="false"`:
 EclipseLink's shared cache never sees the native writes.
 `TagAggregateConcurrencyTest` reproduces each failure.
 
@@ -288,8 +268,7 @@ title: `foo1` generated from "foo" (with `foo` taken), a chosen `foo1` and
 one generated from the one-word title "foo1" are one anchor ("foo 1" gives
 `foo-1`; `createAnchorBase` joins words with the separator).
 Creates of a weblog are therefore serialised from the save to the commit;
-edits keep their anchor and take no lock. Before the lock, 8 concurrent
-same-titled creates committed 8 entries with one anchor.
+edits keep their anchor and take no lock.
 
 - **Claims within one transaction:** the check's query does not flush, so
   it cannot see an entry saved earlier in the same transaction. The
@@ -309,7 +288,7 @@ same-titled creates committed 8 entries with one anchor.
   (once), which is what puts the lock on the connection that commits. A
   second `beginEarlyTransaction` nests it; the commit then ends only the
   inner level, and the connection stays idle in transaction holding the lock
-  (a two-entry transaction stalled the next create of the weblog for 100 s).
+  (it stalled the next create of the weblog for 100 s).
 - **Lock order with the tag recount:** the lock is the first lock a create
   takes (nothing is flushed first), and `TagAggregateStore` takes its row
   locks only at commit, after every save, so a waiter here holds no tag row.
@@ -330,7 +309,7 @@ same-titled creates committed 8 entries with one anchor.
 `userrole (username, rolename)`, `pressroom_permission (username, objectid,
 objecttype)` and `weblogcategory (websiteid, name)` carry unique indexes
 (`ur_username_rolename_uq`, `perm_username_object_uq`, `wc_weblog_name_uq`)
-since 2026-11-03. Before, the managers checked and then persisted for the
+Before the indexes, the managers checked and then persisted for the
 commit, so two overlapping requests (a double-submitted form, a retried API
 call) both stored a row, and every later `getSingleResult` lookup failed on
 the pair with `NonUniqueResultException`: a 500 for that user or category,

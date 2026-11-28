@@ -43,3 +43,29 @@ then [architecture.md](architecture.md).
 | File | Covers |
 |---|---|
 | [pressroom-cutover.md](pressroom-cutover.md) | The one-time 0.4.x to 0.5.0 rename cutover, per host |
+
+## Former CLAUDE.md sections
+
+Code comments written before the split say "see CLAUDE.md, <section>". This
+table resolves them.
+
+| Former CLAUDE.md section(s) | Now in |
+|---|---|
+| Frontend build; Testing Commands; Parallel agents in worktrees; CI: three tiers | [build-and-ci.md](build-and-ci.md) |
+| Coverage gates; Static-analysis gates; Log-only catches; Policy: defensive branches and the diff-coverage gate | [quality-gates.md](quality-gates.md) |
+| The IT harness cleans up by identity; Permutation coverage; Browser ITs run class-parallel; BrowserHealth; Run the browser suite at BOTH context paths; the `createUser!save.rol` 403 ("MECHANISM NOT ESTABLISHED", root-caused in "A click is not a barrier") | [browser-its.md](browser-its.md) |
+| Database; Schema changes | [database.md](database.md) |
+| Architecture Overview (DI rules, packages, patterns, Security Architecture, Database Schema, Search) | [architecture.md](architecture.md) |
+| Theme System; Themes; Templates (render-cache expiry, loader caching, Velocity leniency); entry/page title escaping | [themes-and-templates.md](themes-and-templates.md) |
+| Media Pipeline | [media.md](media.md) |
+| SEO; Travel; Plugin System; Shortcodes | [content-features.md](content-features.md) |
+| Configuration Files; Development vs Production; Configuration scope | [configuration.md](configuration.md) |
+| Passwords; The admin account tool (first admin, lost password) | [passwords.md](passwords.md) |
+| Admin UI (React structure, routes, shared components, cutover checklist, what stays JSP); Categories | [admin-ui.md](admin-ui.md) |
+| Comments (admin); Entry editing; Trash; Pages | [entries.md](entries.md) |
+| Redirects; Virtual hosts | [routing.md](routing.md) |
+| Comments (reader) | [comments.md](comments.md) |
+| Audience; Analytics; the analytics contract | [audience-and-analytics.md](audience-and-analytics.md) |
+| Automation API; MCP endpoint; New-weblog needs | [api.md](api.md) |
+| Reader sign-in (SSO) | [sso.md](sso.md) |
+| Front page discovery (`/`, "more from the site", places) | [discovery.md](discovery.md) |

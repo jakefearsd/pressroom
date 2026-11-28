@@ -3,6 +3,16 @@
 Date: 2026-11-01. Status: draft for Jake's approval. Covers two repositories:
 Pressroom (`~/source/pressroom`) and jakemon (`~/source/jakemon`).
 
+> **Amended 2026-11-27 (SA-30 on the wiki's `SimpleAgilityDecisionLog`):
+> Parts 2 and 3 are deferred.** jakemon's `visibility-notifier` polls Pressroom's
+> sitemaps every 5 minutes and sends URLs whose `<lastmod>` is new, moved or gone
+> to IndexNow, plus a Search Console resubmit. That meets goals 3 and 4 (within
+> minutes, Pressroom never calls a search engine) with no outbox, no intake endpoint
+> and no Pressroom change. The cost: Pressroom's sitemap `<lastmod>` must move when,
+> and only when, an entry's public content does. Parts 2 and 3 come back if a
+> change is seen to be missed, if a removal must be told before the sitemap drops
+> the URL, or when a second consumer of publish events appears. Part 1 is unaffected.
+
 ## Intent
 
 Search engines should find a Pressroom post soon after it goes live, learn when

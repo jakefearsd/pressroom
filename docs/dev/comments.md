@@ -1,20 +1,20 @@
 # Comments (reader)
 
-> The moderation screen (`Comments.jsp`, `CommentsModerationController`) is a React screen since wave 1 (docs/dev/admin-ui.md, "Per-wave notes"); references below to them describe deleted code. The API and the rules hold.
+> The moderation screen is React (docs/dev/admin-ui.md); the API and the rules below hold.
 
-Comments by signed-in readers, shipped 2026-10-12. Spec and acceptance
-criteria: `docs/superpowers/specs/2026-10-12-reader-comments-design.md`
-(rulings R3 to R7 below amend it where the code differs). Readers get their
-account from Google sign-in (`docs/dev/sso.md`). The W1 comment subsystem
-(V022 removed it) is not restored; nothing of it survives.
+Comments by signed-in readers. Spec and acceptance criteria:
+`docs/superpowers/specs/2026-10-12-reader-comments-design.md` (rulings R3 to R9
+below amend it where the code differs). Readers get their account from Google
+sign-in (`docs/dev/sso.md`). The old W1 comment subsystem (V022 removed it) is
+not restored.
 
 ## A sweep for "comment" must leave alone
 
 - **`pressroom_audit_log.comment_text`**: the audit log's own change note.
 - **`util/GenericThrottle`**: it throttles `ContactController`
   (`contact.throttle.*`), `NewsletterController`
-  (`newsletter.subscribe.throttle.*`) and `PasswordResetController`
-  (`passwordreset.throttle.*`), and now `CommentService`.
+  (`newsletter.subscribe.throttle.*`), `PasswordResetController`
+  (`passwordreset.throttle.*`) and `CommentService`.
 - **`roller_comment`**: the dead W1 table name. V002 still creates it and V022 <!-- rebrand:keep -->
   drops it. `SchemaMigrationTest` keeps it in `REMOVED_FEATURE_TABLES`.
 - **Search index**: `IndexOperation` writes no `C_CONTENT`; `SearchOperation`
@@ -46,12 +46,12 @@ Migration `bin/db/migrations/V031__reader_comments.sql` (idempotent).
   `countComments(weblog, status[, entry])` (what `getComments` lists, replies
   included: the moderation pager's count), `countForEntry` (top-level only: the
   entry page heading's number, which the entry editor shows),
-  `getPendingForEntryAndAuthor`,
-  `getPublishedIdsForEntryAndAuthor`, `getCommentsByAuthor`, `isTrusted`,
-  `getWeblogsWithPublishedCommentsBy`, `removeCommentsForEntry`,
-  `removeCommentsByAuthor`. Callers flush before `getPublishedForEntry`.
-  `removeWeblogEntry` and `removeUser` call the manager's removals first, so
-  EclipseLink's shared cache stays coherent (see hazards).
+  `getPendingForEntryAndAuthor`, `getPublishedIdsForEntryAndAuthor`,
+  `getCommentsByAuthor`, `isTrusted`, `getWeblogsWithPublishedCommentsBy`,
+  `removeCommentsForEntry`, `removeCommentsByAuthor`. Callers flush before
+  `getPublishedForEntry`. `removeWeblogEntry` and `removeUser` call the
+  manager's removals first, so EclipseLink's shared cache stays coherent (see
+  hazards).
 
 ## CommentService: the one rule holder
 
@@ -121,23 +121,19 @@ moderation page, the account page, the API. Nothing else saves a
 - Turning comments off keeps moderation and the API working on existing
   comments; only posting (404) and the page section go.
 
-## GlobalPermission.implies fails closed, and why it came first
+## GlobalPermission.implies fails closed
 
-`GlobalPermission.COMMENT = "comment"` is a new global action;
+`GlobalPermission.COMMENT = "comment"` is a global action;
 `role.action.reader=comment`, `editor=login,weblog,comment`,
 `admin=login,weblog,admin,comment` (`pressroom.properties`).
 
-The old `implies` fell through to `return true` for any required action it did
-not recognise: a holder of `login` only was refused `weblog` and `admin` by
-explicit checks, but a new action it had never heard of was granted to anyone.
-Adding `comment` and giving it to readers would have meant every
-`comment`-holding reader implied any unknown action. `implies` now requires
-every required action to be implied (`impliesAction`): `admin` implies all,
-`login` is implied by `login` or `weblog`, `weblog` and `comment` only by
-themselves, and unknown actions only by `admin`. That landed first (Task 1) as
-a security precondition: nothing may grant or check `comment` before it.
-`comment` implies neither `login`, `weblog` nor `admin`, so readers stay refused
-by every controller in `ReaderRefusalSweepTest`.
+`implies` used to fall through to `return true` for any required action it did
+not recognise, so a `comment`-holding reader would have implied any unknown
+action. It now requires every required action to be implied (`impliesAction`):
+`admin` implies all, `login` is implied by `login` or `weblog`, `weblog` and
+`comment` only by themselves, and unknown actions only by `admin`. `comment`
+implies neither `login`, `weblog` nor `admin`, so readers stay refused by every
+controller in `ReaderRefusalSweepTest`.
 
 ## Rendering and cache expiry
 
@@ -180,7 +176,7 @@ by every controller in `ReaderRefusalSweepTest`.
 - `GET /comments/session.rol?entry=<id>`: JSON, `Cache-Control: no-store`; 404
   for an unknown or unpublished entry. Anonymous: `{signedIn:false, signInUrl?}` (absent with SSO off; the return
   path is the entry's own path plus `#comments`, where the script focuses the
-  composer after the sign-in, 0.18.0). Signed in but refused:
+  composer after the sign-in). Signed in but refused:
   `{signedIn:true, canPost:false, reason}` with `reason` one of `closed`,
   `comments-off`, `disabled`, `custom-domain`, `no-permission` (the `CommentRefusal` name,
   lower case with hyphens; the script reads them, so a rename is a contract
@@ -224,27 +220,22 @@ and the site-host URL of such a weblog 301-redirects to the custom domain
 (`docs/dev/routing.md`), so there is nowhere to sign in. Per-domain sign-in
 would be its own spec.
 
-## Moderation page
+## Moderation
 
-`CommentsModerationController` (`/pressroom-ui/authoring/comments.rol`,
-`comments!approve|hide|delete|reply.rol`, `Comments.jsp`, a `Routes` entry and
-CSS marker): needs the weblog `POST` permission. Tabs Awaiting approval
-(default), Published, Hidden; filter `entry=`; single and bulk Approve, Hide,
-Delete (`data-confirm`), inline Reply. `page` is clamped to 0..`MAX_PAGE`
-(client input multiplied into an offset), and the pager counts what the list
-shows, entry filter included. Ids are request parameters, so no log line
-carries a raw one (a CR/LF could forge a line): a refusal names the weblog, or
-the stored comment's id; `WeblogOwnership` logs the weblog for a failed lookup
-of any kind.
+The moderation screen needs the weblog `POST` permission; tabs Awaiting
+approval (default), Published, Hidden; filter `entry=`; single and bulk
+Approve, Hide, Delete, inline Reply. Ids arrive as request parameters, so no
+log line carries a raw one (a CR/LF could forge a line): a refusal names the
+weblog, or the stored comment's id; `WeblogOwnership` logs the weblog for a
+failed lookup of any kind.
 
-**Who sees moderation elsewhere.** Main Menu shows the pending count per weblog
-to a member whose permission row *implies* `POST`
-(`WeblogPermissionView.isCanModerate`), never by looking for the literal
-`post` action: a weblog's creator holds `admin` alone, and Members grants
-single-action rows. The entry editor shows the counts line (top-level
-comments, as the entry page's heading counts) only to a member with `POST`,
-since it links to this page. Weblog Settings has "Allow comments" and "Email
-me when a comment needs approval"; the entry editor has "Comments closed".
+**Who sees moderation elsewhere.** The main menu shows the pending count per
+weblog to a member whose permission row *implies* `POST` (`canModerate`),
+never by looking for the literal `post` action: a weblog's creator holds
+`admin` alone, and Members grants single-action rows. The entry editor shows
+the counts line (top-level comments, as the entry page's heading counts) only
+to a member with `POST`. Weblog Settings has "Allow comments" and "Email me
+when a comment needs approval"; the entry editor has "Comments closed".
 
 ## API and MCP
 
@@ -281,7 +272,7 @@ class names along the cause and next-exception chain (`kinds`): mail
 exception messages quote recipient addresses. Published comments and replies
 never reach the owners' notice. Needs mail configured (`MailUtil.isMailConfigured`).
 
-### Reply emails to readers (0.18.0, Part F)
+### Reply emails to readers
 
 `CommentService.store` calls `CommentNotifier.notifyReplied(reply)` after every
 committed reply: moderation and the API (`reply`) and the public form (`post`
@@ -358,8 +349,7 @@ mail to a user (spec: a leaked link can only turn reply mail off).
 `AccountController`: `/pressroom-ui/account.rol`, `account!saveName.rol`,
 `account!deleteComment.rol`, `account!deleteAccount.rol`,
 `account!saveEmailSetting.rol` and the reader-state actions below
-(`Account.jsp`). It
-requires the global `comment` action (`requiredGlobalPermissionActions`).
+(`Account.jsp`). It requires the global `comment` action (`requiredGlobalPermissionActions`).
 Display name (the screen name), one rule in `business/comments/DisplayNames`
 shared with a reader's first sign-in (ruling R8): judged in exactly the form
 `User.setScreenName` stores (`storedForm` repeats normalising and the setter's
@@ -380,13 +370,13 @@ refused for an account with any weblog permission, `admin`, or any entry it
 created (`WeblogEntryManager.hasEntriesCreatedBy`: bylines are usernames with
 no foreign key).
 
-The **Email section** (`<section id="email">`, Part F) is self-contained: its own
+The **Email section** (`<section id="email">`) is self-contained: its own
 form (`#accountEmailForm`), URL and `account.email.*` messages, so it moves as
 one block when the page is rebuilt. A ticked `notifyReplies` box turns reply
 emails on; an unticked box sends nothing and turns them off. The save redirects
 to `account.rol#email`; a failed save is rolled back and flashed.
 
-**The page as the reader's hub (0.18.0, Part E).** Title "Your account"; the
+**The page as the reader's hub.** Title "Your account"; the
 sections in the spec's order, each a `<section id>` the blog header's "You"
 menu links to: `#saved`, `#following`, `#history`, `#comments`, `#email`,
 `#name`, `#delete` (`AccountControllerReaderStateTest` pins the order;
@@ -407,16 +397,15 @@ confirmation names saves, follows and the reading history, which go by the
 V056 cascade. The rules live in `ReaderStateService` (`docs/dev/sso.md`,
 "Reader state").
 
-## Hazards found while building
+## Hazards
 
-- **`implies` fell through to true** for unknown actions (above). Any new
-  global action needs a test that an unrelated holder does not imply it.
-- **The `eclipselink.refresh` hint corrupts cached replies.** An early
-  `getPublishedForEntry` filtered the fetched reply by status with a refresh
-  hint; afterwards a cached parent whose reply was HIDDEN reported
-  `getReply() == null` to everyone (a second reply was accepted, and deleting
-  the parent left a ghost reply). Now `getReply()` is the true inverse and
-  consumers filter by status.
+- **Any new global action needs a test that an unrelated holder does not imply
+  it** (`implies` once fell through to true).
+- **Do not fetch replies filtered by status with an `eclipselink.refresh`
+  hint**: a cached parent whose reply was HIDDEN then reported
+  `getReply() == null` to everyone (a second reply accepted, a ghost reply
+  after deleting the parent). `getReply()` is the true inverse; consumers
+  filter by status.
 - **DB cascades leave stale shared cache.** `ON DELETE CASCADE` deletes the row
   but EclipseLink still serves the old object. Delete through
   `CommentManager`/`CommentService`, never by relying on the foreign key;
@@ -427,29 +416,23 @@ V056 cascade. The rules live in `ReaderStateService` (`docs/dev/sso.md`,
   thread-safe. The service passes `allowed - 1` and serialises per account.
 - **A NUL in a body** (possible through JSON) makes PostgreSQL reject the
   insert: an unthrottled 500. `normalizeBody` strips controls.
-- **A reused table name** (ruling R3, above).
 - **A double-submitted reply** hits the unique index (SQL state 23505,
   `rrc_reply_to_uq`) at flush; the service maps it to `BAD_REPLY` and releases
   the persistence session, not a 500.
 - **Entry titles are stored escaped, and an untitled entry's `displayTitle`
-  is raw body text.** `Comments.jsp` once escaped `displayTitle` again (a test
-  even locked the double escape in); emitting it bare instead let an
-  unterminated `<img onerror>` in an untitled body through. Print the
-  controller's plain `entryTitles` label once through `fn:escapeXml`, as
-  `Entries.jsp`, `Trash.jsp` and `Account.jsp` do (docs/dev/admin-ui.md).
-- **The cached page must carry no usernames** (R7): an earlier `data-author`
-  exposed an owner's login name on every page they commented on.
+  is raw body text.** Emitting it bare lets an unterminated `<img onerror>` in
+  an untitled body through; escaping it again double-escapes. On a JSP, print
+  the controller's plain `entryTitles` label once through `fn:escapeXml`, as
+  `Account.jsp` does (docs/dev/admin-ui.md).
 - **A test that closes a Spring context can detach runtime config for the
   whole JVM.** A `SpringWebloggerProvider` is a `DisposableBean`; registering
-  it as a bean made `context.close()` call `destroy()`, and ~75 later tests
-  failed on null runtime properties. `CommentsControllerTest` and
+  it as a bean makes `context.close()` call `destroy()`, and later tests fail
+  on null runtime properties. `CommentsControllerTest` and
   `AccountControllerTest` use a non-disposable provider view and an
   `@AfterAll` check.
-- **A permission row's action list is not what it grants.** The Main Menu
-  badge was first gated on `perms.hasAction("post")`, a literal lookup, so a
-  weblog's creator (whose row holds `admin` alone) never saw it. Ask whether
-  the row *implies* the action, as the interceptor does
-  (`WeblogPermissionView.isCanModerate`).
+- **A permission row's action list is not what it grants**: ask whether the
+  row *implies* the action, as the interceptor does, not whether it lists it
+  (a creator's row holds `admin` alone).
 - **Pinned counts break on new routes and fields:** `ApiRouteTableTest`,
   `ToolSchemasTest`, `McpDocsTest`; and `MessageFormatRegressionTest` forbids a
   doubled apostrophe in a key with no placeholder.

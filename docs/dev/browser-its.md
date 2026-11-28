@@ -1,28 +1,20 @@
 # Browser integration tests
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every
-request) so they are read only when this area is being changed. Section
-names are unchanged, so an older "see CLAUDE.md, <section>" pointer
-resolves through the index at the end of `CLAUDE.md`.
-
 ## The IT harness cleans up by identity, not by pidfile
 
 Everything an IT run creates carries its id (`${it.run.id}` = build
 timestamp + reserved HTTP port); the app JVM's command line adds
 `-Dpressroom.it.run=<id>` and `-Dpressroom.it.owner=<pid>@<start time>` (owning
-build). The pidfile scheme it replaced silently leaked an app JVM, a
-chromedriver and a Docker volume per abnormal run
-(`build-helper:reserve-network-port`'s free port meant leaks never collided).
+build). A pidfile scheme silently leaked an app JVM, a
+chromedriver and a Docker volume per abnormal run.
 
 Five mechanisms in `it-selenium/src/test/script/`:
 
 - **`start-app.sh` kills what it started on every failure path** (`trap
-  cleanup EXIT`; INT/TERM become exits). Its readiness timeout used to
-  `exit 1` with the JVM running, skipping `post-integration-test` and so
+  cleanup EXIT`; INT/TERM become exits). A readiness timeout that `exit 1`s with the JVM running would skip `post-integration-test` and so
   `app-stop`.
 - **`sweep-stale.sh` runs first in `pre-integration-test`**, reaps what
-  earlier runs left and **reports every pid and container it takes** —
-  silence was the defect.
+  earlier runs left and **reports every pid and container it takes** (silence hid leaks).
 - **`supervise-run.sh` starts before `pg-start`, detaches, and outlives the
   build.** Failsafe protects cleanup from *test* failures only; an
   *infrastructure* failure in `pre-integration-test` (`pg-wait-ready`,
@@ -40,17 +32,15 @@ Five mechanisms in `it-selenium/src/test/script/`:
 - **Every marker lives in a namespace, and a sweep sees only its own**
   (`IT_NAMESPACE`, default `pressroom.it`, so real runs share one and a real
   sweep still finds every real leftover). `ItHarnessLeakTest` gives each test
-  a random one. Before that it passed alone and failed beside another build:
-  a sweep is machine-wide, so a concurrent sweep (`mvn verify -Pit`, or this
-  class in another checkout) reaped the test's deliberately orphaned fixtures
-  before the test's own scripts could -- reproduced with a sweep looping
-  beside it, which killed the supervisor under test so it never reaped its
-  recorded chromedriver -- and the test's own sweeps reaped other builds'
-  leftovers. Each test also gets its own `IT_CONTAINER_PREFIX`, and that half
-  is not optional: from another namespace a LIVE real run looks unclaimed,
-  so a test sweep on the real prefix would remove its container. Pinned by
-  `aSweepNeverTouchesAStaleAppInAnotherNamespace`. Never set either variable
-  for a real run: its leftovers would be invisible to the next real sweep.
+  a random one: a sweep is machine-wide, so without it a concurrent sweep
+  (`mvn verify -Pit`, or this class in another checkout) reaped the test's
+  deliberately orphaned fixtures (killing the supervisor under test), and
+  the test's own sweeps reaped other builds' leftovers. Each test also gets
+  its own `IT_CONTAINER_PREFIX`, and that half is not optional: from another
+  namespace a LIVE real run looks unclaimed, so a test sweep on the real
+  prefix would remove its container (`aSweepNeverTouchesAStaleAppInAnotherNamespace`).
+  Never set either variable for a real run: its leftovers would be invisible
+  to the next real sweep.
 
 Per run: containers `pressroom-it-postgres-<run id>` and
 `pressroom-it-keycloak-<run id>` (no fixed-name 409 needing `docker rm`); the
@@ -67,26 +57,23 @@ newest.
 `quay.io/keycloak/keycloak:26.0` (`it.keycloak.image`), in dev mode on the
 reserved port `it.kc.port`, importing realm `pressroom-it` from
 `it-selenium/src/test/resources/keycloak/pressroom-it-realm.json`: a confidential
-client `pressroom-it` and eight users (`reader-it`, `unverified-it`, `noname-it`,
-plus `writer-it` and `disabled-it`, which only the promote and disable tests
-change, `commenter-it` and `commenter2-it`, which belong to `CommentsIT`
-alone: it renames and deletes their Pressroom accounts, and `saver-it`, which
-belongs to `ReaderStateIT` alone: its saves, follows and reading history). `noname-it`'s email is `nameless-reader@example.com`: a local part
+client `pressroom-it` and eight users (`reader-it`, `unverified-it`, `noname-it`;
+`writer-it` and `disabled-it`, which only the promote and disable tests
+change; `commenter-it` and `commenter2-it`, which belong to `CommentsIT`
+alone (it renames and deletes their Pressroom accounts); `saver-it`, which
+belongs to `ReaderStateIT` alone). `noname-it`'s email is `nameless-reader@example.com`: a local part
 that is not the username, so criterion 18 tells the email fallback from a
 `preferred_username` one. "Not signed in" is asserted as a 302 **to the login
 page** (`SsoSignInIT.assertSentToLogIn`), never a bare 302: a 302 to
-access-denied is how a signed-in account is refused. The wait is the realm's discovery document, which answers only
-after the import (about 15 s). `pressroom-it.properties` points `sso.oidc.*` at
+access-denied is how a signed-in account is refused. The wait is the realm's discovery document (~15 s after import).
+`pressroom-it.properties` points `sso.oidc.*` at
 `http://localhost:${it.kc.port}` (localhost, because Keycloak takes its
 issuer from the Host it is asked on), so **SSO is on for the whole suite**
-and every login page shows "Continue with Keycloak" (0.18.0; the neutral mark,
-never Google's G, since the issuer is not Google's). **The password form is
-therefore collapsed** under "Author sign-in" on every login page the suite
-opens: a test that types into `#j_username` opens `login.rol?author` (as
-`loginAs` does) or calls `PressroomIT.openAuthorSignIn()`, the one click a
-person makes. **The SSO-off login page and blog surfaces cannot be driven
-here**: the WAR reads the client once at startup and the run has one app, so
-SSO off would need a second app per context path; they are pinned by unit
+and every login page shows "Continue with Keycloak" (neutral mark,
+never Google's G). **The password form is
+therefore collapsed** under "Author sign-in": a test that types into `#j_username` opens `login.rol?author` (as
+`loginAs` does) or calls `PressroomIT.openAuthorSignIn()`. **The SSO-off login page and blog surfaces cannot be driven
+here**: the WAR reads the client once at startup and the run has one app; they are pinned by unit
 render tests (`LoginPageSsoOffCharacterisationTest`, the rendering tests
 named in `docs/dev/sso.md`). `LoginPageIT` and `ReaderSignInSurfacesIT` drive
 the SSO-on surfaces; `LoginPageIT` clears `localStorage["pressroom.authorSignIn"]`
@@ -98,16 +85,14 @@ paths, and `CommentsIT` signs its readers in through it with the shared
 `PressroomIT.signInWithKeycloak` (as do `AdminAttentionIT`, `CommentQueueIT`
 and `ReaderStateIT`). The sign-in callback is built from the Absolute URL
 (blank, every sign-in answers `sso=unavailable`), so **the seed sets
-`site.absoluteurl`** to the run's base URL, as production always has it set:
-`pg-seed-it-data` passes `site_url` (the same string as `it.base.url`) and
+`site.absoluteurl`** to the run's base URL, as production does:
+`pg-seed-it-data` passes `site_url` (same string as `it.base.url`) and
 `seed-it-data.sql` upserts it without the trailing slash, so it equals
 `PressroomIT.baseUrl()` at both context paths. The app adds only missing
 runtime properties at startup, never overwrites one. The sign-in classes
 therefore hold `GLOBAL_CONFIG` **read**; only a class that changes
 `site.absoluteurl` (`VirtualHostIT`, through `setSiteAbsoluteUrl`) takes it
-**write**, and puts back the value it found. Until 2026-11-27 each sign-in
-class set it itself under the write lock, which serialised five classes
-(`CommentsIT` alone is ~85 s) against the ~40 others.
+**write**, and puts back the value it found.
 
 `PressroomPostgresContainer` (the unit suite's shared, never-stopped container)
 adds a JVM shutdown hook behind Ryuk, one process that can be missing.
@@ -145,17 +130,14 @@ Four classes carry the configuration matrix:
 - `ScheduledEntryIT` — a future-dated entry is withheld from pages, its Atom
   feed, and the sitemap.
 
-Comment-related tests and their `postCommentDirectly`/`approveComment`
-helpers were deleted with the comment subsystem in W1; the invite/accept
-ceremony (`invite.rol`) went in W2 — `POST /v1/weblogs/{handle}/members` adds a
+The invite/accept ceremony (`invite.rol`) is gone — `POST /v1/weblogs/{handle}/members` adds a
 collaborator directly and has no `groupblogging.enabled` check of its own
 (only the menu entry is gated).
 
 No reachable browser coverage, documented rather than silently skipped:
 - `user.hideUserNames` — every bundled theme and feed uses
   `$entry.creator.screenName`, never `.userName`, so the flag changes nothing
-  in shipped output. (Per-weblog `analyticsCode` was uncoverable too, gated
-  on `weblogAdminsUntrusted` being off; W2 deleted it — see Analytics.)
+  in shipped output. 
 - `ScheduledEntriesTask` promoting a scheduled entry: an entry is only
   `SCHEDULED` when its pubtime is >1 minute out and the task cadence is whole
   minutes, so observing it costs 1-3 minutes with real variance.
@@ -164,10 +146,7 @@ No reachable browser coverage, documented rather than silently skipped:
 
 `it-selenium/src/test/resources/junit-platform.properties` runs test
 **classes** concurrently (fixed parallelism 4) and **methods** on one thread.
-Re-measured 2026-09-09 across 35 classes: 412s of test time in 3m18s of
-module wall clock. The profile is flat — `ThemeIT` at 27.2s is the slowest,
-`VirtualHostIT` 20.4s, nothing else over 25s. Performance numbers in this
-file go stale; re-measure before quoting one.
+The profile is flat (no class over ~30s); performance numbers go stale, re-measure before quoting one.
 
 Methods stay serial on purpose: an IT class is a narrative (create a weblog,
 edit it, publish, assert the rendered page) whose methods share fixtures
@@ -218,12 +197,11 @@ earlier class left the server in some state fails when it happens to run
 first, which in a class-parallel suite is a nightly coin toss. Run a
 suspect alone (`mvn verify -Pit -DskipUnitTests=true -Dit.test=<Class>`):
 alone, it always runs first. The case that bit: `/` is the discovery page
-only once a site space exists, and the app creates that lazily, on a site
-admin's first visit to the main menu. The SQL seed has none, and the fast
+only once a site space exists, which the app creates lazily on a site
+admin's first visit to the main menu. The SQL seed has none and the fast
 `signInAs` never opens the menu, so `PublicSurfaceIT`'s anonymous site-root
-test failed whenever no other class had opened it first (nightly runs of
-2026-11-20 and 2026-11-22). `PressroomIT.theSiteHasItsSiteSpace` (a
-`@BeforeAll`, once per JVM) now opens the menu as the admin over HTTP, as
+test failed whenever no other class had opened it first.
+`PressroomIT.theSiteHasItsSiteSpace` (a `@BeforeAll`, once per JVM) opens the menu as the admin over HTTP, as
 an installed site would. State that every installed site has belongs in
 the harness, not in whichever test happens to create it.
 
@@ -244,12 +222,11 @@ silently falling back to its nearest binding and logging a line nobody reads.
   and the two disagreeing is the signal. A test that never navigates stays
   on `about:blank` and is correctly exempt. Proof: with the
   `Network.responseReceived` listener disabled, 29 of `RouteSweepIT`'s 31
-  tests fail; before the check, all 31 passed.
+  tests fail.
 - **Keep `selenium-devtools-vNNN` at the newest version the pinned Selenium
   ships.** It is pinned explicitly in `it-selenium/pom.xml`, not taken
   transitively, so a Selenium bump that drops that version breaks the build
-  rather than degrading at runtime (4.49.0 drops v150, which 4.47.0
-  shipped).
+  rather than degrading at runtime.
 - `assertNoBrokenResources` catches any sub-resource that came back
   4xx/5xx.
 - `assertNoFailedRequests` catches requests that produced no response at
@@ -268,22 +245,16 @@ silently falling back to its nearest binding and logging a line nobody reads.
 
 ## A click is not a barrier: wait for the answer
 
-**Symptoms, all one defect** (the two direct 403 sightings were 2026-08-19
-and 2026-09-14, on parallel runs; the "blind" and `#entry` symptoms are from the
-nightlies of 2026-08-31 to 2026-10-01, CI running the suite serially, so nothing
-else was in flight): a 403 on a form's POST target reported by `BrowserHealth`
+**Symptoms, all one defect:** a 403 on a form's POST target reported by `BrowserHealth`
 (`ErrorCasesIT.aDuplicateUserNameIsRefused`, `createUser!save.rol`); "the browser is on <POST target> but this recorder
 saw no network traffic at all" in the NEXT test of the class
 (`ErrorCasesIT.anUnknownWeblogIsNotFound`, which never touches the browser);
 `Element not found {#entry}` right after signing in as another user
-(`MultiUserJourneyIT`, line 128 before 3b6ed5537).
+(`MultiUserJourneyIT`).
 
 **Mechanism.** Chrome runs a form submission (a click's, or a script's
 `form.submit()`) as a task of its own after the click event, so the WebDriver
-click can return before the request exists. On a loaded runner it does: the
-"blind" failure leaves the browser on a POST target that only the PREVIOUS
-test submits, which is possible only if that test ended with its POST still
-unanswered. `BrowserHealth.settle()` waits for silence among events, and an unsent request
+click can return before the request exists. `BrowserHealth.settle()` waits for silence among events, and an unsent request
 makes none, so it returns at once too. A test that then reads the page reads
 the page it clicked on; one that signs out (`logout()` clears the cookie jar
 and invalidates the session) sends the late POST with no session, and
@@ -291,10 +262,10 @@ and invalidates the session) sends the late POST with no session, and
 response also carries a fresh anonymous session cookie. Where that answer
 lands is timing only: in the same test's health check; over the cookie
 `signInAs` has just installed for the next user, so the next page bounces to
-the login form (the `#entry` failure); or -- the submission still carries the
+the login form (the `#entry` failure); or -- the submission carries the
 click's user activation -- as a navigation that overrides the next test's
 `about:blank`, so ChromeDriver's `get` returns on the POST's answer before the
-new recorder's listeners exist (the "blind" failure).
+new recorder's listeners exist (the "blind" failure, which leaves the browser on a POST target only the PREVIOUS test submits).
 
 **Rule.** A click that navigates is followed by a wait only the NEW page can
 satisfy. `PressroomIT.clickAndAwaitNewPage(element)` (and
@@ -311,18 +282,12 @@ use it: the wait fails after 10 s saying no navigation started.
 **Reproduction.** `IT_LATE_CLICK_MS=<ms> mvn verify -Pit` makes every trusted
 click on a submit button or navigating link take effect that late
 (`BrowserHealth.delayNavigatingClicksIfAsked`): the starved runner made
-deterministic. At 150 ms, before the fix, running the 7 suspect classes
-(run e1), 6 tests in 5 classes failed (`MultiUserJourneyIT` x2,
-`EntryRevisionIT`, `UserAdminIT`, `AuthoringJourneyIT`, `MediaBulkUploadIT`),
-every one a wait the old page satisfied; the whole suite ran under late-click
-only after the fix (run f1), and all 140 passed. The CI failures themselves
-need the POST to land in a narrower window, so they were reproduced by
-repeating the exact sequence over a sweep of delays: the `ErrorCasesIT` pair,
-144 repetitions at 20-135 ms, failed 14 times (13 times with the CI "blind"
-message, once with the CI 403) with 70 `Invalid CSRF token` refusals in the
-app log, then 0 failures and 0 refusals with `clickAndAwaitNewPage`; Bob's
-delete then Alice's editor, 72 repetitions at 90-136 ms, failed 12 times with
-the CI `Element not found {#entry}` (13 refusals), then 0 and 0. A fixed delay
+deterministic. At 150 ms the old waits failed in `MultiUserJourneyIT`,
+`EntryRevisionIT`, `UserAdminIT`, `AuthoringJourneyIT` and `MediaBulkUploadIT`,
+every one a wait the old page satisfied. The CI failures need the POST to
+land in a narrower window; repeating the `ErrorCasesIT` pair at 20-135 ms
+delays reproduced both CI messages and 70 `Invalid CSRF token` refusals in the
+app log (0 with `clickAndAwaitNewPage`). A fixed delay
 cannot catch a test that asserts an ABSENCE and passes on the old page (that
 is how `ErrorCasesIT` hid) nor a scripted `form.submit()`, so review those by
 hand. Run `IT_LATE_CLICK_MS=150` after adding a test that clicks.
@@ -330,22 +295,19 @@ hand. Run `IT_LATE_CLICK_MS=150` after adding a test that clicks.
 ## Run the browser suite at BOTH context paths before shipping routing changes
 
 `mvn verify -Pit` covers the root context; `mvn verify -Pit -Dit.context.path=pressroom`
-alone exercises a servlet prefix end-to-end. The prefix pass found a defect
-the root pass could not; `SeoController.robots()`'s test, already under
-`/pressroom`, had hardcoded the buggy url. A fixture pinning a context path must
+alone exercises a servlet prefix end-to-end. The prefix pass finds defects
+the root pass cannot (`SeoController.robots()`'s test had hardcoded the buggy url). A fixture pinning a context path must
 *derive* its expected url, never hardcode a shape.
 
-## Pages and media ITs on the React screens (wave 2)
+## Pages and media ITs on the React screens
 
 `support/PagesMediaApp` names the routes and the few shared controls: `awaitPageEditor`, `awaitPagesList` (the table
 or the empty invitation: `#pages-list-marker` exists while the query is still loading), `savePage` (waits for the
 editor's status to read "Saved": a save is an XHR, not a navigation, and a banner alone cannot tell this save from the
 last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` fall
-back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit-modal
-iframe dances (`onClickEdit`, `reenterFrameAfterPost`) are gone: the edit screen is a page. `MediaCropIT`'s
-hidden-lightbox race has no counterpart (a `ResizeObserver` seeds the selection whenever the canvas gets a size).
+back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry). `MediaCropIT` has no hidden-lightbox race (a `ResizeObserver` seeds the selection whenever the canvas gets a size).
 
-## Interaction ITs added by the 2026-11-26 browser pass
+## Interaction ITs
 
 `MembersIT` (grant, change, remove a member, each checked as that person; an Author is answered 403 by the
 Members API, a stranger 404; nobody lowers their own role), `StylesheetIT` (copy, edit, save, the public

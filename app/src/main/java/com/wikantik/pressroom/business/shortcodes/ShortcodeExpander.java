@@ -73,7 +73,7 @@ import org.slf4j.LoggerFactory;
  * ({@code EntryRenderer}), before
  * {@code HTMLSanitizer.conditionallySanitize} -- shortcodes are not
  * opt-in-per-entry the way named {@code WeblogEntryPlugin}s are (deliberate
- * contract change; see docs/superpowers/plans/2026-08-01-stage2-wave1-media-seo.md).
+ * contract change; see docs/dev/content-features.md, "Shortcodes").
  *
  * <p>Caching: expansion is deterministic for a given entry text and media
  * metadata, so it is safe inside the whole-page render caches

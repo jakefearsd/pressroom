@@ -1,11 +1,8 @@
 # Admin UI
 
-Developer notes moved out of `CLAUDE.md` (which is sent with every request) so they are read only when this
-area is being changed. Section names the older "see CLAUDE.md, <section>" pointers use are kept.
-
 The admin is a React app (`app/frontend/src/admin`) served by one JSP shell. Spec:
-`docs/superpowers/specs/2026-11-25-react-admin-migration-design.md`. Every admin screen is React since the wave 5
-retirement; what is still server-rendered is listed under "What stays JSP, and why".
+`docs/superpowers/specs/2026-11-25-react-admin-migration-design.md`. Every admin screen is React; what is still
+server-rendered is listed under "What stays JSP, and why".
 
 ## Admin UI
 
@@ -105,7 +102,7 @@ retirement; what is still server-rendered is listed under "What stays JSP, and w
   `.form-stacked` on a form puts labels above the fields. Sidebar blocks are `.sidebar-group` with a
   `.sidebar-label`, not a Bootstrap card.
 
-### Cutover checklist (migrating a screen; wave 5 retired the server UI with it)
+### Cutover checklist (migrating a screen)
 
 1. **Read the old screen, its controller and view model first.** The React screen keeps the ids, classes and
    message keys of the markup it replaces (ITs, CSS and `Routes` select on them). Logic the view model did
@@ -129,9 +126,7 @@ retirement; what is still server-rendered is listed under "What stays JSP, and w
 ### LegacyAdminRedirects
 
 `ui/core/filters/LegacyAdminRedirects` (the table), `LegacyAdminRedirectFilter` (the 302), `MenuHelper.appPath`
-(reads the same table). Covers every former admin `.rol` GET: menu, traffic, site traffic, weblog settings, theme,
-templates, stylesheet, members, submissions, remove, pages, media, entries, trash, comments, categories, global
-config, setup, businesses, maintenance, tokens, users, agents, profile. The redirect carries the query parameters
+(reads the same table). Covers every former admin `.rol` GET. The redirect carries the query parameters
 the table names and drops the rest (the old `page` number is dropped: first page).
 
 ### What stays JSP, and why
@@ -161,14 +156,14 @@ opts in by markup, `data-reveal` on the input (it needs an `id`; on `<form:passw
 - **Ownership-check every id.** The permission interceptor only vouches for the *action* weblog, so a global by-id
   lookup lets any editor rewrite any weblog's data. Every by-id lookup goes through `WeblogOwnership` (`entry`,
   `page`, `trashedPage`, `template`, `comment`, `formSubmission`, `mediaFile` (a file's weblog is its directory's),
-  `publicImage`) or `BaseController.lookup*`'s successors in the API's base classes; a blank id is absent, a lookup
+  `publicImage`) or the API's base-class lookups; a blank id is absent, a lookup
   that throws reads as absent, and the raw id is never logged. A foreign `moveTo` or `targetCategoryId` re-files
   entries into someone else's blog, so it needs the check too.
 - **An admin cannot lock themselves out**: on their own account the person editor refuses unticking Administrator
   (`userAdmin.cantChangeOwnRole`) and Enabled (`userAdmin.error.cantDisableSelf`), checked in `AdminApi.patchUser`
   (`AccountRules.selfLockoutProblems`) before anything on the form is applied.
 - **Admin > Users is a list**: every account, All / People / Agents tabs and a `q` filter the server applies
-  (`UserManager.getAccounts`). `UserDataServlet` is gone (it let any editor list every account).
+  (`UserManager.getAccounts`). No endpoint may let a non-admin list every account.
 - **Global Config validates `site.privacy.page`** as a page reference (`PageReference`): `slug` is a published site
   page, `handle/slug` a published page on that blog. Checked by `SiteSettingsRules` (shared with
   `PATCH /api/v1/admin/config`) only when the value changed; an unknown or draft page, or a lookup that throws,
@@ -212,136 +207,105 @@ opts in by markup, `data-reveal` on the input (it needs an `id`; on `<form:passw
   `features.searchEnabled`).
 - **`URLUtilities.getQueryString` URL-encodes both key and value**; every caller passes RAW values (pre-encoding
   double-encodes).
-- The Blogger XML-RPC API and `weblog.bloggercatid` are gone (`V023__drop_w2_fossils.sql`).
 
 ### Per-wave notes
 
-- **Wave 1 (entries, editor, trash, comments, categories)**: `/weblogs/:handle/entries` filters `status category
-  tags text startDate endDate sortBy offset`; `entries/new?mediaId=` seeds an entry from media files; comments
-  take `?status=PENDING|PUBLISHED|HIDDEN`, `?entry=<id>`, `offset`, and `GET .../comments` returns `total` and takes
+Current facts about screens, by area.
+
+- **Entries, editor, trash, comments, categories**: `/weblogs/:handle/entries` filters `status category tags text
+  startDate endDate sortBy offset`; `entries/new?mediaId=` seeds an entry from media files; comments take
+  `?status=PENDING|PUBLISHED|HIDDEN`, `?entry=<id>`, `offset`, and `GET .../comments` returns `total` and takes
   `topLevel=true`. Emptying the publish time sends `clear: ["pubTime"]`. The category dialogs are one
   `CategoryDialog` (POST or PATCH) and `RemoveDialog` (a category in use needs a `moveTo`). `editor.mode.*` labels
   are composed; the keys are listed in `EditorSurface.tsx`'s header.
-- **Wave 2 (pages and media)**: the strand "Add posts" control is a search over the entries `text` search (20
-  results); the page trash shows the retention from `meta.pageTrashRetentionDays`; uploads share description,
-  copyright and tags by PATCH afterwards; search sends `q`, `type`, `largerThan` (bytes), `tags`; Delete folder is
-  offered for an empty, non-default folder; Replace file (`PUT .../media/{id}/content`) is sent first on Save;
-  Crop loads the Cropper.js v2 webjar on demand (`crop.ts`).
-- **Wave 3 (settings, create, theme, templates, stylesheet, members, inbox, remove)**: `subscribeForm` is
+- **Pages and media**: the strand "Add posts" control is a search over the entries `text` search (20 results); the
+  page trash shows the retention from `meta.pageTrashRetentionDays`; uploads share description, copyright and tags
+  by PATCH afterwards; search sends `q`, `type`, `largerThan` (bytes), `tags`; Delete folder is offered for an
+  empty, non-default folder; Replace file (`PUT .../media/{id}/content`) is sent first on Save; Crop loads the
+  Cropper.js v2 webjar on demand (`crop.ts`).
+- **Settings, create, theme, templates, stylesheet, members, inbox, remove**: `subscribeForm` is
   `on`/`offNoList`/`offNotConfigured`, `customDomainOutsideCertZone` is the "no wildcard certificate" warning,
   `GET /v1/meta` carries `maxEntriesPerPage`; create-weblog prefills from `GET /v1/me/profile`. The theme preview is
   not an admin screen and stays (`/pressroom-ui/authoring/preview/{handle}?theme=`, `ServletRegistrationConfigTest`).
   Template action labels are `ComponentType`'s names copied into `Templates.tsx` (`TemplateActionNamesDriftTest`).
-- **Wave 4 (people and site screens)**: `RequireAdmin` guards the admin routes; `UserView` carries `weblogCount` and
+- **People and site screens**: `RequireAdmin` guards the admin routes; `UserView` carries `weblogCount` and
   `lastActive`; the create form offers the emailed link only while `features.mailConfigured`; Profile hides the
-  password fields for a single-sign-on account (`ProfileView.sso`); Global Config saves only the keys that
-  changed; Setup counts users and weblogs over every page of the list routes; the ITs reach Global Config through
+  password fields for a single-sign-on account (`ProfileView.sso`); Global Config saves only the keys that changed;
+  Setup counts users and weblogs over every page of the list routes; the ITs reach Global Config through
   `PressroomIT.openGlobalConfig` and `clickAndAwaitSavedMessage` (a React save is an API call, so the barrier is the
   success message, not a new page).
-- **Wave 5 (retirement)**: deleted the tabbed and main-menu layouts and their menu-model include, `userStatus`,
-  the editor JSPs (`EditorSurface`, `EditorScript`, `StatusPill`, `SessionExpiryBar`), the standalone editor bundle
-  and the admin-only scripts (`pressroom-draft.js`, `-guard-submit`, `-reorder`, `-strand-parts`), the weblog
-  switcher and menu plumbing in `BaseController`, and the JSP-only tests. The shell now loads
-  `pressroom-editor.css`.
+- The shell loads `pressroom-editor.css` (see "Structure").
 
 ## Agent accounts and API tokens
 
-Spec `docs/superpowers/specs/2026-10-13-agent-accounts-and-token-ui-design.md`; cards
-`docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `forms/forms-token-reveal.html`.
+Cards `docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `forms/forms-token-reveal.html`.
 
-- **The agent page** (`/pressroom-ui/app/admin/agents/:userName`): details, one confirmed Disable/Enable,
-  the Weblogs section and the token section. No password field and no set-password link; the person page
-  sends an agent there, and the API refuses a person-only change on one (`user.notAPerson`).
+- **The agent page** (`/pressroom-ui/app/admin/agents/:userName`): details, one confirmed Disable/Enable, the
+  Weblogs section and the token section. No password field and no set-password link; the person page sends an agent
+  there, and the API refuses a person-only change on one (`user.notAPerson`).
 - **The Weblogs section** (`screens/people/UserWeblogs.tsx` over `UserWeblogsApi`) is on a person's page and an
-  agent's page alike, with the Members page's rules: a weblog keeps one Admin, nothing is granted
-  while `groupblogging.enabled` is off (the section says so), a reader is never granted. Its weblog
-  field is `handle` and the token form's is `pin`: a field named `weblog` is read by
-  `PressroomHandlerInterceptor` as the action weblog.
-- **Both membership screens share `Memberships`** (2026-11): the weblog's Members page
-  (now the React Members screen over `MembersApi`) accepts only `Memberships.LEVELS` (Admin, Author, Limited; `-1`
-  removes) from `perm-<id>` and `permissionString`, refusing the whole save otherwise
-  (`userWeblogs.error.level`), and records `membership.granted|changed|removed` through
-  `AdminLog` exactly as `UserWeblogsApi` does. A permission row whose account no
-  longer resolves (deleted or disabled; the page shows it no control) is skipped, not an
-  NPE that failed every other change in the submission.
-- **The membership decisions live in `Memberships` too** (2026-11-21, spec
-  `2026-11-20-jsp-rules-and-view-models-design.md`, Task 2): `levelProblem(value, removalAllowed)`
-  (`REMOVE` is `-1`), `mayHold(users, account)` (a reader holds no login action), `groupBloggingOff()`,
-  `selfChangeProblem` (Members page) and `leavesNoAdmin` in two shapes: the Members table's posted
-  levels (a row that posted nothing is not counted) and one change on a person's page (counts from
-  the store only when the change takes Admin from an admin; a count that throws refuses). They answer
-  in message keys and booleans, each screen keeping its own wording (`memberPermissions.error.
-  groupBloggingDisabled` vs `userWeblogs.groupBloggingOff`); no problem codes until Tier 4 gives
-  members an API. Neither controller counts admins itself.
-- **The account rules live in `AccountRules`** (same task; `admin.UserNames` is gone): username
-  (present, 255, `username.allowedChars`, taken in any case; `newUserNameProblem` throws when the
-  taken-check cannot run; both create screens log it and refuse with a page-level
-  `generic.error.check.logs`, no field marked), email (`EmailValidator`, trimmed, 255;
-  `EmailUse` REQUIRED / REPLACEMENT / OPTIONAL), screen name (not blank, 255) and the password key
-  (`PasswordRules`). The screens show a violation with `BaseController.addFieldError(model, id,
-  violation, request)` (arguments escaped; these carry none). The full-name requirement and the
-  agent's name/notes checks stay in their controllers.
-- **Column limits on the create screens** (2026-11-21, spec
-  `2026-11-20-jsp-rules-and-view-models-design.md`, Task 2): the new-person and new-agent forms
-  refuse a username, screen name or email address over 255 characters on its own field
-  (`personForm.error.userNameTooLong`, `screenNameTooLong`, `emailTooLong`), the answer the API
-  already gave; an over-long value used to reach the store and fail there as a generic error. The
-  username's length is judged before its characters, as the API judges it. The Weblogs section's
-  grant and change answer a missing `level` with `userWeblogs.error.level`; they used to throw
-  (`List.contains(null)`) and fail as a 500. The edit-person form still judges neither the address
-  nor the screen name (pinned in `AccountScreensCharacterisationTest`; a follow-up).
-- **Category, folder and file names** (2026-11-21, spec `2026-11-20-jsp-rules-and-view-models-design.md`,
-  Task 3): a category name that is blank or over 255 characters is refused on `category_bean_name`
-  (`categoryForm.error.invalidName`, `categoryForm.error.nameTooLong`; both were saved before). A folder
-  name is trimmed and loses one leading slash (it used to be refused), then `default`
-  (`mediaFile.error.view.dirNameReserved`) and over 255 characters (`dirNameTooLong`) are refused on
-  `newDirectoryName`; an inner slash and a taken name keep their unmarked messages. A file rename that is
-  blank or over 255 characters is refused on `mfedit_bean_name` (`MediaFile.error.nameBlank`,
-  `nameTooLong`); a taken name keeps `MediaFile.error.duplicateName`, unmarked. New keys go into the
-  bundles that carry their neighbours (English until translated). `escapeHtml4` leaves an apostrophe
-  alone, so a category name may hold one on both surfaces. The rules run in the spec's order (blank,
-  length, escaping, taken), so a name both over 255 characters and holding `&` answers
-  `categoryForm.error.nameTooLong`, where the screen used to answer `invalidName`. A whitespace-only
-  folder name is `mediaFile.error.view.dirNameEmpty` (it used to create a folder named by the spaces).
-  The category screens also refuse a description over 255 characters on `category_bean_description`
-  (`categoryForm.error.descriptionTooLong`, `CategoryRules.descriptionProblem`, as the API does; final
-  review M4); it used to overflow the column and answer "check the logs".
-  A category edit that sends back the category's stored name is not judged again
-  (`CategoryRules.keepsItsName`, the same predicate as the API's PATCH), so a pre-0.16.0 name holding `&`
-  stays editable; a changed name, a case-only change included, meets every rule. An edit of an id this
-  weblog does not own answers `categoryForm.error.notFound` before the name is judged.
-- **A category name in a flash is escaped** (final review, 0.16.0): the created, saved and removed
-  messages and the duplicate-name error pass the name through `escapeHtml4`, because
-  `tiles/messages.jsp` renders messages bare and the API accepted any name before 0.16.0.
-  `WeblogCategory.setName` strips whole tags but keeps a `<` never closed, so a stored
-  `<img src=x onerror=alert(1) ` became an image with a handler in the "deleted" banner. A valid name is
-  a fixed point of `escapeHtml4`, so nothing visible changes for one; `MessageArgumentEscapingTest` no
-  longer allowlists `category.getName()`. The set-password-link banner escapes the stored address the
-  same way.
-- **Page slugs** (2026-11-21, spec `2026-11-20-jsp-rules-and-view-models-design.md`, Task 4): the page
-  editor refuses a slug a live page of the same weblog holds on `page_bean_slug` (`pageEdit.error.slugTaken`;
-  it used to reach the unique index and answer "check the logs") and a slug over 255 characters
-  (`pageEdit.error.slugTooLong`; likewise). A slug held by a trashed page keeps `slugInTrash`. The slug is
-  judged before the save, so a bad slug beside another field error shows both (the manager's refusal used to
-  surface only when nothing else had erred).
-- **The token form, reveal and revoke are `screens/people/tokens.tsx`**, shared by the agent page, Profile ->
-  API tokens and (the list only) Admin -> API tokens. The secret is a prop of the reveal component and lives
-  in component state alone: no URL, no flash, no storage, no query cache (the mint runs through `useAction`,
-  not a TanStack mutation); Done, navigating away or a reload forgets it, and a reload shows the token list.
-  The API's JSON mint response body is the secret itself and Spring would write it at DEBUG. Keep
-  `org.springframework` at INFO in production.
-- **`revokeToken` answers a `RevokeOutcome`, never a boolean**: `REVOKED` (now, or already was),
-  `NOT_FOUND` (an unknown id, or a token outside the required owner) and `FAILED` (the store threw).
-  Revoke is the safety action, so a store failure is never reported as "no such token": the admin is
-  told to check the logs while the token may still be live. A new caller keeps the three cases apart.
-- **The last sign-in** is stamped by `LastLoginRecorder`, an `InteractiveAuthenticationSuccessEvent`
-  listener: form login, remember-me and SSO publish that event and HTTP Basic does not, so an API call
-  is not a sign-in. An agent's "last active" is its newest token use instead.
-- **New message keys go into all eight bundles** (English until translated);
-  `AgentAccountMessagesTest` checks the `userList.`, `personForm.`, `userWeblogs.`, `apiTokens.` and
-  `agent.` prefixes.
+  agent's page alike, with the Members page's rules: a weblog keeps one Admin, nothing is granted while
+  `groupblogging.enabled` is off (the section says so), a reader is never granted. Its weblog field is `handle` and
+  the token form's is `pin`: a field named `weblog` is read by `PressroomHandlerInterceptor` as the action weblog.
+- **Both membership screens share `Memberships`**: the Members page (React, over `MembersApi`) accepts only
+  `Memberships.LEVELS` (Admin, Author, Limited; `-1` removes) from `perm-<id>` and `permissionString`, refusing the
+  whole save otherwise (`userWeblogs.error.level`), and records `membership.granted|changed|removed` through
+  `AdminLog` exactly as `UserWeblogsApi` does. A permission row whose account no longer resolves (deleted or
+  disabled) is skipped, not an NPE that fails every other change. A missing `level` on grant/change answers
+  `userWeblogs.error.level`.
+- **The membership decisions live in `Memberships`**: `levelProblem(value, removalAllowed)` (`REMOVE` is `-1`),
+  `mayHold(users, account)` (a reader holds no login action), `groupBloggingOff()`, `selfChangeProblem` (Members
+  page) and `leavesNoAdmin` in two shapes: the Members table's posted levels (a row that posted nothing is not
+  counted) and one change on a person's page (counts from the store only when the change takes Admin from an admin;
+  a count that throws refuses). They answer in message keys and booleans, each screen keeping its own wording
+  (`memberPermissions.error.groupBloggingDisabled` vs `userWeblogs.groupBloggingOff`). Neither controller counts
+  admins itself.
+- **The account rules live in `AccountRules`**: username (present, 255, `username.allowedChars`, taken in any case;
+  `newUserNameProblem` throws when the taken-check cannot run; both create screens log it and refuse with a
+  page-level `generic.error.check.logs`, no field marked), email (`EmailValidator`, trimmed, 255; `EmailUse`
+  REQUIRED / REPLACEMENT / OPTIONAL), screen name (not blank, 255) and the password key (`PasswordRules`). Screens
+  show a violation with `BaseController.addFieldError(model, id, violation, request)` (arguments escaped). The
+  full-name requirement and the agent's name/notes checks stay in their controllers.
+- **Column limits on the create screens**: the new-person and new-agent forms refuse a username, screen name or
+  email over 255 characters on its own field (`personForm.error.userNameTooLong`, `screenNameTooLong`,
+  `emailTooLong`), as the API does; the username's length is judged before its characters.
+- **Category, folder and file names**: a category name that is blank or over 255 characters is refused on
+  `category_bean_name` (`categoryForm.error.invalidName`, `categoryForm.error.nameTooLong`); a description over 255
+  on `category_bean_description` (`categoryForm.error.descriptionTooLong`, `CategoryRules.descriptionProblem`). A
+  folder name is trimmed and loses one leading slash, then `default` (`mediaFile.error.view.dirNameReserved`), over
+  255 (`dirNameTooLong`) and whitespace-only (`mediaFile.error.view.dirNameEmpty`) are refused on
+  `newDirectoryName`; an inner slash and a taken name keep their unmarked messages. A file rename that is blank or
+  over 255 is refused on `mfedit_bean_name` (`MediaFile.error.nameBlank`, `nameTooLong`); a taken name keeps
+  `MediaFile.error.duplicateName`, unmarked. Rules run in order blank, length, escaping, taken (a name over 255
+  holding `&` answers `nameTooLong`). `escapeHtml4` leaves an apostrophe alone, so a category name may hold one.
+  A category edit that sends back the stored name is not judged again (`CategoryRules.keepsItsName`, the same
+  predicate as the API's PATCH), so an old name holding `&` stays editable; a changed name, a case-only change
+  included, meets every rule. An edit of an id this weblog does not own answers `categoryForm.error.notFound`
+  before the name is judged. New keys go into the bundles that carry their neighbours.
+- **A category name in a flash is escaped** (`escapeHtml4`): `tiles/messages.jsp` renders messages bare, and
+  `WeblogCategory.setName` strips whole tags but keeps a `<` never closed, so a stored `<img src=x onerror=alert(1) `
+  became an image with a handler in the "deleted" banner. A valid name is a fixed point of `escapeHtml4`;
+  `MessageArgumentEscapingTest` does not allowlist `category.getName()`. The set-password-link banner escapes the
+  stored address the same way.
+- **Page slugs**: the page editor refuses a slug a live page of the same weblog holds on `page_bean_slug`
+  (`pageEdit.error.slugTaken`) and one over 255 (`pageEdit.error.slugTooLong`); a slug held by a trashed page keeps
+  `slugInTrash`. The slug is judged before the save, so a bad slug beside another field error shows both.
+- **The token form, reveal and revoke are `screens/people/tokens.tsx`**, shared by the agent page, Profile -> API
+  tokens and (the list only) Admin -> API tokens. The secret is a prop of the reveal component and lives in
+  component state alone: no URL, no flash, no storage, no query cache (the mint runs through `useAction`, not a
+  TanStack mutation); Done, navigating away or a reload forgets it. The API's JSON mint response body is the secret
+  itself and Spring would write it at DEBUG: keep `org.springframework` at INFO in production.
+- **`revokeToken` answers a `RevokeOutcome`, never a boolean**: `REVOKED` (now, or already was), `NOT_FOUND` (an
+  unknown id, or a token outside the required owner) and `FAILED` (the store threw). Revoke is the safety action,
+  so a store failure is never reported as "no such token": the admin is told to check the logs while the token may
+  still be live. A new caller keeps the three cases apart.
+- **The last sign-in** is stamped by `LastLoginRecorder`, an `InteractiveAuthenticationSuccessEvent` listener: form
+  login, remember-me and SSO publish that event and HTTP Basic does not, so an API call is not a sign-in. An
+  agent's "last active" is its newest token use instead.
+- **New message keys go into all eight bundles** (English until translated); `AgentAccountMessagesTest` checks the
+  `userList.`, `personForm.`, `userWeblogs.`, `apiTokens.` and `agent.` prefixes.
 
-## Needs-attention counts (0.18.0)
+## Needs-attention counts
 
 `GET /v1/me/weblogs` rows carry `pendingComments`, `newInquiries`, `drafts`, `scheduled` and `lastPublished`. The home
 (`Home.tsx`, ordered by `homeOrder.ts`) and the rail badges (`Frame` hands `Rail` the row for the current handle; no
@@ -350,7 +314,7 @@ comment moderation (`Comments.tsx` `refresh`) and `useMarkSubmissionsRead`. The 
 read on load (shared `read_at`) and invalidates only `['me','weblogs']`, never the open list, so the "New" pills stay
 until the next visit. A test that renders `Frame` must stub `/v1/me/weblogs` (the people harness does).
 
-### The comment queue (0.18.0)
+### The comment queue
 
 `/comments` (`CommentQueue.tsx`, scope `none`, `HomeSidebar`) lists PENDING comments across every blog the caller may
 moderate (`GET /v1/me/comments`, session-only; `useCommentQueue`, key `['commentQueue', status, offset]`). Each row

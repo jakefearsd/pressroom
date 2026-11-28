@@ -55,7 +55,9 @@ resolves through the index at the end of `CLAUDE.md`.
 - **Business profiles.** A site admin owns shared `Business` rows
   (the React Businesses screen, `/pressroom-ui/app/admin/businesses`); a blog picks one in Settings and may
   add a place (`placeType` LodgingBusiness, locality, region, country,
-  lat/lng, its own booking URL). `BusinessJsonLd` (via
+  lat/lng, its own booking URL). Lat/lng refuse an exponent before any
+  arithmetic: `BigDecimal.setScale` on `1E-100000000` from an untrusted weblog
+  admin hangs the thread, and only a final review caught it. `BusinessJsonLd` (via
   `UtilitiesModel.businessJsonLd`/`businessPublisherJson`) emits, from
   `#showSeoHead`: on the home page a **second** `application/ld+json` block
   (the LodgingBusiness place node whose `parentOrganization` is the business

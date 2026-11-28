@@ -99,7 +99,8 @@ render caches. The full list is in
 **Larger work gets a spec.** A feature big enough to need design goes in
 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. The spec states the
 acceptance criteria concretely enough to write a test against. The plan that
-implements it goes in `docs/superpowers/plans/`.
+implements it goes in `docs/superpowers/plans/` and is deleted once the work
+ships (git history keeps it), so it stops turning up in code searches.
 
 ### Recipes
 
