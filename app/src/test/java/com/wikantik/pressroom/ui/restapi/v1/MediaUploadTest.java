@@ -419,10 +419,10 @@ class MediaUploadTest {
     }
 
     /**
-     * Whole-branch review, Must Fix 1: pressroom_mediafile.content_type is
-     * varchar(50) -- much shorter than name/description -- and a real
-     * browser-supplied MIME type for an ordinary document (e.g. a .docx's,
-     * 73 characters) overflows it. Before this guard, that reached
+     * Whole-branch review, Must Fix 1: pressroom_mediafile.content_type has a
+     * width (255 since V062; it was 50, which a .docx's 71-character type
+     * overflowed), and a browser-supplied MIME type can exceed it. Before
+     * this guard, that reached
      * createMediaFile and threw a bare WebloggerException that upload()'s
      * per-file loop does not catch, killing the WHOLE batch's 207 rather
      * than failing just this one row -- the opposite of the isolation every
@@ -435,8 +435,8 @@ class MediaUploadTest {
         Weblog weblog = aWeblog("myblog");
         MediaFileDirectory dir = aDirectory(weblog, "default");
         when(weblogger.getMediaFileManager().getDefaultMediaFileDirectory(weblog)).thenReturn(dir);
-        String longContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.extra";
-        assertTrue(longContentType.length() > 50, "fixture must actually overflow content_type varchar(50)");
+        String longContentType = "application/" + "x".repeat(244);
+        assertTrue(longContentType.length() > 255, "fixture must actually overflow content_type varchar(255)");
 
         MockMultipartFile good = new MockMultipartFile("file", "good.jpg", "image/jpeg", "aaa".getBytes());
         MockMultipartFile odd = new MockMultipartFile("file", "report.docx", longContentType, "bbb".getBytes());
@@ -479,8 +479,8 @@ class MediaUploadTest {
         Weblog weblog = aWeblog("myblog");
         MediaFileDirectory dir = aDirectory(weblog, "default");
         when(weblogger.getMediaFileManager().getDefaultMediaFileDirectory(weblog)).thenReturn(dir);
-        String longContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.extra";
-        assertTrue(longContentType.length() > 50, "fixture must actually overflow content_type varchar(50)");
+        String longContentType = "application/" + "x".repeat(244);
+        assertTrue(longContentType.length() > 255, "fixture must actually overflow content_type varchar(255)");
 
         MockMultipartFile good = new MockMultipartFile("file", "good.jpg", "image/jpeg", "aaa".getBytes());
         MultipartFile odd = mock(MultipartFile.class);

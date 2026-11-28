@@ -205,8 +205,9 @@ public final class MediaUploads {
                     text.getString("mediaUploads.detail.nameTooLong", new Object[] {MEDIA_NAME_MAX}), null);
         }
 
-        // pressroom_mediafile.content_type is varchar(50) -- a real-world MIME
-        // type (a .docx's, for one, is 73 characters) can overflow it. Left
+        // pressroom_mediafile.content_type is varchar(255) (V062; it was 50,
+        // which a .docx's 71-character type overflowed) and a claimed MIME
+        // type can still overflow it. Left
         // unchecked this reached the manager and threw a bare
         // WebloggerException that the caller (the per-file loop) does not
         // catch, killing the WHOLE batch's 207 rather than failing just

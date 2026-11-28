@@ -260,7 +260,8 @@ class ResponsiveImageRenderingTest {
 
         String body = render("/" + HANDLE + "/entry/nofocal-entry");
 
-        assertFalse(body.contains("object-position"),
+        // inline on an element: the stylesheet's own object-position rules (the [file] preview) are not a focal point
+        assertFalse(java.util.regex.Pattern.compile("style=\"[^\"]*object-position").matcher(body).find(),
                 "files without focal points must render exactly as today:\n" + body);
         assertTrue(body.contains(" style=\"background-color:#"), body);
     }

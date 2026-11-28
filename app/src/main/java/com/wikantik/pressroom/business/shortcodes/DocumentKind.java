@@ -20,6 +20,8 @@ package com.wikantik.pressroom.business.shortcodes;
 import java.util.Locale;
 import java.util.Map;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 /**
  * What a downloadable file is, in the five words an author knows: the
  * {@code [file]} card shows its icon and label. The content type decides
@@ -74,6 +76,12 @@ enum DocumentKind {
     }
 
     /** The kind of a file from its content type, else its extension; unknown or null is {@link #OTHER}. */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Folds a stored content type and a file extension to lower case only to pick a card's "
+                    + "icon and label from two closed lists. It decides nothing about access or serving "
+                    + "(MediaResponseHeaders does, from the stored type as written), and a non-ASCII fold onto "
+                    + "a listed key (KELVIN SIGN to k) can only choose another icon.")
     static DocumentKind of(String contentType, String fileName) {
         if (contentType != null) {
             int semicolon = contentType.indexOf(';');
