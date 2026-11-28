@@ -1,3 +1,9 @@
+## A site (a blog with a custom domain, sites phase 1) has no directory of
+## the install's blogs: its directory address shows the site's posts view,
+## the theme's weblog template, instead.
+#if($model.weblog.siteChrome)
+#includeTemplate($model.weblog "Weblog")
+#else
 #set($fdPageTitle = "Directory")
 #set($fdTab = "directory")
 #includeTemplate($model.weblog "_header")
@@ -13,3 +19,4 @@
 #includeTemplate($model.weblog "_blogdirectory")
 
 #includeTemplate($model.weblog "_footer")
+#end

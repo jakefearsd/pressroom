@@ -256,6 +256,11 @@ A weblog with `weblog.custom_domain` set is served at that hostname's root:
   `PRESSROOM_SITE_ABSOLUTEURL`) — never `getAbsoluteContextURL()`, whose
   `InitFilter` fallback can itself be a custom domain. Unset, the filter
   serves rather than redirects: never a loop.
+- **A custom-domain blog is a site** (sites phase 1): its pages carry no
+  platform chrome (site bar, sign-in and account links, reader controls,
+  More from the site, the colophon's version, the comment form), decided
+  from the weblog so both hosts share one cached page. Templates:
+  `themes-and-templates.md`, "Site chrome".
 - The path form 301s (never `sendRedirect`, whose 302 tells crawlers not to
   transfer ranking). The site sitemap index **omits** custom-domain weblogs:
   an index may only reference its own host's sitemaps.

@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -157,6 +158,19 @@ class ThemeColophonTest {
         }
     }
 
+    /** Stand-in for $model: the weblog the test set (null: none); public, so Velocity can introspect it. */
+    public static final class StubModel {
+        private final Object weblog;
+
+        StubModel(Object weblog) {
+            this.weblog = weblog;
+        }
+
+        public Object getWeblog() {
+            return weblog;
+        }
+    }
+
     /** Stand-in for $url; public, so Velocity can introspect it. */
     public static final class StubUrl {
         public String getLogin() {
@@ -178,6 +192,11 @@ class ThemeColophonTest {
     }
 
     private static String render(Colophon colophon) throws Exception {
+        return render(colophon, null);
+    }
+
+    /** The colophon for {@code weblog} (null: no weblog in the model). */
+    private static String render(Colophon colophon, Object weblog) throws Exception {
         VelocityEngine engine = new VelocityEngine();
         engine.init();
         VelocityContext context = new VelocityContext();
@@ -192,11 +211,7 @@ class ThemeColophonTest {
             }
         });
         context.put("url", new StubUrl());
-        context.put("model", new Object() {
-            public Object getWeblog() {
-                return null;
-            }
-        });
+        context.put("model", new StubModel(weblog));
         StringWriter out = new StringWriter();
         engine.evaluate(context, out, "colophon",
                 Files.readString(WEBLOG_VM, StandardCharsets.UTF_8) + "\n#showColophon($model.weblog)\n");
@@ -262,5 +277,23 @@ class ThemeColophonTest {
                 + "<a href=\"/pressroom-ui/login-redirect.rol\">Sign in</a></span> </p>"),
                 "with nothing else to say the meta line still offers Sign in: " + html);
         assertEquals(1, html.split("colophon-copyright", -1).length - 1);
+    }
+
+    /**
+     * On a site (a blog with a custom domain, sites phase 1) the colophon is
+     * the blog's own: the copyright line and the privacy link stay, the
+     * platform's account link, version and release date go.
+     */
+    @Test
+    void colophonOnASiteKeepsCopyrightAndPrivacyOnly() throws Exception {
+        String html = render(facts(null, "B", "https://x.example/p", "2026-10-24", ""), Map.of("siteChrome", true));
+        assertTrue(html.contains("<p class=\"colophon-copyright\">"), html);
+        assertTrue(html.contains("<span class=\"colophon-privacy\">"), html);
+        assertFalse(html.contains("colophon-account") || html.contains("colophon-version")
+                || html.contains("colophon-released") || html.contains("Sign in"), html);
+        String platform = render(facts(null, "B", "https://x.example/p", "2026-10-24", ""),
+                Map.of("siteChrome", false));
+        assertTrue(platform.contains("colophon-account") && platform.contains("colophon-version")
+                && platform.contains("colophon-released"), platform);
     }
 }

@@ -108,15 +108,16 @@ class SitePlatformPiecesSweepTest {
         a.put("WEB-INF/velocity/templates/weblog/page.vm#-", "favicon: kept (Open Question D)");
         // the frontpage theme (row 13)
         a.put("themes/frontpage/_header.vm#-", "favicon kept (D); brand link to the site, sign-in, You menu, Main menu,"
-                + " Sign out and the Directory tab: row 13, removed in SITE (Task 4)");
+                + " Sign out and the Directory tab: row 13, guarded on siteChrome (a site's brand is the blog's home,"
+                + " no account block, no Directory tab)");
         a.put("themes/frontpage/weblog.vm#-", "Latest across the site and New blogs ($site): other blogs on the"
-                + " home and posts views; an amendment to row 13, removed in SITE (Task 4)");
+                + " home and posts views; an amendment to row 13, guarded on siteChrome (a site lists its own posts)");
         a.put("themes/frontpage/_blogdirectory.vm#-", "the blog directory ($site, other blogs' addresses): row 13,"
-                + " removed in SITE with directory.vm (Task 4)");
+                + " never reached on a site (directory.vm shows the posts view there)");
         // the owner's Edit link into the admin, on each entry of a list
         for (String theme : List.of("journal", "portfolio", "travel")) {
             a.put("themes/" + theme + "/_day.vm#-", "the owner's Edit link ($url.editEntry, the admin): an amendment"
-                    + " (row 16), removed in SITE (Task 4)");
+                    + " (row 16), guarded on the entry's weblog's siteChrome");
         }
         // shared templates outside the blog themes
         a.put("WEB-INF/velocity/templates/error-page.vm#-", "the error page's link home: not a blog page");
@@ -133,34 +134,40 @@ class SitePlatformPiecesSweepTest {
         a.put(WEBLOG_VM + "#showMapAssets", "leaflet from $url.site/webjars: " + ASSET);
         a.put(WEBLOG_VM + "#showContentAssets", "pressroom-content.js from $url.site/pressroom-ui/scripts: " + ASSET);
         a.put(WEBLOG_VM + "#showPageMenu", "legacy rNavigationBar (site link, new entry, settings, sign in/out): row 15,"
-                + " no bundled caller but a documented custom-theme API, so removed in SITE (Task 4)");
+                + " no bundled caller but a documented custom-theme API, so guarded on siteChrome: nothing in SITE");
         a.put(WEBLOG_VM + "#showAuthorMenu", "the authoring menu into the admin: a custom-theme API with no bundled"
-                + " caller (amendment, row 15), removed in SITE (Task 4)");
+                + " caller (amendment, row 15), guarded on siteChrome: nothing in SITE");
         a.put(WEBLOG_VM + "#showAdminMenu", "the admin menu: a custom-theme API with no bundled caller (amendment,"
-                + " row 15), removed in SITE (Task 4)");
+                + " row 15), guarded on siteChrome: nothing in SITE");
         a.put(WEBLOG_VM + "#showSiteFooter", "row 14 (siteDirectory.rol): " + SITE_SPACE_ONLY);
         a.put(WEBLOG_VM + "#showAudienceAssets", "the contact form's endpoint check (kept: " + ASSET + ") and the"
-                + " comment script's endpoint checks (row 7: the comment script lives in this shared script; a site"
-                + " emits no comments slot for it, Open Question A, Task 4)");
+                + " comment script's endpoint checks (row 7: the comment block of this shared script is guarded on"
+                + " siteChrome; a site has no comments slot, Open Question A)");
         a.put(WEBLOG_VM + "#showSubscribeForm", "the subscribe form's $url.site/newsletter/subscribe endpoint: " + ASSET);
         a.put(WEBLOG_VM + "#srPageHit", "a site-wide page hit names its blog: row 11, no other blog in SITE (Task 5)");
         a.put(WEBLOG_VM + "#srHit", "an other-blog hit names its blog: row 11, no other blog in SITE (Task 5)");
-        a.put(WEBLOG_VM + "#showSiteBar", "the site bar: row 1, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showAccountLinks", "account and sign-in links: row 2, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showGoogleSignInAssets", "sign-in assets and the reader stylesheet: row 5, removed in SITE"
-                + " (Task 4)");
-        a.put(WEBLOG_VM + "#showMoreFromSite", "More from the site: row 8, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showPlacesNudge", "the Places sign-in nudge: row 8, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showPlacesYouveBeen", "Places you've been and its recorder: row 8, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showYouMenu", "the You menu: row 2, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showReaderRows", "Continue reading / From blogs you follow: row 4, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showReaderEntryMark", "the reader's read mark: row 5 (reader state, off on a custom"
-                + " domain already), removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showPlacesSource", "the Places server source: row 8, removed in SITE (Task 4)");
-        a.put(WEBLOG_VM + "#showReaderScript", "the reader script, stub and pressroom-reader.js: row 5, removed in SITE"
-                + " (Task 4)");
-        a.put(WEBLOG_VM + "#showColophon", "the colophon's account links: row 9, removed in SITE (Task 4); copyright"
-                + " and privacy stay");
+        a.put(WEBLOG_VM + "#showSiteBar", "the site bar: row 1, guarded on siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showAccountLinks", "account and sign-in links: row 2, guarded on siteChrome: nothing in"
+                + " SITE");
+        a.put(WEBLOG_VM + "#showGoogleSignInAssets", "sign-in assets and the reader stylesheet: row 5, guarded on"
+                + " siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showMoreFromSite", "More from the site: row 8, guarded on siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showPlacesNudge", "the Places sign-in nudge: row 8, guarded on siteChrome: nothing in"
+                + " SITE");
+        a.put(WEBLOG_VM + "#showPlacesYouveBeen", "Places you've been and its recorder: row 8, guarded on siteChrome:"
+                + " nothing in SITE");
+        a.put(WEBLOG_VM + "#showYouMenu", "the You menu: row 2, guarded on siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showReaderRows", "Continue reading / From blogs you follow: row 4, guarded on"
+                + " siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showReaderEntryMark", "the reader's read mark: row 5, off on a site through"
+                + " UtilitiesModel.readerStateOn (no reader state on a custom domain)");
+        a.put(WEBLOG_VM + "#showPlacesSource", "the Places server source: row 8, off on a site through"
+                + " UtilitiesModel.readerStateOn, and its only blog caller (the showMoreFromSite macro) renders nothing"
+                + " there");
+        a.put(WEBLOG_VM + "#showReaderScript", "the reader script, stub and pressroom-reader.js: row 5, guarded on"
+                + " siteChrome: nothing in SITE");
+        a.put(WEBLOG_VM + "#showColophon", "the colophon's account links, version and release date: row 9, guarded"
+                + " on siteChrome; copyright and privacy stay");
         return a;
     }
 

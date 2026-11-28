@@ -16,6 +16,35 @@
 #set($since = 365)
 
 #if(!$model.searchResults)
+    #if($model.weblog.siteChrome)
+    ## A site (a blog with a custom domain, sites phase 1): this blog's own
+    ## posts, pinned first, as the article themes list them; never the
+    ## install's. The same rows, and the same steps, as the site-wide list.
+    #set($pager = $model.getWeblogEntriesPager())
+    <h2 class="fd-label">Latest posts</h2>
+    <div class="fd-posts">
+    #set($fdListed = 0)
+    #set($pinnedEntries = $pager.pinnedEntries)
+    #if($pinnedEntries && !$pinnedEntries.isEmpty())
+        #set($fdPinned = true)
+        #foreach($entry in $pinnedEntries)
+            #set($fdListed = $fdListed + 1)
+            #includeTemplate($model.weblog "_entry")
+        #end
+        #set($fdPinned = false)
+    #end
+    #set($fdDays = $pager.getEntries())
+    #foreach($fdDay in $fdDays.keySet())
+        #foreach($entry in $fdDays.get($fdDay))
+            #set($fdListed = $fdListed + 1)
+            #includeTemplate($model.weblog "_entry")
+        #end
+    #end
+    #if($fdListed == 0)
+        <p class="fd-list-empty">Nothing has been published here yet. The first post will appear on this page.</p>
+    #end
+    </div>
+    #else
     ## 1) SITE-WIDE entries (the default)
     #set($pager = $site.getWeblogEntriesPager($since, $maxResults))
 
@@ -52,7 +81,7 @@
         <p class="fd-list-empty">Nothing has been published across the site yet. New posts from every weblog will appear here.</p>
     #end
     </div>
-
+    #end
     ## Journal's Newer/Older steps, in place of "&lt; Previous | Next &gt;". The
     ## site pager runs newest first, so getNextLink() is older posts and
     ## getPrevLink() newer ones; the older step comes first, on the left.
@@ -74,6 +103,7 @@
         #end
     </nav>
     #end
+
 
 #else
     ## We've got search results to display
@@ -103,9 +133,12 @@
 ## $since days: on a small site that window emptied a year after launch and
 ## the grid vanished under its own heading. getNewWeblogs takes a day count
 ## and has no "no limit" value (-1 means "since tomorrow"), hence a century.
+## Never on a site: the grid lists the install's blogs.
+#if(!$model.weblog.siteChrome)
 #set($allTime = 36500)
 #set($newblogs = $site.getNewWeblogs($allTime, $maxResults))
-#if(!$newblogs.isEmpty())
+#end
+#if(!$model.weblog.siteChrome && !$newblogs.isEmpty())
 <h2 class="fd-label">Weblogs</h2>
 <div class="fd-dir">
 ## $blog.name is a WeblogWrapper property -- WeblogWrapper#getName already
