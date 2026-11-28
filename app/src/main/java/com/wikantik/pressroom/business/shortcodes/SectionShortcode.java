@@ -18,9 +18,21 @@
 package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.Map;
+import java.util.Set;
 
-/** The {@code [section]} block shortcode. Stub: renders nothing yet, so the text stays as written. */
+import org.apache.commons.lang3.StringUtils;
+
+/**
+ * The {@code [section]} block: a full-width band holding prose and other
+ * blocks. {@code tone} is {@code soft}, {@code strong} or {@code accent};
+ * anything else is a plain band. A blank body leaves the text as written.
+ *
+ * <p>The body arrives already expanded (inner blocks are intact HTML blocks),
+ * and {@link BlockMarkup#body} renders the prose around them as Markdown.
+ */
 public class SectionShortcode implements ShortcodeHandler {
+
+    private static final Set<String> TONES = Set.of("soft", "strong", "accent");
 
     @Override
     public String getName() {
@@ -35,6 +47,11 @@ public class SectionShortcode implements ShortcodeHandler {
 
     @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return null;
+        if (StringUtils.isBlank(body)) {
+            return null;
+        }
+        String tone = BlockMarkup.choice(attributes.get("tone"), TONES, null);
+        String inner = BlockMarkup.tag("div", "pb-section-inner", BlockMarkup.body(body));
+        return BlockMarkup.finish(BlockMarkup.tag("div", tone == null ? "pb-section" : "pb-section pb-tone-" + tone, inner));
     }
 }
