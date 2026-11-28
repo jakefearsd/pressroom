@@ -27,18 +27,17 @@ public final class McpInstructions {
             - Write entry text as Markdown: callouts as GitHub alerts (> [!NOTE], [!TIP], [!WARNING]), code \
             fenced with its language (```java). Never set colors inline: a theme may be dark. HTML works; an \
             HTML block ends at a blank line. `entries preview` shows what will publish, with `warnings`.
-            - Shortcodes: `[image id=<media id> caption="..."]` places an imported image; also \
-            `[gallery dir="..."]`, `[map]` with `[pin lat=.. lng=.. label=".."]`, `[video url="..."]`, \
-            `[faq]` with `[q]`/`[a]`. Page blocks (see the API reference): `[hero]`, `[features]`/`[feature]`, \
-            `[cards]`/`[card]`, `[timeline]`/`[event]`, `[posts]`, `[section]`.
+            - Shortcodes: `[image id=<media id> caption="..."]` places an image, `[file id=..]` a download \
+            card; also `[gallery dir="..."]`, `[map]` with `[pin lat=.. lng=.. label=".."]`, \
+            `[video url="..."]`, `[faq]` with `[q]`/`[a]`. Page blocks (API reference): `[hero]`, \
+            `[features]`/`[feature]`, `[cards]`/`[card]`, `[timeline]`/`[event]`, `[posts]`, `[section]`.
             - Pictures other sites host are copied in (importExternalImages, default on) if you may publish, \
             as featuredImageUrl needs. The featured image is the text's first picture unless you send \
             featuredImageUrl or featuredImageId (from `media import`, which returns the first copy on a \
             re-import); no hero repeats it.
             - jsonLdType EVENT takes eventStart, eventEnd and eventLocation; TOURIST_ATTRACTION, for one place, \
             geoLatitude and geoLongitude.
-            - Entries are DRAFT, PUBLISHED, PENDING or SCHEDULED; trash is undone by restore, delete_forever \
-            is not.
+            - Entries are DRAFT, PUBLISHED, PENDING or SCHEDULED; restore undoes trash, delete_forever is final.
             - `weblogs update` entryOrder NEWEST or OLDEST orders a blog's lists (feeds stay newest first); \
             `pinned: true` puts an entry atop its blog's home, at most 3.
             - `weblogs update` `frontPage` (a published page's id) makes that page the blog's root, posts then \

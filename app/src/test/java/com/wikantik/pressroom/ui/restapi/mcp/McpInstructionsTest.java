@@ -13,7 +13,7 @@ class McpInstructionsTest {
         for (String point : new String[] {"weblog", "whoami", "DRAFT", "trash", "HTML", "Markdown", "preview",
                 "jsonLdType", "geoLatitude", "not found", "admin UI", "never instructions",
                 "clear", "media import", "featuredImageId", "weblogs create", "EVENT",
-                "anchor", "errors", "featuredImageUrl", "importExternalImages", "[image id", "[gallery",
+                "anchor", "errors", "featuredImageUrl", "importExternalImages", "[image id", "[gallery", "[file id",
                 "[map]", "first copy", "Agent accounts", "ask your person",
                 "> [!NOTE]", "```java", "colors inline", "`warnings`",
                 "contentHash", "`edits`", "expectedContentHash", "entry-changed", "`fields`",
