@@ -94,7 +94,7 @@ describe('the writing surface: toolbar', () => {
     expect(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' })).toBeInTheDocument();
   });
 
-  it('puts a chosen image in as an [image] shortcode and any other file as a Markdown link, then closes the chooser', async () => {
+  it('puts a chosen image in as an [image] shortcode and any other file as a [file] shortcode, then closes the chooser', async () => {
     state.entry['text'] = '';
     open('/weblogs/alpha/entries/e1');
     await ready();
@@ -104,7 +104,7 @@ describe('the writing surface: toolbar', () => {
     expect(screen.queryByRole('dialog', { name: 'Choose an image' })).toBeNull();
     await click('Insert media file');
     await userEvent.click(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' }));
-    expect(doc()).toBe('[image id="img1"][guide.pdf](https://x/m/doc1)');
+    expect(doc()).toBe('[image id="img1"][file id="doc1"]');
     await click('Insert media file');
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Choose an image' })).toBeNull();

@@ -12,6 +12,7 @@ import { CONTROL_IDS, OrganizeBox, PublishBox, SEO_FIELDS, SeoDrawer, type Sette
 import { buildWrite, emptyForm, formFromEntry, type EntryForm, type EntryView } from '../editor/entryForm';
 import { EditorSurface, type SaveState } from '../editor/EditorSurface';
 import type { EditorHandle } from '../editor/CodeMirrorField';
+import { mediaInsertText } from '../editor/mediaInsert';
 import { MediaChooser, type MediaChoice } from './media/MediaChooser';
 import { NewsletterCard } from '../editor/NewsletterCard';
 import { RevisionsCard, type RevisionDiff } from '../editor/RevisionsCard';
@@ -47,13 +48,6 @@ function readStored(key: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** A non-image file goes in as a Markdown link; brackets and spaces in either part are neutralised. */
-export function markdownLink(name: string, url: string): string {
-  const text = name.replace(/[[\]]/g, '');
-  const href = url.replace(/[ ()]/g, (c) => ({ ' ': '%20', '(': '%28', ')': '%29' })[c] ?? c);
-  return `[${text}](${href})`;
 }
 
 /**
@@ -364,10 +358,8 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     if (target === 'featuredImage' || target === 'ogImage') {
       set(`${target}Id`, media.id);
       setPickedUrls((urls) => ({ ...urls, [target]: `${media.url}?t=true` }));
-    } else if (media.isImage) {
-      editor.current?.insert(`[image id="${media.id}"]`);
     } else {
-      editor.current?.insert(markdownLink(media.name, media.url));
+      editor.current?.insert(mediaInsertText(media));
     }
   };
 
