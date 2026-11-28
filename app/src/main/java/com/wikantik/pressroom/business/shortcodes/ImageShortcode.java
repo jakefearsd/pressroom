@@ -25,8 +25,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.business.RenditionSupport;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.MediaFile;
-import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.wrapper.MediaFileWrapper;
 import com.wikantik.pressroom.util.HTMLSanitizer;
@@ -84,49 +82,15 @@ public class ImageShortcode implements ShortcodeHandler {
     }
 
     /**
-     * The weblog's public image with this id, or null (the shortcode is left
-     * as written). The id is global, so it can name any weblog's file: only
-     * this weblog's images outside every private directory render, the same
-     * rule the API applies to featuredImageId and the one [gallery] applies
-     * to a private directory. The owner is reported to {@code reads} before
-     * the checks, refusal included: the render cache keeps nothing that read
-     * another weblog.
-     */
-    private MediaFileWrapper publicImageOf(Weblog weblog, String id, ShortcodeReads reads) {
-        try {
-            MediaFile mediaFile = weblogger.getMediaFileManager().getMediaFile(id);
-            if (mediaFile == null) {
-                log.debug("[image] shortcode id {} is not an image media file", id);
-                return null;
-            }
-            Weblog owner = ownerOf(mediaFile);
-            reads.readFrom(owner);
-            if (!mediaFile.isImageFile()) {
-                log.debug("[image] shortcode id {} is not an image media file", id);
-                return null;
-            }
-            if (owner == null || !weblog.getId().equals(owner.getId()) || isPrivate(mediaFile)) {
-                log.debug("[image] shortcode id {} is not a public image of weblog {}", id, weblog.getHandle());
-                return null;
-            }
-            return MediaFileWrapper.wrap(mediaFile, weblogger.getUrlStrategy(), weblogger);
-        } catch (Exception e) {
-            log.warn("[image] shortcode could not resolve media file {}", id, e);
-            reads.readFrom(null);
-            return null;
-        }
-    }
-
-    /**
-     * Reports the media file's weblog to {@code reads}: the id is global, so
-     * it may name another weblog's file, whose changes move that weblog's
-     * {@code lastModified} and never this entry's.
+     * Reports the media file's weblog to {@code reads} ({@link PublicMedia}):
+     * the id is global, so it may name another weblog's file, whose changes
+     * move that weblog's {@code lastModified} and never this entry's.
      */
     @Override
     @SuppressFBWarnings(
             value = "POTENTIAL_XML_INJECTION",
-            justification = "src and srcset are built by the media wrapper from ids and widths, alt and "
-                    + "the caption attribute go through escape(), and a body caption is the author's own "
+            justification = "The picture comes from ImageMarkup (its own review), the caption attribute "
+                    + "goes through escape(), and a body caption is the author's own "
                     + "markup; the expanded entry then passes through HTMLSanitizer, the one content "
                     + "boundary, whenever weblogAdminsUntrusted is on (the shipped default; with it off, "
                     + "authors are trusted with raw HTML anyway).")
@@ -144,37 +108,11 @@ public class ImageShortcode implements ShortcodeHandler {
             return null;
         }
 
-        MediaFileWrapper media = publicImageOf(weblog, id, reads);
+        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, id, true, reads);
         if (media == null) {
             return null;
         }
 
-        // srcset: every ladder rung narrower than the original, then the
-        // original itself as the largest candidate. Null -- a plain <img> --
-        // for pre-ladder uploads without width metadata AND for formats the
-        // ladder does not cover (gif/bmp), where every ?w= URL silently
-        // serves the full-size original. Shared with #showResponsiveImage
-        // via the wrapper so both emitters stay aligned.
-        String srcset = media.getSrcset();
-
-        StringBuilder html = new StringBuilder(320);
-        html.append("<figure class=\"shortcode-image\">\n<picture>\n");
-        if (srcset != null) {
-            // WebP is negotiated on the same URLs via the Accept header, so
-            // this source just gives webp-capable browsers an early pick.
-            html.append("<source type=\"image/webp\" srcset=\"").append(srcset)
-                    .append("\" sizes=\"").append(SIZES).append("\">\n");
-        }
-
-        html.append("<img src=\"").append(media.getPermalink()).append('"');
-        if (srcset != null) {
-            html.append(" srcset=\"").append(srcset)
-                    .append("\" sizes=\"").append(SIZES).append('"');
-        }
-        if (media.getWidth() > 0 && media.getHeight() > 0) {
-            html.append(" width=\"").append(media.getWidth())
-                    .append("\" height=\"").append(media.getHeight()).append('"');
-        }
         // An explicit alt="" attribute is an author's deliberate assertion
         // that the image is decorative -- the standard way to say so -- and
         // must be honoured verbatim, so this link of the chain is gated on
@@ -185,24 +123,20 @@ public class ImageShortcode implements ShortcodeHandler {
         // through to the caption and the filename rather than being taken as an assertion.
         // Between the stored alt text and the filename sits the caption the
         // author wrote for this placement (as plain text): it describes the
-        // picture, where "IMG_2034.jpg" describes nothing.
-        String alt = attributes.containsKey("alt")
-                ? attributes.get("alt")
-                : firstNonBlank(media.getAltText(), captionText(body, attributes.get("caption")),
-                        GalleryMarkup.fileNameAsAlt(media.getName()));
-        html.append(" alt=\"").append(escape(StringUtils.defaultString(alt)))
-                .append("\" loading=\"lazy\" decoding=\"async\"");
-        if (StringUtils.isNotBlank(media.getBlurhash())) {
-            html.append(" data-blurhash=\"").append(escape(media.getBlurhash())).append('"');
-            // JS-free blur-up: the BlurHash average color as an inline
-            // background shows through until the real pixels arrive (the
-            // width/height attributes above reserve the box).
-            String averageColor = media.getAverageColor();
-            if (averageColor != null) {
-                html.append(" style=\"background-color:").append(averageColor).append('"');
-            }
+        // picture, where "IMG_2034.jpg" describes nothing. A null alt hands
+        // ImageMarkup the rest of the chain: stored alt text, then filename.
+        String alt;
+        if (attributes.containsKey("alt")) {
+            alt = StringUtils.defaultString(attributes.get("alt"));
+        } else if (StringUtils.isBlank(media.getAltText())) {
+            alt = StringUtils.trimToNull(captionText(body, attributes.get("caption")));
+        } else {
+            alt = null;
         }
-        html.append(">\n</picture>\n");
+
+        StringBuilder html = new StringBuilder(320);
+        html.append("<figure class=\"shortcode-image\">\n")
+                .append(ImageMarkup.picture(media, SIZES, alt)).append('\n');
 
         String caption = StringUtils.isNotBlank(body)
                 ? body.trim()
@@ -215,20 +149,6 @@ public class ImageShortcode implements ShortcodeHandler {
         return html.toString();
     }
 
-    /**
-     * The weblog that owns a media file: its directory's, falling back to
-     * the file's own field (the shape {@code WeblogOwnership.mediaFile}
-     * uses; business code cannot import it, and it swallows exceptions).
-     */
-    private static Weblog ownerOf(MediaFile mediaFile) {
-        MediaFileDirectory directory = mediaFile.getDirectory();
-        return directory != null && directory.getWeblog() != null ? directory.getWeblog() : mediaFile.getWeblog();
-    }
-
-    private static boolean isPrivate(MediaFile mediaFile) {
-        return mediaFile.getDirectory() != null && mediaFile.getDirectory().isPrivate();
-    }
-
     /** The caption as plain text: a body caption's markup removed, whitespace collapsed. */
     private static String captionText(String body, String captionAttribute) {
         String caption = StringUtils.isNotBlank(body) ? Utilities.removeHTML(body) : captionAttribute;
@@ -237,26 +157,5 @@ public class ImageShortcode implements ShortcodeHandler {
 
     private static String escape(String value) {
         return value == null ? null : HTMLSanitizer.htmlEncodeApexesAndTags(value);
-    }
-
-    /**
-     * The first candidate that is neither null nor blank, or {@code ""} if
-     * every candidate is -- never {@code null}, because the only caller
-     * appends the result straight into an {@code alt="..."} attribute value,
-     * and a helper whose whole job is producing an attribute value must never
-     * hand back something that stringifies to the literal text {@code null}.
-     * A blank string counts as absent at every link of the alt chain (stored
-     * alt text, then the caption, then the filename): an author who clears the alt field leaves
-     * {@code ""} behind, and emitting that verbatim would assert the image is
-     * decorative, which is wrong for a photograph and would also hide it from
-     * the "missing alt text" marker.
-     */
-    private static String firstNonBlank(String... candidates) {
-        for (String candidate : candidates) {
-            if (StringUtils.isNotBlank(candidate)) {
-                return candidate;
-            }
-        }
-        return "";
     }
 }
