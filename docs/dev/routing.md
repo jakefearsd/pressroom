@@ -256,11 +256,22 @@ A weblog with `weblog.custom_domain` set is served at that hostname's root:
   `PRESSROOM_SITE_ABSOLUTEURL`) — never `getAbsoluteContextURL()`, whose
   `InitFilter` fallback can itself be a custom domain. Unset, the filter
   serves rather than redirects: never a loop.
-- **A custom-domain blog is a site** (sites phase 1): its pages carry no
-  platform chrome (site bar, sign-in and account links, reader controls,
-  More from the site, the colophon's version, the comment form), decided
-  from the weblog so both hosts share one cached page. Templates:
-  `themes-and-templates.md`, "Site chrome".
+- **One blog, one address.** A blog with a custom domain is served only
+  there: on the main address its path form (`/<handle>/...`) answers the 301
+  below before any rendering, so its bytes are never rendered or cached in
+  platform form (`OneBlogOneAddressTest`), and `/pressroom-ui/**` asked for
+  on the domain is 301'd to the main address (`ControlPlaneHostFilter`).
+  That is what lets the chrome mode be a function of the weblog alone.
+- **Chrome mode: a custom-domain blog is a site** (sites phase 1). Its pages
+  carry no platform chrome (site bar, sign-in and account links, reader
+  controls, More from the site, other blogs in Nearby and search, the
+  colophon's version, the comment form), decided from the weblog
+  (`Weblog.hasSiteChrome()`, never the request), so both hosts share one
+  cached page, the owner's preview on the main address renders as the site
+  (`SiteChromePreviewTest`), and setting or clearing the domain flips the
+  next render (`SiteChromeDomainFlipTest`). No per-blog opt-out; the site
+  space is never a site. Templates: `themes-and-templates.md`, "Site
+  chrome".
 - The path form 301s (never `sendRedirect`, whose 302 tells crawlers not to
   transfer ranking). The site sitemap index **omits** custom-domain weblogs:
   an index may only reference its own host's sitemaps.

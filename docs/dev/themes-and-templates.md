@@ -371,9 +371,17 @@ clearing the domain flips the next render (the settings save bumps
   hero and title name the blog (its tagline, not the site description), the
   top bar has no account block, the tabs no Directory, the home and posts
   views list the blog's own posts (no "Latest across the site", no blog
-  grid), and `directory.vm` renders the theme's Weblog template instead of
-  the directory. Nearby, search and the breadcrumb are the Java models'
-  (`FurtherReading`, `SearchResultsModel`, `UtilitiesModel`).
+  grid), its pager steps follow the blog's order (`oldestFirst` swaps the
+  labels, as journal's do; the platform front door's site-wide pager is
+  always newest first), and `directory.vm` renders the theme's Weblog
+  template instead of the directory. Nearby, search and the breadcrumb are
+  the Java models' (`FurtherReading`, `SearchResultsModel`,
+  `UtilitiesModel`).
+- **Named as itself on a site**: `og:site_name` is the blog's name (already
+  escaped by `WeblogWrapper`: emitted bare) where the platform names the
+  install, and the home page's search box says "Search {blog}"
+  (`showBlogSearchBox` asks `$weblog.mayShowOtherBlogs`, false on a site).
+  The privacy link stays ("The colophon (footer)" below).
 - **Each piece guards itself.** A macro that takes the weblog asks
   `$weblog.siteChrome`; one that takes none asks `$model.weblog.siteChrome`
   (null there reads as "not a site", so a stub context still renders). No
@@ -728,8 +736,10 @@ showSiteMasthead and showSiteFooter macros.
 `input[type=search][name=q][maxlength=255][required]` and a submit button
 (`.site-search-go`, hidden visually in the themes' headers). Three wrappers
 build the placeholder: `showBlogSearchBox($weblog)` ("Search {blog} and the
-rest of {site}"; "Search {blog}" when the site has no name or the blog's
-`showMoreFromSite` is off, since its results then show no other blog),
+rest of {site}"; "Search {blog}" when the site has no name or
+`$weblog.mayShowOtherBlogs` is false -- the blog's `showMoreFromSite` is off,
+or it is a site, a blog with a custom domain -- since its results then show
+no other blog),
 `showSiteSearchBox($weblog $term)` ("Search all of {site}", else "Search every
 blog"; `$term` fills the input) -- the front page's masthead and
 `site-search.vm` both call it, so both post to `<ctx>/search` -- and

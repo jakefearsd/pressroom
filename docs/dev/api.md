@@ -825,6 +825,11 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   managed: storing it would store nothing after the delete) and saves the weblog, which moves `lastModified`.
 - MCP: `weblogs` `get_menu` and `set_menu`. `McpInstructions` carries no line for it (the text sits at the
   3,000-character cap); the actions' descriptions say what an item takes.
+- **A page in any status is accepted** at save (a page briefly in the trash must not block a save) and skipped at
+  render; the Menu screen marks such a row. Rendering (every bundled theme, the frontpage theme's tabs included,
+  and the fallback page template): `themes-and-templates.md`, "Blog root, post listing and the nav". The menu and
+  `privacyPage` bind no other repository (Pressroom-internal), so phase 1 adds no `SA-<n>` entry; the spec's launch
+  milestone does.
 
 ## Agent accounts
 

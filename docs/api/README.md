@@ -70,6 +70,9 @@ worked changes):
   `ADMIN` token); MCP `weblogs` `get_menu` and `set_menu`. New problem codes `menu.tooMany`,
   `menuItem.kindUnknown`, `menuItem.fieldNotForKind`, `menuItem.pageUnknown`, `menuItem.categoryUnknown`,
   `menuItem.urlInvalid`. See [Menu](#menu).
+- A weblog reads and writes `privacyPage`, the id of one of its published pages that its footer's privacy link
+  points to (else the install's privacy page); anything else is a 400 `privacyPage.invalid`, and
+  `"clear": ["privacyPage"]` removes it. See [Site administration](#site-administration).
 
 ## Changes in 0.16.3
 
@@ -1913,7 +1916,9 @@ refused `PUT` stores nothing and reports every broken rule on its item's index:
  "errors": [{"field": "items[1].url", "message": "url must be an http, https or mailto address, with no user name or password in it.", "code": "menuItem.urlInvalid"}]}
 ```
 
-A page or category deleted later takes its item with it. MCP: `weblogs` `get_menu` and `set_menu`.
+A page or category deleted later takes its item with it. Every bundled theme draws the menu, when it has items,
+as its whole nav (the frontpage theme's tabs included), on the main address and on a custom domain alike.
+MCP: `weblogs` `get_menu` and `set_menu`.
 
 ## Comments
 
