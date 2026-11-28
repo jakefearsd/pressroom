@@ -162,6 +162,37 @@ ruling of its own if A's settings prove too narrow.
 5. Writers are a mix of Jake, Maiia and agents, so blocks need forms.
 6. Approach A.
 
+### Decisions after the build (Jake, 2026-11-28)
+
+7. **PDF previews are dropped.** In-process rendering of untrusted PDFs could
+   not be bounded. Phase 4 ships without them: a `[file]` card always shows its
+   type icon. Phase 4 acceptance criteria 1 (thumbnail part) and 2 are
+   withdrawn, and the `_pv` preview code is removed.
+8. **Wide is the right default page width** for sites. The cards' 1040px is not
+   a target.
+9. **`tel:` links are not supported** ("don't need them to be links"). The
+   sanitizer stays as is.
+10. **Per-site favicons, defaulting to the platform icon.** See "Site favicon"
+    below.
+
+### Site favicon (added 2026-11-28)
+
+- A blog may name a favicon: a media id of an image of this blog, kept in a
+  new weblog column (next free migration). Validated on save like the logo
+  (`WeblogOwnership.publicImage`: foreign, private, missing or non-image ids
+  are refused, 400 on the field without revealing existence) and re-checked at
+  render.
+- Every theme's head uses the blog's favicon when it is usable and the platform
+  favicon (`$url.absoluteSite/favicon.svg`) otherwise, so an unset or unusable
+  favicon renders exactly today's tag. A raster favicon declares its content
+  type; SVG keeps today's type.
+- Exposed with the blog's other settings: the settings screen (beside the
+  logo, through the MediaChooser, images only), the API body
+  (FormBodyParityTest) and MCP. Saving bumps `weblog.lastModified`.
+- On a custom domain a usable blog favicon is served from the blog's own
+  address, so the platform-piece sweep's favicon allow-list entry applies only
+  to the fallback.
+
 ## The design
 
 ### Phase 1: standalone sites (the address decides the chrome)

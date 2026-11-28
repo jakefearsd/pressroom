@@ -1,6 +1,9 @@
 # Sites phase 5: video and audio (design)
 
-Status: draft for Jake's approval. Parent: `2026-11-28-sites-from-pages-design.md`
+Status: Jake approved the caps on 2026-11-28 ("those are reasonable caps, make
+them configurable"); see "What Jake said" before "Left to the builder". The
+other Questions keep their recommended answers as working answers, which Jake
+has not explicitly confirmed and may revise. Parent: `2026-11-28-sites-from-pages-design.md`
 ("Phase 5", "Constraints", "Anti-goals"), which fixes this phase at the
 decision level and says it gets its own spec. Read that spec's phase 3
 ("page blocks") and phase 4 ("documents") sections first: this phase follows
@@ -527,6 +530,20 @@ keep `private, no-store`); otherwise leaves caching alone.
 7. **`tel:`** is out of scope here (phase 3's `href` rule stands); only
    mentioned because the roadmap's sanitizer note groups protocols. Recommend
    no change.
+
+## What Jake said (2026-11-28)
+
+- Caps: "those are reasonable caps, make them configurable." `uploads.av.maxsize`
+  (default 90 MB) and the per-blog quota `uploads.dir.maxsize` (default 3 GB)
+  are runtime settings (Global Config, API, MCP). The quota default raise follows
+  phase 4's V061 pattern: an install still on the previous default (1024.00) is
+  raised; a value the site set is kept.
+- `tel:` links: "don't need them to be links" — they stay refused.
+- PDF previews: dropped from phase 4, so there is no preview precedent; posters
+  are author-chosen images only.
+- Not explicitly answered: LAN-only large uploads, keeping audio, caption nudge,
+  first-party vs embedded clips. The recommendations above are the working
+  answers until Jake says otherwise.
 
 ## Left to the builder
 
