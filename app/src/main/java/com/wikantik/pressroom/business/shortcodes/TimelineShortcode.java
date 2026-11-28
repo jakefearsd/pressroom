@@ -19,12 +19,17 @@ package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.Map;
 
-/** The {@code [timeline]} block shortcode. Stub: renders nothing yet, so the text stays as written. */
-public class TimelineShortcode implements ShortcodeHandler {
+import org.apache.commons.lang3.StringUtils;
 
-    @Override
-    public String getName() {
-        return "timeline";
+/**
+ * The {@code [timeline]} block: an ordered list of {@code [event when=.. title=.. place=..]} children.
+ * A missing {@code when} or {@code place} drops only that line.
+ */
+public class TimelineShortcode extends ChildListShortcode {
+
+    /** Registered by {@link BlockShortcodes}; reads nothing, so it needs no tier. */
+    public TimelineShortcode() {
+        super("timeline", "event");
     }
 
     @Override
@@ -34,7 +39,29 @@ public class TimelineShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return null;
+    String wrapperTag() {
+        return "ol";
+    }
+
+    @Override
+    String wrapperClass(Map<String, String> attributes) {
+        return "pb-timeline";
+    }
+
+    @Override
+    String renderChild(BlockChildren.Child child, Map<String, String> parentAttributes,
+                       ShortcodeContext content, ShortcodeReads reads) {
+        String title = child.attributes().get("title");
+        if (StringUtils.isBlank(title)) {
+            return null;
+        }
+        String when = child.attributes().get("when");
+        String place = child.attributes().get("place");
+        return BlockMarkup.tag("li", "pb-event",
+                (StringUtils.isBlank(when) ? "" : BlockMarkup.tag("div", "pb-event-when", BlockMarkup.esc(when)))
+                + BlockMarkup.tag("div", "pb-event-body",
+                        BlockMarkup.tag("h3", "pb-event-title", BlockMarkup.esc(title))
+                        + (StringUtils.isBlank(place) ? "" : BlockMarkup.tag("p", "pb-event-place", BlockMarkup.esc(place)))
+                        + BlockMarkup.body(child.body())));
     }
 }
