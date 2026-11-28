@@ -1,30 +1,63 @@
 import { describe, expect, it } from 'vitest';
 import { mediaInsertText } from '../../../src/admin/editor/mediaInsert';
-import type { MediaChoice } from '../../../src/admin/screens/media/MediaChooser';
 
-function choice(id: string, name: string, isImage: boolean): MediaChoice {
-  return { id, name, url: `https://x/m/${id}`, isImage, file: {} as MediaChoice['file'] };
-}
+type Input = Parameters<typeof mediaInsertText>[0];
+const media = (id: string, name: string, contentType: string | null, isImage = false): Input =>
+  ({ id, name, contentType: contentType ?? '', isImage });
 
 describe('mediaInsertText', () => {
   it('imageBecomesAnImageShortcode', () => {
-    expect(mediaInsertText(choice('img1', 'a.jpg', true))).toBe('[image id="img1"]');
+    expect(mediaInsertText(media('img1', 'a.jpg', 'image/jpeg', true))).toBe('[image id="img1"]');
   });
 
   it('aPdfBecomesAFileShortcode', () => {
-    expect(mediaInsertText(choice('pdf-1', 'cv.pdf', false))).toBe('[file id="pdf-1"]');
+    expect(mediaInsertText(media('pdf-1', 'cv.pdf', 'application/pdf'))).toBe('[file id="pdf-1"]');
   });
 
   it('anyNonImageBecomesAFileShortcode', () => {
-    expect(mediaInsertText(choice('d1', 'a.docx', false))).toBe('[file id="d1"]');
-    expect(mediaInsertText(choice('z1', 'a.zip', false))).toBe('[file id="z1"]');
-    const untyped: MediaChoice = { ...choice('n1', 'noext', false), file: { contentType: null } as unknown as MediaChoice['file'] };
-    expect(mediaInsertText(untyped)).toBe('[file id="n1"]');
+    expect(mediaInsertText(media('d1', 'a.docx', 'application/vnd.openxmlformats'))).toBe('[file id="d1"]');
+    expect(mediaInsertText(media('z1', 'a.zip', 'application/zip'))).toBe('[file id="z1"]');
+    expect(mediaInsertText(media('n1', 'noext', null))).toBe('[file id="n1"]');
   });
 
-  it('aQuoteInTheIdIsRefused', () => {
-    expect(() => mediaInsertText(choice('a"b', 'x.pdf', false))).toThrow(Error);
-    expect(() => mediaInsertText(choice('a]b', 'x.jpg', true))).toThrow(Error);
-    expect(() => mediaInsertText(choice('a[b', 'x.jpg', true))).toThrow(Error);
+  it('imageAndFileUnchanged', () => {
+    // a type that merely looks like a medium is still a document: text/html named .mp4 is no video
+    expect(mediaInsertText(media('h1', 'page.mp4', 'text/html'))).toBe('[file id="h1"]');
+    expect(mediaInsertText(media('i1', 'x.mp4', 'image/png', true))).toBe('[image id="i1"]');
+  });
+
+  it('videoFileInsertsVideoShortcode', () => {
+    expect(mediaInsertText(media('v1', 'a.mp4', 'video/mp4'))).toBe('[video id="v1"]');
+    expect(mediaInsertText(media('v2', 'a.webm', 'video/webm'))).toBe('[video id="v2"]');
+    expect(mediaInsertText(media('v3', 'a.m4v', 'video/x-m4v'))).toBe('[video id="v3"]');
+    expect(mediaInsertText(media('v4', 'a.mp4', 'Video/MP4; codecs=avc1'))).toBe('[video id="v4"]');
+  });
+
+  it('audioFileInsertsAudioShortcode', () => {
+    expect(mediaInsertText(media('a1', 'a.mp3', 'audio/mpeg'))).toBe('[audio id="a1"]');
+    expect(mediaInsertText(media('a2', 'a.m4a', 'audio/mp4'))).toBe('[audio id="a2"]');
+    expect(mediaInsertText(media('a3', 'a.m4a', 'audio/x-m4a'))).toBe('[audio id="a3"]');
+    expect(mediaInsertText(media('a4', 'a.ogg', 'audio/ogg'))).toBe('[audio id="a4"]');
+  });
+
+  it('vttIsNotInsertable', () => {
+    expect(mediaInsertText(media('c1', 'de.vtt', 'text/vtt'))).toBeNull();
+    expect(mediaInsertText(media('c2', 'de.vtt', 'application/octet-stream'))).toBeNull();
+    expect(mediaInsertText(media('c3', 'de.vtt', ''))).toBeNull();
+  });
+
+  it('extensionFallbackWhenTypeMissing', () => {
+    expect(mediaInsertText(media('v1', 'clip.MP4', ''))).toBe('[video id="v1"]');
+    expect(mediaInsertText(media('v2', 'clip.webm', 'application/octet-stream'))).toBe('[video id="v2"]');
+    expect(mediaInsertText(media('a1', 'song.opus', 'application/ogg'))).toBe('[audio id="a1"]');
+    expect(mediaInsertText(media('a2', 'song.mp3', ''))).toBe('[audio id="a2"]');
+    expect(mediaInsertText(media('n1', 'noext', ''))).toBe('[file id="n1"]');
+  });
+
+  it('unsafeIdStillThrows', () => {
+    expect(() => mediaInsertText(media('a"b', 'x.pdf', 'application/pdf'))).toThrow(Error);
+    expect(() => mediaInsertText(media('a]b', 'x.jpg', 'image/jpeg', true))).toThrow(Error);
+    expect(() => mediaInsertText(media('a[b', 'x.mp4', 'video/mp4'))).toThrow(Error);
+    expect(() => mediaInsertText(media('a"b', 'x.vtt', 'text/vtt'))).toThrow(Error);
   });
 });

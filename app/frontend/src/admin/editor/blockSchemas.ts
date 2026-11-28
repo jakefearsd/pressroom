@@ -99,6 +99,7 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
       { name: 'lang', kind: 'text', required: false },
       { name: 'label', kind: 'text', required: false },
       { name: 'url', kind: 'text', required: false },
+      { name: 'caption', kind: 'text', required: false },
       { name: 'body', kind: 'markdown', required: false }
     ],
     child: null
@@ -135,4 +136,18 @@ export function schemaOf(name: string): BlockSchema | null {
   const parent = CHILD_PARENTS[name];
   const child = parent === undefined ? null : (BLOCK_SCHEMAS[parent]?.child ?? null);
   return child === null ? null : { fields: child.fields, child: null };
+}
+
+/** What a media field's chooser lists: images, video files, audio files or captions (.vtt) files. */
+export type ChooserKind = 'video' | 'audio' | 'captions' | 'image';
+
+/**
+ * The files a media field may be given, by block and field (the JSON schema says only whether a field takes
+ * images; the player blocks take one kind of file each). Undefined: any file.
+ */
+export function chooserKindOf(block: string, field: FieldSchema): ChooserKind | undefined {
+  if (field.imagesOnly === true) return 'image';
+  if (field.kind !== 'media') return undefined;
+  if (block === 'video') return field.name === 'id' ? 'video' : field.name === 'captions' ? 'captions' : undefined;
+  return block === 'audio' && field.name === 'id' ? 'audio' : undefined;
 }

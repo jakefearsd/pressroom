@@ -31,3 +31,32 @@ export const newEntryPath = (handle: string, mediaIds: Iterable<string>): string
 
 /** Splits a tags field on spaces and commas, as the edit form's do. */
 export const splitTags = (value: string): string[] => value.split(/[\s,]+/).filter((tag) => tag !== '');
+
+/** What a file is to the editor and the upload limit: the video, audio and captions files an author may upload. */
+export type MediaKind = 'video' | 'audio' | 'captions';
+
+const KIND_BY_TYPE: Readonly<Record<string, MediaKind>> = {
+  'video/mp4': 'video', 'video/x-m4v': 'video', 'video/webm': 'video',
+  'audio/mpeg': 'audio', 'audio/mp3': 'audio', 'audio/x-mp3': 'audio', 'audio/mp4': 'audio', 'audio/x-m4a': 'audio',
+  'audio/m4a': 'audio', 'audio/ogg': 'audio', 'text/vtt': 'captions'
+};
+const KIND_BY_EXTENSION: Readonly<Record<string, MediaKind>> = {
+  mp4: 'video', m4v: 'video', webm: 'video', mp3: 'audio', m4a: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', vtt: 'captions'
+};
+/** Stated types that say nothing about the content: the extension decides. */
+const EXTENSION_DECIDES = ['application/octet-stream', 'application/ogg'];
+
+/**
+ * The kind of a file, as MediaKinds.kindOf decides it on the server (a hand mirror, pinned by tests): the
+ * content type decides when it names a type we know; the extension decides only when the type is blank,
+ * octet-stream or application/ogg. Any other type (text/html, application/pdf) is no kind, whatever the name says.
+ */
+export function mediaKindOf(contentType: string | null | undefined, fileName: string | null | undefined): MediaKind | null {
+  const type = (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  const byType = KIND_BY_TYPE[type];
+  if (byType !== undefined) return byType;
+  if (type !== '' && !EXTENSION_DECIDES.includes(type)) return null;
+  const name = fileName ?? '';
+  const dot = name.lastIndexOf('.');
+  return dot < 0 ? null : (KIND_BY_EXTENSION[name.slice(dot + 1).trim().toLowerCase()] ?? null);
+}

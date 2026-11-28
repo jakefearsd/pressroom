@@ -6,14 +6,35 @@ import { useUploader } from '../../api/upload';
 import { runBulk } from '../../lib/bulk';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { PageTitle } from '../../frame/PageTitle';
+import { useMeta } from '../../api/queries';
 import { useBoot } from '../../context';
-import { useT } from '../../i18n/messages';
-import { formatSize, isImage, libraryPath, newEntryPath, splitTags, thumbnailUrl } from './shared';
+import { plainText, useT, type Translate } from '../../i18n/messages';
+import { formatSize, isImage, libraryPath, mediaKindOf, newEntryPath, splitTags, thumbnailUrl } from './shared';
 
 interface Row {
   file: File;
   state: 'waiting' | 'uploading' | 'done' | 'failed';
   loaded: number;
+}
+
+const MEGABYTE = 1024 * 1024;
+
+/** What /v1/meta says an upload may weigh: documents and images, and video and audio (absent when the server names none). */
+interface UploadLimits { file: number; av: number; }
+
+/** Video and audio have their own limit; anything else (captions included) takes the file limit. */
+function isAv(file: File): boolean {
+  const kind = mediaKindOf(file.type, file.name);
+  return kind === 'video' || kind === 'audio';
+}
+
+/** The limit that applies to a file. */
+const limitFor = (limits: UploadLimits, file: File): number => (isAv(file) ? limits.av : limits.file);
+
+/** The refusal for a file over its limit: the server's wording, plain text, and the way round it. */
+function refusal(t: Translate, name: string, bytes: number): string {
+  const megabytes = String(Number((bytes / MEGABYTE).toFixed(2)));
+  return `${plainText(t('mediaFileAdd.limit.refused', name, megabytes))} ${t('mediaFileAdd.limit.lan')}`;
 }
 
 /** A readonly URL with a Copy button, the MediaFileAddSuccess idiom. */
@@ -141,6 +162,9 @@ export function MediaUpload() {
   const [params] = useSearchParams();
   const dirs = useDirectories(handle);
   const upload = useUploader();
+  const meta = useMeta().data?.limits;
+  const limits: UploadLimits | null = meta?.uploadFileBytes === undefined || meta.uploadAvBytes === undefined
+    ? null : { file: meta.uploadFileBytes, av: meta.uploadAvBytes };
   const actions = useMediaActions(handle);
   const input = useRef<HTMLInputElement>(null);
 
@@ -164,6 +188,9 @@ export function MediaUpload() {
     setFiles(list === null ? [] : [...list]);
     setRows([]);
   };
+  // Which limits to name: both before anything is chosen, then only those of the kinds chosen.
+  const showFileLimit = files.length === 0 || files.some((f) => !isAv(f));
+  const showAvLimit = files.length === 0 || files.some(isAv);
   const total = files.reduce((sum, f) => sum + f.size, 0);
   const summary = (files.length === 1 ? t('mediaFileAdd.chosenSummary.one') : t('mediaFileAdd.chosenSummary.many'))
     .replace('#COUNT#', String(files.length)).replace('#SIZE#', formatSize(total));
@@ -189,6 +216,12 @@ export function MediaUpload() {
     const failed: string[] = [];
     let refused: unknown = null;
     await runBulk(files.map((file, index) => ({ file, index })), async ({ file, index }) => {
+      if (limits !== null && file.size > limitFor(limits, file)) {
+        // Refused here, as the server would: one dropped connection at the tunnel's cap is a worse answer.
+        failed.push(refusal(t, file.name, limitFor(limits, file)));
+        update(index, { state: 'failed' });
+        return;
+      }
       update(index, { state: 'uploading' });
       try {
         const answer = await upload(handle, dir, file, (loaded) => { update(index, { loaded }); });
@@ -270,6 +303,13 @@ export function MediaUpload() {
               <input type="file" name="uploadedFiles" id="uploadedFiles" multiple ref={input}
                      onChange={(e) => { choose(e.target.files); }} />
               <p className="media-dropzone-hint">{t('mediaFileAdd.dropHint')}</p>
+              {limits === null ? null : (
+                <p id="mediaUploadLimit" className="media-upload-limit form-text">
+                  {showFileLimit ? t('mediaFileAdd.limit.file', formatSize(limits.file)) : null}
+                  {showFileLimit && showAvLimit ? ' ' : null}
+                  {showAvLimit ? t('mediaFileAdd.limit.av', formatSize(limits.av)) : null}
+                </p>
+              )}
               <ul id="mediaChosenFiles" className="media-chosen">
                 {files.map((file, index) => {
                   const row = rows[index];

@@ -86,7 +86,7 @@ class BlockFormFixturesTest {
             String name = index++ + " " + fixture.get("block").asString() + ": " + fixture.get("note").asString();
             tests.add(dynamicTest(name, () -> check(fixture)));
         }
-        assertEquals(14, tests.size(), "block-forms.json is expected to hold fourteen fixtures");
+        assertEquals(17, tests.size(), "block-forms.json is expected to hold seventeen fixtures");
         return tests;
     }
 
@@ -113,8 +113,10 @@ class BlockFormFixturesTest {
             return;
         }
 
-        assertTrue(html.contains("class=\"" + ROOT_CLASS.get(block))
-                        || html.contains("class=\"" + ROOT_CLASS.get(block) + "-")
+        // A video with an address is the YouTube/Vimeo embed, whose root is its own figure.
+        String root = fixture.get("values").has("url") ? "video-figure" : ROOT_CLASS.get(block);
+        assertTrue(html.contains("class=\"" + root)
+                        || html.contains("class=\"" + root + "-")
                         || html.contains("class=\"pb-cards-"),
                 "the " + block + " block did not render:\n" + html);
         assertFalse(html.matches("(?s).*\\[/?(hero|features|feature|cards|card|timeline|event|posts|section|file|video|audio)[ \\]].*"),
@@ -173,6 +175,9 @@ class BlockFormFixturesTest {
                         + PLAYER_FILES.getOrDefault(block + "." + name, "mf-1")), name + ":\n" + html);
                 case "poster" -> assertTrue(html.contains("poster=\"/blog/mediaresource/mf-1?w=960\""), name + ":\n" + html);
                 case "lang" -> assertTrue(html.contains("srclang=\"" + value + "\""), name + ":\n" + html);
+                case "caption" -> assertTrue(html.contains("<figcaption>" + escaped(value) + "</figcaption>"),
+                        name + ":\n" + html);
+                case "url" -> assertTrue(html.contains("data-provider=\"youtube\""), name + ":\n" + html);
                 case "label" -> assertTrue(html.contains("label=\"" + escaped(value) + "\""), name + ":\n" + html);
                 case "action" -> assertTrue(!hasTarget(values) || html.contains(escaped(value)), name + ":\n" + html);
                 case "when", "place" -> assertTrue(html.contains(escaped(value)), name + ":\n" + html);

@@ -4,7 +4,7 @@ import { useDirectories, useMediaList, type MediaView } from '../../api/media';
 import { EmptyState } from '../../components/EmptyState';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useT } from '../../i18n/messages';
-import { isImage, thumbnailUrl } from './shared';
+import { isImage, mediaKindOf, thumbnailUrl } from './shared';
 
 /** What the chooser hands back: the JSP overlay's four arguments, plus the whole MediaView. */
 export interface MediaChoice {
@@ -13,8 +13,13 @@ export interface MediaChoice {
   /** The file's public URL (what an entry links or embeds). */
   url: string;
   isImage: boolean;
+  /** The stored content type ('' when the library holds none): what decides how an inserted file is written. */
+  contentType: string;
   file: MediaView;
 }
+
+/** What a chooser lists: images, video files, audio files, or captions (.vtt) files. */
+export type MediaChooserKind = 'video' | 'audio' | 'captions' | 'image';
 
 /**
  * Props contract of the media chooser, for the entry and page editors (featured and share
@@ -29,6 +34,14 @@ export interface MediaChooserProps {
    * links, as the editor's insert dialog lists them.
    */
   imagesOnly?: boolean;
+  /**
+   * Offer one kind of file: `image` is `imagesOnly`; `video`, `audio` and `captions` list the files the
+   * server stores as that kind (the list API narrows by video, audio or other, and the chooser keeps
+   * what the media kinds table says is of the kind, so a text/html file named .mp4 is never offered).
+   */
+  kinds?: MediaChooserKind;
+  /** Leave captions files out: they cannot be inserted alone (a video's form takes them). */
+  hideCaptions?: boolean;
   /** Called with the clicked (or Enter/Space-activated) file. The chooser does not close itself. */
   onSelect: (choice: MediaChoice) => void;
   /** Called by Cancel, Escape and a click on the backdrop. */
@@ -39,13 +52,16 @@ export interface MediaChooserProps {
  * MediaFileImageChooser.jsp as a modal: a folder menu ("All folders" first), the thumbnails,
  * the same empty state. Read-only, so any member who can open the editor can use it.
  */
-export function MediaChooser({ handle, imagesOnly = false, onSelect, onCancel }: MediaChooserProps) {
+export function MediaChooser({ handle, imagesOnly = false, kinds, hideCaptions = false, onSelect, onCancel }: MediaChooserProps) {
   const t = useT();
   const titleId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const [dir, setDir] = useState('');
   const dirs = useDirectories(handle);
-  const list = useMediaList(handle, { directoryId: dir, type: imagesOnly ? 'image' : undefined });
+  const images = imagesOnly || kinds === 'image';
+  // A player block's files are served to the public (an image, a video, its captions), so a private folder's are not offered.
+  const publicOnly = images || kinds !== undefined;
+  const list = useMediaList(handle, { directoryId: dir, type: images ? 'image' : kinds === 'captions' ? 'other' : kinds });
 
   useEffect(() => {
     const before = document.activeElement;
@@ -65,9 +81,13 @@ export function MediaChooser({ handle, imagesOnly = false, onSelect, onCancel }:
   }, [onCancel]);
 
   const privateIds = new Set((dirs.data ?? []).filter((d) => d.isPrivate === true).map((d) => d.id));
-  const files = (list.data?.items ?? []).filter((f) => !imagesOnly || !privateIds.has(f.directory));
+  const wanted = (f: MediaView) => {
+    const kind = mediaKindOf(f.contentType, f.name);
+    return (kinds === undefined || kinds === 'image' || kind === kinds) && !(hideCaptions && kind === 'captions');
+  };
+  const files = (list.data?.items ?? []).filter((f) => (!publicOnly || !privateIds.has(f.directory)) && wanted(f));
   const choose = (file: MediaView) => {
-    onSelect({ id: file.id ?? '', name: file.name ?? '', url: file.url ?? '', isImage: isImage(file), file });
+    onSelect({ id: file.id ?? '', name: file.name ?? '', url: file.url ?? '', isImage: isImage(file), contentType: file.contentType ?? '', file });
   };
 
   return createPortal(

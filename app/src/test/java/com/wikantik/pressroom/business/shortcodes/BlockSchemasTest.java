@@ -58,13 +58,16 @@ class BlockSchemasTest {
         assertTrue(section.fields().get(1).required(), "a blank section body renders nothing (SectionShortcode): required");
     }
 
-    /** The video form: the file, a poster image, a captions file and its words, an embed url and the caption. */
+    /**
+     * The video form: the file, a poster image, a captions file and its words, an embed url, the embed's own
+     * {@code caption} attribute (the embed reads only that one) and the caption body of a file.
+     */
     @Test
     void videoAndAudioSchemas() {
         BlockSchema video = BlockSchemas.of("video");
-        assertEquals(List.of("id", "poster", "captions", "lang", "label", "url", "body"),
+        assertEquals(List.of("id", "poster", "captions", "lang", "label", "url", "caption", "body"),
                 video.fields().stream().map(BlockSchema.Field::name).toList());
-        assertEquals(List.of("media", "media", "media", "text", "text", "text", "markdown"),
+        assertEquals(List.of("media", "media", "media", "text", "text", "text", "text", "markdown"),
                 video.fields().stream().map(BlockSchema.Field::kind).toList());
         assertEquals(List.of(false, true, false), video.fields().subList(0, 3).stream()
                 .map(BlockSchema.Field::imagesOnly).toList());

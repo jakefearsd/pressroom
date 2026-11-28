@@ -36,7 +36,9 @@ export function mediaServer(initial: { me?: object } = {}) {
     files: [] as MediaView[],
     calls: [] as Call[],
     refusals: new Map<string, Response>(),
-    uploadStatus: 'created'
+    uploadStatus: 'created',
+    /** What /v1/meta reports as `limits`; empty means the server named none. */
+    limits: {} as Record<string, number>
   };
   const counts = () => state.dirs.map((d) => ({ ...d, fileCount: state.files.filter((f) => f.directory === d.id).length }));
   const record = async (request: Request, path: string) => {
@@ -54,7 +56,7 @@ export function mediaServer(initial: { me?: object } = {}) {
 
   const server = setupServer(
     http.get(`${API}/me`, () => HttpResponse.json(state.me)),
-    http.get(`${API}/meta`, () => HttpResponse.json({ version: '1', siteUrl: 'https://x.example', features: { customThemes: true, groupBlogging: true }, limits: {} })),
+    http.get(`${API}/meta`, () => HttpResponse.json({ version: '1', siteUrl: 'https://x.example', features: { customThemes: true, groupBlogging: true }, limits: state.limits })),
     http.get(`${API}/weblogs/:h`, () => HttpResponse.json({ handle: 'alpha', name: 'Alpha Blog', active: true, timeZone: 'UTC' })),
     http.get(`${API}/weblogs/alpha/media/directories`, guarded('GET dirs', () => HttpResponse.json(counts()))),
     http.post(`${API}/weblogs/alpha/media/directories`, guarded('POST dirs', async (r) => {
