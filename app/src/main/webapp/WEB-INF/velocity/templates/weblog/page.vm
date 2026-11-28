@@ -26,7 +26,7 @@ markup so a page does not look foreign inside any of them.
     #else
     <title>$utils.titleWithName($utils.escapeHTML($model.page.title), $model.weblog.name)</title>
     #end
-    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)
     #showSeoHead()
     #showAnalyticsTrackingCode($model.weblog)

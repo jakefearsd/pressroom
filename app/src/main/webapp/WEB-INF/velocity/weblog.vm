@@ -21,6 +21,7 @@ Set of essential macros needed in Pressroom velocity templates.
 These are the documented macros in order defined in this file:
 
     #includeTemplate($weblog $pageName)
+    #showFavicon($weblog)
     #showAutodiscoveryLinks($weblog)
     #showSeoHead()
     #showEntryTitle($entry)
@@ -94,6 +95,20 @@ Parse and include page template from weblog.
     #end
 #end
 
+
+#**
+The favicon link of a page head: the blog's own favicon (PageModel#getFavicon,
+checked at render) with its own content type, from the blog's own address,
+else the platform's tag exactly as every head carried it before a blog could
+choose one. The mode is the weblog's, never the request's, so a cached page
+serves both hosts. Pages with no blog in scope (the discovery page and the
+site search) keep the platform tag as literal markup.
+*#
+#macro(showFavicon $weblog)
+#set($faviconImage = false)
+#set($faviconImage = $model.getFavicon($weblog))
+#if($faviconImage)<link href="$utils.escapeHTML($faviconImage.permalink)" rel="icon" type="$utils.escapeHTML($faviconImage.contentType)" />#else<link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />#end
+#end
 
 #**
 Show Atom auto-discovery links as HTML link elements.

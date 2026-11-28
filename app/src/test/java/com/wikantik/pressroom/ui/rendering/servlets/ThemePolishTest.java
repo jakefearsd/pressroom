@@ -117,7 +117,8 @@ class ThemePolishTest {
             if (isPreviewShell(template, src)) {
                 continue;
             }
-            if (!src.contains("rel=\"icon\"")) {
+            // the head calls the showFavicon macro (the blog's favicon, else the platform's tag)
+            if (!src.contains("rel=\"icon\"") && !src.contains("#showFavicon(")) {
                 offenders.add(name(template) + ": no favicon link");
             }
         }

@@ -234,6 +234,9 @@ class ThemeReferenceLeakTest {
             "weblog.vm: $utils.businessJsonLd()", // returns null when the weblog has no business profile; the result is tested with #if($seoBusinessJson)
             "weblog.vm: $utils.businessPublisherJson()", // returns null when the weblog has no business profile; the result is tested with #if($seoPublisher)
             "weblog.vm: $utils.travelJsonLd()", // returns null for an entry that is not a travel entry; the result is tested with #if($seoTypedJson)
+            "weblog.vm: $model.getFavicon()", // null when the blog names no usable favicon (PageModel#getFavicon); assigned to $faviconImage, which is tested with #if
+            "weblog.vm: $faviconImage", // unset when the blog names no usable favicon; tested with #if($faviconImage), and the head carries the platform tag
+            "weblog.vm: faviconImage", // #set of a null favicon (no usable favicon)
             "weblog.vm: $analytics.websiteId()", // null unless the weblog is registered with Umami; tested with $utils.isNotEmpty
             "weblog.vm: $trackerSiteId", // #set of a null website id; tested with $utils.isNotEmpty
             "weblog.vm: trackerSiteId", // #set of a null website id; tested with $utils.isNotEmpty

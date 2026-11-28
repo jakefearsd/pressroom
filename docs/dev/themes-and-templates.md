@@ -238,8 +238,8 @@ space (`GET /v1/admin/site-theme`).
   posts and grid cards spread across the column (`auto-fit`, where phase 3's `auto-fill` left empty
   tracks). `SiteHomeScreensIT` builds both cards' homes at 1280px and 390px, checks those facts and
   leaves screenshots in `it-selenium/target/site-screens/` to compare with the cards.
-- **Stays platform.** The favicon stays the install's (a per-site favicon is an open item, not
-  phase 2); in `SITE` mode the reader pieces print nothing, as on every theme.
+- **Stays platform.** In `SITE` mode the reader pieces print nothing, as on every theme. The favicon
+  is the blog's own when it names one ("The favicon" below), else the install's.
 
 ## Templates
 - Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit
@@ -466,6 +466,23 @@ clearing the domain flips the next render (the settings save bumps
   outside the blog that its allow-list does not name, with a reason;
   `SiteChromeRenderingTest` renders every page type of every theme as a site
   and as a platform blog.
+
+### The favicon (per-site favicon)
+
+Every blog head calls the showFavicon macro (`WEB-INF/velocity/weblog.vm`) instead of writing the
+tag: 18 heads (the `weblog`, `page`, `permalink` and `searchresults` templates of journal, portfolio,
+travel and site, frontpage's `_header.vm`, and the shared fallback `templates/weblog/page.vm`). The
+macro asks `PageModel.getFavicon($model.weblog)`, which re-checks `Weblog.faviconId` with
+`WeblogOwnership.publicImage` on every render (deleted, private, foreign or non-image gives null; a
+failed lookup too). A usable file renders `<link href="<media permalink>" rel="icon" type="<its
+content type>" />`; anything else renders the platform tag exactly as before
+(`$url.absoluteSite/favicon.svg`, `image/svg+xml`). The permalink is the blog's own media address, so
+on a custom domain the favicon comes from the domain and not the platform. The mode comes from the
+weblog row, never the request (the per-handle cache rule), and saving the setting bumps
+`lastModified`. The discovery page and the site search have no blog in scope and keep the literal
+platform tag; `SitePlatformPiecesSweepTest` allows `favicon.svg` only in the macro and those two.
+`FaviconHeadRenderingTest` holds all of it. Write "the showFavicon macro" in comments, never the bare
+directive: a zero-argument-looking call in a comment is invoked.
 
 ## The colophon (footer)
 
