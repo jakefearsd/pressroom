@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings version="3.0" xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm_3_0.xsd">
+    <package>com.wikantik.pressroom.pojos</package>
+    <entity metadata-complete="true" name="WeblogMenuItem"
+            class="com.wikantik.pressroom.pojos.WeblogMenuItem" access="PROPERTY">
+        <table name="weblog_menu_item"/>
+        <named-query name="WeblogMenuItem.getByWeblog">
+            <query>SELECT i FROM WeblogMenuItem i WHERE i.weblog = ?1 ORDER BY i.position ASC</query>
+        </named-query>
+        <named-query name="WeblogMenuItem.removeByWeblog">
+            <query>DELETE FROM WeblogMenuItem i WHERE i.weblog = ?1</query>
+        </named-query>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+            </id>
+            <basic name="position">
+                <column name="position" insertable="true" updatable="true" nullable="false"/>
+            </basic>
+            <basic name="label">
+                <column name="label" insertable="true" updatable="true" nullable="true"/>
+            </basic>
+            <basic name="kind">
+                <column name="kind" insertable="true" updatable="true" nullable="false"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="pageId">
+                <column name="page_id" insertable="true" updatable="true" nullable="true"/>
+            </basic>
+            <basic name="categoryId">
+                <column name="category_id" insertable="true" updatable="true" nullable="true"/>
+            </basic>
+            <basic name="outsideUrl">
+                <column name="url" insertable="true" updatable="true" nullable="true"/>
+            </basic>
+            <many-to-one name="weblog" target-entity="com.wikantik.pressroom.pojos.Weblog">
+                <join-column name="weblog_id" insertable="true" updatable="true" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+</entity-mappings>

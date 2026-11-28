@@ -45,7 +45,8 @@ class ScreenIndependenceTest {
             "controllers/ColumnWidths.java", "controllers/PageRules.java", "controllers/StrandChoice.java",
             "controllers/EntryPinRules.java", "controllers/BusinessRules.java",
             "controllers/CustomDomainRules.java", "controllers/EntryFieldRules.java",
-            "controllers/PasswordRules.java", "controllers/SharedThemeRules.java");
+            "controllers/PasswordRules.java", "controllers/SharedThemeRules.java",
+            "controllers/MenuRules.java");
 
     private static final Pattern IMPORT = Pattern.compile("(?m)^import\\s+(?:static\\s+)?([\\w.]+)");
 
