@@ -348,6 +348,53 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   the copy gains the tokens (the setting's help text says so). Images are
   unaffected: `[image]` already asks for `100vw`.
 
+## Site chrome (a blog with a custom domain renders without the platform)
+
+Sites phase 1 (`docs/superpowers/specs/`, standalone sites): a blog with a
+custom domain is a **site**, and every page of it, previews included, carries
+none of the platform's pieces. The mode is the weblog's, never the request's
+(`Weblog.hasSiteChrome()`, `$weblog.siteChrome` in templates; the site space
+is never a site), so one cached page serves both hosts, and setting or
+clearing the domain flips the next render (the settings save bumps
+`lastModified`).
+
+- **Gone on a site**: the site bar; account and sign-in links (the
+  showAccountLinks, showYouMenu, showGoogleSignIn and showSignInReturnScript
+  macros, and the sign-in assets of showGoogleSignInAssets); follow, save,
+  reader rows and the reader script or stub; More from the site and Places
+  you've been (recorder, list, nudge); the colophon's account links, version
+  and release date (copyright and privacy stay); the comment form, its slot,
+  sign-in text and the comment block of the showAudienceAssets script
+  (approved comments stay, read only; no section when none is approved); the
+  owner's Edit link in the article themes' `_day.vm`; the custom-theme
+  showPageMenu, showAuthorMenu and showAdminMenu macros. Frontpage: the brand,
+  hero and title name the blog (its tagline, not the site description), the
+  top bar has no account block, the tabs no Directory, the home and posts
+  views list the blog's own posts (no "Latest across the site", no blog
+  grid), its pager steps follow the blog's order (`oldestFirst` swaps the
+  labels, as journal's do; the platform front door's site-wide pager is
+  always newest first), and `directory.vm` renders the theme's Weblog
+  template instead of the directory. Nearby, search and the breadcrumb are
+  the Java models' (`FurtherReading`, `SearchResultsModel`,
+  `UtilitiesModel`).
+- **Named as itself on a site**: `og:site_name` is the blog's name (already
+  escaped by `WeblogWrapper`: emitted bare) where the platform names the
+  install, and the home page's search box says "Search {blog}"
+  (`showBlogSearchBox` asks `$weblog.mayShowOtherBlogs`, false on a site).
+  The privacy link stays ("The colophon (footer)" below).
+- **Each piece guards itself.** A macro that takes the weblog asks
+  `$weblog.siteChrome`; one that takes none asks `$model.weblog.siteChrome`
+  (null there reads as "not a site", so a stub context still renders). No
+  theme call site changes, so a forked theme that calls the macros inherits
+  the behaviour.
+- **A new platform piece** (anything that links the main address, another
+  blog, sign-in or account state, or the admin) guards on `siteChrome` and
+  adds its marker to `SiteChromeFixture.PLATFORM_MARKERS`.
+  `SitePlatformPiecesSweepTest` fails the build on any template reference
+  outside the blog that its allow-list does not name, with a reason;
+  `SiteChromeRenderingTest` renders every page type of every theme as a site
+  and as a platform blog.
+
 ## The colophon (footer)
 
 - Every blog page ends with the showColophon macro (`weblog.vm`), called as
@@ -359,6 +406,19 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   `colophon-version`, `colophon-released`. Frontpage has no per-template
   footer: its `_footer.vm` carries the call and `weblog/page/directory`
   `#includeTemplate` it.
+- **The privacy link is resolved per call, in order** (`Colophon.of`): (1) the
+  blog's chosen page (`weblog.privacyPageId`, set on the settings screen, API
+  field `privacyPage`) when that page exists, belongs to this blog and is
+  PUBLISHED, through `urls.getWeblogStaticPageURL(blog, page, true)` (so on a
+  custom-domain blog it is that blog's own address); (2) else the install's
+  `site.privacy.page`, an absolute main-address URL; (3) else no
+  `colophon-privacy`. Nothing writes the setting: unlike the front door, a
+  draft or trashed page does not clear `privacyPageId`, the footer just falls
+  back while the page is away and the link returns with it (only removing the
+  page clears it, `PrivacyPageInvariantTest`). A change to the setting or to
+  the page bumps `weblog.lastModified`; a change to the install's
+  `site.privacy.page` still reaches a blog's cached pages only through
+  `SiteSettingsEffects`. Tests: `ColophonPrivacyTest`, `PrivacyLinkRenderingTest`.
 - **Escaping**: every `Colophon` string is raw (the blog name is stored with
   markup stripped but `&` intact), so the macro escapes each once with
   `$utils.escapeHTML`. `$text.get` does not escape and `MessageFormat` does
@@ -531,6 +591,32 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   and `PageReference.absoluteUrl` (the privacy link), both through
   `URLStrategy.getWeblogStaticPageURL(Weblog, WeblogPage, boolean)`. The
   slug address keeps rendering the page, canonical at the root.
+- **The owner's menu replaces the nav, with no theme change.** When a blog
+  has `weblog_menu_item` rows, `PageModel.getMenu(WeblogWrapper)` returns
+  `MenuLink`s (label, href, current, external; JavaBean getters, since
+  Velocity does not see record accessors) and the `showPageLinks` macro emits
+  them as `li.page-nav-item.menu-item` while `showWeblogCategoryLinksList`
+  emits nothing; with no rows both are exactly the nav above
+  (`NavGoldenCharacterisationTest` pins it, byte for byte). Resolved at
+  render: a page item needs the page in `getPublishedPages` (the remembered
+  list, so a draft, trashed or deleted page is dropped), a category item needs
+  the category in `weblog.weblogCategories`, a URL item needs a label and an
+  http, https or mailto address (`rel="noopener"`); an item that resolves to
+  nothing is skipped. Posts links the collection URL (`/posts` with a front
+  door, else the root), a page that is the front page links the root, a
+  label override beats the page title or category name. Label and href are
+  escaped at emission. Nothing is remembered between renders: a menu save
+  goes through `saveWeblog`, which moves `lastModified`, so cached pages
+  expire as for any other save. The frontpage theme draws its own tabs
+  (`fd-tabs`, no macro): with rows its `_header.vm` emits exactly the menu's
+  items (`a.menu-item`, the same `getMenu` links, escaped, with
+  `aria-current` and `rel="noopener"`) in place of "Recent posts" and
+  "Directory", in both chrome modes; with none its tabs are unchanged (the
+  golden). The fallback `templates/weblog/page.vm` drops its own Posts link
+  when the blog has rows, so its nav is exactly the menu too. The menu
+  comment in `_header.vm` sits at column 0 on purpose: an indented `##` line
+  comment leaves its indent in the output, which the byte-for-byte golden
+  would catch.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 
@@ -650,8 +736,10 @@ showSiteMasthead and showSiteFooter macros.
 `input[type=search][name=q][maxlength=255][required]` and a submit button
 (`.site-search-go`, hidden visually in the themes' headers). Three wrappers
 build the placeholder: `showBlogSearchBox($weblog)` ("Search {blog} and the
-rest of {site}"; "Search {blog}" when the site has no name or the blog's
-`showMoreFromSite` is off, since its results then show no other blog),
+rest of {site}"; "Search {blog}" when the site has no name or
+`$weblog.mayShowOtherBlogs` is false -- the blog's `showMoreFromSite` is off,
+or it is a site, a blog with a custom domain -- since its results then show
+no other blog),
 `showSiteSearchBox($weblog $term)` ("Search all of {site}", else "Search every
 blog"; `$term` fills the input) -- the front page's masthead and
 `site-search.vm` both call it, so both post to `<ctx>/search` -- and

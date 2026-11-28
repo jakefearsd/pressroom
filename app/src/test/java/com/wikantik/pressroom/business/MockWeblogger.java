@@ -81,6 +81,7 @@ public final class MockWeblogger {
     private final FileContentManager fileContentManager = mock(FileContentManager.class);
     private final WeblogPageManager weblogPageManager = mock(WeblogPageManager.class);
     private final WeblogRedirectManager weblogRedirectManager = mock(WeblogRedirectManager.class);
+    private final WeblogMenuManager weblogMenuManager = mock(WeblogMenuManager.class);
     private final BusinessManager businessManager = mock(BusinessManager.class);
     private final CommentManager commentManager = mock(CommentManager.class);
     private final URLStrategy urlStrategy = mock(URLStrategy.class);
@@ -120,6 +121,7 @@ public final class MockWeblogger {
         when(weblogger.getFileContentManager()).thenReturn(fileContentManager);
         when(weblogger.getWeblogPageManager()).thenReturn(weblogPageManager);
         when(weblogger.getWeblogRedirectManager()).thenReturn(weblogRedirectManager);
+        when(weblogger.getWeblogMenuManager()).thenReturn(weblogMenuManager);
         when(weblogger.getBusinessManager()).thenReturn(businessManager);
         when(weblogger.getCommentManager()).thenReturn(commentManager);
         when(weblogger.getUrlStrategy()).thenReturn(urlStrategy);
@@ -328,6 +330,10 @@ public final class MockWeblogger {
 
     public WeblogRedirectManager weblogRedirectManager() {
         return weblogRedirectManager;
+    }
+
+    public WeblogMenuManager weblogMenuManager() {
+        return weblogMenuManager;
     }
 
     public BusinessManager businessManager() {

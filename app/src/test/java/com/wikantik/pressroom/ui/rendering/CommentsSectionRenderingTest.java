@@ -459,6 +459,8 @@ class CommentsSectionRenderingTest {
         assertTrue(slot.contains(" data-delete=\"/pressroom/pressroom-ui/rendering/comments/\""), slot);
         assertTrue(slot.contains(" data-msg-sign-in=\"Sign in with Google to comment\""), slot);
         assertFalse(slot.contains("data-unavailable"), slot);
+        // a custom-domain blog gets no slot at all (a site), so the slot has no "not on this address" words
+        assertFalse(slot.contains("data-msg-unavailable"), slot);
         assertFalse(s.contains("comments-closed"), s);
     }
 
@@ -473,7 +475,6 @@ class CommentsSectionRenderingTest {
         String slot = s.substring(s.indexOf("<div class=\"comments-slot\""), s.indexOf("</div>",
                 s.indexOf("<div class=\"comments-slot\"")));
         for (String attribute : List.of(
-                " data-msg-unavailable=\"Commenting is not available on this address yet.\"",
                 " data-msg-pending=\"Thanks &mdash; your comment will appear once it is approved.\"",
                 " data-msg-awaiting=\"Awaiting approval\"",
                 " data-msg-published=\"Published.\"",
@@ -491,17 +492,32 @@ class CommentsSectionRenderingTest {
         }
     }
 
+    /**
+     * A blog with a custom domain is a site (sites phase 1, Open Question A):
+     * its approved comments stay, read only, because they are the blog's
+     * content; there is no comment form, no slot for the comment script to
+     * fill and no sign-in text. With no approved comment there is nothing to
+     * show, so no section at all.
+     */
     @Test
-    void aCustomDomainWeblogShowsItsCommentsAndAnUnavailableSlot() throws Exception {
-        comment("c1", ana, Status.PUBLISHED, null);
+    void commentsOnASiteAreReadOnly() throws Exception {
         configure("journal", true, "blog.example.test");
+        comment("p1", ana, Status.PENDING, null);
+        assertNull(section(render(null)), "a site with no approved comment shows no comments section");
 
-        String s = renderedSection();
+        comment("c1", ana, Status.PUBLISHED, null);
+        String page = render(null);
+        String s = section(page);
+        assertNotNull(s, "the approved comment is shown:\n" + page);
         assertTrue(s.contains("body-c1"), s);
-        assertTrue(s.contains("<div class=\"comments-slot\" data-unavailable=\"custom-domain\" "
-                + "data-msg-unavailable=\"Commenting is not available on this address yet.\"></div>"), s);
-        assertFalse(s.contains("data-session"), s);
-        assertFalse(s.contains("data-post"), s);
+        assertFalse(s.contains("body-p1"), s);
+        for (String gone : List.of("comments-slot", "comment-form", "data-msg-", "data-session", "data-post",
+                "data-unavailable")) {
+            assertFalse(s.contains(gone), gone + " in " + s);
+        }
+        // the comment script itself is absent, not merely idle for want of a slot or of reader sign-in
+        assertFalse(page.contains("comments/session"), "the comment script's session endpoint is on a site page");
+        assertFalse(page.contains("--- comments ---"), "the comment script is on a site page");
     }
 
     // -------------------------------------------------------- Review Focus 3

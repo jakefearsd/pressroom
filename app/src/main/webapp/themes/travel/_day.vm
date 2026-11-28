@@ -38,7 +38,8 @@
             <time datetime="$utils.formatIso8601Day($entry.pubTime)">$utils.formatDate($entry.pubTime, "MMMM d, yyyy")</time>
             #showEntryUpdated($entry "&middot; ")
             &middot; <a href="$url.category($entry.category.name)">$utils.escapeHTML($entry.category.name)</a>
-            #if($utils.isUserAuthorizedToAuthor($entry.website))
+            ## Never on a site (a blog with a custom domain): the admin is the platform's.
+            #if(!$entry.website.siteChrome && $utils.isUserAuthorizedToAuthor($entry.website))
             &middot; <a href="$url.editEntry($entry.anchor)">$text.get("generic.edit")</a>
             #end
         </p>

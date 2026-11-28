@@ -144,8 +144,9 @@ controller in `ReaderRefusalSweepTest`.
   `authorIsOwner`), then "Comments are closed" **or** the inert
   `<div class="comments-slot">` carrying `data-entry`, `data-permalink`, the
   server-built endpoints (`UtilitiesModel.getCommentEndpoints`, so no context
-  path is assumed) and `data-msg-*` texts. A custom-domain weblog gets
-  `data-unavailable="custom-domain"` instead of endpoints.
+  path is assumed) and `data-msg-*` texts. A custom-domain weblog (a site,
+  sites phase 1) gets no slot at all and no comment block in the shared
+  script; with no approved comment it gets no section.
 - Data comes from `ReaderCommentWrapper` / `WeblogEntryWrapper` (`comments`,
   `commentCount`, `commentsClosed`), built from one `getPublishedForEntry`
   query. A reply shows only under a PUBLISHED parent.
@@ -213,8 +214,10 @@ anonymous.
 
 ## Custom domains are not in v1
 
-A custom-domain weblog shows its published comments, but posting is refused
-(`CUSTOM_DOMAIN`; session reason `custom-domain`, post 404). The reader's
+A custom-domain weblog shows its published comments, read only (no form, no
+slot, no sign-in text: it is a site, `themes-and-templates.md`, "Site
+chrome"), and posting is refused (`CUSTOM_DOMAIN`; session reason
+`custom-domain`, post 404). The reader's
 session cookie belongs to the site host and never reaches the custom domain,
 and the site-host URL of such a weblog 301-redirects to the custom domain
 (`docs/dev/routing.md`), so there is nowhere to sign in. Per-domain sign-in

@@ -1137,6 +1137,25 @@ class UtilitiesModelTest {
     }
 
     @Test
+    void breadcrumbOnASiteStartsAtTheBlog() throws Exception {
+        Weblog site = weblog("en_US", "UTC");
+        Weblog blog = weblog("en_US", "UTC");
+        blog.setCustomDomain("harbour.sites.example.com");
+        WeblogRequest request = new WeblogRequest();
+        request.setWeblog(blog);
+        UtilitiesModel model = modelFor(request, breadcrumbTier(site));
+
+        JsonNode items = trail(model.breadcrumbJsonLd(
+                entryIn(blog, "Hikes"), "Post", "https://site.example/testblog/entry/p", "Front page"));
+
+        assertEquals(3, items.size());
+        assertEquals("https://site.example/testblog/", items.get(0).path("item").asString());
+        assertEquals("Test Blog", items.get(0).path("name").asString());
+        assertEquals("Hikes", items.get(1).path("name").asString());
+        assertEquals("Post", items.get(2).path("name").asString());
+    }
+
+    @Test
     void aPostWithoutACategoryHasAShorterTrail() throws Exception {
         Weblog blog = weblog("en_US", "UTC");
         WeblogRequest request = new WeblogRequest();

@@ -186,6 +186,20 @@ class CommentsScriptSourceTest {
     }
 
     /**
+     * The script has no branch for a slot marked unavailable on a custom
+     * domain: a custom-domain blog (a site) gets no slot and no script, so
+     * that branch could never run. A stale page told {@code custom-domain}
+     * by the session says the comments are closed.
+     */
+    @Test
+    void theScriptHasNoCustomDomainSlotBranch() throws IOException {
+        String code = withoutLineComments(script());
+        assertFalse(code.contains("data-unavailable"), "an unreachable slot branch");
+        assertFalse(code.contains("data-msg-unavailable") || code.contains("text.unavailable"),
+                "words for a slot no page renders");
+    }
+
+    /**
      * Every link the script builds points where the session answer said, and
      * only after that URL was checked to be on this site, in the same function.
      */

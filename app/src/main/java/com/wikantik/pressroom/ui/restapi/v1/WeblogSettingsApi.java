@@ -108,9 +108,12 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         return ResponseEntity.noContent().build();
     }
 
-    /** The API names the bean's {@code frontPageId} {@code frontPage}. */
+    /** The API names the bean's {@code frontPageId} {@code frontPage} and {@code privacyPageId} {@code privacyPage}. */
     private static String apiField(String beanField) {
-        return AdminDtos.FRONT_PAGE_BEAN_FIELD.equals(beanField) ? "frontPage" : beanField;
+        if (AdminDtos.FRONT_PAGE_BEAN_FIELD.equals(beanField)) {
+            return "frontPage";
+        }
+        return AdminDtos.PRIVACY_PAGE_BEAN_FIELD.equals(beanField) ? "privacyPage" : beanField;
     }
 
     /**

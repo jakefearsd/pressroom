@@ -18,11 +18,16 @@
 package com.wikantik.pressroom.ui.rendering;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import com.wikantik.pressroom.TestUtils;
+import com.wikantik.pressroom.business.PropertiesManager;
+import com.wikantik.pressroom.pojos.RuntimeConfigProperty;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.rendering.servlets.RenderingTestSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -166,6 +171,67 @@ class ThemeColophonRenderingTest {
         }
         assertTrue(failures.isEmpty(), "themes whose footer does not record the place before the colophon: "
                 + failures);
+    }
+
+    /**
+     * On a site (a blog with a custom domain, sites phase 1) the colophon
+     * keeps the blog's copyright line and the privacy link and drops the
+     * platform's clauses: the account links (Sign in, Main menu, Sign out),
+     * the version and the release date, on every theme, signed in or out.
+     */
+    @Test
+    void colophonRenderingSiteKeepsCopyrightAndPrivacy() throws Exception {
+        PropertiesManager pmgr = TestUtils.weblogger().getPropertiesManager();
+        Map<String, RuntimeConfigProperty> config = pmgr.getProperties();
+        String privacy = config.get("site.privacy.page").getValue();
+        WeblogPage page = new WeblogPage();
+        page.setWeblog(TestUtils.getManagedWebsite(weblog));
+        page.setSlug("privacy");
+        page.setTitle("Privacy");
+        page.setContent("Privacy body");
+        page.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        TestUtils.weblogger().getWeblogPageManager().savePage(page);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        config.get("site.privacy.page").setValue(HANDLE + "/privacy");
+        pmgr.saveProperties(config);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        List<String> failures = new ArrayList<>();
+        try (var _ = SiteChromeFixture.ssoOn()) {
+            for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+                Weblog managed = TestUtils.getManagedWebsite(weblog);
+                managed.setEditorTheme(theme);
+                managed.setCopyright("Site & sea");
+                managed.setCustomDomain("colophon-site.example.com");
+                TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+                TestUtils.endSession(true);
+                for (String userName : Arrays.asList(null, user.getUserName())) {
+                    String colophon = colophon(userName);
+                    String label = theme + (userName == null ? " (visitor)" : " (owner)");
+                    for (String kept : List.of("colophon-copyright", "Site &amp; sea", "colophon-privacy")) {
+                        if (!colophon.contains(kept)) {
+                            failures.add(label + " lacks " + kept + ": " + colophon);
+                        }
+                    }
+                    for (String gone : List.of("colophon-account", "colophon-version", "colophon-released",
+                            "colophon-sign-in", "logout", "pressroom-ui")) {
+                        if (colophon.contains(gone)) {
+                            failures.add(label + " has " + gone + ": " + colophon);
+                        }
+                    }
+                }
+            }
+        } finally {
+            Map<String, RuntimeConfigProperty> restore = pmgr.getProperties();
+            restore.get("site.privacy.page").setValue(privacy);
+            pmgr.saveProperties(restore);
+            TestUtils.weblogger().flush();
+            TestUtils.endSession(true);
+            TestUtils.weblogger().getWeblogPageManager().removePages(TestUtils.getManagedWebsite(weblog));
+            TestUtils.endSession(true);
+        }
+        assertTrue(failures.isEmpty(), "site colophons:\n  " + String.join("\n  ", failures));
     }
 
     /** The colophon's markup on the blog's home page, as {@code userName} (null: a visitor). */

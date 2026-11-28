@@ -16,6 +16,35 @@
 #set($since = 365)
 
 #if(!$model.searchResults)
+    #if($model.weblog.siteChrome)
+    ## A site (a blog with a custom domain, sites phase 1): this blog's own
+    ## posts, pinned first, as the article themes list them; never the
+    ## install's. The same rows, and the same steps, as the site-wide list.
+    #set($pager = $model.getWeblogEntriesPager())
+    <h2 class="fd-label">Latest posts</h2>
+    <div class="fd-posts">
+    #set($fdListed = 0)
+    #set($pinnedEntries = $pager.pinnedEntries)
+    #if($pinnedEntries && !$pinnedEntries.isEmpty())
+        #set($fdPinned = true)
+        #foreach($entry in $pinnedEntries)
+            #set($fdListed = $fdListed + 1)
+            #includeTemplate($model.weblog "_entry")
+        #end
+        #set($fdPinned = false)
+    #end
+    #set($fdDays = $pager.getEntries())
+    #foreach($fdDay in $fdDays.keySet())
+        #foreach($entry in $fdDays.get($fdDay))
+            #set($fdListed = $fdListed + 1)
+            #includeTemplate($model.weblog "_entry")
+        #end
+    #end
+    #if($fdListed == 0)
+        <p class="fd-list-empty">Nothing has been published here yet. The first post will appear on this page.</p>
+    #end
+    </div>
+    #else
     ## 1) SITE-WIDE entries (the default)
     #set($pager = $site.getWeblogEntriesPager($since, $maxResults))
 
@@ -52,28 +81,32 @@
         <p class="fd-list-empty">Nothing has been published across the site yet. New posts from every weblog will appear here.</p>
     #end
     </div>
-
+    #end
     ## Journal's Newer/Older steps, in place of "&lt; Previous | Next &gt;". The
     ## site pager runs newest first, so getNextLink() is older posts and
-    ## getPrevLink() newer ones; the older step comes first, on the left.
+    ## getPrevLink() newer ones; the older step comes first, on the left. A
+    ## site (a blog with a custom domain) pages through its own posts in the
+    ## blog's order, so with oldest first the labels swap, as journal's do.
+    #set($fdOldestFirst = $model.weblog.siteChrome && $model.weblog.oldestFirst)
     #if($pager.prevLink || $pager.nextLink)
     <nav class="fd-pager fd-steps" aria-label="More entries">
         #if($pager.nextLink)
         <a class="fd-step fd-step-back" href="$pager.nextLink" rel="next">
-            <span class="fd-step-label">$text.get("pager.older")</span>
-            <span class="fd-step-title">Earlier posts</span>
+            <span class="fd-step-label">#if($fdOldestFirst)$text.get("pager.newer")#{else}$text.get("pager.older")#end</span>
+            <span class="fd-step-title">#if($fdOldestFirst)More recent posts#{else}Earlier posts#end</span>
         </a>
         #else
         <span class="fd-step fd-step-empty"></span>
         #end
         #if($pager.prevLink)
         <a class="fd-step fd-step-fwd" href="$pager.prevLink" rel="prev">
-            <span class="fd-step-label">$text.get("pager.newer")</span>
-            <span class="fd-step-title">More recent posts</span>
+            <span class="fd-step-label">#if($fdOldestFirst)$text.get("pager.older")#{else}$text.get("pager.newer")#end</span>
+            <span class="fd-step-title">#if($fdOldestFirst)Earlier posts#{else}More recent posts#end</span>
         </a>
         #end
     </nav>
     #end
+
 
 #else
     ## We've got search results to display
@@ -103,9 +136,12 @@
 ## $since days: on a small site that window emptied a year after launch and
 ## the grid vanished under its own heading. getNewWeblogs takes a day count
 ## and has no "no limit" value (-1 means "since tomorrow"), hence a century.
+## Never on a site: the grid lists the install's blogs.
+#if(!$model.weblog.siteChrome)
 #set($allTime = 36500)
 #set($newblogs = $site.getNewWeblogs($allTime, $maxResults))
-#if(!$newblogs.isEmpty())
+#end
+#if(!$model.weblog.siteChrome && !$newblogs.isEmpty())
 <h2 class="fd-label">Weblogs</h2>
 <div class="fd-dir">
 ## $blog.name is a WeblogWrapper property -- WeblogWrapper#getName already

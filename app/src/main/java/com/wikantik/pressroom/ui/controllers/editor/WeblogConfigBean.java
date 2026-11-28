@@ -59,6 +59,7 @@ public class WeblogConfigBean {
     private String businessId;
     /** The page shown at the blog root; blank is the post list. */
     private String frontPageId;
+    private String privacyPageId;
     private String placeType;
     private String placeLocality;
     private String placeRegion;
@@ -232,6 +233,14 @@ public class WeblogConfigBean {
         this.frontPageId = frontPageId;
     }
 
+    public String getPrivacyPageId() {
+        return privacyPageId;
+    }
+
+    public void setPrivacyPageId(String privacyPageId) {
+        this.privacyPageId = privacyPageId;
+    }
+
     public String getBusinessId() {
         return businessId;
     }
@@ -318,6 +327,7 @@ public class WeblogConfigBean {
         setIcon(dataHolder.getIconPath());
         setAbout(dataHolder.getAbout());
         this.frontPageId = dataHolder.getFrontPageId();
+        this.privacyPageId = dataHolder.getPrivacyPageId();
         this.businessId = dataHolder.getBusiness() == null ? null : dataHolder.getBusiness().getId();
         this.placeType = dataHolder.getPlaceType();
         this.placeLocality = dataHolder.getPlaceLocality();
@@ -345,6 +355,7 @@ public class WeblogConfigBean {
         dataHolder.setEntryOrder(EntryOrder.parse(this.entryOrder).orElse(EntryOrder.NEWEST).name());
         dataHolder.setPageWidth(PageWidth.of(this.pageWidth).name());
         dataHolder.setFrontPageId(StringUtils.trimToNull(this.frontPageId));
+        dataHolder.setPrivacyPageId(StringUtils.trimToNull(this.privacyPageId));
         dataHolder.setIconPath(getIcon());
         dataHolder.setAbout(getAbout());
         dataHolder.setNewsletterListUuid(StringUtils.trimToNull(this.newsletterListUuid));

@@ -16,6 +16,11 @@
         ## $fdPinned is set by weblog.vm around its pinned block only: those rows
         ## sit above newer posts, and without a word they read as dates out of
         ## order.
+        ## A site lists only its own posts, so no "from" credit.
+        #if(!$model.weblog.siteChrome)
         <p class="from">#if($fdPinned)<span class="pin">Pinned</span> #end from <a href="$utils.escapeHTML($entry.website.URL)"><b>$entry.website.name</b></a></p>
+        #elseif($fdPinned)
+        <p class="from"><span class="pin">Pinned</span></p>
+        #end
     </div>
 </div>

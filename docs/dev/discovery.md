@@ -257,8 +257,8 @@ hand (`.fd-sign-in`, `.fd-topbar-who`). The `showSignInReturnScript` macro appen
 as `return` in the browser, so a cached page carries nothing per request; the
 sign-in page keeps only a path `ReturnPaths.sanitize` accepts, and both
 password and Google sign-in go back there (`docs/dev/sso.md`). Not on the site
-space (no bar there) nor on a custom-domain blog's own host (the script skips
-a link to another host). The colophon's links are unchanged. **With reader
+space (no bar there) nor on a custom-domain blog, which is a site and has no
+bar or account links at all (`themes-and-templates.md`, "Site chrome"). The colophon's links are unchanged. **With reader
 sign-in on (0.18.0)** the visitor's Sign in is the provider's button instead
 (the showGoogleSignIn macro, via `header`), and the colophon's Sign in is the
 authors' way in, carrying the return path (`docs/dev/sso.md`).
@@ -271,9 +271,9 @@ JavaScript. The recording element and inline script come from
 `showPlacesYouveBeen` in `weblog.vm`; the markup contract is pinned by
 `MoreFromSiteRenderingTest` and `DiscoveryIT`.
 
-**Custom-domain gap.** Storage is per origin, so a blog served on its own
-domain and the main site do not share places: each origin remembers only the
-blogs visited on it.
+**Custom domains.** A blog with a custom domain is a site (sites phase 1): it
+neither records itself nor shows the list (`themes-and-templates.md`, "Site
+chrome"), and it has no site bar or More from the site either.
 
 **Previews.** Preview pages deliberately carry neither the block nor the
 recording (their links would be preview urls of other blogs, and an author's

@@ -100,7 +100,7 @@ describe('the switcher set', () => {
   it('is the weblog-scoped rail tabs', () => {
     expect(RAIL_ENTRIES.filter((e) => e.switchable === true).map((e) => e.id).sort()).toEqual([
       'categories', 'comments', 'entries', 'mediaFileView', 'members', 'pages', 'submissions', 'themeEdit',
-      'traffic', 'trash', 'weblogConfig'
+      'traffic', 'trash', 'weblogConfig', 'weblogMenu'
     ]);
   });
 });
