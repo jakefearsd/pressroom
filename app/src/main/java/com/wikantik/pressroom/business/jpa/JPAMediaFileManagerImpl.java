@@ -44,6 +44,7 @@ import com.wikantik.pressroom.business.CropRefusedException;
 import com.wikantik.pressroom.business.ExifSupport;
 import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.ImageDecoding;
+import com.wikantik.pressroom.business.PreviewFiles;
 import com.wikantik.pressroom.business.FileIOException;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.RenditionSupport;
@@ -558,13 +559,14 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
 
     /**
      * Deletes everything derived from a media file's pixels -- the admin
-     * thumbnail ({@code _sm}) and every rendition sibling, WebP included --
+     * thumbnail ({@code _sm}), a document's page-one preview ({@code _pv}) and every rendition sibling, WebP included --
      * leaving the original. Used wherever the original changes: a sibling of
      * the old content would otherwise go on serving the old pixels.
      */
     private static void deleteDerivedFilesQuietly(FileContentManager cmgr, Weblog weblog,
             String mediaFileId) {
         deleteFileQuietly(cmgr, weblog, mediaFileId + "_sm");
+        deleteFileQuietly(cmgr, weblog, PreviewFiles.fileId(mediaFileId));
         for (String renditionId : RenditionSupport.renditionFileIds(mediaFileId)) {
             deleteFileQuietly(cmgr, weblog, renditionId);
         }

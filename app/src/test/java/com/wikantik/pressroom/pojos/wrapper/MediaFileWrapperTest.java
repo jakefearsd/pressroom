@@ -198,6 +198,27 @@ class MediaFileWrapperTest {
     }
 
     @Test
+    void previewUrlIsNullWithoutAPreviewAndCarriesPvTrueWithOne() throws Exception {
+        when(urls.getMediaFileURL(weblog, pojo.getId(), true)).thenReturn(PERMALINK);
+        when(urls.getMediaFilePreviewURL(weblog, pojo.getId(), true)).thenReturn(PERMALINK + "?pv=true");
+        com.wikantik.pressroom.business.FileContentManager cmgr =
+                mock(com.wikantik.pressroom.business.FileContentManager.class);
+        when(weblogger.getFileContentManager()).thenReturn(cmgr);
+        when(cmgr.getFileContent(weblog, pojo.getId() + "_pv"))
+                .thenThrow(new com.wikantik.pressroom.business.FileNotFoundException("none"));
+
+        assertFalse(wrapper.isPreviewAvailable());
+        assertNull(wrapper.getPreviewURL());
+
+        org.mockito.Mockito.reset(cmgr);
+        when(cmgr.getFileContent(weblog, pojo.getId() + "_pv"))
+                .thenReturn(mock(com.wikantik.pressroom.pojos.FileContent.class));
+
+        assertTrue(wrapper.isPreviewAvailable());
+        assertEquals(PERMALINK + "?pv=true", wrapper.getPreviewURL());
+    }
+
+    @Test
     void theCreatorIsResolvedThroughTheInjectedTierAndDegradesToNull() throws Exception {
         pojo.setCreatorUserName("alice");
         User alice = new User();

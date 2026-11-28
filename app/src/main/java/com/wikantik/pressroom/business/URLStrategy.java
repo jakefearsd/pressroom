@@ -120,6 +120,15 @@ public interface URLStrategy {
                                                 boolean absolute);
 
     /**
+     * Get url for a single mediafile's page-one preview image on a given
+     * weblog: the media URL plus {@code ?pv=true}. It answers 404 until a
+     * preview exists (never the original document).
+     */
+    String getMediaFilePreviewURL(Weblog weblog,
+                                                String fileAnchor,
+                                                boolean absolute);
+
+    /**
      * Get url for a collection of entries on a given weblog.
      */
     String getWeblogCollectionURL(Weblog weblog,

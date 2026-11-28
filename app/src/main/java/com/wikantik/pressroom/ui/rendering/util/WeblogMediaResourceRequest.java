@@ -38,6 +38,9 @@ public class WeblogMediaResourceRequest extends WeblogRequest {
 
     private boolean thumbnail;
 
+    // ?pv=true: a document's page-one preview image (the derived _pv file)
+    private boolean preview;
+
     // requested responsive rendition width (?w=), or -1 if absent/invalid;
     // validated against the ladder set by the caller, not here
     private int width = -1;
@@ -85,6 +88,10 @@ public class WeblogMediaResourceRequest extends WeblogRequest {
             thumbnail = true;
         }
 
+        if ("true".equals(request.getParameter("pv"))) {
+            preview = true;
+        }
+
         String widthParam = request.getParameter("w");
         if (widthParam != null) {
             try {
@@ -125,6 +132,19 @@ public class WeblogMediaResourceRequest extends WeblogRequest {
      */
     public void setThumbnail(boolean thumbnail) {
         this.thumbnail = thumbnail;
+    }
+
+    /**
+     * @return true for {@code ?pv=true}. With {@code ?t=true} also set the
+     *         request is a thumbnail request: the servlet checks the
+     *         thumbnail first, so {@code t} wins and {@code pv} is ignored.
+     */
+    public boolean isPreview() {
+        return preview;
+    }
+
+    public void setPreview(boolean preview) {
+        this.preview = preview;
     }
 
     /**

@@ -210,6 +210,18 @@ public class MultiWeblogURLStrategy extends AbstractURLStrategy {
         return getMediaFileURL(weblog, fileAnchor, absolute) + "?t=true";
     }
 
+    /**
+     * Get url for a document's preview image on a given weblog.
+     */
+    @Override
+    public String getMediaFilePreviewURL(Weblog weblog,
+            String fileAnchor,
+            boolean absolute) {
+
+        String url = getMediaFileURL(weblog, fileAnchor, absolute);
+        return url == null ? null : url + "?pv=true";
+    }
+
     
     /**
      * Get url for a collection of entries on a given weblog.
