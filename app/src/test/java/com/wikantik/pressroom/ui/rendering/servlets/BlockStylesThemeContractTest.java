@@ -99,7 +99,7 @@ class BlockStylesThemeContractTest {
         try (Stream<Path> dirs = Files.list(THEMES)) {
             themes = dirs.filter(Files::isDirectory).sorted().toList();
         }
-        assertEquals(4, themes.size(), "journal, portfolio, travel, frontpage: " + themes);
+        assertEquals(5, themes.size(), "journal, portfolio, travel, frontpage, site: " + themes);
         List<String> missing = new ArrayList<>();
         for (Path theme : themes) {
             String name = theme.getFileName().toString();
@@ -212,7 +212,7 @@ class BlockStylesThemeContractTest {
 
     @Test
     void everyHeadThatCallsTheContentAssetsLinksTheIconStylesheetOnce() throws Exception {
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "travel", "frontpage", "site")) {
             switchTheme(theme);
             String head = render("/" + HANDLE);
             assertEquals(1, StringUtils.countMatches(head, ICON_LINK),

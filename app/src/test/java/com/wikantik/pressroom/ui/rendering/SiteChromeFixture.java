@@ -72,8 +72,8 @@ public final class SiteChromeFixture {
     /** The page types a blog serves; each renders at its own address. */
     public enum PageType { FRONT_DOOR, PAGE, POSTS, ENTRY, CATEGORY, SEARCH }
 
-    /** The bundled themes on disk; there is no {@code site} theme until phase 2. */
-    public static final List<String> THEMES = List.of("frontpage", "journal", "portfolio", "travel");
+    /** The bundled themes on disk; {@code site} is sites phase 2's. */
+    public static final List<String> THEMES = List.of("frontpage", "journal", "portfolio", "site", "travel");
 
     /**
      * The CSS classes (matched as a part of any class token) and attributes

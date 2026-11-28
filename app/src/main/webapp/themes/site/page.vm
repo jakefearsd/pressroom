@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+    ## A page of the blog, the front door included. Page titles are stored
+    ## raw, so this template escapes them; a meta title is the whole title.
+    #if($utils.isNotEmpty($model.page.metaTitle))
+    <title>#showPageTitle($model.page)</title>
+    #else
+    <title>$utils.titleWithName($utils.escapeHTML($model.page.title), $model.weblog.name)</title>
+    #end
+    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    ## The site space has no posts, so no feed: that chrome is the blog's alone.
+    #if(!$model.weblog.siteSpace)
+    #showAutodiscoveryLinks($model.weblog)
+    #end
+    #showAnalyticsTrackingCode($model.weblog)
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    #showSeoHead()
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showEmbedAssets()
+    #showAudienceAssets()
+    #showMapAssets()
+    #showContentAssets()
+</head>
+<!-- page -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<a class="st-skip" href="#main">Skip to content</a>
+#set($stReading = true)
+#includeTemplate($model.weblog "_header")
+
+<main class="st-main" id="main">
+    ## The article is the site column (st-wrap), the full site width, so page
+    ## blocks (hero, cards, bands) lay out as on the approved cards; running
+    ## text keeps the measure (site-custom.css, .st-page-prose). The main runs
+    ## the full width around it, so a hero behind its text can bleed to the
+    ## edges; a page that opens with a hero shows the hero first and keeps
+    ## this h1 for the outline only.
+    <article class="st-page st-wrap">
+        <h1 class="st-h1">$utils.escapeHTML($model.page.title)</h1>
+        <div class="st-prose st-page-prose pressroom-content">$!model.page.renderedContent</div>
+        ## A strand page lists its parts beneath its text (weblog.vm).
+        #showStrandParts($model.page)
+    </article>
+</main>
+
+#includeTemplate($model.weblog "_footer")
+
+</body>
+</html>

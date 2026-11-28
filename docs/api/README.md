@@ -387,7 +387,7 @@ The clearable fields, per resource:
   none; publishing with none means now, scheduling with none is refused) and
   `strand` (takes the entry out of its strand). `geoLatitude` and `geoLongitude` clear together, as a pair.
 - **Weblog:** `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `placeType`,
+  `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `placeType`,
   `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`, `placeLng` and
   `bookingUrl`. `placeLat` and `placeLng` clear together.
 - **Page:** `metaTitle`, `searchDescription`, `canonicalUrl` and `ogImageId`.
@@ -754,6 +754,12 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `entryDisplayCount.outOfRange` | 400 | `invalid-request` | `entryDisplayCount` is below 1 or above the site's limit. |
 | `entryOrder.invalid` | 400 | `invalid-request` | `entryOrder` is not NEWEST or OLDEST. |
 | `pageWidth.invalid` | 400 | `invalid-request` | `pageWidth` is not STANDARD or WIDE. |
+| `sitePalette.invalid` | 400 | `invalid-request` | `sitePalette` is not one of the site theme's palettes. |
+| `siteTypePair.invalid` | 400 | `invalid-request` | `siteTypePair` is not one of the site theme's type pairs. |
+| `siteHeader.invalid` | 400 | `invalid-request` | `siteHeader` is not INLINE, CENTRED or MINIMAL. |
+| `siteDensity.invalid` | 400 | `invalid-request` | `siteDensity` is not COMFORTABLE or COMPACT. |
+| `siteImages.invalid` | 400 | `invalid-request` | `siteImages` is not ROUNDED or SQUARE. |
+| `siteLogo.invalid` | 400 | `invalid-request` | `siteLogo` is not a public image of this weblog. |
 | `business.unknown` | 400 | `invalid-request` | `businessId` names no business profile. |
 | `business.notFound` | 404 | `not-found` | No business profile has this id. |
 | `business.inUse` | 409 | `conflict` | A business profile some weblogs use cannot be deleted; `detail` says how many. |
@@ -2193,6 +2199,25 @@ set. Unlike `frontPage`, making the page a draft or trashing it keeps the
 setting: the footer falls back to the install's page meanwhile, and the link
 returns when the page is published again. Deleting the page forever clears it.
 
+A weblog's site look is six fields the `site` theme reads (the theme a blog
+switches to with `theme: "site"`): `sitePalette` (`CHALK`, the default,
+`HARBOR`, `LINEN`, `SAGE`, `PLUM`, `NEWSPRINT`, `SLATE` or `EMBER`; the last two
+are dark), `siteTypePair` (`SYSTEM`, the default, `STUDIO`, `EDITORIAL`, `PLEX`,
+`GALLERY` or `WARM`), `siteHeader` (`INLINE`, the default, `CENTRED` or
+`MINIMAL`), `siteDensity` (`COMFORTABLE`, the default, or `COMPACT`),
+`siteImages` (`ROUNDED`, the default, or `SQUARE`) and `siteLogo`. Send the
+five lists in any case; the view always answers every one in upper case, the
+default when none was chosen. A value outside its list is a 400
+`<field>.invalid` (`sitePalette.invalid`, ...) with an `errors` entry on that
+field, and nothing is stored; the five cannot be cleared. `siteLogo` is the id
+of a public image of this blog (another blog's file, a file in a private
+folder, a file that is not an image and an unknown id are a 400
+`siteLogo.invalid`); the header shows it in place of the blog's name, with the
+name as its alt text, and shows the name again if the image later stops being
+usable. Send `"clear": ["siteLogo"]` to remove it. The six are kept when the
+blog changes theme and ignored by every other theme; a save changes the next
+render of every page. The MCP `weblogs` tool's `update` action carries them.
+
 An entry's `pinned` (default false) puts it at the top of its blog's home
 page, above the regular posts, on the first page only. It is a field of the
 entry view and of entry create and update; `false` unpins. A blog has at most
@@ -2484,7 +2509,7 @@ with the new weblog and a `Location` header.
 `null`, is unchanged. To remove a value, name its field in `clear`
 (`"clear": ["about", "bookingUrl"]`); `clear` applies only to updates. The
 clearable weblog fields are `tagline`, `copyright`, `customDomain`, `icon`, `about`,
-`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`,
+`newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`,
 `placeType`, `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`,
 `placeLng` and `bookingUrl`; `placeLat` and `placeLng` clear together, as a
 pair. The weblog view shows all of the fields below. The eleven settings

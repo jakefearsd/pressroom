@@ -205,12 +205,14 @@ class ThemeCspCoverageTest {
             for (Path theme : themeDirs.filter(Files::isDirectory).toList()) {
                 List<String> missing = new ArrayList<>();
                 boolean wantsFonts = false;
+                boolean wantsOwnFonts = false;
 
                 try (Stream<Path> files = Files.walk(theme)) {
                     for (Path css : files.filter(Files::isRegularFile)
                             .filter(f -> f.toString().endsWith(".css")).toList()) {
                         for (String reference : fontReferences(read(css))) {
                             wantsFonts = true;
+                            wantsOwnFonts |= reference.contains("/themes/" + theme.getFileName() + "/fonts/");
                             if (!fontIsShipped(css, reference)) {
                                 missing.add(reference);
                             }
@@ -224,6 +226,10 @@ class ThemeCspCoverageTest {
                 if (wantsFonts && !policyOf(theme).contains("font-src")) {
                     problems.add(theme.getFileName() + " uses webfonts but its policy has no "
                             + "font-src, so the browser refuses every one of them");
+                }
+                if (wantsOwnFonts && !policyOf(theme).contains("font-src 'self'")) {
+                    problems.add(theme.getFileName() + " self-hosts fonts under /themes/ but its "
+                            + "policy lacks font-src 'self'");
                 }
             }
         }
@@ -254,6 +260,11 @@ class ThemeCspCoverageTest {
      * disk-relative check.
      */
     private static boolean fontIsShipped(Path css, String reference) {
+        int own = reference.indexOf("/themes/");
+        if (own >= 0 && reference.contains("/fonts/")) {
+            // Self-hosted in a theme: addressed as $url.site/themes/<id>/fonts/<file>.
+            return Files.exists(THEMES.resolve(reference.substring(own + "/themes/".length())));
+        }
         int at = reference.indexOf("/webjars/");
         if (at >= 0) {
             String webjarResource = reference.substring(at + "/webjars/".length());

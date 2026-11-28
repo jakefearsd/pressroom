@@ -35,7 +35,7 @@ class WeblogSettingsRulesPrivacyTest {
         own.setId("own-id");
         own.setHandle("myblog");
         context = new WeblogSettingsRules.Context(own, 30, "https://blog.example.com",
-                mock(BusinessManager.class), mock(WeblogManager.class), pages);
+                mock(BusinessManager.class), mock(WeblogManager.class), pages, null);
     }
 
     private void page(String id, Weblog owner, WeblogPage.PubStatus status) throws WebloggerException {

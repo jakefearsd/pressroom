@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+    ## The site theme's list page: the posts list (/posts with a front door,
+    ## else the root), a category, a tag and a date archive. Its head is
+    ## journal's, policy included.
+    ## $model.weblog.name is pre-escaped by WeblogWrapper#getName: emit it
+    ## bare. $model.weblogCategory.name is raw and is escaped here; the tag
+    ## list is joined by hand so List#toString's brackets stay out.
+    #if($model.weblogCategory)
+    <title>$utils.escapeHTML($model.weblogCategory.name) — $model.weblog.name</title>
+    #elseif($model.tags && !$model.tags.isEmpty())
+    #set($tagTitle = "")
+    #foreach($titleTag in $model.tags)#if($tagTitle != "")#set($tagTitle = "${tagTitle}, ")#end#set($tagTitle = "${tagTitle}${titleTag}")#end
+    <title>Tagged $utils.escapeHTML($tagTitle) — $model.weblog.name</title>
+    #elseif($model.weblogDateLabel)
+    <title>$utils.escapeHTML($model.weblogDateLabel) — $model.weblog.name</title>
+    #else
+    <title>$model.weblog.name</title>
+    #end
+    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showAutodiscoveryLinks($model.weblog)
+    #showAnalyticsTrackingCode($model.weblog)
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    #showSeoHead()
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showEmbedAssets()
+    #showAudienceAssets()
+    #showMapAssets()
+    #showContentAssets()
+</head>
+<!-- weblog -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<a class="st-skip" href="#main">Skip to content</a>
+#set($stReading = false)
+#includeTemplate($model.weblog "_header")
+
+<main class="st-main" id="main">
+<div class="st-column">
+    ## Continue reading and From blogs you follow, for a signed-in reader (weblog.vm).
+    #showReaderRows($model.weblog)
+    #set($pager = $model.getWeblogEntriesPager())
+    #set($pagerDays = $pager.getEntries())
+    ## Pinned posts are not in getEntries(); a blog whose posts are all pinned
+    ## is not empty.
+    #set($pinnedHere = $pager.pinnedEntries)
+    #set($listEmpty = $pagerDays.isEmpty() && (!$pinnedHere || $pinnedHere.isEmpty()))
+    ## The view says what it is on the page as well as in the tab.
+    #if($model.weblogCategory)
+    <div class="st-view">
+        <p class="st-view-label">$text.get("mainPage.category")</p>
+        <h2 class="st-view-name">$utils.escapeHTML($model.weblogCategory.name)</h2>
+    </div>
+    #elseif($model.tags && !$model.tags.isEmpty())
+    <div class="st-view">
+        <p class="st-view-label">Tagged</p>
+        <h2 class="st-view-name">$utils.escapeHTML($tagTitle)</h2>
+    </div>
+    #elseif($model.weblogDateLabel)
+    <div class="st-view">
+        <p class="st-view-label">Archive</p>
+        <h2 class="st-view-name">$utils.escapeHTML($model.weblogDateLabel)</h2>
+    </div>
+    #end
+    <div class="st-entries">
+        #if($listEmpty)
+        #if($model.weblogCategory)
+        <p class="st-list-empty">Nothing has been filed under this category yet.</p>
+        #elseif($model.tags && !$model.tags.isEmpty())
+        <p class="st-list-empty">No posts carry that tag yet.</p>
+        #elseif($model.weblogDateLabel)
+        #set($archiveWhen = "in")
+        #if($model.weblogDate.length() == 8)#set($archiveWhen = "on")#end
+        <p class="st-list-empty">Nothing was published $archiveWhen $utils.escapeHTML($model.weblogDateLabel).</p>
+        #else
+        <p class="st-list-empty">Nothing has been published here yet. The first post will appear on this page.</p>
+        #end
+        #else
+        #showWeblogEntriesPager($pager)
+        #end
+    </div>
+    ## getNextLink() goes further back (older posts), getPrevLink() toward the
+    ## present; in an oldest-first blog the labels swap. The backward step is
+    ## emitted first so it holds the left column on every page.
+    #if($pager.prevLink || $pager.nextLink)
+    <nav class="st-pager st-steps" aria-label="More posts">
+        #if($pager.nextLink)
+        <a class="st-step st-step-back" href="$pager.nextLink" rel="next">
+            <span class="st-step-label">#if($model.weblog.oldestFirst)$text.get("pager.newer")#{else}$text.get("pager.older")#end</span>
+            <span class="st-step-title">#if($model.weblog.oldestFirst)More recent posts#{else}Earlier posts#end</span>
+        </a>
+        #else
+        <span class="st-step st-step-empty"></span>
+        #end
+        #if($pager.prevLink)
+        <a class="st-step st-step-fwd" href="$pager.prevLink" rel="prev">
+            <span class="st-step-label">#if($model.weblog.oldestFirst)$text.get("pager.older")#{else}$text.get("pager.newer")#end</span>
+            <span class="st-step-title">#if($model.weblog.oldestFirst)Earlier posts#{else}More recent posts#end</span>
+        </a>
+        #end
+    </nav>
+    #end
+</div>
+</main>
+
+#includeTemplate($model.weblog "_footer")
+
+</body>
+</html>

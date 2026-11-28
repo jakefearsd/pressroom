@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+    ## $model.weblog.name is pre-escaped by WeblogWrapper#getName and
+    ## $model.term by SearchResultsModel#getTerm: both are emitted bare.
+    #if($utils.isNotEmpty($model.term))
+    <title>Search: $model.term — $model.weblog.name</title>
+    #else
+    <title>Search results — $model.weblog.name</title>
+    #end
+    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showAutodiscoveryLinks($model.weblog)
+    #showAnalyticsTrackingCode($model.weblog)
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    #showSeoHead()
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showEmbedAssets()
+    #showAudienceAssets()
+    #showMapAssets()
+    #showContentAssets()
+</head>
+<!-- searchresults -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<a class="st-skip" href="#main">Skip to content</a>
+#set($stReading = false)
+#includeTemplate($model.weblog "_header")
+
+<main class="st-main" id="main">
+<div class="st-column">
+    #set($pager = $model.getWeblogEntriesPager())
+    <div class="st-search-head">
+        #showWeblogSearchAgainForm($model.weblog)
+        #if($model.hits > 0 && ($model.siteScope || $model.blogOnly))
+        ## A div, not a nav: the macro emits its own labelled nav.
+        <div class="st-pager st-search-pager">
+            #showNextPrevSearchControl($pager)
+        </div>
+        #end
+    </div>
+    ## A failed search also reports zero hits, so the error is checked first,
+    ## with a fixed sentence: the exception text is internal detail.
+    #if($utils.isNotEmpty($model.errorMessage))
+    <p class="st-search-error">Search is temporarily unavailable. Please try again shortly.</p>
+    #elseif($model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
+    <p class="st-search-empty">Nothing matched that search. Try a different word, or a shorter phrase.</p>
+    #end
+    #showSearchResults($model)
+</div>
+</main>
+
+#includeTemplate($model.weblog "_footer")
+
+</body>
+</html>

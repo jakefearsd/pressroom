@@ -79,7 +79,7 @@ class ThemeColophonRenderingTest {
     @Test
     void everyBlogThemeFootersEndWithTheColophon() throws Exception {
         List<String> failures = new ArrayList<>();
-        for (String theme : List.of("journal", "portfolio", "travel")) {
+        for (String theme : List.of("journal", "portfolio", "travel", "site")) {
             Weblog managed = TestUtils.getManagedWebsite(weblog);
             managed.setEditorTheme(theme);
             managed.setCopyright("Maiia & <b>");
@@ -117,7 +117,7 @@ class ThemeColophonRenderingTest {
     @Test
     void everyBlogThemeColophonOffersTheWayIn() throws Exception {
         List<String> failures = new ArrayList<>();
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "travel", "frontpage", "site")) {
             Weblog managed = TestUtils.getManagedWebsite(weblog);
             managed.setEditorTheme(theme);
             TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
@@ -150,7 +150,7 @@ class ThemeColophonRenderingTest {
     @Test
     void everyBlogThemeFooterRecordsThePlaceBeforeTheColophon() throws Exception {
         List<String> failures = new ArrayList<>();
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "travel", "frontpage", "site")) {
             Weblog managed = TestUtils.getManagedWebsite(weblog);
             managed.setEditorTheme(theme);
             TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
@@ -199,7 +199,7 @@ class ThemeColophonRenderingTest {
         TestUtils.endSession(true);
         List<String> failures = new ArrayList<>();
         try (var _ = SiteChromeFixture.ssoOn()) {
-            for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+            for (String theme : List.of("journal", "portfolio", "travel", "frontpage", "site")) {
                 Weblog managed = TestUtils.getManagedWebsite(weblog);
                 managed.setEditorTheme(theme);
                 managed.setCopyright("Site & sea");

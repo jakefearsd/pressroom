@@ -52,8 +52,9 @@ The full map of the documentation is [docs/README.md](docs/README.md).
   installed), cropping, and image import from a URL
 
 ### Look and feel
-- Built-in themes: **journal**, **portfolio** and **travel**, plus
-  **frontpage** for the site-wide front page
+- Built-in themes: **journal**, **portfolio**, **travel** and **site** (a
+  blog as a small website: closed-list palettes, typefaces, header, spacing,
+  image corners and a logo), plus **frontpage** for the site-wide front page
 - Standard or wide page width per blog; editable Velocity templates and
   stylesheet for the brave
 - A front page that is either a chosen blog, a site page, or a discovery page

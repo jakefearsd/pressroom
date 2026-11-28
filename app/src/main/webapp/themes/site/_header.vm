@@ -1,0 +1,41 @@
+## The site theme's header, parsed by every page template right after the
+## skip link (#includeTemplate; theme.xml declares it hidden, action custom).
+## A parse shares the caller's context: the caller sets $stReading first,
+## true on a reading page (permalink, static page), whose own title is the
+## h1, so the blog's name steps down to a paragraph there; false on a list.
+##
+## The site bar and the follow control are the platform's (weblog.vm): both
+## print nothing on a site (a blog with a custom domain), so the pre-launch
+## view on the main address carries them and the launched site does not.
+#showSiteBar($model.weblog)
+## The wordmark is the logo or the name, never both. The logo is resolved at
+## render (PageModel#getSiteLogo): anything that is not, now, a public image
+## of this blog is null and the text name shows instead. A logo carries the
+## blog's name as its alt text (the name is escaped already: emit it bare).
+#set($stLogo = false)
+#set($stLogo = $model.getSiteLogo($model.weblog))
+#define($stWordmark)<a class="st-wordmark" href="$url.home">#if($stLogo)<img class="st-logo" src="$utils.escapeHTML($stLogo.permalink)" alt="$model.weblog.name"#if($stLogo.width > 0 && $stLogo.height > 0) width="$stLogo.width" height="$stLogo.height"#end>#else<span class="st-name">$model.weblog.name</span>#end</a>#end
+<header class="st-header">
+<div class="st-header-in">
+    #if($stReading)
+    <p class="st-site">$stWordmark</p>
+    #else
+    <h1 class="st-site">$stWordmark</h1>
+    #end
+    #showFollowControl($model.weblog "masthead")
+    ## The menu button is CSS only: the checkbox comes before its label and
+    ## the nav, so the stylesheet's sibling selectors reach both.
+    <input class="st-menu-toggle" id="st-menu-toggle" type="checkbox">
+    <label class="st-menu-btn" for="st-menu-toggle"><i></i>Menu</label>
+    <nav class="st-menu" aria-label="Menu">
+        ## The owner's menu replaces both lists (the category list then
+        ## prints nothing); with none, they are the nav every theme draws.
+        #if(!$model.weblog.siteSpace)
+        #showWeblogCategoryLinksList()
+        #end
+        <ul>
+        #showPageLinks($model.weblog)
+        </ul>
+    </nav>
+</div>
+</header>

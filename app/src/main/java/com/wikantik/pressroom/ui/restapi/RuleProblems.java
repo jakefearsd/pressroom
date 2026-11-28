@@ -47,6 +47,12 @@ public final class RuleProblems {
             case TIME_ZONE_INVALID -> ProblemCode.TIME_ZONE_INVALID;
             case ENTRY_ORDER -> ProblemCode.ENTRY_ORDER_INVALID;
             case PAGE_WIDTH -> ProblemCode.PAGE_WIDTH_INVALID;
+            case SITE_PALETTE -> ProblemCode.SITE_PALETTE_INVALID;
+            case SITE_TYPE_PAIR -> ProblemCode.SITE_TYPE_PAIR_INVALID;
+            case SITE_HEADER -> ProblemCode.SITE_HEADER_INVALID;
+            case SITE_DENSITY -> ProblemCode.SITE_DENSITY_INVALID;
+            case SITE_IMAGES -> ProblemCode.SITE_IMAGES_INVALID;
+            case SITE_LOGO -> ProblemCode.SITE_LOGO_INVALID;
             case TOO_LONG -> ProblemCode.FIELD_TOO_LONG;
             case NOT_UUID -> ProblemCode.FIELD_NOT_UUID;
             case BUSINESS_UNKNOWN -> ProblemCode.BUSINESS_UNKNOWN;

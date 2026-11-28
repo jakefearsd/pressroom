@@ -375,6 +375,45 @@ describe('WeblogSettings', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('shows the site look as the API returns it, and saves a changed choice alone', async () => {
+    const user = userEvent.setup();
+    current = { ...current, sitePalette: 'HARBOR', siteTypePair: 'PLEX', siteHeader: 'MINIMAL', siteDensity: 'COMPACT', siteImages: 'SQUARE' };
+    await open();
+    expect(screen.getByRole('heading', { level: 2, name: 'Site look' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Palette')).toHaveValue('HARBOR');
+    expect(screen.getByLabelText('Typefaces')).toHaveValue('PLEX');
+    expect(screen.getByLabelText('Header')).toHaveValue('MINIMAL');
+    expect(screen.getByLabelText('Spacing')).toHaveValue('COMPACT');
+    expect(screen.getByLabelText('Image corners')).toHaveValue('SQUARE');
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Site look' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Palette'), 'EMBER');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(seen).toHaveLength(1); });
+    expect(seen[0]?.body).toEqual({ sitePalette: 'EMBER' });
+  });
+
+  it('aServerErrorOnSitePaletteShowsOnThatField', async () => {
+    const user = userEvent.setup();
+    server.use(http.patch(`${API}/weblogs/alpha`, () => problem('sitePalette.invalid', 'Check the form.',
+      [{ field: 'sitePalette', message: 'Choose one of the listed palettes.' }])));
+    await open();
+    await user.selectOptions(screen.getByLabelText('Palette'), 'PLUM');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose one of the listed palettes.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Palette')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('removing the saved logo sends clear, never a blank', async () => {
+    const user = userEvent.setup();
+    current = { ...current, siteLogo: 'm1' };
+    server.use(http.get(`${API}/weblogs/alpha/media/m1`, () => HttpResponse.json({ id: 'm1', name: 'l.png', url: '/l.png' })));
+    await open();
+    await user.click(await screen.findByRole('button', { name: 'Remove logo' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(seen).toHaveLength(1); });
+    expect(seen[0]?.body).toEqual({ clear: ['siteLogo'] });
+  });
 });
 
 describe('buildPatch', () => {
@@ -394,5 +433,24 @@ describe('buildPatch', () => {
     expect(buildPatch(before, { ...before, icon: '/new.png', about: ' ', customDomain: '' }))
       .toEqual({ icon: '/new.png', clear: ['about', 'customDomain'] });
   });
-});
 
+  it('unchangedSiteFieldsSendNothing', () => {
+    expect(buildPatch(valuesOf({ ...alpha, sitePalette: 'SAGE', siteLogo: 'm1' } as never), valuesOf({ ...alpha, sitePalette: 'SAGE', siteLogo: 'm1' } as never))).toBeNull();
+    expect(before).toMatchObject({ sitePalette: 'CHALK', siteTypePair: 'SYSTEM', siteHeader: 'INLINE',
+      siteDensity: 'COMFORTABLE', siteImages: 'ROUNDED', siteLogo: '' });
+  });
+
+  it('buildPatchSendsOnlyChangedSiteFields', () => {
+    expect(buildPatch(before, { ...before, siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' }))
+      .toEqual({ siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' });
+  });
+
+  it('aClearedLogoGoesInClearNotAsABlank', () => {
+    const had = { ...before, siteLogo: 'm1' };
+    expect(buildPatch(had, { ...had, siteLogo: '' })).toEqual({ clear: ['siteLogo'] });
+  });
+
+  it('shows an unknown stored value as the default, never an unlabelled option', () => {
+    expect(valuesOf({ sitePalette: 'MAUVE' } as never).sitePalette).toBe('CHALK');
+  });
+});

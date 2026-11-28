@@ -53,10 +53,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MenuNavRenderingTest {
 
-    private static final List<String> THEMES = List.of("journal", "portfolio", "travel");
+    private static final List<String> THEMES = List.of("journal", "portfolio", "site", "travel");
 
     private static final Pattern NAV = Pattern.compile(
-            "<nav class=\"(?:qj-nav|pf-nav|tg-nav)\"[^>]*>.*?</nav>", Pattern.DOTALL);
+            "<nav class=\"(?:qj-nav|pf-nav|tg-nav|st-menu)\"[^>]*>.*?</nav>", Pattern.DOTALL);
     private static final Pattern ITEM = Pattern.compile(
             "<li class=\"page-nav-item menu-item\"><a href=\"([^\"]*)\"([^>]*)>(.*?)</a></li>");
     private static final Pattern FD_TABS = Pattern.compile(

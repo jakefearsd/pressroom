@@ -93,7 +93,8 @@ class ThemeMatrixIT extends PressroomIT {
     private static final List<BundledTheme> THEMES = List.of(
             new BundledTheme("journal", "body.qj .qj-entries", "body.qj main.qj-main-entry"),
             new BundledTheme("portfolio", "body.pf .pf-header", "body.pf main.pf-main-entry"),
-            new BundledTheme("travel", "body.tg .tg-header", "body.tg main.tg-main-entry"));
+            new BundledTheme("travel", "body.tg .tg-header", "body.tg main.tg-main-entry"),
+            new BundledTheme("site", "body.st .st-header", "body.st main.st-main"));
 
     /** Rendered on the edit page only once the entry is actually published. */
     private static final String PERMALINK = "#entry_bean_permalink";

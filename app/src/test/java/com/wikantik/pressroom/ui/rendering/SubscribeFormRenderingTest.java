@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SubscribeFormRenderingTest {
 
     private static final List<String> THEMES =
-            List.of("journal", "portfolio", "travel");
+            List.of("journal", "portfolio", "site", "travel");
 
     private static final String HANDLE = "subscribeformrenderblog";
     private static final String LIST_UUID = "2f0f1b0c-1111-2222-3333-444455556666";

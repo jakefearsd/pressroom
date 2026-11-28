@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AudienceAssetsRenderingTest {
 
     private static final List<String> THEMES =
-            List.of("journal", "portfolio", "travel");
+            List.of("journal", "portfolio", "site", "travel");
 
     private static final String HANDLE = "audienceassetsblog";
 

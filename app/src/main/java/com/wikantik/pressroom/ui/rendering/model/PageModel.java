@@ -53,6 +53,7 @@ import com.wikantik.pressroom.pojos.wrapper.WeblogCategoryWrapper;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 import com.wikantik.pressroom.pojos.wrapper.WeblogPageWrapper;
 import com.wikantik.pressroom.pojos.wrapper.WeblogWrapper;
+import com.wikantik.pressroom.ui.controllers.WeblogOwnership;
 import com.wikantik.pressroom.ui.rendering.FrontDoor;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesDayPager;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesLatestPager;
@@ -477,6 +478,23 @@ public class PageModel implements Model {
             log.debug("Could not resolve media file {}", page.getOgImageId(), ex);
             return null;
         }
+    }
+
+
+    /**
+     * The site theme's logo: the blog's {@code siteLogoId} when it is, at
+     * this render, a public image of that blog
+     * ({@link WeblogOwnership#publicImage}), else null, and the theme shows
+     * the text wordmark. Checked on every render rather than trusted from the
+     * save, because the file can since have been deleted, moved into a
+     * private folder or belong elsewhere; a failed lookup also gives null
+     * (the lookup logs it), so a page never fails over its logo. Takes the
+     * wrapper for the reason {@link #getNavPages} does.
+     */
+    public MediaFileWrapper getSiteLogo(WeblogWrapper logoWeblog) {
+        Weblog target = logoWeblog.getPojo();
+        MediaFile logo = WeblogOwnership.publicImage(weblogger, target.getSiteLogoId(), target);
+        return logo == null ? null : MediaFileWrapper.wrap(logo, urlStrategy, weblogger);
     }
 
 

@@ -18,10 +18,21 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   is classpath-served). Every shared theme, `frontpage` included, ships a
   `_page` template (see Themes); `journal`'s is covered for the `[contact]`
   slot and the draft-404 case.
+- **`site`** (sites phase 2) is the fifth shared theme: a blog that looks like
+  a small standalone website (`st-*` vocabulary, eight palettes, two of them
+  dark, six typeface pairs). Its fonts are self-hosted under the same
+  `font-src 'self'` (its CSP is journal's byte for byte): Plex reuses the
+  webjar files exactly as `journal-custom.css` declares them; the rest are
+  vendored woff2 under `themes/site/fonts/` by `bin/vendor-site-fonts.sh`
+  (pinned Fontsource releases, OFL, each family's licence in
+  `fonts/licenses/` and a `NOTICE.txt` entry; `SiteFontsTest`), kept under a
+  budget (10 files, about 370 KB). The subsets are Latin only: a
+  Cyrillic, Greek or CJK blog falls back to the pair's system fonts. See
+  "The site theme" below.
 - **Retired**: `basic`, `fauxcoly`, `gaurav`; `V018__retire_legacy_themes.sql`
   moves any weblog still on one to `journal` (a `'custom'` `editortheme` is
   untouched). The fixture theme (`TestUtils`, seeded IT weblog) is `journal`;
-  `ThemeMatrixIT` lists `journal`/`portfolio`/`travel`. Never reintroduce a
+  `ThemeMatrixIT` lists `journal`/`portfolio`/`site`/`travel`. Never reintroduce a
   theme directory or a migration writing `editortheme` back to one of these ids.
 - `frontpage` (the multi-weblog aggregator theme) uses the `fd-*` front-door
   design, same `font-src` addition and self-hosted Plex as `journal`;
@@ -168,6 +179,67 @@ resolve the old "see CLAUDE.md, <section>" pointers.
 - The search pager macro emits its own labelled `<nav class="search-pager">`
   and the hit line `p.search-hits`; a theme wraps it in a `div`, never a
   second `nav`, and styles both (`ThemePolishTest`).
+
+## The site theme
+
+`themes/site/`, sites phase 2 (spec `docs/superpowers/specs/2026-11-28-sites-from-pages-design.md`;
+the look is the approved cards in `docs/design/site/`). Not the new-blog default, never
+switched to automatically (a custom domain does not imply it), and not offered to the site
+space (`GET /v1/admin/site-theme`).
+
+- **Six settings, closed lists**, weblog columns read through `SiteSettings` (`pojos/`): palette
+  (`CHALK` default, `HARBOR`, `LINEN`, `SAGE`, `PLUM`, `NEWSPRINT`, `SLATE` and `EMBER` dark),
+  typeface pair (`SYSTEM` default, `STUDIO`, `EDITORIAL`, `PLEX`, `GALLERY`, `WARM`), header
+  (`INLINE` default, `CENTRED`, `MINIMAL`), density (`COMFORTABLE`, `COMPACT`), images
+  (`ROUNDED`, `SQUARE`) and the logo (a media id of this blog). Stored as the enum name; a
+  null, blank or unknown stored value reads as the default and never fails a render. Saving
+  validates every field (`WeblogSettingsRules`) and bumps `lastModified`. The settings are kept
+  when the blog changes theme and ignored by every other theme (no `st-` class anywhere else:
+  `SiteThemeSwitchTest`).
+- **Body classes, one shared stylesheet.** `$model.weblog.siteClasses` (`SiteSettings.siteClasses()`,
+  the only producer) is `st-pal-<p> st-tp-<t> st-hd-<h>` plus `st-compact` / `st-square` off the
+  defaults; each template writes `<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">`.
+  Every palette and pair is a class in the one static `site-custom.css`, so no author value ever
+  reaches CSS (no inline style, no per-blog stylesheet).
+- **Tokens.** Palette classes set the eight colour tokens (`--s-paper`, `--s-surface`, `--s-ink`,
+  `--s-ink-soft`, `--s-line`, `--s-accent`, `--s-accent-ink`, `--s-band`) and `color-scheme`;
+  pairs set four (`--s-font-head`, `--s-font-body`, `--s-head-weight`, `--s-head-tracking`);
+  `body.st` holds the global scale (type, spacing, `--s-wrap`, `--s-measure`, radius, hero
+  height, scrim, hero ink). `st-compact` and `st-square` override only their own tokens; every
+  declared token is read somewhere (`SiteStylesheetTest.everyDeclaredTokenIsRead`). The values
+  are the cards' (`site-palettes.html`'s tokens comment): `SiteStylesheetTest` fails on drift
+  and on any palette pair below WCAG 4.5:1. `body.st` maps the tokens onto the fifteen `--pb-*`
+  block properties once (soft band = `--s-band`, strong = ink on paper reversed, accent = the
+  accent pair).
+- **Partials.** Every page template parses `_header.vm` and `_footer.vm` (`#includeTemplate`;
+  hidden, action custom). The header: the showSiteBar macro, then the wordmark (an `h1` on list
+  pages, a `p` on reading pages, where the caller set `$stReading`), the follow control, the menu
+  toggle and `nav.st-menu` (the owner's menu, else categories and pages, from the shared
+  macros). The footer: the platform's blog search box (the showBlogSearchBox macro, so it says
+  what it searches), the subscribe form (not on a post page, which has it after the post),
+  the business card and the colophon, last. `ThemeChromeConsistencyTest` is partial-aware.
+- **The logo or the wordmark, never both.** `PageModel.getSiteLogo` resolves the id at render:
+  anything that is not, now, a public image of this blog (another blog's, a private folder's,
+  deleted, a PDF) is null and the header shows the text name. A usable logo replaces the name,
+  with the blog's name as its `alt` (the wrapper's name, already escaped: emit bare).
+- **The menu button is CSS only**: a checkbox before its label and the nav, so sibling
+  selectors open the drawer. It has no `aria-expanded` (no script sets one); the checkbox's own
+  checked state is what assistive technology reads. Checkbox and label are shown and hidden
+  together, so a hidden checkbox is never a focus stop (wide inline and centred headers hide
+  both; the minimal header and every header at 40rem and below show both).
+- **A page that opens with a hero** (both home cards): the page's `h1` stays in the outline but
+  is visually hidden and the main gives up its top padding (`:has()` on `.st-page-prose >
+  .pb-hero:first-child`). A page's article is the site column (`.st-wrap`) and its main runs the
+  full width with `overflow-x: clip`, so a hero behind its text bleeds edge to edge
+  (`calc(50% - 50vw)` margins, `--s-hero-min`, `--s-scrim`, `--s-hero-ink`) without a sideways
+  scroll; in a post it stays in the column. Heroes and bands take `--s-pad-section`, so the
+  density setting reaches them. On phones a hero behind keeps its text at the foot (phase 3 stacks
+  heroes in a column there). A page whose text ends with a toned band has the band meet the footer;
+  posts and grid cards spread across the column (`auto-fit`, where phase 3's `auto-fill` left empty
+  tracks). `SiteHomeScreensIT` builds both cards' homes at 1280px and 390px, checks those facts and
+  leaves screenshots in `it-selenium/target/site-screens/` to compare with the cards.
+- **Stays platform.** The favicon stays the install's (a per-site favicon is an open item, not
+  phase 2); in `SITE` mode the reader pieces print nothing, as on every theme.
 
 ## Templates
 - Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit
@@ -672,7 +744,7 @@ the same way (site view) whatever the site's theme; the choice is
 `templates/weblog/site-styles.vm` (parsed into both pages' style) and the
 showSiteMasthead and showSiteFooter macros.
 
-- **Markup** (pinned by `SearchServletRenderingTest`, all four themes, and
+- **Markup** (pinned by `SearchServletRenderingTest`, every shared theme, and
   the exact copy by `SearchResultsMacroTest`, which renders the macros alone
   over the real model and bundle): `section.search-results` holds
   `h2.search-group`, then `p.search-fallback` when that section matched only
@@ -750,7 +822,8 @@ blog"; `$term` fills the input) -- the front page's masthead and
 
 Only a blog's HOME page has the box, in the `<header>` between tagline and nav
 (`weblog.vm` of journal, travel, portfolio). Post, static and results pages
-keep their footer `form.qj-search`/`tg-search`/`pf-search`.
+keep their footer `form.qj-search`/`tg-search`/`pf-search`. The `site` theme
+has it on every page, in its footer (`div.st-search`).
 `ThemeChromeConsistencyTest` knows the difference. The themes reuse their
 footer form's input styles for `.XX-header .site-search`.
 
@@ -866,7 +939,7 @@ content assets ships the blocks: one `<style>` block and one
   section nested in another is a rounded panel in the column instead.
 - **Seen, not only tested.** The phase-3 fix wave looked at every block on the
   four themes at 1280px and 390px (screenshots in the phase's SDD directory);
-  `BlockScreensIT` re-takes them and asserts the computed-style facts that broke
+  `BlockScreensIT` re-takes them (with `site`, five themes) and asserts the computed-style facts that broke
   (button label colour, title beside its dot, no sideways scroll).
 - **The `--pb-*` contract.** Every colour, radius, gap and font the blocks use
   is `var(--pb-x, fallback)`, and each shared theme sets all fifteen from its
@@ -888,7 +961,7 @@ content assets ships the blocks: one `<style>` block and one
   | `--pb-tone-accent-bg`/`-ink` | `tone="accent"` band | the accent pair |
 
   A custom theme sets the fifteen to get its own look; `BlockThemeRenderingTest`
-  checks the four shared themes.
+  checks the five shared themes.
 - **Contrast** (WCAG, light / dark, measured when the properties were chosen;
   re-measure after changing a palette value). journal and frontpage: accent
   button 5.76 / 6.91, soft band 13.34 / 10.68, strong band 14.75 / 13.72, muted

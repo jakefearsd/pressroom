@@ -1,0 +1,37 @@
+#**
+The editor's live-preview shell for the site theme.
+
+Not a page: no header, no menu, no footer. The body carries the blog's site
+classes, so the preview wears the blog's palette, type pair, density and
+image corners, and the article is the reading column of a post page
+(main.st-main, div.st-reading, the st-prose text). The editor fills the
+article over postMessage (the showPreviewShellScript macro).
+*#
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    ## permalink.vm's policy with frame-ancestors 'self' rather than 'none':
+    ## this document is meant to be framed by the editor on the same origin.
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'">
+    <title>Preview</title>
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    ## The audience assets are deliberately absent: a [contact] or [subscribe]
+    ## form in a preview would be a live, posting form on unsaved text.
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showMapAssets()
+    #showContentAssets()
+    #showEmbedAssets()
+    #showPreviewShellScript()
+</head>
+<!-- preview shell -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<main class="st-main">
+    <div class="st-reading">
+        <article id="previewArticle" class="st-prose pressroom-content"></article>
+    </div>
+</main>
+</body>
+</html>

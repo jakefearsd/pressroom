@@ -47,9 +47,10 @@ export function useMediaList(handle: string, filter: MediaFilter, enabled = true
 }
 
 /** One file, for the edit screen. */
-export function useMediaFile(handle: string, id: string) {
+export function useMediaFile(handle: string, id: string, enabled = true) {
   const api = useApi();
   return useQuery({
+    enabled,
     queryKey: [...mediaKey(handle), 'file', id],
     queryFn: () => call(api.GET('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } } }))
   });

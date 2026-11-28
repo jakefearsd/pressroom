@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BusinessCardRenderingTest {
 
-    private static final List<String> THEMES = List.of("journal", "portfolio", "travel");
+    private static final List<String> THEMES = List.of("journal", "portfolio", "site", "travel");
     private static final String HANDLE = "bizcardrenderblog";
 
     private static final Pattern CARD = Pattern.compile(

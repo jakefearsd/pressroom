@@ -68,6 +68,12 @@ public class Weblog implements Serializable {
     private Boolean shareRowEnabled  = Boolean.TRUE;
     private String  entryOrder       = EntryOrder.NEWEST.name();
     private String  pageWidth        = PageWidth.WIDE.name();
+    private String  sitePalette     = SiteSettings.Palette.CHALK.name();
+    private String  siteTypePair    = SiteSettings.TypePair.SYSTEM.name();
+    private String  siteHeader      = SiteSettings.HeaderStyle.INLINE.name();
+    private String  siteDensity     = SiteSettings.Density.COMFORTABLE.name();
+    private String  siteImages      = SiteSettings.ImageStyle.ROUNDED.name();
+    private String  siteLogoId;
     private String  frontPageId;
     private String  privacyPageId;
     private Date    dateCreated      = new Date();
@@ -327,6 +333,12 @@ public class Weblog implements Serializable {
         this.setShareRowEnabled(other.getShareRowEnabled());
         this.setEntryOrder(other.getEntryOrder());
         this.setPageWidth(other.getPageWidth());
+        this.setSitePalette(other.getSitePalette());
+        this.setSiteTypePair(other.getSiteTypePair());
+        this.setSiteHeader(other.getSiteHeader());
+        this.setSiteDensity(other.getSiteDensity());
+        this.setSiteImages(other.getSiteImages());
+        this.setSiteLogoId(other.getSiteLogoId());
         this.setFrontPageId(other.getFrontPageId());
         this.setPrivacyPageId(other.getPrivacyPageId());
         this.setLastModified(other.getLastModified());
@@ -528,6 +540,70 @@ public class Weblog implements Serializable {
     /** The page width to render: the stored value, WIDE when null, blank or unknown. */
     public PageWidth pageWidth() {
         return PageWidth.of(pageWidth);
+    }
+
+    // CPD-OFF -- the pojo and its form bean name the same six site-look fields;
+    // the accessors are that list written twice (see WeblogEntry's CPD-OFF).
+    /** The site theme's palette name (a hand-edited value reads as the default via {@link #siteSettings()}). */
+    public String getSitePalette() {
+        return sitePalette;
+    }
+
+    public void setSitePalette(String sitePalette) {
+        this.sitePalette = sitePalette;
+    }
+
+    /** The site theme's type pair name. */
+    public String getSiteTypePair() {
+        return siteTypePair;
+    }
+
+    public void setSiteTypePair(String siteTypePair) {
+        this.siteTypePair = siteTypePair;
+    }
+
+    /** The site theme's header style name. */
+    public String getSiteHeader() {
+        return siteHeader;
+    }
+
+    public void setSiteHeader(String siteHeader) {
+        this.siteHeader = siteHeader;
+    }
+
+    /** The site theme's density name. */
+    public String getSiteDensity() {
+        return siteDensity;
+    }
+
+    public void setSiteDensity(String siteDensity) {
+        this.siteDensity = siteDensity;
+    }
+
+    /** The site theme's image treatment name. */
+    public String getSiteImages() {
+        return siteImages;
+    }
+
+    public void setSiteImages(String siteImages) {
+        this.siteImages = siteImages;
+    }
+
+    /** The media id of the site theme's logo, or null for the text wordmark. */
+    public String getSiteLogoId() {
+        return siteLogoId;
+    }
+
+    public void setSiteLogoId(String siteLogoId) {
+        this.siteLogoId = siteLogoId;
+    }
+    // CPD-ON
+
+    /** The site look to render: every stored value read leniently, unknown ones as their default. */
+    public SiteSettings siteSettings() {
+        return new SiteSettings(SiteSettings.Palette.of(sitePalette), SiteSettings.TypePair.of(siteTypePair),
+                SiteSettings.HeaderStyle.of(siteHeader), SiteSettings.Density.of(siteDensity),
+                SiteSettings.ImageStyle.of(siteImages));
     }
     
     /**

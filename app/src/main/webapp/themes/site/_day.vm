@@ -1,0 +1,63 @@
+## $model here is a PageModel
+## $entry here is a WeblogEntryWrapper
+##
+## The site theme's day fragment. On a list (posts, category, tag, archive,
+## the preview of a list) it emits one st-entry row per post: title, the
+## excerpt, a quiet date and category line, and the featured image beside
+## the writing. On the post page ($model.permalink) it emits the reading
+## view: category, the title as the page's h1, the byline, the strand bar,
+## the blog line, the text and its tags.
+<!-- _day -->
+#if($model.permalink)
+    #foreach($entry in $entries)
+    <article class="st-reading">
+        <p class="st-crumb"><a href="$url.category($entry.category.name)">$utils.escapeHTML($entry.category.name)</a></p>
+        ## The post's title is the page's h1 (the blog's name in the header is
+        ## a paragraph here), so a "##" heading in the text is an h2 under it.
+        <h1 class="st-h1">$entry.title</h1>
+        <p class="st-byline">
+            #showEntryAuthor($entry)
+            <time datetime="$utils.formatIso8601Day($entry.pubTime)">$utils.formatDate($entry.pubTime, "MMMM d, yyyy")</time>
+            ## Only when the post changed on a later day (weblog.vm).
+            #showEntryUpdated($entry)
+            ## The page cache is keyed per user, so a reader never gets it.
+            ## Never on a site (a blog with a custom domain): the admin is the platform's.
+            #if(!$entry.website.siteChrome && $utils.isUserAuthorizedToAuthor($entry.website))
+            <a class="st-edit" href="$url.editEntry($entry.anchor)">$text.get("generic.edit")</a>
+            #end
+        </p>
+        ## A post in a strand: "Part N of M in" the strand (weblog.vm); set by
+        ## permalink.vm, unset elsewhere, where the macro prints nothing.
+        #showStrandBar($strandNav)
+        ## The blog line, under the title and byline (weblog.vm).
+        #showBlogLine($model.weblog)
+        <div class="st-prose pressroom-content">$entry.displayContent</div>
+        #if(!$entry.tags.isEmpty())
+        <p class="st-tags">#showEntryTags($entry)</p>
+        #end
+    </article>
+    #end
+#else
+#foreach($entry in $entries)
+## Reset first: #set to a null keeps the previous row's value.
+#set($rowImage = false)
+#set($rowImage = $entry.featuredImage)
+<article class="st-entry#if($rowImage) st-entry-pictured#end">
+    <div class="st-entry-text">
+        <h2 class="st-title"><a href="$url.entry($entry.anchor)"#showReaderEntryMark($entry)>$entry.title</a></h2>
+        ## The author's summary, else the search description, else the post's
+        ## opening (WeblogEntryWrapper#getExcerpt). Plain text: escaped once.
+        #set($excerpt = $entry.excerpt)
+        #if($utils.isNotEmpty($excerpt))
+        <p class="st-sum">$utils.escapeHTML($excerpt)</p>
+        #end
+        <p class="st-meta"><time datetime="$utils.formatIso8601Day($entry.pubTime)">$utils.formatDate($entry.pubTime, "MMM d, yyyy")</time> &middot; $utils.escapeHTML($entry.category.name) &middot; $text.get("discovery.readingTime", [$entry.readingMinutes])#if($pinnedRows) &middot; <span class="entry-pinned">$text.get("entryMeta.pinned")</span>#end</p>
+    </div>
+    #if($rowImage)
+    ## One more way in for a pointer only: the title is the link a reader
+    ## uses. The image keeps its alt text (its own, else the post title).
+    <a class="st-thumb" href="$url.entry($entry.anchor)" tabindex="-1" aria-hidden="true">#showResponsiveImage($rowImage $utils.pictureAlt($rowImage, $entry.title) "(max-width: 40rem) 100vw, 12rem" "st-thumb-img")</a>
+    #end
+</article>
+#end
+#end
