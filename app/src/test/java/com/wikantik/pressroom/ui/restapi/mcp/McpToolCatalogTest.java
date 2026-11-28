@@ -76,4 +76,17 @@ class McpToolCatalogTest {
                 new org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping());
         assertThrows(IllegalStateException.class, () -> McpToolCatalog.resolve(empty));
     }
+
+    /** Media import takes any allowed file by URL (documents too); uploading stays REST-only. */
+    @Test
+    void mediaImportSaysFilesNotImagesOnlyAndUploadsStayRestOnly() {
+        McpToolCatalog.ToolDecl media = McpToolCatalog.TOOLS.stream().filter(t -> t.name().equals("media"))
+                .findFirst().orElseThrow();
+        assertTrue(media.description().contains("Add a file with import (a public URL)"), media.description());
+        assertTrue(media.description().contains("uploading files is REST-only"), media.description());
+        String action = media.actions().stream().filter(a -> a.name().equals("import")).findFirst().orElseThrow()
+                .description();
+        assertTrue(action.startsWith("Import an image or document"), action);
+        assertFalse(action.contains("Import an image from"), action);
+    }
 }

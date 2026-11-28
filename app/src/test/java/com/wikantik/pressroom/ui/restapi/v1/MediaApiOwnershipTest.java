@@ -237,7 +237,7 @@ class MediaApiOwnershipTest {
             MediaFileDirectory dir = new MediaFileDirectory(weblog, "default", null);
             when(mfm.getDefaultMediaFileDirectory(weblog)).thenReturn(dir);
             RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-            when(fetcher.fetch(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
+            when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
                     .thenThrow(new FetchRefusal("nope"));
             MediaApi controller = controller();
             controller.imageFetcher = fetcher;
