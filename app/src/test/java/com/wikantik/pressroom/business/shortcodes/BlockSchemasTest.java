@@ -32,10 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BlockSchemasTest {
 
     private static final Set<String> NAMES =
-            Set.of("hero", "features", "cards", "timeline", "posts", "section");
+            Set.of("hero", "features", "cards", "timeline", "posts", "section", "file");
 
     @Test
-    void loadsAllSixSchemas() {
+    void loadsEverySchema() {
         assertEquals(NAMES, BlockSchemas.names());
         BlockSchema hero = BlockSchemas.of("hero");
         assertEquals(List.of("image", "side", "action", "href", "file", "body"),

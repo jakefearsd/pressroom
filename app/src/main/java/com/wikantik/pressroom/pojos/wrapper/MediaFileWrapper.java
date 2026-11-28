@@ -100,6 +100,11 @@ public final class MediaFileWrapper {
         return this.pojo.getContentType();
     }
 
+    /** The file's size in bytes, 0 when unknown. */
+    public long getLength() {
+        return this.pojo.getLength();
+    }
+
     public int getWidth() {
         return this.pojo.getWidth();
     }

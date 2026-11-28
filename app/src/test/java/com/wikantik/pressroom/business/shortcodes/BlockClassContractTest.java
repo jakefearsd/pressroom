@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The class contract between the block handlers and the showBlockStyles macro in
- * {@code weblog.vm}: the {@code pb-} classes the six handlers emit, over every variant
+ * {@code weblog.vm}: the {@code pb-} classes the block handlers emit, over every variant
  * (each hero side, each tone, each column count, each card style, every optional part
  * present), are exactly the classes the block styles name. A class styled but never
  * emitted is dead CSS; a class emitted but never styled is a block part no theme sees
@@ -68,12 +68,27 @@ class BlockClassContractTest {
             "[cards style=\"grid\"][card title=\"B\"]Body[/card][/cards]",
             "[cards style=\"large\"][card title=\"C\"]Body[/card][/cards]",
             "[timeline][event when=\"2020\" title=\"A\" place=\"Here\"]Body[/event][/timeline]",
-            "[posts title=\"Latest\"]");
+            "[posts title=\"Latest\"]",
+            "[file id=\"f-pdf-pv\" title=\"With preview\"]",
+            "[file id=\"f-pdf\"]",
+            "[file id=\"f-doc\"]",
+            "[file id=\"f-xls\"]",
+            "[file id=\"f-ppt\"]",
+            "[file id=\"f-zip\"]",
+            "[file id=\"f-other\"]");
 
     @Test
     void theHandlersEmitExactlyTheClassesTheBlockStylesName() throws Exception {
         ChildBlockFixture tier = new ChildBlockFixture();
         onePostWithAPicture(tier);
+        tier.addFile("f-pdf-pv", "report.pdf", "application/pdf", 1_258_291);
+        tier.previews.add("f-pdf-pv");
+        tier.addFile("f-pdf", "plain.pdf", "application/pdf", 900);
+        tier.addFile("f-doc", "letter.docx", null, 20_000);
+        tier.addFile("f-xls", "sheet.xlsx", null, 20_000);
+        tier.addFile("f-ppt", "deck.pptx", null, 20_000);
+        tier.addFile("f-zip", "photos.zip", null, 20_000);
+        tier.addFile("f-other", "thing.xyz", null, 20_000);
         String html = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class))
                 .expand(tier.context, EVERY_VARIANT);
 
