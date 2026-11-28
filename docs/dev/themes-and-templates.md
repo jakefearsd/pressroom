@@ -583,6 +583,24 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   and `PageReference.absoluteUrl` (the privacy link), both through
   `URLStrategy.getWeblogStaticPageURL(Weblog, WeblogPage, boolean)`. The
   slug address keeps rendering the page, canonical at the root.
+- **The owner's menu replaces the nav, with no theme change.** When a blog
+  has `weblog_menu_item` rows, `PageModel.getMenu(WeblogWrapper)` returns
+  `MenuLink`s (label, href, current, external; JavaBean getters, since
+  Velocity does not see record accessors) and the `showPageLinks` macro emits
+  them as `li.page-nav-item.menu-item` while `showWeblogCategoryLinksList`
+  emits nothing; with no rows both are exactly the nav above
+  (`NavGoldenCharacterisationTest` pins it, byte for byte). Resolved at
+  render: a page item needs the page in `getPublishedPages` (the remembered
+  list, so a draft, trashed or deleted page is dropped), a category item needs
+  the category in `weblog.weblogCategories`, a URL item needs a label and an
+  http, https or mailto address (`rel="noopener"`); an item that resolves to
+  nothing is skipped. Posts links the collection URL (`/posts` with a front
+  door, else the root), a page that is the front page links the root, a
+  label override beats the page title or category name. Label and href are
+  escaped at emission. Nothing is remembered between renders: a menu save
+  goes through `saveWeblog`, which moves `lastModified`, so cached pages
+  expire as for any other save. The frontpage theme draws its own tabs
+  (`fd-tabs`, no macro) and ignores the menu until the phase-2 site theme.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 
