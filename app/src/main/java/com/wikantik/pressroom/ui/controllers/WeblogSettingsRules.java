@@ -33,6 +33,7 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
+import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
@@ -92,21 +93,23 @@ public final class WeblogSettingsRules {
 
     /** What a {@link Violation} means, for the API's problem code. */
     public enum Reason {
-        ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, ENTRY_ORDER, PAGE_WIDTH, TOO_LONG, NOT_UUID,
+        ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, ENTRY_ORDER, PAGE_WIDTH, SITE_PALETTE, SITE_TYPE_PAIR, SITE_HEADER, SITE_DENSITY,
+        SITE_IMAGES, SITE_LOGO, TOO_LONG, NOT_UUID,
         BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
         CUSTOM_DOMAIN_UNCHECKABLE
     }
 
-    /** What the rules need beyond the bean: the weblog itself, the site, and three lookups. */
+    /** What the rules need beyond the bean: the weblog itself, the site, three lookups and the media store's weblogger. */
     public record Context(Weblog weblog, int maxEntries, String siteAbsoluteUrl,
-                          BusinessManager businesses, WeblogManager weblogs, WeblogPageManager pages) {
+                          BusinessManager businesses, WeblogManager weblogs, WeblogPageManager pages,
+                          Weblogger weblogger) {
         public static Context current(Weblog weblog, Weblogger weblogger) {
             return new Context(weblog,
                     WebloggerRuntimeConfig.getIntProperty("site.pages.maxEntries"),
                     WebloggerRuntimeConfig.getPropertyWithConfigFallback("site.absoluteurl"),
                     weblogger.getBusinessManager(), weblogger.getWeblogManager(),
-                    weblogger.getWeblogPageManager());
+                    weblogger.getWeblogPageManager(), weblogger);
         }
 
         public String ownHandle() {
@@ -143,6 +146,7 @@ public final class WeblogSettingsRules {
             found.add(simple("pageWidth", "weblogSettings.error.pageWidth",
                     "pageWidth must be STANDARD or WIDE.", Reason.PAGE_WIDTH));
         }
+        checkSiteLook(bean, context, found);
         tooLong("copyright", "websiteSettings.copyright", bean.getCopyright(), MAX_TEXT, found);
         tooLong("icon", "websiteSettings.icon", bean.getIcon(), MAX_TEXT, found);
         tooLong("about", "websiteSettings.about", bean.getAbout(), MAX_TEXT, found);
@@ -153,6 +157,47 @@ public final class WeblogSettingsRules {
         checkPlace(bean, found);
         checkCustomDomain(bean, context, found);
         return found;
+    }
+
+    private static void checkSiteLook(WeblogConfigBean bean, Context context, List<Violation> found) {
+        if (SiteSettings.Palette.parse(bean.getSitePalette()).isEmpty()) {
+            found.add(simple("sitePalette", "weblogSettings.error.sitePalette",
+                    "sitePalette must be one of the site palettes.", Reason.SITE_PALETTE));
+        }
+        if (SiteSettings.TypePair.parse(bean.getSiteTypePair()).isEmpty()) {
+            found.add(simple("siteTypePair", "weblogSettings.error.siteTypePair",
+                    "siteTypePair must be one of the site type pairs.", Reason.SITE_TYPE_PAIR));
+        }
+        if (SiteSettings.HeaderStyle.parse(bean.getSiteHeader()).isEmpty()) {
+            found.add(simple("siteHeader", "weblogSettings.error.siteHeader",
+                    "siteHeader must be INLINE, CENTRED or MINIMAL.", Reason.SITE_HEADER));
+        }
+        if (SiteSettings.Density.parse(bean.getSiteDensity()).isEmpty()) {
+            found.add(simple("siteDensity", "weblogSettings.error.siteDensity",
+                    "siteDensity must be COMFORTABLE or COMPACT.", Reason.SITE_DENSITY));
+        }
+        if (SiteSettings.ImageStyle.parse(bean.getSiteImages()).isEmpty()) {
+            found.add(simple("siteImages", "weblogSettings.error.siteImages",
+                    "siteImages must be ROUNDED or SQUARE.", Reason.SITE_IMAGES));
+        }
+        checkSiteLogo(bean, context, found);
+    }
+
+    /**
+     * The logo must be a public image of this very blog (the rule an entry's
+     * featured image follows). A foreign, private, deleted or non-image id
+     * reads the same. An id equal to the stored one is not re-judged, so a
+     * settings form sent back as read never fails on a file deleted since.
+     */
+    private static void checkSiteLogo(WeblogConfigBean bean, Context context, List<Violation> found) {
+        String id = StringUtils.trimToNull(bean.getSiteLogo());
+        if (id == null || id.equals(context.weblog().getSiteLogoId())) {
+            return;
+        }
+        if (WeblogOwnership.publicImage(context.weblogger(), id, context.weblog()) == null) {
+            found.add(simple("siteLogo", "weblogSettings.error.siteLogo",
+                    "siteLogo must be the id of a public image of this blog.", Reason.SITE_LOGO));
+        }
     }
 
     private static void checkBusiness(WeblogConfigBean bean, Context context, List<Violation> found) {

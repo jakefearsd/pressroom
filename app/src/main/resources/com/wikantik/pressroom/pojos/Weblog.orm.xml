@@ -104,6 +104,24 @@
 			<basic name="pageWidth">
 				<column name="page_width" insertable="true" updatable="true" unique="false"/>
 			</basic>
+			<basic name="sitePalette">
+				<column name="site_palette" insertable="true" updatable="true" unique="false"/>
+			</basic>
+			<basic name="siteTypePair">
+				<column name="site_type_pair" insertable="true" updatable="true" unique="false"/>
+			</basic>
+			<basic name="siteHeader">
+				<column name="site_header" insertable="true" updatable="true" unique="false"/>
+			</basic>
+			<basic name="siteDensity">
+				<column name="site_density" insertable="true" updatable="true" unique="false"/>
+			</basic>
+			<basic name="siteImages">
+				<column name="site_images" insertable="true" updatable="true" unique="false"/>
+			</basic>
+			<basic name="siteLogoId">
+				<column name="site_logo_id" insertable="true" updatable="true" unique="false"/>
+			</basic>
 			<basic name="frontPageId">
 				<column name="front_page_id" insertable="true" updatable="true" unique="false"/>
 			</basic>

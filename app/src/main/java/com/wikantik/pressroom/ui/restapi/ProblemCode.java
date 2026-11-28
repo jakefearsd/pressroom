@@ -478,6 +478,18 @@ public enum ProblemCode {
     FRONT_PAGE_INVALID("frontPage.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code privacyPage} is not a published page of this weblog. */
     PRIVACY_PAGE_INVALID("privacyPage.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code sitePalette} is not one of the site palettes. */
+    SITE_PALETTE_INVALID("sitePalette.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code siteTypePair} is not one of the site type pairs. */
+    SITE_TYPE_PAIR_INVALID("siteTypePair.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code siteHeader} is not INLINE, CENTRED or MINIMAL. */
+    SITE_HEADER_INVALID("siteHeader.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code siteDensity} is not COMFORTABLE or COMPACT. */
+    SITE_DENSITY_INVALID("siteDensity.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code siteImages} is not ROUNDED or SQUARE. */
+    SITE_IMAGES_INVALID("siteImages.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code siteLogo} is not a public image of this weblog. */
+    SITE_LOGO_INVALID("siteLogo.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code placeType} is not LodgingBusiness. */
     PLACE_TYPE_INVALID("placeType.invalid", ProblemType.INVALID_REQUEST, 0),
     /** A {@code placeType} was set with no {@code placeLocality}. */

@@ -119,7 +119,8 @@ class RuleProblemsTest {
         when(weblogs.getWeblogByCustomDomain("taken.example.org")).thenReturn(other);
         when(weblogs.getWeblogByCustomDomain("down.example.org")).thenThrow(new WebloggerException("down"));
         WeblogSettingsRules.Context context =
-                new WeblogSettingsRules.Context(own, 30, "https://blog.example.com", businesses, weblogs, pages);
+                new WeblogSettingsRules.Context(own, 30, "https://blog.example.com", businesses, weblogs, pages,
+                        com.wikantik.pressroom.business.MockWeblogger.create().weblogger());
 
         List<WeblogSettingsRules.Violation> found = new ArrayList<>();
         WeblogConfigBean everythingWrong = new WeblogConfigBean();
@@ -128,6 +129,12 @@ class RuleProblemsTest {
         everythingWrong.setTimeZone("Mars/Olympus_Mons");
         everythingWrong.setEntryOrder("SIDEWAYS");
         everythingWrong.setPageWidth("HUGE");
+        everythingWrong.setSitePalette("neon");
+        everythingWrong.setSiteTypePair("comic");
+        everythingWrong.setSiteHeader("sideways");
+        everythingWrong.setSiteDensity("roomy");
+        everythingWrong.setSiteImages("round");
+        everythingWrong.setSiteLogo("no-such-media");
         everythingWrong.setCopyright("c".repeat(WeblogSettingsRules.MAX_TEXT + 1));
         everythingWrong.setNewsletterListUuid("not-a-uuid");
         everythingWrong.setBusinessId("no-such-business");

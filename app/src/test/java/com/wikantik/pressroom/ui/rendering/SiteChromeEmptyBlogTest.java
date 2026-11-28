@@ -71,6 +71,14 @@ class SiteChromeEmptyBlogTest {
             "portfolio:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
             "portfolio:Weblog|standard: $pager.nextLink", // null on the last page; tested with #if
             "portfolio:Weblog|standard: $pager.prevLink", // null on the first page; tested with #if
+            "site:Weblog|standard: $model.tags", // null when the view is not a tag view; tested with #if/#elseif
+            "site:Weblog|standard: $model.weblogCategory", // null when the view is not a category view; tested with #if/#elseif
+            "site:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
+            "site:Weblog|standard: $pager.nextLink", // null on the last page; tested with #if
+            "site:Weblog|standard: $pager.prevLink", // null on the first page; tested with #if
+            "site:_header|standard: $model.getSiteLogo()", // null when the blog has no usable logo (PageModel#getSiteLogo); assigned to $stLogo, which is tested with #if
+            "site:_header|standard: $stLogo", // unset when the blog has no usable logo; tested with #if($stLogo), and the wordmark shows the name alone
+            "site:_header|standard: stLogo", // #set of a null logo (no usable logo)
             "travel:Weblog|standard: $model.tags", // null when the view is not a tag view; tested with #if/#elseif
             "travel:Weblog|standard: $model.weblogCategory", // null when the view is not a category view; tested with #if/#elseif
             "travel:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif

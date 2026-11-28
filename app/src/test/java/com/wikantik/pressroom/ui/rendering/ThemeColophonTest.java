@@ -65,7 +65,7 @@ class ThemeColophonTest {
      * so a new template without it fails.
      */
     private static final Set<String> NOT_A_PAGE = Set.of(
-            "_day.vm", "preview.vm", "_header.vm", "_decorator.vm", "_entry.vm", "_blogdirectory.vm");
+            "_day.vm", "preview.vm", "_header.vm", "_footer.vm", "_decorator.vm", "_entry.vm", "_blogdirectory.vm");
 
     private static final Pattern COMMENTS = Pattern.compile("(?s)#\\*.*?\\*#|##[^\\r\\n]*");
     private static final Pattern MACRO_CALL = Pattern.compile(

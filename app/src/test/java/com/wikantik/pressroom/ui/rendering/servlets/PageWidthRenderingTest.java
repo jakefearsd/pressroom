@@ -51,7 +51,7 @@ class PageWidthRenderingTest {
 
     private static final Path THEMES = Paths.get("src/main/webapp/themes");
     private static final Map<String, String> PREFIX =
-            Map.of("journal", "qj", "portfolio", "pf", "travel", "tg", "frontpage", "fd");
+            Map.of("journal", "qj", "portfolio", "pf", "travel", "tg", "frontpage", "fd", "site", "st");
 
     private String handle;
     private User user;
@@ -95,27 +95,38 @@ class PageWidthRenderingTest {
         return response.getContentAsString();
     }
 
+    /**
+     * The body's class tokens. The site theme adds its setting classes
+     * (palette, type pair, ...) after the prefix, so the rule is on tokens:
+     * the prefix is there, and the wide token only on a wide blog.
+     */
+    private static List<String> bodyClasses(String body) {
+        Matcher open = Pattern.compile("<body class=\"([^\"]*)\"").matcher(body);
+        assertTrue(open.find(), "no body tag in:\n" + body);
+        return List.of(open.group(1).split(" "));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel", "frontpage"})
+    @ValueSource(strings = {"journal", "portfolio", "travel", "frontpage", "site"})
     void aWideBlogWearsTheWideClassAndAStandardOneDoesNot(String theme) throws Exception {
         String prefix = PREFIX.get(theme);
         configure(theme, "WIDE");
         for (String path : List.of("/" + handle, "/" + handle + "/entry/wide-post")) {
             String body = render(path);
-            assertTrue(body.contains("<body class=\"" + prefix + " " + prefix + "-wide\">"),
+            assertTrue(bodyClasses(body).containsAll(List.of(prefix, prefix + "-wide")),
                     theme + " " + path + ":\n" + body);
         }
 
         configure(theme, "STANDARD");
         for (String path : List.of("/" + handle, "/" + handle + "/entry/wide-post")) {
             String body = render(path);
-            assertTrue(body.contains("<body class=\"" + prefix + "\">"), theme + " " + path + ":\n" + body);
+            assertTrue(bodyClasses(body).contains(prefix), theme + " " + path + ":\n" + body);
             assertFalse(body.contains(prefix + "-wide"), theme + " " + path + ":\n" + body);
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel", "frontpage"})
+    @ValueSource(strings = {"journal", "portfolio", "travel", "frontpage", "site"})
     void theStylesheetWidensItsTokensUnderTheWideClass(String theme) throws Exception {
         String prefix = PREFIX.get(theme);
         configure(theme, "WIDE");
@@ -124,7 +135,9 @@ class PageWidthRenderingTest {
         int at = css.indexOf(selector);
         assertTrue(at >= 0, "expected a rule " + selector.trim() + " in:\n" + css);
         String rule = css.substring(at, css.indexOf('}', at));
-        assertTrue(rule.contains("--" + prefix + "-"), "it sets the theme's width tokens:\n" + rule);
+        // The site theme's custom properties are --s-*, not --st-* like its classes.
+        String token = "st".equals(prefix) ? "--s-" : "--" + prefix + "-";
+        assertTrue(rule.contains(token), "it sets the theme's width tokens:\n" + rule);
     }
 
     /** Every theme template that opens a body opens it with the wide switch, so no page type is left out. */
@@ -137,11 +150,12 @@ class PageWidthRenderingTest {
         int bodies = 0;
         for (Path template : templates) {
             String vm = Files.readString(template, StandardCharsets.UTF_8);
-            Matcher open = Pattern.compile("<body class=\"(qj|pf|tg|fd)").matcher(vm);
+            Matcher open = Pattern.compile("<body class=\"(qj|pf|tg|fd|st)").matcher(vm);
             while (open.find()) {
                 bodies++;
                 String prefix = open.group(1);
-                String expected = "<body class=\"" + prefix + "#if($model.weblog.wideLayout) " + prefix
+                String classes = "st".equals(prefix) ? " $model.weblog.siteClasses" : "";
+                String expected = "<body class=\"" + prefix + classes + "#if($model.weblog.wideLayout) " + prefix
                         + "-wide#end\">";
                 assertTrue(vm.startsWith(expected, open.start()), template + " opens its body without the switch");
             }

@@ -99,8 +99,9 @@ class SitePlatformPiecesSweepTest {
 
     private static Map<String, String> allowed() {
         Map<String, String> a = new LinkedHashMap<>();
-        // the favicon: Open Question D, kept in phase 1 (a blog icon is phase 2)
-        for (String theme : List.of("journal", "portfolio", "travel")) {
+        // the favicon: Open Question D, kept in phase 1; phase 2 does not deliver a
+        // per-site favicon either (an open item), so the site theme keeps it too
+        for (String theme : List.of("journal", "portfolio", "site", "travel")) {
             for (String file : List.of("weblog.vm", "page.vm", "permalink.vm", "searchresults.vm")) {
                 a.put("themes/" + theme + "/" + file + "#-", "favicon $url.absoluteSite/favicon.svg: kept (Open Question D)");
             }
@@ -115,7 +116,7 @@ class SitePlatformPiecesSweepTest {
         a.put("themes/frontpage/_blogdirectory.vm#-", "the blog directory ($site, other blogs' addresses): row 13,"
                 + " never reached on a site (directory.vm shows the posts view there)");
         // the owner's Edit link into the admin, on each entry of a list
-        for (String theme : List.of("journal", "portfolio", "travel")) {
+        for (String theme : List.of("journal", "portfolio", "site", "travel")) {
             a.put("themes/" + theme + "/_day.vm#-", "the owner's Edit link ($url.editEntry, the admin): an amendment"
                     + " (row 16), guarded on the entry's weblog's siteChrome");
         }

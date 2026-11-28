@@ -172,6 +172,26 @@ class ThemeReferenceLeakTest {
             "travel:permalink|standard: strandNav", // #set of a null value ($pager.strandNav) outside a strand
             "site-entries-atom.vm|standard: $model.categoryName", // null when the feed is not a category feed; tested with #elseif
             "site-entries-atom.vm|standard: $model.tags", // null when the view is not a tag view; tested with #if/#elseif
+            "site:Weblog|standard: $model.tags", // null when the view is not a tag view; tested with #if/#elseif
+            "site:Weblog|standard: $model.weblogCategory", // null when the view is not a category view; tested with #if/#elseif
+            "site:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
+            "site:Weblog|standard: $pager.nextLink", // null on the last page; tested with #if
+            "site:Weblog|standard: $pager.prevLink", // null on the first page; tested with #if
+            "site:_header|standard: $model.getSiteLogo()", // null when the blog has no usable logo (PageModel#getSiteLogo); assigned to $stLogo, which is tested with #if
+            "site:_header|standard: $stLogo", // unset when the blog has no usable logo; tested with #if($stLogo), and the wordmark shows the name alone
+            "site:_header|standard: stLogo", // #set of a null logo (no usable logo)
+            "site:_day|standard: $strandNav", // unset unless the post is a reader-visible part of a strand (permalink.vm sets it); the showStrandBar macro tests it with #if
+            "site:_page|standard: $model.page.metaTitle", // null when the page has no meta title; tested with $utils.isNotEmpty
+            "site:permalink|standard: $model.weblogEntry.pojo.metaTitle", // null when the entry has no meta title; tested with $utils.isNotEmpty
+            "site:permalink|standard: $newer", // unset on the newest entry; tested with #if($older || $newer)
+            "site:permalink|standard: $older", // unset on the oldest entry; tested with #if($older || $newer)
+            "site:permalink|standard: $pager.nextEntry", // null on the newest entry; assigned to $newer, which is tested with #if
+            "site:permalink|standard: $pager.prevEntry", // null on the oldest entry; assigned to $older, which is tested with #if
+            "site:permalink|standard: $pager.strandNav", // null unless the post is a reader-visible part of a published strand; assigned to $strandNav, which is tested with #if
+            "site:permalink|standard: $strandNav", // unset outside a strand; tested with #if($strandNav)
+            "site:permalink|standard: newer", // #set of a null value ($pager.nextEntry) on the newest entry
+            "site:permalink|standard: older", // #set of a null value ($pager.prevEntry) on the oldest entry
+            "site:permalink|standard: strandNav", // #set of a null value ($pager.strandNav) outside a strand
             "travel:Weblog|standard: $model.tags", // null when the view is not a tag view; tested with #if/#elseif
             "travel:Weblog|standard: $model.weblogCategory", // null when the view is not a category view; tested with #if/#elseif
             "travel:Weblog|standard: $model.weblogDateLabel", // null when the view is not a date archive; tested with #elseif
@@ -271,7 +291,7 @@ class ThemeReferenceLeakTest {
      * pins this list to the theme directories, so a new theme cannot ship
      * unrendered.
      */
-    static final List<String> CONTENT_THEMES = List.of("journal", "portfolio", "travel");
+    static final List<String> CONTENT_THEMES = List.of("journal", "portfolio", "site", "travel");
 
     static List<String> contentThemes() {
         return CONTENT_THEMES;
@@ -427,7 +447,8 @@ class ThemeReferenceLeakTest {
 
     // -------------------------------------------------------------- scanning
 
-    private static void scan(List<String> failures, String label, String body) {
+    /** Adds each Velocity reference or directive left in the page's visible markup to {@code failures}. */
+    static void scan(List<String> failures, String label, String body) {
         String visible = SCRIPT_OR_STYLE.matcher(body).replaceAll("");
         collect(failures, label, visible, REFERENCE);
         collect(failures, label, visible, DIRECTIVE);

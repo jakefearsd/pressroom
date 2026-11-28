@@ -13,6 +13,8 @@ import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useCanAdminister } from '../routes/access';
+import { SiteLook, type SiteValues } from './SiteLook';
+import { known } from './siteLookLabels';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -24,7 +26,7 @@ type WeblogView = components['schemas']['WeblogView'];
 type WeblogPatch = components['schemas']['WeblogPatch'];
 
 /** The form's values: everything as the controls hold it (text), so "blank" is one idea. */
-interface Values {
+interface BaseValues {
   name: string; tagline: string; copyright: string; icon: string; about: string; emailAddress: string;
   entryDisplayCount: string; active: boolean; commentsEnabled: boolean; commentNotify: boolean;
   showMoreFromSite: boolean; shareRowEnabled: boolean; entryOrder: string; pageWidth: string;
@@ -32,6 +34,9 @@ interface Values {
   placeType: string; placeLocality: string; placeRegion: string; placeCountry: string;
   placeLat: string; placeLng: string; bookingUrl: string; customDomain: string;
 }
+
+/** The look fields ride in the same form state. */
+interface Values extends BaseValues, SiteValues {}
 
 const text = (v: string | undefined): string => v ?? '';
 const num = (v: number | undefined): string => (v === undefined ? '' : String(v));
@@ -47,14 +52,18 @@ export function valuesOf(w: WeblogView): Values {
     newsletterListUuid: text(w.newsletterListUuid), businessId: text(w.businessId), placeType: text(w.placeType),
     placeLocality: text(w.placeLocality), placeRegion: text(w.placeRegion), placeCountry: text(w.placeCountry),
     placeLat: num(w.placeLat), placeLng: num(w.placeLng), bookingUrl: text(w.bookingUrl),
-    customDomain: text(w.customDomain)
+    customDomain: text(w.customDomain),
+    sitePalette: known('sitePalette', w.sitePalette), siteTypePair: known('siteTypePair', w.siteTypePair),
+    siteHeader: known('siteHeader', w.siteHeader), siteDensity: known('siteDensity', w.siteDensity),
+    siteImages: known('siteImages', w.siteImages), siteLogo: text(w.siteLogo)
   };
 }
 
 /** Fields the API can remove: a changed value that is now blank goes in `clear`, never as "". */
 const CLEARABLE = ['tagline', 'copyright', 'icon', 'about', 'newsletterListUuid', 'customDomain', 'placeLocality',
-  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'privacyPage', 'placeType'] as const;
-const PLAIN_TEXT = ['name', 'emailAddress', 'locale', 'timeZone', 'entryOrder', 'pageWidth'] as const;
+  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'privacyPage', 'placeType', 'siteLogo'] as const;
+const PLAIN_TEXT = ['name', 'emailAddress', 'locale', 'timeZone', 'entryOrder', 'pageWidth', 'sitePalette',
+  'siteTypePair', 'siteHeader', 'siteDensity', 'siteImages'] as const;
 const FLAGS = ['active', 'commentsEnabled', 'commentNotify', 'showMoreFromSite', 'shareRowEnabled'] as const;
 
 /**
@@ -103,6 +112,7 @@ export function buildPatch(before: Values, now: Values): WeblogPatch | null {
 
 const idFor = (field: string): string => `weblog_bean_${field === 'frontPage' ? 'frontPageId' : field === 'privacyPage' ? 'privacyPageId' : field}`;
 const SECTIONS = [['settings-general', 'websiteSettings.generalSettings'],
+  ['settings-sitelook', 'weblogSettings.site.title'],
   ['settings-language', 'websiteSettings.languageSettings'],
   ['settings-newsletter', 'websiteSettings.newsletterSettings'],
   ['settings-business', 'websiteSettings.businessSettings'],
@@ -371,6 +381,10 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
               </select>{field('privacyPage')}
             </Row>
           )}
+
+          <h2 className="section-head" id="settings-sitelook">{t('weblogSettings.site.title')}</h2>
+          <SiteLook values={values} onChange={(key, value) => { set(key)(value); }} handle={handle} theme={saved.theme}
+                    fieldProps={(key, base) => fields.props(key, base)} feedback={field} />
 
           <h2 className="section-head" id="settings-language">{t('websiteSettings.languageSettings')}</h2>
           <Row id={idFor('locale')} label={t('createWebsite.locale')}>

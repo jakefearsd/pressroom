@@ -51,7 +51,7 @@ app/src/main/java/com/wikantik/pressroom/
 app/src/main/webapp/
 ├── WEB-INF/jsps/    admin UI (JSP/JSTL, homegrown tiles)
 ├── WEB-INF/velocity/ shared Velocity macros and feed templates
-└── themes/          journal, portfolio, travel, frontpage
+└── themes/          journal, portfolio, site, travel, frontpage
 bin/db/migrations/   V<NNN>__*.sql schema migrations
 ```
 

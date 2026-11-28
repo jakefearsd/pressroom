@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PageNavRenderingTest {
 
     private static final List<String> THEMES =
-            List.of("journal", "portfolio", "travel");
+            List.of("journal", "portfolio", "site", "travel");
 
     private static final String HANDLE = "pagenavrenderblog";
     private static final String BASE = "/pressroom/" + HANDLE;

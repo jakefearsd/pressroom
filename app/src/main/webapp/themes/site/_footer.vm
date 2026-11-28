@@ -1,0 +1,20 @@
+## The site theme's footer, parsed by every page template at the end of the
+## body (#includeTemplate; theme.xml declares it hidden, action custom).
+## Search, the subscribe form, the business card (the blog's business
+## profile: name, place, phone and booking link) and, last, the colophon.
+## A post page has its subscribe form once, after Keep reading (the
+## showAfterEntry macro), so the footer leaves it out there.
+<footer class="st-footer">
+<div class="st-footer-in">
+    ## The platform's blog search box, so its words say what it searches: the
+    ## blog alone on a site, the blog and the rest of the install before launch.
+    #if(!$model.weblog.siteSpace)
+    <div class="st-search">#showBlogSearchBox($model.weblog)</div>
+    #end
+    #if(!$model.permalink)
+    #showSubscribeForm($model.weblog "Get new posts by email")
+    #end
+    #showBusinessCard($model.weblog "Get in touch")
+    #showColophon($model.weblog)
+</div>
+</footer>

@@ -245,6 +245,12 @@ Current facts about screens, by area.
   Setup counts users and weblogs over every page of the list routes; the ITs reach Global Config through
   `PressroomIT.openGlobalConfig` and `clickAndAwaitSavedMessage` (a React save is an API call, so the barrier is the
   success message, not a new page).
+- **Site look** (`screens/SiteLook.tsx`, a section of the settings screen between General and Language): five
+  selects and the logo row (`MediaChooser` with `imagesOnly`; Remove sends `clear: ["siteLogo"]`), shown on
+  every theme with a note and a Theme-screen link when the blog is not on `site` (the settings are kept). The
+  labels are `siteLookLabels.ts`, a `Record` keyed on the generated schema's string unions for each field, so a
+  value added to an enum on the server is a tsc error until it has a label (the label-union trick; the bundle
+  side is `SiteLookMessageKeysTest`). An unknown value from the server shows as the default.
 - The shell loads `pressroom-editor.css` (see "Structure").
 
 ## Block forms (page blocks in the editor)

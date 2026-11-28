@@ -54,7 +54,7 @@ class ThemeChromeConsistencyTest {
 
     private static final Path THEMES = Paths.get("src/main/webapp/themes");
 
-    private static final List<String> ARTICLE_THEMES = List.of("journal", "travel", "portfolio");
+    private static final List<String> ARTICLE_THEMES = List.of("journal", "travel", "portfolio", "site");
 
     /** The pages of an article theme that carry the full reader chrome. */
     private static final List<String> CHROME_PAGES =
@@ -93,6 +93,44 @@ class ThemeChromeConsistencyTest {
 
     private static String unguarded(String src) {
         return SITE_SPACE_GUARD.matcher(src).replaceAll("$1");
+    }
+
+    private static final Pattern PARTIAL_INCLUDE = Pattern.compile(
+            "#includeTemplate\\(\\$model\\.weblog \"(_header|_footer)\"\\)");
+
+    /** True when the theme keeps its header and footer in _header/_footer partials. */
+    private static boolean usesPartials(String theme) {
+        return Files.exists(template(theme, "_header.vm")) && Files.exists(template(theme, "_footer.vm"));
+    }
+
+    /**
+     * A page template with each header/footer partial it includes inlined
+     * where the include stands (the partial's own {@code ##} comment lines
+     * dropped), so the chrome rules read a partial theme exactly as they read
+     * a theme that writes the header and footer in each page.
+     */
+    private static String resolved(String theme, String file) throws IOException {
+        Matcher include = PARTIAL_INCLUDE.matcher(read(template(theme, file)));
+        StringBuilder out = new StringBuilder();
+        while (include.find()) {
+            String partial = read(template(theme, include.group(1) + ".vm"))
+                    .replaceAll("(?m)^##.*\\n", "");
+            include.appendReplacement(out, Matcher.quoteReplacement(partial.stripTrailing()));
+        }
+        include.appendTail(out);
+        return out.toString();
+    }
+
+    /** How many times a page includes the given partial. */
+    private static int includes(String theme, String file, String partial) throws IOException {
+        Matcher include = PARTIAL_INCLUDE.matcher(read(template(theme, file)));
+        int n = 0;
+        while (include.find()) {
+            if (include.group(1).equals(partial)) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static String name(Path p) {
@@ -248,6 +286,21 @@ class ThemeChromeConsistencyTest {
     void everyArticlePageCarriesTheSameFooter() throws IOException {
         List<String> offenders = new ArrayList<>();
         for (String theme : ARTICLE_THEMES) {
+            if (usesPartials(theme)) {
+                // One partial for every page: the footer is the same by
+                // construction, so the rule is that no page writes its own
+                // and the post page's subscribe form stays out of it.
+                for (String file : CHROME_PAGES) {
+                    if (includes(theme, file, "_footer") != 1 || read(template(theme, file)).contains("<footer")) {
+                        offenders.add(theme + "/" + file + ": does not use the one _footer partial");
+                    }
+                }
+                String footer = read(template(theme, "_footer.vm"));
+                assertTrue(footer.contains("<footer"), theme + "/_footer.vm has no footer");
+                assertTrue(footer.contains("#if(!$model.permalink)\n    #showSubscribeForm("),
+                        theme + "/_footer.vm: the post page must not repeat the after-entry subscribe form");
+                continue;
+            }
             String footer = between(read(template(theme, "weblog.vm")), "<footer", "</footer>");
             assertFalse(footer.isEmpty(), theme + "/weblog.vm has no footer to compare against");
             for (String file : CHROME_PAGES) {
@@ -286,6 +339,10 @@ class ThemeChromeConsistencyTest {
     void everyArticlePageCarriesTheSameHeader() throws IOException {
         List<String> offenders = new ArrayList<>();
         for (String theme : ARTICLE_THEMES) {
+            if (usesPartials(theme)) {
+                offenders.addAll(partialHeaderOffenders(theme));
+                continue;
+            }
             String home = between(read(template(theme, "weblog.vm")), "<header", "</header>");
             assertTrue(home.contains("#showWeblogCategoryLinksList()"),
                     theme + "/weblog.vm's header lost the category nav");
@@ -312,6 +369,40 @@ class ThemeChromeConsistencyTest {
             }
         }
         assertTrue(offenders.isEmpty(), String.join("\n  ", offenders));
+    }
+
+    /**
+     * The partial theme's version of the header rule: every page includes the
+     * one _header (so none writes its own), the header carries the category
+     * nav and the site name as an h1 on a list or a paragraph on a reading
+     * page, and each page says which it is by setting $stReading (true on
+     * the permalink and the static page, never on the lists).
+     */
+    private static List<String> partialHeaderOffenders(String theme) throws IOException {
+        List<String> offenders = new ArrayList<>();
+        String header = read(template(theme, "_header.vm"));
+        if (!header.contains("#showWeblogCategoryLinksList()")) {
+            offenders.add(theme + "/_header.vm lost the category nav");
+        }
+        if (!header.contains("<h1 ") || !header.contains("<p class=\"st-site\">")) {
+            offenders.add(theme + "/_header.vm: the site name is not an h1 on a list and a paragraph when reading");
+        }
+        for (String file : CHROME_PAGES) {
+            String src = read(template(theme, file));
+            boolean reading = "permalink.vm".equals(file) || "page.vm".equals(file);
+            if (includes(theme, file, "_header") != 1 || src.contains("<header")) {
+                offenders.add(theme + "/" + file + ": does not use the one _header partial");
+            }
+            String expected = "#set($stReading = " + reading + ")";
+            String other = "#set($stReading = " + !reading + ")";
+            if (!src.contains(expected) || src.contains(other)) {
+                offenders.add(theme + "/" + file + ": must set " + expected + " before the header");
+            }
+            if (!resolved(theme, file).contains(header.replaceAll("(?m)^##.*\\n", "").stripTrailing())) {
+                offenders.add(theme + "/" + file + ": the resolved header differs from the partial");
+            }
+        }
+        return offenders;
     }
 
     /**

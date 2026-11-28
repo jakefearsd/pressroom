@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Page blocks end to end on every shared theme (Phase 2 criterion 4, Phase 3 criterion 1): a page
  * and a post whose text holds all six blocks, one nested ({@code [section]} holding
- * {@code [cards]}), rendered through the real servlets under journal, portfolio, travel and
+ * {@code [cards]}), rendered through the real servlets under journal, portfolio, site, travel and
  * frontpage. The block markup is there and unchanged, the head carries the base block styles and
  * the icon stylesheet link once, the theme's own stylesheet sets all fifteen {@code --pb-*}
  * properties, nothing from Velocity leaks, and the Content-Security-Policy is the one the theme's
@@ -105,7 +105,7 @@ class BlockThemeRenderingTest {
 
     @Test
     void everySharedThemeRendersEveryBlockInAPageAndAPost() throws Exception {
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
             switchTheme(theme);
             String plain = render("/" + HANDLE + "/about");
             // frontpage is a site theme: its home lists posts but it has no post permalink page
@@ -135,7 +135,7 @@ class BlockThemeRenderingTest {
 
     @Test
     void theCspIsTheOneEachThemeTemplateAlwaysCarried() throws Exception {
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
             switchTheme(theme);
             String csp = cspOf(render("/" + HANDLE + "/blocks"), theme);
             String source = Files.readString(THEMES.resolve(theme).resolve(
@@ -149,7 +149,7 @@ class BlockThemeRenderingTest {
 
     @Test
     void everySharedThemeStylesheetDeclaresAllFifteenProperties() throws IOException {
-        for (String theme : List.of("journal", "portfolio", "travel", "frontpage")) {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
             String css = Files.readString(THEMES.resolve(theme).resolve(theme + "-custom.css"), StandardCharsets.UTF_8);
             assertEquals(15, BlockStylesThemeContractTest.PROPERTIES.size());
             for (String property : BlockStylesThemeContractTest.PROPERTIES) {

@@ -127,7 +127,7 @@ class SiteChromeSiteModeTest {
      */
     @Test
     void aSitesSearchBoxNamesOnlyTheBlog() throws Exception {
-        for (String theme : List.of("journal", "portfolio", "travel")) {
+        for (String theme : List.of("journal", "portfolio", "site", "travel")) {
             Weblog site = fixture.blog("modebox" + theme, theme, true);
             String body = fixture.render(site, PageType.POSTS);
             assertTrue(body.contains("placeholder=\"Search Chrome Blog modebox" + theme + "\""),
@@ -137,6 +137,13 @@ class SiteChromeSiteModeTest {
         Weblog platform = fixture.blog("modeboxplat", "journal", false);
         String body = fixture.render(platform, PageType.POSTS);
         assertTrue(body.contains("placeholder=\"Search Chrome Blog modeboxplat and the rest of Chrome Site\""), body);
+        // the site theme's box (in its footer, on every page) says the same before launch
+        Weblog sitePlatform = fixture.blog("modeboxplatsite", "site", false);
+        for (PageType type : List.of(PageType.FRONT_DOOR, PageType.POSTS, PageType.ENTRY)) {
+            String page = fixture.render(sitePlatform, type);
+            assertTrue(page.contains("placeholder=\"Search Chrome Blog modeboxplatsite and the rest of Chrome Site\""),
+                    type + ": " + page);
+        }
     }
 
     /**
