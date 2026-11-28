@@ -39,10 +39,13 @@ export function blockLabel(t: Translate, schemaName: string): string {
   return parentBlockOf(schemaName) === null ? t(`shortcode.${schemaName}.label`) : t(`${labelPrefix(schemaName)}label`);
 }
 
-/** The model Insert starts from: the defaults, and a section gets an empty line inside to write on. */
+/** What a new section holds, the Insert card snippet's line: a blank section body would render as its tag text. */
+export const SECTION_PLACEHOLDER = '\nBlocks and text go here.\n';
+
+/** The model Insert starts from: the defaults, and a section gets the placeholder line to write over. */
 export function insertModel(name: string): BlockModel {
   const model = emptyModel(name);
-  if (fieldsOf(name).some((f) => f.kind === 'opaque')) model.values['body'] = '\n\n';
+  if (fieldsOf(name).some((f) => f.kind === 'opaque')) model.values['body'] = SECTION_PLACEHOLDER;
   return model;
 }
 

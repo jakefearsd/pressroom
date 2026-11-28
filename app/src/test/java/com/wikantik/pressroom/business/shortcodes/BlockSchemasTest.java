@@ -55,6 +55,7 @@ class BlockSchemasTest {
         BlockSchema section = BlockSchemas.of("section");
         assertNull(section.fields().get(0).defaultValue());
         assertEquals("opaque", section.fields().get(1).kind());
+        assertTrue(section.fields().get(1).required(), "a blank section body renders nothing (SectionShortcode): required");
     }
 
     @Test

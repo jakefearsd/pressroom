@@ -222,6 +222,17 @@ describe('blockModel', () => {
     const hero = parseShortcodes('[hero side="left"]', BLOCK_TAG_NAMES)[0];
     if (hero === undefined) throw new Error('no tag');
     expect(() => modelFromTag('[hero side="left"]', hero, 'hero')).toThrow(BlockParseError);
+    const section = parseShortcodes('[section tone="soft"]\nText', BLOCK_TAG_NAMES)[0];
+    if (section === undefined) throw new Error('no tag');
+    expect(() => modelFromTag('[section tone="soft"]\nText', section, 'section')).toThrow(BlockParseError);
+  });
+
+  it('a section body is required by the schema but never judged by the form, which edits only the attributes', () => {
+    expect(BLOCK_SCHEMAS['section']?.fields.find((f) => f.name === 'body')?.required).toBe(true);
+    const blank = parse('[section tone="soft"][/section]');
+    expect(validateBlock(blank)).toEqual({});
+    blank.values.tone = 'accent';
+    expect(serializeBlock(blank)).toBe('[section tone="accent"][/section]');
   });
 
   it('an unclosed child with an optional body reads as an empty body', () => {

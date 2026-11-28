@@ -151,4 +151,14 @@ class ImageMarkupTest {
         BlockAssertions.assertSurvivesSanitizer("<div class=\"pb-card-media\">"
                 + ImageMarkup.picture(media(), "(min-width: 48rem) 33vw, 100vw", "A \"red\" <hawk> & co") + "</div>");
     }
+
+    /** The loading hint: lazy by default, eager when the picture is the first thing on the page. */
+    @Test
+    void anEagerPictureSaysSo() {
+        assertTrue(ImageMarkup.picture(media(), "100vw", null).contains(" loading=\"lazy\" "));
+        assertTrue(ImageMarkup.picture(media(), "100vw", null, true).contains(" loading=\"lazy\" "));
+        String eager = ImageMarkup.picture(media(), "100vw", null, false);
+        assertTrue(eager.contains(" loading=\"eager\" decoding=\"async\""), eager);
+        assertFalse(eager.contains("lazy"), eager);
+    }
 }

@@ -74,8 +74,11 @@ public class HeroShortcode implements ShortcodeHandler {
         String sizes = "behind".equals(side) ? SIZES_BEHIND : SIZES_BESIDE;
 
         MediaFileWrapper image = PublicMedia.resolve(weblogger, weblog, attributes.get("image"), true, reads);
+        // Behind the text the picture is decoration (alt=""); beside it, it keeps the alt chain. The hero
+        // tops the page, so its picture loads at once.
+        String alt = "behind".equals(side) ? "" : null;
         String media = image == null ? ""
-                : BlockMarkup.tag("div", "pb-hero-media", ImageMarkup.picture(image, sizes, null));
+                : BlockMarkup.tag("div", "pb-hero-media", ImageMarkup.picture(image, sizes, alt, false));
         String inner = BlockMarkup.body(body) + action(attributes, weblog, reads);
         String text = BlockMarkup.tag("div", "pb-hero-body", inner);
         return BlockMarkup.finish(BlockMarkup.tag("div", "pb-hero pb-hero-" + side, text + media));

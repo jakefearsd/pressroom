@@ -154,5 +154,15 @@
     },
     "extras": [],
     "text": "[section tone=\"soft\"]\nBlocks and text go here.\n[hero side=\"left\"]\nInner\n[/hero]\n[/section]"
+  },
+  {
+    "note": "the section Insert form: the snippet's placeholder line as the body, so the band renders at once",
+    "block": "section",
+    "values": {
+      "tone": "accent",
+      "body": "\nBlocks and text go here.\n"
+    },
+    "extras": [],
+    "text": "[section tone=\"accent\"]\nBlocks and text go here.\n[/section]"
   }
 ]

@@ -233,6 +233,20 @@ class PostsShortcodeTest {
         assertFalse(html.contains("&amp;amp;"), html);
     }
 
+    /** A post saved without a title still gets a link a reader can see and a screen reader can name. */
+    @Test
+    void aPostWithoutATitleIsLinkedByItsDateOrElseItsAnchor() {
+        post("untitled", "  ", 1_700_000_000_000L);
+        WeblogEntry undated = post("no-date", "", 1L);
+        undated.setPubTime(null);
+
+        String html = render(Map.of());
+
+        assertFalse(html.contains("\"></a>"), html);
+        assertTrue(html.matches("(?s).*<h3 class=\"pb-post-title\"><a href=\"[^\"]+\">Nov 14, 2023</a></h3>.*"), html);
+        assertTrue(html.contains(">no-date</a></h3>"), html);
+    }
+
     @Test
     void aFailedQueryLeavesTheTextAndReportsNullToReads() throws Exception {
         when(entries.getWeblogEntries(any())).thenThrow(new WebloggerException("db down"));

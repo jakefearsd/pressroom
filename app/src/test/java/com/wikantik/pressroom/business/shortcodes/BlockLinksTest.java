@@ -106,6 +106,37 @@ class BlockLinksTest {
         assertTrue(reads.isEmpty(), "a page of the block's own weblog is not a foreign read");
     }
 
+    /** Authors and the card snippet write a page as "/about": one leading slash is the same slug. */
+    @Test
+    void aSlashLedSlugIsThePage() {
+        assertEquals(ABOUT_URL, resolve("/about"));
+        assertEquals(ABOUT_URL, resolve(" /about "));
+        assertNull(resolve("//about"), "only one slash is taken off; //host is no slug");
+        assertNull(resolve("/"));
+    }
+
+    /** A fragment is a place on the page the block is on; the sanitizer keeps it (no protocol). */
+    @Test
+    void aFragmentPasses() {
+        assertEquals("#contact", resolve("#contact"));
+        assertEquals("#section-2", resolve(" #section-2 "));
+        assertNull(resolve("#"));
+        assertNull(resolve("#a b"));
+        assertNull(resolve("#a\"onclick"));
+        assertTrue(reads.isEmpty());
+    }
+
+    /**
+     * {@code tel:} is not a link a block may carry: the sanitizer allows http, https and mailto
+     * only, so a phone link would lose its href on every untrusted-authors install. The block
+     * form refuses it with a message instead of writing it.
+     */
+    @Test
+    void aTelLinkIsRefused() throws Exception {
+        assertNull(resolve("tel:+15551234567"));
+        verify(pages, never()).getPageBySlug(any(), anyString());
+    }
+
     @Test
     void aDraftTrashedOrUnknownSlugIsNull() {
         about.setStatus(WeblogPage.PubStatus.DRAFT);

@@ -190,7 +190,7 @@
       {
         "name": "body",
         "kind": "opaque",
-        "required": false
+        "required": true
       }
     ],
     "child": null

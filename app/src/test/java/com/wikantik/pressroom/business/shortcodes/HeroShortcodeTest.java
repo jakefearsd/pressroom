@@ -142,6 +142,24 @@ class HeroShortcodeTest {
         assertFalse(behind.contains("50vw"), behind);
     }
 
+    /** Behind the text the picture is decoration (the text says what the hero says); beside it, it keeps its alt. */
+    @Test
+    void theBehindPictureIsDecorativeAndTheBesideOneKeepsItsAlt() {
+        assertTrue(render(Map.of("image", "mf-1", "side", "behind"), "x").contains(" alt=\"\" "));
+        assertTrue(render(Map.of("image", "mf-1", "side", "left"), "x").contains(" alt=\"hawk\" "));
+        assertTrue(render(Map.of("image", "mf-1"), "x").contains(" alt=\"hawk\" "));
+    }
+
+    /** The hero is the top of the page: its picture is loaded at once, never lazily. */
+    @Test
+    void theHeroPictureLoadsEagerly() {
+        for (String side : new String[] {"right", "left", "behind"}) {
+            String html = render(Map.of("image", "mf-1", "side", side), "x");
+            assertTrue(html.contains(" loading=\"eager\" "), html);
+            assertFalse(html.contains("lazy"), html);
+        }
+    }
+
     @Test
     void anUnknownSideIsRight() {
         assertTrue(render(Map.of("side", "up\" onclick=\"x"), "x").contains("\"pb-hero pb-hero-right\""));

@@ -21,6 +21,7 @@ import java.sql.Timestamp;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.EntryHtmlCache;
@@ -64,6 +65,8 @@ class PostsShortcodeFreshnessTest {
     private Weblog blog;
     private EntryRenderer renderer;
     private WeblogEntry host;
+    /** How often the handler really ran: a cache hit leaves it unchanged. */
+    private final AtomicInteger handlerRuns = new AtomicInteger();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -75,7 +78,14 @@ class PostsShortcodeFreshnessTest {
         PluginManager plugins = mock(PluginManager.class);
         when(plugins.getWeblogEntryPlugins(any())).thenReturn(Map.of());
         renderer = new EntryRenderer(
-                new ShortcodeExpander(List.of(new PostsShortcode(TestUtils.weblogger()))), plugins,
+                new ShortcodeExpander(List.of(new PostsShortcode(TestUtils.weblogger()) {
+                    @Override
+                    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                         ShortcodeReads reads) {
+                        handlerRuns.incrementAndGet();
+                        return super.render(attributes, body, content, reads);
+                    }
+                })), plugins,
                 TestUtils.weblogger().getUrlStrategy(),
                 new EntryHtmlCache(1024 * 1024, 64 * 1024, 3_600_000L, System::currentTimeMillis));
 
@@ -142,7 +152,9 @@ class PostsShortcodeFreshnessTest {
     void aPostPublishedDirectlyAppearsInTheNextRender() throws Exception {
         publishedPost("base-post");
         String before = render();
+        int runs = handlerRuns.get();
         assertEquals(before, render(), "an unchanged weblog is served from the cache");
+        assertEquals(runs, handlerRuns.get(), "served from the cache: the handler did not run again");
         tick();
 
         publishedPost("brand-new-post");
@@ -237,11 +249,13 @@ class PostsShortcodeFreshnessTest {
         String draftId = TestUtils.setupWeblogEntry("just-a-draft", blog, user, PubStatus.DRAFT).getId();
         TestUtils.endSession(true);
         String before = render();
+        int runs = handlerRuns.get();
         tick();
 
         change(draftId, post -> post.setTitle("Draft, edited"));
 
         assertEquals(before, render());
+        assertEquals(runs, handlerRuns.get(), "a draft save leaves the cached render in place: the handler did not run");
         assertFalse(before.contains("just-a-draft"), before);
     }
 
@@ -254,7 +268,7 @@ class PostsShortcodeFreshnessTest {
         assertTrue(listed.contains("tent-review"), listed);
         tick();
 
-        change2(categoryId, cat -> cat.setName("Equipment"));
+        changeCategory(categoryId, cat -> cat.setName("Equipment"));
         String renamed = render();
 
         assertNotEquals(listed, renamed, "renaming the category must change the list");
@@ -288,7 +302,7 @@ class PostsShortcodeFreshnessTest {
         return id;
     }
 
-    private void change2(String categoryId, java.util.function.Consumer<WeblogCategory> edit) throws Exception {
+    private void changeCategory(String categoryId, java.util.function.Consumer<WeblogCategory> edit) throws Exception {
         WeblogCategory cat = entries().getWeblogCategory(categoryId);
         edit.accept(cat);
         entries().saveWeblogCategory(cat);

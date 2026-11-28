@@ -51,9 +51,8 @@ import static org.mockito.Mockito.when;
  * know them: {@code note} (why the case exists), {@code items} (a container's children, each with
  * {@code lead}, the text before the child, {@code values} and {@code extras}) and {@code tail} (the
  * text after the last child). The ids {@code m1}, {@code m2}, {@code m3} stand for media ids; here
- * each is replaced by the one public image the fixture weblog owns. A link {@code href} that begins
- * with a slash is not checked: it is the editor's way of writing a page, and the block link
- * resolver reads a bare slug.
+ * each is replaced by the one public image the fixture weblog owns. A link {@code href} of
+ * {@code /about} names the fixture weblog's published page, as an author writes it.
  *
  * <p>Two outcomes are the documented ones, not failures. A container whose children have prose
  * between them (fixture 4: the form keeps such text) is left as written by the server, because a
@@ -80,7 +79,7 @@ class BlockFormFixturesTest {
             String name = index++ + " " + fixture.get("block").asString() + ": " + fixture.get("note").asString();
             tests.add(dynamicTest(name, () -> check(fixture)));
         }
-        assertEquals(9, tests.size(), "block-forms.json is expected to hold nine fixtures");
+        assertEquals(10, tests.size(), "block-forms.json is expected to hold ten fixtures");
         return tests;
     }
 
@@ -159,19 +158,16 @@ class BlockFormFixturesTest {
                         ? html.contains("pb-posts-title") || html.contains(escaped(value))
                         : html.contains(escaped(value)), name + ":\n" + html);
                 case "body" -> assertTrue(html.contains(firstWord(value)), name + ":\n" + html);
-                case "href" -> {
-                    if (!value.startsWith("/")) {
-                        assertTrue(html.contains("href=\""), name + ":\n" + html);
-                    }
-                }
+                case "href" -> assertTrue(html.contains("href=\""
+                        + ("/about".equals(value) ? ChildBlockFixture.ABOUT_URL : escaped(value)) + "\""), name + ":\n" + html);
                 default -> { } // count and category read the weblog's posts, which this fixture has none of
             }
         }
     }
 
-    /** A hero button needs a link or a file that resolves: a slash-led href does not. */
+    /** A hero button needs a link or a file. */
     private static boolean hasTarget(JsonNode values) {
-        return values.has("file") || values.has("href") && !values.get("href").asString().startsWith("/");
+        return values.has("file") || values.has("href");
     }
 
     private static String escaped(String value) {

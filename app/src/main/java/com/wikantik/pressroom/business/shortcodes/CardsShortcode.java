@@ -77,9 +77,9 @@ public class CardsShortcode extends ChildListShortcode {
         MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, child.attributes().get("image"), true, reads);
         String picture = media == null ? "" : ImageMarkup.picture(media, SIZES.get(style(parentAttributes)), null);
         String body = BlockMarkup.body(child.body());
+        // One link per card, on the title; its stretched hit area (the block styles) covers the picture.
         return BlockMarkup.tag("div", "pb-card",
-                (media == null ? "" : BlockMarkup.tag("div", "pb-card-media",
-                        url == null ? picture : BlockMarkup.link(null, url, picture)))
+                (media == null ? "" : BlockMarkup.tag("div", "pb-card-media", picture))
                 + BlockMarkup.tag("div", "pb-card-body",
                         BlockMarkup.tag("h3", "pb-card-title",
                                 url == null ? heading : BlockMarkup.link(null, url, heading)) + body));

@@ -51,8 +51,8 @@ class CardsShortcodeTest {
     @Test
     void rendersDocumentedMarkup() {
         assertEquals("\n\n<div class=\"pb-cards-grid\">"
-                + "<div class=\"pb-card\"><div class=\"pb-card-media\"><a href=\"" + ChildBlockFixture.ABOUT_URL + "\">"
-                + ChildBlockFixture.PHOTO_HTML + "</a></div><div class=\"pb-card-body\"><h3 class=\"pb-card-title\">"
+                + "<div class=\"pb-card\"><div class=\"pb-card-media\">"
+                + ChildBlockFixture.PHOTO_HTML + "</div><div class=\"pb-card-body\"><h3 class=\"pb-card-title\">"
                 + "<a href=\"" + ChildBlockFixture.ABOUT_URL + "\">First</a></h3><p>Describe <em>it</em>.</p></div></div>\n"
                 + "<div class=\"pb-card\"><div class=\"pb-card-body\"><h3 class=\"pb-card-title\">Second</h3></div></div>"
                 + "</div>\n\n",
@@ -66,8 +66,8 @@ class CardsShortcodeTest {
 
         assertTrue(html.startsWith("\n\n<div class=\"pb-cards-list\">"), html);
         assertEquals(2, html.split("class=\"pb-card\"", -1).length - 1, html);
-        // the snippet's href="/about" is not a page slug (BlockLinks takes "about"), so it drops its link only
-        assertTrue(html.contains("<h3 class=\"pb-card-title\">First</h3>"), html);
+        // the snippet's href="/about" names the weblog's published page, as authors write it
+        assertTrue(html.contains("<h3 class=\"pb-card-title\"><a href=\"" + ChildBlockFixture.ABOUT_URL + "\">First</a></h3>"), html);
     }
 
     @Test
@@ -132,13 +132,18 @@ class CardsShortcodeTest {
         assertTrue(render(Map.of("style", " Grid "), body).contains("pb-cards-grid"));
     }
 
+    /**
+     * The title's link is the card's one link (its stretched hit area covers the picture too): the
+     * picture is not wrapped in a second link to the same place, which was a second tab stop and,
+     * under the stretched title link, unreachable anyway.
+     */
     @Test
-    void hrefWrapsImageAndTitle() {
+    void hrefLinksTheTitleOnlyNotThePicture() {
         String html = render(Map.of(), "[card title=A image=mf-1 href=https://example.com/x /]");
 
-        assertTrue(html.contains("<div class=\"pb-card-media\"><a href=\"https://example.com/x\">" + ChildBlockFixture.PHOTO_HTML
-                + "</a></div>"), html);
+        assertTrue(html.contains("<div class=\"pb-card-media\">" + ChildBlockFixture.PHOTO_HTML + "</div>"), html);
         assertTrue(html.contains("<h3 class=\"pb-card-title\"><a href=\"https://example.com/x\">A</a></h3>"), html);
+        assertEquals(1, html.split("<a ", -1).length - 1, html);
 
         String unresolved = render(Map.of(), "[card title=A image=mf-1 href=\"javascript:alert(1)\" /]"
                 + "[card title=B href=nosuchpage /]");

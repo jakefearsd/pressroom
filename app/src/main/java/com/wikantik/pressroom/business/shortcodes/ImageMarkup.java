@@ -45,13 +45,23 @@ final class ImageMarkup {
      *                  stored alt text, then its filename as words (a blank
      *                  stored alt text counts as absent)
      */
+    static String picture(MediaFileWrapper media, String sizes, String altOrNull) {
+        return picture(media, sizes, altOrNull, true);
+    }
+
+    /**
+     * As {@link #picture(MediaFileWrapper, String, String)}, with the loading hint chosen.
+     *
+     * @param lazy {@code loading="lazy"} when true; {@code loading="eager"} for a picture at the
+     *             top of the page (a hero), which the browser should fetch at once
+     */
     @SuppressFBWarnings(
             value = "POTENTIAL_XML_INJECTION",
             justification = "src and srcset are built by the media wrapper from ids and widths, and sizes, alt "
                     + "and the blurhash go through BlockMarkup.esc; the expanded entry then passes through "
                     + "HTMLSanitizer, the one content boundary, whenever weblogAdminsUntrusted is on (the "
                     + "shipped default; with it off, authors are trusted with raw HTML anyway).")
-    static String picture(MediaFileWrapper media, String sizes, String altOrNull) {
+    static String picture(MediaFileWrapper media, String sizes, String altOrNull, boolean lazy) {
         // srcset: every ladder rung narrower than the original, then the
         // original itself as the largest candidate. Null -- a plain <img> --
         // for pre-ladder uploads without width metadata AND for formats the
@@ -83,7 +93,7 @@ final class ImageMarkup {
                 : StringUtils.isNotBlank(media.getAltText()) ? media.getAltText()
                 : GalleryMarkup.fileNameAsAlt(media.getName());
         html.append(" alt=\"").append(BlockMarkup.esc(alt))
-                .append("\" loading=\"lazy\" decoding=\"async\"");
+                .append("\" loading=\"").append(lazy ? "lazy" : "eager").append("\" decoding=\"async\"");
         if (StringUtils.isNotBlank(media.getBlurhash())) {
             html.append(" data-blurhash=\"").append(BlockMarkup.esc(media.getBlurhash())).append('"');
             // JS-free blur-up: the BlurHash average color as an inline

@@ -180,13 +180,16 @@ describe('block forms: Insert', () => {
     expect(doc()).toBe('[cards style="list"]\n[card title="About" href="/about"]Who we are.[/card]\n[/cards]');
   });
 
-  it('the section Insert form writes an empty line inside the section to write on', async () => {
+  // A blank section body renders nothing (the tag stays as text on the page), so Insert writes the
+  // snippet's placeholder line, the shared fixture's text, which the Java side renders as a band.
+  it('the section Insert form writes the placeholder line as the body, as the shared fixture says', async () => {
+    const fixture = fixtures.find((f) => f.block === 'section' && f.note.startsWith('the section Insert form'));
     await openEditor('');
     const form = await insertBlock('section');
     expect(within(form).queryByLabelText('Text')).toBeNull();
-    setField(form, 'section.tone', 'accent');
+    setField(form, 'section.tone', fixture?.values['tone'] ?? '');
     await save(form);
-    expect(doc()).toBe('[section tone="accent"]\n\n[/section]');
+    expect(doc()).toBe(fixture?.text);
   });
 
   it('the Insert menu still inserts the non-block snippets and opens the chooser for image', async () => {

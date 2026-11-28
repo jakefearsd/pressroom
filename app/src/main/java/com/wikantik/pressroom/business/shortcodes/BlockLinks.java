@@ -31,10 +31,12 @@ import com.wikantik.pressroom.pojos.WeblogPage;
 /**
  * Where a block's {@code href} may point: an absolute http(s) URL (the
  * booking-link rule, {@link BookingLink#isHttpUrl}), a {@code mailto:}
- * address, or the slug of one of the block's own weblog's PUBLISHED pages,
- * which becomes that page's address. Anything else (another scheme, a draft
- * or trashed page, an unknown slug) resolves to null and the block drops
- * the link, never the block.
+ * address, a {@code #fragment} on the same page, or the slug of one of the
+ * block's own weblog's PUBLISHED pages ({@code about} or {@code /about}: one
+ * leading slash is taken off), which becomes that page's address. Anything
+ * else (another scheme, {@code tel:} included, which the sanitizer would strip;
+ * a draft or trashed page; an unknown slug) resolves to null and the block
+ * drops the link, never the block.
  */
 final class BlockLinks {
 
@@ -42,6 +44,9 @@ final class BlockLinks {
 
     /** {@code mailto:} and an address without whitespace, quotes or angle brackets. */
     private static final Pattern MAILTO = Pattern.compile("(?i)mailto:[^\\s\"'<>]+");
+
+    /** {@code #} and a name without whitespace, quotes or angle brackets. */
+    private static final Pattern FRAGMENT = Pattern.compile("#[^\\s\"'<>]+");
 
     private BlockLinks() {
     }
@@ -60,8 +65,14 @@ final class BlockLinks {
         if (value == null) {
             return null;
         }
-        if (BookingLink.isHttpUrl(value) || MAILTO.matcher(value).matches()) {
+        if (BookingLink.isHttpUrl(value) || MAILTO.matcher(value).matches() || FRAGMENT.matcher(value).matches()) {
             return value;
+        }
+        if (value.charAt(0) == '/') {
+            value = value.substring(1);
+            if (value.isEmpty()) {
+                return null;
+            }
         }
         if (value.indexOf(':') >= 0 || weblog == null) {
             // another scheme (javascript:, data:, ...), or no weblog to own a page

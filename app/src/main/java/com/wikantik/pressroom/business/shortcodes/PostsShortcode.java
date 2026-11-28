@@ -156,11 +156,15 @@ public class PostsShortcode implements ShortcodeHandler {
         }
 
         StringBuilder text = new StringBuilder(160);
-        if (post.getPubTime() != null) {
-            text.append(BlockMarkup.tag("p", "pb-post-date", dates.format(post.getPubTime()))).append('\n');
+        String date = post.getPubTime() == null ? null : dates.format(post.getPubTime());
+        if (date != null) {
+            text.append(BlockMarkup.tag("p", "pb-post-date", date)).append('\n');
         }
-        // Entry titles are stored escaped: bare, never escaped again.
-        text.append(BlockMarkup.tag("h3", "pb-post-title", BlockMarkup.link(null, permalink, post.getTitle())));
+        // Entry titles are stored escaped: bare, never escaped again. A post without one is linked by
+        // its date (or its anchor), never by an empty link.
+        String title = StringUtils.isNotBlank(post.getTitle()) ? post.getTitle()
+                : date != null ? date : BlockMarkup.esc(post.getAnchor());
+        text.append(BlockMarkup.tag("h3", "pb-post-title", BlockMarkup.link(null, permalink, title)));
         html.append(BlockMarkup.tag("div", "pb-post-body", text.toString()));
         return BlockMarkup.tag("div", "pb-post", html.toString());
     }

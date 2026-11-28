@@ -80,7 +80,7 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
   section: {
     fields: [
       { name: 'tone', kind: 'choice', required: false, choices: ['soft','strong','accent'] },
-      { name: 'body', kind: 'opaque', required: false }
+      { name: 'body', kind: 'opaque', required: true }
     ],
     child: null
   }

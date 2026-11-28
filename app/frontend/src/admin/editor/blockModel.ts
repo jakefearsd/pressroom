@@ -143,8 +143,9 @@ export function serializeBlock(model: BlockModel): string {
   return open + (schema.body.kind === 'opaque' ? raw : markdownBody(raw, model.name)) + closer;
 }
 
+/** An opaque body (a section's) is the author's text, not the form's: the form never judges it. */
 function check(prefix: string, fields: FieldSchema[], values: Record<string, string>, errors: Record<string, string>): void {
-  for (const f of fields) {
+  for (const f of fields.filter((field) => field.kind !== 'opaque')) {
     const value = values[f.name] ?? '';
     const path = prefix + f.name;
     if (f.required === true && value.trim() === '') {
