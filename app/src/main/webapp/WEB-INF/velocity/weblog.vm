@@ -305,7 +305,13 @@ caller passes nothing and gets no og:image on such a view, as before.
     #if ($seoCanonical)
     <meta property="og:url" content="$utils.escapeHTML($seoCanonical)">
     #end
+    ## A site (a blog with a custom domain) is its own site: its name, which
+    ## WeblogWrapper has already escaped; elsewhere the install's raw name.
+    #if ($model.weblog.siteChrome)
+    <meta property="og:site_name" content="$model.weblog.name">
+    #else
     <meta property="og:site_name" content="$utils.escapeHTML($config.siteName)">
+    #end
     ## dedicated og:image wins, else the featured image (wrapper getOgImage
     ## does not fall back on its own). A page has no featuredImage field of
     ## its own, so there is nothing to fall back to -- $model.pageOgImage is
@@ -1784,7 +1790,8 @@ comment there). That block is pinned by CommentsScriptSourceTest: no markup
 parsing of server strings, suffix-checked endpoints, same-origin credentials,
 the CSRF header named by the session answer, no English (every word is a
 data-msg attribute on the slot) and no dollar or hash characters, which
-Velocity would read as references or directives.
+Velocity would read as references or directives. A site (a blog with a
+custom domain) has no slot, and gets no comment block either.
 *#
 #macro(showAudienceAssets)
 <style>
@@ -1926,6 +1933,7 @@ document.addEventListener('DOMContentLoaded', function () {
     slot.appendChild(form);
   });
 
+  #if(!$model.weblog.siteChrome)
   // --- comments ---
   // The comment form, in the inert comments-slot the showComments macro
   // renders. The page is cached and shared, so everything about THIS reader
@@ -1973,10 +1981,6 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.comments-slot'), function (slot) {
-    if (slot.getAttribute('data-unavailable') === 'custom-domain') {
-      slot.appendChild(element('p', 'comments-note', slot.getAttribute('data-msg-unavailable')));
-      return;
-    }
     var section = slot.closest('.comments');
     var entryId = slot.getAttribute('data-entry');
     var sessionUrl = slot.getAttribute('data-session');
@@ -1993,7 +1997,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     var text = {
       signIn: slot.getAttribute('data-msg-sign-in'),
-      unavailable: slot.getAttribute('data-msg-unavailable'),
       pending: slot.getAttribute('data-msg-pending'),
       awaiting: slot.getAttribute('data-msg-awaiting'),
       published: slot.getAttribute('data-msg-published'),
@@ -2041,8 +2044,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function reasonText(reason) {
-      if (reason === 'closed' || reason === 'comments-off' || reason === 'not-found') { return text.closed; }
-      if (reason === 'custom-domain') { return text.unavailable; }
+      // custom-domain: a page cached before its blog became a site, whose comments are read only now
+      if (reason === 'closed' || reason === 'comments-off' || reason === 'not-found'
+          || reason === 'custom-domain') { return text.closed; }
       return text.notAllowed;
     }
 
@@ -2278,6 +2282,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
   // --- end comments ---
+  #end
 });
 </script>
 #end
@@ -2424,8 +2429,15 @@ reads "Posts" there; a template that shows no category list links $url.posts
 itself, as the fallback page template does.
 *#
 #macro(showPageLinks $weblog)
+#set($menuLinks = $model.getMenu($weblog))
+#if($menuLinks.isEmpty())
 #foreach($navPage in $model.getNavPages($weblog))
     <li class="page-nav-item"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
+#end
+#else
+#foreach($menuLink in $menuLinks)
+    <li class="page-nav-item menu-item"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a></li>
+#end
 #end
 #end
 
@@ -2438,8 +2450,13 @@ untouched -- unlike $model.weblog.name, which WeblogWrapper has already
 escaped. So category names are escaped HERE, at emission, the same way the
 themes' own _day.vm category links do it. Escaping the pre-escaped one or
 emitting the raw one are both bugs; they just look identical in the source.
+
+An owner-built menu replaces this list with the items the showPageLinks macro
+emits, so with a menu this macro emits nothing; with none it is the list it
+always was.
 *#
 #macro(showWeblogCategoryLinksList)
+#if($model.getMenu($model.weblog).isEmpty())
     <ul class="rCategory">
     ## "All" is the current view only on the plain entry list: not on a
     ## category, tag, date archive, permalink or static page, each of which
@@ -2470,6 +2487,7 @@ emitting the raw one are both bugs; they just look identical in the source.
         #end
     #end
     </ul>
+    #end
 #end
 
 
@@ -2493,6 +2511,7 @@ emitting the raw one are both bugs; they just look identical in the source.
  * Show Pressroom Page Navigation Bar, includes links to all pages.
  *#
 #macro(showPageMenu $weblog)
+#if(!$weblog.siteChrome)
     <ul class="rNavigationBar">
         <li class="rNavItem">
             <a href="$url.site/"><span>$config.siteShortName</span></a>
@@ -2536,6 +2555,7 @@ emitting the raw one are both bugs; they just look identical in the source.
         #end
     </ul>
 #end
+#end
 
 
 #**
@@ -2543,7 +2563,10 @@ Show weblog author menu with vertical or horizontal orientation.
 *#
 #macro(showAuthorMenu $vertical)
 
+  #set( $authorMenu = false )
+  #if( !$model.weblog.siteChrome )
   #set( $authorMenu = $menuModel.authorMenu )
+  #end
   #if( $authorMenu )
       #if( $vertical )
           #foreach( $menu in $authorMenu.tabs )
@@ -2573,7 +2596,10 @@ Show weblog author menu with vertical or horizontal orientation.
 *#
 #macro(showAdminMenu $vertical)
 
+  #set( $adminMenu = false )
+  #if( !$model.weblog.siteChrome )
   #set( $adminMenu = $menuModel.adminMenu )
+  #end
   #if( $adminMenu )
       #if( $vertical )
           #foreach( $menu in $adminMenu.tabs )
@@ -2663,11 +2689,13 @@ site's results page); $term must arrive escaped too.
 #**
 The search box of a blog's home page: "Search {blog} and the rest of {site}",
 or "Search {blog}" when the site has no name or the blog shows no other
-blogs' posts in its results (its "more from the site" setting is off). The
-blog name is escaped by WeblogWrapper, the site name is raw and escaped here.
+blogs' posts in its results ($weblog.mayShowOtherBlogs: its "more from the
+site" setting is off, or it is a site, a blog with a custom domain, whose
+search never leaves it). The blog name is escaped by WeblogWrapper, the site
+name is raw and escaped here.
 *#
 #macro(showBlogSearchBox $weblog)
-    #if($utils.isNotEmpty($config.siteName) && $weblog.showMoreFromSite)
+    #if($utils.isNotEmpty($config.siteName) && $weblog.mayShowOtherBlogs)
         #set($blogSearchPlaceholder = $text.get("search.placeholderBlog", [$weblog.name, $utils.escapeHTML($config.siteName)]))
     #else
         #set($blogSearchPlaceholder = $text.get("search.placeholderBlogOnly", [$weblog.name]))
@@ -3304,10 +3332,13 @@ Nothing in here may depend on who is looking. The page is cached and shared
 by every visitor, so the form, the reader's name and the reader's own pending
 comments come from the session endpoint at view time, never from this markup.
 That is also why the endpoints are server-built ($utils.commentEndpoints:
-the script never guesses the context path) and why a custom-domain weblog,
-whose host does not carry the site's session cookie, gets a slot that says
-"unavailable" instead of endpoints -- decided from the weblog, not the
-request, because both hosts share one cached page.
+the script never guesses the context path).
+
+A site (a blog with a custom domain, $weblog.siteChrome; sites phase 1)
+keeps its approved comments, read only: they are the blog's content. It gets
+no slot, so no form, no sign-in text and nothing for the comment script to
+fill (its host carries no session either), and no section at all when no
+comment is approved. Decided from the weblog, never the request.
 
 Escaping: a display name is user-typed and stored raw, so it is escaped here;
 the body is already-safe HTML from CommentBodyRenderer and is emitted bare.
@@ -3320,7 +3351,7 @@ The styles use classes only: an id selector in this block would put a hash
 before a word, which Velocity can read as a directive or a macro call.
 *#
 #macro(showComments $weblog $entry)
-#if($entry && $weblog.commentsEnabled)
+#if($entry && $weblog.commentsEnabled && !($weblog.siteChrome && $entry.comments.isEmpty()))
 <style>
 .comments { margin: 3rem 0 0; max-width: 42rem; }
 .comments h2 { font-size: 1.25em; margin: 0 0 .5rem; }
@@ -3369,13 +3400,13 @@ before a word, which Velocity can read as a directive or a macro call.
   #end
   #if($entry.commentsClosed)
   <p class="comments-closed">$text.get("comments.closed")</p>
-  #elseif($utils.isNotEmpty($weblog.customDomain))
-  <div class="comments-slot" data-unavailable="custom-domain" data-msg-unavailable="$utils.escapeHTML($text.get("comments.unavailableHere"))"></div>
+  #elseif($weblog.siteChrome)
+  ## A site's comments are read only: no slot, so no form and no sign-in text.
   #else
   <div class="comments-slot" data-entry="$entry.id" data-permalink="$utils.escapeHTML($entry.relativePermalink)"
        data-session="$utils.escapeHTML($utils.commentEndpoints.session)" data-post="$utils.escapeHTML($utils.commentEndpoints.post)"
        data-delete="$utils.escapeHTML($utils.commentEndpoints.delete)"
-       data-msg-sign-in="$utils.escapeHTML($text.get("comments.signIn", [$utils.ssoProviderLabel]))" data-msg-unavailable="$utils.escapeHTML($text.get("comments.unavailableHere"))"
+       data-msg-sign-in="$utils.escapeHTML($text.get("comments.signIn", [$utils.ssoProviderLabel]))"
        data-msg-pending="$utils.escapeHTML($text.get("comments.pending"))" data-msg-awaiting="$utils.escapeHTML($text.get("comments.awaiting"))"
        data-msg-published="$utils.escapeHTML($text.get("comments.published"))" data-msg-error="$utils.escapeHTML($text.get("comments.error"))"
        data-msg-rate="$utils.escapeHTML($text.get("comments.rateLimited"))" data-msg-signed-in-as="$utils.escapeHTML($text.get("comments.signedInAs"))"
@@ -3429,10 +3460,12 @@ all four of its templates. Before it (2026-11-12) a blog's only way to the
 front page was the one link at the foot of the more-from-the-site block,
 under everything else on the page.
 
-Renders nothing on the site space (its header already is the site) and where
-$discovery is not loaded (a preview: its links would be preview links). The
-blogs are the front page's own list ($discovery.frontPage.allBlogs: visible,
-active, by name), so the bar and the front page's row cannot disagree; the
+Renders nothing on the site space (its header already is the site), on a
+site (a blog with a custom domain, $weblog.siteChrome: the bar is the
+platform's) and where $discovery is not loaded (a preview: its links would
+be preview links). The blogs are the front page's own list
+($discovery.frontPage.allBlogs: visible, active, by name), so the bar and
+the front page's row cannot disagree; the
 current blog is marked aria-current. The menu is a details element, so it
 opens without script; the script only closes it on Escape or a click
 elsewhere. No dollar sign and no hash in the script: Velocity would read
@@ -3455,7 +3488,7 @@ stable markers the rendering tests pin: restyle through them, never by
 renaming them.
 *#
 #macro(showSiteBar $weblog)
-#if($discovery && $weblog && !$weblog.siteSpace)
+#if($discovery && $weblog && !$weblog.siteSpace && !$weblog.siteChrome)
 #set($sbHome = $utils.escapeHTML($discovery.homeUrl))
 #set($sbBlogs = $discovery.frontPage.allBlogs)
 <nav class="site-bar" aria-label="$text.get("discovery.siteBar")">
@@ -3515,8 +3548,12 @@ With reader sign-in on (0.18.0) a visitor's way in is the provider's button
 in from the colophon's Sign in, one click from their form.
 Signed in with reader sign-in on (0.18.0, Part E), the name, Main Menu and
 Sign out move into the "You" menu (the showYouMenu macro).
+Nothing on a site (a blog with a custom domain, $model.weblog.siteChrome):
+the way in is the platform's. This macro and the sign-in, return-script,
+You-menu and places-nudge macros take no weblog, so they ask $model.
 *#
 #macro(showAccountLinks $acctPrefix)
+#if(!$model.weblog.siteChrome)
 <span class="${acctPrefix}-account">
 #if(!$utils.isUserAuthenticated())
     #if($utils.ssoEnabled)
@@ -3533,6 +3570,7 @@ Sign out move into the "You" menu (the showYouMenu macro).
 #end
 </span>
 #if(!$utils.isUserAuthenticated() && !$utils.ssoEnabled)#showSignInReturnScript("${acctPrefix}-sign-in")#end
+#end
 #end
 
 #**
@@ -3554,15 +3592,18 @@ g-signin and g-signin-mark and the data-sign-in-return attribute are stable
 markers the rendering tests and the browser suite pin.
 *#
 #macro(showGoogleSignIn $gsVia $gsLabelKey)
+#if(!$model.weblog.siteChrome)
 <a class="g-signin" data-umami-event="sign-in" data-umami-event-via="$gsVia" data-sign-in-return href="$utils.escapeHTML($utils.ssoStartUrl)">$utils.signInMark<span>$utils.escapeHTML($text.get($gsLabelKey, [$utils.ssoProviderLabel]))</span></a>
+#end
 #end
 
 #**
 The reader sign-in button's rules and its client-side twin, emitted into the
 head by the showContentAssets macro (every bundled theme) and by the site's
 own pages (discovery.vm, site-search.vm); nothing at all with reader sign-in
-off. The button follows Google's sign-in branding (white, a grey rule, dark
-text, the G) for Google, and is the same quiet white button with a neutral
+off, or on a site (a blog with a custom domain). The button follows
+Google's sign-in branding (white, a grey rule, dark text, the G) for
+Google, and is the same quiet white button with a neutral
 mark for any other provider. Colours are rgb(): a hash before a word is a
 directive here. Under 480px a header button narrows to its mark (the label
 stays as its accessible name), or a 320px site bar overflows beside the
@@ -3583,7 +3624,7 @@ link already has. Without it (a forked head that skips the showContentAssets
 macro) a button still signs in and lands on the front page.
 *#
 #macro(showGoogleSignInAssets)
-#if($utils.ssoEnabled)
+#if($utils.ssoEnabled && !$model.weblog.siteChrome)
 <style>
 html body a.g-signin[data-umami-event] {
   display: inline-flex; align-items: center; gap: .5em; box-sizing: border-box; padding: .35em .75em;
@@ -3673,6 +3714,7 @@ success handlers keep only a path under the context. No dollar sign but the
 class and no hash in the script: Velocity would read either.
 *#
 #macro(showSignInReturnScript $signInClass)
+#if(!$model.weblog.siteChrome)
 <script>
 (function () {
     var links = document.querySelectorAll('a.$signInClass');
@@ -3685,6 +3727,7 @@ class and no hash in the script: Velocity would read either.
     }
 })();
 </script>
+#end
 #end
 
 #**
@@ -3754,7 +3797,8 @@ calls the colophon gets it.
 On a blog that has turned the block off, or when no other blog has an
 eligible post, it keeps only the places list and the link home: the setting
 stops showing other blogs, it never strands a reader (every blog links back
-to the front page). Renders nothing at all on the site space and where
+to the front page). Renders nothing at all on the site space, on a site (a
+blog with a custom domain: no other blog, no front page) and where
 $discovery is not loaded (a preview: its links would be preview links).
 Entry titles are stored escaped and emitted bare; blog names come escaped
 from WeblogWrapper; every href and the site name are escaped here.
@@ -3764,7 +3808,7 @@ are stable markers the rendering tests and the browser suite pin: restyle
 through them, never by renaming them.
 *#
 #macro(showMoreFromSite $weblog)
-#if($discovery && $weblog && !$weblog.siteSpace)
+#if($discovery && $weblog && !$weblog.siteSpace && !$weblog.siteChrome)
 #set($mfsPosts = $discovery.moreFromSite($weblog))
 #if(!$mfsPosts.isEmpty())
 <aside class="more-from-site" aria-labelledby="more-from-site-label">
@@ -3793,7 +3837,7 @@ sign-in on, and inside the hidden places container, so it shows only when
 the list does; the places script puts the list above it.
 *#
 #macro(showPlacesNudge)
-#if($utils.ssoEnabled && !$utils.isUserAuthenticated())<p class="places-been-nudge">#showGoogleSignIn("places" "reader.signIn.places")</p>#end
+#if($utils.ssoEnabled && !$utils.isUserAuthenticated() && !$model.weblog.siteChrome)<p class="places-been-nudge">#showGoogleSignIn("places" "reader.signIn.places")</p>#end
 #end
 
 #**
@@ -3815,6 +3859,9 @@ more-from-the-site block, or the discovery front page's own -- with
 createElement, textContent and href only, and unhides a container only when
 it has something to show. With no storage, or no JavaScript, nothing shows.
 
+A site (a blog with a custom domain) is neither recorded nor shown the list:
+the list is the platform's way between its blogs.
+
 The attributes are escaped here (the name by WeblogWrapper); the script reads
 them back through getAttribute, so they arrive as plain text. No dollar sign
 and no hash in the script: Velocity would read either.
@@ -3825,7 +3872,7 @@ showPlacesSource and showReaderScript macros), and the browser's own list is
 left untouched, to show again after sign-out.
 *#
 #macro(showPlacesYouveBeen $weblog)
-#if($discovery && $weblog && !($utils.isUserAuthenticated() && $utils.readerStateOn($weblog)))
+#if($discovery && $weblog && !$weblog.siteChrome && !($utils.isUserAuthenticated() && $utils.readerStateOn($weblog)))
 #if(!$weblog.siteSpace)
 <span hidden data-places-record data-handle="$utils.escapeHTML($weblog.handle)" data-name="$weblog.name" data-url="$utils.escapeHTML($weblog.absoluteURL)"></span>
 #end
@@ -3909,6 +3956,7 @@ showReaderScript macro) closes the menu on a click outside it or Escape, as
 the blogs menu does; without it the disclosure still opens and closes.
 *#
 #macro(showYouMenu $ymPrefix)
+#if(!$model.weblog.siteChrome)
 #set($ymName = "")
 #if($utils.authenticatedUser)#set($ymName = $utils.authenticatedUser.screenName)#end
 #set($ymAccount = $utils.escapeHTML($url.action("account", "/pressroom-ui")))
@@ -3925,6 +3973,7 @@ the blogs menu does; without it the disclosure still opens and closes.
     </ul>
 </details>
 #end
+#end
 
 #**
 Save, in a post's share row (the showAfterEntry macro), 0.18.0 Part E. Only
@@ -3937,7 +3986,7 @@ data-label-off/-on are the button's two words, data-sign-in the provider
 button's. The data-reader-save attribute is the script's marker.
 *#
 #macro(showSaveControl $scEntry)
-#if($scEntry && $utils.readerStateOn($scEntry.website))
+#if($scEntry && !$scEntry.website.siteChrome && $utils.readerStateOn($scEntry.website))
 <span class="reader-save" data-reader-save data-entry="$utils.escapeHTML($scEntry.id)" data-via="save" data-label-off="$utils.escapeHTML($text.get("reader.state.save"))" data-label-on="$utils.escapeHTML($text.get("reader.state.saved"))" data-sign-in="$utils.escapeHTML($text.get("reader.signIn.save", [$utils.ssoProviderLabel]))"><button type="button" class="reader-save-button" aria-pressed="false" data-umami-event="save">$text.get("reader.state.save")</button></span>
 #end
 #end
@@ -3953,7 +4002,7 @@ via "follow" (the masthead) or "article-end". The blog name comes escaped
 from WeblogWrapper.
 *#
 #macro(showFollowControl $fcWeblog $fcPlace)
-#if($utils.readerStateOn($fcWeblog) && !$fcWeblog.siteSpace)
+#if($utils.readerStateOn($fcWeblog) && !$fcWeblog.siteSpace && !$fcWeblog.siteChrome)
 #if($fcPlace == "article-end")
 #set($fcOff = $text.get("reader.state.followBlog", [$fcWeblog.name]))
 #set($fcOn = $text.get("reader.state.followingBlog", [$fcWeblog.name]))
@@ -3976,7 +4025,7 @@ reader.rol, and stays hidden when it would be empty. The front page has its
 own pair (fd-continue, fd-followed in discovery.vm).
 *#
 #macro(showReaderRows $rrWeblog)
-#if($utils.isUserAuthenticated() && $utils.readerStateOn($rrWeblog) && !$model.weblogCategory && !$model.weblogDateLabel && (!$model.tags || $model.tags.isEmpty()))
+#if($utils.isUserAuthenticated() && $utils.readerStateOn($rrWeblog) && !$rrWeblog.siteChrome && !$model.weblogCategory && !$model.weblogDateLabel && (!$model.tags || $model.tags.isEmpty()))
 <section class="reader-row reader-row-continue" data-reader-row="continue" hidden aria-labelledby="reader-continue-label">
     <h2 class="reader-row-label" id="reader-continue-label">$text.get("reader.state.continue")</h2>
     <ul class="reader-row-list"></ul>
@@ -4017,10 +4066,13 @@ entry the read beacon records) and the versioned, deferred bundle
 pressroom-reader.js (app/frontend/src/reader.js), which completes the
 intent once and does everything else. The bundle also closes the "You"
 menu, so it loads on any signed-in page; the data element only where the
-blog shows reader state (UtilitiesModel.readerStateOn).
+blog shows reader state (UtilitiesModel.readerStateOn). A site (a blog with
+a custom domain) gets neither.
 *#
 #macro(showReaderScript $rsWeblog)
-#if($utils.ssoEnabled && $utils.isUserAuthenticated())
+#if($rsWeblog.siteChrome)
+## a site: no reader bundle, data element or stub
+#elseif($utils.ssoEnabled && $utils.isUserAuthenticated())
 #if($utils.readerStateOn($rsWeblog))
 <span hidden data-reader data-endpoint="$utils.escapeHTML($utils.readerEndpoint)"#if(!$rsWeblog.siteSpace) data-weblog="$utils.escapeHTML($rsWeblog.handle)"#end data-signed-in#if($model.permalink && $model.weblogEntry) data-read-entry="$utils.escapeHTML($model.weblogEntry.id)"#end
       data-msg-save-done="$utils.escapeHTML($text.get("reader.state.saveDone"))" data-msg-follow-done="$utils.escapeHTML($text.get("reader.state.followDone"))"
@@ -4077,6 +4129,11 @@ missing, and the revision is deliberately not shown to readers.
 The record hands back raw strings, so every one is escaped here exactly once
 ($utils.escapeHTML); the year goes in as a string so MessageFormat does not
 print it as "2,026". All words come from the footer.* message keys.
+
+On a site (a blog with a custom domain, $weblog.siteChrome; sites phase 1)
+only the copyright line and the privacy link remain: no account links, no
+version, no release date; the more-from-the-site, places and reader macros
+render nothing there by themselves.
 *#
 #macro(showColophon $weblog)
 #showMoreFromSite($weblog)
@@ -4098,9 +4155,15 @@ print it as "2,026". All words come from the footer.* message keys.
         ## this is the authors' Sign in: the sign-in page itself, carrying the
         ## page as its return path (added in the browser), as the header's
         ## link did. (login-redirect.rol, the SSO-off href, drops a return.)
-        #if(!$utils.isUserAuthenticated())<span class="colophon-account">#if($utils.ssoEnabled)<a class="colophon-sign-in" href="$utils.escapeHTML($url.action("login", "/pressroom-ui"))">#else<a href="$url.login">#end$text.get("navigationBar.login")</a></span>#{else}#if($utils.isUserAuthor())<span class="colophon-account"><a href="$url.absoluteSite/pressroom-ui/app/">$text.get("mainPage.mainMenu")</a></span>#end<span class="colophon-account"><a href="$url.logout">$text.get("navigationBar.logout")</a></span>#end
+        #if($weblog.siteChrome)
+        ## A site (a blog with a custom domain, sites phase 1): the copyright
+        ## and privacy clauses only. The way in, the version and the release
+        ## date are the platform's.
+        #elseif(!$utils.isUserAuthenticated())<span class="colophon-account">#if($utils.ssoEnabled)<a class="colophon-sign-in" href="$utils.escapeHTML($url.action("login", "/pressroom-ui"))">#else<a href="$url.login">#end$text.get("navigationBar.login")</a></span>#{else}#if($utils.isUserAuthor())<span class="colophon-account"><a href="$url.absoluteSite/pressroom-ui/app/">$text.get("mainPage.mainMenu")</a></span>#end<span class="colophon-account"><a href="$url.logout">$text.get("navigationBar.logout")</a></span>#end
+        #if(!$weblog.siteChrome)
         #if($utils.isNotEmpty($colophonFacts.version))<span class="colophon-version">$text.get("footer.version", [$utils.escapeHTML($colophonFacts.version)])</span>#end
         #if($utils.isNotEmpty($colophonFacts.releaseDate))<span class="colophon-released">$text.get("footer.released", [$utils.escapeHTML($colophonFacts.releaseDate)])</span>#end
+        #end
     </p>
 #if($utils.ssoEnabled && !$utils.isUserAuthenticated())#showSignInReturnScript("colophon-sign-in")#end
 </div>

@@ -32,6 +32,7 @@
     <mapping-file>com/wikantik/pressroom/pojos/CustomTemplateRendition.orm.xml</mapping-file>
     <mapping-file>com/wikantik/pressroom/pojos/WeblogPage.orm.xml</mapping-file>
     <mapping-file>com/wikantik/pressroom/pojos/WeblogRedirect.orm.xml</mapping-file>
+    <mapping-file>com/wikantik/pressroom/pojos/WeblogMenuItem.orm.xml</mapping-file>
     <mapping-file>com/wikantik/pressroom/pojos/Business.orm.xml</mapping-file>
     <mapping-file>com/wikantik/pressroom/pojos/ReaderComment.orm.xml</mapping-file>
     <mapping-file>com/wikantik/pressroom/pojos/PressroomEvent.orm.xml</mapping-file>

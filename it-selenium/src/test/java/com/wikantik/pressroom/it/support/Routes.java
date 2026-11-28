@@ -317,6 +317,8 @@ public final class Routes {
 
             // Website settings: the section index in the rail (the form is the grid, so the rail proves the screen).
             new Route("/pressroom-ui/app/weblogs/it_weblog/settings", Role.EDITOR, "", "#settingsSectionIndex"),
+            // Sites phase 1: the menu screen wraps its list, or the empty invitation, in #menu-screen.
+            new Route("/pressroom-ui/app/weblogs/it_weblog/menu", Role.EDITOR, "", "#menu-screen"),
 
             // Theme: the card grid, whichever state block the screen lands on.
             new Route("/pressroom-ui/app/weblogs/it_weblog/theme", Role.EDITOR, "", ".theme-cards"),

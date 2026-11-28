@@ -28,7 +28,7 @@ interface Values {
   name: string; tagline: string; copyright: string; icon: string; about: string; emailAddress: string;
   entryDisplayCount: string; active: boolean; commentsEnabled: boolean; commentNotify: boolean;
   showMoreFromSite: boolean; shareRowEnabled: boolean; entryOrder: string; pageWidth: string;
-  frontPage: string; locale: string; timeZone: string; newsletterListUuid: string; businessId: string;
+  frontPage: string; privacyPage: string; locale: string; timeZone: string; newsletterListUuid: string; businessId: string;
   placeType: string; placeLocality: string; placeRegion: string; placeCountry: string;
   placeLat: string; placeLng: string; bookingUrl: string; customDomain: string;
 }
@@ -43,7 +43,7 @@ export function valuesOf(w: WeblogView): Values {
     active: w.active ?? false, commentsEnabled: w.commentsEnabled ?? false, commentNotify: w.commentNotify ?? false,
     showMoreFromSite: w.showMoreFromSite ?? true, shareRowEnabled: w.shareRowEnabled ?? true,
     entryOrder: w.entryOrder === 'OLDEST' ? 'OLDEST' : 'NEWEST', pageWidth: w.pageWidth === 'STANDARD' ? 'STANDARD' : 'WIDE',
-    frontPage: text(w.frontPage), locale: text(w.locale), timeZone: text(w.timeZone),
+    frontPage: text(w.frontPage), privacyPage: text(w.privacyPage), locale: text(w.locale), timeZone: text(w.timeZone),
     newsletterListUuid: text(w.newsletterListUuid), businessId: text(w.businessId), placeType: text(w.placeType),
     placeLocality: text(w.placeLocality), placeRegion: text(w.placeRegion), placeCountry: text(w.placeCountry),
     placeLat: num(w.placeLat), placeLng: num(w.placeLng), bookingUrl: text(w.bookingUrl),
@@ -53,7 +53,7 @@ export function valuesOf(w: WeblogView): Values {
 
 /** Fields the API can remove: a changed value that is now blank goes in `clear`, never as "". */
 const CLEARABLE = ['tagline', 'copyright', 'icon', 'about', 'newsletterListUuid', 'customDomain', 'placeLocality',
-  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'placeType'] as const;
+  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'privacyPage', 'placeType'] as const;
 const PLAIN_TEXT = ['name', 'emailAddress', 'locale', 'timeZone', 'entryOrder', 'pageWidth'] as const;
 const FLAGS = ['active', 'commentsEnabled', 'commentNotify', 'showMoreFromSite', 'shareRowEnabled'] as const;
 
@@ -101,7 +101,7 @@ export function buildPatch(before: Values, now: Values): WeblogPatch | null {
   return Object.keys(patch).length === 0 ? null : (patch as WeblogPatch);
 }
 
-const idFor = (field: string): string => `weblog_bean_${field === 'frontPage' ? 'frontPageId' : field}`;
+const idFor = (field: string): string => `weblog_bean_${field === 'frontPage' ? 'frontPageId' : field === 'privacyPage' ? 'privacyPageId' : field}`;
 const SECTIONS = [['settings-general', 'websiteSettings.generalSettings'],
   ['settings-language', 'websiteSettings.languageSettings'],
   ['settings-newsletter', 'websiteSettings.newsletterSettings'],
@@ -228,6 +228,13 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const businessesUnavailable = businesses.isError;
   const frontPages = (pages.data ?? []).filter((p) => p.status === 'PUBLISHED');
   const frontPagesUnavailable = pages.isError;
+  // A chosen page that is a draft or in the trash is still the setting (the footer falls back meanwhile):
+  // show it, marked, rather than a select that claims "none" while the stored value says otherwise.
+  // A page in the trash is not in the live page list at all: it is marked as such, never shown by its raw id.
+  // Undefined: nothing to mark (none chosen, a published page, or the list not loaded yet).
+  const stalePrivacy = pages.data === undefined || values.privacyPage === ''
+    || frontPages.some((p) => p.id === values.privacyPage)
+    ? undefined : pages.data.find((p) => p.id === values.privacyPage)?.title ?? null;
   // The address readers reach the weblog at is the server's to say (custom domain, virtual host, site url).
   const absolute = saved.absoluteUrl;
   // The site space is the hidden weblog for the site's own pages: it has no front door to choose.
@@ -346,6 +353,22 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
                 <option value="">{t('weblogSettings.frontDoor.postList')}</option>
                 {frontPages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </select>{field('frontPage')}
+            </Row>
+          )}
+
+          {siteSpace || frontPagesUnavailable ? null : (
+            <Row id={idFor('privacyPage')} label={t('weblogSettings.privacyPage')}
+                 help={<div className="form-text">{t('weblogSettings.privacyPage.help')}</div>}>
+              <select {...bind('privacyPage', 'form-select')}>
+                <option value="">{t('weblogSettings.privacyPage.none')}</option>
+                {stalePrivacy === undefined ? null : (
+                  <option value={values.privacyPage}>
+                    {stalePrivacy === null ? t('weblogSettings.privacyPage.trashed')
+                      : t('weblogSettings.privacyPage.stale', stalePrivacy)}
+                  </option>
+                )}
+                {frontPages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>{field('privacyPage')}
             </Row>
           )}
 

@@ -87,7 +87,7 @@ describe('Frame', () => {
     expect(groups().map((g) => g.label)).toEqual(['Create & edit', 'Design', 'Preferences']);
     expect(groups()[0]?.links).toContain('Traffic');
     expect(groups()[1]?.links).toEqual(['Theme']);
-    expect(groups()[2]?.links).toEqual(['Settings', 'Members']);
+    expect(groups()[2]?.links).toEqual(['Settings', 'Menu', 'Members']);
   });
 
   it('shows a site admin the Server admin group on the admin route, and the weblog menu without membership', async () => {

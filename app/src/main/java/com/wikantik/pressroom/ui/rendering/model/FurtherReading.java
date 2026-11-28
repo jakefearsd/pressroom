@@ -160,7 +160,7 @@ public final class FurtherReading {
      * no other blog's posts, under the article as in the footer.
      */
     private static boolean showsOtherBlogs(WeblogEntry entry) {
-        return !Boolean.FALSE.equals(entry.getWebsite().getShowMoreFromSite());
+        return entry.getWebsite().mayShowOtherBlogs();
     }
 
     private static boolean sameBlog(WeblogEntry one, WeblogEntry other) {

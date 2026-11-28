@@ -258,6 +258,16 @@ class DiscoveryModelTest {
         verify(discovery, never()).selectMoreFromSite(any(), anyInt());
     }
 
+    @Test
+    void moreFromSiteIsEmptyOnASite() throws Exception {
+        Weblog site = weblog("harbour", "Harbour");
+        site.setCustomDomain("harbour.sites.example.com");
+        site.setShowMoreFromSite(true);
+
+        assertTrue(model().moreFromSite(WeblogWrapper.wrap(site, urls, weblogger)).isEmpty());
+        verify(discovery, never()).selectMoreFromSite(any(), anyInt());
+    }
+
     /**
      * The picker is asked from the footer of every blog page and for the
      * whole of {@code /}: a failure there is a display problem, so the block

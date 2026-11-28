@@ -388,6 +388,11 @@ class ApiAuthorizationMatrixTest {
             // --- The business profiles a weblog may point at: its owner's, with an ADMIN token, as the
             //     settings form that offers them
             row("GET    /v1/weblogs/{handle}/businesses",             ADMIN, SITE_LOGIN, ON_ADMIN),
+            // --- The menu sits with the blog's settings (spec 2026-11-28 sites from pages: "Menu and site
+            //     settings use the existing weblog-settings permission"): its owner's, with an ADMIN token,
+            //     the read as well as the replace
+            row("GET    /v1/weblogs/{handle}/menu",                   ADMIN, SITE_LOGIN, ON_ADMIN),
+            row("PUT    /v1/weblogs/{handle}/menu",                   ADMIN, SITE_LOGIN, ON_ADMIN),
 
             // --- Site administration: a site admin with an ADMIN token
             row("GET    /v1/admin/users",                             ADMIN, SITE_ADMIN, NO_WEBLOG),
@@ -971,6 +976,7 @@ class ApiAuthorizationMatrixTest {
             new McpSample("weblogs", "list_members", W),
             new McpSample("businesses", "list", Map.of()),
             new McpSample("weblogs", "list_businesses", W),
+            new McpSample("weblogs", "set_menu", W),
             new McpSample("users", "list", Map.of()),
             new McpSample("maintenance", "flush_cache", W));
 

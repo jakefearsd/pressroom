@@ -18,12 +18,23 @@
     ##   $fdReading   -- true on a page whose own title is the h1, so the
     ##                   site name steps down to a paragraph
     ## The front door itself sets only $fdTab and keeps the bare site name.
+    ##
+    ## A site (a blog with a custom domain, $model.weblog.siteChrome; sites
+    ## phase 1) is named by the blog, not the install: the title, the brand and
+    ## the hero carry the blog's name (escaped by WeblogWrapper) and tagline,
+    ## the top bar has no account block and the tabs no Directory.
+    #set($fdSite = $model.weblog.siteChrome)
+    #if($fdSite)
+    #set($fdName = $model.weblog.name)
+    #else
+    #set($fdName = $utils.escapeHTML($config.siteName))
+    #end
     #if($fdMetaTitle)
     <title>$utils.escapeHTML($fdMetaTitle)</title>
     #elseif($fdPageTitle)
-    <title>$utils.titleWithName($utils.escapeHTML($fdPageTitle), $utils.escapeHTML($config.siteName))</title>
+    <title>$utils.titleWithName($utils.escapeHTML($fdPageTitle), $fdName)</title>
     #else
-    <title>$utils.escapeHTML($config.siteName)</title>
+    <title>$fdName</title>
     #end
     <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
     ## The site space (the site's own pages) has no posts, so no feed.
@@ -44,7 +55,10 @@
 <a class="fd-skip" href="#main">Skip to content</a>
 
 <header class="fd-topbar">
-    <a class="fd-topbar-brand" href="$url.absoluteSite">$utils.escapeHTML($config.siteName)</a>
+    #if($fdSite)
+    <a class="fd-topbar-brand" href="$url.home">$fdName</a>
+    #else
+    <a class="fd-topbar-brand" href="$url.absoluteSite">$fdName</a>
     <nav class="fd-topbar-links">
         ## The same three keys the admin banner (bannerStatus.jsp) reads, so
         ## the front door and the admin chrome always use the same words.
@@ -69,17 +83,22 @@
         <a href="$url.logout">$text.get("navigationBar.logout")</a>
         #end
     </nav>
+    #end
 </header>
 #if(!$utils.ssoEnabled)#showSignInReturnScript("fd-sign-in")#end
 
 <main class="fd-main" id="main">
   <div class="fd-hero">
       #if($fdReading)
-      <p class="fd-site"><a href="$url.home">$utils.escapeHTML($config.siteName)</a></p>
+      <p class="fd-site"><a href="$url.home">$fdName</a></p>
       #else
-      <h1 class="fd-site"><a href="$url.home">$utils.escapeHTML($config.siteName)</a></h1>
+      <h1 class="fd-site"><a href="$url.home">$fdName</a></h1>
       #end
-      #if($utils.isNotEmpty($config.siteDescription))
+      #if($fdSite)
+      #if($utils.isNotEmpty($model.weblog.tagline))
+      <p class="fd-tag">$utils.escapeHTML($model.weblog.tagline)</p>
+      #end
+      #elseif($utils.isNotEmpty($config.siteDescription))
       <p class="fd-tag">$utils.escapeHTML($config.siteDescription)</p>
       #end
   </div>
@@ -93,7 +112,21 @@
       #end
       <a href="$url.site/pressroom-ui/siteDirectory.rol">Directory</a>
       #else
+## The owner's menu (sites phase 1), when the blog has one: exactly its
+## items, resolved by PageModel.getMenu and escaped here, in place of the
+## theme's own tabs, on a site and on the platform alike. (At column 0: an
+## indented line comment leaves its indent in the output, and the tabs
+## without a menu are pinned byte for byte by NavGoldenCharacterisationTest.)
+      #set($fdMenu = $model.getMenu($model.weblog))
+      #if(!$fdMenu.isEmpty())
+      #foreach($menuLink in $fdMenu)
+      <a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>
+      #end
+      #else
       <a href="$url.posts"#if($fdTab == "home") aria-current="page"#end>Recent posts</a>
+      #if(!$fdSite)
       <a href="$url.page("directory")"#if($fdTab == "directory") aria-current="page"#end>Directory</a>
+      #end
+      #end
       #end
   </nav>

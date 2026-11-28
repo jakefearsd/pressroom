@@ -32,6 +32,7 @@ import com.wikantik.pressroom.business.VirtualHostRegistry;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
+import com.wikantik.pressroom.business.WeblogMenuManager;
 import com.wikantik.pressroom.business.WeblogRedirectManager;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.CommentManager;
@@ -63,6 +64,7 @@ public class JPAWebloggerImpl extends WebloggerImpl {
         FileContentManager   fileContentManager,
         WeblogPageManager    weblogPageManager,
         WeblogRedirectManager weblogRedirectManager,
+        WeblogMenuManager    weblogMenuManager,
         BusinessManager      businessManager,
         CommentManager       commentManager,
         EventManager         eventManager,
@@ -88,6 +90,7 @@ public class JPAWebloggerImpl extends WebloggerImpl {
             fileContentManager,
             weblogPageManager,
             weblogRedirectManager,
+            weblogMenuManager,
             businessManager,
             commentManager,
             eventManager,

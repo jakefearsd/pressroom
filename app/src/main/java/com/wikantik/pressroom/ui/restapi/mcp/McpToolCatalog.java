@@ -29,7 +29,7 @@ public final class McpToolCatalog {
                     + "size limits.", true,
                     action("", "Describe the site.", "GET /v1/meta")),
             tool("weblogs", "Weblogs: create one (any writing token not limited to a weblog); read and change a "
-                    + "weblog's settings and theme as its owner (ADMIN tokens); list its members (a weblog admin, any token); list every weblog (site admins).",
+                    + "weblog's settings, theme and menu as its owner (ADMIN tokens); list its members (a weblog admin, any token); list every weblog (site admins).",
                     false,
                     action("list", "List every weblog on the site (site admins).", "GET /v1/weblogs"),
                     action("get", "One weblog's settings.", "GET " + W),
@@ -37,7 +37,12 @@ public final class McpToolCatalog {
                     action("update", "Change a weblog's settings; name fields in clear to remove them.", "PATCH " + W),
                     action("list_members", "List who holds a role on the weblog (its admin).", "GET " + W + "/members"),
                     action("list_businesses", "List the business profiles the weblog may point at; send one's id as "
-                            + "businessId on update.", "GET " + W + "/businesses")),
+                            + "businessId on update.", "GET " + W + "/businesses"),
+                    action("get_menu", "The weblog's menu, in order; no items means the default nav.",
+                            "GET " + W + "/menu"),
+                    action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, POSTS, "
+                            + "CATEGORY with category, URL with url and label; at most 50); [] removes it.",
+                            "PUT " + W + "/menu")),
             tool("entries", "Blog entries: write, revise, publish, trash and preview, and read or restore "
                     + "their earlier revisions.", false,
                     action("list", "List entries; without status the trash is excluded.", "GET " + W + "/entries"),

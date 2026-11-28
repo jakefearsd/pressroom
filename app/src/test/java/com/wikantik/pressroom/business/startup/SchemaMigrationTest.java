@@ -62,7 +62,7 @@ public class SchemaMigrationTest {
             "pressroom_permission", "pressroom_properties",
             "pressroom_tasklock",
             "pressroom_user", "pressroom_weblogentrytag", "pressroom_weblogentrytagagg",
-            "userrole", "weblog", "weblog_custom_template", "weblogcategory",
+            "userrole", "weblog", "weblog_custom_template", "weblog_menu_item", "weblogcategory",
             "weblogentry", "weblogentry_revision");
 
     /**

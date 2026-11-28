@@ -69,6 +69,7 @@ public class Weblog implements Serializable {
     private String  entryOrder       = EntryOrder.NEWEST.name();
     private String  pageWidth        = PageWidth.WIDE.name();
     private String  frontPageId;
+    private String  privacyPageId;
     private Date    dateCreated      = new Date();
     private int     entryDisplayCount = 15;
     private Date    lastModified     = new Date();
@@ -327,6 +328,7 @@ public class Weblog implements Serializable {
         this.setEntryOrder(other.getEntryOrder());
         this.setPageWidth(other.getPageWidth());
         this.setFrontPageId(other.getFrontPageId());
+        this.setPrivacyPageId(other.getPrivacyPageId());
         this.setLastModified(other.getLastModified());
         this.setWeblogCategories(new ArrayList<>(other.getWeblogCategories()));
         this.setSiteSpace(other.isSiteSpace());
@@ -427,6 +429,27 @@ public class Weblog implements Serializable {
     }
 
     /**
+     * Whether this blog renders as a site (sites phase 1): it has a custom
+     * domain, and is not the site space. A site's pages carry none of the
+     * platform's pieces (site bar, account links, reader controls, other
+     * blogs). A pure function of the weblog, never the request, so the page
+     * cache, which keys on the handle, stays right; a change of domain bumps
+     * {@code lastModified} like any other setting.
+     */
+    public boolean hasSiteChrome() {
+        return !isSiteSpace() && customDomain != null && !customDomain.isBlank();
+    }
+
+    /**
+     * Whether a page of this blog may show other blogs' posts (Nearby, search,
+     * more from the site): never on a site, otherwise as the blog's "more
+     * from the site" setting says (null reads as true).
+     */
+    public boolean mayShowOtherBlogs() {
+        return !hasSiteChrome() && !Boolean.FALSE.equals(showMoreFromSite);
+    }
+
+    /**
      * Whether a post page ends with the share row (the showAfterEntry macro);
      * null reads as true everywhere. Nearby and Keep reading do not depend on it.
      */
@@ -459,6 +482,22 @@ public class Weblog implements Serializable {
 
     public void setFrontPageId(String frontPageId) {
         this.frontPageId = frontPageId;
+    }
+
+    /**
+     * The id of the page this blog's footer links as its privacy policy, or
+     * null (the footer falls back to the install's {@code site.privacy.page}).
+     * A plain id, not a relationship: pojos hold no business-tier type. Unlike
+     * the front page, nothing clears it when that page is unpublished or
+     * trashed: the link is resolved when the page renders ({@code Colophon})
+     * and returns with its page. Only the page's removal clears it.
+     */
+    public String getPrivacyPageId() {
+        return privacyPageId;
+    }
+
+    public void setPrivacyPageId(String privacyPageId) {
+        this.privacyPageId = privacyPageId;
     }
 
     /**

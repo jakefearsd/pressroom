@@ -85,7 +85,7 @@ class OpenApiContractTest {
     private static final Set<String> OPERATION_IDS = Set.of(
             "pingGet", "meGet", "metaGet", "meProfileGet", "meWeblogsGet", "meCommentsList",
             "tokensIssue", "tokensList", "tokensRevoke",
-            "weblogsList", "weblogsCreate", "weblogsGet", "weblogsUpdate",
+            "weblogsList", "weblogsCreate", "weblogsGet", "weblogsUpdate", "menuGet", "menuReplace",
             "entriesList", "entriesGet", "entriesGetByAnchor", "entriesListRevisions", "entriesGetRevision",
             "entriesCreate", "entriesUpdate", "entriesRestoreRevision", "entriesKeepRevision",
             "entriesUnkeepRevision", "entriesTrash", "entriesRestore", "entriesDeleteForever", "entriesPreview",

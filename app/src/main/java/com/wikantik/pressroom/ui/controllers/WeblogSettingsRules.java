@@ -93,7 +93,7 @@ public final class WeblogSettingsRules {
     /** What a {@link Violation} means, for the API's problem code. */
     public enum Reason {
         ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, ENTRY_ORDER, PAGE_WIDTH, TOO_LONG, NOT_UUID,
-        BUSINESS_UNKNOWN, FRONT_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
+        BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
         CUSTOM_DOMAIN_UNCHECKABLE
     }
@@ -149,6 +149,7 @@ public final class WeblogSettingsRules {
         mustBeUuid("newsletterListUuid", "websiteSettings.newsletterListUuid.invalid", bean.getNewsletterListUuid(), found);
         checkBusiness(bean, context, found);
         checkFrontDoor(bean, context, found);
+        checkPrivacyPage(bean, context, found);
         checkPlace(bean, found);
         checkCustomDomain(bean, context, found);
         return found;
@@ -198,6 +199,38 @@ public final class WeblogSettingsRules {
         if (!usable) {
             found.add(simple("frontPageId", "weblogSettings.error.frontDoor",
                     "frontPage must be the id of a published page of this blog.", Reason.FRONT_PAGE));
+        }
+    }
+
+    /**
+     * The privacy page must be a published page of this very blog (its front
+     * page included). Another blog's page, a site page (which belongs to the
+     * site space), a draft, a trashed page and an unknown id read the same:
+     * the API never reveals what the caller may not see. The site space has
+     * no setting of its own: its footer follows {@code site.privacy.page}.
+     * Checked at the write only: a page that later stops being published
+     * keeps the setting, and the footer falls back while it is away.
+     */
+    private static void checkPrivacyPage(WeblogConfigBean bean, Context context, List<Violation> found) {
+        String pageId = StringUtils.trimToNull(bean.getPrivacyPageId());
+        if (pageId == null) {
+            return;
+        }
+        boolean usable = false;
+        if (!context.weblog().isSiteSpace()) {
+            try {
+                WeblogPage page = context.pages().getPage(pageId);
+                usable = page != null && page.getStatus() == WeblogPage.PubStatus.PUBLISHED
+                        && page.getWeblog() != null
+                        && Objects.equals(page.getWeblog().getId(), context.weblog().getId());
+            } catch (WebloggerException e) {
+                // A lookup that could not run is not one that passed.
+                log.error("Error checking privacy page", e);
+            }
+        }
+        if (!usable) {
+            found.add(simple("privacyPageId", "weblogSettings.error.privacyPage",
+                    "privacyPage must be the id of a published page of this blog.", Reason.PRIVACY_PAGE));
         }
     }
 

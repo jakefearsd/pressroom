@@ -56,7 +56,8 @@
             <div class="pf-entry-content">$entry.displayContent</div>
             <p class="pf-entry-meta">
                 <a href="$url.category($entry.category.name)">$utils.escapeHTML($entry.category.name)</a>
-                #if($utils.isUserAuthorizedToAuthor($entry.website))
+                ## Never on a site (a blog with a custom domain): the admin is the platform's.
+                #if(!$entry.website.siteChrome && $utils.isUserAuthorizedToAuthor($entry.website))
                 &middot; <a href="$url.editEntry($entry.anchor)">$text.get("generic.edit")</a>
                 #end
             </p>

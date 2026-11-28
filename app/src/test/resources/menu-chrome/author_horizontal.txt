@@ -12,5 +12,6 @@
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/stylesheetEdit.rol">T(tabbedmenu.design):T(tabbedmenu.design.stylesheet)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/templates.rol">T(tabbedmenu.design):T(tabbedmenu.website.pages)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.website):T(tabbedmenu.website.settings)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.website):T(tabbedmenu.website.menu)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.website):T(tabbedmenu.website.members)</a>
 
