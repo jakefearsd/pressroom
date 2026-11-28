@@ -48,7 +48,7 @@ final class BlockIcons {
 
     /** Whether {@code name} (trimmed, case-insensitive) is in the list. */
     static boolean known(String name) {
-        return name != null && KNOWN.contains(name.strip().toLowerCase(Locale.ROOT));
+        return name != null && KNOWN.contains(normalize(name));
     }
 
     /**
@@ -60,7 +60,31 @@ final class BlockIcons {
         if (!known(name)) {
             return "";
         }
-        return BlockMarkup.tag("span", "pb-icon pb-icon-" + name.strip().toLowerCase(Locale.ROOT), "");
+        return BlockMarkup.tag("span", "pb-icon pb-icon-" + normalize(name), "");
+    }
+
+    /**
+     * Trimmed and lower-cased exactly as the editor's icon check does it
+     * ({@code value.trim().toLowerCase()} in {@code blockModel.ts}), so a
+     * name the form accepts renders an icon. JavaScript's trim, not
+     * {@link String#strip}: it also drops no-break spaces and the byte-order
+     * mark, and keeps the information separators U+001C to U+001F.
+     */
+    private static String normalize(String name) {
+        int start = 0;
+        int end = name.length();
+        while (start < end && trimmedByJavaScript(name.charAt(start))) {
+            start++;
+        }
+        while (end > start && trimmedByJavaScript(name.charAt(end - 1))) {
+            end--;
+        }
+        return name.substring(start, end).toLowerCase(Locale.ROOT);
+    }
+
+    /** ECMAScript WhiteSpace and LineTerminator: TAB, LF, VT, FF, CR, U+FEFF and Zs, Zl, Zp. */
+    private static boolean trimmedByJavaScript(char c) {
+        return (c >= '\t' && c <= '\r') || c == '\uFEFF' || Character.isSpaceChar(c);
     }
 
     /** The icon names, in list order. */
