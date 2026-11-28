@@ -4,6 +4,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
+import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
+import { locateBlock } from './blockLocate';
+import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { PreviewPane, type PreviewHandle } from './PreviewPane';
 import { SHORTCODE_CARDS } from './shortcodeCards';
@@ -13,6 +16,11 @@ import { useLatest } from './useLatest';
 export type SaveState = 'notSaved' | 'unsaved' | 'savedLocally' | 'saved';
 type Mode = 'write' | 'split' | 'preview';
 export const ERROR_MS = 8000;
+
+/** The open block form: a new block goes in at the caret, an edited one replaces exactly the text it was read from. */
+type BlockFormState =
+  | { mode: 'insert'; model: BlockModel }
+  | { mode: 'edit'; model: BlockModel; from: number; to: number; original: string };
 
 const TOOLS: ReadonlyArray<{ cmd: string; icon: string; labelKey: string; shortcut?: string } | 'sep'> = [
   { cmd: 'bold', icon: 'bi-type-bold', labelKey: 'editor.bold', shortcut: 'Ctrl+B' },
@@ -81,6 +89,7 @@ export function EditorSurface(props: Props) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, minutes: 0 });
   const [refusals, setRefusals] = useState<Array<{ id: number; message: string }>>([]);
+  const [blockForm, setBlockForm] = useState<BlockFormState | null>(null);
   const editor = props.editorRef;
   const preview = useRef<PreviewHandle>(null);
   const nextRefusal = useRef(0);
@@ -123,6 +132,54 @@ export function EditorSurface(props: Props) {
     help: () => { setGuideOpen(true); }
   };
   const commandsRef = useLatest(commands);
+
+  // Edit block: the innermost block (or container child) around the caret. Text that is no block, or a
+  // block that does not read (no closer), is left exactly as it is, with a notice saying why.
+  const editBlock = () => {
+    const view = editor.current?.view;
+    if (view === undefined) {
+      return;
+    }
+    const text = view.state.doc.toString();
+    const hit = locateBlock(text, view.state.selection.main.head);
+    if (hit === null) {
+      refuse(t('blockForm.notBlock'));
+      return;
+    }
+    try {
+      const model = modelFromTag(text, hit.tag, hit.schemaName);
+      setBlockForm({ mode: 'edit', model, from: hit.tag.from, to: hit.tag.to, original: text.slice(hit.tag.from, hit.tag.to) });
+    } catch (e) {
+      if (!(e instanceof BlockParseError)) {
+        throw e;
+      }
+      refuse(t('blockForm.unparsable', blockLabel(t, hit.schemaName)));
+    }
+  };
+
+  const submitBlock = (form: BlockFormState, text: string) => {
+    setBlockForm(null);
+    if (form.mode === 'insert') {
+      editor.current?.insert(text);
+      return;
+    }
+    const view = editor.current?.view;
+    if (view?.state.sliceDoc(form.from, form.to) !== form.original) {
+      refuse(t('blockForm.textChanged'));
+      return;
+    }
+    view?.dispatch({ changes: { from: form.from, to: form.to, insert: text } });
+  };
+
+  // Back to the editor when the form closes (the dialog hands focus back to the button that opened it first).
+  const formOpen = blockForm !== null;
+  const formWasOpen = useRef(false);
+  useEffect(() => {
+    if (formWasOpen.current && !formOpen) {
+      editor.current?.focus();
+    }
+    formWasOpen.current = formOpen;
+  }, [formOpen, editor]);
 
   // Ctrl+S / Ctrl+Enter / Ctrl+/ with focus outside the editor (the title, the rail).
   useEffect(() => {
@@ -247,6 +304,8 @@ export function EditorSurface(props: Props) {
                             setMenuOpen(false);
                             if (card.usesMediaChooser) {
                               onChooseMedia();
+                            } else if (card.hasForm === true) {
+                              setBlockForm({ mode: 'insert', model: insertModel(card.name) });
                             } else {
                               editor.current?.insert(card.snippet);
                               editor.current?.focus();
@@ -258,6 +317,10 @@ export function EditorSurface(props: Props) {
               ))}
             </ul>
           </div>
+          <button type="button" className="editor-tool" data-cmd="editBlock" title={t('editor.editBlock')} onClick={editBlock}>
+            <span className="bi bi-pencil-square" aria-hidden="true" />
+            <span className="visually-hidden">{t('editor.editBlock')}</span>
+          </button>
           <div className="editor-mode" id="editorMode" role="radiogroup" aria-label={t('editor.mode')}>
             {(['write', 'split', 'preview'] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={mode === m} data-mode={m}
@@ -291,6 +354,11 @@ export function EditorSurface(props: Props) {
           </span>
         </div>
       </div>
+      {blockForm === null ? null : (
+        <BlockFormDialog handle={handle} model={blockForm.model} mode={blockForm.mode}
+                         onSubmit={(text) => { submitBlock(blockForm, text); }}
+                         onCancel={() => { setBlockForm(null); }} />
+      )}
       {guideOpen ? <Guide modifier={mod} saveActionKey={props.saveActionKey} primaryActionKey={props.primaryActionKey}
                           onClose={() => { setGuideOpen(false); }} /> : null}
     </>
