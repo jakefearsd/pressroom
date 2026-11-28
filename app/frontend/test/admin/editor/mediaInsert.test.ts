@@ -18,8 +18,8 @@ describe('mediaInsertText', () => {
   it('anyNonImageBecomesAFileShortcode', () => {
     expect(mediaInsertText(choice('d1', 'a.docx', false))).toBe('[file id="d1"]');
     expect(mediaInsertText(choice('z1', 'a.zip', false))).toBe('[file id="z1"]');
-    expect(mediaInsertText({ ...choice('n1', 'noext', false), file: { contentType: null } as unknown as MediaChoice['file'] }))
-      .toBe('[file id="n1"]');
+    const untyped: MediaChoice = { ...choice('n1', 'noext', false), file: { contentType: null } as unknown as MediaChoice['file'] };
+    expect(mediaInsertText(untyped)).toBe('[file id="n1"]');
   });
 
   it('aQuoteInTheIdIsRefused', () => {

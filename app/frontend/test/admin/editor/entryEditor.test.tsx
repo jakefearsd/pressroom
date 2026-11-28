@@ -604,4 +604,11 @@ describe('the entry editor: documents', () => {
     expect(cm().state.doc.toString()).toContain('[file id="doc1"]');
     expect(cm().state.doc.toString()).not.toContain('[guide.pdf](');
   });
+
+  it('newEntryFromMediaInsertsAFileShortcodeNotALink', async () => {
+    open('/weblogs/alpha/entries/new?mediaId=doc1');
+    await screen.findByLabelText('Category');
+    expect(cm().state.doc.toString()).toBe('[file id="doc1"]');
+    expect(cm().state.doc.toString()).not.toContain('<a ');
+  });
 });

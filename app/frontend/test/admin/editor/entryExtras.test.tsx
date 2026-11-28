@@ -224,11 +224,10 @@ describe('trashed entries', () => {
 });
 
 describe('new entry from media (?mediaId=)', () => {
-  it('seeds the text with an [image] shortcode per image and a link for another file, skipping what is not found', async () => {
+  it('seeds the text with an [image] shortcode per image and a [file] shortcode for another file, skipping what is not found', async () => {
     open('/weblogs/alpha/entries/new?mediaId=img1&mediaId=gone&mediaId=doc1');
     await screen.findByLabelText('Category');
-    expect(cm().state.doc.toString()).toBe(
-      '[image id="img1"]\n\n<a href=\'https://x/m/doc1\'>guide.pdf</a> (99 bytes, application/pdf)');
+    expect(cm().state.doc.toString()).toBe('[image id="img1"]\n\n[file id="doc1"]');
   });
 
   it('shows another failure of the lookup rather than an empty editor', async () => {
