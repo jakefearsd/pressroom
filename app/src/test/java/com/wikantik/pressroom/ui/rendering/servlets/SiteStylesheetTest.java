@@ -84,6 +84,8 @@ class SiteStylesheetTest {
 
     private static String raw;
     private static List<Rule> rules;
+    /** The rules inside the 40rem-and-below media block (also part of {@code rules}). */
+    private static List<Rule> narrow;
     private static String card;
 
     @BeforeAll
@@ -92,8 +94,22 @@ class SiteStylesheetTest {
         card = Files.readString(CARD, StandardCharsets.UTF_8);
         String stripped = raw.replaceAll("(?s)/\\*.*?\\*/", "");
         rules = new ArrayList<>();
+        narrow = new ArrayList<>();
+        int mediaAt = stripped.indexOf("@media (max-width: 40rem) {");
+        int mediaEnd = -1;
+        if (mediaAt >= 0) {
+            int depth = 0;
+            for (int i = stripped.indexOf('{', mediaAt); i < stripped.length(); i++) {
+                depth += stripped.charAt(i) == '{' ? 1 : stripped.charAt(i) == '}' ? -1 : 0;
+                if (depth == 0) {
+                    mediaEnd = i;
+                    break;
+                }
+            }
+        }
         Matcher m = Pattern.compile("([^{}]+)\\{([^{}]*)\\}").matcher(stripped);
         while (m.find()) {
+            boolean inMedia = mediaAt >= 0 && m.start() > mediaAt && m.end() <= mediaEnd + 1;
             List<String[]> declarations = new ArrayList<>();
             for (String declaration : m.group(2).split(";(?![^(]*\\))")) {
                 int colon = declaration.indexOf(':');
@@ -102,7 +118,11 @@ class SiteStylesheetTest {
                             declaration.substring(colon + 1).trim().replaceAll("\\s+", " ")});
                 }
             }
-            rules.add(new Rule(m.group(1).trim().replaceAll("\\s+", " "), declarations));
+            Rule parsed = new Rule(m.group(1).trim().replaceAll("\\s+", " "), declarations);
+            rules.add(parsed);
+            if (inMedia) {
+                narrow.add(parsed);
+            }
         }
     }
 
@@ -213,7 +233,8 @@ class SiteStylesheetTest {
     @Test
     void everyPaletteIsLegible() {
         String[][] pairs = {{"--s-ink", "--s-paper"}, {"--s-ink", "--s-surface"}, {"--s-ink", "--s-band"},
-            {"--s-ink-soft", "--s-paper"}, {"--s-accent", "--s-paper"}, {"--s-accent-ink", "--s-accent"}};
+            {"--s-ink-soft", "--s-paper"}, {"--s-ink-soft", "--s-band"}, {"--s-ink-soft", "--s-surface"},
+            {"--s-accent", "--s-paper"}, {"--s-accent-ink", "--s-accent"}};
         List<String> failures = new ArrayList<>();
         for (String name : PALETTES) {
             for (String[] p : pairs) {
@@ -350,6 +371,43 @@ class SiteStylesheetTest {
                 "the toggle shows focus");
         assertTrue(raw.contains("@media (max-width: 40rem)"), "the narrow collapse");
         assertTrue(rules.stream().anyMatch(r -> r.selector().equals(".st-skip")), "the skip link");
+    }
+
+    private static String display(List<Rule> in, String selector) {
+        return in.stream().filter(r -> List.of(r.selector().split("\\s*,\\s*")).contains(selector)).map(r -> r.value("display"))
+                .filter(v -> v != null).reduce((a, b) -> b).orElse(null);
+    }
+
+    private static List<Rule> wide() {
+        return rules.stream().filter(r -> !narrow.contains(r)).toList();
+    }
+
+    /**
+     * The menu toggle is a control only where its button is shown: at wide
+     * widths the inline and centred headers hide the button and the checkbox
+     * together (a hidden checkbox in the tab order is an invisible focus
+     * stop); the minimal header shows both at every width; at 40rem and below
+     * every header shows both and hides the nav until the box is checked.
+     */
+    @Test
+    void theToggleAndItsButtonAreShownOrHiddenTogether() {
+        List<Rule> wide = wide();
+        assertEquals("none", display(wide, ".st-menu-btn"));
+        assertEquals("none", display(wide, ".st-menu-toggle"));
+        assertEquals("inline-flex", display(wide, "body.st-hd-minimal .st-menu-btn"));
+        assertEquals("block", display(wide, "body.st-hd-minimal .st-menu-toggle"));
+        assertEquals("none", display(wide, "body.st-hd-minimal .st-menu"));
+        assertEquals("block", display(wide, "body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu"));
+        // no wide drawer rule reaches the inline or centred headers
+        for (Rule r : wide) {
+            if (r.selector().contains(".st-menu-toggle:checked")) {
+                assertTrue(r.selector().contains("body.st-hd-minimal"), r.selector());
+            }
+        }
+        assertEquals("inline-flex", display(narrow, ".st-menu-btn"));
+        assertEquals("block", display(narrow, ".st-menu-toggle"));
+        assertEquals("none", display(narrow, ".st-menu"));
+        assertEquals("block", display(narrow, ".st-menu-toggle:checked ~ .st-menu"));
     }
 
     @Test

@@ -284,8 +284,11 @@ body.st .st-wordmark { color: var(--s-ink); }
 .st-name { overflow-wrap: anywhere; }
 .st-logo { display: block; width: auto; height: 28px; max-width: 160px; border-radius: var(--s-radius); }
 
-/* The toggle is a visually hidden checkbox; the label is the button. */
+/* The toggle is a visually hidden checkbox; the label is the button. Both are
+   shown together or hidden together (display none leaves the tab order), so a
+   keyboard user never lands on a control with no visible button. */
 .st-menu-toggle {
+    display: none;
     position: absolute;
     width: 1px;
     height: 1px;
@@ -342,10 +345,12 @@ body.st-hd-centred .st-menu ul { justify-content: center; }
 
 /* Minimal: only the wordmark and the Menu button, at every width. */
 body.st-hd-minimal .st-menu-btn { display: inline-flex; }
+body.st-hd-minimal .st-menu-toggle { display: block; }
 body.st-hd-minimal .st-menu { display: none; flex-basis: 100%; }
 
-/* The drawer: the nav opens full width under the bar. */
-.st-menu-toggle:checked ~ .st-menu {
+/* The drawer (minimal header at wide widths; the narrow block repeats it
+   for every header): the nav opens full width under the bar. */
+body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu {
     display: block;
     flex-basis: 100%;
     order: 3;
@@ -353,8 +358,8 @@ body.st-hd-minimal .st-menu { display: none; flex-basis: 100%; }
     border-top: 1px solid var(--s-line);
     background: var(--s-surface);
 }
-.st-menu-toggle:checked ~ .st-menu ul { flex-direction: column; gap: 0; }
-.st-menu-toggle:checked ~ .st-menu a {
+body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu ul { flex-direction: column; gap: 0; }
+body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
     display: block;
     padding: 12px 0;
     border-bottom: 1px solid var(--s-line);
@@ -370,7 +375,22 @@ body.st-hd-minimal .st-menu { display: none; flex-basis: 100%; }
     .st-wordmark { font-size: 1.125rem; }
     .st-menu-btn, body.st-hd-minimal .st-menu-btn { display: inline-flex; }
     .st-menu, body.st-hd-inline .st-menu, body.st-hd-centred .st-menu { display: none; flex-basis: 100%; }
-    .st-menu-toggle:checked ~ .st-menu { display: block; }
+    .st-menu-toggle { display: block; }
+    .st-menu-toggle:checked ~ .st-menu {
+        display: block;
+        flex-basis: 100%;
+        order: 3;
+        padding: 8px 0;
+        border-top: 1px solid var(--s-line);
+        background: var(--s-surface);
+    }
+    .st-menu-toggle:checked ~ .st-menu ul { flex-direction: column; gap: 0; }
+    .st-menu-toggle:checked ~ .st-menu a {
+        display: block;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--s-line);
+        color: var(--s-ink);
+    }
 }
 
 /* ---- main column, prose, entry lists ---- */
