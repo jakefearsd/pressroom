@@ -51,14 +51,14 @@ class AnalyticsTrackingRenderingTest {
     private static final String CSP_STANDARD =
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                    + "img-src * data:; frame-src https://www.youtube-nocookie.com "
+                    + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; base-uri 'self'; connect-src 'self'; "
                     + "form-action 'self'; frame-ancestors 'none'\">";
 
     private static final String CSP_JOURNAL =
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                    + "img-src * data:; frame-src https://www.youtube-nocookie.com "
+                    + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; font-src 'self'; base-uri 'self'; "
                     + "connect-src 'self'; form-action 'self'; frame-ancestors 'none'\">";
 
