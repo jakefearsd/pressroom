@@ -18,20 +18,32 @@
 package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.Map;
+import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.wrapper.MediaFileWrapper;
 
-/** The {@code [features]} block shortcode. Stub: renders nothing yet, so the text stays as written. */
-public class FeaturesShortcode implements ShortcodeHandler {
+/**
+ * The {@code [features]} block: a grid of {@code [feature title=.. icon=.. image=..]} children, each an
+ * icon or picture, a heading and a Markdown body. Two to four columns, three by default. An image
+ * that does not resolve, or an unknown icon, drops only that part of the feature.
+ */
+public class FeaturesShortcode extends ChildListShortcode {
 
-    /** @param weblogger the tier the finished handler reads media and posts through */
-    public FeaturesShortcode(@SuppressWarnings("unused") Weblogger weblogger) {
-        // stub: the handler body arrives in a later task
-    }
+    private static final Set<String> COLUMNS = Set.of("2", "3", "4");
+    private static final String SIZES = "(min-width: 48rem) 25vw, 100vw";
 
-    @Override
-    public String getName() {
-        return "features";
+    private final Weblogger weblogger;
+
+    /**
+     * @param weblogger the tier whose media manager resolves a feature's image; never dereferenced at
+     *                  construction, so a lazy proxy is fine
+     */
+    public FeaturesShortcode(Weblogger weblogger) {
+        super("features", "feature");
+        this.weblogger = weblogger;
     }
 
     @Override
@@ -41,7 +53,26 @@ public class FeaturesShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return null;
+    String wrapperClass(Map<String, String> attributes) {
+        return "pb-features pb-cols-" + BlockMarkup.choice(attributes.get("columns"), COLUMNS, "3");
+    }
+
+    @Override
+    String renderChild(BlockChildren.Child child, Map<String, String> parentAttributes,
+                       ShortcodeContext content, ShortcodeReads reads) {
+        String title = child.attributes().get("title");
+        if (StringUtils.isBlank(title)) {
+            return null;
+        }
+        Weblog weblog = content == null ? null : content.getWeblog();
+        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, child.attributes().get("image"), true, reads);
+        // An image wins over an icon; an unknown icon renders nothing (BlockIcons.span).
+        String visual = media == null
+                ? BlockIcons.span(child.attributes().get("icon"))
+                : BlockMarkup.tag("div", "pb-feature-media", ImageMarkup.picture(media, SIZES, null));
+        String body = BlockMarkup.body(child.body());
+        return BlockMarkup.tag("div", "pb-feature", visual
+                + BlockMarkup.tag("h3", "pb-feature-title", BlockMarkup.esc(title))
+                + (body.isEmpty() ? "" : BlockMarkup.tag("div", "pb-feature-body", body)));
     }
 }
