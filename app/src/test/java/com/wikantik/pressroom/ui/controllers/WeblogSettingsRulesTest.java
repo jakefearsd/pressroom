@@ -52,7 +52,7 @@ class WeblogSettingsRulesTest {
         own = new Weblog();
         own.setId("own-id");
         own.setHandle("myblog");
-        context = new WeblogSettingsRules.Context(own, 30, "https://blog.example.com", businesses, weblogs, pages);
+        context = new WeblogSettingsRules.Context(own, 30, "https://blog.example.com", businesses, weblogs, pages, null);
     }
 
     private WeblogPage page(String id, Weblog owner, WeblogPage.PubStatus status)

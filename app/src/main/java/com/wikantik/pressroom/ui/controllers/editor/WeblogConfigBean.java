@@ -27,6 +27,7 @@ import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.pojos.Business;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
+import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 
 
@@ -50,6 +51,12 @@ public class WeblogConfigBean {
     private boolean shareRowEnabled;
     private String entryOrder = EntryOrder.NEWEST.name();
     private String pageWidth = PageWidth.WIDE.name();
+    private String sitePalette = SiteSettings.Palette.CHALK.name();
+    private String siteTypePair = SiteSettings.TypePair.SYSTEM.name();
+    private String siteHeader = SiteSettings.HeaderStyle.INLINE.name();
+    private String siteDensity = SiteSettings.Density.COMFORTABLE.name();
+    private String siteImages = SiteSettings.ImageStyle.ROUNDED.name();
+    private String siteLogo;
     private String icon;
     private String about;
 
@@ -185,6 +192,54 @@ public class WeblogConfigBean {
     }
 
     /** STANDARD or WIDE; a value no rule has judged yet when it comes from a request. */
+    public String getSitePalette() {
+        return sitePalette;
+    }
+
+    public void setSitePalette(String sitePalette) {
+        this.sitePalette = sitePalette;
+    }
+
+    public String getSiteTypePair() {
+        return siteTypePair;
+    }
+
+    public void setSiteTypePair(String siteTypePair) {
+        this.siteTypePair = siteTypePair;
+    }
+
+    public String getSiteHeader() {
+        return siteHeader;
+    }
+
+    public void setSiteHeader(String siteHeader) {
+        this.siteHeader = siteHeader;
+    }
+
+    public String getSiteDensity() {
+        return siteDensity;
+    }
+
+    public void setSiteDensity(String siteDensity) {
+        this.siteDensity = siteDensity;
+    }
+
+    public String getSiteImages() {
+        return siteImages;
+    }
+
+    public void setSiteImages(String siteImages) {
+        this.siteImages = siteImages;
+    }
+
+    public String getSiteLogo() {
+        return siteLogo;
+    }
+
+    public void setSiteLogo(String siteLogo) {
+        this.siteLogo = siteLogo;
+    }
+
     public String getPageWidth() {
         return pageWidth;
     }
@@ -322,6 +377,12 @@ public class WeblogConfigBean {
         setShareRowEnabled(!Boolean.FALSE.equals(dataHolder.getShareRowEnabled()));
         setEntryOrder(dataHolder.entryOrder().name());
         setPageWidth(dataHolder.pageWidth().name());
+        setSitePalette(dataHolder.siteSettings().palette().name());
+        setSiteTypePair(dataHolder.siteSettings().typePair().name());
+        setSiteHeader(dataHolder.siteSettings().header().name());
+        setSiteDensity(dataHolder.siteSettings().density().name());
+        setSiteImages(dataHolder.siteSettings().images().name());
+        this.siteLogo = dataHolder.getSiteLogoId();
         this.newsletterListUuid = dataHolder.getNewsletterListUuid();
         this.customDomain = dataHolder.getCustomDomain();
         setIcon(dataHolder.getIconPath());
@@ -354,6 +415,12 @@ public class WeblogConfigBean {
         dataHolder.setShareRowEnabled(this.getShareRowEnabled());
         dataHolder.setEntryOrder(EntryOrder.parse(this.entryOrder).orElse(EntryOrder.NEWEST).name());
         dataHolder.setPageWidth(PageWidth.of(this.pageWidth).name());
+        dataHolder.setSitePalette(SiteSettings.Palette.of(this.sitePalette).name());
+        dataHolder.setSiteTypePair(SiteSettings.TypePair.of(this.siteTypePair).name());
+        dataHolder.setSiteHeader(SiteSettings.HeaderStyle.of(this.siteHeader).name());
+        dataHolder.setSiteDensity(SiteSettings.Density.of(this.siteDensity).name());
+        dataHolder.setSiteImages(SiteSettings.ImageStyle.of(this.siteImages).name());
+        dataHolder.setSiteLogoId(StringUtils.trimToNull(this.siteLogo));
         dataHolder.setFrontPageId(StringUtils.trimToNull(this.frontPageId));
         dataHolder.setPrivacyPageId(StringUtils.trimToNull(this.privacyPageId));
         dataHolder.setIconPath(getIcon());

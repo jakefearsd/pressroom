@@ -292,6 +292,11 @@ public final class WeblogWrapper {
         return this.pojo.pageWidth() == PageWidth.WIDE;
     }
 
+    /** The site theme's body classes (palette, type pair, header, density, images); unknown stored values read as defaults. */
+    public String getSiteClasses() {
+        return this.pojo.siteSettings().siteClasses();
+    }
+
     /** Whether this blog's pages carry the subscribe form. Read by the showSubscribeForm macro. */
     public boolean isSubscribeFormShown() {
         return this.pojo.isSubscribeFormShown();
