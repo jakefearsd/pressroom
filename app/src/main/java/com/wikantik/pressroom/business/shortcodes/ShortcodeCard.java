@@ -42,9 +42,21 @@ package com.wikantik.pressroom.business.shortcodes;
  *                         instead of inserting {@link #snippet} -- true for
  *                         shortcodes keyed to a specific uploaded file, which
  *                         an author cannot be expected to name by hand.
+ * @param schema           the field schema of a block shortcode, for the editor's
+ *                         form; null for shortcodes that have none
  */
 public record ShortcodeCard(String name, String labelKey, String snippet,
-                            boolean usesMediaChooser) {
+                            boolean usesMediaChooser, BlockSchema schema) {
+
+    /** A card with no field schema. */
+    public ShortcodeCard(String name, String labelKey, String snippet, boolean usesMediaChooser) {
+        this(name, labelKey, snippet, usesMediaChooser, null);
+    }
+
+    /** This card with the schema {@link BlockSchemas} holds for its name (null when none). */
+    public ShortcodeCard withSchema() {
+        return new ShortcodeCard(name, labelKey, snippet, usesMediaChooser, BlockSchemas.of(name));
+    }
 
     /** A card whose snippet is inserted literally at the cursor. */
     public static ShortcodeCard snippet(String name, String labelKey, String snippet) {

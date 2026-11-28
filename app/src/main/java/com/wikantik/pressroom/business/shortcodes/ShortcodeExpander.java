@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.business.shortcodes;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -121,10 +122,12 @@ public final class ShortcodeExpander {
      *                   through
      */
     public static ShortcodeExpander builtIn(Weblogger weblogger, MediaFileManager mediaFiles) {
-        return new ShortcodeExpander(List.of(new ImageShortcode(weblogger),
+        List<ShortcodeHandler> all = new ArrayList<>(List.of(new ImageShortcode(weblogger),
                 new GalleryShortcode(weblogger), new MapShortcode(mediaFiles),
                 new CtaShortcode(), new FaqShortcode(), new VideoShortcode(),
                 new ContactShortcode(), new SubscribeShortcode()));
+        all.addAll(BlockShortcodes.all(weblogger));
+        return new ShortcodeExpander(all);
     }
 
     /**
@@ -364,7 +367,7 @@ public final class ShortcodeExpander {
             value = "IMPROPER_UNICODE",
             justification = "Compares shortcode names case-insensitively to pair an author's opening tag "
                     + "with its closer; it decides only how the author's own text nests.")
-    private static int findMatchingCloser(String text, String name, int from) {
+    static int findMatchingCloser(String text, String name, int from) {
         String closer = "[/" + name + "]";
         CloserScan scan = new CloserScan();
         int pos = from;
