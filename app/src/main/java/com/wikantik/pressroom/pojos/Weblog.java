@@ -427,6 +427,27 @@ public class Weblog implements Serializable {
     }
 
     /**
+     * Whether this blog renders as a site (sites phase 1): it has a custom
+     * domain, and is not the site space. A site's pages carry none of the
+     * platform's pieces (site bar, account links, reader controls, other
+     * blogs). A pure function of the weblog, never the request, so the page
+     * cache, which keys on the handle, stays right; a change of domain bumps
+     * {@code lastModified} like any other setting.
+     */
+    public boolean hasSiteChrome() {
+        return !isSiteSpace() && customDomain != null && !customDomain.isBlank();
+    }
+
+    /**
+     * Whether a page of this blog may show other blogs' posts (Nearby, search,
+     * more from the site): never on a site, otherwise as the blog's "more
+     * from the site" setting says (null reads as true).
+     */
+    public boolean mayShowOtherBlogs() {
+        return !hasSiteChrome() && !Boolean.FALSE.equals(showMoreFromSite);
+    }
+
+    /**
      * Whether a post page ends with the share row (the showAfterEntry macro);
      * null reads as true everywhere. Nearby and Keep reading do not depend on it.
      */
