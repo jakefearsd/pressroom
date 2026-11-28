@@ -2069,8 +2069,15 @@ reads "Posts" there; a template that shows no category list links $url.posts
 itself, as the fallback page template does.
 *#
 #macro(showPageLinks $weblog)
+#set($menuLinks = $model.getMenu($weblog))
+#if($menuLinks.isEmpty())
 #foreach($navPage in $model.getNavPages($weblog))
     <li class="page-nav-item"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
+#end
+#else
+#foreach($menuLink in $menuLinks)
+    <li class="page-nav-item menu-item"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a></li>
+#end
 #end
 #end
 
@@ -2083,8 +2090,13 @@ untouched -- unlike $model.weblog.name, which WeblogWrapper has already
 escaped. So category names are escaped HERE, at emission, the same way the
 themes' own _day.vm category links do it. Escaping the pre-escaped one or
 emitting the raw one are both bugs; they just look identical in the source.
+
+An owner-built menu replaces this list with the items the showPageLinks macro
+emits, so with a menu this macro emits nothing; with none it is the list it
+always was.
 *#
 #macro(showWeblogCategoryLinksList)
+#if($model.getMenu($model.weblog).isEmpty())
     <ul class="rCategory">
     ## "All" is the current view only on the plain entry list: not on a
     ## category, tag, date archive, permalink or static page, each of which
@@ -2115,6 +2127,7 @@ emitting the raw one are both bugs; they just look identical in the source.
         #end
     #end
     </ul>
+    #end
 #end
 
 
