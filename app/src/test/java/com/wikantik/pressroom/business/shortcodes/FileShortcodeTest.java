@@ -59,12 +59,13 @@ class FileShortcodeTest {
         String html = render(Map.of("id", "pdf-1", "title", "Annual report"));
 
         assertEquals("\n\n<div class=\"pb-file pb-file-pdf\">"
-                + "<a class=\"pb-file-link\" href=\"" + PDF_URL + "\"><div class=\"pb-file-thumb\">"
-                + "<img src=\"" + PDF_URL + "?pv=true\" alt=\"\"></div></a>"
+                + "<div class=\"pb-file-thumb\">"
+                + "<img src=\"" + PDF_URL + "?pv=true\" alt=\"\"></div>"
                 + "<div class=\"pb-file-body\"><h3 class=\"pb-file-title\"><a href=\"" + PDF_URL
                 + "\">Annual report</a></h3>"
                 + "<p class=\"pb-file-meta\"><span class=\"pb-file-type\">PDF</span>"
                 + "<span class=\"pb-file-size\">1.2 MB</span></p></div></div>\n\n", html);
+        assertEquals(1, html.split("<a ", -1).length - 1, "one link per card, on the title: " + html);
     }
 
     @Test
@@ -74,6 +75,7 @@ class FileShortcodeTest {
         assertTrue(html.contains("<div class=\"pb-file-thumb\"><span class=\"pb-icon pb-icon-file-text\"></span></div>"), html);
         assertFalse(html.contains("<img"), html);
         assertFalse(html.contains("pb-file-link"), html);
+        assertEquals(1, html.split("<a ", -1).length - 1, "one link per card, on the title: " + html);
     }
 
     @ParameterizedTest
@@ -134,6 +136,11 @@ class FileShortcodeTest {
         html = render(Map.of("id", "amp"));
         assertTrue(html.contains(">a&b</a></h3>"), html);
         assertFalse(html.contains("&amp;amp;"), html);
+
+        fixture.addFile("markup", "<b>x.pdf", "application/pdf", 10);
+        html = render(Map.of("id", "markup"));
+        assertFalse(html.contains("<b>"), html);
+        assertTrue(html.contains("x</a></h3>"), html);
     }
 
     @Test

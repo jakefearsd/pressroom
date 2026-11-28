@@ -29,7 +29,7 @@ import com.wikantik.pressroom.util.I18nMessages;
 
 /**
  * The {@code [file id= title=]} download card: the file's type icon (a PDF
- * with a first-page preview shows that instead), its title (else the file
+ * with a first-page preview shows that instead; the title is the card's only link), its title (else the file
  * name as words), its type label and its size, linked to the media URL, so
  * the serving rules (a PDF inline, anything else a download) apply unchanged.
  * A blank {@code id} leaves the text as written; an id that is unknown, private
@@ -81,10 +81,8 @@ public class FileShortcode implements ShortcodeHandler {
         String href = media.getPermalink();
 
         String preview = kind == DocumentKind.PDF ? previewURL(media) : null;
-        String thumb = preview == null
-                ? BlockMarkup.tag("div", "pb-file-thumb", BlockIcons.span(kind.icon()))
-                : BlockMarkup.link("pb-file-link", href, BlockMarkup.tag("div", "pb-file-thumb",
-                        "<img src=\"" + BlockMarkup.esc(preview) + "\" alt=\"\">"));
+        String thumb = BlockMarkup.tag("div", "pb-file-thumb",
+                preview == null ? BlockIcons.span(kind.icon()) : "<img src=\"" + BlockMarkup.esc(preview) + "\" alt=\"\">");
         String label = I18nMessages.getMessages(weblog.getLocale()).getString(kind.labelKey());
         String size = size(media.getLength());
         String meta = BlockMarkup.tag("span", "pb-file-type", BlockMarkup.esc(label))

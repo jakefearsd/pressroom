@@ -1444,7 +1444,7 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
             (div.pb-post-media > a > picture > img, div.pb-post-body (p.pb-post-date,
             h3.pb-post-title > a)))
   file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
-            (a.pb-file-link > div.pb-file-thumb > img for a PDF with a preview, else
+            (div.pb-file-thumb > img for a PDF with a preview, else
             div.pb-file-thumb > span.pb-icon.pb-icon-NAME; div.pb-file-body
             (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
 *#
@@ -1766,7 +1766,6 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
   background-color: var(--pb-surface, transparent);
   color: var(--pb-ink, inherit);
 }
-:where($pressroomContentScope) .pb-file-link { display: block; text-decoration: none; }
 :where($pressroomContentScope) .pb-file-thumb {
   display: flex;
   align-items: center;

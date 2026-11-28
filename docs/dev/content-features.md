@@ -218,8 +218,9 @@ so a title with a quote or `</script>` stays inside its string.
   media file of the weblog (`FileShortcode`, built like a page block:
   `BlockMarkup`, `PublicMedia`, styled in `showBlockStyles`). `DocumentKind`
   picks the icon and label from the content type, then the extension; a PDF
-  with a stored `_pv` preview shows it as `img alt=""` inside `a.pb-file-link`
-  (the title's link is the card's stretched hit area). The size is formatted
+  with a stored `_pv` preview shows it as `img alt=""` in the thumbnail
+  (no link around it: the title's link is the card's only link and its
+  stretched hit area). The size is formatted
   from integers (`1.2 MB`), never through a locale. A private, foreign or
   unknown id renders nothing; a blank id leaves the text as written.
 - **Page blocks** (`[hero]`, `[features]`/`[feature]`, `[cards]`/`[card]`,
