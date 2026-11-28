@@ -193,4 +193,28 @@ class MediaUploadsTest {
 
         assertEquals(2L * 1024 * 1024, MediaUploads.maxFileBytes());
     }
+
+    @Test
+    void vttAndM4aGetCanonicalStoredTypes() throws Exception {
+        MediaFileManager manager = mock(MediaFileManager.class);
+        byte[] bytes = {1, 2, 3};
+
+        MediaUploads.store(MediaUploads.Source.of("a.vtt", "application/octet-stream", bytes), weblog, dir, manager,
+                new PressroomMessages());
+        MediaUploads.store(MediaUploads.Source.of("b.m4a", null, bytes), weblog, dir, manager,
+                new PressroomMessages());
+
+        ArgumentCaptor<MediaFile> captor = ArgumentCaptor.forClass(MediaFile.class);
+        verify(manager, org.mockito.Mockito.times(2))
+                .createMediaFile(org.mockito.ArgumentMatchers.eq(weblog), captor.capture(), any());
+        assertEquals("text/vtt", captor.getAllValues().get(0).getContentType());
+        assertEquals("audio/mp4", captor.getAllValues().get(1).getContentType());
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("application/octet-stream", "a.vtt"));
+    }
+
+    @Test
+    void anHtmlNamedVideoStaysAsClaimed() {
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("video/mp4", "evil.html"));
+        assertEquals("audio/x-m4a", MediaUploads.effectiveContentType("audio/x-m4a", "a.m4a"));
+    }
 }

@@ -27,6 +27,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.MediaKinds;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -248,11 +249,16 @@ public final class MediaUploads {
     /**
      * {@code claimed}, the type a browser or client sent, unless it is
      * missing or the generic {@code octet-stream}: then the type the file
-     * name implies, when it implies one. Shared by every upload path, the
+     * name implies, when it implies one (the {@link MediaKinds} canonical
+     * type for video, audio and captions). Shared by every upload path, the
      * edit form's content replacement included.
      */
     public static String effectiveContentType(String claimed, String fileName) {
         if (claimed == null || claimed.endsWith("/octet-stream")) {
+            String canonical = MediaKinds.canonicalType(null, fileName);
+            if (canonical != null) {
+                return canonical;
+            }
             String detected = Utilities.getContentTypeFromFileName(fileName);
             if (detected != null) {
                 return detected;
