@@ -106,7 +106,7 @@ class PinnedRowsRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void theHomeShowsAPinnedPostFirstWithItsMark(String theme) throws Exception {
         post("old-pinned", "PINNEDTITLE", 30, true);
         post("fresh-one", "FRESHTITLE", 1, false);
@@ -124,7 +124,7 @@ class PinnedRowsRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aBlogWhoseOnlyPostIsPinnedStillListsItAndShowsNoEmptyState(String theme) throws Exception {
         post("only-pinned", "PINNEDTITLE", 3, true);
         theme(theme);
@@ -148,7 +148,7 @@ class PinnedRowsRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void anOldestFirstBlogLabelsItsForwardLinkNewer(String theme) throws Exception {
         twoPages(theme, "OLDEST");
 
@@ -158,12 +158,12 @@ class PinnedRowsRenderingTest {
         int next = body.indexOf("rel=\"next\"");
         assertTrue(next > 0, "page one links forward");
         String link = body.substring(next, body.indexOf("</a>", next));
-        assertTrue(link.contains(">Newer<") && link.contains("More recent entries"), link);
+        assertTrue(link.contains(">Newer<") && link.contains("More recent " + noun(theme)), link);
         assertFalse(link.contains("Older") || link.contains("Earlier"), link);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aNewestFirstBlogKeepsItsForwardLinkOlder(String theme) throws Exception {
         twoPages(theme, "NEWEST");
 
@@ -173,7 +173,12 @@ class PinnedRowsRenderingTest {
         int next = body.indexOf("rel=\"next\"");
         assertTrue(next > 0, "page one links back");
         String link = body.substring(next, body.indexOf("</a>", next));
-        assertTrue(link.contains(">Older<") && link.contains("Earlier entries"), link);
+        assertTrue(link.contains(">Older<") && link.contains("Earlier " + noun(theme)), link);
+    }
+
+    /** What a theme's pager calls the rows: the site theme, a website, says posts. */
+    private static String noun(String theme) {
+        return "site".equals(theme) ? "posts" : "entries";
     }
 
     @Test

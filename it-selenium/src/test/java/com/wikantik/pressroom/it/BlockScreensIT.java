@@ -76,7 +76,7 @@ class BlockScreensIT extends PressroomIT {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static final Path SCREENS = Paths.get("target", "block-screens");
 
-    private static final List<String> THEMES = List.of("journal", "portfolio", "travel");
+    private static final List<String> THEMES = List.of("journal", "portfolio", "site", "travel");
 
     /** Every block in every variant; {IMG} is the uploaded picture. */
     static final String EVERY_BLOCK = String.join("\n\n",

@@ -137,7 +137,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aStrandPageListsItsPartsInOrderBeneathItsText(String theme) throws Exception {
         threeParts();
         theme(theme);
@@ -156,7 +156,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aDraftPartIsNotListedOrCounted(String theme) throws Exception {
         page("tale", "The Tale", true, WeblogPage.PubStatus.PUBLISHED);
         post("one", "FIRSTPART", 3, PubStatus.PUBLISHED, true);
@@ -171,7 +171,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aPostInAStrandShowsItsPlaceAndPartNavigation(String theme) throws Exception {
         threeParts();
         theme(theme);
@@ -189,7 +189,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void theLastPartLinksBackToTheStrand(String theme) throws Exception {
         threeParts();
         theme(theme);
@@ -211,7 +211,7 @@ class StrandRenderingTest {
      * never the slug: one address for the "start here" page.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aStrandThatIsTheFrontDoorIsLinkedAtTheBlogRoot(String theme) throws Exception {
         threeParts();
         Weblog managed = TestUtils.getManagedWebsite(weblog);
@@ -238,7 +238,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aSinglePartIsOneOfOne(String theme) throws Exception {
         page("tale", "The Tale", true, WeblogPage.PubStatus.PUBLISHED);
         post("only", "ONLYPART", 1, PubStatus.PUBLISHED, true);
@@ -309,7 +309,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aPostOfADraftStrandShowsNoBarAndKeepsOlderNewer(String theme) throws Exception {
         page("tale", "The Tale", true, WeblogPage.PubStatus.DRAFT);
         post("one", "FIRSTPART", 3, PubStatus.PUBLISHED, true);
@@ -357,7 +357,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aPartScheduledForLaterIsNotListed(String theme) throws Exception {
         page("tale", "The Tale", true, WeblogPage.PubStatus.PUBLISHED);
         post("one", "FIRSTPART", 3, PubStatus.PUBLISHED, true);
@@ -371,7 +371,7 @@ class StrandRenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"journal", "portfolio", "travel"})
+    @ValueSource(strings = {"journal", "portfolio", "site", "travel"})
     void aPageThatIsNotAStrandRendersAsBefore(String theme) throws Exception {
         page("plain", "Plain", false, WeblogPage.PubStatus.PUBLISHED);
         theme(theme);

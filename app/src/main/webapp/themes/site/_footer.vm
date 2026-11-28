@@ -6,11 +6,10 @@
 ## showAfterEntry macro), so the footer leaves it out there.
 <footer class="st-footer">
 <div class="st-footer-in">
+    ## The platform's blog search box, so its words say what it searches: the
+    ## blog alone on a site, the blog and the rest of the install before launch.
     #if(!$model.weblog.siteSpace)
-    <form class="st-search" role="search" method="get" action="$url.search">
-        <input type="search" name="q" maxlength="255" placeholder="Search this site" aria-label="$text.get("macro.weblog.searchbutton")">
-        <button type="submit">$text.get("macro.weblog.searchbutton")</button>
-    </form>
+    <div class="st-search">#showBlogSearchBox($model.weblog)</div>
     #end
     #if(!$model.permalink)
     #showSubscribeForm($model.weblog "Get new posts by email")

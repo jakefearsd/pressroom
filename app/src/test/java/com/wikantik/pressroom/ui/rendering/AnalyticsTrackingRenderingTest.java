@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AnalyticsTrackingRenderingTest {
 
-    private static final List<String> THEMES = List.of("journal", "portfolio", "travel", "frontpage");
+    private static final List<String> THEMES = List.of("journal", "portfolio", "site", "travel", "frontpage");
     private static final String HANDLE = "trackingrenderblog";
     private static final String SITE_ID = "11111111-2222-3333-4444-555555555555";
 
@@ -200,11 +200,12 @@ class AnalyticsTrackingRenderingTest {
     @Test
     void cspUnchanged() throws Exception {
         try (StubAnalytics _ = StubAnalytics.configured().register(weblog.getId(), SITE_ID)) {
-            for (String theme : List.of("journal", "portfolio", "travel")) {
+            for (String theme : List.of("journal", "portfolio", "site", "travel")) {
                 edit(theme, null);
                 String body = renderHomePage();
                 assertTrue(body.contains(tag(SITE_ID, "localhost")), theme);
-                assertTrue(body.contains("journal".equals(theme) ? CSP_JOURNAL : CSP_STANDARD),
+                // the site theme's policy is journal's byte for byte (it serves fonts too)
+                assertTrue(body.contains("journal".equals(theme) || "site".equals(theme) ? CSP_JOURNAL : CSP_STANDARD),
                         theme + ": the CSP meta must be byte-unchanged:\n" + body);
             }
         }

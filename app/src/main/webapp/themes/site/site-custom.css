@@ -468,7 +468,8 @@ body.st .st-main:has(> .st-wrap) { max-width: none; padding-left: 0; padding-rig
 .st-footer .business-card-name { color: var(--s-ink); font-weight: 600; }
 .st-footer .colophon { margin-top: var(--s-space-5); padding-top: var(--s-space-4); border-top: 1px solid var(--s-line); }
 
-.st-search { display: flex; gap: var(--s-space-2); max-width: 32rem; margin: 0 0 var(--s-space-5); }
+.st-search { max-width: 32rem; margin: 0 0 var(--s-space-5); }
+.st-search .site-search { display: flex; gap: var(--s-space-2); }
 .st-search input[type=search], .st-search input[type=text], .st-footer input[type=email] {
     flex: 1 1 12rem;
     min-width: 0;

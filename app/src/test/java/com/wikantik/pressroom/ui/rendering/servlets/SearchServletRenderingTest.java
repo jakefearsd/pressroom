@@ -207,6 +207,11 @@ class SearchServletRenderingTest {
     private static final String SEARCH_ERROR_SENTENCE =
             "Search is temporarily unavailable.";
 
+    /** A theme's zero-hit sentence: the site theme's covers pages too, so it says "Nothing". */
+    private static String noResults(String theme) {
+        return "site".equals(theme) ? "Nothing matched that search." : NO_RESULTS_SENTENCE;
+    }
+
     /**
      * {@code SearchResultsModel.getErrorMessage()} carries a
      * {@code WebloggerException}'s message (Lucene down, a malformed query)
@@ -218,13 +223,13 @@ class SearchServletRenderingTest {
      */
     @Test
     void everyThemeReportsBothTheEmptyAndTheBrokenSearch() throws Exception {
-        for (String theme : new String[]{"journal", "portfolio", "travel", "frontpage"}) {
+        for (String theme : new String[]{"journal", "portfolio", "site", "travel", "frontpage"}) {
             Path template = Path.of("src/main/webapp/themes/" + theme
                     + ("frontpage".equals(theme) ? "/weblog.vm" : "/searchresults.vm"));
             assertTrue(Files.exists(template), template + " must exist");
             String source = Files.readString(template, StandardCharsets.UTF_8);
 
-            assertTrue(source.contains("frontpage".equals(theme) ? "No posts matched that search." : NO_RESULTS_SENTENCE),
+            assertTrue(source.contains("frontpage".equals(theme) ? "No posts matched that search." : noResults(theme)),
                     theme + " must tell a reader when nothing matched:\n" + source);
             assertTrue(source.contains("$utils.isNotEmpty($model.errorMessage)"),
                     theme + " must branch on the search error:\n" + source);
@@ -253,7 +258,7 @@ class SearchServletRenderingTest {
 
     // ------------------------------------------------------ results macro
 
-    private static final List<String> THEMES = List.of("journal", "travel", "portfolio");
+    private static final List<String> THEMES = List.of("journal", "travel", "portfolio", "site");
     private static final String FRONTPAGE_HANDLE_PROP = "site.frontpage.weblog.handle";
     private static final String FRONTPAGE_AGGREGATED_PROP = "site.frontpage.weblog.aggregated";
 
@@ -499,7 +504,7 @@ class SearchServletRenderingTest {
             assertTrue(body.contains("Nothing in Test Weblog matched."), body);
             assertTrue(body.contains("class=\"search-group search-group-other\""), body);
             assertTrue(body.contains("class=\"search-site\""), body);
-            assertFalse(body.contains(NO_RESULTS_SENTENCE), body);
+            assertFalse(body.contains(noResults(theme)), body);
         });
     }
 
@@ -551,7 +556,7 @@ class SearchServletRenderingTest {
     void emptyAndErrorStatesStillRender() throws Exception {
         inEveryTheme(theme -> {
             String body = search(handle, "zzznope");
-            assertTrue(body.contains(NO_RESULTS_SENTENCE), body);
+            assertTrue(body.contains(noResults(theme)), body);
             assertFalse(body.contains("class=\"search-results\"") && body.contains("search-hit\""), body);
         });
         Weblog site = newBlog("searchsite", "The Site", "frontpage");
@@ -610,7 +615,7 @@ class SearchServletRenderingTest {
         inEveryTheme(theme -> {
             String body = search(handle, "quillwort");
             assertTrue(body.contains("search-group-pages"), body);
-            assertFalse(body.contains(NO_RESULTS_SENTENCE), body);
+            assertFalse(body.contains(noResults(theme)), body);
             assertTrue(body.contains("<h2 class=\"search-group\">No posts in Test Weblog matched.</h2>"), body);
             assertFalse(body.contains("Nothing in Test Weblog matched."), body);
         });
