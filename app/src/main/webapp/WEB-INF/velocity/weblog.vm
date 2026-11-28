@@ -1099,6 +1099,8 @@ covered by the img-src * data: every bundled head declares. Nothing else.
 ## The reader sign-in button's rules and helper, after the site bar's (they outrank its link rules).
 #showGoogleSignInAssets()
 #set($pressroomContentScope = ".qj-prose, .tg-entry-content, .pf-entry-content, .pressroom-preview-prose, .pressroom-content")
+## The page blocks' base styles and icon stylesheet, scoped by the variable just set.
+#showBlockStyles()
 ## Author boxes (single-quoted: a Velocity string literal is never parsed, so
 ## the hex prefixes cannot be read as directives). See the comment above.
 #set($pressroomLightBox = ':is([style*="background-color:#c" i], [style*="background-color:#d" i], [style*="background-color:#e" i], [style*="background-color:#f" i], [style*="background:#c" i], [style*="background:#d" i], [style*="background:#e" i], [style*="background:#f" i], [style*="background-color:white" i], [style*="background:white" i])')
@@ -1396,6 +1398,313 @@ window.pressroomPreviewInit = (function (prev) {
   return function (root) { if (prev) { prev(root); } pressroomInitContent(root); };
 })(window.pressroomPreviewInit);
 </script>
+#end
+
+
+#**
+The showBlockStyles macro: the base look of the page blocks ([hero], [features],
+[cards], [timeline], [posts], [section]). The showContentAssets macro calls it, so it
+ships in every bundled head, once, through the same path as the callouts.
+
+Every rule sits in :where($pressroomContentScope), so it adds no specificity and a
+theme's own rule for the same element wins. Every colour, radius, gap and font is read
+as var(--pb-x, fallback): the shared themes set the fifteen --pb-* properties on their
+body class, and a surface that sets none (the preview shell, the shared page fallback,
+a custom theme) still renders legibly from the fallbacks. No light-dark() here: the
+theme's own palette switch already flips the properties it sets.
+
+The icons are a separate static stylesheet (images/blocks/icons.css), one link.
+
+Markup contract (the handlers emit exactly this; BlockStylesThemeContractTest and the
+handler tests pin the names):
+  hero      div.pb-hero.pb-hero-right|left|behind > div.pb-hero-body (h2.pb-hero-title,
+            body, div.pb-hero-actions > a.pb-button) + div.pb-hero-media > img
+  section   div.pb-section[.pb-tone-soft|strong|accent] > div.pb-section-inner
+            (h2.pb-section-title, body)
+  features  div.pb-features.pb-cols-2|3|4 > div.pb-feature (span.pb-icon.pb-icon-NAME,
+            h3.pb-feature-title, body)
+  cards     div.pb-cards-list|grid|large > div.pb-card (div.pb-card-media > img,
+            div.pb-card-body (h3.pb-card-title [a], body, p.pb-card-meta))
+  timeline  ol.pb-timeline > li.pb-event (div.pb-event-when, div.pb-event-body
+            (h3.pb-event-title, p.pb-event-place, body))
+  posts     div.pb-posts-list > div.pb-post (div.pb-post-media > a > img,
+            div.pb-post-body (p.pb-post-date, h3.pb-post-title > a, p.pb-post-excerpt))
+*#
+#macro(showBlockStyles)
+<link rel="stylesheet" href="$url.site/images/blocks/icons.css">
+<style>
+/* Hero: media beside the text; -left puts it first, -behind lays it under the text. */
+:where($pressroomContentScope) .pb-hero {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--pb-gap, 1.5rem) * 2);
+  margin: calc(var(--pb-gap, 1.5rem) * 2) 0;
+}
+:where($pressroomContentScope) .pb-hero-body { flex: 1 1 0; min-width: 0; }
+:where($pressroomContentScope) .pb-hero-media { flex: 1 1 0; min-width: 0; margin: 0; }
+:where($pressroomContentScope) .pb-hero-left .pb-hero-media { order: -1; }
+:where($pressroomContentScope) .pb-hero-title {
+  margin: 0 0 var(--pb-gap, 1.5rem);
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 2.25em;
+  line-height: 1.15;
+  color: var(--pb-ink, inherit);
+}
+:where($pressroomContentScope) .pb-hero-actions { margin-top: var(--pb-gap, 1.5rem); }
+:where($pressroomContentScope) .pb-hero-media img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--pb-radius, 6px);
+}
+/* Behind: the media fills the hero, a tint under the text keeps it legible on any image. */
+:where($pressroomContentScope) .pb-hero-behind {
+  position: relative;
+  display: block;
+  min-height: 22rem;
+  padding: calc(var(--pb-gap, 1.5rem) * 3) var(--pb-gap, 1.5rem);
+  overflow: hidden;
+  border-radius: var(--pb-radius, 6px);
+  background-color: #1f2328;
+  color: #ffffff;
+}
+:where($pressroomContentScope) .pb-hero-behind .pb-hero-media {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+:where($pressroomContentScope) .pb-hero-behind .pb-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+:where($pressroomContentScope) .pb-hero-behind::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .35), rgba(0, 0, 0, .7));
+}
+:where($pressroomContentScope) .pb-hero-behind .pb-hero-body {
+  position: relative;
+  z-index: 2;
+  max-width: 40rem;
+}
+:where($pressroomContentScope) .pb-hero-behind .pb-hero-title { color: #ffffff; }
+:where($pressroomContentScope) .pb-hero-behind a:not(.pb-button) { color: #ffffff; }
+
+/* Button: also the call to action inside a hero. */
+:where($pressroomContentScope) .pb-button {
+  display: inline-block;
+  padding: .6em 1.2em;
+  border-radius: var(--pb-radius, 6px);
+  background-color: var(--pb-accent, #2f5d8a);
+  color: var(--pb-accent-ink, #ffffff);
+  font-weight: 600;
+  text-decoration: none;
+}
+:where($pressroomContentScope) .pb-button:hover { filter: brightness(1.08); text-decoration: none; }
+
+/* Section: a band. A tone paints the full width of the viewport (negative inline margin out
+   to the viewport edge, matching padding back in); the page-level overflow-x: clip on the
+   body below stops the scrollbar's width from creating a sideways scroll. */
+:where($pressroomContentScope) .pb-section {
+  margin: calc(var(--pb-gap, 1.5rem) * 2) calc(50% - 50vw);
+  padding: calc(var(--pb-gap, 1.5rem) * 2) calc(50vw - 50%);
+}
+:where($pressroomContentScope) .pb-section-inner > :first-child { margin-top: 0; }
+:where($pressroomContentScope) .pb-section-inner > :last-child { margin-bottom: 0; }
+:where($pressroomContentScope) .pb-section-title {
+  margin: 0 0 var(--pb-gap, 1.5rem);
+  font-family: var(--pb-font-heading, inherit);
+  color: inherit;
+}
+:where($pressroomContentScope) .pb-section .pb-section { margin-inline: 0; padding-inline: 0; }
+body:has(.pb-section) { overflow-x: clip; }
+:where($pressroomContentScope) .pb-tone-soft {
+  background-color: var(--pb-tone-soft-bg, color-mix(in srgb, currentColor 6%, transparent));
+  color: var(--pb-tone-soft-ink, inherit);
+}
+:where($pressroomContentScope) .pb-tone-strong {
+  background-color: var(--pb-tone-strong-bg, #1f2328);
+  color: var(--pb-tone-strong-ink, #ffffff);
+}
+:where($pressroomContentScope) .pb-tone-accent {
+  background-color: var(--pb-tone-accent-bg, var(--pb-accent, #2f5d8a));
+  color: var(--pb-tone-accent-ink, var(--pb-accent-ink, #ffffff));
+}
+:where($pressroomContentScope) :is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent) a:not(.pb-button) {
+  color: inherit;
+  text-decoration: underline;
+}
+:where($pressroomContentScope) .pb-tone-strong .pb-button {
+  background-color: var(--pb-tone-strong-ink, #ffffff);
+  color: var(--pb-tone-strong-bg, #1f2328);
+}
+:where($pressroomContentScope) .pb-tone-accent .pb-button {
+  background-color: var(--pb-tone-accent-ink, var(--pb-accent-ink, #ffffff));
+  color: var(--pb-tone-accent-bg, var(--pb-accent, #2f5d8a));
+}
+
+/* Features: an icon, a title and a line, in two to four columns. */
+:where($pressroomContentScope) .pb-features {
+  display: grid;
+  gap: calc(var(--pb-gap, 1.5rem) * 1.5);
+  margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0;
+}
+:where($pressroomContentScope) .pb-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:where($pressroomContentScope) .pb-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:where($pressroomContentScope) .pb-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:where($pressroomContentScope) .pb-feature .pb-icon {
+  margin-bottom: calc(var(--pb-gap, 1.5rem) / 2);
+  color: var(--pb-accent, #2f5d8a);
+}
+:where($pressroomContentScope) :is(.pb-tone-accent, .pb-tone-strong) .pb-feature .pb-icon { color: inherit; }
+:where($pressroomContentScope) .pb-feature-title {
+  margin: 0 0 .25em;
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.15em;
+  color: inherit;
+}
+:where($pressroomContentScope) .pb-feature p { margin: 0; color: var(--pb-ink-soft, inherit); }
+:where($pressroomContentScope) :is(.pb-tone-accent, .pb-tone-strong) .pb-feature p { color: inherit; }
+
+/* Cards: list (media left), grid (bordered tiles), large (stacked, full-width images). The
+   title's link stretches over the whole card. */
+:where($pressroomContentScope) :is(.pb-cards-list, .pb-cards-grid, .pb-cards-large) {
+  display: grid;
+  gap: var(--pb-gap, 1.5rem);
+  margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0;
+}
+:where($pressroomContentScope) .pb-card { position: relative; min-width: 0; }
+:where($pressroomContentScope) .pb-card-media { margin: 0; }
+:where($pressroomContentScope) .pb-card-media img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--pb-radius, 6px);
+}
+:where($pressroomContentScope) .pb-card-title {
+  margin: 0 0 .25em;
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.15em;
+  color: inherit;
+}
+:where($pressroomContentScope) .pb-card-title a { color: inherit; text-decoration: none; }
+:where($pressroomContentScope) .pb-card-title a::after { content: ""; position: absolute; inset: 0; }
+:where($pressroomContentScope) .pb-card-body p { margin: 0 0 .5em; color: var(--pb-ink-soft, inherit); }
+:where($pressroomContentScope) .pb-card-meta { font-size: .85em; color: var(--pb-ink-soft, inherit); }
+:where($pressroomContentScope) .pb-cards-list .pb-card {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: var(--pb-gap, 1.5rem);
+  align-items: center;
+  padding: var(--pb-gap, 1.5rem) 0;
+  border-top: 1px solid var(--pb-line, currentColor);
+}
+:where($pressroomContentScope) .pb-cards-list .pb-card:not(:has(.pb-card-media)) { grid-template-columns: minmax(0, 1fr); }
+:where($pressroomContentScope) .pb-cards-grid { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+:where($pressroomContentScope) .pb-cards-grid .pb-card {
+  overflow: hidden;
+  border: 1px solid var(--pb-line, currentColor);
+  border-radius: var(--pb-radius, 6px);
+  background-color: var(--pb-surface, transparent);
+}
+:where($pressroomContentScope) .pb-cards-grid .pb-card-media img { width: 100%; border-radius: 0; }
+:where($pressroomContentScope) .pb-cards-grid .pb-card-body { padding: var(--pb-gap, 1.5rem); }
+:where($pressroomContentScope) .pb-cards-large { gap: calc(var(--pb-gap, 1.5rem) * 2); }
+:where($pressroomContentScope) .pb-cards-large .pb-card-media img { width: 100%; }
+:where($pressroomContentScope) .pb-cards-large .pb-card-body { padding-top: calc(var(--pb-gap, 1.5rem) / 2); }
+:where($pressroomContentScope) .pb-cards-large .pb-card-title { font-size: 1.5em; }
+
+/* Timeline: a rule down the left of the body, a dot per event, the date in the margin column. */
+:where($pressroomContentScope) .pb-timeline {
+  position: relative;
+  display: grid;
+  gap: calc(var(--pb-gap, 1.5rem) * 1.5);
+  margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0;
+  padding: 0;
+  list-style: none;
+}
+:where($pressroomContentScope) .pb-timeline::before {
+  content: "";
+  position: absolute;
+  top: .4em;
+  bottom: .4em;
+  left: 8rem;
+  width: 1px;
+  background-color: var(--pb-line, currentColor);
+}
+:where($pressroomContentScope) .pb-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: calc(var(--pb-gap, 1.5rem) * 1.5);
+  margin: 0;
+}
+:where($pressroomContentScope) .pb-event::after {
+  content: "";
+  position: absolute;
+  top: .35em;
+  left: calc(8rem - .35em);
+  width: .7em;
+  height: .7em;
+  border-radius: 50%;
+  background-color: var(--pb-accent, #2f5d8a);
+}
+:where($pressroomContentScope) .pb-event-when {
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--pb-ink-soft, inherit);
+  padding-top: .15em;
+}
+:where($pressroomContentScope) .pb-event-title {
+  margin: 0;
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.1em;
+  color: inherit;
+}
+:where($pressroomContentScope) .pb-event-place { margin: 0 0 .25em; font-size: .85em; color: var(--pb-ink-soft, inherit); }
+:where($pressroomContentScope) .pb-event-body p { margin: 0 0 .5em; }
+
+/* Posts: newest posts as a thumbnail grid. */
+:where($pressroomContentScope) .pb-posts-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: calc(var(--pb-gap, 1.5rem) * 1.5) var(--pb-gap, 1.5rem);
+  margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0;
+}
+:where($pressroomContentScope) .pb-post { min-width: 0; }
+:where($pressroomContentScope) .pb-post-media { margin: 0 0 calc(var(--pb-gap, 1.5rem) / 2); }
+:where($pressroomContentScope) .pb-post-media img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--pb-radius, 6px);
+}
+:where($pressroomContentScope) .pb-post-date { margin: 0; font-size: .85em; color: var(--pb-ink-soft, inherit); }
+:where($pressroomContentScope) .pb-post-title {
+  margin: .15em 0 .25em;
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.1em;
+  color: inherit;
+}
+:where($pressroomContentScope) .pb-post-title a { color: inherit; text-decoration: none; }
+:where($pressroomContentScope) .pb-post-title a:hover { text-decoration: underline; }
+:where($pressroomContentScope) .pb-post-excerpt { margin: 0; color: var(--pb-ink-soft, inherit); }
+
+@media (max-width: 40rem) {
+  :where($pressroomContentScope) .pb-hero { flex-direction: column; align-items: stretch; }
+  :where($pressroomContentScope) .pb-hero-left .pb-hero-media { order: 0; }
+  :where($pressroomContentScope) .pb-hero-behind { min-height: 16rem; }
+  :where($pressroomContentScope) :is(.pb-cols-2, .pb-cols-3, .pb-cols-4) { grid-template-columns: minmax(0, 1fr); }
+  :where($pressroomContentScope) .pb-cards-list .pb-card { grid-template-columns: minmax(0, 1fr); }
+  :where($pressroomContentScope) .pb-timeline::before { left: .35em; }
+  :where($pressroomContentScope) .pb-event { grid-template-columns: minmax(0, 1fr); gap: 0; padding-left: 1.5em; }
+  :where($pressroomContentScope) .pb-event::after { left: 0; }
+}
+</style>
 #end
 
 
