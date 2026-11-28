@@ -300,7 +300,7 @@ around the caret. Save writes only that block's text.
   `block.<block>.<field>.<value>` (a hand-written value outside the list shows
   as written).
 - **Shared fixtures.** `app/src/test/resources/shortcodes/block-forms.json` holds
-  ten cases (field list in content-features.md, "Shared test fixtures"):
+  twelve cases (field list in content-features.md, "Shared test fixtures"):
   `blockModel.test.ts` and `blockForms.test.tsx` check that the form writes
   that text and that Edit reopens it with every value;
   `BlockFormFixturesTest` checks the text renders its block. Add a case there
@@ -308,6 +308,17 @@ around the caret. Save writes only that block's text.
   children is kept by the editor but left as written text by the server.
   `BlockFormsIT` inserts a section and cards through the forms in a browser and
   reads them in the preview.
+- **The `file` block** (Sites phase 4, "Document download" in the Insert
+  menu): two fields, `id` (a media field with `imagesOnly: false`, so its
+  chooser lists every file, not only images) and an optional `title`; no body.
+  `blockForms.test.tsx` drives its Insert form, `FileBlockIT` does it in a
+  browser and reads the card in the preview.
+- **`mediaInsertText`** (`editor/mediaInsert.ts`) is the one place that turns a
+  chosen media file into text: `[image id=".."]` for an image, `[file id=".."]`
+  for anything else. The toolbar's media chooser (entries and pages) and
+  "new entry from media" (`?mediaId=`) both go through it; none of them writes
+  a hand-built link or `<img>` any more (the old `markdownLink` is gone). An id
+  holding a quote or bracket throws: ids are server-generated.
 - **A new block** needs: schema JSON and TS mirror, card, labels in the bundle,
   a fixture, and a handler (content-features.md).
 

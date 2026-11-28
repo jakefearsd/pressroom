@@ -593,3 +593,22 @@ describe('role fixture sanity', () => {
     expect(editorBoot.user.userName).toBe('jake');
   });
 });
+
+describe('the entry editor: documents', () => {
+  it('choosingAPdfInsertsAFileShortcodeNotALink', async () => {
+    state.entry['text'] = '';
+    open('/weblogs/alpha/entries/e1');
+    await loaded();
+    await click('Insert media file');
+    await userEvent.click(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' }));
+    expect(cm().state.doc.toString()).toContain('[file id="doc1"]');
+    expect(cm().state.doc.toString()).not.toContain('[guide.pdf](');
+  });
+
+  it('newEntryFromMediaInsertsAFileShortcodeNotALink', async () => {
+    open('/weblogs/alpha/entries/new?mediaId=doc1');
+    await screen.findByLabelText('Category');
+    expect(cm().state.doc.toString()).toBe('[file id="doc1"]');
+    expect(cm().state.doc.toString()).not.toContain('<a ');
+  });
+});

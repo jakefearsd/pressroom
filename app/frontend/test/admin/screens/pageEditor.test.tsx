@@ -550,6 +550,20 @@ describe('PageEditor: the writing surface', () => {
     await user.click(screen.getByRole('radio', { name: 'Write' }));
   });
 
+  it('choosingAPdfInsertsAFileShortcodeNotALink', async () => {
+    withPage({ text: '' });
+    server.use(
+      http.get(`${API}/weblogs/:handle/media/directories`, () => HttpResponse.json([{ id: 'd1', name: 'default', fileCount: 1 }])),
+      http.get(`${API}/weblogs/:handle/media`, () => HttpResponse.json({ offset: 0, limit: 1, hasMore: false, items: [
+        { id: 'pdf-1', name: 'cv.pdf', contentType: 'application/pdf', directory: 'd1', url: 'https://x/m/pdf-1' }] })));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    await user.click(screen.getByRole('button', { name: 'Insert media file' }));
+    await user.click(await screen.findByLabelText('cv.pdf', { selector: '.mediaObject' }));
+    await waitFor(() => { expect(editorView().state.doc.toString()).toBe('[file id="pdf-1"]'); });
+    expect(editorView().state.doc.toString()).not.toContain('[cv.pdf](');
+  });
+
   it('inserts a chosen image as an [image] shortcode through the media chooser', async () => {
     withPage({ text: '' });
     server.use(

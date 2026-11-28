@@ -228,11 +228,11 @@
       </property-def>
       <property-def  name="uploads.file.maxsize"  key="configForm.maxFileSize">
          <type>float</type>
-         <default-value>2.00</default-value>
+         <default-value>25.00</default-value>
       </property-def>
       <property-def  name="uploads.dir.maxsize"  key="configForm.maxDirSize">
          <type>float</type>
-         <default-value>20.00</default-value>
+         <default-value>1024.00</default-value>
       </property-def>
       <property-def  name="uploads.exif.stripGps"  key="configForm.stripGpsData">
          <type>boolean</type>

@@ -107,7 +107,7 @@ describe('a new entry\'s starting point', () => {
     expect((lastRequest('POST')?.body as { category?: string }).category ?? '').toBe('');
   });
 
-  it('seeds the text from chosen media: an image by its id, a file as a link, a gone file skipped', async () => {
+  it('seeds the text from chosen media: an image by its id, a file as a [file] shortcode, a gone file skipped', async () => {
     server.use(http.get(`${API}/weblogs/:handle/media/:id`, ({ params }) => {
       if (params['id'] === 'gone') {
         return problem(404, 'media.notFound', 'No such file.');
@@ -117,7 +117,9 @@ describe('a new entry\'s starting point', () => {
     open('/weblogs/alpha/entries/new?mediaId=bare-image&mediaId=gone&mediaId=odd');
     await screen.findByLabelText('Category');
     await waitFor(() => { expect(cm().state.doc.toString()).toContain('[image id="bare-image"]'); });
-    expect(cm().state.doc.toString()).toContain("<a href=''></a> (0 bytes, )");
+    // a view without an id or a type: the id asked for, and a file
+    expect(cm().state.doc.toString()).toContain('[file id="odd"]');
+    expect(cm().state.doc.toString()).not.toContain('<a ');
     expect(cm().state.doc.toString()).not.toContain('gone');
   });
 });

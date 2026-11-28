@@ -177,9 +177,9 @@ class MediaFileContentConsistencyTest {
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
         MediaFile mf = mfMgr.getMediaFile(id);
         // What the edit controller sets before the manager checks the upload;
-        // uploads.file.maxsize defaults to 2 MB, so ten is refused.
+        // uploads.file.maxsize defaults to 25 MB, so a hundred is refused.
         mf.setContentType("image/png");
-        mf.setLength(10L * 1024 * 1024);
+        mf.setLength(100L * 1024 * 1024);
         final Weblog weblog = testWeblog;
         assertThrows(FileIOException.class,
                 () -> mfMgr.updateMediaFile(weblog, mf, new ByteArrayInputStream(new byte[] {1, 2, 3})));

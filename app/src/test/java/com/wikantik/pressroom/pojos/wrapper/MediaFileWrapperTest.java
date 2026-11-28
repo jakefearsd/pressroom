@@ -198,6 +198,13 @@ class MediaFileWrapperTest {
     }
 
     @Test
+    void lengthIsTheStoredByteCount() {
+        pojo.setLength(1_258_291L);
+
+        assertEquals(1_258_291L, wrapper.getLength());
+    }
+
+    @Test
     void theCreatorIsResolvedThroughTheInjectedTierAndDegradesToNull() throws Exception {
         pojo.setCreatorUserName("alice");
         User alice = new User();

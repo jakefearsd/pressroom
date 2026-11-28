@@ -17,6 +17,7 @@ import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
 import { MediaChooser } from '../media/MediaChooser';
 import { EditorSurface } from '../../editor/EditorSurface';
+import { mediaInsertText } from '../../editor/mediaInsert';
 import type { EditorHandle } from '../../editor/CodeMirrorField';
 import { RevisionsPanel } from './RevisionsPanel';
 import { StrandParts, type PartInfo } from './StrandParts';
@@ -445,10 +446,8 @@ function PageForm({ handle, page, onSaved }: {
                         setChooser(null);
                         if (target === 'ogImage') {
                           set('ogImageId', media.id);
-                        } else if (media.isImage) {
-                          editor.current?.insert(`[image id="${media.id}"]`);
                         } else {
-                          editor.current?.insert(`[${media.name.replace(/[[\]]/g, '')}](${media.url})`);
+                          editor.current?.insert(mediaInsertText(media));
                         }
                       }}
                       onCancel={() => { setChooser(null); }} />

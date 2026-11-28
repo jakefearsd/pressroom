@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -122,10 +123,10 @@ class RemoteImageFetcherTest {
     void aNameIsReducedToSafeCharactersAndAHundredOfThem() {
         URI any = URI.create("https://example.com/a");
         assertEquals("photo.jpg", RemoteImageFetcher.fileName(null, URI.create("https://example.com/photo?id=7"),
-                ImageKind.JPEG));
-        assertEquals("etc-passwd.gif", RemoteImageFetcher.fileName("../etc/passwd", any, ImageKind.GIF));
-        assertEquals("hidden.webp", RemoteImageFetcher.fileName(".hidden", any, ImageKind.WEBP));
-        assertEquals("x".repeat(100) + ".png", RemoteImageFetcher.fileName("x".repeat(300), any, ImageKind.PNG));
+                "jpg"));
+        assertEquals("etc-passwd.gif", RemoteImageFetcher.fileName("../etc/passwd", any, "gif"));
+        assertEquals("hidden.webp", RemoteImageFetcher.fileName(".hidden", any, "webp"));
+        assertEquals("x".repeat(100) + ".png", RemoteImageFetcher.fileName("x".repeat(300), any, "png"));
     }
 
     @Test
@@ -158,7 +159,7 @@ class RemoteImageFetcherTest {
     @Test
     void aNon200AnswerIsReported() {
         serve("/gone", 404, "text/plain", "no".getBytes(StandardCharsets.US_ASCII));
-        assertEquals("The image server answered 404.", refusal(fetcher, url("/gone"), 1024));
+        assertEquals("The server answered 404.", refusal(fetcher, url("/gone"), 1024));
     }
 
     @Test
@@ -169,7 +170,7 @@ class RemoteImageFetcherTest {
         redirect("/r3", "/r2");
         redirect("/r4", "/r3");
         assertEquals(ImageKind.JPEG, fetcher.fetch(url("/r3"), 1024, null).kind());
-        assertTrue(refusal(fetcher, url("/r4"), 1024).startsWith("The image server redirected more than 3 times"));
+        assertTrue(refusal(fetcher, url("/r4"), 1024).startsWith("The server redirected more than 3 times"));
     }
 
     @Test
@@ -196,7 +197,7 @@ class RemoteImageFetcherTest {
         assertEquals(0, hits.get());
         assertEquals("Only http and https URLs are fetched.", refusal(fetcher, url("/to-ftp"), 1024));
         assertEquals("That is not a valid http or https URL.", refusal(fetcher, url("/to-nohost"), 1024));
-        assertEquals("The image server sent an invalid redirect.", refusal(fetcher, url("/to-garbage"), 1024));
+        assertEquals("The server sent an invalid redirect.", refusal(fetcher, url("/to-garbage"), 1024));
     }
 
     @Test
@@ -266,7 +267,7 @@ class RemoteImageFetcherTest {
                 a -> true, true, Duration.ofSeconds(1), Duration.ofMillis(500), 3));
         try {
             long started = System.nanoTime();
-            assertEquals("The image server took too long.", refusal(quick, url("/stall"), 1 << 20));
+            assertEquals("The server took too long.", refusal(quick, url("/stall"), 1 << 20));
             assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 3000);
         } finally {
             quick.close();
@@ -296,7 +297,7 @@ class RemoteImageFetcherTest {
         RemoteImageFetcher deadlined = new RemoteImageFetcher(permissive(Duration.ofSeconds(1)));
         try {
             long started = System.nanoTime();
-            assertEquals("The image server took too long.", refusal(deadlined, url("/trickle"), 1 << 20));
+            assertEquals("The server took too long.", refusal(deadlined, url("/trickle"), 1 << 20));
             assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 4000);
         } finally {
             deadlined.close();
@@ -317,7 +318,7 @@ class RemoteImageFetcherTest {
         }, true, Duration.ofSeconds(2), Duration.ofMillis(200), 3));
         try {
             // A host name, not a literal: only the client's resolver consults the slow policy.
-            assertEquals("The image server took too long.", refusal(slowLookup,
+            assertEquals("The server took too long.", refusal(slowLookup,
                     "http://localhost:" + server.getAddress().getPort() + "/slow-lookup", 1024));
         } finally {
             slowLookup.close();
@@ -370,7 +371,7 @@ class RemoteImageFetcherTest {
         serve("/never", 200, "image/jpeg", JPEG);
         RemoteImageFetcher spent = new RemoteImageFetcher(permissive(Duration.ZERO));
         try {
-            assertEquals("The image server took too long.", refusal(spent, url("/never"), 1024));
+            assertEquals("The server took too long.", refusal(spent, url("/never"), 1024));
         } finally {
             spent.close();
         }
@@ -383,7 +384,7 @@ class RemoteImageFetcherTest {
         try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             closedPort = probe.getLocalPort();
         }
-        assertEquals("The image server could not be reached.",
+        assertEquals("The server could not be reached.",
                 refusal(fetcher, "http://127.0.0.1:" + closedPort + "/a.jpg", 1024));
     }
 
@@ -508,5 +509,176 @@ class RemoteImageFetcherTest {
                 return "canonical." + host;
             }
         };
+    }
+
+    private static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
+
+    @Test
+    void fetchFileReturnsAPdfWithItsSniffedType() throws Exception {
+        // The header lies; the bytes decide.
+        serve("/docs/guide", 200, "text/plain", PDF);
+        FetchedDocument file = fetcher.fetchFile(url("/docs/guide?dl=1"), 1024, null);
+        assertEquals("application/pdf", file.contentType());
+        assertEquals("guide.pdf", file.fileName());
+        assertArrayEquals(PDF, file.bytes());
+        assertEquals(PDF.length, file.size());
+    }
+
+    @Test
+    void aPdfSignatureWithinTheFirstKilobyteIsEnoughAndLaterIsNot() throws Exception {
+        byte[] lead = new byte[900];
+        byte[] early = concat(lead, PDF);
+        byte[] late = concat(new byte[1100], PDF);
+        serve("/early.bin", 200, "application/octet-stream", early);
+        serve("/late.bin", 200, "application/octet-stream", late);
+        assertEquals("application/pdf", fetcher.fetchFile(url("/early.bin"), 4096, null).contentType());
+        assertEquals("early.pdf", fetcher.fetchFile(url("/early.bin"), 4096, null).fileName());
+        FetchedDocument unsniffed = fetcher.fetchFile(url("/late.bin"), 4096, null);
+        assertNull(unsniffed.contentType(), "a signature past the window is not a PDF, and octet-stream says nothing");
+        assertEquals("late.bin", unsniffed.fileName());
+    }
+
+    @Test
+    void fetchFileSniffsAnImageAndNamesItFromTheBytes() throws Exception {
+        serve("/photo.jpeg", 200, "text/plain", PNG);
+        FetchedDocument file = fetcher.fetchFile(url("/photo.jpeg"), 1024, null);
+        assertEquals("image/png", file.contentType());
+        assertEquals("photo.png", file.fileName());
+    }
+
+    @Test
+    void fetchFileUsesTheResponseTypeForANonSniffableBody() throws Exception {
+        byte[] doc = "PK\u0003\u0004 not sniffable".getBytes(StandardCharsets.ISO_8859_1);
+        serve("/report", 200, "Application/Vnd.OpenXML; charset=binary", doc);
+        FetchedDocument file = fetcher.fetchFile(url("/report.docx"), 1024, "Quarterly report");
+        assertEquals("application/vnd.openxml", file.contentType());
+        assertEquals("Quarterly-report.docx", file.fileName(), "no sniffed type: the URL path's extension");
+    }
+
+    @Test
+    void fetchFileFallsBackToTheExtensionWhenTheHeaderIsAbsentOrGeneric() throws Exception {
+        byte[] text = "a,b\n1,2\n".getBytes(StandardCharsets.US_ASCII);
+        serve("/data.txt", 200, "application/octet-stream", text);
+        assertEquals("text/plain", fetcher.fetchFile(url("/data.txt"), 1024, null).contentType());
+        assertEquals("data.txt", fetcher.fetchFile(url("/data.txt"), 1024, null).fileName());
+        serve("/noext", 200, "application/octet-stream", text);
+        FetchedDocument none = fetcher.fetchFile(url("/noext"), 1024, null);
+        assertEquals("noext", none.fileName(), "no sniffed type and no extension: none");
+    }
+
+    @Test
+    void fetchFileAsksForAnyType() throws Exception {
+        AtomicReference<Headers> seen = new AtomicReference<>();
+        server.createContext("/who", exchange -> {
+            seen.set(exchange.getRequestHeaders());
+            exchange.sendResponseHeaders(200, PDF.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(PDF);
+            }
+        });
+        fetcher.fetchFile(url("/who"), 1024, null);
+        assertEquals("*/*", seen.get().getFirst("Accept"));
+        assertNull(seen.get().getFirst("Accept-Encoding"));
+    }
+
+    private static byte[] concat(byte[] a, byte[] b) {
+        byte[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
+    /** The two entry points, so every network rule is pinned against both. */
+    enum Entry {
+        IMAGE {
+            @Override
+            void fetch(RemoteImageFetcher f, String url, long max) throws FetchRefusal {
+                f.fetch(url, max, null);
+            }
+        },
+        FILE {
+            @Override
+            void fetch(RemoteImageFetcher f, String url, long max) throws FetchRefusal {
+                f.fetchFile(url, max, null);
+            }
+        };
+
+        abstract void fetch(RemoteImageFetcher f, String url, long max) throws FetchRefusal;
+
+        String refusal(RemoteImageFetcher f, String url, long max) {
+            return assertThrows(FetchRefusal.class, () -> fetch(f, url, max)).getMessage();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Entry.class)
+    void everyNetworkRuleHoldsForBothEntryPoints(Entry entry) {
+        // A redirect to a refused address, and a redirect that never ends.
+        RemoteImageFetcher strict = new RemoteImageFetcher(new RemoteImageFetcher.Policy(
+                a -> "127.0.0.1".equals(a.getHostAddress()), true, Duration.ofSeconds(2), Duration.ofSeconds(2), 3));
+        try {
+            redirect("/to-metadata", "http://169.254.169.254/latest/meta-data/");
+            assertEquals(NOT_PUBLIC, entry.refusal(strict, url("/to-metadata"), 1024));
+        } finally {
+            strict.close();
+        }
+        serve("/final", 200, "image/jpeg", JPEG);
+        redirect("/r1", "/final");
+        redirect("/r2", "/r1");
+        redirect("/r3", "/r2");
+        redirect("/r4", "/r3");
+        assertTrue(entry.refusal(fetcher, url("/r4"), 1024).startsWith("The server redirected more than 3 times"));
+        redirect("/to-ftp", "ftp://example.com/a.jpg");
+        assertEquals("Only http and https URLs are fetched.", entry.refusal(fetcher, url("/to-ftp"), 1024));
+
+        // The size cap, with and without a Content-Length.
+        serve("/big", 200, "application/pdf", new byte[2048]);
+        server.createContext("/chunked", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(PDF);
+                out.write(new byte[4096]);
+            }
+        });
+        assertTrue(entry.refusal(fetcher, url("/big"), 1024).startsWith("Larger than this site's"));
+        assertTrue(entry.refusal(fetcher, url("/chunked"), 1024).startsWith("Larger than this site's"));
+
+        // The whole-fetch deadline.
+        server.createContext("/stall", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            OutputStream out = exchange.getResponseBody();
+            out.write(JPEG);
+            out.flush();
+            try {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        RemoteImageFetcher quick = new RemoteImageFetcher(new RemoteImageFetcher.Policy(
+                a -> true, true, Duration.ofSeconds(1), Duration.ofMillis(500), 3));
+        try {
+            assertEquals("The server took too long.", entry.refusal(quick, url("/stall"), 1 << 20));
+        } finally {
+            quick.close();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Entry.class)
+    void theProductionPolicyRefusesInternalAddressesForBothEntryPoints(Entry entry) {
+        RemoteImageFetcher production = new RemoteImageFetcher();
+        try {
+            for (String url : new String[] {"http://127.0.0.1/a.pdf", "http://10.0.0.5/a.pdf",
+                "http://169.254.169.254/a.pdf", "http://192.168.1.1/a.pdf", "http://[::1]/a.pdf",
+                "http://localhost:8080/a.pdf", "http://127.0.0.1:8084/a.pdf"}) {
+                String detail = entry.refusal(production, url, 1024);
+                assertTrue(NOT_PUBLIC.equals(detail) || detail.startsWith("Only ports"), url + ": " + detail);
+            }
+            assertEquals("A URL with a user name or password is not fetched.",
+                    entry.refusal(production, "http://u:p@example.com/a.pdf", 1024));
+        } finally {
+            production.close();
+        }
     }
 }

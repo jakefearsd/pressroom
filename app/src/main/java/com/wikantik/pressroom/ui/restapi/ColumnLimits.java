@@ -68,7 +68,7 @@ public final class ColumnLimits {
     public static final int MEDIA_COPYRIGHT = 1023;
     /** The media tag column (V002__baseline_schema.sql): far shorter than an entry tag's. */
     public static final int MEDIA_TAG_NAME = 30;
-    public static final int MEDIA_CONTENT_TYPE = 50;
+    public static final int MEDIA_CONTENT_TYPE = ColumnWidths.MEDIA_CONTENT_TYPE;
     public static final int DIRECTORY_NAME = ColumnWidths.DIRECTORY_NAME;
     public static final int DIRECTORY_DESCRIPTION = 255;
 
