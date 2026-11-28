@@ -57,12 +57,10 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public final class MediaUploads {
 
-    // pressroom_mediafile.name / content_type column widths
-    // (bin/db/migrations/V002__baseline_schema.sql). Kept as local constants
-    // rather than importing com.wikantik.pressroom.ui.restapi.ColumnLimits
-    // -- see the class javadoc on why ui.controllers may not import ui.restapi.
-    private static final int MEDIA_NAME_MAX = 255;
-    private static final int MEDIA_CONTENT_TYPE_MAX = 50;
+    // pressroom_mediafile.name / content_type column widths (ColumnWidths, in
+    // this package: ui.controllers may not import ui.restapi.ColumnLimits).
+    private static final int MEDIA_NAME_MAX = ColumnWidths.MEDIA_NAME;
+    private static final int MEDIA_CONTENT_TYPE_MAX = ColumnWidths.MEDIA_CONTENT_TYPE;
 
     private MediaUploads() {
     }

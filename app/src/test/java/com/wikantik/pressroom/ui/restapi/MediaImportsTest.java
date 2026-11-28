@@ -164,6 +164,21 @@ public class MediaImportsTest {
         assertEquals(1, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
     }
 
+    /**
+     * The Office types are longer than the 50 characters the column first allowed (a .pptx's is
+     * 73): a document import, like an upload, stores them whole (V062 widens the column).
+     */
+    @Test
+    void importFileStoresAnOfficeDocumentWithItsFullContentType() throws Exception {
+        String pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        String url = "https://files.example.com/deck.pptx";
+        MediaImports.Imported imported = importFile(serving(url, "deck.pptx", pptx,
+                "PK slides".getBytes(StandardCharsets.US_ASCII)), url, null);
+
+        assertTrue(imported.created());
+        assertEquals(pptx, mfMgr.getMediaFile(imported.file().getId()).getContentType());
+    }
+
     @Test
     void importOfTheSameBytesReturnsTheExistingFile() throws Exception {
         RemoteImageFetcher fetcher = serving(PDF_URL, "guide.pdf", "application/pdf", PDF);
