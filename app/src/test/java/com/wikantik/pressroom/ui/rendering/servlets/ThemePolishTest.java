@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.wikantik.pressroom.ui.rendering.SitePlatformPiecesSweepTest;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -118,7 +119,7 @@ class ThemePolishTest {
                 continue;
             }
             // the head calls the showFavicon macro (the blog's favicon, else the platform's tag)
-            if (!src.contains("rel=\"icon\"") && !src.contains("#showFavicon(")) {
+            if (!src.contains("rel=\"icon\"") && !SitePlatformPiecesSweepTest.blankComments(src).contains("#showFavicon(")) {
                 offenders.add(name(template) + ": no favicon link");
             }
         }

@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * directives do not balance fails the test rather than being skipped.
  * "-" is a hit outside any macro.
  */
-class SitePlatformPiecesSweepTest {
+public class SitePlatformPiecesSweepTest {
 
     /** What a template uses to reach outside its blog. */
     private static final Map<String, Pattern> PROBES = probes();
@@ -241,7 +241,7 @@ class SitePlatformPiecesSweepTest {
     }
 
     /** The template text with every Velocity comment replaced by spaces, newlines kept, offsets unchanged. */
-    static String blankComments(String text) {
+    public static String blankComments(String text) {
         StringBuilder code = new StringBuilder(text);
         int i = 0;
         while (i < code.length() - 1) {

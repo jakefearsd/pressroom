@@ -111,7 +111,19 @@ describe('SiteLook', () => {
     show(base, 'site');
     await userEvent.click(screen.getByRole('button', { name: 'Choose favicon image' }));
     await waitFor(() => { expect(seen).not.toBe(''); });
-    expect(seen).toMatch(/image/i);
+    expect(new URL(seen, 'http://x').searchParams.get('type')).toBe('image');
+  });
+
+  it('faviconAppliesOnEveryThemeSoItIsNotUnderTheNotOnSiteNote', () => {
+    show(base, 'journal');
+    const note = document.getElementById('site-look-not-on-site');
+    expect(note).not.toBeNull();
+    expect(note).toHaveTextContent(/look choices and the logo/);
+    const row = document.getElementById('site_favicon_label')!.closest('[role="group"]')!;
+    expect(note!.contains(row)).toBe(false);
+    expect(row).toHaveTextContent(/on every theme/);
+    expect(row.closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose favicon image' })).toBeEnabled();
   });
 
   it('showsTheNotOnSiteThemeNoteOnlyWhenTheThemeIsNotSite', () => {

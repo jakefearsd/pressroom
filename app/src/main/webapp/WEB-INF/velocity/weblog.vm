@@ -98,8 +98,8 @@ Parse and include page template from weblog.
 
 #**
 The favicon link of a page head: the blog's own favicon (PageModel#getFavicon,
-checked at render) with its own content type, from the blog's own address,
-else the platform's tag exactly as every head carried it before a blog could
+checked at render) with its content type (declared only when it is a known image type), from the blog's own address,
+else the platform's tag, the same tag every head carried before a blog could
 choose one. The mode is the weblog's, never the request's, so a cached page
 serves both hosts. Pages with no blog in scope (the discovery page and the
 site search) keep the platform tag as literal markup.
@@ -107,7 +107,8 @@ site search) keep the platform tag as literal markup.
 #macro(showFavicon $weblog)
 #set($faviconImage = false)
 #set($faviconImage = $model.getFavicon($weblog))
-#if($faviconImage)<link href="$utils.escapeHTML($faviconImage.permalink)" rel="icon" type="$utils.escapeHTML($faviconImage.contentType)" />#else<link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />#end
+#set($faviconTypes = ["image/png", "image/svg+xml", "image/x-icon", "image/vnd.microsoft.icon", "image/gif", "image/jpeg", "image/webp", "image/avif"])
+#if($faviconImage)<link href="$utils.escapeHTML($faviconImage.permalink)" rel="icon"#if($faviconTypes.contains($faviconImage.contentType)) type="$faviconImage.contentType"#end />#else<link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />#end
 #end
 
 #**

@@ -475,8 +475,9 @@ travel and site, frontpage's `_header.vm`, and the shared fallback `templates/we
 macro asks `PageModel.getFavicon($model.weblog)`, which re-checks `Weblog.faviconId` with
 `WeblogOwnership.publicImage` on every render (deleted, private, foreign or non-image gives null; a
 failed lookup too). A usable file renders `<link href="<media permalink>" rel="icon" type="<its
-content type>" />`; anything else renders the platform tag exactly as before
-(`$url.absoluteSite/favicon.svg`, `image/svg+xml`). The permalink is the blog's own media address, so
+content type>" />` (the `type` attribute only for png, svg, x-icon, vnd.microsoft.icon, gif,
+jpeg, webp or avif; any other stored type omits it); anything else renders the platform tag, the
+same tag as before (`$url.absoluteSite/favicon.svg`, `image/svg+xml`). The permalink is the blog's own media address, so
 on a custom domain the favicon comes from the domain and not the platform. The mode comes from the
 weblog row, never the request (the per-handle cache rule), and saving the setting bumps
 `lastModified`. The discovery page and the site search have no blog in scope and keep the literal

@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>{@link #unsetFaviconRendersTheTodayTagOnEveryHead} is a characterisation
  * test: it was written before any template changed and passes against the
  * old, hard-coded tag. It pins that a blog that names no favicon renders the
- * platform tag exactly as before, on every page type of every bundled theme
+ * same platform tag as before, on every page type of every bundled theme
  * and on the shared fallback page template.
  */
 class FaviconHeadRenderingTest {
@@ -118,6 +118,33 @@ class FaviconHeadRenderingTest {
 
         assertTrue(tag.contains("type=\"image/png\""), tag);
         assertFalse(tag.contains("image/svg+xml"), tag);
+    }
+
+    @Test
+    void aContentTypeOutsideTheClosedSetDeclaresNoType() throws Exception {
+        Weblog blog = fixture.blog("favodd", "journal", false);
+        String id = media(blog, "icon.png", "image/x-weird\" onload=\"x", png(), null);
+        setFavicon(blog, id);
+
+        String tag = iconTag(fixture.render(blog, PageType.FRONT_DOOR));
+
+        assertTrue(tag.contains("/favodd/mediaresource/" + id + "\""), tag);
+        assertFalse(tag.contains("type="), tag);
+        assertFalse(tag.contains("onload"), tag);
+    }
+
+    @Test
+    void everyTypeOfTheClosedSetIsDeclaredAsStored() throws Exception {
+        Weblog blog = fixture.blog("favset", "journal", false);
+        List<String> failures = new ArrayList<>();
+        for (String type : List.of("image/png", "image/svg+xml", "image/x-icon", "image/vnd.microsoft.icon",
+                "image/gif", "image/jpeg", "image/webp", "image/avif")) {
+            setFavicon(blog, media(blog, "f" + failures.size() + type.length() + ".png", type, png(), null));
+            if (!iconTag(fixture.render(blog, PageType.FRONT_DOOR)).contains("type=\"" + type + "\"")) {
+                failures.add(type);
+            }
+        }
+        assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
 
     @Test
@@ -193,11 +220,16 @@ class FaviconHeadRenderingTest {
         assertEquals(PLATFORM_TAG, iconTag(cachedHome(blog)));
         assertEquals(PLATFORM_TAG, iconTag(cachedHome(blog)), "second read is the cached one");
 
-        setFavicon(blog, first);
+        java.util.Date before = TestUtils.getManagedWebsite(blog).getLastModified();
+        TestUtils.endSession(true);
+        setFavicon(blog, first, false);
+        java.util.Date after = TestUtils.getManagedWebsite(blog).getLastModified();
+        TestUtils.endSession(true);
+        assertTrue(after.after(before), "saving the favicon moved lastModified: " + before + " -> " + after);
         assertTrue(iconTag(cachedHome(blog)).contains("/mediaresource/" + first), "set");
-        setFavicon(blog, second);
+        setFavicon(blog, second, false);
         assertTrue(iconTag(cachedHome(blog)).contains("/mediaresource/" + second), "changed");
-        setFavicon(blog, null);
+        setFavicon(blog, null, false);
         assertEquals(PLATFORM_TAG, iconTag(cachedHome(blog)), "cleared");
     }
 
@@ -213,12 +245,19 @@ class FaviconHeadRenderingTest {
     }
 
     private static void setFavicon(Weblog blog, String id) throws Exception {
+        setFavicon(blog, id, true);
+    }
+
+    /** Saves the favicon; {@code clearCaches} false leaves the render caches to expire on their own. */
+    private static void setFavicon(Weblog blog, String id, boolean clearCaches) throws Exception {
         Weblog managed = TestUtils.getManagedWebsite(blog);
         managed.setFaviconId(id);
         TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
         TestUtils.weblogger().flush();
         TestUtils.endSession(true);
-        RenderingTestSupport.clearRenderCaches();
+        if (clearCaches) {
+            RenderingTestSupport.clearRenderCaches();
+        }
     }
 
     private static String cachedHome(Weblog blog) throws Exception {
