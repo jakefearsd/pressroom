@@ -8,12 +8,13 @@
 ## print nothing on a site (a blog with a custom domain), so the pre-launch
 ## view on the main address carries them and the launched site does not.
 #showSiteBar($model.weblog)
-## The logo is resolved at render (PageModel#getSiteLogo): anything that is
-## not, now, a public image of this blog is null and the name stands alone.
-## It is decorative (alt=""): the name beside it says the same thing.
+## The wordmark is the logo or the name, never both. The logo is resolved at
+## render (PageModel#getSiteLogo): anything that is not, now, a public image
+## of this blog is null and the text name shows instead. A logo carries the
+## blog's name as its alt text (the name is escaped already: emit it bare).
 #set($stLogo = false)
 #set($stLogo = $model.getSiteLogo($model.weblog))
-#define($stWordmark)<a class="st-wordmark" href="$url.home">#if($stLogo)<img class="st-logo" src="$utils.escapeHTML($stLogo.permalink)" alt=""#if($stLogo.width > 0 && $stLogo.height > 0) width="$stLogo.width" height="$stLogo.height"#end>#end<span class="st-name">$model.weblog.name</span></a>#end
+#define($stWordmark)<a class="st-wordmark" href="$url.home">#if($stLogo)<img class="st-logo" src="$utils.escapeHTML($stLogo.permalink)" alt="$model.weblog.name"#if($stLogo.width > 0 && $stLogo.height > 0) width="$stLogo.width" height="$stLogo.height"#end>#else<span class="st-name">$model.weblog.name</span>#end</a>#end
 <header class="st-header">
 <div class="st-header-in">
     #if($stReading)

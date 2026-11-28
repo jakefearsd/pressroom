@@ -22,8 +22,6 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The site theme's closed lists: lenient on read, strict on input (sites phase 2, Task 1). */
 class SiteSettingsTest {
@@ -60,16 +58,6 @@ class SiteSettingsTest {
         assertEquals("[INLINE, CENTRED, MINIMAL]", java.util.Arrays.toString(SiteSettings.HeaderStyle.values()));
         assertEquals("[COMFORTABLE, COMPACT]", java.util.Arrays.toString(SiteSettings.Density.values()));
         assertEquals("[ROUNDED, SQUARE]", java.util.Arrays.toString(SiteSettings.ImageStyle.values()));
-    }
-
-    @Test
-    void onlySlateAndEmberAreDark() {
-        for (SiteSettings.Palette palette : SiteSettings.Palette.values()) {
-            boolean dark = palette == SiteSettings.Palette.SLATE || palette == SiteSettings.Palette.EMBER;
-            assertEquals(dark, palette.isDark(), palette.name());
-        }
-        assertFalse(SiteSettings.Palette.CHALK.isDark());
-        assertTrue(SiteSettings.Palette.EMBER.isDark());
     }
 
     @Test

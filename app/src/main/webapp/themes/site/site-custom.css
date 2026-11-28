@@ -253,8 +253,8 @@ body.st :focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px
 .st-skip:focus { left: var(--s-space-3); top: var(--s-space-3); }
 
 /* ---- header: inline (default), centred, minimal ----
- * Markup: header.st-header > div.st-header-in holding a.st-wordmark (an
- * optional img.st-logo, then span.st-name), the checkbox input.st-menu-toggle,
+ * Markup: header.st-header > div.st-header-in holding a.st-wordmark (the
+ * logo, img.st-logo, or else the name, span.st-name), the checkbox input.st-menu-toggle,
  * label.st-menu-btn (for the checkbox) and nav.st-menu. The toggle comes
  * before the label and the nav so the sibling selectors reach both. */
 
@@ -282,7 +282,8 @@ body.st :focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px
 }
 body.st .st-wordmark { color: var(--s-ink); }
 .st-name { overflow-wrap: anywhere; }
-.st-logo { display: block; width: auto; height: 28px; max-width: 160px; border-radius: var(--s-radius); }
+/* A logo is the whole wordmark (the name is its alt), so it stands a little taller than a badge. */
+.st-logo { display: block; width: auto; height: 40px; max-width: 220px; object-fit: contain; }
 
 /* The toggle is a visually hidden checkbox; the label is the button. Both are
    shown together or hidden together (display none leaves the tab order), so a
@@ -378,9 +379,11 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
 
 /* At 40rem and below every header collapses to the menu button and drawer. */
 @media (max-width: 40rem) {
+    /* One narrower side padding for the header, the main column and the footer. */
+    body.st { --s-pad-x: var(--s-space-4); }
     .st-header-in, body.st-hd-centred .st-header-in {
         flex-direction: row;
-        padding: 14px var(--s-space-4);
+        padding: 14px var(--s-pad-x);
     }
     .st-wordmark { font-size: 1.125rem; }
     .st-menu-btn, body.st-hd-minimal .st-menu-btn { display: inline-flex; }
@@ -411,7 +414,11 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
 /* ---- main column, prose, entry lists ---- */
 
 .st-main { max-width: var(--s-wrap); margin: 0 auto; padding: var(--s-space-6) var(--s-pad-x) var(--s-space-8); }
+/* The site column. A page's article is one (page.vm): its main then runs the
+   full width and clips sideways (clip, not hidden: no scroll box), so a hero
+   behind its text can bleed to the edges and never scrolls the page. */
 .st-wrap { max-width: var(--s-wrap); margin: 0 auto; padding: 0 var(--s-pad-x); }
+body.st .st-main:has(> .st-wrap) { max-width: none; padding-left: 0; padding-right: 0; overflow-x: clip; }
 .st-reading { max-width: var(--s-measure); margin: 0 auto; }
 .st-view { margin: 0 0 var(--s-space-5); color: var(--s-ink-soft); font-size: var(--s-fs-small); }
 .st-view a { color: var(--s-ink-soft); }
@@ -537,6 +544,58 @@ body.st .st-tags a:hover { border-color: var(--s-accent); color: var(--s-accent)
 .st-page > .st-h1 { max-width: var(--s-measure); }
 .st-page-prose { max-width: none; }
 .st-page-prose > :where(p, ul, ol, dl, h2, h3, h4, blockquote, pre, table, hr) { max-width: var(--s-measure); }
+
+/* A page that opens with a hero (both home cards): the hero meets the header.
+   The page's title leaves the screen but stays in the outline (visually
+   hidden, never display none), and the main gives up its top padding. */
+body.st .st-main:has(> .st-page > .st-page-prose > .pb-hero:first-child) { padding-top: 0; }
+.st-page:has(> .st-page-prose > .pb-hero:first-child) > .st-h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Blocks on a site (the phase 3 base styles, then these): heroes and bands
+   take the section spacing, so the density setting reaches them; the hero's
+   intro is the site's h1 size and its text the lede. */
+body.st .pb-hero { margin: var(--s-pad-section) 0; gap: var(--s-space-7); }
+body.st .pb-hero .pb-hero-body > :is(h1, h2):first-child { margin: 0 0 var(--s-space-4); font-size: var(--s-fs-h1); }
+body.st .pb-hero .pb-hero-body > p { max-width: var(--s-measure); color: var(--s-ink-soft); font-size: var(--s-fs-lede); }
+/* On a strong or accent band the lede keeps the band's ink. */
+body.st :is(.pb-tone-strong, .pb-tone-accent) .pb-hero .pb-hero-body > p { color: inherit; }
+body.st .st-prose > .pb-section { margin: var(--s-pad-section) 0; }
+body.st .st-prose > .pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent) { margin: 0; padding: var(--s-pad-section) 0; }
+
+/* A hero behind its text: at least the hero height, the text at the foot
+   under the site's scrim, in the hero ink. On a page it runs edge to edge
+   (the page's main clips the overhang); in a post it stays in the column. */
+body.st .pb-hero-behind {
+    display: flex;
+    align-items: flex-end;
+    min-height: var(--s-hero-min);
+    padding: 0;
+    color: var(--s-hero-ink);
+}
+body.st .pb-hero-behind::before { background: var(--s-scrim); }
+body.st .pb-hero-behind .pb-hero-body {
+    width: 100%;
+    max-width: var(--s-wrap);
+    margin: 0 auto;
+    padding: var(--s-space-8) var(--s-pad-x) var(--s-space-7);
+}
+body.st .pb-hero.pb-hero-behind .pb-hero-body :is(h1, h2, h3, h4, p, li) { color: var(--s-hero-ink); }
+body.st .st-page-prose > .pb-hero-behind {
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    border-radius: 0;
+}
+body.st .st-page-prose > .pb-hero-behind:first-child { margin-top: 0; }
 
 /* Older and newer: two steps, the older one on the left. */
 .st-steps {

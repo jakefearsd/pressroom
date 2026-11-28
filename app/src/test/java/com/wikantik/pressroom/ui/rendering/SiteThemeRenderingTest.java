@@ -34,12 +34,14 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.MenuKind;
 import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogMenuItem;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.rendering.SiteChromeFixture.PageType;
 import com.wikantik.pressroom.ui.rendering.servlets.RenderingTestSupport;
 import com.wikantik.pressroom.util.PressroomMessages;
@@ -154,11 +156,70 @@ class SiteThemeRenderingTest {
             String body = fixture.render(blog, type);
             Matcher logo = LOGO.matcher(body);
             assertTrue(logo.find(), type + ":\n" + header(body));
-            assertTrue(logo.group().contains("alt=\"\""), logo.group());
             assertTrue(logo.group().contains(good), "the image is the logo file: " + logo.group());
             assertFalse(logo.find(), type + ": one logo");
-            assertTrue(body.contains("<span class=\"st-name\">Chrome Blog stlogo</span>"), "the name stays beside it");
         }
+    }
+
+    /**
+     * A usable logo is the wordmark (the spec's "the logo or wordmark"): the image replaces the
+     * text name, and its alt text is the blog's name, escaped once (the wrapper's name is
+     * already escaped), so the link still says where it goes.
+     */
+    @Test
+    void aUsableLogoReplacesTheTextNameAndCarriesItAsItsAlt() throws Exception {
+        Weblog blog = fixture.blog("stlogoalt", "site", false);
+        String good = TestUtils.setupImageMediaFile(blog, "logo-alt.jpg").getId();
+        TestUtils.endSession(true);
+        setLogo(blog, good);
+        for (PageType type : PageType.values()) {
+            String body = fixture.render(blog, type);
+            Matcher logo = LOGO.matcher(body);
+            assertTrue(logo.find(), type + ":\n" + header(body));
+            assertTrue(logo.group().contains("alt=\"Chrome Blog stlogoalt\""), logo.group());
+            assertFalse(header(body).contains("class=\"st-name\""), type + ": no text name beside the logo:\n"
+                    + header(body));
+        }
+
+        Weblog managed = TestUtils.getManagedWebsite(blog);
+        managed.setName("A & B's \"Studio\"");
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+        String escaped = StringEscapeUtils.escapeHtml4(TestUtils.getManagedWebsite(blog).getName());
+        String body = fixture.render(blog, PageType.FRONT_DOOR);
+        Matcher logo = LOGO.matcher(body);
+        assertTrue(logo.find(), header(body));
+        assertTrue(logo.group().contains("alt=\"" + escaped + "\""), "escaped once: " + logo.group());
+        assertFalse(logo.group().contains("&amp;amp;"), "escaped twice: " + logo.group());
+    }
+
+    /**
+     * Both home cards open with the header and then the hero. A page whose text starts with a
+     * hero keeps its own title in the outline (the stylesheet hides it from sight only; see
+     * SiteStylesheetTest), the article is the site column, and the hero is the first thing in
+     * the page's text, which is what the stylesheet's :has() selectors look for.
+     */
+    @Test
+    void aPageThatOpensWithAHeroKeepsItsTitleAndPutsTheHeroFirst() throws Exception {
+        Weblog blog = fixture.blog("sthero", "site", false);
+        WeblogPageManager pages = TestUtils.weblogger().getWeblogPageManager();
+        WeblogPage front = pages.getPageBySlug(TestUtils.getManagedWebsite(blog), SiteChromeFixture.FRONT_SLUG);
+        front.setContent("[hero side=\"behind\" action=\"See the portfolio\" href=\"/portfolio\"]\n"
+                + "## Hi, I'm Maiia.\nI photograph weddings, families and quiet places.\n[/hero]\n\n"
+                + "[section tone=\"soft\"]\n## Sessions\nFour ways to work together.\n[/section]");
+        pages.savePage(front);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+
+        String body = fixture.render(blog, PageType.FRONT_DOOR);
+        assertTrue(body.contains("<article class=\"st-page st-wrap\">"), "the article is the site column:\n" + body);
+        assertTrue(body.contains("<h1 class=\"st-h1\">Welcome aboard</h1>"), "the title stays in the outline");
+        assertTrue(Pattern.compile("<div class=\"st-prose st-page-prose pressroom-content\">\\s*"
+                + "<div class=\"pb-hero pb-hero-behind\">").matcher(body).find(),
+                "the hero opens the page's text:\n" + body.substring(body.indexOf("<main")));
+        assertEquals(1, StringUtils.countMatches(body, "<h1"), "the page title is the one h1");
     }
 
     /** AC 1, render side: a value outside the lists (a hand edit, a removed choice) renders the defaults. */

@@ -94,4 +94,27 @@ class SiteLookMessageKeysTest {
         }
         assertTrue(missing.isEmpty(), "missing or blank:\n  " + String.join("\n  ", missing));
     }
+
+    /**
+     * The six errors the settings rules raise on the site-look fields are shown under the field
+     * on the settings screen, so a German owner reads them in German (precedent: the page-width
+     * error): each locale carries its own text, not the English copied across.
+     */
+    @Test
+    void theSiteLookErrorsAreTranslatedInEveryLocale() throws IOException {
+        Properties english = load("");
+        List<String> problems = new ArrayList<>();
+        for (String suffix : BUNDLES.subList(1, BUNDLES.size())) {
+            Properties bundle = load(suffix);
+            for (String field : List.of("sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages",
+                    "siteLogo")) {
+                String key = "weblogSettings.error." + field;
+                String value = bundle.getProperty(key);
+                if (value == null || value.isBlank() || value.equals(english.getProperty(key))) {
+                    problems.add("ApplicationResources" + suffix + ": " + key + " = " + value);
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), "not translated:\n  " + String.join("\n  ", problems));
+    }
 }

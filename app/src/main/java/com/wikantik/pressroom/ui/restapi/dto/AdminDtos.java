@@ -302,7 +302,7 @@ public final class AdminDtos {
                               @Schema(description = "The image corners of the site theme: ROUNDED (the default) or SQUARE.",
                                       allowableValues = {"ROUNDED", "SQUARE"})
                               String siteImages,
-                              @Schema(description = "Id of an image in this blog's media shown as the site theme's logo; absent when there is none (the header then shows the blog name).")
+                              @Schema(description = "Id of an image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text); absent when there is none, and then the header shows the name.")
                               String siteLogo,
                               @Schema(description = "The same value as theme, under its older name.",
                                       deprecated = true)
@@ -454,7 +454,7 @@ public final class AdminDtos {
                                @Schema(description = "The image corners of the site theme: ROUNDED (the default) or SQUARE. Any case; kept when the theme is not site. Not clearable.",
                                        allowableValues = {"ROUNDED", "SQUARE"})
                                String siteImages,
-                               @Schema(description = "Id of an image in this blog's media to show as the site theme's logo. Remove with clear.")
+                               @Schema(description = "Id of a public image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text). An image that is no longer usable when a page is drawn shows the name instead. Kept when the theme is not site. Remove with clear.")
                                String siteLogo,
                                @Schema(description = THEME_DESCRIPTION)
                                String theme,

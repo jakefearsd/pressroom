@@ -193,7 +193,7 @@ public class WeblogConfigBean {
 
     // CPD-OFF -- the form bean and the pojo name the same six site-look fields;
     // the accessors are that list written twice (see WeblogEntry's CPD-OFF).
-    /** STANDARD or WIDE; a value no rule has judged yet when it comes from a request. */
+    /** The site theme's palette name; a value no rule has judged yet when it comes from a request. */
     public String getSitePalette() {
         return sitePalette;
     }
@@ -243,6 +243,7 @@ public class WeblogConfigBean {
     }
     // CPD-ON
 
+    /** STANDARD or WIDE; a value no rule has judged yet when it comes from a request. */
     public String getPageWidth() {
         return pageWidth;
     }

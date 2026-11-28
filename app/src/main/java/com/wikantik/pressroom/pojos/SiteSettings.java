@@ -24,13 +24,9 @@ import java.util.Optional;
  * A blog's site-theme look (sites phase 2): five closed lists, each stored as
  * the enum name in a {@code weblog.site_*} column. Nothing is free-form. A
  * stored value outside its list reads as that list's default and never fails
- * a render; input is parsed strictly by the rules.
- *
- * @param palette the colour set
- * @param typePair the heading and body fonts
- * @param header the header layout
- * @param density the vertical rhythm
- * @param images the image corner treatment
+ * a render; input is parsed strictly by the rules. The five values are the
+ * colour set, the heading and body fonts, the header layout, the vertical
+ * rhythm and the image corner treatment.
  */
 public final class SiteSettings {
 
@@ -72,10 +68,6 @@ public final class SiteSettings {
     /** The colour sets; SLATE and EMBER are the dark ones. */
     public enum Palette {
         CHALK, HARBOR, LINEN, SAGE, PLUM, NEWSPRINT, SLATE, EMBER;
-
-        public boolean isDark() {
-            return this == SLATE || this == EMBER;
-        }
 
         public static Palette of(String stored) {
             return parse(stored).orElse(CHALK);

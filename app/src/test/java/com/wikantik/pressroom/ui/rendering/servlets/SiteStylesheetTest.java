@@ -65,6 +65,10 @@ class SiteStylesheetTest {
             "--pb-surface", "--pb-line", "--pb-accent", "--pb-accent-ink", "--pb-radius", "--pb-gap",
             "--pb-font-heading", "--pb-tone-soft-bg", "--pb-tone-soft-ink", "--pb-tone-strong-bg",
             "--pb-tone-strong-ink", "--pb-tone-accent-bg", "--pb-tone-accent-ink");
+    /** The theme's class vocabulary (the phase 2 class contract). */
+    private static final List<String> VOCABULARY = List.of("st-skip", "st-header", "st-header-in", "st-wordmark",
+            "st-logo", "st-name", "st-menu", "st-menu-toggle", "st-menu-btn", "st-main", "st-wrap", "st-prose",
+            "st-reading", "st-entries", "st-entry", "st-view", "st-footer", "st-search");
     private static final Set<String> BUNDLED_FAMILIES = Set.of("Inter", "Source Serif 4", "Source Sans 3",
             "IBM Plex Serif", "IBM Plex Sans", "IBM Plex Mono", "Cormorant Garamond", "Jost",
             "DM Serif Display", "DM Sans");
@@ -410,12 +414,126 @@ class SiteStylesheetTest {
         assertEquals("block", display(narrow, ".st-menu-toggle:checked ~ .st-menu"));
     }
 
+    // ------------------------------------------------- the front door (cards)
+
+    /** The rule whose selector list holds exactly {@code selector}; fails when there is none. */
+    private static Rule ruleListing(List<Rule> in, String selector) {
+        return in.stream().filter(r -> List.of(r.selector().split("\\s*,\\s*(?![^(]*\\))")).contains(selector))
+                .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("no rule for " + selector));
+    }
+
+    /**
+     * Both home cards open with the header and then the hero: a page whose text starts with a
+     * hero hides its own title from sight (it stays in the outline, so not display none) and
+     * gives up the main column's top padding, so the hero meets the header.
+     */
+    @Test
+    void aPageThatOpensWithAHeroHidesItsTitleFromSightOnly() {
+        String opensWithHero = ":has(> .st-page-prose > .pb-hero:first-child)";
+        Rule title = ruleListing(rules, ".st-page" + opensWithHero + " > .st-h1");
+        assertEquals("absolute", title.value("position"), "visually hidden, not removed");
+        assertEquals("1px", title.value("width"));
+        assertEquals("1px", title.value("height"));
+        assertEquals("hidden", title.value("overflow"));
+        assertTrue(title.value("clip") != null || title.value("clip-path") != null, "clipped");
+        for (Rule r : rules) {
+            if (r.selector().contains(".st-h1")) {
+                assertFalse("none".equals(r.value("display")) || "hidden".equals(r.value("visibility")),
+                        "a page title must stay in the outline: " + r.selector());
+            }
+        }
+        Rule main = ruleListing(rules, "body.st .st-main:has(> .st-page > .st-page-prose > .pb-hero:first-child)");
+        assertEquals("0", main.value("padding-top"));
+        assertEquals("0", ruleListing(rules, "body.st .st-page-prose > .pb-hero-behind:first-child").value("margin-top"));
+    }
+
+    /**
+     * Maiia's card: the hero behind its text runs edge to edge, at least the hero height, under
+     * the site's scrim and in the hero ink. The page's main runs the full width and clips
+     * sideways (clip, not hidden: no scroll box), so the bleed never scrolls the page; the
+     * article is the site column.
+     */
+    @Test
+    void aHeroBehindItsTextBleedsToTheEdgesInTheSiteTokens() {
+        Rule bleed = ruleListing(rules, "body.st .st-page-prose > .pb-hero-behind");
+        assertEquals("calc(50% - 50vw)", bleed.value("margin-left"));
+        assertEquals("calc(50% - 50vw)", bleed.value("margin-right"));
+        assertEquals("0", bleed.value("border-radius"));
+        assertEquals("var(--s-hero-min)", ruleListing(rules, "body.st .pb-hero-behind").value("min-height"));
+        assertEquals("var(--s-scrim)", ruleListing(rules, "body.st .pb-hero-behind::before").value("background"));
+        assertEquals("var(--s-hero-ink)", ruleListing(rules,
+                "body.st .pb-hero.pb-hero-behind .pb-hero-body :is(h1, h2, h3, h4, p, li)").value("color"));
+        Rule pageMain = ruleListing(rules, "body.st .st-main:has(> .st-wrap)");
+        assertEquals("clip", pageMain.value("overflow-x"));
+        assertEquals("none", pageMain.value("max-width"));
+        Rule wrap = ruleListing(rules, ".st-wrap");
+        assertEquals("var(--s-wrap)", wrap.value("max-width"));
+        assertEquals("0 var(--s-pad-x)", wrap.value("padding"));
+    }
+
+    /** Every --s- token the stylesheet declares is read somewhere: a token nothing reads is a setting that does nothing. */
+    @Test
+    void everyDeclaredTokenIsRead() {
+        Set<String> declared = new TreeSet<>();
+        for (Rule r : rules) {
+            r.declarations().stream().map(d -> d[0]).filter(p -> p.startsWith("--s-")).forEach(declared::add);
+        }
+        String stripped = raw.replaceAll("(?s)/\\*.*?\\*/", "");
+        List<String> unread = declared.stream().filter(t -> !stripped.contains("var(" + t + ")")
+                && !stripped.contains("var(" + t + ",")).toList();
+        assertTrue(declared.contains("--s-pad-section") && declared.contains("--s-fs-lede"), declared.toString());
+        assertEquals(List.of(), unread, "declared and never read");
+    }
+
+    /** Compact density changes the space around sections and heroes, through --s-pad-section. */
+    @Test
+    void densityReachesTheBlocks() {
+        assertEquals("var(--s-pad-section) 0", ruleListing(rules, "body.st .pb-hero").value("margin"));
+        assertEquals("var(--s-pad-section) 0", ruleListing(rules, "body.st .st-prose > .pb-section").value("margin"));
+        Rule band = ruleListing(rules,
+                "body.st .st-prose > .pb-section:is(.pb-tone-soft, .pb-tone-strong, .pb-tone-accent)");
+        assertEquals("0", band.value("margin"));
+        assertEquals("var(--s-pad-section) 0", band.value("padding"));
+        assertEquals("var(--s-fs-lede)", ruleListing(rules, "body.st .pb-hero .pb-hero-body > p").value("font-size"));
+    }
+
+    /** At 40rem and below the header, the main column and the footer share one narrower side padding. */
+    @Test
+    void theNarrowBlockNarrowsEverySidePaddingTogether() {
+        assertEquals("var(--s-space-4)", ruleListing(narrow, "body.st").value("--s-pad-x"));
+        for (Rule r : narrow) {
+            String padding = r.value("padding");
+            assertFalse(padding != null && padding.contains("var(--s-space-4)") && r.selector().contains("st-header-in"),
+                    "the narrow header reads --s-pad-x: " + r.selector() + " " + padding);
+        }
+    }
+
+    /** Every vocabulary class the stylesheet styles is one a template emits (a styled class no page carries is dead). */
+    @Test
+    void everyVocabularyClassIsEmitted() throws IOException {
+        StringBuilder templates = new StringBuilder();
+        try (var files = Files.list(CSS.getParent())) {
+            for (Path vm : files.filter(f -> f.toString().endsWith(".vm")).toList()) {
+                for (String line : Files.readAllLines(vm, StandardCharsets.UTF_8)) {
+                    if (!line.trim().startsWith("##")) {
+                        templates.append(line).append('\n');
+                    }
+                }
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        for (String name : VOCABULARY) {
+            if (!Pattern.compile("(?<![a-z-])" + name + "(?![a-z-])").matcher(templates).find()) {
+                missing.add(name);
+            }
+        }
+        assertEquals(List.of(), missing, "styled but never emitted");
+    }
+
     @Test
     void everyVocabularyClassIsStyled() {
         String text = rules.stream().map(Rule::selector).reduce("", (a, b) -> a + "\n" + b);
-        for (String name : List.of("st-skip", "st-header", "st-header-in", "st-wordmark", "st-logo", "st-name",
-                "st-menu", "st-menu-toggle", "st-menu-btn", "st-main", "st-wrap", "st-prose", "st-reading",
-                "st-entries", "st-entry", "st-view", "st-footer", "st-search")) {
+        for (String name : VOCABULARY) {
             assertTrue(Pattern.compile("\\." + name + "(?![a-z-])").matcher(text).find(), name);
         }
     }

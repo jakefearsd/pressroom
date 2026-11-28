@@ -6701,7 +6701,7 @@
           },
           "siteLogo" : {
             "type" : "string",
-            "description" : "Id of an image in this blog's media shown as the site theme's logo; absent when there is none (the header then shows the blog name)."
+            "description" : "Id of an image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text); absent when there is none, and then the header shows the name."
           },
           "editorTheme" : {
             "type" : "string",
@@ -8267,7 +8267,7 @@
           },
           "siteLogo" : {
             "type" : "string",
-            "description" : "Id of an image in this blog's media to show as the site theme's logo. Remove with clear."
+            "description" : "Id of a public image in this blog's media that the site theme's header shows in place of the blog name (the name becomes its alt text). An image that is no longer usable when a page is drawn shows the name instead. Kept when the theme is not site. Remove with clear."
           },
           "theme" : {
             "type" : "string",
