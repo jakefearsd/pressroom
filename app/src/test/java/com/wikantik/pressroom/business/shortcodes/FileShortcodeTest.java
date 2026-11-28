@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.pojos.WeblogEntry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The {@code [file]} download card. */
@@ -119,9 +122,18 @@ class FileShortcodeTest {
         assertNull(render(Map.of("id", "  ")));
     }
 
+    /**
+     * Characterisation (written against the code before the explicit {@code weblog == null} guard,
+     * and passing there because {@link PublicMedia#resolve} refuses a null weblog first): no
+     * context, or a context without a weblog, renders nothing and never reaches the media tier.
+     * The guard makes it hold without relying on that, so the locale lookup can never meet null.
+     */
     @Test
     void aMissingContextRendersNothingNotAnError() {
         assertEquals("", file.render(Map.of("id", "pdf-1"), null, null, ShortcodeReads.IGNORED));
+        assertEquals("", file.render(Map.of("id", "pdf-1"), null, new WeblogEntry(),
+                ShortcodeReads.IGNORED));
+        verify(fixture.weblogger, never()).getMediaFileManager();
         assertTrue(file.render(Map.of("id", "pdf-1"), null, fixture.context).contains("pb-file-pdf"));
     }
 

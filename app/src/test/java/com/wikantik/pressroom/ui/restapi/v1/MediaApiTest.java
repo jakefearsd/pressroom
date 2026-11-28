@@ -1374,7 +1374,7 @@ class MediaApiTest {
         when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
                 .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
         String refusedUrl = "https://Img.Example.com/private/sunset.png?sig=SECRET";
-        when(fetcher.fetchFile(refusedUrl, 2097152L, null)).thenThrow(new FetchRefusal("The image server took too long."));
+        when(fetcher.fetchFile(refusedUrl, 2097152L, null)).thenThrow(new FetchRefusal("The server took too long."));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
         List<String> lines = importLogLines(() -> {

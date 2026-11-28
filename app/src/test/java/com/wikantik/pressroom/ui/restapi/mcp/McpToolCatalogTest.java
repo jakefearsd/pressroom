@@ -88,5 +88,10 @@ class McpToolCatalogTest {
                 .description();
         assertTrue(action.startsWith("Import an image or document"), action);
         assertFalse(action.contains("Import an image from"), action);
+        for (McpToolCatalog.Exclusion excluded : McpToolCatalog.EXCLUDED) {
+            if (excluded.route().contains("/media")) {
+                assertFalse(excluded.reason().contains("image by URL"), "a file, not only an image: " + excluded);
+            }
+        }
     }
 }

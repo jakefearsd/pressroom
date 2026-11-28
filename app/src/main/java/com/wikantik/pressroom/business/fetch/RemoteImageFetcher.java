@@ -80,7 +80,7 @@ public class RemoteImageFetcher implements AutoCloseable {
     private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     private static final int PDF_WINDOW = 1024;
     static final String NOT_AN_IMAGE = "Not a JPEG, PNG, GIF or WebP image.";
-    static final String TOO_SLOW = "The image server took too long.";
+    static final String TOO_SLOW = "The server took too long.";
     private static final String NOT_A_URL = "That is not a valid http or https URL.";
     private static final int MAX_NAME = 100;
     private static final Pattern EXTENSION = Pattern.compile("\\.[A-Za-z0-9]{1,5}$");
@@ -152,8 +152,9 @@ public class RemoteImageFetcher implements AutoCloseable {
         Fetched fetched = download(rawUrl, maxBytes, "*/*");
         byte[] body = fetched.body();
         Optional<ImageKind> image = ImageKind.sniff(body);
-        String sniffed = image.map(ImageKind::contentType).orElse(isPdf(body) ? PDF : null);
-        String extension = image.map(ImageKind::extension).orElse(isPdf(body) ? "pdf" : urlExtension(fetched.original()));
+        boolean pdf = image.isEmpty() && isPdf(body);
+        String sniffed = image.map(ImageKind::contentType).orElse(pdf ? PDF : null);
+        String extension = image.map(ImageKind::extension).orElse(pdf ? "pdf" : urlExtension(fetched.original()));
         String contentType = sniffed != null ? sniffed : headerType(fetched.contentType());
         String name = fileName(preferredName, fetched.original(), extension);
         if (contentType == null) {
@@ -213,7 +214,7 @@ public class RemoteImageFetcher implements AutoCloseable {
                 return new Fetched(original, answer.body(), answer.contentType());
             }
             if (redirects == policy.maxRedirects()) {
-                throw new FetchRefusal("The image server redirected more than " + policy.maxRedirects() + " times.");
+                throw new FetchRefusal("The server redirected more than " + policy.maxRedirects() + " times.");
             }
             uri = resolveRedirect(uri, answer.location());
         }
@@ -264,7 +265,7 @@ public class RemoteImageFetcher implements AutoCloseable {
             return new Answer(location.getValue(), null, null);
         }
         if (status != HttpStatus.SC_OK) {
-            throw new FetchRefusal("The image server answered " + status + ".");
+            throw new FetchRefusal("The server answered " + status + ".");
         }
         Header type = response.getFirstHeader(HttpHeaders.CONTENT_TYPE);
         return new Answer(null, readCapped(response.getEntity(), maxBytes), type == null ? null : type.getValue());
@@ -291,7 +292,7 @@ public class RemoteImageFetcher implements AutoCloseable {
         if (unknownHost) {
             return new FetchRefusal("That host could not be found.", e);
         }
-        return new FetchRefusal("The image server could not be reached.", e);
+        return new FetchRefusal("The server could not be reached.", e);
     }
 
     private static URI parse(String rawUrl) throws FetchRefusal {
@@ -346,7 +347,7 @@ public class RemoteImageFetcher implements AutoCloseable {
         try {
             return from.resolve(new URI(location.trim()));
         } catch (URISyntaxException | IllegalArgumentException e) {
-            throw new FetchRefusal("The image server sent an invalid redirect.", e);
+            throw new FetchRefusal("The server sent an invalid redirect.", e);
         }
     }
 
@@ -384,8 +385,8 @@ public class RemoteImageFetcher implements AutoCloseable {
     /**
      * The caller's name, else the URL's last path segment, else "image": its
      * extension dropped, reduced to letters, digits, dot, dash and underscore,
-     * at most 100 of them, no dot or dash at either end; the extension then
-     * comes from the bytes.
+     * at most 100 of them, no dot or dash at either end; then {@code extension}
+     * (the sniffed type's, or the URL's) is appended, or none when it is null.
      */
     static String fileName(String preferred, URI original, String extension) {
         String base = preferred;

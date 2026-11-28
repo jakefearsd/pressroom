@@ -29,11 +29,12 @@ import com.wikantik.pressroom.util.I18nMessages;
 
 /**
  * The {@code [file id= title=]} download card: the file's type icon (a PDF
- * with a first-page preview shows that instead; the title is the card's only link), its title (else the file
- * name as words), its type label and its size, linked to the media URL, so
- * the serving rules (a PDF inline, anything else a download) apply unchanged.
- * A blank {@code id} leaves the text as written; an id that is unknown, private
- * or another weblog's renders nothing, as {@code [image]} does.
+ * with a stored first-page preview shows that instead), its title (else the
+ * file name as words), its type label and its size. The title is the card's
+ * only link, to the media URL, so the serving rules (a PDF inline, anything
+ * else a download) apply unchanged. A blank {@code id} leaves the text as
+ * written; an id that is unknown, private or another weblog's renders
+ * nothing, as {@code [image]} does.
  */
 public class FileShortcode implements ShortcodeHandler {
 
@@ -71,6 +72,9 @@ public class FileShortcode implements ShortcodeHandler {
             return null;
         }
         Weblog weblog = content == null ? null : content.getWeblog();
+        if (weblog == null) {
+            return "";
+        }
         MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, attributes.get("id"), false, reads);
         if (media == null) {
             return "";
@@ -81,8 +85,9 @@ public class FileShortcode implements ShortcodeHandler {
         String href = media.getPermalink();
 
         String preview = kind == DocumentKind.PDF ? previewURL(media) : null;
-        String thumb = BlockMarkup.tag("div", "pb-file-thumb",
-                preview == null ? BlockIcons.span(kind.icon()) : "<img src=\"" + BlockMarkup.esc(preview) + "\" alt=\"\">");
+        String thumb = BlockMarkup.tag("div", "pb-file-thumb", preview == null
+                ? BlockIcons.span(kind.icon())
+                : "<img src=\"" + BlockMarkup.esc(preview) + "\" alt=\"\">");
         String label = I18nMessages.getMessages(weblog.getLocale()).getString(kind.labelKey());
         String size = size(media.getLength());
         String meta = BlockMarkup.tag("span", "pb-file-type", BlockMarkup.esc(label))

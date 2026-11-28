@@ -159,7 +159,7 @@ class RemoteImageFetcherTest {
     @Test
     void aNon200AnswerIsReported() {
         serve("/gone", 404, "text/plain", "no".getBytes(StandardCharsets.US_ASCII));
-        assertEquals("The image server answered 404.", refusal(fetcher, url("/gone"), 1024));
+        assertEquals("The server answered 404.", refusal(fetcher, url("/gone"), 1024));
     }
 
     @Test
@@ -170,7 +170,7 @@ class RemoteImageFetcherTest {
         redirect("/r3", "/r2");
         redirect("/r4", "/r3");
         assertEquals(ImageKind.JPEG, fetcher.fetch(url("/r3"), 1024, null).kind());
-        assertTrue(refusal(fetcher, url("/r4"), 1024).startsWith("The image server redirected more than 3 times"));
+        assertTrue(refusal(fetcher, url("/r4"), 1024).startsWith("The server redirected more than 3 times"));
     }
 
     @Test
@@ -197,7 +197,7 @@ class RemoteImageFetcherTest {
         assertEquals(0, hits.get());
         assertEquals("Only http and https URLs are fetched.", refusal(fetcher, url("/to-ftp"), 1024));
         assertEquals("That is not a valid http or https URL.", refusal(fetcher, url("/to-nohost"), 1024));
-        assertEquals("The image server sent an invalid redirect.", refusal(fetcher, url("/to-garbage"), 1024));
+        assertEquals("The server sent an invalid redirect.", refusal(fetcher, url("/to-garbage"), 1024));
     }
 
     @Test
@@ -267,7 +267,7 @@ class RemoteImageFetcherTest {
                 a -> true, true, Duration.ofSeconds(1), Duration.ofMillis(500), 3));
         try {
             long started = System.nanoTime();
-            assertEquals("The image server took too long.", refusal(quick, url("/stall"), 1 << 20));
+            assertEquals("The server took too long.", refusal(quick, url("/stall"), 1 << 20));
             assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 3000);
         } finally {
             quick.close();
@@ -297,7 +297,7 @@ class RemoteImageFetcherTest {
         RemoteImageFetcher deadlined = new RemoteImageFetcher(permissive(Duration.ofSeconds(1)));
         try {
             long started = System.nanoTime();
-            assertEquals("The image server took too long.", refusal(deadlined, url("/trickle"), 1 << 20));
+            assertEquals("The server took too long.", refusal(deadlined, url("/trickle"), 1 << 20));
             assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 4000);
         } finally {
             deadlined.close();
@@ -318,7 +318,7 @@ class RemoteImageFetcherTest {
         }, true, Duration.ofSeconds(2), Duration.ofMillis(200), 3));
         try {
             // A host name, not a literal: only the client's resolver consults the slow policy.
-            assertEquals("The image server took too long.", refusal(slowLookup,
+            assertEquals("The server took too long.", refusal(slowLookup,
                     "http://localhost:" + server.getAddress().getPort() + "/slow-lookup", 1024));
         } finally {
             slowLookup.close();
@@ -371,7 +371,7 @@ class RemoteImageFetcherTest {
         serve("/never", 200, "image/jpeg", JPEG);
         RemoteImageFetcher spent = new RemoteImageFetcher(permissive(Duration.ZERO));
         try {
-            assertEquals("The image server took too long.", refusal(spent, url("/never"), 1024));
+            assertEquals("The server took too long.", refusal(spent, url("/never"), 1024));
         } finally {
             spent.close();
         }
@@ -384,7 +384,7 @@ class RemoteImageFetcherTest {
         try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             closedPort = probe.getLocalPort();
         }
-        assertEquals("The image server could not be reached.",
+        assertEquals("The server could not be reached.",
                 refusal(fetcher, "http://127.0.0.1:" + closedPort + "/a.jpg", 1024));
     }
 
@@ -626,7 +626,7 @@ class RemoteImageFetcherTest {
         redirect("/r2", "/r1");
         redirect("/r3", "/r2");
         redirect("/r4", "/r3");
-        assertTrue(entry.refusal(fetcher, url("/r4"), 1024).startsWith("The image server redirected more than 3 times"));
+        assertTrue(entry.refusal(fetcher, url("/r4"), 1024).startsWith("The server redirected more than 3 times"));
         redirect("/to-ftp", "ftp://example.com/a.jpg");
         assertEquals("Only http and https URLs are fetched.", entry.refusal(fetcher, url("/to-ftp"), 1024));
 
@@ -658,7 +658,7 @@ class RemoteImageFetcherTest {
         RemoteImageFetcher quick = new RemoteImageFetcher(new RemoteImageFetcher.Policy(
                 a -> true, true, Duration.ofSeconds(1), Duration.ofMillis(500), 3));
         try {
-            assertEquals("The image server took too long.", entry.refusal(quick, url("/stall"), 1 << 20));
+            assertEquals("The server took too long.", entry.refusal(quick, url("/stall"), 1 << 20));
         } finally {
             quick.close();
         }

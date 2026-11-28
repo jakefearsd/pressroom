@@ -84,9 +84,8 @@ public final class MediaImports {
     public static Imported importFile(Weblogger weblogger, RemoteImageFetcher fetcher, Weblog weblog,
                                       MediaFileDirectory directory, String url, String name, String altText)
             throws ImportRefused, WebloggerException {
-        return run(weblogger, weblog, directory, url, altText, () -> {
-            return fetcher.fetchFile(url, MediaUploads.maxFileBytes(), name);
-        });
+        return run(weblogger, weblog, directory, url, altText,
+                () -> fetcher.fetchFile(url, MediaUploads.maxFileBytes(), name));
     }
 
     /** Fetches the bytes of one import. */
@@ -116,7 +115,8 @@ public final class MediaImports {
             }
             PressroomMessages messages = new PressroomMessages();
             MediaUploads.Result stored = MediaUploads.store(
-                    MediaUploads.Source.of(fetched.fileName(), fetched.contentType(), fetched.bytes()), weblog, directory, mfm, messages);
+                    MediaUploads.Source.of(fetched.fileName(), fetched.contentType(), fetched.bytes()),
+                    weblog, directory, mfm, messages);
             if (stored.file() == null) {
                 outcome = stored.status();
                 throw new ImportRefused(stored.status(), stored.detail(), null);
