@@ -60,15 +60,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <ol>
  * <li><b>AC1</b> {@code [file id=]}: a PDF renders a card with its type icon, the label "PDF", its
  * size and its title; a non-PDF its own type icon; a private or another weblog's id nothing
- * ({@link #ac1PdfAndOtherTypesRenderCardsAndPrivateOrForeignRenderNothing}). <b>Knowingly unmet:
- * the first-page thumbnail.</b> The PDF renderer is parked pending Jake's decision (an in-process
- * renderer could not be bounded; a memory-capped child process is the recommended route), so
- * nothing writes a {@code _pv} preview and every PDF card shows its icon. The card's preview branch
- * stays covered by {@code FileShortcodeTest} with a stored preview.</li>
+ * ({@link #ac1PdfAndOtherTypesRenderCardsAndPrivateOrForeignRenderNothing}). PDF previews (the
+ * spec's first-page thumbnail) were dropped by Jake's ruling: every PDF card shows its type icon.</li>
  * <li><b>AC2</b> (a malformed, encrypted, oversized or slow PDF stores normally and shows its icon,
- * with a WARN naming the file): <b>knowingly unmet</b> for the same reason. With no renderer there
- * is nothing to fail: every PDF stores and serves normally and shows its icon (AC1), but no WARN is
- * written, since nothing tries to render it.</li>
+ * with a WARN naming the file): withdrawn with the previews. Nothing renders a PDF, so every PDF
+ * stores and serves normally and shows its icon (AC1).</li>
  * <li><b>AC3</b> the media chooser inserts {@code [file id=".."]} for a file that is not an image:
  * pinned in the React suite, not here: {@code mediaInsert.test.ts} (the one mapping),
  * {@code editorSurface.test.tsx} and {@code entryEditor.test.tsx} (the chooser in the editor, and
@@ -210,7 +206,7 @@ class DocumentsAcceptanceTest {
 
         String card = rendered("[file id=\"" + pdf + "\" title=\"Annual report\"]");
         assertTrue(card.contains("<div class=\"pb-file pb-file-pdf\">"), card);
-        // the type icon: no preview exists, since nothing renders one in this release
+        // the type icon: there are no PDF previews
         assertTrue(card.contains("<div class=\"pb-file-thumb\"><span class=\"pb-icon pb-icon-file-text\"></span></div>"),
                 card);
         assertFalse(card.contains("<img"), card);

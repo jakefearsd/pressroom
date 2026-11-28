@@ -1444,8 +1444,7 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
             (div.pb-post-media > a > picture > img, div.pb-post-body (p.pb-post-date,
             h3.pb-post-title > a)))
   file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
-            (div.pb-file-thumb > img for a PDF with a preview, else
-            div.pb-file-thumb > span.pb-icon.pb-icon-NAME; div.pb-file-body
+            (div.pb-file-thumb > span.pb-icon.pb-icon-NAME, div.pb-file-body
             (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
 *#
 #macro(showBlockStyles)
@@ -1776,16 +1775,8 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
   border-radius: calc(var(--pb-radius, 6px) / 2);
   color: var(--pb-accent, #2f5d8a);
 }
-:where($pressroomContentScope) .pb-file-pdf .pb-file-thumb { border: 1px solid var(--pb-line, currentColor); }
-:where($pressroomContentScope) :is(.pb-file-document, .pb-file-spreadsheet, .pb-file-slides, .pb-file-archive, .pb-file-other) .pb-file-thumb {
+:where($pressroomContentScope) :is(.pb-file-pdf, .pb-file-document, .pb-file-spreadsheet, .pb-file-slides, .pb-file-archive, .pb-file-other) .pb-file-thumb {
   background-color: color-mix(in srgb, var(--pb-accent, #2f5d8a) 10%, transparent);
-}
-:where($pressroomContentScope) .pb-file-thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
 }
 :where($pressroomContentScope) .pb-file-body { min-width: 0; }
 :where($pressroomContentScope) .pb-file .pb-file-title {

@@ -1,10 +1,10 @@
 package com.wikantik.pressroom.ui.rendering.servlets;
 
 import com.wikantik.pressroom.TestUtils;
-import com.wikantik.pressroom.business.PreviewFiles;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,15 +16,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * {@code ?pv=true}: a document's derived {@code _pv} JPEG, served as an image
- * and never as the original. A file with no preview answers 404, so an
- * {@code <img>} is never handed a PDF.
+ * {@code ?pv=true} is not a media parameter: PDF previews were dropped (Sites
+ * phase 4), so the parameter is ignored and the request is a plain request for
+ * the original, under the same refusal rules (unknown, another weblog's, or a
+ * private file for a reader: 404). A stray {@code <id>_pv} file on disk, left by
+ * a build that briefly carried the dormant preview support, is never served.
  */
-class MediaResourceServletPreviewTest {
+class MediaResourceServletPvParameterTest {
 
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
     private static final byte[] PDF = "%PDF-1.4 not really a pdf".getBytes(StandardCharsets.US_ASCII);
@@ -54,16 +54,16 @@ class MediaResourceServletPreviewTest {
         TestUtils.endSession(true);
     }
 
-    /** A document row plus, when asked, its {@code _pv} sibling. */
-    private MediaFile document(String dir, boolean withPreview) throws Exception {
+    /** A PDF row plus, when asked, a stray {@code _pv} sibling beside it. */
+    private MediaFile document(String dir, boolean withStrayPreview) throws Exception {
         MediaFile doc = TestUtils.setupImageMediaFile(weblog, "guide.pdf", dir);
         MediaFile managed = TestUtils.weblogger().getMediaFileManager().getMediaFile(doc.getId());
         managed.setContentType("application/pdf");
         TestUtils.weblogger().getMediaFileManager().updateMediaFile(TestUtils.getManagedWebsite(weblog), managed,
-                new java.io.ByteArrayInputStream(PDF));
-        if (withPreview) {
-            PreviewFiles.write(TestUtils.weblogger().getFileContentManager(),
-                    TestUtils.getManagedWebsite(weblog), doc.getId(), JPEG);
+                new ByteArrayInputStream(PDF));
+        if (withStrayPreview) {
+            TestUtils.weblogger().getFileContentManager().saveFileContent(TestUtils.getManagedWebsite(weblog),
+                    doc.getId() + "_pv", new ByteArrayInputStream(JPEG));
         }
         TestUtils.endSession(true);
         return doc;
@@ -74,7 +74,7 @@ class MediaResourceServletPreviewTest {
         TestUtils.endSession(true);
     }
 
-    private static MockHttpServletRequest preview(String handle, MediaFile doc) {
+    private static MockHttpServletRequest withPv(String handle, MediaFile doc) {
         MockHttpServletRequest request = RenderingTestSupport.anonymousGet(
                 "/pressroom-ui/rendering/media-resources", "/" + handle + "/" + doc.getId());
         request.setParameter("pv", "true");
@@ -85,84 +85,47 @@ class MediaResourceServletPreviewTest {
         return RenderingTestSupport.execute(RenderingTestSupport.mediaResourceServlet(), request);
     }
 
-    @Test
-    void servesTheJpegPreviewWithNosniffAndInlineHeaders() throws Exception {
-        MediaFile doc = document(null, true);
-
-        MockHttpServletResponse response = run(preview("mediapvblog", doc));
-
+    private static void assertTheOriginal(MockHttpServletResponse response) throws Exception {
         assertEquals(200, response.getStatus());
-        assertEquals("image/jpeg", response.getContentType());
-        assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
-        assertNull(response.getHeader("Content-Disposition"));
-        assertArrayEquals(JPEG, response.getContentAsByteArray());
+        assertEquals("application/pdf", response.getContentType());
+        assertArrayEquals(PDF, response.getContentAsByteArray());
     }
 
     @Test
-    void noPreviewAnswers404NotTheOriginal() throws Exception {
-        MediaFile doc = document(null, false);
-
-        MockHttpServletResponse response = run(preview("mediapvblog", doc));
-
-        assertEquals(404, response.getStatus());
-        assertEquals(0, response.getContentAsByteArray().length, "the PDF must never answer ?pv=true");
+    void pvOnADocumentServesTheOriginal() throws Exception {
+        assertTheOriginal(run(withPv("mediapvblog", document(null, false))));
     }
 
     @Test
-    void aPrivateDirectoryPreviewIs404ForAReaderAndServedPrivateNoStoreToAnEditor() throws Exception {
+    void aStrayPreviewFileIsNeverServed() throws Exception {
+        assertTheOriginal(run(withPv("mediapvblog", document(null, true))));
+    }
+
+    @Test
+    void aPrivateFileWithPvIs404ForAReaderAndTheOriginalPrivateNoStoreForAnEditor() throws Exception {
         MediaFile doc = document("privatedir", true);
         markPrivate(doc);
 
-        MockHttpServletResponse reader = run(preview("mediapvblog", doc));
+        MockHttpServletResponse reader = run(withPv("mediapvblog", doc));
         assertEquals(404, reader.getStatus());
         assertEquals(0, reader.getContentAsByteArray().length);
 
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken(user.getUserName(), "n/a", "editor"));
-        MockHttpServletResponse editor = run(preview("mediapvblog", doc));
-        assertEquals(200, editor.getStatus());
-        assertEquals("image/jpeg", editor.getContentType());
+        MockHttpServletResponse editor = run(withPv("mediapvblog", doc));
+        assertTheOriginal(editor);
         assertEquals("private, no-store", editor.getHeader("Cache-Control"));
-        assertArrayEquals(JPEG, editor.getContentAsByteArray());
     }
 
     @Test
-    void anotherWeblogsFilePreviewIs404() throws Exception {
+    void anotherWeblogsFileWithPvIs404() throws Exception {
         otherWeblog = TestUtils.setupWeblog("mediapvother", user);
         MediaFile doc = document(null, true);
         TestUtils.endSession(true);
 
-        MockHttpServletResponse response = run(preview("mediapvother", doc));
+        MockHttpServletResponse response = run(withPv("mediapvother", doc));
 
         assertEquals(404, response.getStatus());
         assertEquals(0, response.getContentAsByteArray().length);
-    }
-
-    @Test
-    void previewRespectsLastModifiedAnd304() throws Exception {
-        MediaFile doc = document(null, true);
-        MockHttpServletResponse first = run(preview("mediapvblog", doc));
-        String lastModified = first.getHeader("Last-Modified");
-        assertNotNull(lastModified);
-
-        MockHttpServletRequest again = preview("mediapvblog", doc);
-        again.addHeader("If-Modified-Since", lastModified);
-        MockHttpServletResponse second = run(again);
-
-        assertEquals(304, second.getStatus());
-        assertEquals(0, second.getContentAsByteArray().length);
-    }
-
-    @Test
-    void thumbnailAndPreviewTogetherAreTheThumbnailRequest() throws Exception {
-        MediaFile doc = document(null, true);
-        MockHttpServletRequest both = preview("mediapvblog", doc);
-        both.setParameter("t", "true");
-
-        MockHttpServletResponse response = run(both);
-
-        // a PDF has no thumbnail, so ?t=true serves the original: pv does not win
-        assertEquals(200, response.getStatus());
-        assertEquals("application/pdf", response.getContentType());
     }
 }

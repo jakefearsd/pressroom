@@ -20,8 +20,6 @@ package com.wikantik.pressroom.business.shortcodes;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.wrapper.MediaFileWrapper;
@@ -29,7 +27,7 @@ import com.wikantik.pressroom.util.I18nMessages;
 
 /**
  * The {@code [file id= title=]} download card: the file's type icon (a PDF
- * with a stored first-page preview shows that instead), its title (else the
+ * shows its icon like any document: there are no previews), its title (else the
  * file name as words), its type label and its size. The title is the card's
  * only link, to the media URL, so the serving rules (a PDF inline, anything
  * else a download) apply unchanged. A blank {@code id} leaves the text as
@@ -37,8 +35,6 @@ import com.wikantik.pressroom.util.I18nMessages;
  * nothing, as {@code [image]} does.
  */
 public class FileShortcode implements ShortcodeHandler {
-
-    private static final Logger log = LoggerFactory.getLogger(FileShortcode.class);
 
     private static final String[] UNITS = {"KB", "MB", "GB", "TB"};
 
@@ -84,10 +80,7 @@ public class FileShortcode implements ShortcodeHandler {
                 GalleryMarkup.fileNameAsAlt(media.getName()));
         String href = media.getPermalink();
 
-        String preview = kind == DocumentKind.PDF ? previewURL(media) : null;
-        String thumb = BlockMarkup.tag("div", "pb-file-thumb", preview == null
-                ? BlockIcons.span(kind.icon())
-                : "<img src=\"" + BlockMarkup.esc(preview) + "\" alt=\"\">");
+        String thumb = BlockMarkup.tag("div", "pb-file-thumb", BlockIcons.span(kind.icon()));
         String label = I18nMessages.getMessages(weblog.getLocale()).getString(kind.labelKey());
         String size = size(media.getLength());
         String meta = BlockMarkup.tag("span", "pb-file-type", BlockMarkup.esc(label))
@@ -96,17 +89,6 @@ public class FileShortcode implements ShortcodeHandler {
                 + BlockMarkup.tag("p", "pb-file-meta", meta);
         return BlockMarkup.finish(BlockMarkup.tag("div", "pb-file pb-file-" + kind.token(),
                 thumb + BlockMarkup.tag("div", "pb-file-body", text)));
-    }
-
-    /** The preview image URL, or null: none stored, or the lookup failed (the card then shows its icon). */
-    private static String previewURL(MediaFileWrapper media) {
-        try {
-            return media.getPreviewURL();
-        } catch (RuntimeException e) {
-            // a display path: the card is complete without its thumbnail
-            log.warn("Could not look up the preview of media file {}", media.getId(), e);
-            return null;
-        }
     }
 
     /**

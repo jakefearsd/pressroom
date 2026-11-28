@@ -41,7 +41,6 @@ import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.CwebpEncoder;
 import com.wikantik.pressroom.business.FileContentManager;
-import com.wikantik.pressroom.business.PreviewFiles;
 import com.wikantik.pressroom.business.FileIOException;
 import com.wikantik.pressroom.business.FileNotFoundException;
 import com.wikantik.pressroom.business.MediaFileManager;
@@ -178,9 +177,9 @@ class MediaFileContentConsistencyTest {
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
         MediaFile mf = mfMgr.getMediaFile(id);
         // What the edit controller sets before the manager checks the upload;
-        // uploads.file.maxsize defaults to 2 MB, so ten is refused.
+        // uploads.file.maxsize defaults to 25 MB, so a hundred is refused.
         mf.setContentType("image/png");
-        mf.setLength(10L * 1024 * 1024);
+        mf.setLength(100L * 1024 * 1024);
         final Weblog weblog = testWeblog;
         assertThrows(FileIOException.class,
                 () -> mfMgr.updateMediaFile(weblog, mf, new ByteArrayInputStream(new byte[] {1, 2, 3})));
@@ -212,25 +211,6 @@ class MediaFileContentConsistencyTest {
     }
 
     // ------------------------------------------------------- derived siblings
-
-    @Test
-    void deleteAndReplaceRemoveThePreviewSibling() throws Exception {
-        byte[] pdf = "%PDF-1.4 fixture".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        String id = upload("guide.pdf", "application/pdf", pdf);
-        PreviewFiles.write(cmgr, testWeblog, id, new byte[] {1, 2, 3});
-        assertTrue(PreviewFiles.exists(cmgr, testWeblog, id), "fixture: the preview exists");
-
-        replace(id, "application/pdf", "%PDF-1.4 other".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        assertGone(PreviewFiles.fileId(id), "a replaced document must not keep the old preview");
-
-        PreviewFiles.write(cmgr, testWeblog, id, new byte[] {4, 5, 6});
-        testWeblog = TestUtils.getManagedWebsite(testWeblog);
-        mfMgr.removeMediaFile(testWeblog, mfMgr.getMediaFile(id));
-        TestUtils.endSession(true);
-        testWeblog = TestUtils.getManagedWebsite(testWeblog);
-        assertGone(PreviewFiles.fileId(id), "a deleted document must not leave its preview");
-        assertGone(id, "and not the original either");
-    }
 
     @Test
     void replacingAnImageRemovesTheRenditionsOfTheOldPixels() throws Exception {

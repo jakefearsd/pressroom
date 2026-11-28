@@ -1988,8 +1988,8 @@ import` takes documents by URL) and use its `id`.
 | `title` | the card's title | the file's name as words (`Annual_Report-2024.pdf` reads "Annual Report 2024") |
 
 `[file]` with no `id` stays as text. An `id` that is unknown, in a private
-folder or another weblog's renders nothing (no error), as `[image]` does. There
-are no PDF page previews in this release: every card shows its type icon.
+folder or another weblog's renders nothing (no error), as `[image]` does. Every
+card shows its type icon; there are no document previews.
 
 ### Icons
 

@@ -56,26 +56,15 @@ class FileShortcodeTest {
     }
 
     @Test
-    void pdfRendersACardWithPreviewTypeLabelSizeAndTitle() {
-        fixture.previews.add("pdf-1");
-
+    void pdfRendersACardWithItsTypeIconTypeLabelSizeAndTitle() {
         String html = render(Map.of("id", "pdf-1", "title", "Annual report"));
 
         assertEquals("\n\n<div class=\"pb-file pb-file-pdf\">"
-                + "<div class=\"pb-file-thumb\">"
-                + "<img src=\"" + PDF_URL + "?pv=true\" alt=\"\"></div>"
+                + "<div class=\"pb-file-thumb\"><span class=\"pb-icon pb-icon-file-text\"></span></div>"
                 + "<div class=\"pb-file-body\"><h3 class=\"pb-file-title\"><a href=\"" + PDF_URL
                 + "\">Annual report</a></h3>"
                 + "<p class=\"pb-file-meta\"><span class=\"pb-file-type\">PDF</span>"
                 + "<span class=\"pb-file-size\">1.2 MB</span></p></div></div>\n\n", html);
-        assertEquals(1, html.split("<a ", -1).length - 1, "one link per card, on the title: " + html);
-    }
-
-    @Test
-    void pdfWithoutAPreviewRendersTheTypeIconInstead() {
-        String html = render(Map.of("id", "pdf-1"));
-
-        assertTrue(html.contains("<div class=\"pb-file-thumb\"><span class=\"pb-icon pb-icon-file-text\"></span></div>"), html);
         assertFalse(html.contains("<img"), html);
         assertFalse(html.contains("pb-file-link"), html);
         assertEquals(1, html.split("<a ", -1).length - 1, "one link per card, on the title: " + html);
@@ -88,7 +77,6 @@ class FileShortcodeTest {
     void nonPdfRendersTheTypeIconAndNoThumbnailImage(String name, String type, String token, String label)
             throws Exception {
         fixture.addFile("f-1", name, type, 2048);
-        fixture.previews.add("f-1");
 
         String html = render(Map.of("id", "f-1"));
 
@@ -213,35 +201,13 @@ class FileShortcodeTest {
         fixture.addFile("d", "a.docx", null, 5000);
         fixture.addFile("n", "a.xyz", null, 0);
         BlockAssertions.assertSurvivesSanitizer(render(Map.of("id", "pdf-1", "title", "A <b>&</b>")));
-        fixture.previews.add("pdf-1");
         BlockAssertions.assertSurvivesSanitizer(render(Map.of("id", "pdf-1", "title", "A")));
         BlockAssertions.assertSurvivesSanitizer(render(Map.of("id", "d")));
         BlockAssertions.assertSurvivesSanitizer(render(Map.of("id", "n")));
     }
 
     @Test
-    void cardShowsPreviewOnceItExists() {
-        String without = render(Map.of("id", "pdf-1"));
-        fixture.previews.add("pdf-1");
-        String with = render(Map.of("id", "pdf-1"));
-
-        assertFalse(without.contains("?pv=true"), without);
-        assertTrue(with.contains("?pv=true"), with);
-    }
-
-    @Test
-    void aFailingPreviewLookupRendersTheIconCard() {
-        when(fixture.weblogger.getFileContentManager()).thenThrow(new IllegalStateException("down"));
-
-        String html = render(Map.of("id", "pdf-1"));
-
-        assertTrue(html.contains("pb-icon-file-text"), html);
-        assertFalse(html.contains("<img"), html);
-    }
-
-    @Test
     void fileInsideASectionAndInAPostRenders() {
-        fixture.previews.add("pdf-1");
         ShortcodeExpander expander = ShortcodeExpander.builtIn(fixture.weblogger, mock(MediaFileManager.class));
 
         String inSection = expander.expand(fixture.context, "[section tone=\"soft\"]Get it:\n\n[file id=\"pdf-1\" title=\"Report\"][/section]");

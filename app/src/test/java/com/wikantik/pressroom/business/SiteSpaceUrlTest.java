@@ -95,8 +95,6 @@ class SiteSpaceUrlTest {
                 strategy.getMediaFileURL(site, "abc123", true));
         assertEquals("/pressroom/site-space/mediaresource/abc123?t=true",
                 strategy.getMediaFileThumbnailURL(site, "abc123", false));
-        assertEquals("/pressroom/site-space/mediaresource/abc123?pv=true",
-                strategy.getMediaFilePreviewURL(site, "abc123", false));
     }
 
     @Test

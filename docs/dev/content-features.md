@@ -217,11 +217,10 @@ so a title with a quote or `</script>` stays inside its string.
 - **`[file id= title=]`** (Sites phase 4): a download card for any public
   media file of the weblog (`FileShortcode`, built like a page block:
   `BlockMarkup`, `PublicMedia`, styled in `showBlockStyles`). `DocumentKind`
-  picks the icon and label from the content type, then the extension; a PDF
-  with a stored `_pv` preview shows it as `img alt=""` in the thumbnail
-  (no link around it: the title's link is the card's only link and its
-  stretched hit area). Nothing writes a preview yet (media.md, "Document
-  previews (`_pv`): DORMANT"), so in 0.19.0 every card shows its icon. The size is formatted
+  picks the icon and label from the content type, then the extension; every
+  card, a PDF's too, shows that type icon (there are no document previews:
+  media.md, "No document previews"). The title's link is the card's only link
+  and its stretched hit area. The size is formatted
   from integers (`1.2 MB`), never through a locale. A private, foreign or
   unknown id renders nothing; a blank id leaves the text as written.
 - **Page blocks** (`[hero]`, `[features]`/`[feature]`, `[cards]`/`[card]`,

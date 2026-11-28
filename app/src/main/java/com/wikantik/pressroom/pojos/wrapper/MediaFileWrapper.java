@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import com.wikantik.pressroom.business.BlurHash;
-import com.wikantik.pressroom.business.PreviewFiles;
 import com.wikantik.pressroom.business.RenditionSupport;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
@@ -157,21 +156,6 @@ public final class MediaFileWrapper {
     /** Permalink to the admin/feed thumbnail (the {@code _sm} rendition). */
     public String getThumbnailURL() {
         return urlStrategy.getMediaFileThumbnailURL(this.pojo.getWeblog(), this.pojo.getId(), true);
-    }
-
-    /** True when a page-one preview image ({@code _pv}) has been rendered for this file. */
-    public boolean isPreviewAvailable() {
-        return PreviewFiles.exists(weblogger.getFileContentManager(), this.pojo.getWeblog(), this.pojo.getId());
-    }
-
-    /**
-     * Permalink to the preview image ({@code ?pv=true}), or null when there is
-     * none -- an {@code <img>} must never be pointed at a URL that 404s.
-     */
-    public String getPreviewURL() {
-        return isPreviewAvailable()
-                ? urlStrategy.getMediaFilePreviewURL(this.pojo.getWeblog(), this.pojo.getId(), true)
-                : null;
     }
 
     /**

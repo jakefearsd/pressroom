@@ -36,7 +36,6 @@ import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.FileContentManager;
-import com.wikantik.pressroom.business.PreviewFiles;
 import com.wikantik.pressroom.business.RenditionSupport;
 import com.wikantik.pressroom.pojos.FileContent;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -105,16 +104,6 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
             response.setHeader("Vary", "Accept");
         }
 
-        // A preview that does not exist is a 404 (never the original: an
-        // <img> must not be handed a PDF), decided before any 304 so a
-        // revalidation cannot answer for a preview that is gone.
-        boolean previewRequest = resourceRequest.isPreview() && !resourceRequest.isThumbnail();
-        if (previewRequest && !PreviewFiles.exists(weblogger.getFileContentManager(), weblog,
-                mediaFile.getId())) {
-            RenderingServletUtils.sendNotFound(response);
-            return;
-        }
-
         // Respond with 304 Not Modified if it is not modified.
         long resourceLastMod = mediaFile.getLastModified();
         if (ModDateHeaderUtil.respondIfNotModified(request, response,
@@ -124,14 +113,7 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
         ModDateHeaderUtil.setLastModifiedHeader(response, resourceLastMod);
 
         Served served = null;
-        if (previewRequest) {
-            served = preview(weblog, mediaFile);
-            if (served == null) {
-                // gone between the check above and now
-                RenderingServletUtils.sendNotFound(response);
-                return;
-            }
-        } else if (resourceRequest.isThumbnail()) {
+        if (resourceRequest.isThumbnail()) {
             served = thumbnail(mediaFile);
         } else if (renditionRequest) {
             served = rendition(request, weblog, mediaFile, resourceRequest.getWidth());
@@ -223,18 +205,6 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
             } else {
                 log.warn("ERROR loading thumbnail for {}", mediaFile.getId());
             }
-            return null;
-        }
-    }
-
-    /** The document's {@code _pv} JPEG, or null when it has none or it cannot be read. */
-    private Served preview(Weblog weblog, MediaFile mediaFile) {
-        try {
-            FileContent pv = weblogger.getFileContentManager()
-                    .getFileContent(weblog, PreviewFiles.fileId(mediaFile.getId()));
-            return new Served("image/jpeg", pv.getInputStream());
-        } catch (FileNotFoundException | FilePathException | UncheckedIOException e) {
-            log.debug("No preview for {}", mediaFile.getId());
             return null;
         }
     }

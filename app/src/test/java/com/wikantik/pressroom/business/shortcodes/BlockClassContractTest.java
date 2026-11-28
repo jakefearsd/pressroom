@@ -69,7 +69,6 @@ class BlockClassContractTest {
             "[cards style=\"large\"][card title=\"C\"]Body[/card][/cards]",
             "[timeline][event when=\"2020\" title=\"A\" place=\"Here\"]Body[/event][/timeline]",
             "[posts title=\"Latest\"]",
-            "[file id=\"f-pdf-pv\" title=\"With preview\"]",
             "[file id=\"f-pdf\"]",
             "[file id=\"f-doc\"]",
             "[file id=\"f-xls\"]",
@@ -81,8 +80,6 @@ class BlockClassContractTest {
     void theHandlersEmitExactlyTheClassesTheBlockStylesName() throws Exception {
         ChildBlockFixture tier = new ChildBlockFixture();
         onePostWithAPicture(tier);
-        tier.addFile("f-pdf-pv", "report.pdf", "application/pdf", 1_258_291);
-        tier.previews.add("f-pdf-pv");
         tier.addFile("f-pdf", "plain.pdf", "application/pdf", 900);
         tier.addFile("f-doc", "letter.docx", null, 20_000);
         tier.addFile("f-xls", "sheet.xlsx", null, 20_000);

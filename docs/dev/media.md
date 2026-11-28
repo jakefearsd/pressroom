@@ -133,43 +133,12 @@ resolves through the index at the end of `CLAUDE.md`.
   (from before V032) is simply not matched. There is no unique constraint, so two concurrent
   identical imports can both store.
 
-## Document previews (`_pv`): DORMANT
+## No document previews
 
-Sites phase 4 built the storage and serving half of a PDF's first-page
-preview; the renderer that would write it is **parked** (an in-process PDFBox
-render of an untrusted file could not be bounded in memory; Jake to choose a
-child-process renderer or dropping previews). **Nothing writes a `_pv` file in
-0.19.0**, so every `[file]` card shows its type icon and `?pv=true` answers 404.
-What exists, ready for a renderer:
-
-- **Storage.** `PreviewFiles`: a JPEG stored as the derived sibling
-  `<mediaId>_pv` beside the original, written through `saveFileContent` (temp
-  file, then move). It is derived data like `_sm` and the ladder:
-  `deleteDerivedFilesQuietly` deletes it on replace, crop and delete, so it
-  never describes bytes the row no longer has.
-- **Serving.** `?pv=true` on the media URL (`WeblogMediaResourceRequest.isPreview`;
-  `?t=true` wins when both are set) serves the `_pv` file as `image/jpeg` through
-  the same `MediaResponseHeaders.apply`. A missing preview is a 404, never the
-  original (an `<img>` must not be handed a PDF), decided **before** the 304
-  check so a revalidation cannot answer for a preview that is gone. A private
-  directory answers 404 on the base path for `?pv=true` exactly as for `?t=true`.
-- **Use.** `MediaFileWrapper.getPreviewURL()` (null without a stored preview;
-  `URLStrategy.getMediaFilePreviewURL`); `FileShortcode` shows it as
-  `img alt=""` in the card's thumbnail, with no link around it.
-
-**Preconditions for any future renderer** (from the parked attempt's review):
-
-- Render untrusted PDFs in a **memory-capped child process** (its own `-Xmx`,
-  a hard kill on a deadline), never in the app's JVM: object streams and
-  cross-reference streams are decoded whole at load, before any per-image
-  check can run, and concurrent decoded streams are not bounded by a
-  per-stream cap. Reuse `ImageDecoding.MAX_PIXELS` for the page raster bound.
-- **Bump the media row's `lastUpdated`** (or serve the `_pv` file's own mtime)
-  when writing a preview: the servlet's 304 uses the row's date, so a stale
-  preview would otherwise be revalidated forever.
-- **Bump `weblog.lastModified`** when a preview lands: a page rendered while the
-  preview was missing is cached with the icon card, and only `lastModified`
-  expires it (`WeblogPageCache`).
-- Write only from bytes the row still describes (check the content hash or
-  `lastUpdated` after rendering), and on any failure keep the icon and log a
-  WARN naming the file (acceptance criterion 2, unmet until then).
+A `[file]` card shows its type icon for every kind of file, PDFs included:
+Pressroom renders no document previews (Jake's ruling in Sites phase 4; the
+spec's first-page thumbnail was dropped). The dormant support phase 4 had built
+for one is gone: no `_pv` sibling file, no `?pv=true` serving branch (the
+parameter is ignored, so such a URL serves the original under the usual refusal
+rules; `MediaResourceServletPvParameterTest`), no preview URL on
+`URLStrategy` or `MediaFileWrapper`.
