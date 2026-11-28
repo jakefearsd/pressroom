@@ -146,7 +146,10 @@ class BlockStylesThemeContractTest {
         }
         assertTrue(blockRules > 40, "expected the block rules, saw " + blockRules);
         assertTrue(unscoped.isEmpty(), "selectors outside :where(scope): " + unscoped);
-        assertTrue(css.contains("body:has(.pb-section)"), "the full-bleed band needs the overflow guard");
+        // The band paints out to the viewport edges with an outset border image (paint, not layout), so
+        // it is full-bleed wherever the theme puts the content column, and needs no page-level rule.
+        assertTrue(css.contains("fill 0 / 0 / 0 100vmax"), "a toned band paints full-bleed:\n" + css);
+        assertFalse(css.contains("body:has("), "no page-level rule:\n" + css);
     }
 
     @Test

@@ -1853,7 +1853,12 @@ wrote it, so read the preview. Rules for all six:
   an unknown `href` target shows no link; a value outside a list of choices
   falls back to the default.
 - `image` and `file` take a **media id** (from `media`), never a URL. `href`
-  takes a page slug (`about`) or a full `http(s)` URL.
+  takes one of this weblog's published page slugs (`about` or `/about`), a full
+  `http(s)` URL, a `mailto:` address, or a `#fragment` on the same page. Other
+  schemes (`tel:`, `javascript:`) are dropped: the content sanitizer allows
+  http, https and mailto only.
+- A body is Markdown. Start its lines at the left margin: a body indented four
+  spaces is a code block, as anywhere else in Markdown.
 - Attribute values are plain text; write a value with a double quote in single
   quotes. Type `[[/hero]]` to show a closer as text. Blocks never take colours,
   styles or classes.
@@ -1862,17 +1867,21 @@ wrote it, so read the preview. Rules for all six:
 
 ### `[hero]` (needs a body)
 
-A banner with a heading line, a short text and an optional button and picture.
+A banner with a short text, an optional button and an optional picture. When
+the body starts with a heading (`## Title`), that heading is shown as the
+hero's large intro line.
 
 | Attribute | Meaning | Default |
 |---|---|---|
 | `image` | media id of a picture | none |
 | `side` | `right`, `left` or `behind`: where the picture sits (`behind` puts it under the text) | `right` |
 | `action` | button text | no button |
-| `href` | button target: page slug or URL | none |
+| `href` | button target: page slug, URL, `mailto:` or `#fragment` | none |
 | `file` | media id of any file (a PDF), used as the button target when `href` is absent or does not resolve | none |
 
-The body is the hero's text. A button needs `action` and a target.
+The body is the hero's text. A button needs `action` and a target. With
+`side="behind"` the picture is decoration under the text (it gets no alt text);
+beside the text it keeps the picture's alt text.
 
 ### `[features]` with `[feature]` children
 
@@ -1898,7 +1907,7 @@ The child body is its text (optional).
 |---|---|---|
 | `title` | **required** | |
 | `image` | media id | none |
-| `href` | page slug or URL; the whole card links there | no link |
+| `href` | page slug, URL, `mailto:` or `#fragment`; the whole card links there (links in the card's text still work) | no link |
 
 ### `[timeline]` with `[event]` children
 
@@ -1929,7 +1938,9 @@ follows the weblog's content (edits, trash, unpublish) like any other text.
 
 ### `[section]` (needs a body)
 
-A full-width band around other content: Markdown text and any other blocks.
+A full-width band around other content: Markdown text and any other blocks. A
+section with nothing inside it stays as text, so the Insert form starts it with
+a placeholder line to write over.
 
 | Attribute | Meaning | Default |
 |---|---|---|

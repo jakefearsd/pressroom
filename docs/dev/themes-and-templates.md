@@ -760,12 +760,26 @@ content assets ships the blocks: one `<style>` block and one
 `<link href="$url.site/images/blocks/icons.css">`.
 `BlockStylesThemeContractTest` pins both counts per theme.
 
-- **Scope and specificity.** Every rule is `:where($pressroomContentScope) .pb-...`,
-  specificity zero, so a theme's own rule for the same element wins. The one
-  selector outside the scope is `body:has(.pb-section) { overflow-x: clip }`
-  (the full-bleed section band is `100vw` and would scroll sideways under a
-  scrollbar); the test exempts exactly it. A band assumes a centred content
-  column; nested sections drop the bleed.
+- **Scope and specificity.** Every rule starts `:where($pressroomContentScope)`,
+  which adds nothing. Layout rules name one block class (`.pb-cards-grid`), so a
+  theme's own rule for that class wins. The parts a theme's generic prose rules
+  would restyle are named as a compound that out-ranks them: titles
+  (`.pb-card .pb-card-title`, 0,2,0, beats `.tg-entry-content h3` and
+  `.fd-prose h3`, whose top margin pushed titles off their icons and timeline
+  dots), the button (`.pb-hero .pb-hero-actions a.pb-button`, 0,3,1, beats
+  `body.qj .qj-prose a`, 0,2,2, which painted its label in the button's own
+  colour), title links and links on strong and accent bands. A theme restyles
+  those by naming the pb- class under its body class. Every pb- class a handler
+  emits is styled and every one styled is emitted (`BlockClassContractTest`).
+- **Full-bleed bands.** A toned `[section]` paints the viewport's width with an
+  outset border image (`border-image: conic-gradient(var(--pb-band) 0 0) fill 0
+  / 0 / 0 100vmax`): paint, not layout, so it works for an off-centre column
+  (journal, travel) and never scrolls sideways; no page-level rule. A toned
+  section nested in another is a rounded panel in the column instead.
+- **Seen, not only tested.** The phase-3 fix wave looked at every block on the
+  four themes at 1280px and 390px (screenshots in the phase's SDD directory);
+  `BlockScreensIT` re-takes them and asserts the computed-style facts that broke
+  (button label colour, title beside its dot, no sideways scroll).
 - **The `--pb-*` contract.** Every colour, radius, gap and font the blocks use
   is `var(--pb-x, fallback)`, and each shared theme sets all fifteen from its
   own palette in its `*-custom.css` (so the blocks follow the theme's dark

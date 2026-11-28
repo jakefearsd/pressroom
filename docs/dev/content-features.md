@@ -226,8 +226,13 @@ so a title with a quote or `</script>` stays inside its string.
     container blocks extend `ChildListShortcode`. Copy none of that skeleton
     into a new block.
   - **The markup contract** is the class names the base block styles style
-    (`weblog.vm`, the showBlockStyles macro; table of properties and contrast
-    in themes-and-templates.md). A handler and the CSS change in one commit.
+    (`weblog.vm`, the showBlockStyles macro, whose comment lists the markup;
+    table of properties and contrast in themes-and-templates.md). A handler
+    and the CSS change in one commit; `BlockClassContractTest` fails on a
+    class emitted and not styled, or styled and not emitted. A card's link is
+    on its title only (its stretched hit area covers the card; links in the
+    body sit above it). The hero picture loads eagerly and is decorative
+    (`alt=""`) when it sits behind the text.
     Only `div span p h2 h3 ul ol li a img picture source figure figcaption`
     plus `class` are used, so every block survives `HTMLSanitizer` unchanged
     (`BlockAssertions.assertSurvivesSanitizer` in each handler test). Output is
@@ -258,13 +263,16 @@ so a title with a quote or `</script>` stays inside its string.
     `block-icons.txt`: an unknown name renders no icon. Text values go through
     `BlockMarkup.esc`; no block emits `style=` or a colour an author chose.
   - **Facts worth knowing.** `[hero]` takes its button target from `href`
-    (a page slug or a URL, resolved by `BlockLinks`); when `href` does not
+    (resolved by `BlockLinks`: a published page slug, with or without one
+    leading slash, an http(s) URL, `mailto:` or `#fragment`; `tel:` is refused
+    because the sanitizer would strip it); when `href` does not
     resolve it falls back to `file=`, a media id of any type (a PDF, a CV)
     served by permalink; no target, no button. `[posts]` lists this weblog's
     published posts newest first: `count` default 3, a value of 0 or below
     clamps to 1, garbage falls back to 3, above 12 clamps to 12; an unknown
     `category` or a blog with no posts renders the empty string (no heading).
-    `[posts]` renders no excerpt (it reads no post text, so it cannot recurse).
+    `[posts]` renders no excerpt (it reads no post text, so it cannot recurse);
+    a post without a title is linked by its date.
     `tone` is `soft|strong|accent`; `side` is `right|left|behind`.
   - **Nesting.** `[section]` holds any blocks and prose: the expander
     expands depth-first, so an inner block is HTML by the time the section
