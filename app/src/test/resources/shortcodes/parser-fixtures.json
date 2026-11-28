@@ -1,0 +1,1025 @@
+{
+ "cases": [
+  {
+   "name": "different names nest, the inner one first",
+   "names": [
+    "a",
+    "b"
+   ],
+   "text": "[a]x [b k=1] y[/a]",
+   "expect": [
+    {
+     "name": "b",
+     "attributes": [
+      [
+       "k",
+       "1"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x [b k=1] y"
+    }
+   ]
+  },
+  {
+   "name": "same-name tags pair inside-out",
+   "names": [
+    "a"
+   ],
+   "text": "[a]outer [a]inner[/a] tail[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "inner"
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "outer [a]inner[/a] tail"
+    }
+   ]
+  },
+  {
+   "name": "adjacent same-name pairs",
+   "names": [
+    "a"
+   ],
+   "text": "[a x=1][a x=2][/a][/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "2"
+      ]
+     ],
+     "body": ""
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": "[a x=2][/a]"
+    }
+   ]
+  },
+  {
+   "name": "sequential pairs pair first with first",
+   "names": [
+    "a"
+   ],
+   "text": "[a]one[/a] and [a]two[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "one"
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "two"
+    }
+   ]
+  },
+  {
+   "name": "a prose mention of the closer stays inside the body (greedy last closer)",
+   "names": [
+    "a"
+   ],
+   "text": "[a]read the docs, e.g. [/a] as an example, then close[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "read the docs, e.g. [/a] as an example, then close"
+    }
+   ]
+  },
+  {
+   "name": "sequential pairs after a prose mention still pair correctly",
+   "names": [
+    "a"
+   ],
+   "text": "[a]one [/a] more[/a] and [a]two[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "one [/a] more"
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "two"
+    }
+   ]
+  },
+  {
+   "name": "an inner open without its own closer falls back to self-closing",
+   "names": [
+    "a"
+   ],
+   "text": "[a]a [a k=b] c[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "k",
+       "b"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "a [a k=b] c"
+    }
+   ]
+  },
+  {
+   "name": "more opens than closers: the outer takes the written closer",
+   "names": [
+    "a"
+   ],
+   "text": "[a]a [a]b[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "a [a]b"
+    }
+   ]
+  },
+  {
+   "name": "an explicitly self-closed inner does not consume the outer closer",
+   "names": [
+    "a"
+   ],
+   "text": "[a]a [a w=b /] c[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "w",
+       "b"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "a [a w=b /] c"
+    }
+   ]
+  },
+  {
+   "name": "a self-closed tag does not capture a later closer",
+   "names": [
+    "a"
+   ],
+   "text": "[a w=x /] and [/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "w",
+       "x"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a closer look-alike in a registered tag quoted value is a value",
+   "names": [
+    "a",
+    "b"
+   ],
+   "text": "[a]x[b caption=\"[/a]\"]y[/a]",
+   "expect": [
+    {
+     "name": "b",
+     "attributes": [
+      [
+       "caption",
+       "[/a]"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x[b caption=\"[/a]\"]y"
+    }
+   ]
+  },
+  {
+   "name": "a closer look-alike in an unknown tag quoted value is a value",
+   "names": [
+    "a"
+   ],
+   "text": "[a]x[g caption=\"[/a]\"]y[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x[g caption=\"[/a]\"]y"
+    }
+   ]
+  },
+  {
+   "name": "a closing bracket inside double quotes stays in the value",
+   "names": [
+    "e"
+   ],
+   "text": "before [e caption=\"a]b\"] after",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "caption",
+       "a]b"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "brackets inside single quotes stay in the value",
+   "names": [
+    "e"
+   ],
+   "text": "[e caption='a]b' alt='[x' ]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "caption",
+       "a]b"
+      ],
+      [
+       "alt",
+       "[x"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a whole shortcode inside a quoted value is just a value",
+   "names": [
+    "e",
+    "u"
+   ],
+   "text": "[e caption=\"use [u word=x] here\"]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "caption",
+       "use [u word=x] here"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "double-quoted, single-quoted and bare values",
+   "names": [
+    "e"
+   ],
+   "text": "[e a=\"1 2\" b='3 4' c=5]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "a",
+       "1 2"
+      ],
+      [
+       "b",
+       "3 4"
+      ],
+      [
+       "c",
+       "5"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "keys are lower-cased and may hold hyphens",
+   "names": [
+    "e"
+   ],
+   "text": "[e KEY=v Other-Key=\"X\"]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "key",
+       "v"
+      ],
+      [
+       "other-key",
+       "X"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "an empty quoted value is kept",
+   "names": [
+    "e"
+   ],
+   "text": "[e alt=\"\"]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "alt",
+       ""
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "whitespace around the equals sign",
+   "names": [
+    "e"
+   ],
+   "text": "[e a = \"1\"   b= 2]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a duplicate key keeps its first position and its last value",
+   "names": [
+    "e"
+   ],
+   "text": "[e k=1 j=2 k=3]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "k",
+       "3"
+      ],
+      [
+       "j",
+       "2"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "names are case-insensitive, closers too",
+   "names": [
+    "e"
+   ],
+   "text": "[E x=1]body[/e] [e]b2[/E]",
+   "expect": [
+    {
+     "name": "e",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": "body"
+    },
+    {
+     "name": "e",
+     "attributes": [],
+     "body": "b2"
+    }
+   ]
+  },
+  {
+   "name": "a doubled bracket escapes an open tag",
+   "names": [
+    "a"
+   ],
+   "text": "see [[a x=1]] here",
+   "expect": []
+  },
+  {
+   "name": "an escaped closer outside any tag",
+   "names": [
+    "a"
+   ],
+   "text": "write [[/a]] to close",
+   "expect": []
+  },
+  {
+   "name": "an escaped tag next to a real one",
+   "names": [
+    "a"
+   ],
+   "text": "[[a w=a]] vs [a w=b]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "w",
+       "b"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a doubled open bracket without the closing pair is text then a real tag",
+   "names": [
+    "a"
+   ],
+   "text": "tail [[a x=1]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "an escaped closer without its closing pair is not an escape",
+   "names": [
+    "a"
+   ],
+   "text": "x [[/a] y [a k=1]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "k",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "an escaped closer inside a body does not end it",
+   "names": [
+    "a"
+   ],
+   "text": "[a]docs say [[/a]] here[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "docs say [/a] here",
+     "written": "docs say [[/a]] here"
+    }
+   ]
+  },
+  {
+   "name": "an escaped open inside a body does not nest",
+   "names": [
+    "a"
+   ],
+   "text": "[a]x [[a k=1]] z[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x [a k=1] z",
+     "written": "x [[a k=1]] z"
+    }
+   ]
+  },
+  {
+   "name": "an escaped unknown name is left alone",
+   "names": [
+    "a"
+   ],
+   "text": "docs [[g]] and [[/g]] [a]x[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x"
+    }
+   ]
+  },
+  {
+   "name": "unknown names are ignored",
+   "names": [
+    "a"
+   ],
+   "text": "[zzz k=1] [a]x[/a] [zzz]y[/zzz]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "x"
+    }
+   ]
+  },
+  {
+   "name": "an unknown tag does not hide a registered one inside its body",
+   "names": [
+    "a"
+   ],
+   "text": "[zzz][a k=1][/zzz]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "k",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a slash right after the name self-closes",
+   "names": [
+    "a"
+   ],
+   "text": "a [a/] b",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a slash after attributes self-closes",
+   "names": [
+    "a"
+   ],
+   "text": "[a x=\"1\" /] [a x=1 /] [a x=1/]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a bare value followed by a slash: the slash is the self-close",
+   "names": [
+    "a"
+   ],
+   "text": "[a url=http://x.y/] tail",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "url",
+       "http://x.y"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "no closer anywhere: no body",
+   "names": [
+    "a"
+   ],
+   "text": "before [a w=x] after [a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "w",
+       "x"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "a closer with no opener is left alone",
+   "names": [
+    "a"
+   ],
+   "text": "stray [/a] closer",
+   "expect": []
+  },
+  {
+   "name": "an unterminated tag is left alone",
+   "names": [
+    "a"
+   ],
+   "text": "oops [a word=x with no close bracket",
+   "expect": []
+  },
+  {
+   "name": "an unterminated quote leaves the tag alone",
+   "names": [
+    "e"
+   ],
+   "text": "[e caption=\"a]b] after",
+   "expect": []
+  },
+  {
+   "name": "an unterminated quote after a good tag",
+   "names": [
+    "a"
+   ],
+   "text": "[a k=1] then [a k=\"oops] more",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "k",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "brackets that are not shortcodes",
+   "names": [
+    "a"
+   ],
+   "text": "arrays[0] and [1,2,3] and [ spaced ] and [-a]",
+   "expect": []
+  },
+  {
+   "name": "a malformed inner same-name tag neither consumes a closer nor derails the outer",
+   "names": [
+    "a"
+   ],
+   "text": "[a]a [a \"x b[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "a [a \"x b"
+    }
+   ]
+  },
+  {
+   "name": "a tag across lines",
+   "names": [
+    "a"
+   ],
+   "text": "[a\n x=\"1\"\n]\nbody\n[/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": "\nbody\n"
+    }
+   ]
+  },
+  {
+   "name": "siblings and containers in walk order",
+   "names": [
+    "a",
+    "b"
+   ],
+   "text": "[a][b]1[/b] and [b]2[/b][/a] [b]3[/b]",
+   "expect": [
+    {
+     "name": "b",
+     "attributes": [],
+     "body": "1"
+    },
+    {
+     "name": "b",
+     "attributes": [],
+     "body": "2"
+    },
+    {
+     "name": "a",
+     "attributes": [],
+     "body": "[b]1[/b] and [b]2[/b]"
+    },
+    {
+     "name": "b",
+     "attributes": [],
+     "body": "3"
+    }
+   ]
+  },
+  {
+   "name": "an empty body",
+   "names": [
+    "a"
+   ],
+   "text": "[a][/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [],
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "two tags back to back",
+   "names": [
+    "a",
+    "b"
+   ],
+   "text": "[a x=1][b y=2]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    },
+    {
+     "name": "b",
+     "attributes": [
+      [
+       "y",
+       "2"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "nesting deeper than 10: the depth-11 tag is not visited",
+   "names": [
+    "a"
+   ],
+   "text": "[a n=0][a n=1][a n=2][a n=3][a n=4][a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "10"
+      ]
+     ],
+     "body": "[a n=11][a n=12]core[/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "9"
+      ]
+     ],
+     "body": "[a n=10][a n=11][a n=12]core[/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "8"
+      ]
+     ],
+     "body": "[a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "7"
+      ]
+     ],
+     "body": "[a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "6"
+      ]
+     ],
+     "body": "[a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "5"
+      ]
+     ],
+     "body": "[a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "4"
+      ]
+     ],
+     "body": "[a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "3"
+      ]
+     ],
+     "body": "[a n=4][a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "2"
+      ]
+     ],
+     "body": "[a n=3][a n=4][a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "1"
+      ]
+     ],
+     "body": "[a n=2][a n=3][a n=4][a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a]"
+    },
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "n",
+       "0"
+      ]
+     ],
+     "body": "[a n=1][a n=2][a n=3][a n=4][a n=5][a n=6][a n=7][a n=8][a n=9][a n=10][a n=11][a n=12]core[/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a][/a]"
+    }
+   ]
+  },
+  {
+   "name": "an unterminated word run of 2000 characters",
+   "names": [
+    "word"
+   ],
+   "text": "[word xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "expect": []
+  },
+  {
+   "name": "an unclosed word run is closed by the next bracket and swallows a tag after it",
+   "names": [
+    "word",
+    "a"
+   ],
+   "text": "[word x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x \n[a k=1]x[/a]",
+   "expect": [
+    {
+     "name": "word",
+     "attributes": [
+      [
+       "k",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "hundreds of quoted values in one tag",
+   "names": [
+    "a"
+   ],
+   "text": "[a q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\" q=\"b\"]",
+   "expect": [
+    {
+     "name": "a",
+     "attributes": [
+      [
+       "q",
+       "b"
+      ]
+     ],
+     "body": null
+    }
+   ]
+  }
+ ]
+}
