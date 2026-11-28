@@ -74,6 +74,27 @@ body.pf {
     -webkit-font-smoothing: antialiased;
 }
 
+/* Page-block contract: the fifteen --pb-* properties the base block styles read (see the
+   showBlockStyles macro in weblog.vm), set from this theme's own tokens so the blocks follow
+   its palette. Text contrast, light / dark: dark only: accent button 7.68, soft band 14.73, strong band 15.72, muted text on soft band 5.63. */
+body.pf {
+    --pb-ink: var(--pf-fg);
+    --pb-ink-soft: var(--pf-muted);
+    --pb-surface: var(--pf-surface);
+    --pb-line: var(--pf-line);
+    --pb-accent: var(--pf-accent);
+    --pb-accent-ink: var(--pf-bg);
+    --pb-radius: 4px;
+    --pb-gap: 1.5rem;
+    --pb-font-heading: var(--pf-font);
+    --pb-tone-soft-bg: var(--pf-surface);
+    --pb-tone-soft-ink: var(--pf-fg);
+    --pb-tone-strong-bg: var(--pf-fg);
+    --pb-tone-strong-ink: var(--pf-bg);
+    --pb-tone-accent-bg: var(--pf-accent);
+    --pb-tone-accent-ink: var(--pf-bg);
+}
+
 /* Page width = Wide, the blog setting (the body carries the wide class):
  * the same columns, wider, and a longer line. Every width above reads these
  * tokens, so this one rule is the whole of the wide layout. Below the wide

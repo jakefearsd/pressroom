@@ -50,6 +50,27 @@ body.tg {
     line-height: 1.65;
 }
 
+/* Page-block contract: the fifteen --pb-* properties the base block styles read (see the
+   showBlockStyles macro in weblog.vm), set from this theme's own tokens so the blocks follow
+   its palette. Text contrast, light / dark: light only: accent button 6.09, soft band 12.66, strong band 14.16, muted text on soft band 4.64. */
+body.tg {
+    --pb-ink: var(--tg-ink);
+    --pb-ink-soft: var(--tg-muted);
+    --pb-surface: #ffffff;
+    --pb-line: var(--tg-line);
+    --pb-accent: var(--tg-accent);
+    --pb-accent-ink: #ffffff;
+    --pb-radius: var(--tg-radius);
+    --pb-gap: 1.5rem;
+    --pb-font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --pb-tone-soft-bg: color-mix(in srgb, var(--tg-accent) 8%, var(--tg-paper));
+    --pb-tone-soft-ink: var(--tg-ink);
+    --pb-tone-strong-bg: var(--tg-ink);
+    --pb-tone-strong-ink: var(--tg-paper);
+    --pb-tone-accent-bg: var(--tg-accent);
+    --pb-tone-accent-ink: #ffffff;
+}
+
 /* Page width = Wide, the blog setting (the body carries the wide class):
  * the same columns, wider, and a longer line. Every width above reads these
  * tokens, so this one rule is the whole of the wide layout. Below the wide

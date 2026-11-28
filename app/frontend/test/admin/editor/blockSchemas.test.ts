@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { BLOCK_ICON_NAMES } from '../../../src/admin/editor/blockIcons';
 import { BLOCK_SCHEMAS, BLOCK_TAG_NAMES, parentBlockOf, schemaOf } from '../../../src/admin/editor/blockSchemas';
 import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
@@ -13,8 +13,7 @@ describe('blockSchemas', () => {
     expect(BLOCK_SCHEMAS).toEqual(JSON.parse(readFileSync(`${RESOURCES}/block-schemas.json`, 'utf8')));
   });
 
-  // block-icons.txt arrives with the block styles task (vendored icons); the check runs as soon as the file is on the branch.
-  it.skipIf(!existsSync(ICON_LIST))('mirrors block-icons.txt', () => {
+  it('mirrors block-icons.txt', () => {
     const names = readFileSync(ICON_LIST, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l !== '');
     expect([...BLOCK_ICON_NAMES]).toEqual(names);
   });
