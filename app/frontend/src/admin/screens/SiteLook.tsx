@@ -5,9 +5,9 @@ import { useT } from '../i18n/messages';
 import { DENSITIES, HEADERS, IMAGES, PALETTES, TYPE_PAIRS, labelKey, type ListField } from './siteLookLabels';
 import { MediaChooser } from './media/MediaChooser';
 
-/** The site look as the form holds it: the five list values (enum names) and the logo's media id ('' for none). */
+/** The site look as the form holds it: the five list values (enum names), the logo's and the favicon's media ids ('' for none). */
 export interface SiteValues {
-  sitePalette: string; siteTypePair: string; siteHeader: string; siteDensity: string; siteImages: string; siteLogo: string;
+  sitePalette: string; siteTypePair: string; siteHeader: string; siteDensity: string; siteImages: string; siteLogo: string; favicon: string;
 }
 
 type ControlProps = { id?: string; className?: string; 'aria-invalid'?: true };
@@ -37,9 +37,11 @@ const plain = (field: string, base: string): ControlProps => ({ id: `site_${fiel
 /** The "Site look" section of the settings screen: five named choices and a logo. */
 export function SiteLook({ values, onChange, handle, theme, fieldProps = plain, feedback = () => null }: Props) {
   const t = useT();
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<'siteLogo' | 'favicon' | null>(null);
   const logo = useMediaFile(handle, values.siteLogo, values.siteLogo !== '');
+  const favicon = useMediaFile(handle, values.favicon, values.favicon !== '');
   const logoControl = fieldProps('siteLogo', 'btn btn-secondary btn-sm');
+  const faviconControl = fieldProps('favicon', 'btn btn-secondary btn-sm');
   return (
     <>
       <div className="row mb-3">
@@ -75,7 +77,7 @@ export function SiteLook({ values, onChange, handle, theme, fieldProps = plain, 
               <img id="site_logo_preview" src={logo.data.url} alt="" style={{ maxHeight: '64px', maxWidth: '240px' }} />
             </div>
           )}
-          <button type="button" {...logoControl} onClick={() => { setChoosing(true); }}>
+          <button type="button" {...logoControl} onClick={() => { setChoosing('siteLogo'); }}>
             {t('weblogEdit.chooseImage')}
           </button>
           {values.siteLogo === '' ? null : (
@@ -88,11 +90,32 @@ export function SiteLook({ values, onChange, handle, theme, fieldProps = plain, 
           {feedback('siteLogo')}
         </div>
       </div>
-      {choosing ? (
+      <div className="row mb-3" role="group" aria-labelledby="site_favicon_label">
+        <span className="col-sm-3 col-form-label" id="site_favicon_label">{t('weblogSettings.site.favicon')}</span>
+        <div className="col-sm-9">
+          {values.favicon === '' || favicon.data?.url === undefined ? null : (
+            <div className="mb-2">
+              <img id="site_favicon_preview" src={favicon.data.url} alt="" style={{ maxHeight: '32px', maxWidth: '32px' }} />
+            </div>
+          )}
+          <button type="button" {...faviconControl} onClick={() => { setChoosing('favicon'); }}>
+            {t('weblogSettings.site.favicon.choose')}
+          </button>
+          {values.favicon === '' ? null : (
+            <button type="button" className="btn btn-outline-danger btn-sm" id="site_favicon_remove"
+                    onClick={() => { onChange('favicon', ''); }}>
+              {t('weblogSettings.site.favicon.remove')}
+            </button>
+          )}
+          <div className="form-text">{t('weblogSettings.site.favicon.help')}</div>
+          {feedback('favicon')}
+        </div>
+      </div>
+      {choosing === null ? null : (
         <MediaChooser handle={handle} imagesOnly
-                      onSelect={(media) => { setChoosing(false); onChange('siteLogo', media.id); }}
-                      onCancel={() => { setChoosing(false); }} />
-      ) : null}
+                      onSelect={(media) => { onChange(choosing, media.id); setChoosing(null); }}
+                      onCancel={() => { setChoosing(null); }} />
+      )}
     </>
   );
 }

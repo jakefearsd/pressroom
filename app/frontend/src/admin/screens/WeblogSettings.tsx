@@ -55,13 +55,14 @@ export function valuesOf(w: WeblogView): Values {
     customDomain: text(w.customDomain),
     sitePalette: known('sitePalette', w.sitePalette), siteTypePair: known('siteTypePair', w.siteTypePair),
     siteHeader: known('siteHeader', w.siteHeader), siteDensity: known('siteDensity', w.siteDensity),
-    siteImages: known('siteImages', w.siteImages), siteLogo: text(w.siteLogo)
+    siteImages: known('siteImages', w.siteImages), siteLogo: text(w.siteLogo), favicon: text(w.favicon)
   };
 }
 
 /** Fields the API can remove: a changed value that is now blank goes in `clear`, never as "". */
 const CLEARABLE = ['tagline', 'copyright', 'icon', 'about', 'newsletterListUuid', 'customDomain', 'placeLocality',
-  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'privacyPage', 'placeType', 'siteLogo'] as const;
+  'placeRegion', 'placeCountry', 'bookingUrl', 'businessId', 'frontPage', 'privacyPage', 'placeType', 'siteLogo',
+  'favicon'] as const;
 const PLAIN_TEXT = ['name', 'emailAddress', 'locale', 'timeZone', 'entryOrder', 'pageWidth', 'sitePalette',
   'siteTypePair', 'siteHeader', 'siteDensity', 'siteImages'] as const;
 const FLAGS = ['active', 'commentsEnabled', 'commentNotify', 'showMoreFromSite', 'shareRowEnabled'] as const;
