@@ -52,7 +52,7 @@
 <main class="qj-main qj-main-entry" id="main">
     <article class="qj-reading">
         <h1 class="qj-h1">$utils.escapeHTML($model.page.title)</h1>
-        <div class="qj-prose">$model.page.renderedContent</div>
+        <div class="qj-prose">$!model.page.renderedContent</div>
         ## A strand page lists its parts beneath its text (weblog.vm).
         #showStrandParts($model.page)
     </article>
