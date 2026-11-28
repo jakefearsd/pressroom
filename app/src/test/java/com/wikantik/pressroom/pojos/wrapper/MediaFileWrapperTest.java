@@ -198,6 +198,13 @@ class MediaFileWrapperTest {
     }
 
     @Test
+    void lengthIsTheStoredByteCount() {
+        pojo.setLength(1_258_291L);
+
+        assertEquals(1_258_291L, wrapper.getLength());
+    }
+
+    @Test
     void previewUrlIsNullWithoutAPreviewAndCarriesPvTrueWithOne() throws Exception {
         when(urls.getMediaFileURL(weblog, pojo.getId(), true)).thenReturn(PERMALINK);
         when(urls.getMediaFilePreviewURL(weblog, pojo.getId(), true)).thenReturn(PERMALINK + "?pv=true");

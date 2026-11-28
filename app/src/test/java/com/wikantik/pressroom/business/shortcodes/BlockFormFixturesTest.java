@@ -65,7 +65,7 @@ class BlockFormFixturesTest {
     private static final String RESOURCE = "/shortcodes/block-forms.json";
 
     private static final Map<String, String> ROOT_CLASS = Map.of("hero", "pb-hero", "features", "pb-features",
-            "cards", "pb-cards", "timeline", "pb-timeline", "posts", "pb-posts", "section", "pb-section");
+            "cards", "pb-cards", "timeline", "pb-timeline", "posts", "pb-posts", "section", "pb-section", "file", "pb-file");
 
     @TestFactory
     List<DynamicTest> everyFormWrittenTextRendersItsBlock() throws Exception {
@@ -79,7 +79,7 @@ class BlockFormFixturesTest {
             String name = index++ + " " + fixture.get("block").asString() + ": " + fixture.get("note").asString();
             tests.add(dynamicTest(name, () -> check(fixture)));
         }
-        assertEquals(10, tests.size(), "block-forms.json is expected to hold ten fixtures");
+        assertEquals(12, tests.size(), "block-forms.json is expected to hold twelve fixtures");
         return tests;
     }
 
@@ -100,7 +100,7 @@ class BlockFormFixturesTest {
                         || html.contains("class=\"" + ROOT_CLASS.get(block) + "-")
                         || html.contains("class=\"pb-cards-"),
                 "the " + block + " block did not render:\n" + html);
-        assertFalse(html.matches("(?s).*\\[/?(hero|features|feature|cards|card|timeline|event|posts|section)[ \\]].*"),
+        assertFalse(html.matches("(?s).*\\[/?(hero|features|feature|cards|card|timeline|event|posts|section|file)[ \\]].*"),
                 "shortcode text is left behind:\n" + html);
         values(block, fixture.get("values"), html);
         JsonNode items = fixture.get("items");
@@ -151,7 +151,7 @@ class BlockFormFixturesTest {
                 case "tone" -> assertTrue(html.contains("pb-tone-" + value), name + ":\n" + html);
                 case "icon" -> assertTrue(values.has("image") || html.contains("pb-icon-" + value),
                         "an image wins over an icon; otherwise the icon shows:\n" + html);
-                case "image", "file" -> assertTrue(html.contains("mediaresource/mf-1"), name + ":\n" + html);
+                case "image", "file", "id" -> assertTrue(html.contains("mediaresource/mf-1"), name + ":\n" + html);
                 case "action" -> assertTrue(!hasTarget(values) || html.contains(escaped(value)), name + ":\n" + html);
                 case "when", "place" -> assertTrue(html.contains(escaped(value)), name + ":\n" + html);
                 case "title" -> assertTrue("posts".equals(block)

@@ -164,5 +164,30 @@
     },
     "extras": [],
     "text": "[section tone=\"accent\"]\nBlocks and text go here.\n[/section]"
+  },
+  {
+    "note": "a PDF by id, a title and an unknown attribute that is kept",
+    "block": "file",
+    "values": {
+      "id": "m2",
+      "title": "Annual report"
+    },
+    "extras": [
+      [
+        "data-x",
+        "y"
+      ]
+    ],
+    "text": "[file id=\"m2\" title=\"Annual report\" data-x=\"y\"]"
+  },
+  {
+    "note": "a document with an id and a title, as the Insert form writes it",
+    "block": "file",
+    "values": {
+      "id": "m1",
+      "title": "CV"
+    },
+    "extras": [],
+    "text": "[file id=\"m1\" title=\"CV\"]"
   }
 ]
