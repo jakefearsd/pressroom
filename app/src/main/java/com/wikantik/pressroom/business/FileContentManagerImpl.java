@@ -286,10 +286,10 @@ public class FileContentManagerImpl implements FileContentManager {
         }
 
         // second check, does upload exceed max size for file?
-        BigDecimal maxFileMB = new BigDecimal(
-                WebloggerRuntimeConfig.getProperty("uploads.file.maxsize"));
-        int maxFileBytes = (int) (PressroomConstants.ONE_MB_IN_BYTES * maxFileMB
-                .doubleValue());
+        // video and audio answer to uploads.av.maxsize, everything else to uploads.file.maxsize;
+        // bytes are a long: an int overflows above 2047 MB
+        BigDecimal maxFileMB = UploadLimits.maxMegabytes(contentType, fileName);
+        long maxFileBytes = UploadLimits.maxBytes(contentType, fileName);
         log.debug("max allowed file size = {}", maxFileBytes);
         log.debug("attempted save file size = {}", size);
         if (size > maxFileBytes) {

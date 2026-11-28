@@ -915,6 +915,8 @@ setting an operator changes shows in the next response.
 | `limits.maxBodyBytes` | The largest JSON request body, in bytes (see Errors, 413). |
 | `limits.maxListLimit` | The largest page a list answers (200); a bigger `limit` is capped to it. |
 | `limits.entryTextMaxChars` | The most characters an entry's text may hold. |
+| `limits.uploadFileBytes` | The largest image or document upload, in bytes (the `uploads.file.maxsize` setting). Read afresh on every request. |
+| `limits.uploadAvBytes` | The largest video or audio upload, in bytes (the `uploads.av.maxsize` setting, 90 MB by default). Read afresh on every request. |
 | `trashRetentionDays` | Days a trashed entry is kept before the sweep deletes it for good: negative keeps it until someone deletes it, 0 deletes it on the next sweep. Read afresh on every request. |
 | `maxEntriesPerPage` | The most entries a weblog may show on one page (the `site.pages.maxEntries` setting): the ceiling a settings save refuses above. Read afresh on every request. |
 | `pageTrashRetentionDays` | The same for a trashed page (the page trash has its own setting). |

@@ -9225,9 +9225,19 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "The most characters an entry's text may hold."
+          },
+          "uploadFileBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The largest image or document upload, in bytes (uploads.file.maxsize); the upload screen refuses a larger file before sending it."
+          },
+          "uploadAvBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The largest video or audio upload, in bytes (uploads.av.maxsize)."
           }
         },
-        "required" : [ "entryTextMaxChars", "maxBodyBytes", "maxListLimit" ]
+        "required" : [ "entryTextMaxChars", "maxBodyBytes", "maxListLimit", "uploadAvBytes", "uploadFileBytes" ]
       },
       "MetaView" : {
         "type" : "object",

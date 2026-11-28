@@ -50,6 +50,7 @@ class UploadLimitDefaultsTest {
 
     private static final String FILE = "uploads.file.maxsize";
     private static final String DIR = "uploads.dir.maxsize";
+    private static final String AV = "uploads.av.maxsize";
 
     @BeforeEach
     void setUp() throws Exception {
@@ -57,14 +58,16 @@ class UploadLimitDefaultsTest {
     }
 
     @Test
-    void defaultsAre25MbPerFileAnd1GbPerBlog() throws Exception {
+    void defaultsArePinned() throws Exception {
         assertEquals("25.00", propertyDef(FILE).getDefaultValue());
-        assertEquals("1024.00", propertyDef(DIR).getDefaultValue());
+        assertEquals("90.00", propertyDef(AV).getDefaultValue());
+        assertEquals("3072.00", propertyDef(DIR).getDefaultValue());
 
         // What a fresh install stores, then what the upload code makes of it.
         Map<String, RuntimeConfigProperty> seeded = seedInto(new HashMap<>());
         assertEquals("25.00", seeded.get(FILE).getValue());
-        assertEquals("1024.00", seeded.get(DIR).getValue());
+        assertEquals("3072.00", seeded.get(DIR).getValue());
+        assertEquals("90.00", seeded.get(AV).getValue());
 
         String previous = stored(FILE);
         try {
@@ -72,6 +75,41 @@ class UploadLimitDefaultsTest {
             assertEquals(25L * 1024 * 1024, MediaUploads.maxFileBytes());
         } finally {
             store(FILE, previous);
+        }
+    }
+
+    /** An install that predates the setting has no row; the first start seeds the default. */
+    @Test
+    void missingAvRowIsSeededWithNinety() throws Exception {
+        Map<String, RuntimeConfigProperty> existing = new HashMap<>();
+        RuntimeConfigProperty file = new RuntimeConfigProperty();
+        file.setName(FILE);
+        file.setValue("7.00");
+        existing.put(FILE, file);
+
+        Map<String, RuntimeConfigProperty> seeded = seedInto(existing);
+
+        assertEquals("90.00", seeded.get(AV).getValue());
+        assertEquals("7.00", seeded.get(FILE).getValue(), "a row the site has is not touched");
+    }
+
+    @Test
+    void theLimitChoiceFollowsTheKind() throws Exception {
+        String file = stored(FILE);
+        String av = stored(AV);
+        try {
+            store(FILE, "25.00");
+            store(AV, "90.00");
+            assertEquals(90L * 1024 * 1024, MediaUploads.maxAvBytes());
+            assertEquals(90L * 1024 * 1024, MediaUploads.maxBytesFor("video/mp4", "a.mp4"));
+            assertEquals(90L * 1024 * 1024, MediaUploads.maxBytesFor("application/octet-stream", "a.mp3"));
+            assertEquals(25L * 1024 * 1024, MediaUploads.maxBytesFor("application/pdf", "a.pdf"));
+            assertEquals(25L * 1024 * 1024, MediaUploads.maxBytesFor("text/vtt", "a.vtt"));
+            store(FILE, "3000.00");
+            assertEquals(3000L * 1024 * 1024, MediaUploads.maxBytesFor("application/pdf", "a.pdf"));
+        } finally {
+            store(FILE, file);
+            store(AV, av);
         }
     }
 

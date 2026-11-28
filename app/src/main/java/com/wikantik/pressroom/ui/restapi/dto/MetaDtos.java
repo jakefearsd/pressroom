@@ -197,7 +197,14 @@ public final class MetaDtos {
             int maxListLimit,
             @Schema(description = "The most characters an entry's text may hold.",
                     requiredMode = Schema.RequiredMode.REQUIRED)
-            int entryTextMaxChars) {
+            int entryTextMaxChars,
+            @Schema(description = "The largest image or document upload, in bytes (uploads.file.maxsize); the "
+                    + "upload screen refuses a larger file before sending it.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            long uploadFileBytes,
+            @Schema(description = "The largest video or audio upload, in bytes (uploads.av.maxsize).",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            long uploadAvBytes) {
     }
 
     /**

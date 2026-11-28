@@ -20,16 +20,14 @@ package com.wikantik.pressroom.ui.controllers;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigDecimal;
 import java.util.Iterator;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
-import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.MediaKinds;
+import com.wikantik.pressroom.business.UploadLimits;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -139,8 +137,20 @@ public final class MediaUploads {
 
     /** The per-file limit in bytes, computed exactly as FileContentManagerImpl.canSave computes it. */
     public static long maxFileBytes() {
-        BigDecimal maxFileMB = new BigDecimal(WebloggerRuntimeConfig.getProperty("uploads.file.maxsize"));
-        return (long) (PressroomConstants.ONE_MB_IN_BYTES * maxFileMB.doubleValue());
+        return UploadLimits.maxFileBytes();
+    }
+
+    /** The video and audio limit in bytes ({@code uploads.av.maxsize}). */
+    public static long maxAvBytes() {
+        return UploadLimits.maxAvBytes();
+    }
+
+    /**
+     * The per-file limit that applies to this upload: the video and audio limit for those kinds (by stored
+     * type, or by extension when the type is generic), the file limit for everything else, captions included.
+     */
+    public static long maxBytesFor(String contentType, String fileName) {
+        return UploadLimits.maxBytes(contentType, fileName);
     }
 
     /**
