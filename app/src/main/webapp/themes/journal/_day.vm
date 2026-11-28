@@ -32,7 +32,8 @@
             #showEntryUpdated($entry)
             ## Travel and portfolio have always offered this; the page cache is
             ## keyed per user (WeblogPageCache), so a reader never gets it.
-            #if($utils.isUserAuthorizedToAuthor($entry.website))
+            ## Never on a site (a blog with a custom domain): the admin is the platform's.
+            #if(!$entry.website.siteChrome && $utils.isUserAuthorizedToAuthor($entry.website))
             <a class="qj-edit" href="$url.editEntry($entry.anchor)">$text.get("generic.edit")</a>
             #end
         </p>

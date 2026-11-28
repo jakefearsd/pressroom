@@ -318,6 +318,8 @@ class ThemeChromeConsistencyTest {
      * An author reading their own post gets a way into the editor. Travel and
      * portfolio offered one and journal did not. The page cache is keyed per
      * user (WeblogPageCache#generateKey), so the link never reaches a reader.
+     * Never on a site (a blog with a custom domain, sites phase 1): the admin
+     * is the platform's.
      */
     @Test
     void everyPermalinkOffersItsAuthorAnEditLink() throws IOException {
@@ -327,7 +329,7 @@ class ThemeChromeConsistencyTest {
             int permalink = src.indexOf("#if($model.permalink)");
             int list = src.indexOf("\n#else", permalink);
             String branch = permalink < 0 || list < 0 ? "" : src.substring(permalink, list);
-            if (!branch.contains("#if($utils.isUserAuthorizedToAuthor($entry.website))")
+            if (!branch.contains("#if(!$entry.website.siteChrome && $utils.isUserAuthorizedToAuthor($entry.website))")
                     || !branch.contains("$url.editEntry($entry.anchor)")) {
                 offenders.add(theme + "/_day.vm: no author-only Edit link on the permalink");
             }

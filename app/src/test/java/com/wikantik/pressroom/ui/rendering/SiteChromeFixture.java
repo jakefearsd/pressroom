@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.rendering;
 
+import java.net.URI;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -131,6 +132,8 @@ public final class SiteChromeFixture {
             "favicon.svg", "robots.txt", "sitemap.xml", "webjars", "api", "newsletter");
 
     private static final String MAIN_ABSOLUTE = "http://localhost:8080/pressroom";
+    private static final String MAIN_HOST = "localhost";
+    private static final String DOMAIN_SUFFIX = ".sites.example.com";
     private static final String MAIN_RELATIVE = "/pressroom";
     private static final Pattern STYLE_OR_SCRIPT = Pattern.compile(
             "(<(style|script)\\b[^>]*>).*?(</\\2>)", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
@@ -212,7 +215,7 @@ public final class SiteChromeFixture {
 
     /** The custom domain {@link #blog} gives a blog with one. */
     public static String customDomainOf(String handle) {
-        return handle + ".sites.example.com";
+        return handle + DOMAIN_SUFFIX;
     }
 
     /**
@@ -335,7 +338,10 @@ public final class SiteChromeFixture {
      * form {@code /pressroom/<path>} is the blog too unless its first segment
      * is an application root ({@link #APP_ROOTS}); {@code /pressroom/<handle>/}
      * (absolute or relative) without one. Fragments, queries and mailto/tel
-     * links stay on the page. Other blogs are always linked absolutely.
+     * links stay on the page. Other blogs are always linked absolutely, at the
+     * main address or at their own domain. A third party's address (a post's
+     * share links, a link an author wrote) is not the platform's and is not
+     * listed: a site keeps its share row.
      */
     public static List<String> foreignLinksIn(Weblog blog, String body) {
         String domain = blog.getCustomDomain();
@@ -361,6 +367,8 @@ public final class SiteChromeFixture {
                 }
             } else if (addressed && underRoot(href, "https://" + domain.trim() + MAIN_RELATIVE)) {
                 continue;
+            } else if (thirdParty(href)) {
+                continue;
             }
             if (onMain != null && !addressed && underRoot(onMain, "/" + handle)) {
                 continue;
@@ -372,6 +380,17 @@ public final class SiteChromeFixture {
             foreign.add(href);
         }
         return foreign;
+    }
+
+    /** An absolute address on a host that is neither the main address nor any blog's domain. */
+    private static boolean thirdParty(String href) {
+        String host;
+        try {
+            host = URI.create(href).getHost();
+        } catch (IllegalArgumentException e) {
+            return false; // unparsable: listed, to be looked at
+        }
+        return host != null && !host.equals(MAIN_HOST) && !host.endsWith(DOMAIN_SUFFIX);
     }
 
     /** {@code href} is {@code root} itself or under it (a path, query or fragment follows). */

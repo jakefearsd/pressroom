@@ -133,7 +133,6 @@ class CommentsIT extends PressroomIT {
     private static final String HELD_TEXT = "will appear once it is approved";
     private static final String AWAITING_TEXT = "Awaiting approval";
     private static final String CLOSED_TEXT = "Comments are closed.";
-    private static final String UNAVAILABLE_TEXT = "Commenting is not available on this address yet.";
     private static final String AUTHOR_BADGE = "Author";
 
     private static final String LOGIN = "/pressroom-ui/login.rol";
@@ -668,15 +667,15 @@ class CommentsIT extends PressroomIT {
 
     /**
      * Criterion 22: on its custom domain, a weblog's entry page shows its published
-     * comments and says commenting is not available on this address, with no form and
-     * no sign-in link. There, a signed-in session is told {@code custom-domain} and a
-     * post answers 404 and stores nothing.
+     * comments, read only: a custom-domain blog is a site (sites phase 1), so there is no
+     * comments slot, no form and no sign-in link. There, a signed-in session is told
+     * {@code custom-domain} and a post answers 404 and stores nothing.
      */
     @Test
     void aCustomDomainWeblogShowsNoForm() throws Exception {
         openVhostPath("/entry/" + vhostEntry.anchor());
         $$(SECTION + " article.comment").findBy(text(vhostComment)).should(exist);
-        $(SLOT + " .comments-note").shouldHave(exactText(UNAVAILABLE_TEXT));
+        $(SLOT).shouldNot(exist);
         $(SECTION + " textarea").shouldNot(exist);
         $("a.comments-sign-in").shouldNot(exist);
 

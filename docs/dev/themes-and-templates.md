@@ -348,6 +348,45 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   the copy gains the tokens (the setting's help text says so). Images are
   unaffected: `[image]` already asks for `100vw`.
 
+## Site chrome (a blog with a custom domain renders without the platform)
+
+Sites phase 1 (`docs/superpowers/specs/`, standalone sites): a blog with a
+custom domain is a **site**, and every page of it, previews included, carries
+none of the platform's pieces. The mode is the weblog's, never the request's
+(`Weblog.hasSiteChrome()`, `$weblog.siteChrome` in templates; the site space
+is never a site), so one cached page serves both hosts, and setting or
+clearing the domain flips the next render (the settings save bumps
+`lastModified`).
+
+- **Gone on a site**: the site bar; account and sign-in links (the
+  showAccountLinks, showYouMenu, showGoogleSignIn and showSignInReturnScript
+  macros, and the sign-in assets of showGoogleSignInAssets); follow, save,
+  reader rows and the reader script or stub; More from the site and Places
+  you've been (recorder, list, nudge); the colophon's account links, version
+  and release date (copyright and privacy stay); the comment form, its slot,
+  sign-in text and the comment block of the showAudienceAssets script
+  (approved comments stay, read only; no section when none is approved); the
+  owner's Edit link in the article themes' `_day.vm`; the custom-theme
+  showPageMenu, showAuthorMenu and showAdminMenu macros. Frontpage: the brand,
+  hero and title name the blog (its tagline, not the site description), the
+  top bar has no account block, the tabs no Directory, the home and posts
+  views list the blog's own posts (no "Latest across the site", no blog
+  grid), and `directory.vm` renders the theme's Weblog template instead of
+  the directory. Nearby, search and the breadcrumb are the Java models'
+  (`FurtherReading`, `SearchResultsModel`, `UtilitiesModel`).
+- **Each piece guards itself.** A macro that takes the weblog asks
+  `$weblog.siteChrome`; one that takes none asks `$model.weblog.siteChrome`
+  (null there reads as "not a site", so a stub context still renders). No
+  theme call site changes, so a forked theme that calls the macros inherits
+  the behaviour.
+- **A new platform piece** (anything that links the main address, another
+  blog, sign-in or account state, or the admin) guards on `siteChrome` and
+  adds its marker to `SiteChromeFixture.PLATFORM_MARKERS`.
+  `SitePlatformPiecesSweepTest` fails the build on any template reference
+  outside the blog that its allow-list does not name, with a reason;
+  `SiteChromeRenderingTest` renders every page type of every theme as a site
+  and as a platform blog.
+
 ## The colophon (footer)
 
 - Every blog page ends with the showColophon macro (`weblog.vm`), called as
