@@ -1493,7 +1493,7 @@
         }, {
           "name" : "type",
           "in" : "query",
-          "description" : "Only files of this type: image, video, audio or other (the screen's Others).",
+          "description" : "Only files of this type: image, video, audio or other (the screen's Others), or captions (the stored text/vtt files among the others).",
           "required" : false,
           "schema" : {
             "type" : "string"

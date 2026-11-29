@@ -81,7 +81,9 @@ export function mediaServer(initial: { me?: object } = {}) {
       if (q.get('q')) { items = items.filter((f) => (f.name ?? '').startsWith(q.get('q') ?? '')); }
       if (q.get('type')) {
         const type = q.get('type');
-        items = items.filter((f) => type === 'other' ? !(f.contentType ?? '').startsWith('image/') : (f.contentType ?? '').startsWith(`${type ?? ''}/`));
+        // captions: the stored text/vtt files, as MediaListing narrows them
+        items = items.filter((f) => type === 'captions' ? (f.contentType ?? '').split(';')[0]?.trim().toLowerCase() === 'text/vtt'
+          : type === 'other' ? !(f.contentType ?? '').startsWith('image/') : (f.contentType ?? '').startsWith(`${type ?? ''}/`));
       }
       if (q.get('largerThan')) { items = items.filter((f) => (f.length ?? 0) > Number(q.get('largerThan'))); }
       if (q.getAll('tags').length > 0) {

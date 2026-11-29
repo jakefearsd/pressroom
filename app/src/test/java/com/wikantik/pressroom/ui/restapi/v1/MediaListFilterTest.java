@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static com.wikantik.pressroom.ui.restapi.v1.ProblemAsserts.oneField;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -110,6 +111,24 @@ class MediaListFilterTest {
         list("?type=other");
 
         assertEquals(MediaFileType.OTHERS, searched().getType());
+    }
+
+    /**
+     * Captions are the stored text/vtt files among the others, narrowed before paging, so a chooser that
+     * asks for them sees every one however many documents share the type (the Video form's captions).
+     */
+    @Test
+    void theCaptionsTypeIsTheStoredVttFilesNarrowedBeforePaging() throws Exception {
+        when(files.searchMediaFiles(eq(weblog), any())).thenReturn(List.of(
+                file(photos, "a-guide.pdf", "application/pdf", 1), file(photos, "b-menu.pdf", "application/pdf", 2),
+                file(photos, "c-notes.txt", "text/plain", 3), file(photos, "d-raw.vtt", "application/octet-stream", 4),
+                file(photos, "e-de.vtt", "text/vtt", 5), file(photos, "f-en.vtt", "TEXT/VTT; charset=utf-8", 6)));
+
+        assertEquals(List.of("e-de.vtt", "f-en.vtt"), names(list("?type=captions")));
+        assertEquals(MediaFileType.OTHERS, searched().getType());
+        JsonNode first = list("?type=captions&limit=1");
+        assertEquals(List.of("e-de.vtt"), names(first));
+        assertTrue(first.get("hasMore").asBoolean());
     }
 
     @Test

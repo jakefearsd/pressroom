@@ -7,6 +7,7 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.MediaKinds;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileComparator;
 import com.wikantik.pressroom.pojos.MediaFileComparator.MediaFileComparatorType;
@@ -49,18 +50,35 @@ public final class MediaListing {
     private MediaListing() {
     }
 
+    /** The API's {@code type} value for caption files: a narrowing of {@code other} ({@link #narrowed}). */
+    public static final String CAPTIONS = "captions";
+
     /**
      * The type for the API's {@code type} value: {@code image}, {@code video}, {@code audio} or {@code other}
-     * (the screen's "Others"), in lower case; null when it is none of them.
+     * (the screen's "Others"), in lower case, and {@code captions}, which searches the others; null when it is
+     * none of them.
      */
     public static MediaFileType typeOf(String key) {
         return switch (key == null ? "" : key) {
             case "image" -> MediaFileType.IMAGE;
             case "video" -> MediaFileType.VIDEO;
             case "audio" -> MediaFileType.AUDIO;
-            case "other" -> MediaFileType.OTHERS;
+            case "other", CAPTIONS -> MediaFileType.OTHERS;
             default -> null;
         };
+    }
+
+    /**
+     * {@code files}, narrowed to the caption files when {@code key} is {@code captions}: those whose stored
+     * type is captions by {@link MediaKinds} (text/vtt), which is all a player's {@code captions=} takes.
+     * Done before paging, so documents sharing the type cannot push a caption file off a page.
+     */
+    public static List<MediaFile> narrowed(List<MediaFile> files, String key) {
+        if (!CAPTIONS.equals(key)) {
+            return files;
+        }
+        return files.stream()
+                .filter(f -> MediaKinds.kindOf(f.getContentType(), null) == MediaKinds.Kind.CAPTIONS).toList();
     }
 
     /** {@code files} in the order of {@code sort}: by name (ignoring case), by content type, or newest upload first. */

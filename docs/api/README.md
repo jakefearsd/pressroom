@@ -1527,7 +1527,9 @@ Media Files pages do.
 `MediaView`s sorted by name (or by `sort`, below). `q` keeps the files whose
 name starts with that text and `type` the files of one type (`image`, `video`,
 `audio` or `other`), exactly as the Media Files screen's search does: across the
-weblog, or within the directory when `directoryId` is also given. `largerThan`
+weblog, or within the directory when `directoryId` is also given. `type=captions`
+keeps the caption files among the others (stored as `text/vtt`, what a
+`[video]`'s `captions` takes), before paging. `largerThan`
 keeps the files strictly larger than that many bytes (negative is a 400
 `parameter.invalidValue`) and `tags` those carrying any of the named tags
 (repeat it, or separate with commas), so a page of the answer holds the matches. `sort` is

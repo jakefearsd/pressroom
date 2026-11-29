@@ -78,10 +78,15 @@ describe('MediaChooser', () => {
   });
 
   it('captionsKindShowsOnlyVtt', async () => {
-    state.files.push(file('u', { name: 'raw.vtt', contentType: 'application/octet-stream' }),
-      file('x', { name: 'notes.txt', contentType: 'text/plain' }));
+    state.files.push(file('x', { name: 'notes.txt', contentType: 'text/plain' }));
     renderInApp(<MediaChooser handle="alpha" kinds="captions" onSelect={() => undefined} onCancel={() => undefined} />);
-    await waitFor(() => { expect(tiles()).toEqual(['de.vtt', 'raw.vtt']); });
+    await waitFor(() => { expect(tiles()).toEqual(['de.vtt']); });
+  });
+
+  it('captionsAreAskedOfTheServerSoDocumentsCannotCrowdThemOut', async () => {
+    renderInApp(<MediaChooser handle="alpha" kinds="captions" onSelect={() => undefined} onCancel={() => undefined} />);
+    await waitFor(() => { expect(tiles()).toEqual(['de.vtt']); });
+    expect(state.calls.find((c) => c.path === '/media')?.search).toContain('type=captions');
   });
 
   it('imageKindIsTheImagesOnlyChooser', async () => {

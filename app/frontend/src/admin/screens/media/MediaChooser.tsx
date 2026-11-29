@@ -36,7 +36,7 @@ export interface MediaChooserProps {
   imagesOnly?: boolean;
   /**
    * Offer one kind of file: `image` is `imagesOnly`; `video`, `audio` and `captions` list the files the
-   * server stores as that kind (the list API narrows by video, audio or other, and the chooser keeps
+   * server stores as that kind (the list API narrows by video, audio or captions, and the chooser keeps
    * what the media kinds table says is of the kind, so a text/html file named .mp4 is never offered).
    */
   kinds?: MediaChooserKind;
@@ -61,7 +61,7 @@ export function MediaChooser({ handle, imagesOnly = false, kinds, hideCaptions =
   const images = imagesOnly || kinds === 'image';
   // A player block's files are served to the public (an image, a video, its captions), so a private folder's are not offered.
   const publicOnly = images || kinds !== undefined;
-  const list = useMediaList(handle, { directoryId: dir, type: images ? 'image' : kinds === 'captions' ? 'other' : kinds });
+  const list = useMediaList(handle, { directoryId: dir, type: images ? 'image' : kinds });
 
   useEffect(() => {
     const before = document.activeElement;

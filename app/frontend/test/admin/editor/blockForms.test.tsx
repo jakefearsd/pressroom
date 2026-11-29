@@ -55,7 +55,7 @@ function fixtureMedia() {
     http.get(`${API}/weblogs/:handle/media`, ({ request }) => {
       const type = new URL(request.url).searchParams.get('type');
       const items = type === 'image' ? files.filter((f) => f.contentType.startsWith('image/'))
-        : type === 'video' ? [clip] : type === 'audio' ? [song] : type === 'other' ? [files[1], captions] : files;
+        : type === 'video' ? [clip] : type === 'audio' ? [song] : type === 'captions' ? [captions] : files;
       return HttpResponse.json({ items, offset: 0, limit: 200, hasMore: false });
     }),
     http.get(`${API}/weblogs/:handle/media/:id`, ({ params }) => {
