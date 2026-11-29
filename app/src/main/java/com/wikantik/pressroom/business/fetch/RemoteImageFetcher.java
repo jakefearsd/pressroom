@@ -80,11 +80,33 @@ import org.springframework.stereotype.Component;
 @Component
 public class RemoteImageFetcher implements AutoCloseable {
 
-    /** What a fetch may do. {@link #PRODUCTION} is the only policy outside tests. */
+    /**
+     * What a fetch may do. {@link #PRODUCTION} is the only policy outside tests.
+     *
+     * <p>{@code deadline} bounds a whole fetch (every redirect and the body) of an image or a document, and
+     * any one read. A video or audio file is larger: its import may take {@link #avDeadline}, the deadline
+     * plus its limit at {@code avBytesPerSecond}, at most {@code avDeadlineCap}. Production reckons with
+     * 1 MiB/s (8 Mbit/s, a fraction of a home line's download and far below any host that serves video), so
+     * the 90 MB default gets two minutes, and a five-minute ceiling keeps a slow drip from holding an
+     * import, and its temp file, open for long whatever the limit.
+     */
     record Policy(Predicate<InetAddress> addresses, boolean anyPort, Duration connectTimeout,
-                  Duration deadline, int maxRedirects) {
+                  Duration deadline, int maxRedirects, long avBytesPerSecond, Duration avDeadlineCap) {
         static final Policy PRODUCTION = new Policy(PublicAddresses::isPublic, false,
                 Duration.ofSeconds(5), Duration.ofSeconds(30), 3);
+
+        /** A policy with production's video and audio allowance: 1 MiB/s, at most five minutes. */
+        Policy(Predicate<InetAddress> addresses, boolean anyPort, Duration connectTimeout, Duration deadline,
+                int maxRedirects) {
+            this(addresses, anyPort, connectTimeout, deadline, maxRedirects, 1L << 20, Duration.ofMinutes(5));
+        }
+
+        /** The whole-fetch deadline of a video or audio import whose limit is {@code avMaxBytes}. */
+        Duration avDeadline(long avMaxBytes) {
+            Duration cap = avDeadlineCap.compareTo(deadline) > 0 ? avDeadlineCap : deadline;
+            long seconds = Math.max(0, avMaxBytes) / avBytesPerSecond;
+            return seconds >= cap.minus(deadline).toSeconds() ? cap : deadline.plusSeconds(seconds);
+        }
     }
 
     static final String NOT_PUBLIC = "That address is not on the public internet.";
@@ -159,7 +181,8 @@ public class RemoteImageFetcher implements AutoCloseable {
     }
 
     public FetchedImage fetch(String rawUrl, long maxBytes, String preferredName) throws FetchRefusal {
-        Fetched<byte[]> fetched = download(rawUrl, IMAGE_ACCEPT, entity -> readCapped(entity, maxBytes));
+        Fetched<byte[]> fetched = download(rawUrl, IMAGE_ACCEPT, policy.deadline(),
+                (entity, alarm) -> readCapped(entity, maxBytes));
         ImageKind kind = ImageKind.sniff(fetched.body()).orElseThrow(() -> new FetchRefusal(NOT_AN_IMAGE));
         return new FetchedImage(fileName(preferredName, fetched.original(), kind.extension()), kind, fetched.body());
     }
@@ -171,7 +194,8 @@ public class RemoteImageFetcher implements AutoCloseable {
      * is ({@link AvKind}), and so its limit: {@code avMaxBytes} for video and audio, {@code fileMaxBytes}
      * for anything else, captions included. A declared length over the larger limit is refused before the
      * body, one over the limit that applies as soon as the kind is known, and the body itself at the first
-     * byte over, whatever the header said; no more than that limit is ever written.
+     * byte over, whatever the header said; no more than that limit is ever written. The kind chooses the
+     * deadline the same way: {@link Policy#avDeadline} for video and audio, the ordinary one otherwise.
      *
      * <p>Video, audio and captions take {@link MediaKinds}' type and extension. Anything else takes the
      * sniffed type when the bytes are an image or a PDF ({@code %PDF-} within the first 1024 bytes, as
@@ -184,7 +208,12 @@ public class RemoteImageFetcher implements AutoCloseable {
      */
     public FetchedFile fetchMedia(String rawUrl, long fileMaxBytes, long avMaxBytes, String preferredName)
             throws FetchRefusal {
-        Fetched<Spooled> fetched = download(rawUrl, "*/*", entity -> spool(entity, fileMaxBytes, avMaxBytes));
+        // The longer allowance of video and audio from the start; the body reader brings it back to the
+        // ordinary deadline as soon as the first bytes show the file is anything else.
+        long started = System.nanoTime();
+        long fileDeadline = started + policy.deadline().toNanos();
+        Fetched<Spooled> fetched = download(rawUrl, "*/*", policy.avDeadline(avMaxBytes),
+                (entity, alarm) -> spool(entity, fileMaxBytes, avMaxBytes, alarm, fileDeadline));
         Spooled body = fetched.body();
         boolean handedOver = false;
         try {
@@ -278,16 +307,23 @@ public class RemoteImageFetcher implements AutoCloseable {
         return m.find() ? m.group().substring(1).toLowerCase(Locale.ROOT) : null;
     }
 
-    /** Reads a 200's body; it alone enforces the size cap, since only it knows how the body is kept. */
+    /**
+     * Reads a 200's body; it alone enforces the size cap, since only it knows how the body is kept. It may
+     * bring the request's deadline forward once it knows what it is reading.
+     */
     @FunctionalInterface
     private interface BodyReader<T> {
-        T read(HttpEntity entity) throws IOException, FetchRefusal;
+        T read(HttpEntity entity, Alarm alarm) throws IOException, FetchRefusal;
     }
 
-    /** One GET with redirects followed and re-checked; the body as {@code reader} reads it, and its type. */
-    private <T> Fetched<T> download(String rawUrl, String accept, BodyReader<T> reader) throws FetchRefusal {
+    /**
+     * One GET with redirects followed and re-checked, all within {@code allowed}; the body as {@code reader}
+     * reads it, and its type.
+     */
+    private <T> Fetched<T> download(String rawUrl, String accept, Duration allowed, BodyReader<T> reader)
+            throws FetchRefusal {
         URI original = parse(rawUrl);
-        long deadline = System.nanoTime() + policy.deadline().toNanos();
+        long deadline = System.nanoTime() + allowed.toNanos();
         URI uri = original;
         for (int redirects = 0; ; redirects++) {
             checkUrl(uri);
@@ -319,11 +355,11 @@ public class RemoteImageFetcher implements AutoCloseable {
             throws FetchRefusal {
         HttpGet get = new HttpGet(uri);
         get.setHeader(HttpHeaders.ACCEPT, accept);
-        ScheduledFuture<?> alarm = deadlines.schedule(get::cancel, remainingNanos, TimeUnit.NANOSECONDS);
+        Alarm alarm = new Alarm(get, System.nanoTime() + remainingNanos);
         ClassicHttpResponse response = null;
         try {
             response = client.executeOpen(null, get, null);
-            return answer(response, reader);
+            return answer(response, reader, alarm);
         } catch (IOException e) {
             throw refusal(e, get.isCancelled());
         } catch (RuntimeException e) {
@@ -335,7 +371,7 @@ public class RemoteImageFetcher implements AutoCloseable {
             }
             throw e;
         } finally {
-            alarm.cancel(false);
+            alarm.silence();
             // Closing a response whose body is unread drains it for connection
             // reuse; an endless body would be read until the deadline. Cancelling
             // first drops the connection instead (a no-op once the body was read
@@ -345,7 +381,7 @@ public class RemoteImageFetcher implements AutoCloseable {
         }
     }
 
-    private static <T> Answer<T> answer(ClassicHttpResponse response, BodyReader<T> reader)
+    private static <T> Answer<T> answer(ClassicHttpResponse response, BodyReader<T> reader, Alarm alarm)
             throws IOException, FetchRefusal {
         int status = response.getCode();
         Header location = response.getFirstHeader(HttpHeaders.LOCATION);
@@ -356,7 +392,41 @@ public class RemoteImageFetcher implements AutoCloseable {
             throw new FetchRefusal("The server answered " + status + ".");
         }
         Header type = response.getFirstHeader(HttpHeaders.CONTENT_TYPE);
-        return new Answer<>(null, reader.read(response.getEntity()), type == null ? null : type.getValue());
+        return new Answer<>(null, reader.read(response.getEntity(), alarm), type == null ? null : type.getValue());
+    }
+
+    /**
+     * Cancels one request at its deadline: the connection is dropped, so a read in progress fails and the
+     * failure is reported as {@link #TOO_SLOW}. The deadline can only be brought forward.
+     */
+    private final class Alarm {
+        private final HttpGet get;
+        private long deadlineNanos;
+        private ScheduledFuture<?> ringing;
+
+        Alarm(HttpGet get, long deadlineNanos) {
+            this.get = get;
+            this.deadlineNanos = deadlineNanos;
+            this.ringing = schedule();
+        }
+
+        /** Rings at {@code deadline} ({@link System#nanoTime} reckoning) instead, when that is sooner. */
+        synchronized void bringForwardTo(long deadline) {
+            if (deadline - deadlineNanos < 0) {
+                ringing.cancel(false);
+                deadlineNanos = deadline;
+                ringing = schedule();
+            }
+        }
+
+        synchronized void silence() {
+            ringing.cancel(false);
+        }
+
+        private ScheduledFuture<?> schedule() {
+            return deadlines.schedule(get::cancel, Math.max(0, deadlineNanos - System.nanoTime()),
+                    TimeUnit.NANOSECONDS);
+        }
     }
 
     /**
@@ -470,7 +540,8 @@ public class RemoteImageFetcher implements AutoCloseable {
      * its first bytes choose (see {@link #fetchMedia}). The temp file is deleted on every way out but a
      * return.
      */
-    private Spooled spool(HttpEntity entity, long fileMaxBytes, long avMaxBytes) throws IOException, FetchRefusal {
+    private Spooled spool(HttpEntity entity, long fileMaxBytes, long avMaxBytes, Alarm alarm, long fileDeadline)
+            throws IOException, FetchRefusal {
         long largest = Math.max(fileMaxBytes, avMaxBytes);
         long declared = entity == null ? -1 : entity.getContentLength();
         if (declared > largest) {
@@ -482,7 +553,11 @@ public class RemoteImageFetcher implements AutoCloseable {
         InputStream in = entity == null ? InputStream.nullInputStream() : entity.getContent();
         byte[] head = in.readNBytes(SNIFF_WINDOW);
         Optional<AvKind> av = AvKind.sniff(head);
-        long cap = av.filter(AvKind::isAv).isPresent() ? avMaxBytes : fileMaxBytes;
+        boolean media = av.filter(AvKind::isAv).isPresent();
+        if (!media) {
+            alarm.bringForwardTo(fileDeadline);
+        }
+        long cap = media ? avMaxBytes : fileMaxBytes;
         if (declared > cap || head.length > cap) {
             throw tooLarge(cap);
         }

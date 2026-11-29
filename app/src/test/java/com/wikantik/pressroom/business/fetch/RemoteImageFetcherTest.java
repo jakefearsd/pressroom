@@ -977,6 +977,91 @@ class RemoteImageFetcherTest {
         assertEquals(List.of(), spooled());
     }
 
+    // -- the deadline: longer for video and audio, scaled to their limit; 30 s for everything else ---------
+
+    /**
+     * Production: a video or audio import may take 30 s plus its limit at 1 MiB/s (a conservative 8 Mbit/s),
+     * so the 90 MB default gets two minutes; at most five minutes whatever the limit. Images and documents
+     * keep the 30 s.
+     */
+    @Test
+    void theAvDeadlineScalesWithTheLimitAndIsCapped() {
+        RemoteImageFetcher.Policy production = RemoteImageFetcher.Policy.PRODUCTION;
+        assertEquals(Duration.ofSeconds(30), production.deadline());
+        assertEquals(Duration.ofSeconds(120), production.avDeadline(90 * MB));
+        assertEquals(Duration.ofSeconds(30), production.avDeadline(0));
+        assertEquals(Duration.ofMinutes(5), production.avDeadline(1_000_000_000L));
+        assertEquals(Duration.ofMinutes(5), production.avDeadline(Long.MAX_VALUE));
+    }
+
+    /** A first 4,096 bytes at once, then one byte every 200 ms, {@code drips} times: a body that arrives slowly. */
+    private void trickle(String path, byte[] head, int drips) {
+        server.createContext(path, exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(head);
+                out.flush();
+                for (int i = 0; i < drips; i++) {
+                    Thread.sleep(200);
+                    out.write(0);
+                    out.flush();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (IOException gone) {
+                // the fetcher hung up: what a deadline does
+            }
+        });
+    }
+
+    /** A 1 s deadline, and video and audio at 512 KiB/s: a 1 MiB limit gives them 3 s. */
+    private RemoteImageFetcher patientWithAv() {
+        return new RemoteImageFetcher(new RemoteImageFetcher.Policy(a -> true, true, Duration.ofSeconds(2),
+                Duration.ofSeconds(1), 3, MB / 2, Duration.ofSeconds(10)), spool);
+    }
+
+    @Test
+    void anAvImportMayOutlastTheFileDeadline() throws Exception {
+        trickle("/slow.mp4", Av.MP4.sized(4096), 8);
+        RemoteImageFetcher av = patientWithAv();
+        try (FetchedFile file = av.fetchMedia(url("/slow.mp4"), MB, MB, null)) {
+            assertEquals("video/mp4", file.contentType());
+            assertEquals(4096 + 8, file.size());
+        } finally {
+            av.close();
+        }
+        assertEquals(List.of(), spooled());
+    }
+
+    @Test
+    void aDocumentImportKeepsTheFileDeadline() throws Exception {
+        trickle("/slow.pdf", lead("%PDF-1.7\n", 4096), 8);
+        RemoteImageFetcher av = patientWithAv();
+        try {
+            long started = System.nanoTime();
+            assertEquals("The server took too long.", mediaRefusal(av, url("/slow.pdf"), MB, MB));
+            assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 1500);
+        } finally {
+            av.close();
+        }
+        assertEquals(List.of(), spooled());
+    }
+
+    @Test
+    void anAvImportStillHasADeadline() throws Exception {
+        trickle("/endless.mp4", Av.MP4.sized(4096), 40);
+        RemoteImageFetcher av = patientWithAv();
+        try {
+            long started = System.nanoTime();
+            assertEquals("The server took too long.", mediaRefusal(av, url("/endless.mp4"), MB, MB));
+            long took = Duration.ofNanos(System.nanoTime() - started).toMillis();
+            assertTrue(took >= 2500 && took < 4500, took + " ms");
+        } finally {
+            av.close();
+        }
+        assertEquals(List.of(), spooled());
+    }
+
     @Test
     void tempFileIsDeletedOnEveryExit() throws Exception {
         // Success, then close (twice is harmless).
