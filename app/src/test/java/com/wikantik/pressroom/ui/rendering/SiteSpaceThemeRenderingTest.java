@@ -236,7 +236,7 @@ class SiteSpaceThemeRenderingTest {
             assertTrue(body.contains("<details class=\"nav-sub\" name=\"nav-sub\"><summary>"), theme + ":\n" + body);
             assertTrue(body.contains("Pages under Contact Desk</span>"), theme + ":\n" + body);
             assertTrue(body.contains(">Kid &lt;Desk&gt;</a></li></ul></details>"), theme + ":\n" + body);
-            assertEquals("frontpage".equals(theme), body.contains("<span class=\"fd-tab-group\">"), theme);
+            assertEquals("frontpage".equals(theme), body.contains("<div class=\"fd-tab-group\">"), theme);
             assertFalse(body.contains("Kid <Desk>"), theme);
         }
     }

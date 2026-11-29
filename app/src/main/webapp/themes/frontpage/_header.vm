@@ -120,7 +120,7 @@
       #set($fdSection = true)
       #end
       #end
-      <span class="fd-tab-group#if($fdSection) current-section#end"><a href="$url.staticPage($navPage)"#if($model.page && $model.page.id == $navPage.id) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($fdKid in $fdKids)<li class="page-nav-item"><a href="$url.staticPage($fdKid)"#if($model.page && $model.page.id == $fdKid.id) aria-current="page"#end>$utils.escapeHTML($fdKid.title)</a></li>#end#showNavSubClose()</span>
+      <div class="fd-tab-group#if($fdSection) current-section#end"><a href="$url.staticPage($navPage)"#if($model.page && $model.page.id == $navPage.id) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($fdKid in $fdKids)<li class="page-nav-item"><a href="$url.staticPage($fdKid)"#if($model.page && $model.page.id == $fdKid.id) aria-current="page"#end>$utils.escapeHTML($fdKid.title)</a></li>#end#showNavSubClose()</div>
       #end
       #end
       <a href="$url.site/pressroom-ui/siteDirectory.rol">Directory</a>
@@ -137,7 +137,7 @@
       <a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>
       #else
       #set($fdSubAny = true)
-      <span class="fd-tab-group#if($menuLink.currentSection) current-section#end"><a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</span>
+      <div class="fd-tab-group#if($menuLink.currentSection) current-section#end"><a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</div>
       #end
       #end
       #else

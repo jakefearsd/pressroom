@@ -721,9 +721,10 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   `span.nav-sub-label`, "Pages under X" from `weblog.nav.subpagesOf` with the
   argument escaped, then a `ul`), closed
   by the showNavSubClose macro; never `open`. The fallback nav's
-  items carry no `menu-item` class, as before. Frontpage's tabs wrap a parent
-  with children in `span.fd-tab-group` (the site space's tabs and its menu
-  rows alike) around the same details. A dropdown with no visible children
+  items carry no `menu-item` class, as before. Frontpage's tabs (the site space's
+  tabs and its menu rows alike) wrap a parent with children in
+  `div.fd-tab-group`, inline-flex (a span may not hold a `details`), around the
+  same details. A dropdown with no visible children
   is the plain item, so a blog with no parents renders byte for byte as before
   (`NavGoldenCharacterisationTest`). Each theme's stylesheet ends with the
   dropdown block (absolute panel under its item; at <=560px, and in the site

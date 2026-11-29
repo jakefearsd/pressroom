@@ -376,8 +376,8 @@ today.
   The shared macro emits this in one place, for both menu links and fallback nav
   pages (journal, portfolio, travel, site and the fallback `templates/weblog/page.vm`).
   The frontpage theme's tabs (`fd-tabs`, which uses `<a>` siblings, not `<li>`)
-  wrap a parent with children as `<span class="fd-tab-group">` holding the link and
-  the same `<details>`. Comments name macros as "the showX macro", never bare.
+  wrap a parent with children as `<div class="fd-tab-group">` (inline-flex; a span
+  may not hold a `<details>`) holding the link and the same `<details>`. Comments name macros as "the showX macro", never bare.
 - **Styling (each theme's stylesheet):**
   - In a horizontal nav, the open `<ul>` is an absolutely positioned panel under
     its item.

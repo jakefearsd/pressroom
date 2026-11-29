@@ -265,10 +265,10 @@ class NavDropdownThemeRenderingTest {
             menu(blog, pageRow(blog, "services", true, "Our work"), new WeblogMenuItem[0]);
             String tabs = nav(fixture.render(blog, PageType.FRONT_DOOR), "frontpage");
 
-            Matcher group = Pattern.compile("<span class=\"fd-tab-group\"><a class=\"menu-item\" href=\"([^\"]*/services)\">"
+            Matcher group = Pattern.compile("<div class=\"fd-tab-group\"><a class=\"menu-item\" href=\"([^\"]*/services)\">"
                     + "Our work</a><details class=\"nav-sub\" name=\"nav-sub\"><summary>"
                     + "<span class=\"nav-sub-caret\" aria-hidden=\"true\"></span>"
-                    + "<span class=\"nav-sub-label\">Pages under Our work</span></summary><ul>(.*?)</ul></details></span>",
+                    + "<span class=\"nav-sub-label\">Pages under Our work</span></summary><ul>(.*?)</ul></details></div>",
                     Pattern.DOTALL).matcher(tabs);
             assertTrue(group.find(), tabs);
             assertEquals(List.of("Weddings", "Portraits"), childLabels(group.group(2)));
@@ -283,7 +283,7 @@ class NavDropdownThemeRenderingTest {
             String current = nav(page(blog, "services/weddings"), "frontpage");
             assertEquals(1, count(current, "aria-current=\"page\""), current);
             assertTrue(current.contains("aria-current=\"page\">Weddings</a>"), current);
-            assertTrue(current.contains("fd-tab-group current-section"), current);
+            assertTrue(current.contains("<div class=\"fd-tab-group current-section\">"), current);
         }
     }
 
