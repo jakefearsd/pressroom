@@ -308,6 +308,15 @@ editor's status to read "Saved": a save is an XHR, not a navigation, and a banne
 last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` fall
 back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry). `MediaCropIT` has no hidden-lightbox race (a `ResizeObserver` seeds the selection whenever the canvas gets a size).
 
+`VideoAudioIT` (Sites phase 5) uploads `clip.webm` (16 KB, 3 s VP8, made with ffmpeg; WebM because every Chrome build
+plays VP8) into a weblog of its own and plays, seeks and measures it in the reader's browser. **Test resources are
+filtered** (`pressroom-it.properties` needs it), and filtering a binary fails or corrupts it: `webm` is in the
+resources plugin's `nonFilteredFileExtensions` (images are excluded by the plugin itself), and a fixture of another
+binary type needs its extension added there. A failed filtering run leaves an empty copy in `target/test-classes`
+that the next incremental build does not replace: delete it (the class asserts the clip's size first). Its
+`theAdminWorksFromAnotherAddressOfTheSameServer` signs in and uploads at `localhost` while the run's absolute URL
+says `127.0.0.1`: the large-upload route `docker_deployment.md` gives.
+
 ## Interaction ITs
 
 `MembersIT` (grant, change, remove a member, each checked as that person; an Author is answered 403 by the

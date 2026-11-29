@@ -263,7 +263,9 @@ limitations under the License.
              ${project.build.directory} substituted; filtering is off by default for
              testResources, so it must be turned on explicitly here. seed-it-data.sql
              lives in the same directory and has no ${...} tokens of its own, so
-             filtering the whole directory is harmless. -->
+             filtering the whole directory is harmless. Binary fixtures are copied as
+             they are: the plugin leaves images alone by itself, and the video clip
+             (VideoAudioIT) is excluded from filtering below. -->
         <testResources>
             <testResource>
                 <directory>${project.basedir}/src/test/resources</directory>
@@ -272,6 +274,16 @@ limitations under the License.
         </testResources>
 
         <plugins>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <configuration>
+                    <nonFilteredFileExtensions>
+                        <nonFilteredFileExtension>webm</nonFilteredFileExtension>
+                    </nonFilteredFileExtensions>
+                </configuration>
+            </plugin>
 
             <!-- Reserve free ports so a developer's local PostgreSQL on 5432, or the
                  dev server (./pressroom dev, spring-boot:run) on 8083, cannot collide
