@@ -231,5 +231,9 @@ file, by stored content type first, then the file name's last extension:
   forward to 30 s from the start as soon as the first bytes show anything
   else, so a document whose first bytes are slow (a stalled redirect chain)
   may take up to the AV allowance, never more; the per-read socket timeout
-  (30 s) still ends a stalled read. `MediaImports` closes the
+  (30 s) still ends a stalled read. `AvKind` takes the EBML magic for WebM,
+  and Matroska (`.mkv`) starts with the same bytes, so an imported `.mkv` is
+  stored as `video/webm` under a `.webm` name; a browser that cannot play it
+  shows the player's own error (accepted: telling them apart means reading
+  the EBML DocType, for a format the upload rules never named). `MediaImports` closes the
   `FetchedFile`, deleting it, once the import is decided.

@@ -1571,7 +1571,10 @@ WebVTT, stored as `mp4`, `m4a`, `webm`, `mp3`, `ogg`, `vtt`), an image (JPEG,
 PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`, else by the URL's
 extension, and the stored extension follows a sniffed type. A video, audio or
 captions type or extension that the bytes do not bear out is dropped, so a page
-served as `video/mp4` is never stored as video. The body streams to a temp file
+served as `video/mp4` is never stored as video. A Matroska (`.mkv`) file starts
+with the same bytes as WebM and is stored as `video/webm`; most browsers cannot
+play it, and the player then shows its own error, so convert it to MP4 or WebM
+first. The body streams to a temp file
 (deleted once the import is decided), and its first bytes choose the limit it
 is read up to: the site's video and audio limit (`uploads.av.maxsize`) for
 video and audio, its per-file limit for everything else, captions included.
