@@ -145,6 +145,9 @@ function PageForm({ handle, page, onSaved }: {
   const weblog = useWeblog(siteSpace ? undefined : handle).data;
   const siteUrl = useMeta().data?.siteUrl;
   const livePages = usePages(handle).data ?? [];
+  // A subpage in the trash comes back under this page when restored, so it counts against moving this page
+  // under another (the server's parent.tooDeep stays the backstop), though it does not stay published.
+  const trashedPages = usePages(handle, 'TRASHED').data ?? [];
   // Where readers reach the blog (its own domain when it has one): the slug's prefix.
   const base = siteSpace ? (siteUrl === undefined ? undefined : `${siteUrl}/`) : weblog?.absoluteUrl;
 
@@ -238,7 +241,8 @@ function PageForm({ handle, page, onSaved }: {
   });
   const fields = useFieldErrors(save.error, (field) => CONTROL_IDS[field] ?? field);
   const field = (name: string, baseClass = '') => fields.props(name, baseClass);
-  const hasChildren = page?.id !== undefined && childCount(livePages, page.id) > 0;
+  const liveChildren = page?.id === undefined ? 0 : childCount(livePages, page.id);
+  const hasChildren = page?.id !== undefined && liveChildren + childCount(trashedPages, page.id) > 0;
   const parents = validParents(livePages, page);
   // Where the page will be served: the blog's root, its parent's path, then the slug field.
   const parentPath = livePages.find((p) => p.id === form.parent)?.path;
@@ -469,7 +473,7 @@ function PageForm({ handle, page, onSaved }: {
         <ConfirmDialog title={`${t('pages.trash.move')}: ${page.title ?? ''}`} confirmLabel={t('pages.trash.move')}
                        onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
           {(page.parts?.length ?? 0) > 0 ? <p>{t('pages.deleteStrandConfirm', page.parts?.length ?? 0)}</p> : null}
-          {hasChildren ? <p>{t('pages.deleteChildrenConfirm', childCount(livePages, page.id ?? ''))}</p> : null}
+          {liveChildren > 0 ? <p>{t('pages.deleteChildrenConfirm', liveChildren)}</p> : null}
         </ConfirmDialog>
       ) : null}
       {chooser === null ? null : (

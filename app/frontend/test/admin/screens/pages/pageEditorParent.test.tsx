@@ -16,10 +16,11 @@ const LIVE = [
   page({ id: 'e', slug: 'edit-me', title: 'Edit me', navOrder: 3, path: 'edit-me' })
 ];
 
-const open = async (at: string, pages: object[] = LIVE, current: Record<string, unknown> = { id: 'e', slug: 'edit-me', title: 'Edit me' }) => {
+const open = async (at: string, pages: object[] = LIVE, current: Record<string, unknown> = { id: 'e', slug: 'edit-me', title: 'Edit me' },
+  trashed: object[] = []) => {
   server.use(
     http.get(`${API}/weblogs/:handle/pages`, ({ request }) =>
-      HttpResponse.json(new URL(request.url).searchParams.get('status') === 'TRASHED' ? [] : pages)),
+      HttpResponse.json(new URL(request.url).searchParams.get('status') === 'TRASHED' ? trashed : pages)),
     http.get(`${API}/weblogs/:handle/pages/:id`, ({ params }) =>
       HttpResponse.json(page({ ...current, id: String(params['id']) }))));
   renderRoutes(appRoutes, at, { boot: editorBoot });
@@ -75,6 +76,16 @@ describe('PageEditor: parent page', () => {
     await open('/weblogs/alpha/pages/a', LIVE, { slug: 'services', title: 'Services' });
     await waitFor(() => { expect(parent()).toBeDisabled(); });
     expect(screen.getByText('This page has subpages, so it stays at the top level.')).toBeInTheDocument();
+  });
+
+  it('counts a subpage in the trash, which would come back under it, but not as one that stays published', async () => {
+    const user = await open('/weblogs/alpha/pages/e', LIVE, { slug: 'edit-me', title: 'Edit me' },
+      [page({ id: 't', slug: 'binned', title: 'Binned', status: 'TRASHED', parent: 'e', path: 'edit-me/binned' })]);
+    await waitFor(() => { expect(parent()).toBeDisabled(); });
+    expect(screen.getByText('This page has subpages, so it stays at the top level.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Move to the trash: Edit me' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText(/stays published|stay published/)).toBeNull();
   });
 
   it('keeps a trashed parent as a labelled choice so the form is not dirty', async () => {
