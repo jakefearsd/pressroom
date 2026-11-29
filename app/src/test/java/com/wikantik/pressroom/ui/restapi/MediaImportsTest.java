@@ -218,18 +218,32 @@ public class MediaImportsTest {
         assertEquals(1, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
     }
 
+    /**
+     * Pins the forbidden and allowed lists itself: other classes in the same
+     * JVM (FileContentManagerTest's tearDown) save an empty forbidden list,
+     * and relying on the shipped default made this fail by test order.
+     */
     @Test
     void importOfForbiddenExtensionIsRefusedByUploadRules() throws Exception {
         byte[] exe = "MZ not a program".getBytes(StandardCharsets.US_ASCII);
         RemoteImageFetcher fetcher = serving("https://files.example.com/setup.exe", "setup.exe",
                 "application/x-msdownload", exe);
+        String forbid = config("uploads.types.forbid");
+        String allowed = config("uploads.types.allowed");
+        try {
+            setConfig("uploads.types.forbid", "exe");
+            setConfig("uploads.types.allowed", "");
 
-        MediaImports.ImportRefused refused = assertThrows(MediaImports.ImportRefused.class,
-                () -> importFile(fetcher, "https://files.example.com/setup.exe", null));
+            MediaImports.ImportRefused refused = assertThrows(MediaImports.ImportRefused.class,
+                    () -> importFile(fetcher, "https://files.example.com/setup.exe", null));
 
-        assertEquals("forbidden_extension", refused.outcome());
-        assertEquals(0, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
-        assertEveryTempFileDeleted();
+            assertEquals("forbidden_extension", refused.outcome());
+            assertEquals(0, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
+            assertEveryTempFileDeleted();
+        } finally {
+            setConfig("uploads.types.forbid", forbid);
+            setConfig("uploads.types.allowed", allowed);
+        }
     }
 
     /** No sniffed type, no header, no known extension: stored as the generic type, which is only ever an attachment. */
