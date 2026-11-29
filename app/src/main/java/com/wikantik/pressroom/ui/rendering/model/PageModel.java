@@ -248,8 +248,26 @@ public class PageModel implements Model {
      * @param href     where it goes, raw (an outside address is as the owner typed it)
      * @param current  whether this is the page being served
      * @param external whether it leaves the blog (the template adds {@code rel="noopener"})
+     * @param children the dropdown under a page item that shows its children: its published,
+     *                 show-in-nav subpages in nav order; empty for any other item
+     * @param currentSection whether one of the children is the page being served (the item
+     *                 itself is then not {@code current}: {@code aria-current} stays on the exact page)
      */
-    public record MenuLink(String label, String href, boolean current, boolean external) {
+    public record MenuLink(String label, String href, boolean current, boolean external,
+            List<MenuLink> children, boolean currentSection) {
+
+        /** A link with no dropdown. */
+        public MenuLink(String label, String href, boolean current, boolean external) {
+            this(label, href, current, external, List.of(), false);
+        }
+
+        public List<MenuLink> getChildren() {
+            return children;
+        }
+
+        public boolean isCurrentSection() {
+            return currentSection;
+        }
 
         public String getLabel() {
             return label;
@@ -323,7 +341,7 @@ public class PageModel implements Model {
         String label = StringUtils.trimToNull(row.getLabel());
         MenuKind kind = row.getKind();
         if (kind == MenuKind.PAGE) {
-            return pageLink(target, label, published.get(row.getPageId()));
+            return pageLink(target, label, published.get(row.getPageId()), row.isShowChildren());
         }
         if (kind == MenuKind.POSTS) {
             return new MenuLink(label != null ? label
@@ -341,14 +359,48 @@ public class PageModel implements Model {
     }
 
 
-    private MenuLink pageLink(Weblog target, String label, WeblogPage page) {
+    private MenuLink pageLink(Weblog target, String label, WeblogPage page, boolean showChildren) {
         if (page == null) {
             return null;
         }
         WeblogPage served = pageRequest.getPageSlug() == null ? null : pageRequest.getWeblogPageContent();
+        String servedId = served == null ? null : served.getId();
+        List<MenuLink> children = showChildren ? childLinks(target, page, servedId) : List.of();
         return new MenuLink(label != null ? label : page.getTitle(),
                 urlStrategy.getWeblogStaticPageURL(target, page, false),
-                served != null && page.getId().equals(served.getId()), false);
+                page.getId().equals(servedId), false, children,
+                children.stream().anyMatch(MenuLink::isCurrent));
+    }
+
+
+    /** A page item's dropdown: the same children the fallback nav's {@link #getNavChildren} gives. */
+    private List<MenuLink> childLinks(Weblog target, WeblogPage parent, String servedId) {
+        List<MenuLink> links = new ArrayList<>();
+        for (WeblogPage child : navChildren(target, parent)) {
+            links.add(new MenuLink(child.getTitle(),
+                    urlStrategy.getWeblogStaticPageURL(target, child, false),
+                    child.getId().equals(servedId), false));
+        }
+        return links;
+    }
+
+
+    /**
+     * A parent's dropdown pages: published (read from the remembered published
+     * list, no query of its own), shown in nav and not the front page, in nav
+     * order. A failed read gives none, so the page still renders.
+     */
+    private List<WeblogPage> navChildren(Weblog target, WeblogPage parent) {
+        String frontPageId = target.getFrontPageId();
+        try {
+            return weblogger.getWeblogPageManager().getPublishedChildren(parent).stream()
+                    .filter(page -> Boolean.TRUE.equals(page.getShowInNav()))
+                    .filter(page -> frontPageId == null || !frontPageId.equals(page.getId()))
+                    .toList();
+        } catch (WebloggerException ex) {
+            log.error("Error getting the subpages of page {}", parent.getId(), ex);
+            return List.of();
+        }
     }
 
 
@@ -516,8 +568,9 @@ public class PageModel implements Model {
 
 
     /**
-     * Published pages that belong in navigation, in nav order -- the source
-     * for {@code #showPageLinks} in every bundled theme.
+     * Published top-level pages that belong in navigation, in nav order -- the
+     * source for {@code #showPageLinks} in every bundled theme. A page with a
+     * parent is never here: it is its parent's dropdown ({@link #getNavChildren}).
      *
      * <p>Takes the {@link WeblogWrapper} that {@code $model.weblog} hands
      * templates (not the raw {@link Weblog} pojo): every theme calls this
@@ -532,6 +585,7 @@ public class PageModel implements Model {
         try {
             return weblogger.getWeblogPageManager()
                     .getPublishedPages(navWeblog.getPojo()).stream()
+                    .filter(page -> page.getParent() == null)
                     .filter(page -> Boolean.TRUE.equals(page.getShowInNav()))
                     .filter(page -> frontPageId == null || !frontPageId.equals(page.getId()))
                     .collect(Collectors.toList());
@@ -539,6 +593,19 @@ public class PageModel implements Model {
             log.error("Error getting nav pages for weblog - {}", navWeblog, ex);
             return Collections.emptyList();
         }
+    }
+
+
+    /**
+     * The dropdown under one top-level nav page: its published, show-in-nav
+     * subpages in nav order, never the front page. Empty when there are none,
+     * and then the nav draws the page as a plain item. Takes the wrapper for
+     * the reason {@link #getNavPages} does.
+     */
+    public List<WeblogPageWrapper> getNavChildren(WeblogWrapper navWeblog, WeblogPage parent) {
+        return navChildren(navWeblog.getPojo(), parent).stream()
+                .map(page -> WeblogPageWrapper.wrap(page, urlStrategy, weblogger))
+                .collect(Collectors.toList());
     }
 
 
