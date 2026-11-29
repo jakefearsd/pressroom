@@ -447,7 +447,11 @@ Nothing in `meta` is cached: every flag is read per request through
 `AnalyticsManager.getStatus().configured()`), and `siteUrl` reuses
 `SsoConfig.configuredAbsoluteUrl`, never `getAbsoluteContextURL`.
 `limits.maxListLimit` is `Paging.MAX_LIMIT`, the one constant the list
-controllers cap against. `ProfileView` is pinned by `MetaApiTest` to its
+controllers cap against. `limits.uploadFileBytes` and `limits.uploadAvBytes`
+are `UploadLimits`' effective limits, read per request: the AV one never above
+the multipart cap (953.67 MB), and a stored setting that is not a number reads
+as its default, so `meta` never fails on a hand-edited row (media.md, "Video,
+audio and captions"). `ProfileView` is pinned by `MetaApiTest` to its
 component set: a new member is a deliberate change and never a credential.
 The profile is excluded from MCP; `site_info` is the tool for `meta`.
 
@@ -723,6 +727,16 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   `FetchedFile` (and every stream the store opened on it) once the import is decided, which
   deletes it; a match is found by the hash taken while streaming, not by reading the file again.
   It commits each file as it is stored (a file on disk must have its row), and logs the host only.
+  The kind also picks the deadline: 30 s for images and documents, `Policy.avDeadline` (30 s plus
+  the AV limit at 1 MiB/s, at most five minutes) for video and audio. Through the Cloudflare tunnel
+  a request ends at 100 s, so a slow AV import can answer the client 524 while the server finishes
+  and stores the file; posting the same URL again answers 200 with that file (matched by hash, no
+  copy, no quota charge). The MCP `media import` description lists the AV types.
+- **Upload size problems.** A multipart body over the server's parser limit is a 413
+  `upload.tooLarge` (lazy multipart parsing puts the failure inside the handler, where
+  `ApiExceptionHandler` answers it), and `PATCH /admin/config` refuses `uploads.av.maxsize` above
+  that limit with 400 `config.aboveUploadCap` (`SiteSettingsRules`, shared with the screen). A file
+  over its per-file or quota limit stays a per-file refusal in the upload's 207 results.
 - **Preview `warnings` come from `PreviewLint`, over the sanitizer's output.** Its attributes are
   always double-quoted, so a pattern is exact enough. The warnings are advice, never a refusal: the
   same text saves. `PreviewLint` has two rules: an inline `color`/`background` (unreadable in a dark

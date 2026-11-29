@@ -17,6 +17,7 @@ public IP.
 3. [Configure `.env`](#configure-env)
 4. [DNS](#dns)
    - [Behind a tunnel or a proxy on another host](#behind-a-tunnel-or-a-proxy-on-another-host)
+   - [Large uploads](#large-uploads)
 5. [First run](#first-run)
    - [Mail and account recovery](#mail-and-account-recovery)
    - [The context path](#the-context-path)
@@ -266,6 +267,57 @@ The setting needs the caddy image from 0.1.12 on;
 older images ignore it. Umami on the back-office suite reads `X-Forwarded-For`
 (its `CLIENT_IP_HEADER`), so the same setting decides whether it records the
 reader or the connector.
+
+### Large uploads
+
+**The Cloudflare tunnel refuses a request body over 100 MB** (Cloudflare's
+limit on its free and pro plans; check the current plan terms). That is why
+the per-file limit for video and audio, **`uploads.av.maxsize`, defaults to
+90 MB**: a file under it, plus the form around it, passes through the tunnel.
+Images, documents and captions keep their own limit, `uploads.file.maxsize`
+(25 MB), and every file counts toward the blog's quota,
+`uploads.dir.maxsize` (3 GB by default).
+
+To take larger files:
+
+1. **Raise `uploads.av.maxsize`** in Admin -> Global Config (Uploads), or with
+   `PATCH /api/v1/admin/config` or the MCP `config` tool. The server's own
+   multipart limit, about 953 MB (1,000,000,000 bytes), is the ceiling: a
+   larger value is refused when you save it, and the limit the upload screen
+   shows never exceeds it. Raise the blog quota with it if needed.
+2. **Upload from the local network**, where no tunnel stands in the way: open
+   the admin at `http://<this host>:<SITE_HTTP_PORT>/pressroom-ui/app/` (for
+   example `http://<host>.lan:8080/pressroom-ui/app/`) and sign in there
+   with your author password, or send the file with an API token:
+
+   ```bash
+   curl -H "Authorization: Bearer $TOKEN" -F "file=@clip.mp4;type=video/mp4" \
+        http://<this host>:<SITE_HTTP_PORT>/api/v1/weblogs/<handle>/media
+   ```
+
+   This works in the tunnel layout above, where Caddy answers any host name
+   on `SITE_HTTP_PORT` (`SITE_DOMAIN=:80`). Signing in, the admin screens and
+   their CSRF token, and an upload all stay on the address you used (the
+   browser suite checks this from a second address of the same server,
+   `VideoAudioIT`). What does not follow you there: every **link the site
+   generates** (permalinks, the media URL an upload answers with, the "view"
+   links, feeds) is built from the Absolute URL setting, so it points at the
+   public address; **reader sign-in** ("Continue with ..." and any OIDC
+   provider) returns to the public address too, so on the local address
+   sign in with the author password. Your session on one address is not a
+   session on the other.
+
+On a host that faces the internet itself (Caddy holding the public name and
+its certificate, no tunnel), there is no 100 MB limit in front of the app;
+`uploads.av.maxsize` and the multipart ceiling are the only limits.
+
+**Serve short clips yourself, embed long ones.** Every view of a first-party
+video is a download from this server through the tunnel. Cloudflare's terms
+have at times restricted serving video through its network on plans without
+a video product; re-check the current terms before serving much video. For
+anything long or popular, upload it to YouTube or Vimeo and use
+`[video url=".."]`, which loads nothing from the provider until a reader
+clicks.
 
 ## First run
 
@@ -1053,6 +1105,21 @@ host's crontab:
 (any `rsync`/`rclone` target will do), and restrict filesystem access to
 wherever they land, both on this host and off it. Rotation deletes only
 inside the volume, so the off-host copy keeps its own history.
+
+**Backups grow with video.** Each daily archive holds every media file
+again, and gzip does nothing for MP4, WebM or MP3 (they are already
+compressed), so plan the backup volume's disk as
+
+```
+free disk >= media + BACKUP_RETENTION_DAYS x media
+```
+
+(the live volumes, plus one archive per day kept; 14 by default). Ten blogs
+each at the 3 GB default quota could mean 30 GB of media and 450 GB of
+backups. **Check `df -h` on the host (on docker1, before switching video on)**
+and lower `BACKUP_RETENTION_DAYS` or the quotas if it does not fit. The tar
+of multi-GB live files also lengthens each backup run, and with it the
+window in which a changing file is archived mid-write (logged, not fatal).
 
 Run a backup by hand at any time:
 

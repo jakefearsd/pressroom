@@ -113,7 +113,8 @@ resolves through the index at the end of `CLAUDE.md`.
 - **Bulk upload (W4) was a form change only.** `MediaFileAddController.save`
   always bound `MultipartFile[]` and looped; the five-file ceiling was five
   `<input type="file">` elements. Now one `multiple` input plus a drop zone;
-  `spring.servlet.multipart.max-request-size` is 1GB. The add form's inert
+  `spring.servlet.multipart.max-request-size` is 1,000,000,000 B (parsed lazily since phase 5: see
+  "Video, audio and captions"). The add form's inert
   Name field went too (overwritten by the uploaded filename right after
   `bean.copyTo`).
   **A batch is not a transaction**: `createMediaFile` reports quota and
@@ -142,3 +143,79 @@ for one is gone: no `_pv` sibling file, no `?pv=true` serving branch (the
 parameter is ignored, so such a URL serves the original under the usual refusal
 rules; `MediaResourceServletPvParameterTest`), no preview URL on
 `URLStrategy` or `MediaFileWrapper`.
+
+## Video, audio and captions (Sites phase 5)
+
+Spec: `docs/superpowers/specs/2026-11-28-sites-phase5-video-audio-design.md`.
+
+**`MediaKinds` is the one table** of what an author may upload as a player
+file, by stored content type first, then the file name's last extension:
+
+| Kind | Canonical stored type | Also accepted as stated type | Extensions |
+|---|---|---|---|
+| VIDEO | `video/mp4` | `video/x-m4v` | `mp4`, `m4v` |
+| VIDEO | `video/webm` | | `webm` |
+| AUDIO | `audio/mpeg` | `audio/mp3`, `audio/x-mp3` | `mp3` |
+| AUDIO | `audio/mp4` | `audio/x-m4a`, `audio/m4a` | `m4a` |
+| AUDIO | `audio/ogg` | | `ogg`, `oga`, `opus` |
+| CAPTIONS | `text/vtt` | `text/plain` on a `.vtt` | `vtt` |
+
+- The extension decides only when the stated type is missing, blank,
+  `application/octet-stream` or `application/ogg`. Any other stated type is
+  never rescued by the name: `text/html` named `clip.mp4` is no kind, and
+  `text/plain` on a video or audio name stays no kind. `text/plain` on a
+  `.vtt` is captions, because browsers commonly send it, and is stored as
+  `text/vtt` (`MediaUploads.effectiveContentType`). `video/ogg` and
+  `audio/aac` are deliberately not in the table. The admin's
+  `mediaKindOf` (`screens/media/shared.ts`) is a hand mirror, pinned by tests.
+- **Byte ranges** (`MediaResourceServlet.serveRangeable`, `ByteRanges`) apply
+  only to an original (no `?t=`, no ladder `?w=`) whose stored type is any
+  `video/*` or `audio/*`; the name is never consulted. They run after every
+  refusal (unknown id, another weblog's, a private folder to someone who may
+  not edit: all 404, with or without `Range`) and after the 304 check.
+  Decisions: a single range only (`a-b`, `a-`, `-n`); a comma list, several
+  `Range` header lines (joined, so they read as a list), another unit or
+  anything malformed is a plain 200 with `Accept-Ranges: bytes`; `If-Range`
+  matches only an HTTP date equal to the file's Last-Modified second (an
+  ETag form never matches); a start at or past the end is 416 with
+  `Content-Range: bytes */N`; no `Cache-Control` is added (the editor's copy
+  of a private file keeps `private, no-store`). The length is the file's
+  size on disk, so a stale `MediaFile.length` can neither cut a reply short
+  nor let a range reach past the file; the row's length is used only when
+  no stored file can be found (`lengthOnDisk`), which a real request never
+  reaches because `getMediaFile(id, true)` 404s first. The stream is opened
+  inside `send`'s guard: a file gone since its length was taken is a 500,
+  never a 206 with no body. A `.vtt` is served whole (it is small), inline
+  as `text/vtt` with `nosniff` (`MediaResponseHeaders.PASSIVE`).
+- **Limits** (`UploadLimits`, the one rule): video and audio answer to
+  `uploads.av.maxsize` (90 MB: under the Cloudflare tunnel's 100 MB body
+  limit), everything else, captions included, to `uploads.file.maxsize`
+  (25 MB). The AV limit applied and reported in `meta` is at most
+  `UploadLimits.MULTIPART_CAP_BYTES`, the multipart parser's 1,000,000,000 B
+  (953.67 MB; `UploadLimitDefaultsTest` pins it to `application.properties`),
+  and Global Config refuses a larger value (`config.aboveUploadCap`). A stored
+  limit that is not a number reads as the shipped default. Multipart parsing
+  is lazy (`spring.servlet.multipart.resolve-lazily`), so a body over the
+  parser's limit fails inside the API and `ApiExceptionHandler` answers 413
+  `upload.tooLarge`; eagerly it failed before a handler was chosen, where the
+  API's advice is never asked, and the reader got Tomcat's bare 413. An
+  operator who overrides Spring's multipart limits at deploy time is not
+  seen by `MULTIPART_CAP_BYTES`.
+- **Quota**: the per-blog default (`uploads.dir.maxsize`) is 3072 MB. V064
+  raises a stored `1024.00` (phase 4's default) to `3072.00` and keeps any
+  other value; renditions stay outside the quota.
+- **No derived files for video or audio**: no thumbnail, rendition or poster
+  frame is made (posters are author-chosen images), so replacing or deleting
+  the file removes the one file there is.
+- **Captions are inline** text served from the media route, referenced by the
+  player's `<track>`; only a CAPTIONS-kind file is accepted as `captions=`.
+- **Import by URL streams** (`RemoteImageFetcher.fetchMedia`): the body goes
+  to a temp file in the fetcher's private owner-only directory while it is
+  hashed, never into memory; its first 4,096 bytes (`AvKind`) choose the cap
+  (the AV or the file limit) and the deadline. Images and documents keep the
+  30 s whole-fetch deadline; video and audio get `Policy.avDeadline`, 30 s
+  plus the AV limit at 1 MiB/s, at most five minutes (two minutes for 90 MB).
+  The fetch starts on the AV allowance and the request's alarm is brought
+  forward to 30 s as soon as the first bytes show anything else; the per-read
+  socket timeout (30 s) still ends a stalled read. `MediaImports` closes the
+  `FetchedFile`, deleting it, once the import is decided.
