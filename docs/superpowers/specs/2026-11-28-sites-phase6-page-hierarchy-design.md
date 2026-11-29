@@ -25,7 +25,8 @@ are.
 - Each existing address keeps working. A page that moves (re-parented, renamed,
   or with a renamed parent) answers 301 from where it was.
 - Menus get one level of dropdown, in all five themes, keyboard-operable with no
-  script.
+  script. (Amended by the whole-phase review: one small inline script closes an
+  open dropdown on Escape or an outside click; criterion 13.)
 - A child page shows visible breadcrumbs and emits BreadcrumbList JSON-LD.
 - Full parity across the editor, the Pages screen, the REST API and MCP.
 - **Nothing changes for an existing blog until an owner gives a page a parent.**
@@ -360,7 +361,11 @@ today.
 
   - The parent stays a real link, and the caret is a separate control. This is the
     disclosure-navigation pattern: Tab reaches the link, then the summary, and
-    Enter or Space opens it, all with no script.
+    Enter or Space opens it, all with no script. One small inline script, the
+    showNavSubScript macro, adds what a `details` element lacks: Escape closes an
+    open dropdown and returns focus to its summary, and a click outside closes it.
+    It is emitted once, inside a nav that drew a dropdown, and never otherwise;
+    without it the dropdown still opens and closes from its summary.
   - The summary's text is visually hidden by the theme's existing hidden-text class
     and comes from a new message key, `weblog.nav.subpagesOf` (all bundles,
     escaped argument).
@@ -590,8 +595,14 @@ where it involves a URL, and on a custom domain where it says so.
     the keyboard alone, Tab reaches the parent link and then the summary. Enter
     opens it, the first child link takes focus on the next Tab, and following it
     loads the child page. Inside the CSS-only drawer at 390px the same works after
-    the drawer is opened from its label. No script is involved (a CSP-checking
-    test confirms the template has no new script).
+    the drawer is opened from its label. Opening and closing from the summary
+    needs no script. Escape closes an open dropdown and returns focus to its
+    summary, and a click outside it closes it: one small inline script does that,
+    at both context paths. A CSP-checking test confirms it is the only new script,
+    inline (allowed by the themes' existing `script-src 'self' 'unsafe-inline'`;
+    no CSP change), with no request, no URL and no inline handler, emitted once
+    in a nav that holds a dropdown and never in one without. (Amended by the
+    whole-phase review; it first read "No script is involved".)
 14. A child page emits exactly one more `ld+json` block, a BreadcrumbList:
     - `PLATFORM` mode: site front page, blog, parent, page;
     - `SITE` mode: blog, parent, page;

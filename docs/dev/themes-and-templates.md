@@ -720,7 +720,7 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   `details.nav-sub[name=nav-sub]` (a summary of `span.nav-sub-caret` and
   `span.nav-sub-label`, "Pages under X" from `weblog.nav.subpagesOf` with the
   argument escaped, then a `ul`), closed
-  by the showNavSubClose macro; never `open`, no script. The fallback nav's
+  by the showNavSubClose macro; never `open`. The fallback nav's
   items carry no `menu-item` class, as before. Frontpage's tabs wrap a parent
   with children in `span.fd-tab-group` (the site space's tabs and its menu
   rows alike) around the same details. A dropdown with no visible children
@@ -744,8 +744,17 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
     lists are shrink-wrapped flex items (journal, travel) left the caret mid-row, as did frontpage's
     unwrapped tabs (the list holding a dropdown takes the row; the tabs wrap). A reader's keyboard
     walk (Tab to the link, Tab to the summary, Enter, Tab to the first child, Enter) is
-    `NavDropdownIT`, in journal and the site theme's minimal-header drawer at both widths. A
-    `details` element does not close on Escape without script, and the dropdown has none.
+    `NavDropdownIT`, in journal and the site theme's minimal-header drawer at both widths.
+  - **One script: Escape and an outside click close an open dropdown.** A `details` element does
+    neither by itself, so the showNavSubScript macro emits one small inline script (Escape closes it
+    and returns focus to its summary; a click outside closes it). The showPageLinks macro calls it after
+    its items when it drew a dropdown (a `script` is allowed inside a `ul`), frontpage's tabs before
+    `</nav>` likewise, so a nav without a dropdown carries none and the goldens hold. Listeners on the
+    document, so it needs no element to exist yet; a second copy returns at once. Inline is what the
+    themes' `script-src 'self' 'unsafe-inline'` already allows; it makes no request and names no URL, so
+    it assumes no context path (`NavDropdownCspTest`). It holds no `$` or `#`: the rendering tests read
+    either inside a nav as a leaked Velocity reference. Without it the dropdown still works from the
+    summary.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 

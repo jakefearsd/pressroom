@@ -103,6 +103,7 @@
       #end
   </div>
   <nav class="fd-tabs" aria-label="Site">
+      #set($fdSubAny = false)
       #if($model.weblog.siteSpace)
       ## On the site's own pages there are no recent posts to show: the tabs
       ## are the site nav (its show-in-nav pages, as a blog's Pages are in
@@ -113,6 +114,7 @@
       <a href="$url.staticPage($navPage)"#if($model.page && $model.page.id == $navPage.id) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>
       #else
       #set($fdSection = false)
+      #set($fdSubAny = true)
       #foreach($fdKid in $fdKids)
       #if($model.page && $model.page.id == $fdKid.id)
       #set($fdSection = true)
@@ -134,6 +136,7 @@
       #if($menuLink.children.isEmpty())
       <a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>
       #else
+      #set($fdSubAny = true)
       <span class="fd-tab-group#if($menuLink.currentSection) current-section#end"><a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</span>
       #end
       #end
@@ -143,5 +146,8 @@
       <a href="$url.page("directory")"#if($fdTab == "directory") aria-current="page"#end>Directory</a>
       #end
       #end
+      #end
+      #if($fdSubAny)
+      #showNavSubScript()
       #end
   </nav>

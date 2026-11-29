@@ -328,7 +328,7 @@ restored and deleted parent, a nested page on a custom domain (a `Host` header) 
 and a nested front page. **The site space is offered to a session only, never to a token**
 (`PressroomHandlerInterceptor.siteSpaceOffered`), so site pages are made and removed in the editor
 (`PageHierarchyIT.createPageInTheEditor` / `removeSitePages`, children first), never through
-`AdminToken`. `NavDropdownIT` is the keyboard walk (criterion 13); `NavDropdownScreensIT` the layout
+`AdminToken`. `NavDropdownIT` is the keyboard walk, Escape and the outside click (criterion 13); `NavDropdownScreensIT` the layout
 facts and screenshots in every theme at 1280px and 390px (`themes-and-templates.md`, "Dropdowns"). Width
 comes from CDP `Emulation.setDeviceMetricsOverride`, cleared in a `finally`, as in `SiteHomeScreensIT`.
 Each holds `GLOBAL_CONFIG` for READ (they create weblogs). Selenide's `text()` is a case-insensitive

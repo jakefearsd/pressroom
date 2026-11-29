@@ -46,16 +46,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Sites phase 6, criterion 13: the one-level dropdown works from the keyboard alone, with no script, at
- * 1280px and at 390px, in journal (its fallback nav, no menu rows) and in the site theme's minimal header
- * (an owner's menu whose page item shows its subpages, inside the CSS-only checkbox drawer, which the
- * minimal header uses at every width).
+ * Sites phase 6, criterion 13: the one-level dropdown works from the keyboard alone at 1280px and at
+ * 390px, in journal (its fallback nav, no menu rows) and in the site theme's minimal header (an owner's
+ * menu whose page item shows its subpages, inside the CSS-only checkbox drawer, which the minimal header
+ * uses at every width).
  *
  * <p>From the top of the page, Tab reaches the parent link and then the disclosure's summary; Enter opens
  * it; the next Tab focuses the first child link; Shift+Tab and Enter close it again, as does a second click
- * on the summary; Enter on the child link loads the child page. A {@code details} element is not closed by
- * Escape without script, and the spec allows no script (criterion 13; {@code NavDropdownCspTest}), so
- * Escape is not asserted.
+ * on the summary; Enter on the child link loads the child page. Opening and closing from the summary is the
+ * {@code details} element's own; the one script (the showNavSubScript macro, criterion 13 as amended by the
+ * fix wave; {@code NavDropdownCspTest}) adds the rest: a click outside closes an open dropdown, and Escape
+ * closes it and puts focus back on its summary. Watched failing with the macro's two calls removed: the
+ * outside click left the dropdown open.
  *
  * <p>Written after Task 3 built the dropdown; its watch-it-fail step was a deliberate mutation (task 7
  * report): with {@code .st-menu .nav-sub > ul} set to {@code display: none} in the site stylesheet the
@@ -124,6 +126,19 @@ class NavDropdownIT extends PressroomIT {
             $(SUMMARY).click();
             assertFalse(isOpen(), where + ": a second click closes it");
 
+            $(SUMMARY).click();
+            assertTrue(isOpen(), where + ": a click opens it again");
+            clickOutside();
+            assertFalse(isOpen(), where + ": a click outside closes it");
+
+            $(SUMMARY).click();
+            assertTrue(isOpen(), where + ": and a click opens it once more");
+            tab();
+            assertFocused(FIRST_CHILD, where + ": Tab from the opened summary reaches the first child");
+            press(Keys.ESCAPE);
+            assertFalse(isOpen(), where + ": Escape closes it");
+            assertFocused(SUMMARY, where + ": Escape puts focus back on the summary");
+
             press(Keys.ENTER);
             assertTrue(isOpen(), where + ": Enter reopens it");
             tab();
@@ -171,6 +186,19 @@ class NavDropdownIT extends PressroomIT {
     private static void assertFocused(String selector, String message) {
         String active = executeJavaScript("var a = document.activeElement; return a ? a.outerHTML.substring(0, 160) : 'none';");
         assertTrue(focused(selector), message + " (focus is on " + active + ")");
+    }
+
+    /**
+     * A real pointer click outside the dropdown, on a plain box the test lays over the page's bottom-left
+     * corner (no theme has a spot that is reliably neither a link nor inside the nav at both widths), then
+     * removes.
+     */
+    private static void clickOutside() {
+        executeJavaScript("var box = document.createElement('div'); box.id = 'it-outside';"
+                + " box.style.cssText = 'position:fixed;left:0;bottom:0;width:48px;height:48px;z-index:2147483647';"
+                + " document.body.appendChild(box);");
+        $("#it-outside").click();
+        executeJavaScript("document.getElementById('it-outside').remove();");
     }
 
     private static boolean isOpen() {

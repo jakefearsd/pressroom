@@ -2555,12 +2555,14 @@ itself, as the fallback page template does.
 *#
 #macro(showPageLinks $weblog)
 #set($menuLinks = $model.getMenu($weblog))
+#set($navSubAny = false)
 #if($menuLinks.isEmpty())
 #foreach($navPage in $model.getNavPages($weblog))
 #set($navKids = $model.getNavChildren($weblog, $navPage))
 #if($navKids.isEmpty())
     <li class="page-nav-item"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
 #else
+#set($navSubAny = true)
     <li class="page-nav-item has-sub"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($navKid in $navKids)<li class="page-nav-item"><a href="$url.staticPage($navKid)">$utils.escapeHTML($navKid.title)</a></li>#end#showNavSubClose()</li>
 #end
 #end
@@ -2569,9 +2571,13 @@ itself, as the fallback page template does.
 #if($menuLink.children.isEmpty())
     <li class="page-nav-item menu-item"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a></li>
 #else
+#set($navSubAny = true)
     <li class="page-nav-item menu-item has-sub#if($menuLink.currentSection) current-section#end"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</li>
 #end
 #end
+#end
+#if($navSubAny)
+#showNavSubScript()
 #end
 #end
 
@@ -2589,6 +2595,48 @@ frontpage's tabs call them directly.
 *#
 #macro(showNavSubOpen $subOwner)<details class="nav-sub" name="nav-sub"><summary><span class="nav-sub-caret" aria-hidden="true"></span><span class="nav-sub-label">$text.get("weblog.nav.subpagesOf", [$utils.escapeHTML($subOwner)])</span></summary><ul>#end
 #macro(showNavSubClose)</ul></details>#end
+
+
+#**
+The showNavSubScript macro: the dropdowns' one progressive enhancement. Escape
+closes an open dropdown and puts focus back on its summary; a click outside an
+open dropdown closes it. Without it a dropdown still opens and closes from its
+summary. A nav that drew a dropdown calls it once, after its items (a script is
+allowed inside a ul); a nav with none never does, so a blog with no parent
+renders as before. Inline, which the themes' script-src 'self' 'unsafe-inline'
+allows, and it makes no request and names no URL, so it assumes no context
+path. Listeners sit on the document, so they need no element to exist yet, and
+a second copy on one page returns at once. No dollar or hash sign in it: the
+rendering tests read either inside a nav as a leaked Velocity reference.
+*#
+#macro(showNavSubScript)
+<script data-nav-sub>
+(function () {
+  if (window.pressroomNavSub) { return; }
+  window.pressroomNavSub = true;
+  function expanded() {
+    return Array.prototype.slice.call(document.querySelectorAll('details.nav-sub[open]'));
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') { return; }
+    var subs = expanded();
+    if (!subs.length) { return; }
+    var active = document.activeElement;
+    var back = subs[0];
+    subs.forEach(function (sub) {
+      if (sub.contains(active)) { back = sub; }
+      sub.open = false;
+    });
+    back.querySelector('summary').focus();
+  });
+  document.addEventListener('click', function (event) {
+    expanded().forEach(function (sub) {
+      if (!sub.contains(event.target)) { sub.open = false; }
+    });
+  });
+})();
+</script>
+#end
 
 
 #**

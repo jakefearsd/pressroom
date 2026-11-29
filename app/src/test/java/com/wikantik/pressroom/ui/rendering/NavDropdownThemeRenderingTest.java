@@ -52,6 +52,7 @@ class NavDropdownThemeRenderingTest {
     private static final List<String> NAV_THEMES = List.of("journal", "portfolio", "travel", "site");
     private static final Pattern NAV = Pattern.compile(
             "<nav class=\"(?:qj-nav|pf-nav|tg-nav|st-menu|fd-tabs)\"[^>]*>.*?</nav>", Pattern.DOTALL);
+    private static final String NAV_SUB_SCRIPT = "<script data-nav-sub>";
     private static final Pattern SUB = Pattern.compile("<details class=\"nav-sub\".*?</details>", Pattern.DOTALL);
     private static final Pattern CHILD_LINK = Pattern.compile("<li class=\"page-nav-item(?: menu-item)?\">"
             + "<a href=\"([^\"]*)\"([^>]*)>(.*?)</a></li>");
@@ -283,6 +284,42 @@ class NavDropdownThemeRenderingTest {
             assertEquals(1, count(current, "aria-current=\"page\""), current);
             assertTrue(current.contains("aria-current=\"page\">Weddings</a>"), current);
             assertTrue(current.contains("fd-tab-group current-section"), current);
+        }
+    }
+
+    /**
+     * Criterion 13 (amended by the fix wave): a nav holding dropdowns carries
+     * the closing script (Escape, an outside click) exactly once, inside the
+     * nav after its last dropdown, from the menu and from the fallback nav, in
+     * every theme; a nav with no dropdown carries none, so a blog with no
+     * parent renders as before.
+     */
+    @Test
+    void aNavWithDropdownsCarriesTheClosingScriptOnceAndANavWithoutOneHasNone() throws Exception {
+        List<String> themes = new ArrayList<>(NAV_THEMES);
+        themes.add("frontpage");
+        for (String theme : themes) {
+            Weblog blog = blog(theme, false, "s");
+            String before = fixture.render(blog, PageType.FRONT_DOOR);
+            assertEquals(0, count(before, NAV_SUB_SCRIPT), theme + ": no dropdown, no script:\n" + before);
+
+            tree(blog);
+            child(blog, "hours", "Hours", "visit", true, WeblogPage.PubStatus.PUBLISHED);
+            List<Boolean> paths = "frontpage".equals(theme) ? List.of(true) : List.of(false, true);
+            for (boolean withMenu : paths) {
+                if (withMenu) {
+                    menu(blog, pageRow(blog, "services", true, null),
+                            new WeblogMenuItem[] {pageRow(blog, "visit", true, null)});
+                }
+                String label = theme + (withMenu ? " menu" : " fallback");
+                String body = fixture.render(blog, PageType.FRONT_DOOR);
+                String nav = nav(body, label);
+                assertEquals(2, count(nav, "<details class=\"nav-sub\""), label + ":\n" + nav);
+                assertEquals(1, count(body, NAV_SUB_SCRIPT), label + ": the script once a page:\n" + body);
+                assertTrue(nav.indexOf(NAV_SUB_SCRIPT) > nav.lastIndexOf("</details>"),
+                        label + ": inside the nav, after its last dropdown:\n" + nav);
+                assertNoLeak(nav, label);
+            }
         }
     }
 

@@ -33,10 +33,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Sites phase 6, Task 3, criterion 13 (the no-script half): the dropdown is a
- * {@code <details>} and needs no script, so the macro and the theme partials
- * that draw it carry no {@code <script>} and no inline event handler, and the
- * site theme's CSS-only drawer toggle is the checkbox it was.
+ * Sites phase 6, criterion 13 (the script half, as amended by the fix wave):
+ * the dropdown is a {@code <details>} and opens with no script, so the macros
+ * and the theme partials that draw it carry no {@code <script>} and no inline
+ * event handler, and the site theme's CSS-only drawer toggle is the checkbox it
+ * was. The one script is the showNavSubScript macro's progressive enhancement
+ * (Escape and an outside click close an open dropdown): inline, so the themes'
+ * {@code script-src 'self' 'unsafe-inline'} already allows it, and it makes no
+ * request and names no URL, so it assumes no context path.
  */
 class NavDropdownCspTest {
 
@@ -54,6 +58,31 @@ class NavDropdownCspTest {
             String body = vm.substring(from, vm.indexOf("\n#**", from));
             assertNoScript(body, macro);
         }
+    }
+
+    /** The closing script: one inline element, no source, no request, no URL, no handler attribute. */
+    @Test
+    void theClosingScriptIsOneInlineScriptThatMakesNoRequest() throws IOException {
+        String vm = Files.readString(VELOCITY.resolve("weblog.vm"), StandardCharsets.UTF_8);
+        String macro = "#macro(showNavSubScript)";
+        int from = vm.indexOf(macro);
+        assertTrue(from >= 0, macro);
+        String body = vm.substring(from, vm.indexOf("\n#**", from));
+        String lower = body.toLowerCase(java.util.Locale.ROOT);
+        assertEquals(1, lower.split("<script", -1).length - 1, body);
+        assertTrue(body.contains("<script data-nav-sub>"), "inline, no src or type: " + body);
+        for (String request : List.of(" src", "fetch(", "xmlhttprequest", "import(", "sendbeacon", "http",
+                "$url", "location", "javascript:")) {
+            assertTrue(!lower.contains(request), request + " in " + body);
+        }
+        assertTrue(!HANDLER.matcher(body.substring(0, body.indexOf('>', body.indexOf("<script")))).find(),
+                "an inline handler on the script element: " + body);
+        assertTrue(body.contains("'Escape'") && body.contains("'click'"), body);
+        // the dropdowns' callers emit it, once a page and only with a dropdown
+        int links = vm.indexOf("#macro(showPageLinks $weblog)");
+        assertTrue(vm.substring(links, vm.indexOf("\n#**", links)).contains("#showNavSubScript()"), "showPageLinks");
+        String tabs = Files.readString(THEMES.resolve("frontpage/_header.vm"), StandardCharsets.UTF_8);
+        assertTrue(tabs.contains("#showNavSubScript()"), "frontpage tabs");
     }
 
     /** The partials that call the macro for their nav, and frontpage's tabs, add no script. */
