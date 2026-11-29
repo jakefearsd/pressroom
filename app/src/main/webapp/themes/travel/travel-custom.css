@@ -554,9 +554,9 @@ body.tg { --site-bar-surface: var(--tg-paper); --site-bar-line: var(--tg-line); 
  * panel is the nested list, absolutely placed under its item; at narrow
  * widths it flows under the item and the caret sits at the row's end. The
  * summary's text is the screen-reader label, hidden visually. */
-.tg-nav li.has-sub, .tg-nav .fd-tab-group { position: relative; display: inline-flex; align-items: baseline; gap: .1rem; }
+.tg-nav li.has-sub, .tg-nav .fd-tab-group { position: relative; display: inline-flex; align-items: center; gap: .1rem; }
 .tg-nav .nav-sub { display: block; }
-.tg-nav .nav-sub summary { display: inline-flex; align-items: center; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--tg-muted); }
+.tg-nav .nav-sub summary { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--tg-muted); }
 .tg-nav .nav-sub summary::-webkit-details-marker { display: none; }
 .tg-nav .nav-sub summary:hover { color: var(--tg-ink); }
 .tg-nav .nav-sub summary:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
@@ -574,4 +574,5 @@ body.tg { --site-bar-surface: var(--tg-paper); --site-bar-line: var(--tg-line); 
     .tg-nav .nav-sub summary { position: absolute; top: 0; right: 0; padding: .1rem .75rem; }
     .tg-nav .nav-sub > ul { position: static; min-width: 0; margin: .25rem 0 .25rem 1rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
     .tg-nav .nav-sub > ul a { padding: .3rem 0; white-space: normal; }
+    .tg-nav ul:has(> li.has-sub) { flex: 1 1 100%; }
 }

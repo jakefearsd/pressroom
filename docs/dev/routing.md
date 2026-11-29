@@ -204,6 +204,19 @@ on the main host, `<ctx>/services/photography` on a custom domain (spec
   with the locale. So `PageServlet`'s seam asks for the path as the reader
   wrote it first (`/de/a/b`), then without the locale (`/a/b`, as it always
   did for `/<locale>/<slug>`): a migrated localised rule still answers.
+  A side effect: `/de/old` now also consults a rule sourced at `/de/old`
+  before `/old`.
+- **Encoded segments**: the mapper decodes the raw URI once to judge a
+  segment's shape; the page request decodes the container-decoded path once
+  more, as it always did for a top-level slug. So `/<handle>/a%2Fb` and
+  `/<handle>/a/b%252Fc` are plain 404s (no rule consulted): no slug holds a
+  `/`, and an encoded slash must never share a cache key with a real path.
+- **Old addresses on every host**: the inferred 301 is absolute, from the URL
+  strategy (`site.absoluteurl`, or `https://<domain><ctx>` for a custom
+  domain), as is the site host's mismatch 301; the site front door's 301 stays
+  `<ctx>/` from the request. A conditional GET of a moved address can still
+  answer 304 before the 301, as on any 404 path. `PageHierarchyIT` drives all
+  of this against the WAR at `/` and `/pressroom`.
 
 ## Redirects (301s for URLs that would otherwise 404)
 

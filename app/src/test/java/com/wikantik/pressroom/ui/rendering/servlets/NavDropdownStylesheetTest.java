@@ -59,6 +59,35 @@ class NavDropdownStylesheetTest {
         }
     }
 
+    /**
+     * The visual pass of Task 7 ({@code NavDropdownScreensIT}): the caret was a 15 by 12 pixel target
+     * (WCAG 2.5.8 asks for 24), so every theme's summary rule gives it a 24px box.
+     */
+    @Test
+    void everyThemesCaretIsATwentyFourPixelTarget() throws IOException {
+        for (String theme : List.of("journal", "portfolio", "travel", "site", "frontpage")) {
+            String css = css(theme);
+            int rule = css.indexOf(".nav-sub summary {");
+            assertTrue(rule >= 0, theme + ": no summary rule");
+            String body = css.substring(rule, css.indexOf('}', rule));
+            assertTrue(body.contains("min-width: 24px") && body.contains("min-height: 24px"),
+                    theme + ": the caret is not a 24px target: " + body);
+        }
+    }
+
+    /**
+     * The visual pass of Task 7: portfolio's {@code ul.rCategory li { display: inline }} outranked the
+     * dropdown's item rule, so the caret wrapped under its link; the site theme's inline header puts the
+     * nav at the right edge, where a panel opening rightwards ran off the page.
+     */
+    @Test
+    void theItemRulesWinWhereAThemeHadAStrongerOne() throws IOException {
+        assertTrue(css("portfolio").contains(".pf-nav ul.rCategory li.has-sub"),
+                "portfolio: the dropdown item must outrank ul.rCategory li");
+        assertTrue(css("site").contains("body.st-hd-inline .st-menu .nav-sub > ul { left: auto; right: 0; }"),
+                "site inline header: the panel opens leftwards from the right edge");
+    }
+
     @Test
     void theSiteThemeFlowsTheOpenListInsideTheDrawerAtEveryHeaderAndNarrowWidth() throws IOException {
         String css = css("site");

@@ -1701,10 +1701,15 @@ POST   /api/v1/weblogs/{handle}/pages/{id}/revisions/{revisionId}/restore  put a
 Every page view carries a read-only `path`: the weblog-relative address readers type after the blog's root,
 `services/photography` for a page `photography` under `services`, and just the slug (`about`) at the top level,
 the same for a front page (`absoluteUrl` and `frontDoor` say where it is served). It is computed, so renaming or
-moving a page, or renaming its parent, changes it. The old address answers a 301 to the new one: a rename or move
-records a redirect, a renamed parent redirects itself (its children's old addresses follow by their last segment),
-and deleting a parent for good re-parents its children to its own parent. Trashing or unpublishing a parent leaves
-its children as they were. Over MCP: `pages create` / `update` take `parent`, `clear` takes `parent`, and `pages
+moving a page, or renaming its parent, changes it. The old address answers a 301 to the new one, query string
+kept. A rename of the page's own slug records a redirect (listed under [Redirects](#redirects), from the old path to
+the new). A move records nothing: any address whose last segment is a published page's slug, but whose parents are
+not that page's (its old place, or a wrong parent), answers a 301 to where the page is now, so a renamed parent
+redirects itself and its children follow, and deleting a parent for good re-parents its children to its own parent
+and their old addresses follow too. A redirect you made for an old address wins over the automatic one; a redirect
+whose source is a live page's address is never consulted. An address with a trailing slash, or deeper than two
+segments, is not a page address. Trashing or unpublishing a parent leaves its children as they were (served, but
+out of the nav and the dropdown until the parent is published again). Over MCP: `pages create` / `update` take `parent`, `clear` takes `parent`, and `pages
 list` / `get` return `parent` and `path`.
 
 ### Page preview

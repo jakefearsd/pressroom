@@ -726,9 +726,9 @@ body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(-
  * panel is the nested list, absolutely placed under its item; at narrow
  * widths it flows under the item and the caret sits at the row's end. The
  * summary's text is the screen-reader label, hidden visually. */
-.st-menu li.has-sub, .st-menu .fd-tab-group { position: relative; display: inline-flex; align-items: baseline; gap: .1rem; }
+.st-menu li.has-sub, .st-menu .fd-tab-group { position: relative; display: inline-flex; align-items: center; gap: .1rem; }
 .st-menu .nav-sub { display: block; }
-.st-menu .nav-sub summary { display: inline-flex; align-items: center; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--s-ink-soft); }
+.st-menu .nav-sub summary { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--s-ink-soft); }
 .st-menu .nav-sub summary::-webkit-details-marker { display: none; }
 .st-menu .nav-sub summary:hover { color: var(--s-ink); }
 .st-menu .nav-sub summary:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px; }
@@ -736,6 +736,7 @@ body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(-
 .st-menu .nav-sub[open] .nav-sub-caret { margin-top: .2em; transform: rotate(-135deg); }
 .st-menu .nav-sub-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .st-menu .nav-sub > ul { position: absolute; top: 100%; left: 0; z-index: 20; display: block; min-width: 12rem; margin: .35rem 0 0; padding: .4rem 0; list-style: none; text-align: left; background: var(--s-surface); border: 1px solid var(--s-line); border-radius: .25rem; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+body.st-hd-inline .st-menu .nav-sub > ul { left: auto; right: 0; }
 .st-menu .nav-sub > ul li { display: block; margin: 0; font-size: inherit; letter-spacing: normal; text-transform: none; }
 .st-menu .nav-sub > ul a { display: block; padding: .35rem .9rem; border: 0; box-shadow: none; color: var(--s-ink); text-decoration: none; white-space: nowrap; }
 .st-menu .nav-sub > ul a:hover { color: var(--s-accent); }

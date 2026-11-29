@@ -731,6 +731,21 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   `NavDropdownStylesheetTest` pins the selectors and the site drawer rules).
   `.st-menu ul`/`a` rules reach the nested list too, so the site block
   restates them for `.nav-sub > ul`.
+  - **Looked at, at 1280px and 390px, in every theme** (`NavDropdownScreensIT`, screenshots in
+    `it-selenium/target/nav-screens/`): it asserts the layout facts the string tests cannot (nothing of
+    the nav or the crumbs off the side, the caret a 24px target beside its link and at the end of its
+    row at phone width, every child link on screen, uncovered and on an opaque panel, the crumbs above
+    the title). Its first run found four things, each now pinned by `NavDropdownStylesheetTest`: the
+    caret was a 15 by 12px target (now `min-width`/`min-height: 24px`, centred, the item
+    `align-items: center`); portfolio's `ul.rCategory li { display: inline }` outranked the item rule,
+    so the caret wrapped under its link (the item rule names `ul.rCategory li.has-sub` too); the site
+    theme's inline header puts its nav at the right edge, where a panel opening rightwards scrolled the
+    page sideways (`body.st-hd-inline` opens it leftwards, `right: 0`); and at <=560px a nav whose
+    lists are shrink-wrapped flex items (journal, travel) left the caret mid-row, as did frontpage's
+    unwrapped tabs (the list holding a dropdown takes the row; the tabs wrap). A reader's keyboard
+    walk (Tab to the link, Tab to the summary, Enter, Tab to the first child, Enter) is
+    `NavDropdownIT`, in journal and the site theme's minimal-header drawer at both widths. A
+    `details` element does not close on Escape without script, and the dropdown has none.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 
