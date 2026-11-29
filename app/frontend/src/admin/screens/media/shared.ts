@@ -38,7 +38,7 @@ export type MediaKind = 'video' | 'audio' | 'captions';
 const KIND_BY_TYPE: Readonly<Record<string, MediaKind>> = {
   'video/mp4': 'video', 'video/x-m4v': 'video', 'video/webm': 'video',
   'audio/mpeg': 'audio', 'audio/mp3': 'audio', 'audio/x-mp3': 'audio', 'audio/mp4': 'audio', 'audio/x-m4a': 'audio',
-  'audio/m4a': 'audio', 'audio/ogg': 'audio', 'text/vtt': 'captions'
+  'audio/m4a': 'audio', 'audio/ogg': 'audio', 'audio/x-vorbis+ogg': 'audio', 'audio/opus': 'audio', 'text/vtt': 'captions'
 };
 const KIND_BY_EXTENSION: Readonly<Record<string, MediaKind>> = {
   mp4: 'video', m4v: 'video', webm: 'video', mp3: 'audio', m4a: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', vtt: 'captions'

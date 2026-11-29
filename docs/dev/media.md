@@ -157,15 +157,21 @@ file, by stored content type first, then the file name's last extension:
 | VIDEO | `video/webm` | | `webm` |
 | AUDIO | `audio/mpeg` | `audio/mp3`, `audio/x-mp3` | `mp3` |
 | AUDIO | `audio/mp4` | `audio/x-m4a`, `audio/m4a` | `m4a` |
-| AUDIO | `audio/ogg` | | `ogg`, `oga`, `opus` |
+| AUDIO | `audio/ogg` | `audio/x-vorbis+ogg`, `audio/opus`; `application/ogg` on an Ogg name | `ogg`, `oga`, `opus` |
 | CAPTIONS | `text/vtt` | `text/plain` on a `.vtt` | `vtt` |
 
 - The extension decides only when the stated type is missing, blank,
   `application/octet-stream` or `application/ogg`. Any other stated type is
   never rescued by the name: `text/html` named `clip.mp4` is no kind, and
   `text/plain` on a video or audio name stays no kind. `text/plain` on a
-  `.vtt` is captions, because browsers commonly send it, and is stored as
-  `text/vtt` (`MediaUploads.effectiveContentType`). `video/ogg` and
+  `.vtt` is captions, because browsers commonly send it.
+- **Stored under the canonical type.** Every upload path, the content
+  replacement and the import by URL store a player file under the table's
+  canonical type, whatever alias was sent (`MediaUploads.effectiveContentType`:
+  `application/ogg` on a `.ogg` is `audio/ogg`, `audio/x-m4a` is `audio/mp4`,
+  `text/plain` on a `.vtt` and `text/vtt; charset=utf-8` are `text/vtt`). The
+  players read the stored type with no name and Range reads it alone, so an
+  `application/ogg` stored as sent would never play or seek. `video/ogg` and
   `audio/aac` are deliberately not in the table. The admin's
   `mediaKindOf` (`screens/media/shared.ts`) is a hand mirror, pinned by tests.
 - **Byte ranges** (`MediaResourceServlet.serveRangeable`, `ByteRanges`) apply

@@ -72,6 +72,16 @@ class MediaKindsTest {
         assertEquals(Kind.VIDEO, MediaKinds.kindOf("video/x-m4v", null));
     }
 
+    /** What some systems send for Ogg Vorbis and Opus files: aliases of audio/ogg, whatever the name says. */
+    @Test
+    void vorbisAndOpusTypesAreOggAliases() {
+        assertEquals("audio/ogg", MediaKinds.canonicalType("audio/x-vorbis+ogg", "song.ogg"));
+        assertEquals("audio/ogg", MediaKinds.canonicalType("audio/opus", "voice.opus"));
+        assertEquals("audio/ogg", MediaKinds.canonicalType("Audio/Opus; codecs=opus", null));
+        assertEquals(Kind.AUDIO, MediaKinds.kindOf("audio/x-vorbis+ogg", null));
+        assertEquals(Kind.AUDIO, MediaKinds.kindOf("audio/opus", "a.bin"));
+    }
+
     @Test
     void parametersAndCaseFolded() {
         assertEquals(Kind.VIDEO, MediaKinds.kindOf("VIDEO/MP4; codecs=avc1", "x.bin"));

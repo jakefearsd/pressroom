@@ -3,10 +3,14 @@ package com.wikantik.pressroom.ui.rendering.servlets;
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.shortcodes.AudioShortcode;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogEntry;
+import com.wikantik.pressroom.ui.controllers.MediaUploads;
+import com.wikantik.pressroom.util.PressroomMessages;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import jakarta.servlet.ServletOutputStream;
@@ -419,6 +423,34 @@ class MediaResourceServletRangeTest {
 
         assertSlice(response, 5, 9);
         assertEquals(type, response.getContentType());
+    }
+
+    /**
+     * The whole path for an Ogg file a browser sends as application/ogg: the upload stores it as audio/ogg,
+     * so the audio player renders for it and seeking gets a 206 (stored as sent, neither would happen:
+     * both read the stored type alone).
+     */
+    @Test
+    void anApplicationOggUploadIsStoredAsAudioOggThatPlaysAndSeeks() throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        MediaFileManager media = TestUtils.weblogger().getMediaFileManager();
+        MediaUploads.Result stored = MediaUploads.store(
+                MediaUploads.Source.of("birds.ogg", "application/ogg", BYTES), managed,
+                MediaUploads.defaultDirectory(managed, media), media, new PressroomMessages());
+        TestUtils.endSession(true);
+        assertEquals("created", stored.status(), stored.detail());
+        String id = stored.file().getId();
+        assertEquals("audio/ogg", media.getMediaFile(id).getContentType());
+
+        WeblogEntry entry = new WeblogEntry();
+        entry.setWebsite(TestUtils.getManagedWebsite(weblog));
+        String player = new AudioShortcode(TestUtils.weblogger()).render(Map.of("id", id), null, entry);
+        assertTrue(player.contains("/mediarangeblog/mediaresource/" + id + "\" type=\"audio/ogg\">"),
+                player);
+
+        MockHttpServletResponse response = run(ranged(get("mediarangeblog", id), "bytes=5-9"));
+        assertSlice(response, 5, 9);
+        assertEquals("audio/ogg", response.getContentType());
     }
 
     @Test

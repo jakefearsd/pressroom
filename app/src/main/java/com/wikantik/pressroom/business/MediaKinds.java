@@ -45,7 +45,8 @@ public final class MediaKinds {
             Map.entry(MP4, MP4), Map.entry("video/x-m4v", MP4), Map.entry(WEBM, WEBM),
             Map.entry(MPEG, MPEG), Map.entry("audio/mp3", MPEG), Map.entry("audio/x-mp3", MPEG),
             Map.entry(M4A, M4A), Map.entry("audio/x-m4a", M4A), Map.entry("audio/m4a", M4A),
-            Map.entry(OGG, OGG), Map.entry(VTT, VTT));
+            Map.entry(OGG, OGG), Map.entry("audio/x-vorbis+ogg", OGG), Map.entry("audio/opus", OGG),
+            Map.entry(VTT, VTT));
 
     /** Stated types that say nothing about the content: the extension decides. */
     private static final Set<String> EXTENSION_DECIDES = Set.of("application/octet-stream", "application/ogg");

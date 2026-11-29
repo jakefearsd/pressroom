@@ -341,6 +341,22 @@ public class MediaImportsTest {
         assertEveryTempFileDeleted();
     }
 
+    private static final byte[] OGG = java.util.Arrays.copyOf("OggS\0\u0002".getBytes(StandardCharsets.ISO_8859_1), 4096);
+
+    /**
+     * An import is stored through the same canonicalisation as an upload: a fetched file handed over as
+     * application/ogg (or another alias) is stored as audio/ogg, the one type the player and Range read.
+     */
+    @Test
+    void anImportedAliasIsStoredUnderTheCanonicalType() throws Exception {
+        String url = "https://media.example.com/birds.ogg";
+        MediaImports.Imported imported = importFile(serving(url, "birds.ogg", "application/ogg", OGG), url, null);
+
+        assertTrue(imported.created());
+        assertEquals("audio/ogg", mfMgr.getMediaFile(imported.file().getId()).getContentType());
+        assertEveryTempFileDeleted();
+    }
+
     /**
      * The match is by the hash the fetch took while streaming: the second fetch's file is not read again to
      * find it. Here that file's bytes are deliberately not the ones its hash describes, so a re-read would

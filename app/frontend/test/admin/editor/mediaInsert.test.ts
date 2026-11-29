@@ -39,6 +39,9 @@ describe('mediaInsertText', () => {
     expect(mediaInsertText(media('a2', 'a.m4a', 'audio/mp4'))).toBe('[audio id="a2"]');
     expect(mediaInsertText(media('a3', 'a.m4a', 'audio/x-m4a'))).toBe('[audio id="a3"]');
     expect(mediaInsertText(media('a4', 'a.ogg', 'audio/ogg'))).toBe('[audio id="a4"]');
+    // what some systems send for Ogg Vorbis and Opus: aliases of audio/ogg, as MediaKinds has them
+    expect(mediaInsertText(media('a5', 'a.ogg', 'audio/x-vorbis+ogg'))).toBe('[audio id="a5"]');
+    expect(mediaInsertText(media('a6', 'a.bin', 'Audio/Opus; codecs=opus'))).toBe('[audio id="a6"]');
   });
 
   it('vttIsNotInsertable', () => {

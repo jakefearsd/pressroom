@@ -262,13 +262,31 @@ class MediaUploadsTest {
         assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "clip.mp4"));
         assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "song.mp3"));
         assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "notes.txt"));
-        // a captions claim is kept as sent, parameters and all
-        assertEquals("text/vtt; charset=utf-8", MediaUploads.effectiveContentType("text/vtt; charset=utf-8", "de.vtt"));
+        // a captions claim is stored as its canonical type, parameters dropped
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/vtt; charset=utf-8", "de.vtt"));
     }
 
     @Test
-    void anHtmlNamedVideoStaysAsClaimed() {
+    void anHtmlNamedVideoStaysVideo() {
         assertEquals("video/mp4", MediaUploads.effectiveContentType("video/mp4", "evil.html"));
-        assertEquals("audio/x-m4a", MediaUploads.effectiveContentType("audio/x-m4a", "a.m4a"));
+    }
+
+    /**
+     * A video, audio or captions file is stored under its one canonical type, whatever alias was sent:
+     * the players and Range read the stored type alone, so an application/ogg .ogg stored as sent would
+     * never play.
+     */
+    @Test
+    void videoAudioAndCaptionsAreStoredUnderTheirCanonicalType() {
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("application/ogg", "song.ogg"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("application/ogg", "voice.opus"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("audio/x-vorbis+ogg", "song.ogg"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("audio/opus", "voice.opus"));
+        assertEquals("audio/mp4", MediaUploads.effectiveContentType("audio/x-m4a", "a.m4a"));
+        assertEquals("audio/mpeg", MediaUploads.effectiveContentType("audio/mp3", "a.mp3"));
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("video/x-m4v", "a.m4v"));
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("VIDEO/MP4; codecs=avc1", "a.mp4"));
+        // application/ogg on a name that is not ours stays as claimed: not video, not audio
+        assertEquals("application/ogg", MediaUploads.effectiveContentType("application/ogg", "film.ogv"));
     }
 }

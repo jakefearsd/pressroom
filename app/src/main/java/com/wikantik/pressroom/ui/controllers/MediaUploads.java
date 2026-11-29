@@ -292,25 +292,21 @@ public final class MediaUploads {
     }
 
     /**
-     * {@code claimed}, the type a browser or client sent, unless it is
-     * missing or the generic {@code octet-stream}: then the type the file
-     * name implies, when it implies one (the {@link MediaKinds} canonical
-     * type for video, audio and captions). A {@code text/plain} claim on a
-     * {@code .vtt}, what browsers commonly send, is stored as {@code
-     * text/vtt}. Shared by every upload path, the edit form's content
-     * replacement included.
+     * The type a file is stored under. A video, audio or captions file ({@link MediaKinds#canonicalType}
+     * of the claim and the name) gets its one canonical type, whatever alias was sent: {@code
+     * application/ogg} on a {@code .ogg} is {@code audio/ogg}, {@code audio/x-m4a} is {@code audio/mp4},
+     * {@code text/plain} on a {@code .vtt} (what browsers commonly send) is {@code text/vtt}. The players
+     * and Range read the stored type alone, so an alias stored as sent would never play. Any other file
+     * keeps {@code claimed}, unless that is missing or the generic {@code octet-stream}: then the type the
+     * file name implies, when it implies one. Shared by every upload path, the edit form's content
+     * replacement and the import by URL included.
      */
     public static String effectiveContentType(String claimed, String fileName) {
-        // captions by the name but not by the claim alone: text/plain on a .vtt
-        if (claimed != null && MediaKinds.kindOf(claimed, fileName) == MediaKinds.Kind.CAPTIONS
-                && MediaKinds.kindOf(claimed, null) != MediaKinds.Kind.CAPTIONS) {
-            return MediaKinds.canonicalType(claimed, fileName);
+        String canonical = MediaKinds.canonicalType(claimed, fileName);
+        if (canonical != null) {
+            return canonical;
         }
         if (claimed == null || claimed.endsWith("/octet-stream")) {
-            String canonical = MediaKinds.canonicalType(null, fileName);
-            if (canonical != null) {
-                return canonical;
-            }
             String detected = Utilities.getContentTypeFromFileName(fileName);
             if (detected != null) {
                 return detected;
