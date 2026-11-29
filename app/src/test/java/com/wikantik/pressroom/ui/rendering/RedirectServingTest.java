@@ -166,6 +166,98 @@ class RedirectServingTest {
         assertTrue(response.getContentAsString().contains("About Us"));
     }
 
+    /**
+     * The same property for a nested page (sites phase 6, criterion 4): a rule whose
+     * source is the page's live path is never consulted while the page lives there.
+     */
+    @Test
+    void aRuleCanNeverShadowLiveContentAtANestedPath() throws Exception {
+        WeblogPage services = new WeblogPage();
+        services.setWeblog(TestUtils.getManagedWebsite(weblog));
+        services.setSlug("services");
+        services.setTitle("Services");
+        services.setContent("Services");
+        services.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        TestUtils.weblogger().getWeblogPageManager().savePage(services);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        WeblogPage photography = new WeblogPage();
+        photography.setWeblog(TestUtils.getManagedWebsite(weblog));
+        photography.setSlug("photography");
+        photography.setTitle("Photography Page");
+        photography.setContent("Photographs");
+        photography.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        photography.setParent(TestUtils.weblogger().getWeblogPageManager().getPage(services.getId()));
+        TestUtils.weblogger().getWeblogPageManager().savePage(photography);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        saveRule("/services/photography", "/never-see-this");
+
+        MockHttpServletResponse response = pageServletGet("/services/photography");
+
+        assertEquals(200, response.getStatus());
+        assertTrue(response.getContentAsString().contains("Photography Page"));
+    }
+
+    /**
+     * A rule with a two-segment origin that names no page still answers (criterion
+     * 4): the mapper now forwards the path to the page servlet, whose decided 404 is
+     * the seam that consults it.
+     */
+    @Test
+    void twoSegmentRuleNamingNoPageStillAnswers() throws Exception {
+        saveRule("/old/thing", "/about");
+        MockHttpServletResponse mapped = new MockHttpServletResponse();
+
+        assertTrue(mapper.handleRequest(mapperGet("/redirserveblog/old/thing"), mapped));
+        assertEquals("/pressroom-ui/rendering/page/redirserveblog/old/thing", mapped.getForwardedUrl());
+
+        MockHttpServletResponse response = pageServletGet("/old/thing");
+        assertEquals(301, response.getStatus());
+        assertEquals(derivedLocation("/about"), response.getHeader("Location"));
+    }
+
+    /**
+     * A locale then two segments used to be the mapper's decline, which consulted the
+     * path with its locale; it now reaches the page servlet, whose seam asks for the
+     * path as the reader wrote it first, so a migrated localised rule still answers.
+     */
+    @Test
+    void aLocalePrefixedTwoSegmentRuleStillAnswers() throws Exception {
+        saveRule("/de/alt/seite", "/about");
+        MockHttpServletResponse mapped = new MockHttpServletResponse();
+        assertTrue(mapper.handleRequest(mapperGet("/redirserveblog/de/alt/seite"), mapped));
+        assertEquals("/pressroom-ui/rendering/page/redirserveblog/de/alt/seite", mapped.getForwardedUrl());
+
+        MockHttpServletResponse response = pageServletGet("/de/alt/seite");
+
+        assertEquals(301, response.getStatus());
+        assertEquals(derivedLocation("/about"), response.getHeader("Location"));
+    }
+
+    /** Characterisation: a locale then a slug still consults the slug's path without the locale. */
+    @Test
+    void aLocalePrefixedSlugStillConsultsThePathWithoutTheLocale() throws Exception {
+        saveRule("/old-about", "/about");
+
+        MockHttpServletResponse response = pageServletGet("/de/old-about");
+
+        assertEquals(301, response.getStatus());
+        assertEquals(derivedLocation("/about"), response.getHeader("Location"));
+    }
+
+    /** Deeper than a page path: still the mapper's decline seam, rule or none. */
+    @Test
+    void aThreeSegmentUnknownPathReachesTheMappersDeclineSeam() throws Exception {
+        assertFalse(mapper.handleRequest(mapperGet("/redirserveblog/a/b/c"), new MockHttpServletResponse()));
+
+        saveRule("/a/b/c", "/about");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        assertTrue(mapper.handleRequest(mapperGet("/redirserveblog/a/b/c"), response));
+        assertEquals(301, response.getStatus());
+        assertEquals(derivedLocation("/about"), response.getHeader("Location"));
+    }
+
     @Test
     void aServedRedirectAdvancesItsHitCount() throws Exception {
         WeblogRedirect rule = saveRule("/counted-page", "/about");

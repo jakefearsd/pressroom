@@ -410,17 +410,18 @@ class WeblogRequestMapperTest {
     }
 
     /**
-     * A second path segment is never a page slug -- WeblogPageRequest only
-     * treats a single remaining path element as one -- so this must stay
-     * declined exactly as it was before the page-slug forward existed.
+     * Since sites phase 6 a second segment is a nested page's path
+     * ({@code WeblogRequestMapperPagePathTest}); a third is deeper than the page
+     * tree goes, so it stays declined exactly as an unknown two-segment path
+     * was before pages had parents.
      */
     @Test
-    void anUnknownTwoSegmentPathStaysDeclined() throws Exception {
-        MockHttpServletRequest request = publicUrl("GET", "/mapperblog/about/extra");
+    void anUnknownThreeSegmentPathStaysDeclined() throws Exception {
+        MockHttpServletRequest request = publicUrl("GET", "/mapperblog/about/extra/more");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertFalse(mapper.handleRequest(request, response),
-                "a second path segment past an unknown context is not a page slug");
+                "a third path segment past an unknown context is no page's path");
         assertNull(response.getForwardedUrl());
     }
 

@@ -130,9 +130,10 @@ public class RedirectResponder {
     /**
      * The query string the READER sent. Inside a forward the request's own
      * uri/query name the internal servlet path, and the original spelling
-     * lives in the forward attributes.
+     * lives in the forward attributes. Shared with the page servlet's 301 for
+     * a moved page.
      */
-    private static String originalQueryString(HttpServletRequest request) {
+    public static String originalQueryString(HttpServletRequest request) {
         if (request.getAttribute(RequestDispatcher.FORWARD_REQUEST_URI) != null) {
             return (String) request.getAttribute(RequestDispatcher.FORWARD_QUERY_STRING);
         }
