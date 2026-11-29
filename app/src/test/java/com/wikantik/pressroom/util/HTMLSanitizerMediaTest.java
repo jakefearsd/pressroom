@@ -379,6 +379,41 @@ class HTMLSanitizerMediaTest {
             assertEquals(BARE_VIDEO, videoSrc("/a..b/mediaresource/v1"));
         }
 
+        /*
+         * Pins from the review of the URL policy. Each passed when it was written (characterisation):
+         * they hold today's refusals so a later loosening fails a test that names the case.
+         */
+
+        /** A slash that only looks like one (DIVISION SLASH, FULLWIDTH SOLIDUS, FRACTION SLASH) is no path separator. */
+        @Test
+        void unicodeLookalikeSlashIsDropped() {
+            assertEquals(BARE_VIDEO, videoSrc("/h\u2215mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("\uFF0Fh/mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("/h/mediaresource\u2044v1"));
+        }
+
+        /** Absolute, even naming this very site: only a root-relative path is the site's own media. */
+        @Test
+        void absoluteSameHostHttpsIsDropped() {
+            assertEquals(BARE_VIDEO, videoSrc("https://localhost/h/mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("https://blog.example.com/h/mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("http://localhost:8080/h/mediaresource/v1"));
+        }
+
+        /** The servlet's route is lower case; any other spelling names no media file. */
+        @Test
+        void uppercaseMediaresourceIsDropped() {
+            assertEquals(BARE_VIDEO, videoSrc("/h/MEDIARESOURCE/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("/h/MediaResource/v1"));
+        }
+
+        @Test
+        void doubleSlashMidPathIsDropped() {
+            assertEquals(BARE_VIDEO, videoSrc("/h//mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("/a//b/mediaresource/v1"));
+            assertEquals(BARE_VIDEO, videoSrc("/h/mediaresource//v1"));
+        }
+
         @Test
         void percentEncodedTraversalIsDropped() {
             assertEquals(BARE_VIDEO, videoSrc("/h/%2e%2e/mediaresource/v1"));

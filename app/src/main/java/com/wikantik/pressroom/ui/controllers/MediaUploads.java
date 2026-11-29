@@ -295,10 +295,17 @@ public final class MediaUploads {
      * {@code claimed}, the type a browser or client sent, unless it is
      * missing or the generic {@code octet-stream}: then the type the file
      * name implies, when it implies one (the {@link MediaKinds} canonical
-     * type for video, audio and captions). Shared by every upload path, the
-     * edit form's content replacement included.
+     * type for video, audio and captions). A {@code text/plain} claim on a
+     * {@code .vtt}, what browsers commonly send, is stored as {@code
+     * text/vtt}. Shared by every upload path, the edit form's content
+     * replacement included.
      */
     public static String effectiveContentType(String claimed, String fileName) {
+        // captions by the name but not by the claim alone: text/plain on a .vtt
+        if (claimed != null && MediaKinds.kindOf(claimed, fileName) == MediaKinds.Kind.CAPTIONS
+                && MediaKinds.kindOf(claimed, null) != MediaKinds.Kind.CAPTIONS) {
+            return MediaKinds.canonicalType(claimed, fileName);
+        }
         if (claimed == null || claimed.endsWith("/octet-stream")) {
             String canonical = MediaKinds.canonicalType(null, fileName);
             if (canonical != null) {

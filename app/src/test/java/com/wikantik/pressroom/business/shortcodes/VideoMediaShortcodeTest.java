@@ -186,6 +186,11 @@ class VideoMediaShortcodeTest {
         assertTrue(track(Map.of("lang", "x y")).contains("srclang=\"en-US\""));
         fixture.weblog.setLocale("zh_CN");
         assertTrue(track(Map.of()).contains("srclang=\"zh-CN\""));
+        // a locale whose tag carries an extension (ja_JP_JP is ja-JP-u-ca-japanese) keeps its language
+        fixture.weblog.setLocale("ja_JP_JP");
+        assertTrue(track(Map.of()).contains("srclang=\"ja\""), track(Map.of()));
+        fixture.weblog.setLocale("th_TH_TH");
+        assertTrue(track(Map.of()).contains("srclang=\"th\""), track(Map.of()));
         // a weblog locale that is no language tag at all falls to English
         fixture.weblog.setLocale("12_x");
         assertTrue(track(Map.of()).contains("srclang=\"en\""), track(Map.of()));

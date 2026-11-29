@@ -105,6 +105,24 @@ class MediaKindsTest {
         assertEquals(Kind.NONE, MediaKinds.kindOf("application/ogg", "a.ogv"));
     }
 
+    /**
+     * Browsers and operating systems commonly send {@code text/plain} for a {@code .vtt}: there, and only
+     * there, the extension decides (captions are served inline as plain text, so nothing becomes active).
+     * {@code text/plain} on a video or audio name stays no kind, as any other stated type does.
+     */
+    @Test
+    void textPlainOnAVttIsCaptionsButNeverMedia() {
+        assertEquals(Kind.CAPTIONS, MediaKinds.kindOf("text/plain", "de.vtt"));
+        assertEquals("text/vtt", MediaKinds.canonicalType("text/plain", "de.vtt"));
+        assertEquals("text/vtt", MediaKinds.canonicalType("TEXT/Plain; charset=utf-8", "DE.VTT"));
+        for (String name : new String[] {"clip.mp4", "clip.m4v", "clip.webm", "song.mp3", "song.m4a",
+                                         "song.ogg", "song.oga", "song.opus", "notes.txt", "noext", null}) {
+            assertEquals(Kind.NONE, MediaKinds.kindOf("text/plain", name), String.valueOf(name));
+            assertNull(MediaKinds.canonicalType("text/plain", name), String.valueOf(name));
+            assertFalse(MediaKinds.isAv("text/plain", name), String.valueOf(name));
+        }
+    }
+
     @Test
     void aKnownOtherTypeIsNotOverriddenByTheExtension() {
         assertEquals(Kind.NONE, MediaKinds.kindOf("text/html", "x.mp4"));

@@ -50,6 +50,12 @@ public final class MediaKinds {
     /** Stated types that say nothing about the content: the extension decides. */
     private static final Set<String> EXTENSION_DECIDES = Set.of("application/octet-stream", "application/ogg");
 
+    /**
+     * What browsers and operating systems commonly send for a {@code .vtt}. It may make a file captions
+     * (served inline as plain text, so nothing becomes active), never video or audio.
+     */
+    private static final String TEXT_PLAIN = "text/plain";
+
     private static final Map<String, String> BY_EXTENSION = Map.ofEntries(
             Map.entry("mp4", MP4), Map.entry("m4v", MP4), Map.entry("webm", WEBM),
             Map.entry("mp3", MPEG), Map.entry("m4a", M4A),
@@ -62,8 +68,9 @@ public final class MediaKinds {
     /**
      * The kind of a file: its content type decides when it names a type; the
      * extension decides only when the type is absent, blank, octet-stream or
-     * application/ogg. Any other type (text/html, application/pdf) is
-     * {@link Kind#NONE} whatever the name says.
+     * application/ogg, and {@code text/plain} on a {@code .vtt} is captions.
+     * Any other type (text/html, application/pdf, text/plain on a video or
+     * audio name) is {@link Kind#NONE} whatever the name says.
      */
     public static Kind kindOf(String contentType, String fileName) {
         String canonical = canonicalType(contentType, fileName);
@@ -88,10 +95,18 @@ public final class MediaKinds {
             if (byType != null) {
                 return byType;
             }
+            if (TEXT_PLAIN.equals(base)) {
+                return VTT.equals(byExtension(fileName)) ? VTT : null;
+            }
             if (!base.isEmpty() && !EXTENSION_DECIDES.contains(base)) {
                 return null;
             }
         }
+        return byExtension(fileName);
+    }
+
+    /** The canonical type the file name's last extension implies, or null. */
+    private static String byExtension(String fileName) {
         if (fileName != null) {
             int dot = fileName.lastIndexOf('.');
             if (dot >= 0) {

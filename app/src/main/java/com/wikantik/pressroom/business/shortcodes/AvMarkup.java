@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.business.shortcodes;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -186,14 +187,23 @@ final class AvMarkup {
         return new Track(url(weblogger, weblog, captions.getId()), lang, label);
     }
 
-    /** The weblog's locale as a language tag ({@code en_US} is {@code en-US}); English when it is none. */
+    /**
+     * The weblog's locale as a language tag ({@code en_US} is {@code en-US}); its language alone when the
+     * whole tag is not one the track accepts ({@code ja_JP_JP} is {@code ja-JP-u-ca-japanese}, so {@code ja});
+     * English when it is none.
+     */
     static String weblogLanguage(Weblog weblog) {
         String locale = weblog.getLocale();
         if (StringUtils.isBlank(locale)) {
             return "en";
         }
-        String tag = I18nUtils.toLocale(locale).toLanguageTag();
-        return LANGUAGE_TAG.matcher(tag).matches() && !"und".equals(tag) ? tag : "en";
+        Locale parsed = I18nUtils.toLocale(locale);
+        String tag = parsed.toLanguageTag();
+        if (LANGUAGE_TAG.matcher(tag).matches() && !"und".equals(tag)) {
+            return tag;
+        }
+        String language = parsed.getLanguage();
+        return LANGUAGE_TAG.matcher(language).matches() ? language : "en";
     }
 
     private static String url(Weblogger weblogger, Weblog weblog, String id) {

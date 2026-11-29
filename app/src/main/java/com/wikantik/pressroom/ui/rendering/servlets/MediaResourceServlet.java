@@ -25,6 +25,9 @@ import java.io.IOException;
 import java.io.FilterOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Enumeration;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
@@ -276,7 +279,7 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
             MediaFile mediaFile) throws IOException {
         long length = lengthOnDisk(weblog, mediaFile);
         response.setHeader("Accept-Ranges", "bytes");
-        ByteRanges.Decision decision = ByteRanges.decide(request.getHeader("Range"),
+        ByteRanges.Decision decision = ByteRanges.decide(rangeHeader(request),
                 request.getHeader("If-Range"), length, mediaFile.getLastModified());
         switch (decision) {
             case ByteRanges.Slice slice -> {
@@ -284,7 +287,7 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
                 response.setHeader("Content-Range",
                         "bytes " + slice.first() + "-" + slice.last() + "/" + length);
                 response.setContentLengthLong(slice.length());
-                send(mediaFile.getInputStream(), mediaFile, response, slice.first(), slice.length());
+                send(mediaFile::getInputStream, mediaFile, response, slice.first(), slice.length());
             }
             case ByteRanges.Unsatisfiable _ -> {
                 response.setStatus(HttpServletResponse.SC_REQUESTED_RANGE_NOT_SATISFIABLE);
@@ -293,9 +296,30 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
             }
             case ByteRanges.Whole _ -> {
                 response.setContentLengthLong(length);
-                send(mediaFile.getInputStream(), mediaFile, response, 0, Long.MAX_VALUE);
+                send(mediaFile::getInputStream, mediaFile, response, 0, Long.MAX_VALUE);
             }
         }
+    }
+
+    /**
+     * The Range header, or null for none. Several Range lines are, in effect, a multi-range request, which
+     * is answered whole: they are joined with commas, as RFC 9110 reads repeated list headers, so {@link
+     * ByteRanges} sees the comma and decides {@code Whole}.
+     */
+    private static String rangeHeader(HttpServletRequest request) {
+        Enumeration<String> lines = request.getHeaders("Range");
+        if (!lines.hasMoreElements()) {
+            return null;
+        }
+        String first = lines.nextElement();
+        if (!lines.hasMoreElements()) {
+            return first;
+        }
+        StringBuilder joined = new StringBuilder(first);
+        while (lines.hasMoreElements()) {
+            joined.append(',').append(lines.nextElement());
+        }
+        return joined.toString();
     }
 
     /** The stored file's size, or the row's length when no stored file can be found. */
@@ -311,18 +335,19 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
     /** Copies the whole stream to the reader and closes it; a reader who leaves is not an error. */
     private static void serve(InputStream resourceStream, MediaFile mediaFile, HttpServletResponse response)
             throws IOException {
-        send(resourceStream, mediaFile, response, 0, Long.MAX_VALUE);
+        send(() -> resourceStream, mediaFile, response, 0, Long.MAX_VALUE);
     }
 
     /**
-     * Copies {@code count} bytes of the stream from {@code skip} on to the
-     * reader and closes it. A reader who leaves is not an error; a file that
-     * cannot be read is a 500 while nothing has been sent yet.
+     * Opens the stream, copies {@code count} bytes of it from {@code skip} on
+     * to the reader and closes it. A reader who leaves is not an error; a file
+     * that cannot be opened or read (gone since its length was taken) is a 500
+     * while nothing has been sent yet, never a 206 that promised bytes.
      */
-    private static void send(InputStream resourceStream, MediaFile mediaFile, HttpServletResponse response,
+    private static void send(Supplier<InputStream> resource, MediaFile mediaFile, HttpServletResponse response,
             long skip, long count) throws IOException {
         // make sure stream to resource file is closed
-        try (InputStream in = resourceStream) {
+        try (InputStream in = Objects.requireNonNull(resource.get(), "no stored file")) {
             OutputStream out = new ReaderOutput(response.getOutputStream());
             ByteRanges.copy(in, out, skip, count);
             out.close();

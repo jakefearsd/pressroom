@@ -102,6 +102,12 @@ class ByteRangesTest {
         assertInstanceOf(Whole.class, decide(range));
     }
 
+    /** A header of thousands of ranges is one more multi-range request: the whole file, decided in one pass. */
+    @Test
+    void aCommaHeavyHeaderIsWhole() {
+        assertInstanceOf(Whole.class, decide("bytes=0-1" + ",2-3".repeat(2000)));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"bytes=abc", "bytes=", "", "  ", "bytes=1-2-3", "bytes=-", "bytes=+1-2", "bytes=1-+2",
             "bytes=--1", "bytes=1 -2", "bytes=0x10-20", "bytes=١-2", "bytes 0-1", "bytes"})

@@ -27,6 +27,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
 import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.List;
@@ -227,6 +229,16 @@ class MediaResourceServletRangeTest {
     @Test
     void multiRangeIsFull200() throws Exception {
         assertFullAv(run(ranged(get(video()), "bytes=0-1,5-9")));
+    }
+
+    /** Two Range header lines are a multi-range request however they are split: the whole file. */
+    @Test
+    void repeatedRangeHeadersAreFull200() throws Exception {
+        MockHttpServletRequest request = get(video());
+        request.addHeader("Range", "bytes=0-1");
+        request.addHeader("Range", "bytes=5-9");
+
+        assertFullAv(run(request));
     }
 
     @Test
@@ -519,7 +531,10 @@ class MediaResourceServletRangeTest {
     }
 
     private MediaFile rowOnly(InputStream bytes, long length) throws Exception {
-        MediaFile file = new MediaFile();
+        return rowOnly(new MediaFile(), bytes, length);
+    }
+
+    private MediaFile rowOnly(MediaFile file, InputStream bytes, long length) throws Exception {
         file.setId("m1");
         file.setContentType("audio/mpeg");
         file.setLength(length);
@@ -567,6 +582,28 @@ class MediaResourceServletRangeTest {
         };
 
         assertEquals(500, servedFromRow(rowOnly(failing, 100), "bytes=0-9").getStatus());
+    }
+
+    /**
+     * A file that vanishes between its length and its bytes (the stream cannot be opened) is a 500 with
+     * nothing of the slice's headers, never a 206 that promises bytes and sends none.
+     */
+    @Test
+    void aFileThatCannotBeOpenedIs500() throws Exception {
+        for (String range : new String[] {"bytes=0-9", null}) {
+            MediaFile vanished = rowOnly(new MediaFile() {
+                @Override
+                public InputStream getInputStream() {
+                    throw new UncheckedIOException(new NoSuchFileException("m1"));
+                }
+            }, null, 100);
+
+            MockHttpServletResponse response = servedFromRow(vanished, range);
+
+            assertEquals(500, response.getStatus(), String.valueOf(range));
+            assertNull(response.getHeader("Content-Range"));
+            assertEquals(0, response.getContentAsByteArray().length);
+        }
     }
 
     /** A response whose reader closed the connection once the first bytes went out, or as it closed. */

@@ -254,6 +254,18 @@ class MediaUploadsTest {
         assertEquals("application/octet-stream", MediaUploads.effectiveContentType("application/octet-stream", "a.pdf"));
     }
 
+    /** A browser's text/plain for a captions file is stored as text/vtt; on a video or audio name it stays as claimed. */
+    @Test
+    void textPlainOnAVttIsStoredAsCaptions() {
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/plain", "de.vtt"));
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/plain; charset=UTF-8", "de.vtt"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "clip.mp4"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "song.mp3"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "notes.txt"));
+        // a captions claim is kept as sent, parameters and all
+        assertEquals("text/vtt; charset=utf-8", MediaUploads.effectiveContentType("text/vtt; charset=utf-8", "de.vtt"));
+    }
+
     @Test
     void anHtmlNamedVideoStaysAsClaimed() {
         assertEquals("video/mp4", MediaUploads.effectiveContentType("video/mp4", "evil.html"));

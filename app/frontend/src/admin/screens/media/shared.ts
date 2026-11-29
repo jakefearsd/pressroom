@@ -45,18 +45,23 @@ const KIND_BY_EXTENSION: Readonly<Record<string, MediaKind>> = {
 };
 /** Stated types that say nothing about the content: the extension decides. */
 const EXTENSION_DECIDES = ['application/octet-stream', 'application/ogg'];
+/** What browsers commonly send for a .vtt: it makes a .vtt captions, never anything video or audio. */
+const TEXT_PLAIN = 'text/plain';
 
 /**
  * The kind of a file, as MediaKinds.kindOf decides it on the server (a hand mirror, pinned by tests): the
  * content type decides when it names a type we know; the extension decides only when the type is blank,
- * octet-stream or application/ogg. Any other type (text/html, application/pdf) is no kind, whatever the name says.
+ * octet-stream or application/ogg, and text/plain on a .vtt is captions. Any other type (text/html,
+ * application/pdf, text/plain on a video or audio name) is no kind, whatever the name says.
  */
 export function mediaKindOf(contentType: string | null | undefined, fileName: string | null | undefined): MediaKind | null {
   const type = (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
   const byType = KIND_BY_TYPE[type];
   if (byType !== undefined) return byType;
-  if (type !== '' && !EXTENSION_DECIDES.includes(type)) return null;
   const name = fileName ?? '';
   const dot = name.lastIndexOf('.');
-  return dot < 0 ? null : (KIND_BY_EXTENSION[name.slice(dot + 1).trim().toLowerCase()] ?? null);
+  const byExtension = dot < 0 ? null : (KIND_BY_EXTENSION[name.slice(dot + 1).trim().toLowerCase()] ?? null);
+  if (type === TEXT_PLAIN) return byExtension === 'captions' ? 'captions' : null;
+  if (type !== '' && !EXTENSION_DECIDES.includes(type)) return null;
+  return byExtension;
 }

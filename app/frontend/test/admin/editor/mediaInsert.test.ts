@@ -23,6 +23,7 @@ describe('mediaInsertText', () => {
   it('imageAndFileUnchanged', () => {
     // a type that merely looks like a medium is still a document: text/html named .mp4 is no video
     expect(mediaInsertText(media('h1', 'page.mp4', 'text/html'))).toBe('[file id="h1"]');
+    expect(mediaInsertText(media('t1', 'clip.mp4', 'text/plain'))).toBe('[file id="t1"]');
     expect(mediaInsertText(media('i1', 'x.mp4', 'image/png', true))).toBe('[image id="i1"]');
   });
 
@@ -44,6 +45,8 @@ describe('mediaInsertText', () => {
     expect(mediaInsertText(media('c1', 'de.vtt', 'text/vtt'))).toBeNull();
     expect(mediaInsertText(media('c2', 'de.vtt', 'application/octet-stream'))).toBeNull();
     expect(mediaInsertText(media('c3', 'de.vtt', ''))).toBeNull();
+    // what browsers commonly send for a .vtt: captions, as the server stores it (text/vtt)
+    expect(mediaInsertText(media('c4', 'de.vtt', 'text/plain'))).toBeNull();
   });
 
   it('extensionFallbackWhenTypeMissing', () => {
