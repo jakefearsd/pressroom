@@ -90,8 +90,9 @@ public final class McpToolCatalog {
                     + "uploading files is REST-only.", false,
                     action("list", "List media files, optionally in one directory.", "GET " + W + "/media"),
                     action("get", "One media file.", "GET " + W + "/media/{id}"),
-                    action("import", "Import an image or document from a public http(s) URL; an image's id works as "
-                            + "an entry's featuredImageId.", "POST " + W + "/media/imports"),
+                    action("import", "Import an image, document, video, audio or captions file (mp4, webm, mp3, "
+                            + "m4a, ogg, vtt) from a public http(s) URL; an image's id works as an entry's "
+                            + "featuredImageId.", "POST " + W + "/media/imports"),
                     action("update", "Change alt text, focal point, name or directory.",
                             "PATCH " + W + "/media/{id}"),
                     action("crop", "Crop an image to a rectangle (x, y, width, height). It cannot be undone: the "

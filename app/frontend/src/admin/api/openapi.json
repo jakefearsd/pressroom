@@ -7163,7 +7163,7 @@
         "properties" : {
           "url" : {
             "type" : "string",
-            "description" : "A public http or https URL of a file of an allowed type."
+            "description" : "A public http or https URL of a file of an allowed type: an image, a document, or a video, audio or captions file (mp4, webm, mp3, m4a, ogg, vtt)."
           },
           "name" : {
             "type" : "string",

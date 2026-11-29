@@ -714,9 +714,15 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   = ...)))` is what keeps openapi.json naming `EntryView`/`EntryPage`: `EntriesOpenApiTest` generates
   the document with springdoc and pins it. A write records an unknown name in its `FieldErrors`.
 - **`MediaImports` is the one import path**, shared by `media/imports` (`importFile`, any type the
-  upload rules allow, through `RemoteImageFetcher.fetchFile`) and the entry writes (`importImage`,
-  images only). Both fetches share one download, so every network guard applies to both. It
-  commits each file as it is stored (a file on disk must have its row), and logs the host only.
+  upload rules allow, through `RemoteImageFetcher.fetchMedia`) and the entry writes (`importImage`,
+  images only). Both fetches share one download (`download` with a body reader), so every network
+  guard applies to both. `fetchMedia` streams the body to a temp file in the fetcher's private
+  (owner-only) temp directory while hashing it, never into memory; its first 4,096 bytes
+  (`AvKind`) choose the cap, the video and audio limit or the file limit, and a video, audio or
+  caption type or extension the bytes do not bear out is dropped. `MediaImports` closes the
+  `FetchedFile` (and every stream the store opened on it) once the import is decided, which
+  deletes it; a match is found by the hash taken while streaming, not by reading the file again.
+  It commits each file as it is stored (a file on disk must have its row), and logs the host only.
 - **Preview `warnings` come from `PreviewLint`, over the sanitizer's output.** Its attributes are
   always double-quoted, so a pattern is exact enough. The warnings are advice, never a refusal: the
   same text saves. `PreviewLint` has two rules: an inline `color`/`background` (unreadable in a dark

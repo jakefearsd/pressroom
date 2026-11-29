@@ -1554,18 +1554,25 @@ still a 2xx.
 
 **Import by URL.** `POST .../media/imports` with `{"url": "...", "name": "...",
 "directoryId": "...", "altText": "..."}` (only `url` is required) fetches one
-file (an image or a document) and stores it exactly as an upload would,
-answering 201 with the `MediaView` and a `Location` header. Use an image's `id`
-as an entry's `featuredImageId`. The type is decided by the bytes when they are
-an image (JPEG, PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`,
-else by the URL's extension, and the stored extension follows a sniffed type.
+file (an image, a document, or a video, audio or captions file) and stores it
+exactly as an upload would, answering 201 with the `MediaView` and a `Location`
+header. Use an image's `id` as an entry's `featuredImageId`. The type is decided
+by the bytes when they are video, audio or captions (MP4, M4A, WebM, MP3, Ogg,
+WebVTT, stored as `mp4`, `m4a`, `webm`, `mp3`, `ogg`, `vtt`), an image (JPEG,
+PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`, else by the URL's
+extension, and the stored extension follows a sniffed type. A video, audio or
+captions type or extension that the bytes do not bear out is dropped, so a page
+served as `video/mp4` is never stored as video. The body streams to a temp file
+(deleted once the import is decided), and its first bytes choose the limit it
+is read up to: the site's video and audio limit (`uploads.av.maxsize`) for
+video and audio, its per-file limit for everything else, captions included.
 What is allowed is the upload rules' call: the site's allowed and forbidden file
-types, its per-file size (the body is read up to that limit) and the weblog's
-quota apply, and a refusal is a 400 `media.importRefused` on `url`. Entry
+types, those size limits and the weblog's quota apply, and a refusal is a 400
+`media.importRefused` on `url`. Entry
 writes (`featuredImageUrl`, `importExternalImages`) still import images only.
 Uploading a file stays REST-only. Only public hosts are fetched,
 on ports 80 and 443, following at most 3 redirects (each re-checked), within 30
-seconds overall. The site's per-file size limit and its uploads-enabled switch
+seconds overall. The site's size limits and its uploads-enabled switch
 apply as they do for uploads. A refused URL is a 400 on `url` whose `detail` says why.
 Bytes already in the target directory (matched by content hash) answer **200** with that file, with
 no copy and no quota charge. If the existing file has no alt text, it takes the

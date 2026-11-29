@@ -7,7 +7,7 @@ import java.util.Map;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.business.fetch.FetchedDocument;
+import com.wikantik.pressroom.business.fetch.FetchedFiles;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -69,8 +69,8 @@ class McpMediaImportTest {
         when(mfm.getDefaultMediaFileDirectory(weblog)).thenReturn(new MediaFileDirectory(weblog, "default", null));
         byte[] pdf = "%PDF-1.7 guide".getBytes(StandardCharsets.US_ASCII);
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
-                .thenReturn(new FetchedDocument("guide.pdf", "application/pdf", pdf));
+        when(fetcher.fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any()))
+                .thenAnswer(FetchedFiles.serving("guide.pdf", "application/pdf", pdf));
         MediaApi api = new MediaApi();
         api.weblogger = weblogger;
         api.imageFetcher = fetcher;
@@ -105,6 +105,6 @@ class McpMediaImportTest {
         verify(mfm).createMediaFile(org.mockito.ArgumentMatchers.eq(weblog), created.capture(), any());
         assertEquals("application/pdf", created.getValue().getContentType());
         assertTrue(created.getValue().getLength() == pdf.length);
-        verify(fetcher).fetchFile("https://files.example.com/guide.pdf", 25L * 1024 * 1024, null);
+        verify(fetcher).fetchMedia("https://files.example.com/guide.pdf", 25L * 1024 * 1024, 90L * 1024 * 1024, null);
     }
 }

@@ -86,12 +86,25 @@ class McpToolCatalogTest {
         assertTrue(media.description().contains("uploading files is REST-only"), media.description());
         String action = media.actions().stream().filter(a -> a.name().equals("import")).findFirst().orElseThrow()
                 .description();
-        assertTrue(action.startsWith("Import an image or document"), action);
+        assertTrue(action.startsWith("Import an image, document, video, audio or captions"), action);
         assertFalse(action.contains("Import an image from"), action);
         for (McpToolCatalog.Exclusion excluded : McpToolCatalog.EXCLUDED) {
             if (excluded.route().contains("/media")) {
                 assertFalse(excluded.reason().contains("image by URL"), "a file, not only an image: " + excluded);
             }
         }
+    }
+
+    /** The import action names the video, audio and caption types it takes, so an agent knows to try them. */
+    @Test
+    void mcpMediaImportDescriptionListsTheTypes() {
+        McpToolCatalog.ToolDecl media = McpToolCatalog.TOOLS.stream().filter(t -> t.name().equals("media"))
+                .findFirst().orElseThrow();
+        String action = media.actions().stream().filter(a -> a.name().equals("import")).findFirst().orElseThrow()
+                .description();
+        for (String type : new String[] {"mp4", "webm", "mp3", "m4a", "ogg", "vtt"}) {
+            assertTrue(action.contains(type), type + " in: " + action);
+        }
+        assertTrue(action.contains("featuredImageId"), action);
     }
 }
