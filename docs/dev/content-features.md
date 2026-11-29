@@ -155,7 +155,31 @@ so a title with a quote or `</script>` stays inside its string.
   two steps emit nothing.
 - A test that counts a permalink's ld+json blocks must allow for this one
   (`SeoHeadRenderingTest.isBreadcrumbs`, `EditorSeoIT` expects three).
-- Not on list pages, static pages or search results.
+- Not on list pages or search results. A static page has one only when it has
+  a parent (sites phase 6, next section): top-level pages, front pages at the
+  root, and posts emit exactly what they always did.
+
+### Page breadcrumbs (sites phase 6)
+
+A child page (it has a parent, of any status, and is not a front page served at
+the root) shows visible crumbs and emits one more `ld+json` block, a
+`BreadcrumbList`. One producer, `PageTrail.steps` (`business/jsonld`), feeds both
+(`$utils.pageTrail` for the macro as name/url maps, `$utils.pageBreadcrumbJsonLd`
+for the JSON), so they cannot disagree. Steps: the site front page (PLATFORM mode
+only: not when `blog.hasSiteChrome()`), the blog (not the site space), each
+PUBLISHED ancestor top first (a draft or trashed one is omitted), the page.
+Names are the raw blog name and raw page titles, never the SEO meta title; every
+address comes from the URL strategy and the last is the canonical. `BreadcrumbJsonLd`'s
+rules apply: a step at the same address as the one before is dropped (so a
+front-page ancestor merges into the blog step), fewer than two steps is no trail.
+The showSeoHead macro emits the block when `$seoPage` has a trail; "the showPageTrail
+macro" renders `nav.page-trail[aria-label=weblog.breadcrumbs] > ol`, each step but
+the last a link, the last a `span[aria-current=page]`, all through
+`$utils.escapeHTML`, in each theme's `page.vm` and the fallback `page.vm`, called
+at the end of the line above the title so a page with no trail renders byte for
+byte as before (a macro on its own line would add its indent). Quiet styling is
+per theme (`.page-trail` in each `*-custom.css`; the fallback emits a few inline
+rules only for a page with a parent).
 
 ## Travel (Stage 2 Wave 3)
 - Three shortcodes in `business/shortcodes`, registered in
@@ -323,6 +347,15 @@ so a title with a quote or `</script>` stays inside its string.
     `[posts]` renders no excerpt (it reads no post text, so it cannot recurse);
     a post without a title is linked by its date.
     `tone` is `soft|strong|accent`; `side` is `right|left|behind`.
+  - **`[subpages]`** (sites phase 6) is the seventh handler, `SubpagesShortcode`:
+    no attributes, no form (a plain snippet card, no schema). It lists the host
+    page's PUBLISHED, show-in-nav children in nav order (`getPublishedChildren`),
+    class `pb-subpages > ul.pb-subpages-list > li.pb-subpage (a.pb-subpage-title,
+    p.pb-subpage-desc)`. In a post, with no children, for a page with no id (an
+    unsaved preview) or on a lookup failure it renders `""` (the failure is
+    logged and reported as `readFrom(null)`, so it is never cached). It reads
+    only its own weblog, so a child's save moves the `lastModified` that expires
+    it; the editor preview's scratch page carries the stored page's id.
   - **Nesting.** `[section]` holds any blocks and prose: the expander
     expands depth-first, so an inner block is HTML by the time the section
     renders. Beyond the expander's depth limit (10) the inner text stays as

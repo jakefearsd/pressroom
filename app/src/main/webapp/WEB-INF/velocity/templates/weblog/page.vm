@@ -43,7 +43,7 @@ markup so a page does not look foreign inside any of them.
     #showMapAssets()
     #showContentAssets()
     #showEmbedAssets()
-    #showAudienceAssets()
+    #showAudienceAssets()#if($model.page.parent)<style>.page-trail{font-size:.875em}.page-trail ol{display:flex;flex-wrap:wrap;gap:.25em .5em;margin:0 0 1em;padding:0;list-style:none}.page-trail li+li::before{content:"/";margin-right:.5em}</style>#end
 </head>
 <body>
 <header>
@@ -55,7 +55,7 @@ markup so a page does not look foreign inside any of them.
     <nav><ul class="page-nav">#if($model.weblog.hasFrontDoor() && $model.getMenu($model.weblog).isEmpty())<li class="page-nav-item"><a href="$url.posts">$text.get("weblog.nav.posts")</a></li>#end#showPageLinks($model.weblog)</ul></nav>
 </header>
 <main>
-    <article class="pressroom-content">
+    <article class="pressroom-content">#showPageTrail($model.page)
         <h1>$utils.escapeHTML($model.page.title)</h1>
         $!model.page.renderedContent
     </article>

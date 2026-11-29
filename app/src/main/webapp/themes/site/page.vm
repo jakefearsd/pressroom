@@ -39,7 +39,7 @@
     ## the full width around it, so a hero behind its text can bleed to the
     ## edges; a page that opens with a hero shows the hero first and keeps
     ## this h1 for the outline only.
-    <article class="st-page st-wrap">
+    <article class="st-page st-wrap">#showPageTrail($model.page)
         <h1 class="st-h1">$utils.escapeHTML($model.page.title)</h1>
         <div class="st-prose st-page-prose pressroom-content">$!model.page.renderedContent</div>
         ## A strand page lists its parts beneath its text (weblog.vm).

@@ -713,6 +713,13 @@ body.st .reader-follow-masthead button, body.st .reader-save button {
 }
 body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(--s-line); }
 
+/* Page trail (sites phase 6): where a child page sits, quiet above its title. */
+.page-trail { margin: 0 0 var(--s-space-4); font-size: var(--s-fs-small); color: var(--s-ink-soft); }
+.page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
+.page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--s-line); }
+.page-trail a { color: inherit; text-decoration-color: var(--s-line); text-underline-offset: .2em; }
+.page-trail a:hover { color: var(--s-accent); }
+.page-trail [aria-current="page"] { color: inherit; }
 /* ---- nav dropdown (sites phase 6): a page item with subpages ----
  * A <details> after the item's link: the link stays a link and the summary's
  * caret is the separate control (Tab, then Enter or Space; no script). The

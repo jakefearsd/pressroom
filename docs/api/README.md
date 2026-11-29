@@ -2004,6 +2004,16 @@ and a link (and the featured image when it is public). It renders nothing at all
 A post published later by the schedule appears in the next render; the list
 follows the weblog's content (edits, trash, unpublish) like any other text.
 
+### `[subpages]` (no attributes, no body)
+
+The current page's published child pages that show in the menu, in menu order,
+each as a linked title with its search description under it. Put it on a section
+page and its links to its children keep themselves current. It renders nothing
+at all (no heading) in a post, on a page with no such children, and in the
+preview of a page that is not saved yet. Unknown attributes are ignored. A page
+parent is set in the editor's page settings, the Pages screen or the API
+`parent` field.
+
 ### `[section]` (needs a body)
 
 A full-width band around other content: Markdown text and any other blocks. A
