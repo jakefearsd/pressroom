@@ -11,6 +11,8 @@ export interface ShortcodeCard {
   schema?: BlockSchema;
   /** True when Insert opens the block form instead of inserting `snippet`. */
   hasForm?: boolean;
+  /** More forms of the shortcode the writing guide shows under `snippet` (never inserted). */
+  guideExamples?: readonly string[];
 }
 
 function block(name: string, snippet: string): ShortcodeCard {
@@ -40,7 +42,8 @@ export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'faq', labelKey: 'shortcode.faq.label',
     snippet: '[faq]\n[q]How do I get there?[/q]\n[a]Answer.[/a]\n[q]When should I visit?[/q]\n[a]Answer.[/a]\n[/faq]',
     usesMediaChooser: false },
-  block('video', '[video id="media-id"]'),
+  { ...block('video', '[video id="media-id"]'),
+    guideExamples: ['[video url="https://youtu.be/dQw4w9WgXcQ" caption="What this shows"]'] },
   block('audio', '[audio id="media-id"]'),
   { name: 'contact', labelKey: 'shortcode.contact.label', snippet: '[contact]', usesMediaChooser: false },
   { name: 'subscribe', labelKey: 'shortcode.subscribe.label', snippet: '[subscribe]', usesMediaChooser: false },
