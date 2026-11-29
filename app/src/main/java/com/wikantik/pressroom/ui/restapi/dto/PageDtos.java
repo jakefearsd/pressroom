@@ -39,6 +39,7 @@ public final class PageDtos {
             .field("searchDescription", p -> p.setSearchDescription(null))
             .field("canonicalUrl", p -> p.setCanonicalUrl(null))
             .field("ogImageId", p -> p.setOgImageId(null))
+            .field("parent", p -> p.setParent(null))
             .build();
 
     private PageDtos() {
@@ -69,7 +70,16 @@ public final class PageDtos {
                             String absoluteUrl,
                             @Schema(description = "True for the site page that is served at the site root instead "
                                     + "of at its slug: the front-door page, which only the site space has.")
-                            boolean frontDoor) {
+                            boolean frontDoor,
+                            @Schema(description = "The id of the page this one sits under; absent for a top-level "
+                                    + "page. Pages nest two levels deep. Change it with parent on update, or "
+                                    + "clear: [\"parent\"] to move the page to the top level.")
+                            String parent,
+                            @Schema(description = "The page's address within the blog, as readers type it after "
+                                    + "the blog's root: its parent's slug, a slash, its own (services/photography), "
+                                    + "or just its slug at the top level; the same for a front page. Read-only: "
+                                    + "it follows the slugs and the parent.")
+                            String path) {
     }
 
     /**
@@ -129,8 +139,14 @@ public final class PageDtos {
             @Schema(description = "True makes this page a strand: an ordered series of this blog's posts, "
                     + "listed beneath its text. Refused while it has parts if set false.")
             Boolean strand,
+            @Schema(description = "The id of the page this one sits under. Pages nest two levels deep: the parent "
+                    + "must be a live (not trashed) top-level page of this blog, and a page that has children "
+                    + "(any status) cannot take a parent. Anything else is a 400 on parent. Omit it to leave the "
+                    + "parent alone; clear: [\"parent\"] makes the page top level. Its address changes with it, "
+                    + "and the old one redirects.")
+            String parent,
             @Schema(description = "On update, fields to remove: metaTitle, searchDescription, canonicalUrl, "
-                    + "ogImageId. Null never removes anything.")
+                    + "ogImageId, parent (moves the page to the top level). Null never removes anything.")
             List<String> clear,
             @Schema(description = "On update, why the change was made; it labels the revision the update leaves "
                     + "when it changes the title or text. At most 255 characters.")
@@ -186,7 +202,9 @@ public final class PageDtos {
                 parts.stream().map(PageDtos::toPartView).toList(),
                 absoluteUrl,
                 page.getWeblog() != null && page.getWeblog().isSiteSpace()
-                        && WebloggerRuntimeConfig.isFrontDoorPage(page.getSlug()));
+                        && WebloggerRuntimeConfig.isFrontDoorPage(page.getSlug()),
+                page.getParent() == null ? null : page.getParent().getId(),
+                page.getPath());
     }
 
     private static PartView toPartView(WeblogEntry entry) {

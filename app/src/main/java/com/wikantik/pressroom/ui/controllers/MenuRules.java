@@ -39,6 +39,8 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
  *   <li>{@code page} is the id of a page of this weblog, in any status (the
  *       render skips one it cannot show); {@code category} the id of one of
  *       its categories;</li>
+ *   <li>{@code children} (show the page's subpages) is for a {@code PAGE} item only; {@code true} on any
+ *       other kind is refused, {@code false} or absent is fine anywhere;</li>
  *   <li>{@code url} is at most {@value #MAX_URL} characters and an absolute
  *       {@code http}, {@code https} or {@code mailto} address (scheme in any
  *       case); an http(s) one has a host and no user name or password, so
@@ -64,6 +66,7 @@ public final class MenuRules {
     public static final String PAGE = "page";
     public static final String CATEGORY = "category";
     public static final String URL = "url";
+    public static final String CHILDREN = "children";
 
     /** The schemes an outside address may use, each with whether it must name a host (and so may name a user). */
     private static final Map<String, Boolean> SCHEMES = Map.of("http", true, "https", true, "mailto", false);
@@ -79,6 +82,9 @@ public final class MenuRules {
         String category();
 
         String url();
+
+        /** A PAGE item's "show its children" flag; null (absent) is false. */
+        Boolean children();
     }
 
     /**
@@ -140,7 +146,10 @@ public final class MenuRules {
             row.setKind(kind);
             row.setLabel(clean(item.label()));
             switch (kind) {
-                case PAGE -> row.setPageId(clean(item.page()));
+                case PAGE -> {
+                    row.setPageId(clean(item.page()));
+                    row.setShowChildren(Boolean.TRUE.equals(item.children()));
+                }
                 case CATEGORY -> row.setCategoryId(clean(item.category()));
                 case URL -> row.setOutsideUrl(clean(item.url()));
                 case POSTS -> { }
@@ -170,6 +179,9 @@ public final class MenuRules {
             return;
         }
         refuseOtherTargets(errors, index, kind, item);
+        if (kind != MenuKind.PAGE && Boolean.TRUE.equals(item.children())) {
+            errors.add(new ItemError(index, CHILDREN, ProblemCode.MENU_CHILDREN_NOT_PAGE, List.of(kind.name())));
+        }
         switch (kind) {
             case PAGE -> checkPage(weblog, index, clean(item.page()), pages, errors);
             case CATEGORY -> checkCategory(index, clean(item.category()), categoryIds, errors);

@@ -11,6 +11,7 @@ import com.wikantik.pressroom.ui.restapi.dto.AgentDtos;
 import com.wikantik.pressroom.ui.restapi.dto.BusinessDtos;
 import com.wikantik.pressroom.ui.restapi.dto.EntryDtos;
 import com.wikantik.pressroom.ui.restapi.dto.MediaDtos;
+import com.wikantik.pressroom.ui.restapi.dto.MenuDtos;
 import com.wikantik.pressroom.ui.restapi.dto.MetaDtos;
 import com.wikantik.pressroom.ui.restapi.dto.PageDtos;
 import com.wikantik.pressroom.ui.restapi.dto.TemplateDtos;
@@ -43,7 +44,8 @@ final class EditableFieldManifest {
     }
 
     static List<Resource> resources() {
-        return List.of(entry(), weblogSettings(), page(), business(), user(), template(), media(), agent(), profile());
+        return List.of(entry(), weblogSettings(), page(), business(), user(), template(), media(), agent(), profile(),
+                menuItem());
     }
 
     static Resource entry() {
@@ -81,11 +83,18 @@ final class EditableFieldManifest {
     static Resource page() {
         return new Resource("page", PageDtos.PageWrite.class, sorted(
                 "slug", "title", "text", "status", "showInNav", "navOrder", "metaTitle", "searchDescription",
-                "canonicalUrl", "noindex", "ogImageId", "strand"),
+                "canonicalUrl", "noindex", "ogImageId", "strand", "parent"),
                 new TreeMap<>(Map.of(
                         "clear", CLEAR,
                         "revisionNote", NOTE,
                         "expectedContentHash", CONCURRENCY)));
+    }
+
+    /** One row of the Menu screen (spec 2026-11-28-sites-phase6-page-hierarchy: {@code children} is the PAGE row's "show subpages"). */
+    static Resource menuItem() {
+        return new Resource("menuItem", MenuDtos.MenuItem.class, sorted(
+                "label", "kind", "page", "category", "url", "children"),
+                new TreeMap<>());
     }
 
     /** The Businesses screen's edit form (spec 2026-11-20-api-gap-resources-design, Task 5). */

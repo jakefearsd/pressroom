@@ -36,7 +36,11 @@ public final class MenuDtos {
             String category,
             @Schema(description = "A URL item's address: absolute http, https or mailto, with no user name or "
                     + "password, at most 2048 characters.")
-            String url) implements MenuRules.Candidate {
+            String url,
+            @Schema(description = "A PAGE item only: true shows the page's published, show-in-nav subpages as a "
+                    + "dropdown under it. Omitted means false, so a menu written without it is unchanged. "
+                    + "True on any other kind is a 400 on items[i].children.")
+            Boolean children) implements MenuRules.Candidate {
     }
 
     @Schema(description = "A weblog's menu, in order. No items means no menu: the blog shows its default nav.")
@@ -48,7 +52,7 @@ public final class MenuDtos {
 
     public static MenuItem toView(WeblogMenuItem row) {
         return new MenuItem(row.getLabel(), row.getKind().name(), row.getPageId(), row.getCategoryId(),
-                row.getOutsideUrl());
+                row.getOutsideUrl(), row.isShowChildren());
     }
 
     public static Menu toView(List<WeblogMenuItem> rows) {

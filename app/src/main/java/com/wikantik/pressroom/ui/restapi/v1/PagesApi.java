@@ -180,6 +180,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         Optional<String> slug = errors.value("slug", () -> PageDtos.requireUsableSlug(wanted));
         checkWrite(errors, weblog, body, Set.of(), null);
         checkStrand(errors, weblog, null, body.strand());
+        checkParent(errors, weblog, null, body.parent());
         errors.throwIfAny();
         // A clash with stored state, not a field format problem: a 409,
         // reported only once every field passed (as an entry's anchor is).
@@ -189,6 +190,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         page.setWeblog(weblog);
         PageDtos.applyWrite(page, body, Set.of());
         page.setSlug(slug.orElseThrow());
+        page.setParent(resolveParent(weblog, null, body.parent()));
 
         weblogger.getWeblogPageManager().savePage(page, requireAuthenticatedUser(request), null);
         weblogger.flush();
@@ -224,6 +226,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
                 PageDtos.PAGE_CLEAR.validate(body.clear(), body)));
         checkWrite(errors, page.getWeblog(), body, cleared, page.getOgImageId());
         checkStrand(errors, page.getWeblog(), page, body.strand());
+        checkParent(errors, page.getWeblog(), page, body.parent());
         errors.throwIfAny();
         if (slug.isPresent()) {
             requireSlugAvailable(page.getWeblog(), slug.get(), page.getId());
@@ -236,8 +239,13 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
             pageContent().requireUnchangedUnderLock(page, read);
         }
 
+        WeblogPage parent = resolveParent(page.getWeblog(), page, body.parent());
         PageDtos.applyWrite(page, body, cleared);
         slug.ifPresent(page::setSlug);
+        // A PATCH without parent leaves it alone; clear: ["parent"] (applied above) is the one way to remove it.
+        if (body.parent() != null) {
+            page.setParent(parent);
+        }
 
         weblogger.getWeblogPageManager().savePage(page, requireAuthenticatedUser(request), revisionNote);
         weblogger.flush();
@@ -406,6 +414,35 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
     private void checkStrand(FieldErrors errors, Weblog weblog, WeblogPage page, Boolean strand)
             throws WebloggerException {
         RuleProblems.add(errors, PageRules.strandProblem(weblog, page, strand, weblogger.getWeblogEntryManager()));
+    }
+
+    /**
+     * The page's parent as the write names it ({@link PageRules#parentProblem}, the editor's rule): an id of
+     * another blog, a trashed or unknown page, the page itself and a cycle are one {@code parent.invalid},
+     * and a depth over two levels is {@code parent.tooDeep}, both a 400 on {@code parent}. An absent
+     * {@code parent} is never judged; a lookup that fails throws, so the write is not taken as passed.
+     *
+     * @param page the stored page, or null on create
+     */
+    private void checkParent(FieldErrors errors, Weblog weblog, WeblogPage page, String parentId)
+            throws WebloggerException {
+        if (parentId != null) {
+            RuleProblems.add(errors, PageRules.parentProblem(weblogger, weblog, page, parentId));
+        }
+    }
+
+    /**
+     * The page {@code parentId} names, once {@link #checkParent} passed: the page's own parent when it is
+     * unchanged (it may be in the trash and still be kept), else the live page of this blog.
+     */
+    private WeblogPage resolveParent(Weblog weblog, WeblogPage page, String parentId) {
+        if (parentId == null) {
+            return null;
+        }
+        if (page != null && page.getParent() != null && parentId.equals(page.getParent().getId())) {
+            return page.getParent();
+        }
+        return WeblogOwnership.page(weblogger, parentId, weblog);
     }
 
     /**

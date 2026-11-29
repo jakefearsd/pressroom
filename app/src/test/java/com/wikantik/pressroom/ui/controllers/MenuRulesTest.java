@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,8 +36,12 @@ import static org.mockito.Mockito.when;
 class MenuRulesTest {
 
     /** A candidate as any surface sends it. */
-    record Item(String label, String kind, String page, String category, String url)
-            implements MenuRules.Candidate { }
+    record Item(String label, String kind, String page, String category, String url, Boolean children)
+            implements MenuRules.Candidate {
+        Item(String label, String kind, String page, String category, String url) {
+            this(label, kind, page, category, url, null);
+        }
+    }
 
     private Weblog blog;
     private Weblog otherBlog;
@@ -219,5 +224,27 @@ class MenuRulesTest {
         assertEquals("<b>Shop</b>", rows.get(3).getLabel(), "markup is kept as written; the render escapes it");
         assertEquals("https://shop.example.com/", rows.get(3).getOutsideUrl());
         assertTrue(rows.stream().allMatch(row -> row.getWeblog() == null), "the manager sets the weblog");
+    }
+
+    @Test
+    void childrenIsStoredOnAPageItemAndRefusedOnAnyOtherKind() throws Exception {
+        Item parent = new Item(null, "PAGE", "about", null, null, true);
+        assertEquals(List.of(), check(parent));
+        assertTrue(MenuRules.rows(List.of(parent)).get(0).isShowChildren());
+        assertFalse(MenuRules.rows(List.of(new Item(null, "PAGE", "about", null, null, false))).get(0)
+                .isShowChildren());
+        assertFalse(MenuRules.rows(List.of(new Item(null, "PAGE", "about", null, null))).get(0).isShowChildren());
+
+        assertOneError(check(new Item(null, "POSTS", null, null, null, true)), "items[0].children",
+                ProblemCode.MENU_CHILDREN_NOT_PAGE);
+        assertOneError(check(new Item(null, "CATEGORY", null, "travel", null, true)), "items[0].children",
+                ProblemCode.MENU_CHILDREN_NOT_PAGE);
+        assertOneError(check(url("Link", "https://example.com/", true)), "items[0].children",
+                ProblemCode.MENU_CHILDREN_NOT_PAGE);
+        assertEquals(List.of(), check(new Item(null, "POSTS", null, null, null, false)));
+    }
+
+    private static Item url(String label, String url, Boolean children) {
+        return new Item(label, "URL", null, null, url, children);
     }
 }
