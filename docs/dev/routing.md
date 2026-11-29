@@ -180,6 +180,15 @@ on the main host, `<ctx>/services/photography` on a custom domain (spec
   before. `/posts/<x>` stays declined, a trailing slash is `slashMisplaced`,
   POST declines. No clash is possible: a first segment is a context word or a
   slug, and slugs are never context words or locales.
+- **Two-segment probes cost a page lookup now.** `/<handle>/wp-admin/setup.php`
+  and the like used to be the mapper's decline (the rules, then the plain
+  container 404). They now forward to `PageServlet`, which looks the last
+  segment up among the published pages (one database lookup, memoized for the
+  request; a cache miss, since a 404 is never cached) and, finding none, answers the decided 404
+  with the weblog's name and address for the error page (the themed 404, as
+  for `/<handle>/<unknown-slug>`). The rules are still consulted first at that
+  seam, so nothing an owner wrote stops answering. A deeper probe
+  (`/<handle>/a/b/c`) is still declined by the mapper.
 - **Page request**: the `default` branch of `parseContextArgument` sets
   `pagePath` (`a/b`, each segment decoded) and `pageSlug` (the last segment);
   a top-level slug's path is the slug. A segment that is reserved, blank, or
