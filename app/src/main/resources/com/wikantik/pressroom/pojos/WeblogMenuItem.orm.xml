@@ -35,6 +35,9 @@
             <basic name="outsideUrl">
                 <column name="url" insertable="true" updatable="true" nullable="true"/>
             </basic>
+            <basic name="showChildren">
+                <column name="show_children" insertable="true" updatable="true" nullable="false"/>
+            </basic>
             <many-to-one name="weblog" target-entity="com.wikantik.pressroom.pojos.Weblog">
                 <join-column name="weblog_id" insertable="true" updatable="true" nullable="false"/>
             </many-to-one>

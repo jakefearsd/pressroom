@@ -75,4 +75,24 @@ class WeblogPageWrapperTest {
 
         assertThrows(IllegalStateException.class, () -> wrapped(true).getParts());
     }
+
+    /** Templates see a page's place in its tree (sites phase 6): its path, parent and ancestors, wrapped. */
+    @Test
+    void aChildShowsItsPathParentAndAncestors() {
+        WeblogPage services = new WeblogPage();
+        services.setSlug("services");
+        WeblogPage photography = new WeblogPage();
+        photography.setSlug("photography");
+        photography.setParent(services);
+        WeblogPageWrapper child = WeblogPageWrapper.wrap(photography, mock(URLStrategy.class), weblogger);
+
+        assertEquals("services/photography", child.getPath());
+        assertEquals("services", child.getParent().getSlug());
+        assertEquals(List.of("services"), child.getAncestors().stream().map(WeblogPageWrapper::getSlug).toList());
+
+        WeblogPageWrapper top = WeblogPageWrapper.wrap(services, mock(URLStrategy.class), weblogger);
+        assertEquals("services", top.getPath());
+        assertEquals(null, top.getParent());
+        assertTrue(top.getAncestors().isEmpty());
+    }
 }

@@ -68,9 +68,12 @@ public final class AdminUrls {
     }
 
     /**
-     * The absolute url of a page with this slug, from the one rule the renderer
-     * uses -- the site space's pages hang off the context root, and its
-     * front-door page is the root itself. The slug is encoded by the strategy.
+     * The absolute url of a slug that names no page yet, from the one rule the
+     * renderer uses -- the site space's pages hang off the context root, and
+     * its front-door page is the root itself. The slug is encoded by the
+     * strategy. A caller holding the page uses {@link #page}, which knows the
+     * page's parent (sites phase 6): this form would give a child page its old
+     * top-level address.
      */
     public String staticPage(Weblog weblog, String slug) {
         Objects.requireNonNull(weblog, "weblog");

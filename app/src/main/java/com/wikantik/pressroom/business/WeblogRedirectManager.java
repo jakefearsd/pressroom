@@ -105,6 +105,19 @@ public interface WeblogRedirectManager {
             throws WebloggerException;
 
     /**
+     * Record that live content moved from {@code oldPath} to {@code newPath}
+     * WITHOUT a rename (a page re-parented, sites phase 6): no rule is minted,
+     * since the old address answers 301 by its last segment. Rules TARGETING
+     * the old path are re-pointed at the new one, so an old rule reaches the
+     * page in one hop. Rules whose source is the new path are removed: that
+     * is now live content's address, and a rule there that targeted the old
+     * path would become a loop once re-pointed. Rules whose source is the old
+     * path stay: at a decided 404 an owner's rule wins over the inferred 301.
+     * <p>Runs in the caller's transaction, as {@link #recordRename} does.
+     */
+    void recordMove(Weblog weblog, String oldPath, String newPath) throws WebloggerException;
+
+    /**
      * Remove every rule of one weblog -- the weblog-deletion cascade.
      */
     void removeRedirects(Weblog weblog) throws WebloggerException;

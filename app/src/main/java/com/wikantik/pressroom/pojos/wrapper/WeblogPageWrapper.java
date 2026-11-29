@@ -74,6 +74,29 @@ public final class WeblogPageWrapper {
         return this.pojo.getTitle();
     }
 
+    /**
+     * The page's weblog-relative address, its ancestors' slugs then its own
+     * ({@link WeblogPage#getPath}). Raw: a link goes through
+     * {@code $url.staticPage($page)}, never this.
+     */
+    public String getPath() {
+        return this.pojo.getPath();
+    }
+
+    /** The page this one sits under, wrapped, or null for a top-level page. */
+    public WeblogPageWrapper getParent() {
+        return wrap(this.pojo.getParent(), urlStrategy, weblogger);
+    }
+
+    /** The page's ancestors, wrapped, the top-level one first; empty at the top level. */
+    public List<WeblogPageWrapper> getAncestors() {
+        List<WeblogPageWrapper> ancestors = new ArrayList<>();
+        for (WeblogPage ancestor : this.pojo.getAncestors()) {
+            ancestors.add(wrap(ancestor, urlStrategy, weblogger));
+        }
+        return ancestors;
+    }
+
     /** The page's source text, in Markdown, before shortcode expansion. */
     public String getContent() {
         return this.pojo.getContent();

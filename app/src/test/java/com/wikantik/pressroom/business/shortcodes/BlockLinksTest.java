@@ -185,4 +185,57 @@ class BlockLinksTest {
         expected.add(null);
         assertEquals(expected, reads);
     }
+
+    // --- sites phase 6: a page's full path ---
+
+    private WeblogPage photography() throws Exception {
+        WeblogPage services = new WeblogPage();
+        services.setId("services-id");
+        services.setWeblog(weblog);
+        services.setSlug("services");
+        WeblogPage photography = new WeblogPage();
+        photography.setWeblog(weblog);
+        photography.setSlug("photography");
+        photography.setParent(services);
+        photography.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        when(pages.getPageBySlug(weblog, "photography")).thenReturn(photography);
+        when(weblogger.getUrlStrategy().getWeblogStaticPageURL(weblog, photography, true))
+                .thenReturn(NESTED_URL);
+        return photography;
+    }
+
+    private static final String NESTED_URL = "http://example.com/blog/services/photography";
+
+    /** A child's full path, with or without its leading slash, links the page when it is the page's real path. */
+    @Test
+    void aPagesFullPathLinksIt() throws Exception {
+        photography();
+
+        assertEquals(NESTED_URL, resolve("/services/photography"));
+        assertEquals(NESTED_URL, resolve("services/photography"));
+        assertTrue(reads.isEmpty());
+    }
+
+    /** A bare child slug keeps resolving, to the nested address. */
+    @Test
+    void aBareChildSlugLinksItsNestedAddress() throws Exception {
+        photography();
+
+        assertEquals(NESTED_URL, resolve("photography"));
+        assertEquals(NESTED_URL, resolve("/photography"));
+    }
+
+    /** A path whose ancestors are not the page's own is dropped, as an unknown slug is. */
+    @Test
+    void aPathThatIsNotThePagesRealPathIsDropped() throws Exception {
+        photography();
+
+        assertNull(resolve("/x/photography"));
+        assertNull(resolve("services/photography/"));
+        assertNull(resolve("a/services/photography"));
+        assertNull(resolve("services//photography"));
+        assertNull(resolve("/about/x"), "an unknown last segment");
+        assertEquals(ABOUT_URL, resolve("about"), "a top-level page is unchanged");
+        assertNull(resolve("x/about"), "a top-level page has no ancestors");
+    }
 }

@@ -78,6 +78,7 @@ public class JPAWeblogMenuManagerImpl implements WeblogMenuManager {
         row.setPageId(item.getPageId());
         row.setCategoryId(item.getCategoryId());
         row.setOutsideUrl(item.getOutsideUrl());
+        row.setShowChildren(item.isShowChildren());
         return row;
     }
 }

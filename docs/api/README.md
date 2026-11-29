@@ -812,6 +812,8 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `menuItem.pageUnknown` | 400 | `invalid-request` | A menu item's `page` is not the id of a page of this weblog. |
 | `menuItem.categoryUnknown` | 400 | `invalid-request` | A menu item's `category` is not the id of a category of this weblog. |
 | `menuItem.urlInvalid` | 400 | `invalid-request` | A menu item's `url` is not an absolute `http`, `https` or `mailto` address, or carries a user name or password. |
+| `parent.invalid` | 400 | `invalid-request` | A page's `parent` is not a live page of this weblog it may sit under: unknown, another weblog's, in the trash, the page itself, or a page whose own slug breaks today's rules. One body for every case. |
+| `parent.tooDeep` | 400 | `invalid-request` | Pages nest two levels deep: the `parent` has a parent itself, or the page has children (any status, the trash included). |
 | `http.error` | the reply's (4xx) | `about:blank` | MCP only: a REST reply with no problem body of its own; `title` is the status phrase. |
 
 A 400 or 409 about one field carries `errors: [{"field", "message"}]`, where

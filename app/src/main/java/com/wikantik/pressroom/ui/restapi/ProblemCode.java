@@ -573,6 +573,14 @@ public enum ProblemCode {
     /** A menu item's {@code url} is not an absolute http, https or mailto address, or names a user. */
     MENU_URL_INVALID("menuItem.urlInvalid", ProblemType.INVALID_REQUEST, 0),
     /**
+     * A page's {@code parent} names no live page of this weblog that it may sit under: unknown, another
+     * weblog's, in the trash, the page itself, a cycle, or a page whose own slug breaks today's rules. One
+     * body for all, so nothing about another weblog's ids is learned.
+     */
+    PARENT_INVALID("parent.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** A page's {@code parent} has a parent itself, or the page has children: pages nest two levels at most. */
+    PARENT_TOO_DEEP("parent.tooDeep", ProblemType.INVALID_REQUEST, 0),
+    /**
      * RFC 9457's {@code about:blank}, which MCP answers for an error reply
      * that brought no problem body of its own: the status is the reply's and
      * the title its reason phrase, so it has no {@link ProblemType}, and no

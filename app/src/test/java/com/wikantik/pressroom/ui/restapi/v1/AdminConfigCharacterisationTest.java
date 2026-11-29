@@ -241,7 +241,8 @@ class AdminConfigCharacterisationTest {
     }
 
     private static final String PRIVACY_REFUSED = "The privacy policy page must be a published page, written as "
-            + "a site page slug or blog-handle/slug; no such published page was found, or it could not be checked.";
+            + "a site page slug or blog-handle/slug; no such published page was found, or it could not be checked. "
+            + "Name a page by its slug: berlin for a site page, blog-handle/slug for a blog's page.";
 
     /** The whole body of a 400 naming one field. */
     private static String oneField(String field, String message, String code) {

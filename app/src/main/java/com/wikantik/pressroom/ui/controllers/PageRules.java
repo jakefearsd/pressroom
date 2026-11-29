@@ -21,8 +21,10 @@ package com.wikantik.pressroom.ui.controllers;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
+import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.ReservedSlugs;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -42,19 +44,35 @@ public final class PageRules {
     /** The API's name for the slug field (the screen's field id is its own). */
     public static final String SLUG = "slug";
     public static final String STRAND = "strand";
+    /** The API's name for the parent field: a page id, or absent for a top-level page. */
+    public static final String PARENT = "parent";
+
+    /**
+     * Levels a weblog's page tree may have: a top-level page and its children
+     * (spec 2026-11-28-sites-phase6-page-hierarchy, "Data", "Depth"). The
+     * menu's one dropdown level matches it.
+     */
+    public static final int MAX_DEPTH = PageTree.MAX_DEPTH;
 
     private PageRules() {
     }
 
     /**
      * The page a preview renders: never the stored row (so a preview cannot dirty the persistence context),
-     * only the weblog, the stored page's slug when there is one (all a {@code ShortcodeContext} exposes), and
-     * the text. The one place the JSP editor's and the API's page previews both build it.
+     * only the weblog, the stored page's id, slug and parent when there is one (so a block that reads the
+     * page, such as {@code [subpages]}, sees the page being previewed), and the text. The one place the
+     * page previews build it.
+     *
+     * @param stored the stored page, or null for a page not yet created
      */
-    public static WeblogPage previewScratch(Weblog weblog, String slug, String text) {
+    public static WeblogPage previewScratch(Weblog weblog, WeblogPage stored, String text) {
         WeblogPage scratch = new WeblogPage();
         scratch.setWeblog(weblog);
-        scratch.setSlug(slug);
+        if (stored != null) {
+            scratch.setId(stored.getId());
+            scratch.setSlug(stored.getSlug());
+            scratch.setParent(stored.getParent());
+        }
         scratch.setContent(text == null ? "" : text);
         return scratch;
     }
@@ -126,6 +144,46 @@ public final class PageRules {
             WeblogPageManager pages) throws WebloggerException {
         RuleViolation shape = slugShapeProblem(slug);
         return shape != null ? shape : slugHolderProblem(weblog, slug.trim(), excludingId, pages);
+    }
+
+    /**
+     * Why {@code page} may not take the parent with id {@code parentId}, or
+     * null when it may (spec 2026-11-28-sites-phase6-page-hierarchy, "Data").
+     * The parent is resolved through {@link WeblogOwnership#page}, so an
+     * unknown id, another weblog's page, a trashed page (and a lookup that
+     * fails), the page itself, a cycle and a parent whose own slug breaks
+     * today's rules are all one refusal, {@code parent.invalid} with no
+     * argument: the same body every time, so a caller learns nothing about
+     * another weblog's ids. A parent that has a parent, or a page that has a
+     * child of any status (the trash included), is {@code parent.tooDeep}.
+     * Both are 400s on {@link #PARENT}.
+     *
+     * <p>Keeping the parent the page already has is no change and passes,
+     * even while that parent is in the trash, so a child of a trashed parent
+     * can still be edited.
+     *
+     * @param page     the page as stored, or null for a page not yet created;
+     *                 judged before the caller applies the new parent
+     * @param parentId the wanted parent's id, or null for the top level
+     *                 (always allowed); a blank id names no page and is refused
+     * @throws WebloggerException when a lookup the rule needs (the children,
+     *                 the site namespace) cannot run: never read as "passes"
+     */
+    public static RuleViolation parentProblem(Weblogger weblogger, Weblog weblog, WeblogPage page,
+            String parentId) throws WebloggerException {
+        if (parentId == null
+                || page != null && page.getParent() != null && parentId.equals(page.getParent().getId())) {
+            return null;
+        }
+        WeblogPage parent = WeblogOwnership.page(weblogger, parentId, weblog);
+        PageTree.Fault fault = PageTree.placementFault(page, parent, weblogger.getWeblogPageManager());
+        if (fault == PageTree.Fault.INVALID) {
+            return RuleViolation.invalid(PARENT, "pageEdit.error.parentInvalid", List.of(),
+                    ProblemCode.PARENT_INVALID);
+        }
+        return fault == PageTree.Fault.TOO_DEEP
+                ? RuleViolation.invalid(PARENT, "pageEdit.error.parentTooDeep", List.of(), ProblemCode.PARENT_TOO_DEEP)
+                : null;
     }
 
     /**

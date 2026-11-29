@@ -33,6 +33,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.SiteSlugClashException;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.Weblogger;
@@ -123,24 +124,12 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
     private void save(WeblogPage page, User editor, String revisionNote, boolean restore)
             throws WebloggerException {
         String slug = page.getSlug() == null ? null : page.getSlug().trim();
-        if (slug == null || slug.isBlank()) {
-            throw new WebloggerException("page slug is required");
-        }
-        if (slug.indexOf('/') >= 0) {
-            throw new WebloggerException("page slug may not contain '/': " + slug);
-        }
-        if (ReservedSlugs.isReserved(slug)) {
-            throw new WebloggerException("page slug is reserved: " + slug);
-        }
-        if (LocaleSegment.isLocale(slug)) {
-            // The request parser reads a leading "xx" or "xx_YY" segment as a
-            // locale before it can be a slug, so such a page is never served.
-            throw new WebloggerException("page slug is reserved (it reads as a locale): " + slug);
-        }
-        if (page.getWeblog() != null && page.getWeblog().isSiteSpace()) {
-            checkSiteSlug(slug);
+        WebloggerException refusal = slugRefusal(page.getWeblog(), slug);
+        if (refusal != null) {
+            throw refusal;
         }
         page.setSlug(slug);
+        checkParent(page);
         // The rename check inside persist reads the loaded slug, and the
         // revision the loaded content: both before the baseline moves.
         persist(page);
@@ -148,6 +137,54 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         // What was just stored is what a further save in this session
         // would be replacing.
         page.snapshotLoaded();
+    }
+
+    /**
+     * The backstop behind {@code PageRules.parentProblem}, as the slug checks
+     * above are behind the slug rules: a parent this save sets or changes
+     * must be a live page of the same weblog that the page may sit under
+     * ({@link PageTree}). A parent left as it was loaded is not judged again,
+     * so a child of a parent that has since gone to the trash still saves.
+     */
+    private void checkParent(WeblogPage page) throws WebloggerException {
+        WeblogPage parent = page.getParent();
+        if (parent == null || parent.getId().equals(page.getLoadedParentId())) {
+            return;
+        }
+        boolean stored = page.getLoadedSlug() != null;
+        if (page.getWeblog() == null || !page.getWeblog().equals(parent.getWeblog())
+                || PageTree.placementFault(stored ? page : null, parent, this) != null) {
+            throw new WebloggerException("page parent is not a page this page may sit under: " + parent.getId());
+        }
+    }
+
+    /**
+     * Why {@code slug} may not be saved on a page of {@code weblog} today, as
+     * the exception {@link #savePage} throws, or null when it may. Builds the
+     * refusal without throwing, so {@link #slugBreaksRules} can ask the same
+     * question; a lookup that cannot run still throws.
+     */
+    private WebloggerException slugRefusal(Weblog weblog, String slug) throws WebloggerException {
+        if (slug == null || slug.isBlank()) {
+            return new WebloggerException("page slug is required");
+        }
+        if (slug.indexOf('/') >= 0) {
+            return new WebloggerException("page slug may not contain '/': " + slug);
+        }
+        if (ReservedSlugs.isReserved(slug)) {
+            return new WebloggerException("page slug is reserved: " + slug);
+        }
+        if (LocaleSegment.isLocale(slug)) {
+            // The request parser reads a leading "xx" or "xx_YY" segment as a
+            // locale before it can be a slug, so such a page is never served.
+            return new WebloggerException("page slug is reserved (it reads as a locale): " + slug);
+        }
+        return weblog != null && weblog.isSiteSpace() ? siteSlugClash(slug) : null;
+    }
+
+    @Override
+    public boolean slugBreaksRules(Weblog weblog, String slug) throws WebloggerException {
+        return slugRefusal(weblog, slug) != null;
     }
 
     /**
@@ -214,11 +251,20 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         // changed. Deliberately NOT best-effort -- same transaction as the
         // save, because a rename whose history row failed to write is a
         // rename that silently killed a URL, which is the exact failure the
-        // redirect feature exists to prevent.
+        // redirect feature exists to prevent. The rule is in path form (sites
+        // phase 6): from where the page lived as loaded (its loaded parent's
+        // path and loaded slug) to where it lives now. A move without a
+        // rename mints nothing (the old address answers 301 by its last
+        // segment) but re-points the rules that targeted the old path.
         String loadedSlug = page.getLoadedSlug();
-        if (loadedSlug != null && !loadedSlug.equals(slug)) {
-            pressroom.getWeblogRedirectManager().recordRename(
-                    page.getWeblog(), "/" + loadedSlug, "/" + slug);
+        if (loadedSlug != null) {
+            String oldPath = loadedPath(page, loadedSlug);
+            String newPath = page.getPath();
+            if (!loadedSlug.equals(slug)) {
+                pressroom.getWeblogRedirectManager().recordRename(page.getWeblog(), "/" + oldPath, "/" + newPath);
+            } else if (!oldPath.equals(newPath)) {
+                pressroom.getWeblogRedirectManager().recordMove(page.getWeblog(), "/" + oldPath, "/" + newPath);
+            }
         }
 
         // update weblog last modified date.  date updated by saveWeblog().
@@ -246,6 +292,21 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
     }
 
     /**
+     * Where the page lived as it was loaded: the path of the parent it was
+     * loaded with (as that parent stands now), then the loaded slug. A loaded
+     * parent since deleted leaves the slug alone, as its children moved up.
+     */
+    private String loadedPath(WeblogPage page, String loadedSlug) throws WebloggerException {
+        String loadedParentId = page.getLoadedParentId();
+        if (loadedParentId == null) {
+            return loadedSlug;
+        }
+        WeblogPage loadedParent = page.getParent() != null && loadedParentId.equals(page.getParent().getId())
+                ? page.getParent() : getPage(loadedParentId);
+        return loadedParent == null ? loadedSlug : loadedParent.getPath() + "/" + loadedSlug;
+    }
+
+    /**
      * A site page lives at {@code /<slug>}, in the namespace of blog handles
      * and the application's protected paths. Compared case-insensitively, as
      * the reserved-path check is, and against the site space's own handle.
@@ -255,15 +316,15 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
             justification = "Lower-cases a slug only to compare it with handles and protected paths, "
                     + "which are ASCII; a mismatch can only miss a clash, never let one name stand for "
                     + "another, and the database unique index on the handle remains the backstop.")
-    private void checkSiteSlug(String slug) throws WebloggerException {
+    private SiteSlugClashException siteSlugClash(String slug) throws WebloggerException {
         String lower = slug.toLowerCase(Locale.ROOT);
         // sitemap-<handle>.xml and sitemap-site-pages.xml are root routes that
         // are not in the protected set; a dot in a slug could shadow them.
         if (ProtectedPaths.site().contains(lower) || lower.startsWith("sitemap-")) {
-            throw new SiteSlugClashException("pageEdit.error.slugIsReservedPath", slug);
+            return new SiteSlugClashException("pageEdit.error.slugIsReservedPath", slug);
         }
         if (Weblog.SITE_SPACE_HANDLE.equals(lower)) {
-            throw new SiteSlugClashException("pageEdit.error.slugIsWeblog", Weblog.SITE_SPACE_HANDLE);
+            return new SiteSlugClashException("pageEdit.error.slugIsWeblog", Weblog.SITE_SPACE_HANDLE);
         }
         // Lower-cased both sides: a legacy mixed-case handle (TrAvel) still
         // clashes with TRAVEL. The site space is excluded by its flag.
@@ -272,9 +333,10 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
                 .setParameter(1, lower).getResultList();
         for (Weblog blog : blogs) {
             if (!blog.isSiteSpace()) {
-                throw new SiteSlugClashException("pageEdit.error.slugIsWeblog", blog.getHandle());
+                return new SiteSlugClashException("pageEdit.error.slugIsWeblog", blog.getHandle());
             }
         }
+        return null;
     }
 
     @Override
@@ -323,6 +385,7 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         Query removeRevisions = strategy.getNamedUpdate("WeblogPageRevision.removeByPage");
         removeRevisions.setParameter(1, page);
         removeRevisions.executeUpdate();
+        reparentChildren(page);
         this.strategy.remove(page);
 
         // The FK's SET NULL clears the row, not the managed weblog: clear it
@@ -342,6 +405,35 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         // Out of search once the delete is durable (see savePage).
         IndexManager index = pressroom.getIndexManager();
         strategy.runAfterCommit(() -> index.removePage(page));
+    }
+
+    /**
+     * The page's children, whatever their status, move to its own parent (the
+     * top level, at two levels) in this transaction, by one bulk update; the
+     * FK's {@code SET NULL} is only the backstop. Their addresses change, and
+     * the old ones answer 301 by their last segment, so no rule is minted.
+     * A bulk update bypasses the persistence context, so the children this
+     * unit of work already holds are refreshed after it, as they would
+     * otherwise keep answering the deleted parent.
+     */
+    private void reparentChildren(WeblogPage page) throws WebloggerException {
+        List<WeblogPage> children = getChildren(page);
+        if (children.isEmpty()) {
+            return;
+        }
+        WeblogPage grandparent = page.getParent();
+        Query reparent;
+        if (grandparent == null) {
+            reparent = strategy.getNamedUpdate("WeblogPage.clearParentOfChildren");
+        } else {
+            reparent = strategy.getNamedUpdate("WeblogPage.reparentChildren");
+            reparent.setParameter(2, grandparent);
+        }
+        reparent.setParameter(1, page);
+        reparent.executeUpdate();
+        for (WeblogPage child : children) {
+            strategy.getEntityManager(true).refresh(child);
+        }
     }
 
     @Override
@@ -402,6 +494,40 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
             pages.add(page);
         }
         return true;
+    }
+
+    @Override
+    public List<WeblogPage> getChildren(WeblogPage parent) throws WebloggerException {
+        if (parent == null) {
+            return List.of();
+        }
+        TypedQuery<WeblogPage> query = strategy.getNamedQuery("WeblogPage.getChildren", WeblogPage.class);
+        query.setParameter(1, parent);
+        return query.getResultList();
+    }
+
+    @Override
+    public List<WeblogPage> getPublishedChildren(WeblogPage parent) throws WebloggerException {
+        if (parent == null || parent.getWeblog() == null) {
+            return List.of();
+        }
+        List<WeblogPage> children = new ArrayList<>();
+        for (WeblogPage page : getPublishedPages(parent.getWeblog())) {
+            if (page.getParent() != null && parent.getId().equals(page.getParent().getId())) {
+                children.add(page);
+            }
+        }
+        return children;
+    }
+
+    @Override
+    public boolean hasChildren(WeblogPage page) throws WebloggerException {
+        if (page == null) {
+            return false;
+        }
+        TypedQuery<Long> query = strategy.getNamedQuery("WeblogPage.countChildren", Long.class);
+        query.setParameter(1, page);
+        return query.getSingleResult() > 0;
     }
 
     @Override

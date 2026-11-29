@@ -176,16 +176,7 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
         for (WeblogRedirect superseded : bySource(weblog, from)) {
             removeRedirect(superseded);
         }
-        for (WeblogRedirect occupying : bySource(weblog, to)) {
-            removeRedirect(occupying);
-        }
-        for (WeblogRedirect stranded : byTarget(weblog, from)) {
-            stranded.setTargetPath(to);
-            strategy.store(stranded);
-            redirectLog.info("rule re-pointed by rename: weblog={} id={} {} -> {} (was -> {})",
-                    weblog.getHandle(), stranded.getId(),
-                    stranded.getSourcePath(), to, from);
-        }
+        clearAndRepoint(weblog, from, to, "rename");
 
         WeblogRedirect minted = new WeblogRedirect();
         minted.setWeblog(weblog);
@@ -193,6 +184,29 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
         minted.setTargetPath(to);
         minted.setOrigin(WeblogRedirect.Origin.SLUG_HISTORY);
         saveRedirect(minted);
+    }
+
+    @Override
+    public void recordMove(Weblog weblog, String oldPath, String newPath) throws WebloggerException {
+        clearAndRepoint(weblog, WeblogRedirect.normalizePath(oldPath), WeblogRedirect.normalizePath(newPath), "move");
+    }
+
+    /**
+     * The half of a rename a move shares: rules sitting on the new path go
+     * (it is live content's address now), and rules targeting the old path
+     * are re-pointed at the new one.
+     */
+    private void clearAndRepoint(Weblog weblog, String from, String to, String why) throws WebloggerException {
+        for (WeblogRedirect occupying : bySource(weblog, to)) {
+            removeRedirect(occupying);
+        }
+        for (WeblogRedirect stranded : byTarget(weblog, from)) {
+            stranded.setTargetPath(to);
+            strategy.store(stranded);
+            redirectLog.info("rule re-pointed by {}: weblog={} id={} {} -> {} (was -> {})",
+                    why, weblog.getHandle(), stranded.getId(),
+                    stranded.getSourcePath(), to, from);
+        }
     }
 
     @Override

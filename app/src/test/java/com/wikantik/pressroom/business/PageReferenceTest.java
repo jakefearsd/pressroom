@@ -178,4 +178,60 @@ class PageReferenceTest {
 
         assertTrue(PageReference.parse("wikantik/privacy").orElseThrow().resolvePublished(weblogger).isEmpty());
     }
+
+    // --- sites phase 6: references name a page by its slug, at any depth ---
+
+    private WeblogPage child(Weblog blog, String parentSlug, String slug) throws WebloggerException {
+        WeblogPage parent = new WeblogPage();
+        parent.setWeblog(blog);
+        parent.setSlug(parentSlug);
+        WeblogPage page = new WeblogPage();
+        page.setWeblog(blog);
+        page.setSlug(slug);
+        page.setParent(parent);
+        page.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        when(pages.getPageBySlug(blog, slug)).thenReturn(page);
+        return page;
+    }
+
+    /** A characterisation: the grammar is unchanged, and a slug names one page wherever it sits. */
+    @Test
+    void slugAndHandleSlugResolveAtAnyDepth() throws Exception {
+        Weblog site = new Weblog();
+        site.setSiteSpace(true);
+        when(weblogs.getSiteSpace()).thenReturn(site);
+        WeblogPage berlin = child(site, "guides", "berlin");
+        WeblogPage privacy = child(weblog("wikantik"), "legal", "privacy");
+
+        assertEquals(Optional.of(berlin), PageReference.parse("berlin").orElseThrow().resolvePublished(weblogger));
+        assertEquals(Optional.of(privacy),
+                PageReference.parse("wikantik/privacy").orElseThrow().resolvePublished(weblogger));
+    }
+
+    /** The reference links the page at its nested address: the strategy's page form knows the parent. */
+    @Test
+    void nestedUrlEmitted() throws Exception {
+        String previous = com.wikantik.pressroom.config.WebloggerRuntimeConfig.getAbsoluteContextURL();
+        com.wikantik.pressroom.config.WebloggerRuntimeConfig.setAbsoluteContextURL("http://example.com/pressroom");
+        try {
+            when(weblogger.getUrlStrategy()).thenReturn(new MultiWeblogURLStrategy());
+            child(weblog("wikantik"), "legal", "privacy");
+
+            assertEquals(Optional.of("http://example.com/pressroom/wikantik/legal/privacy"),
+                    PageReference.parse("wikantik/privacy").orElseThrow().absoluteUrl(weblogger));
+        } finally {
+            com.wikantik.pressroom.config.WebloggerRuntimeConfig.setAbsoluteContextURL(previous);
+        }
+    }
+
+    /** A path is never a reference: two slashes or more parse to nothing, so it is never looked up. */
+    @Test
+    void pathWithTwoSlashesNotReference() throws Exception {
+        assertTrue(PageReference.parse("wikantik/legal/privacy").isEmpty());
+        assertTrue(PageReference.parse("guides/berlin/x").isEmpty());
+        assertEquals(new PageReference("guides", "berlin"), PageReference.parse("guides/berlin").orElseThrow(),
+                "a site path written as a reference reads as blog guides");
+        assertTrue(PageReference.parse("guides/berlin").orElseThrow().absoluteUrl(weblogger).isEmpty(),
+                "no blog guides, no address");
+    }
 }

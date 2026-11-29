@@ -116,7 +116,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
     /**
      * Previews an existing page's unsaved text, as {@code PageEditController#pageEditPreview} does: rendered
      * through {@code EntryRenderer.pageContent} (shortcodes, Markdown, sanitizer) on a scratch page carrying
-     * the stored page's slug, so nothing is saved. A trashed page is a 404, as for a read. With {@code edits}
+     * the stored page's id, slug and parent, so nothing is saved. A trashed page is a 404, as for a read. With {@code edits}
      * in place of {@code text}, it renders what an update with those edits would store.
      */
     @Operation(operationId = "pagesPreview")
@@ -128,7 +128,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         FieldErrors errors = new FieldErrors();
         String text = EntryEdits.resolve(errors, body.text(), body.edits(), page.getContent());
         errors.throwIfAny();
-        return renderPreview(page.getWeblog(), page.getSlug(), text);
+        return renderPreview(page.getWeblog(), page, text);
     }
 
     /** Previews text for a page that does not exist yet; {@code edits} need a stored text, so here they are a 400. */
@@ -142,8 +142,8 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         return renderPreview(requireActionWeblog(request), null, body.text());
     }
 
-    private EntryDtos.PreviewView renderPreview(Weblog weblog, String slug, String text) {
-        String html = weblogger.getEntryRenderer().pageContent(PageRules.previewScratch(weblog, slug, text));
+    private EntryDtos.PreviewView renderPreview(Weblog weblog, WeblogPage stored, String text) {
+        String html = weblogger.getEntryRenderer().pageContent(PageRules.previewScratch(weblog, stored, text));
         return new EntryDtos.PreviewView(html, new ArrayList<>(PreviewLint.warnings(html)));
     }
 

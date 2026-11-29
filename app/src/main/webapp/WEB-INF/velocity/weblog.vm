@@ -2811,7 +2811,7 @@ description, its pages and the blog directory, then the colophon.
             <p class="fd-label" id="fd-sitenav-label">$text.get("discovery.siteNav")</p>
             <ul>
             #foreach($navPage in $model.getNavPages($weblog))
-                <li><a href="$url.staticPage($navPage.slug)">$utils.escapeHTML($navPage.title)</a></li>
+                <li><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
             #end
                 <li><a href="$url.site/pressroom-ui/siteDirectory.rol">$text.get("discovery.directory")</a></li>
             </ul>

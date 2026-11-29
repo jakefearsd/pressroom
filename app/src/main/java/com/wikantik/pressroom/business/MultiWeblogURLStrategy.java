@@ -345,18 +345,32 @@ public class MultiWeblogURLStrategy extends AbstractURLStrategy {
      * {@inheritDoc}
      *
      * <p>The blog's front page IS its root, as the site front door's page is
-     * the site root above: "&lt;root&gt;", never a second address. Its slug
-     * address keeps rendering it, with this url as its canonical.
+     * the site root above: "&lt;root&gt;", never a second address, wherever
+     * it sits in the page tree. Its own address keeps rendering it, with this
+     * url as its canonical. Any other page is its path (sites phase 6): its
+     * ancestors' slugs, then its own, each segment encoded on its own. This
+     * is the one builder for a page that exists; the slug overload is for a
+     * slug that names no page yet.
      */
     @Override
     public String getWeblogStaticPageURL(Weblog weblog, WeblogPage page, boolean absolute) {
         if (weblog == null || page == null) {
             return null;
         }
-        if (weblog.hasFrontDoor() && weblog.getFrontPageId().equals(page.getId())) {
+        if (weblog.hasFrontDoor() && weblog.getFrontPageId().equals(page.getId())
+                || weblog.isSiteSpace() && WebloggerRuntimeConfig.isFrontDoorPage(page.getSlug())) {
             return weblogRoot(weblog, null, absolute);
         }
-        return getWeblogStaticPageURL(weblog, page.getSlug(), absolute);
+        if (page.getSlug() == null) {
+            return null;
+        }
+        // The page's path (sites phase 6: its ancestors' slugs, then its own),
+        // each segment encoded on its own, so the separators stay separators.
+        StringBuilder url = new StringBuilder(weblogRoot(weblog, null, absolute));
+        for (WeblogPage ancestor : page.getAncestors()) {
+            url.append(URLUtilities.encode(ancestor.getSlug())).append('/');
+        }
+        return url.append(URLUtilities.encode(page.getSlug())).toString();
     }
 
 

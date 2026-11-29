@@ -21,11 +21,27 @@
         <named-query name="WeblogPage.getByWeblogAndStatus">
             <query>SELECT p FROM WeblogPage p WHERE p.weblog = ?1 AND p.status = ?2 ORDER BY p.navOrder ASC, p.title ASC</query>
         </named-query>
+        <!-- A page's children, any status, the trash included (sites phase 6):
+             the depth rule and removePage's re-parenting count them all. -->
+        <named-query name="WeblogPage.getChildren">
+            <query>SELECT p FROM WeblogPage p WHERE p.parent = ?1 ORDER BY p.navOrder ASC, p.title ASC</query>
+        </named-query>
+        <named-query name="WeblogPage.countChildren">
+            <query>SELECT COUNT(p) FROM WeblogPage p WHERE p.parent = ?1</query>
+        </named-query>
+        <!-- removePage: the deleted page's children move to its own parent, in
+             bulk; the managed ones are refreshed after. -->
+        <named-query name="WeblogPage.reparentChildren">
+            <query>UPDATE WeblogPage p SET p.parent = ?2 WHERE p.parent = ?1</query>
+        </named-query>
+        <named-query name="WeblogPage.clearParentOfChildren">
+            <query>UPDATE WeblogPage p SET p.parent = NULL WHERE p.parent = ?1</query>
+        </named-query>
         <named-query name="WeblogPage.removeByWeblog">
             <query>DELETE FROM WeblogPage p WHERE p.weblog = ?1</query>
         </named-query>
-        <!-- Remembers the slug this page was loaded with, so savePage can
-             tell a rename from any other edit and mint the redirect that
+        <!-- Remembers the slug and parent this page was loaded with, so savePage can
+             tell a rename or a move from any other edit and mint the redirect that
              keeps the old URL alive, and the title and content it was loaded
              with, which are what a content-changing save leaves as a
              revision (same mechanism as WeblogEntry's revision snapshot). -->
@@ -82,6 +98,11 @@
             </basic>
             <many-to-one name="weblog" target-entity="com.wikantik.pressroom.pojos.Weblog">
                 <join-column name="weblogid" insertable="true" updatable="true" nullable="false"/>
+            </many-to-one>
+            <!-- Eager, one hop at a time: a page's path and crumbs read its
+                 ancestors, of which there is at most one (two levels). -->
+            <many-to-one name="parent" target-entity="com.wikantik.pressroom.pojos.WeblogPage">
+                <join-column name="parent_id" insertable="true" updatable="true" nullable="true"/>
             </many-to-one>
         </attributes>
     </entity>
