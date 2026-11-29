@@ -196,6 +196,13 @@ class ReaderStateServiceTest {
             more.add(newEntry(i % 2 == 0 ? a : b, "rsmore" + i));
         }
         WeblogEntry draft = newEntry(a, "rsfdraft", PubStatus.DRAFT);
+        Instant base = Instant.now().minusSeconds(600);
+        for (WeblogEntry older : List.of(a1, a2, b1)) {
+            publishedAt(older, base.minusSeconds(60));
+        }
+        for (int i = 0; i < more.size(); i++) {
+            publishedAt(more.get(i), base.plusSeconds(i));
+        }
         service.follow(reader, managed(a));
         service.follow(reader, managed(b));
         TestUtils.endSession(true);
@@ -209,6 +216,34 @@ class ReaderStateServiceTest {
         assertFalse(posts.contains(c1.getId()), "an unfollowed blog's posts never appear");
         assertFalse(posts.contains(draft.getId()));
         assertEquals(ReaderStateService.FOLLOWED_POSTS, posts.size());
+    }
+
+    /**
+     * Characterisation (passes against the query as it stood): entries
+     * published in the same millisecond list by id, so a reader sees one
+     * order on every load. The test above once relied on creation order for
+     * such ties and failed whenever the fixture shared a millisecond.
+     */
+    @Test
+    void followedPostsWithEqualPubTimesListByIdEveryTime() throws Exception {
+        Instant at = Instant.now().minusSeconds(600);
+        for (WeblogEntry older : List.of(a1, a2, b1)) {
+            publishedAt(older, at.minusSeconds(60));
+        }
+        List<String> expected = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            WeblogEntry e = newEntry(i % 2 == 0 ? a : b, "rstie" + i);
+            publishedAt(e, at);
+            expected.add(e.getId());
+        }
+        expected.sort(null);
+        service.follow(reader, managed(a));
+        service.follow(reader, managed(b));
+        TestUtils.endSession(true);
+
+        List<String> posts = ids(lists(ReaderList.FOLLOWED_POSTS).followedPosts());
+        assertEquals(expected, posts.subList(0, 4), "a tie in pubTime breaks on id");
+        assertEquals(ids(lists(ReaderList.FOLLOWED_POSTS).followedPosts()), posts, "the same order on every load");
     }
 
     // ------------------------------------------------------------- history
@@ -608,6 +643,15 @@ class ReaderStateServiceTest {
         weblogIds.add(w.getId());
         TestUtils.endSession(true);
         return w;
+    }
+
+    /** Sets a published entry's pubTime, so a test's order never rests on two entries sharing a millisecond. */
+    private static void publishedAt(WeblogEntry entry, Instant pubTime) throws Exception {
+        WeblogEntry e = managed(entry);
+        e.setPubTime(Timestamp.from(pubTime));
+        TestUtils.weblogger().getWeblogEntryManager().saveWeblogEntry(e);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
     }
 
     private WeblogEntry newEntry(Weblog weblog, String anchor) throws Exception {
