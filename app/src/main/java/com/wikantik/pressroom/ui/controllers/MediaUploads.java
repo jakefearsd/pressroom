@@ -20,6 +20,8 @@ package com.wikantik.pressroom.ui.controllers;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
@@ -64,7 +66,7 @@ public final class MediaUploads {
     private MediaUploads() {
     }
 
-    /** The bytes of one file to store, wherever they came from: a multipart part or a fetched image. */
+    /** The bytes of one file to store, wherever they came from: a multipart part, a fetched image or a fetched file. */
     public interface Source {
         String fileName();
 
@@ -130,6 +132,39 @@ public final class MediaUploads {
                 @Override
                 public InputStream openStream() {
                     return new ByteArrayInputStream(bytes);
+                }
+            };
+        }
+
+        /**
+         * A file on disk of {@code size} bytes (a fetched file's temp file), streamed when stored, never
+         * read into memory. The caller owns the file and closes what {@link #openStream} returns.
+         */
+        static Source of(String fileName, String contentType, Path path, long size) {
+            return new Source() {
+                @Override
+                public String fileName() {
+                    return fileName;
+                }
+
+                @Override
+                public String contentType() {
+                    return contentType;
+                }
+
+                @Override
+                public long size() {
+                    return size;
+                }
+
+                @Override
+                public boolean isEmpty() {
+                    return size == 0;
+                }
+
+                @Override
+                public InputStream openStream() throws IOException {
+                    return Files.newInputStream(path);
                 }
             };
         }

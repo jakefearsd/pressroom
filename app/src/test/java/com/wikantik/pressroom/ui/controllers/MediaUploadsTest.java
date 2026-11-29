@@ -174,6 +174,38 @@ class MediaUploadsTest {
         assertTrue(java.util.Arrays.equals(bytes, stored.getInputStream().readAllBytes()));
     }
 
+    /** A fetched file's temp file is streamed to the store, not read into memory first; empty is refused the same. */
+    @Test
+    void aFileSourceReachesCreateMediaFileAsAStreamOverTheFile() throws Exception {
+        byte[] bytes = "WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Path file = Files.createTempFile("media-uploads-test-", ".tmp");
+        try {
+            Files.write(file, bytes);
+            MediaFileManager manager = mock(MediaFileManager.class);
+
+            MediaUploads.Result r = MediaUploads.store(MediaUploads.Source.of("subs.vtt", "text/vtt", file,
+                    bytes.length), weblog, dir, manager, new PressroomMessages());
+
+            assertEquals("created", r.status());
+            ArgumentCaptor<MediaFile> captor = ArgumentCaptor.forClass(MediaFile.class);
+            verify(manager).createMediaFile(org.mockito.ArgumentMatchers.eq(weblog), captor.capture(), any());
+            MediaFile stored = captor.getValue();
+            assertEquals("subs.vtt", stored.getName());
+            assertEquals("text/vtt", stored.getContentType());
+            assertEquals(bytes.length, stored.getLength());
+            try (java.io.InputStream in = stored.getInputStream()) {
+                assertFalse(in instanceof java.io.ByteArrayInputStream, "streamed from the file");
+                assertTrue(java.util.Arrays.equals(bytes, in.readAllBytes()));
+            }
+
+            MediaUploads.Result empty = MediaUploads.store(MediaUploads.Source.of("subs.vtt", "text/vtt", file, 0),
+                    weblog, dir, manager, new PressroomMessages());
+            assertEquals("The file is empty.", empty.detail());
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
     @Test
     void anEmptyByteArraySourceIsRefusedBeforeTheManager() throws Exception {
         MediaFileManager manager = mock(MediaFileManager.class);

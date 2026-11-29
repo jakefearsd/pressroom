@@ -3,27 +3,38 @@ package com.wikantik.pressroom.business.fetch;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.management.ManagementFactory;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.SocketAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
+import com.wikantik.pressroom.business.ContentHashes;
+import com.wikantik.pressroom.business.MediaKinds;
 import org.apache.hc.client5.http.DnsResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -31,6 +42,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,6 +57,8 @@ class RemoteImageFetcherTest {
     private ExecutorService handlers;
     private RemoteImageFetcher fetcher;
     private final AtomicInteger hits = new AtomicInteger();
+    @TempDir
+    Path spool;
 
     @BeforeEach
     void start() throws Exception {
@@ -53,7 +67,7 @@ class RemoteImageFetcherTest {
         handlers = Executors.newCachedThreadPool();
         server.setExecutor(handlers);
         server.start();
-        fetcher = new RemoteImageFetcher(permissive(Duration.ofSeconds(2)));
+        fetcher = new RemoteImageFetcher(permissive(Duration.ofSeconds(2)), spool);
     }
 
     @AfterEach
@@ -513,15 +527,26 @@ class RemoteImageFetcherTest {
 
     private static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
 
+    /** Reads a fetched file's bytes back and deletes it, as the import does once it has stored them. */
+    private static byte[] bytesOf(FetchedFile file) throws IOException {
+        try (file) {
+            return Files.readAllBytes(file.path());
+        }
+    }
+
+    private FetchedFile media(String path, long max, String name) throws FetchRefusal {
+        return fetcher.fetchMedia(url(path), max, max, name);
+    }
+
     @Test
-    void fetchFileReturnsAPdfWithItsSniffedType() throws Exception {
+    void fetchMediaReturnsAPdfWithItsSniffedType() throws Exception {
         // The header lies; the bytes decide.
         serve("/docs/guide", 200, "text/plain", PDF);
-        FetchedDocument file = fetcher.fetchFile(url("/docs/guide?dl=1"), 1024, null);
+        FetchedFile file = media("/docs/guide?dl=1", 1024, null);
         assertEquals("application/pdf", file.contentType());
         assertEquals("guide.pdf", file.fileName());
-        assertArrayEquals(PDF, file.bytes());
         assertEquals(PDF.length, file.size());
+        assertArrayEquals(PDF, bytesOf(file));
     }
 
     @Test
@@ -531,43 +556,51 @@ class RemoteImageFetcherTest {
         byte[] late = concat(new byte[1100], PDF);
         serve("/early.bin", 200, "application/octet-stream", early);
         serve("/late.bin", 200, "application/octet-stream", late);
-        assertEquals("application/pdf", fetcher.fetchFile(url("/early.bin"), 4096, null).contentType());
-        assertEquals("early.pdf", fetcher.fetchFile(url("/early.bin"), 4096, null).fileName());
-        FetchedDocument unsniffed = fetcher.fetchFile(url("/late.bin"), 4096, null);
-        assertNull(unsniffed.contentType(), "a signature past the window is not a PDF, and octet-stream says nothing");
-        assertEquals("late.bin", unsniffed.fileName());
+        try (FetchedFile pdf = media("/early.bin", 4096, null)) {
+            assertEquals("application/pdf", pdf.contentType());
+            assertEquals("early.pdf", pdf.fileName());
+        }
+        try (FetchedFile unsniffed = media("/late.bin", 4096, null)) {
+            assertNull(unsniffed.contentType(), "a signature past the window is not a PDF, and octet-stream says nothing");
+            assertEquals("late.bin", unsniffed.fileName());
+        }
     }
 
     @Test
-    void fetchFileSniffsAnImageAndNamesItFromTheBytes() throws Exception {
+    void fetchMediaSniffsAnImageAndNamesItFromTheBytes() throws Exception {
         serve("/photo.jpeg", 200, "text/plain", PNG);
-        FetchedDocument file = fetcher.fetchFile(url("/photo.jpeg"), 1024, null);
-        assertEquals("image/png", file.contentType());
-        assertEquals("photo.png", file.fileName());
+        try (FetchedFile file = media("/photo.jpeg", 1024, null)) {
+            assertEquals("image/png", file.contentType());
+            assertEquals("photo.png", file.fileName());
+        }
     }
 
     @Test
-    void fetchFileUsesTheResponseTypeForANonSniffableBody() throws Exception {
+    void fetchMediaUsesTheResponseTypeForANonSniffableBody() throws Exception {
         byte[] doc = "PK\u0003\u0004 not sniffable".getBytes(StandardCharsets.ISO_8859_1);
         serve("/report", 200, "Application/Vnd.OpenXML; charset=binary", doc);
-        FetchedDocument file = fetcher.fetchFile(url("/report.docx"), 1024, "Quarterly report");
-        assertEquals("application/vnd.openxml", file.contentType());
-        assertEquals("Quarterly-report.docx", file.fileName(), "no sniffed type: the URL path's extension");
+        try (FetchedFile file = fetcher.fetchMedia(url("/report.docx"), 1024, 1024, "Quarterly report")) {
+            assertEquals("application/vnd.openxml", file.contentType());
+            assertEquals("Quarterly-report.docx", file.fileName(), "no sniffed type: the URL path's extension");
+        }
     }
 
     @Test
-    void fetchFileFallsBackToTheExtensionWhenTheHeaderIsAbsentOrGeneric() throws Exception {
+    void fetchMediaFallsBackToTheExtensionWhenTheHeaderIsAbsentOrGeneric() throws Exception {
         byte[] text = "a,b\n1,2\n".getBytes(StandardCharsets.US_ASCII);
         serve("/data.txt", 200, "application/octet-stream", text);
-        assertEquals("text/plain", fetcher.fetchFile(url("/data.txt"), 1024, null).contentType());
-        assertEquals("data.txt", fetcher.fetchFile(url("/data.txt"), 1024, null).fileName());
+        try (FetchedFile file = media("/data.txt", 1024, null)) {
+            assertEquals("text/plain", file.contentType());
+            assertEquals("data.txt", file.fileName());
+        }
         serve("/noext", 200, "application/octet-stream", text);
-        FetchedDocument none = fetcher.fetchFile(url("/noext"), 1024, null);
-        assertEquals("noext", none.fileName(), "no sniffed type and no extension: none");
+        try (FetchedFile none = media("/noext", 1024, null)) {
+            assertEquals("noext", none.fileName(), "no sniffed type and no extension: none");
+        }
     }
 
     @Test
-    void fetchFileAsksForAnyType() throws Exception {
+    void fetchMediaAsksForAnyType() throws Exception {
         AtomicReference<Headers> seen = new AtomicReference<>();
         server.createContext("/who", exchange -> {
             seen.set(exchange.getRequestHeaders());
@@ -576,7 +609,7 @@ class RemoteImageFetcherTest {
                 out.write(PDF);
             }
         });
-        fetcher.fetchFile(url("/who"), 1024, null);
+        media("/who", 1024, null).close();
         assertEquals("*/*", seen.get().getFirst("Accept"));
         assertNull(seen.get().getFirst("Accept-Encoding"));
     }
@@ -587,7 +620,7 @@ class RemoteImageFetcherTest {
         return out;
     }
 
-    /** The two entry points, so every network rule is pinned against both. */
+    /** The entry points, so every network rule is pinned against each. */
     enum Entry {
         IMAGE {
             @Override
@@ -595,10 +628,10 @@ class RemoteImageFetcherTest {
                 f.fetch(url, max, null);
             }
         },
-        FILE {
+        MEDIA {
             @Override
             void fetch(RemoteImageFetcher f, String url, long max) throws FetchRefusal {
-                f.fetchFile(url, max, null);
+                f.fetchMedia(url, max, max, null).close();
             }
         };
 
@@ -611,7 +644,7 @@ class RemoteImageFetcherTest {
 
     @ParameterizedTest
     @EnumSource(Entry.class)
-    void everyNetworkRuleHoldsForBothEntryPoints(Entry entry) {
+    void everyNetworkRuleHoldsForEveryEntryPoint(Entry entry) {
         // A redirect to a refused address, and a redirect that never ends.
         RemoteImageFetcher strict = new RemoteImageFetcher(new RemoteImageFetcher.Policy(
                 a -> "127.0.0.1".equals(a.getHostAddress()), true, Duration.ofSeconds(2), Duration.ofSeconds(2), 3));
@@ -627,6 +660,8 @@ class RemoteImageFetcherTest {
         redirect("/r3", "/r2");
         redirect("/r4", "/r3");
         assertTrue(entry.refusal(fetcher, url("/r4"), 1024).startsWith("The server redirected more than 3 times"));
+        redirect("/loop", "/loop");
+        assertTrue(entry.refusal(fetcher, url("/loop"), 1024).startsWith("The server redirected more than 3 times"));
         redirect("/to-ftp", "ftp://example.com/a.jpg");
         assertEquals("Only http and https URLs are fetched.", entry.refusal(fetcher, url("/to-ftp"), 1024));
 
@@ -666,7 +701,7 @@ class RemoteImageFetcherTest {
 
     @ParameterizedTest
     @EnumSource(Entry.class)
-    void theProductionPolicyRefusesInternalAddressesForBothEntryPoints(Entry entry) {
+    void theProductionPolicyRefusesInternalAddressesForEveryEntryPoint(Entry entry) {
         RemoteImageFetcher production = new RemoteImageFetcher();
         try {
             for (String url : new String[] {"http://127.0.0.1/a.pdf", "http://10.0.0.5/a.pdf",
@@ -679,6 +714,388 @@ class RemoteImageFetcherTest {
                     entry.refusal(production, "http://u:p@example.com/a.pdf", 1024));
         } finally {
             production.close();
+        }
+    }
+
+    // -- fetchMedia: video, audio and captions, streamed to a private temp file -----------------------
+
+    private static final long MB = 1L << 20;
+
+    /** {@code latin1}'s bytes, then zeros up to {@code length}. */
+    private static byte[] lead(String latin1, int length) {
+        byte[] head = latin1.getBytes(StandardCharsets.ISO_8859_1);
+        return Arrays.copyOf(head, Math.max(length, head.length));
+    }
+
+    /** Leading bytes the import recognises, each with the type and extension it must be stored under. */
+    enum Av {
+        MP4(lead("\0\0\0\u0018ftypisom\0\0\u0002\0isomiso2", 256), "video/mp4", "mp4"),
+        QUICKTIME_BRAND(lead("\0\0\0\u0014ftypqt  \0\0\0\0", 256), "video/mp4", "mp4"),
+        M4A(lead("\0\0\0 ftypM4A \0\0\0\0M4A mp42isom", 256), "audio/mp4", "m4a"),
+        M4B(lead("\0\0\0 ftypM4B \0\0\0\0M4B mp42isom", 256), "audio/mp4", "m4a"),
+        WEBM(lead("\u001AEß£\u0001\0\0\0", 256), "video/webm", "webm"),
+        MP3_ID3(lead("ID3\u0004\0\0\0\0\u0001\u0002", 256), "audio/mpeg", "mp3"),
+        MP3_FRAME(lead("ÿû\u0090d", 256), "audio/mpeg", "mp3"),
+        OGG(lead("OggS\0\u0002", 256), "audio/ogg", "ogg"),
+        VTT("WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n".getBytes(StandardCharsets.UTF_8), "text/vtt", "vtt"),
+        VTT_WITH_BOM("﻿WEBVTT Title\n\n00:00.000 --> 00:01.000\nHi\n".getBytes(StandardCharsets.UTF_8),
+                "text/vtt", "vtt");
+
+        final byte[] bytes;
+        final String contentType;
+        final String extension;
+
+        Av(byte[] bytes, String contentType, String extension) {
+            this.bytes = bytes;
+            this.contentType = contentType;
+            this.extension = extension;
+        }
+
+        /** The signature followed by zeros up to {@code length}: a body of that size the import still recognises. */
+        byte[] sized(int length) {
+            return Arrays.copyOf(bytes, length);
+        }
+    }
+
+    private String mediaRefusal(RemoteImageFetcher f, String url, long fileMax, long avMax) {
+        return assertThrows(FetchRefusal.class, () -> f.fetchMedia(url, fileMax, avMax, null).close()).getMessage();
+    }
+
+    /** No Content-Length: only the bytes counted while streaming can stop the body. */
+    private void chunked(String path, String contentType, byte[] body) {
+        server.createContext(path, exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", contentType);
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+    }
+
+    /** The regular files left under the fetcher's temp root. */
+    private List<Path> spooled() throws IOException {
+        try (Stream<Path> files = Files.walk(spool)) {
+            return files.filter(Files::isRegularFile).toList();
+        }
+    }
+
+    /**
+     * One connection answered with exactly {@code head} and {@code body} as written, then closed: framing the
+     * JDK's server will not produce (a Content-Length that lies, a body delimited by the close).
+     */
+    private static int rawServer(String head, byte[] body) throws IOException {
+        ServerSocket listener = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        Thread thread = new Thread(() -> {
+            try (listener; Socket socket = listener.accept()) {
+                InputStream in = socket.getInputStream();
+                int matched = 0;
+                while (matched < 4) {
+                    int b = in.read();
+                    if (b == -1) {
+                        break;
+                    }
+                    matched = b == "\r\n\r\n".charAt(matched) ? matched + 1 : (b == '\r' ? 1 : 0);
+                }
+                OutputStream out = socket.getOutputStream();
+                out.write(head.getBytes(StandardCharsets.US_ASCII));
+                out.write(body);
+                out.flush();
+            } catch (IOException e) {
+                // the client hung up first: nothing to answer
+            }
+        }, "raw-http");
+        thread.setDaemon(true);
+        thread.start();
+        return listener.getLocalPort();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Av.class)
+    void importsMp4WebmMp3M4aOggAndVttByBytes(Av av) throws Exception {
+        // The header and the URL's extension both lie; the bytes decide.
+        serve("/clip.pdf", 200, "application/pdf", av.bytes);
+        try (FetchedFile file = fetcher.fetchMedia(url("/clip.pdf"), 1024, 1024, null)) {
+            assertEquals(av.contentType, file.contentType());
+            assertEquals("clip." + av.extension, file.fileName());
+            assertEquals(av.contentType, MediaKinds.canonicalType(file.contentType(), file.fileName()));
+            assertEquals(av.bytes.length, file.size());
+            assertArrayEquals(av.bytes, Files.readAllBytes(file.path()));
+        }
+    }
+
+    /**
+     * A page served as video is not stored as video: its claimed type and its .mp4 are both dropped, so
+     * nothing downstream can read it as video either. Under its own extension it is judged by the upload
+     * rules' forbidden list as before.
+     */
+    @Test
+    void htmlClaimingVideoIsRefused() throws Exception {
+        byte[] html = "<!doctype html><script>alert(1)</script>".getBytes(StandardCharsets.US_ASCII);
+        serve("/clip.mp4", 200, "video/mp4", html);
+        serve("/page.html", 200, "video/mp4", html);
+        try (FetchedFile clip = fetcher.fetchMedia(url("/clip.mp4"), MB, 2 * MB, null)) {
+            assertNull(clip.contentType());
+            assertEquals("clip", clip.fileName());
+            assertEquals(MediaKinds.Kind.NONE, MediaKinds.kindOf(clip.contentType(), clip.fileName()));
+        }
+        try (FetchedFile page = fetcher.fetchMedia(url("/page.html"), MB, 2 * MB, null)) {
+            assertEquals("text/html", page.contentType());
+            assertEquals("page.html", page.fileName());
+        }
+        // Nor does it get the video limit.
+        serve("/big.mp4", 200, "video/mp4", lead("<!doctype html>", (int) (MB + MB / 2)));
+        assertEquals("Larger than this site's 1.00 MB per-file limit.",
+                mediaRefusal(fetcher, url("/big.mp4"), MB, 2 * MB));
+    }
+
+    @Test
+    void exeNamedMp4IsNotRecognised() throws Exception {
+        serve("/setup.mp4", 200, "application/octet-stream", lead("MZ\u0090\0\u0003", 512));
+        try (FetchedFile file = fetcher.fetchMedia(url("/setup.mp4"), MB, 2 * MB, null)) {
+            assertEquals(MediaKinds.Kind.NONE, MediaKinds.kindOf(file.contentType(), file.fileName()));
+            assertEquals("setup", file.fileName());
+        }
+        chunked("/big-setup.mp4", "video/mp4", lead("MZ\u0090\0\u0003", (int) (MB + MB / 2)));
+        assertEquals("Larger than this site's 1.00 MB per-file limit.",
+                mediaRefusal(fetcher, url("/big-setup.mp4"), MB, 2 * MB));
+    }
+
+    /** Captions claimed by header or name but not by their first line are not captions. */
+    @Test
+    void aVttClaimNotBorneOutByTheBytesIsDropped() throws Exception {
+        serve("/subs.vtt", 200, "text/vtt", "1\n00:00:01,000 --> 00:00:02,000\nHi\n".getBytes(StandardCharsets.UTF_8));
+        try (FetchedFile file = fetcher.fetchMedia(url("/subs.vtt"), MB, 2 * MB, null)) {
+            assertNull(file.contentType());
+            assertEquals("subs", file.fileName());
+        }
+    }
+
+    @Test
+    void oversizeAvIsRefusedAtTheFirstByteOver() throws Exception {
+        chunked("/exact.mp4", "video/mp4", Av.MP4.sized((int) MB));
+        chunked("/over.mp4", "video/mp4", Av.MP4.sized((int) MB + 1));
+        try (FetchedFile exact = fetcher.fetchMedia(url("/exact.mp4"), 1024, MB, null)) {
+            assertEquals(MB, exact.size());
+        }
+        assertEquals("Larger than this site's 1.00 MB per-file limit.",
+                mediaRefusal(fetcher, url("/over.mp4"), 1024, MB));
+
+        // An endless body is abandoned at the cap, long before the deadline; so is a declared length over it,
+        // before a byte of the body is read (this server never sends one).
+        server.createContext("/endless.mp4", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            byte[] chunk = new byte[64 * 1024];
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(Av.MP4.bytes);
+                while (!Thread.currentThread().isInterrupted()) {
+                    out.write(chunk);
+                }
+            }
+        });
+        server.createContext("/declared.mp4", exchange -> {
+            exchange.sendResponseHeaders(200, 10 * MB);
+            exchange.getResponseBody().flush(); // the headers go now; the body never does
+            pause(Duration.ofSeconds(10));
+            exchange.close();
+        });
+        RemoteImageFetcher patient = new RemoteImageFetcher(permissive(Duration.ofSeconds(30)), spool);
+        try {
+            for (String path : new String[] {"/endless.mp4", "/declared.mp4"}) {
+                long started = System.nanoTime();
+                assertEquals("Larger than this site's 1.00 MB per-file limit.",
+                        mediaRefusal(patient, url(path), 1024, MB), path);
+                assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 5000, path);
+            }
+        } finally {
+            patient.close();
+        }
+        assertEquals(List.of(), spooled());
+    }
+
+    /** The limit follows the bytes: a PDF or captions the size of a video get the file limit, the video passes. */
+    @Test
+    void nonAvOversizeUsesTheFileLimit() throws Exception {
+        int size = (int) (MB + MB / 2);
+        serve("/guide.pdf", 200, "application/pdf", lead("%PDF-1.7\n", size));
+        chunked("/guide-chunked.pdf", "application/pdf", lead("%PDF-1.7\n", size));
+        chunked("/subs.vtt", "text/vtt", Av.VTT.sized(size));
+        serve("/clip.mp4", 200, "video/mp4", Av.MP4.sized(size));
+        for (String path : new String[] {"/guide.pdf", "/guide-chunked.pdf", "/subs.vtt"}) {
+            assertEquals("Larger than this site's 1.00 MB per-file limit.",
+                    mediaRefusal(fetcher, url(path), MB, 2 * MB), path);
+        }
+        try (FetchedFile video = fetcher.fetchMedia(url("/clip.mp4"), MB, 2 * MB, null)) {
+            assertEquals(size, video.size());
+            assertEquals("video/mp4", video.contentType());
+        }
+    }
+
+    /**
+     * The client reads a Content-Length body to that length and no further, so a header that lies low
+     * truncates the body rather than letting more through; a body delimited only by the connection closing
+     * is counted like any other.
+     */
+    @Test
+    void contentLengthLiesLowStillCapped() throws Exception {
+        int lying = rawServer("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 64\r\n"
+                + "Connection: close\r\n\r\n", Av.MP4.sized((int) MB));
+        try (FetchedFile file = fetcher.fetchMedia("http://127.0.0.1:" + lying + "/clip.mp4", 1024, 4096, null)) {
+            assertEquals(64, file.size());
+            assertEquals(64, Files.size(file.path()));
+        }
+        int unframed = rawServer("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n",
+                Av.MP4.sized(8192));
+        assertEquals("Larger than this site's 0.00 MB per-file limit.",
+                mediaRefusal(fetcher, "http://127.0.0.1:" + unframed + "/clip.mp4", 1024, 4096));
+        assertEquals(List.of(), spooled());
+    }
+
+    @Test
+    void slowBodyHitsTheDeadline() throws Exception {
+        server.createContext("/trickle.mp4", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(Av.MP4.bytes);
+                out.flush();
+                for (int i = 0; i < 40; i++) {
+                    Thread.sleep(150);
+                    out.write(0);
+                    out.flush();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        RemoteImageFetcher deadlined = new RemoteImageFetcher(permissive(Duration.ofSeconds(1)), spool);
+        try {
+            long started = System.nanoTime();
+            assertEquals("The server took too long.", mediaRefusal(deadlined, url("/trickle.mp4"), MB, MB));
+            assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 4000);
+        } finally {
+            deadlined.close();
+        }
+        assertEquals(List.of(), spooled());
+    }
+
+    @Test
+    void tempFileIsDeletedOnEveryExit() throws Exception {
+        // Success, then close (twice is harmless).
+        serve("/ok.mp4", 200, "video/mp4", Av.MP4.bytes);
+        FetchedFile ok = fetcher.fetchMedia(url("/ok.mp4"), 1024, 1024, null);
+        assertTrue(Files.isRegularFile(ok.path()));
+        assertTrue(ok.path().startsWith(spool), ok.path().toString());
+        ok.close();
+        ok.close();
+        assertFalse(Files.exists(ok.path()));
+        assertEquals(List.of(), spooled());
+
+        // Refused over the cap, part of the body already on disk.
+        chunked("/over.mp4", "video/mp4", Av.MP4.sized(8192));
+        assertTrue(mediaRefusal(fetcher, url("/over.mp4"), 1024, 6000).startsWith("Larger than"));
+        assertEquals(List.of(), spooled());
+
+        // Cancelled by the deadline mid-body.
+        server.createContext("/stall.mp4", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            OutputStream out = exchange.getResponseBody();
+            out.write(Av.MP4.sized(6000));
+            out.flush();
+            pause(Duration.ofSeconds(10));
+            exchange.close();
+        });
+        RemoteImageFetcher quick = new RemoteImageFetcher(new RemoteImageFetcher.Policy(
+                a -> true, true, Duration.ofSeconds(1), Duration.ofMillis(500), 3), spool);
+        try {
+            assertEquals("The server took too long.", mediaRefusal(quick, url("/stall.mp4"), MB, MB));
+        } finally {
+            quick.close();
+        }
+        assertEquals(List.of(), spooled());
+
+        // The connection drops mid-body: fewer bytes than the Content-Length promised.
+        int cut = rawServer("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 100000\r\n\r\n",
+                Av.MP4.sized(6000));
+        assertEquals("The server could not be reached.",
+                mediaRefusal(fetcher, "http://127.0.0.1:" + cut + "/cut.mp4", MB, MB));
+        assertEquals(List.of(), spooled());
+    }
+
+    /** The temp file sits in a directory only this process's user can enter, named by the fetcher, not the URL. */
+    @Test
+    void theTempFileIsPrivateAndItsDirectoryGoesWithTheFetcher() throws Exception {
+        serve("/holiday-clip.mp4", 200, "video/mp4", Av.MP4.bytes);
+        try (FetchedFile file = fetcher.fetchMedia(url("/holiday-clip.mp4"), 1024, 1024, null)) {
+            Path dir = file.path().getParent();
+            assertEquals(spool, dir.getParent());
+            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)));
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.path())));
+            assertFalse(file.path().getFileName().toString().contains("holiday"), file.path().toString());
+            assertFalse(dir.getFileName().toString().contains("holiday"), dir.toString());
+        }
+        fetcher.close();
+        try (Stream<Path> left = Files.list(spool)) {
+            assertEquals(List.of(), left.toList());
+        }
+    }
+
+    /**
+     * Pinned by allocation, not by heap size: HotSpot counts the bytes each thread allocates, and the
+     * classic client reads the body on the calling thread. A 16 MB body read into a byte array allocates at
+     * least 16 MB there (twice that as a ByteArrayOutputStream grows); streamed to disk through one reused
+     * buffer it allocates a small fraction. A warm-up fetch first keeps class loading out of the count.
+     */
+    @Test
+    void tempFileUsedAndNoBodySizedArray() throws Exception {
+        int size = 16 * (int) MB;
+        serve("/warm.mp4", 200, "video/mp4", Av.MP4.bytes);
+        serve("/big.mp4", 200, "video/mp4", Av.MP4.sized(size));
+        fetcher.fetchMedia(url("/warm.mp4"), 1024, size, null).close();
+        com.sun.management.ThreadMXBean threads =
+                (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long before = threads.getCurrentThreadAllocatedBytes();
+        FetchedFile file = fetcher.fetchMedia(url("/big.mp4"), 1024, size, null);
+        long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+        try (file) {
+            assertTrue(Files.isRegularFile(file.path()));
+            assertEquals(size, Files.size(file.path()));
+            assertEquals(size, file.size());
+            assertTrue(allocated < size / 4, "allocated " + allocated + " bytes for a " + size + "-byte body");
+        }
+    }
+
+    @Test
+    void hashMatchesTheBytes() throws Exception {
+        byte[] body = Av.OGG.sized(10_000);
+        for (int i = 6; i < body.length; i++) {
+            body[i] = (byte) (i * 31);
+        }
+        serve("/song.ogg", 200, "audio/ogg", body);
+        try (FetchedFile file = fetcher.fetchMedia(url("/song.ogg"), MB, MB, null)) {
+            assertEquals(ContentHashes.sha256Hex(body), file.sha256Hex());
+            try (InputStream in = Files.newInputStream(file.path())) {
+                assertEquals(file.sha256Hex(), ContentHashes.sha256Hex(in));
+            }
+        }
+    }
+
+    /** An empty 200 still yields a file (of no bytes), which the upload rules then refuse as empty. */
+    @Test
+    void anEmptyBodyIsAnEmptyFile() throws Exception {
+        serve("/empty.mp4", 200, "video/mp4", new byte[0]);
+        try (FetchedFile file = fetcher.fetchMedia(url("/empty.mp4"), MB, MB, null)) {
+            assertEquals(0, file.size());
+            assertEquals(0, Files.size(file.path()));
+            assertEquals("empty", file.fileName());
+        }
+    }
+
+    /** HEIF and AVIF images are ISO boxes too; their brands are images, never video. */
+    @Test
+    void anAvifOrHeicIsNotTakenForVideo() throws Exception {
+        serve("/pic.avif", 200, "image/avif", lead("\0\0\0\u001Cftypavif\0\0\0\0avifmif1", 256));
+        try (FetchedFile file = fetcher.fetchMedia(url("/pic.avif"), MB, 2 * MB, null)) {
+            assertEquals("image/avif", file.contentType());
+            assertEquals("pic.avif", file.fileName());
         }
     }
 }

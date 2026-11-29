@@ -69,7 +69,8 @@ public final class MediaDtos {
 
     /** The body of POST /media/imports: a file to fetch from a public URL. */
     public record MediaImport(
-            @Schema(description = "A public http or https URL of a file of an allowed type.") String url,
+            @Schema(description = "A public http or https URL of a file of an allowed type: an image, a "
+                    + "document, or a video, audio or captions file (mp4, webm, mp3, m4a, ogg, vtt).") String url,
             @Schema(description = "A name. On import, the file's name; the extension follows the file's "
                     + "real type.")
             String name,

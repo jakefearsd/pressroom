@@ -17,6 +17,10 @@
  */
 package com.wikantik.pressroom.business;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -38,6 +42,13 @@ public final class ContentHashes {
 
     public static String sha256Hex(byte[] bytes) {
         return hex(sha256().digest(bytes));
+    }
+
+    /** The digest of everything left in {@code in}, read through one buffer; the stream is not closed. */
+    public static String sha256Hex(InputStream in) throws IOException {
+        MessageDigest digest = sha256();
+        new DigestInputStream(in, digest).transferTo(OutputStream.nullOutputStream());
+        return hex(digest.digest());
     }
 
     public static String hex(byte[] digest) {
