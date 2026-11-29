@@ -671,6 +671,14 @@ public class FileContentManagerTest  {
             assertTrue(canSave("tour.mp4", "video/mp4", 150 * MB, new PressroomMessages()));
         }
 
+        /** A video and audio limit above the server's multipart cap is clamped to it, in the check and its message. */
+        @Test
+        void anAvLimitAboveTheMultipartCapIsClampedToIt() throws Exception {
+            configureAv("25.00", "5000", "9000");
+            assertTrue(canSave("tour.mp4", "video/mp4", 900 * MB, new PressroomMessages()));
+            assertEquals("953.67", refusedWith("tour.mp4", "video/mp4", 960 * MB));
+        }
+
         /** The per-file limit was computed as an int: above 2047 MB it overflowed and refused everything. */
         @Test
         void fileLimitAbove2GbDoesNotOverflow() throws Exception {

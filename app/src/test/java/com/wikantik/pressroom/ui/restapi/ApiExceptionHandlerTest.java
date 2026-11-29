@@ -28,6 +28,28 @@ class ApiExceptionHandlerTest {
                 "instance must be the path the client actually called, /api prefix included");
     }
 
+    /**
+     * A multipart body over the server's parser limit fails before the upload code sees a file: a 413
+     * naming the largest upload the server takes, in the words of the per-file refusal, never the opaque
+     * 500 or a bare container 413.
+     */
+    @Test
+    void anUploadOverTheMultipartCapIsA413NamingTheCap() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/weblogs/myblog/media");
+
+        ResponseEntity<ApiProblem> response = handler.handleUploadTooLarge(
+                new org.springframework.web.multipart.MaxUploadSizeExceededException(1_000_000_000L), request);
+
+        assertEquals(413, response.getStatusCode().value());
+        assertEquals(MediaType.APPLICATION_PROBLEM_JSON, response.getHeaders().getContentType());
+        ApiProblem body = response.getBody();
+        assertNotNull(body);
+        assertEquals("upload.tooLarge", body.code());
+        assertEquals("https://pressroom.invalid/problems/too-large", body.type());
+        assertEquals("File larger than maximum 953.67 MB allowed.", body.detail());
+        assertEquals("/api/v1/weblogs/myblog/media", body.instance());
+    }
+
     /** One home for the opaque 500, shared with the MCP endpoint's own failures. */
     @Test
     void theInternalErrorFactoryIsTheOpaque500() {

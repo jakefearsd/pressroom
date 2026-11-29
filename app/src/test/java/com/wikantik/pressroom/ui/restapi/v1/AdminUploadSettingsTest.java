@@ -18,7 +18,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -73,6 +75,31 @@ class AdminUploadSettingsTest {
         verify(properties).saveProperties(captor.capture());
         assertEquals("200", captor.getValue().get("uploads.av.maxsize").getValue());
         assertTrue(body.contains("uploads.av.maxsize"), body);
+    }
+
+    /**
+     * The server's multipart parser takes no file over about 953 MB, so a larger video and audio limit could
+     * never be met: the save is refused, naming the ceiling, and nothing is stored.
+     */
+    @Test
+    void anAvLimitAboveTheMultipartCapIsRefused() throws Exception {
+        var response = mvc.perform(patch("/v1/admin/config").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"uploads.av.maxsize\":\"2000\"}")).andReturn().getResponse();
+        String body = response.getContentAsString();
+
+        assertEquals(400, response.getStatus(), body);
+        assertTrue(body.contains("\"code\":\"config.aboveUploadCap\""), body);
+        assertTrue(body.contains("953.67 MB"), body);
+        verify(properties, never()).saveProperties(any());
+    }
+
+    @Test
+    void anAvLimitAtTheMultipartCapIsStored() throws Exception {
+        when(properties.getProperty("uploads.av.maxsize"))
+                .thenReturn(new RuntimeConfigProperty("uploads.av.maxsize", "90.00"));
+        var response = mvc.perform(patch("/v1/admin/config").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"uploads.av.maxsize\":\"953.67\"}")).andReturn().getResponse();
+        assertEquals(200, response.getStatus(), response.getContentAsString());
     }
 
     @Test

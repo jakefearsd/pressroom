@@ -615,6 +615,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `clear.togetherOnly` | 400 | `invalid-request` | `clear` names only one of a pair that clears together. |
 | `clear.setAndCleared` | 400 | `invalid-request` | A field is both sent and named in `clear`. |
 | `upload.disabled` | 400 | `invalid-request` | An image import was asked for on a site that takes no uploads. |
+| `upload.tooLarge` | 413 | `too-large` | A multipart upload over the largest file the server accepts at all (about 953 MB), refused before any file reached the upload rules; `detail` names the limit. |
 | `image.altWithoutUrl` | 400 | `invalid-request` | `featuredImageAlt` was sent without `featuredImageUrl`. |
 | `image.urlAndId` | 400 | `invalid-request` | Both `featuredImageUrl` and `featuredImageId` were sent. |
 | `image.urlAndClear` | 400 | `invalid-request` | `featuredImageUrl` was sent with `clear: [featuredImageId]`. |
@@ -681,6 +682,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `config.notBoolean` | 400 | `invalid-request` | A boolean setting that is not `true` or `false`. |
 | `config.notInteger` | 400 | `invalid-request` | An integer setting that is not an integer. |
 | `config.notNumber` | 400 | `invalid-request` | A number setting that is not a number. |
+| `config.aboveUploadCap` | 400 | `invalid-request` | `uploads.av.maxsize` above the largest file the server accepts in one upload (953.67 MB). |
 | `config.frontDoorSiteSpace` | 400 | `invalid-request` | `site.frontpage.weblog.handle` names the site space, which holds the site's pages and is no blog. |
 | `config.frontDoorPageUnpublished` | 400 | `invalid-request` | `site.frontpage.page` changed to a slug that is not a published site page. |
 | `config.frontDoorBothSet` | 400 | `invalid-request` | Both front-door settings would be non-empty after the patch. |

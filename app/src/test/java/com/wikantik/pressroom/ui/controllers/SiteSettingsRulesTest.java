@@ -63,6 +63,7 @@ class SiteSettingsRulesTest {
             "site.description", def("site.description", "text", "configForm.siteDescription"),
             "site.pages.maxEntries", def("site.pages.maxEntries", "integer", "configForm.pageMaxEntries"),
             "uploads.file.maxsize", def("uploads.file.maxsize", "float", "configForm.maxFileSize"),
+            "uploads.av.maxsize", def("uploads.av.maxsize", "float", "configForm.maxAvSize"),
             "uploads.enabled", def("uploads.enabled", "boolean", "configForm.enableFileUploads"),
             "site.discovery.sharePercent",
             def("site.discovery.sharePercent", "integer", "configForm.discoverySharePercent"),
@@ -101,6 +102,24 @@ class SiteSettingsRulesTest {
         assertEquals(RuleViolation.invalid("site.discovery.sharePercent", "configForm.error.discoveryRange",
                 List.of(BUNDLE.getString("configForm.discoverySharePercent"), "0", "100"),
                 ProblemCode.CONFIG_OUT_OF_RANGE, "site.discovery.sharePercent", "0", "100"), violation);
+    }
+
+    /** The video and audio limit cannot be set above what the server's multipart parser accepts. */
+    @Test
+    void anAvLimitAboveTheMultipartCapIsRefusedNamingTheCap() {
+        RuleViolation violation = only(judge(map("uploads.av.maxsize", "953.68"), Map.of()));
+
+        assertEquals(RuleViolation.invalid("uploads.av.maxsize", "configForm.error.aboveUploadCap",
+                List.of(BUNDLE.getString("configForm.maxAvSize"), "953.67"),
+                ProblemCode.CONFIG_ABOVE_UPLOAD_CAP, "uploads.av.maxsize", "953.67"), violation);
+        assertEquals(List.of(), judge(map("uploads.av.maxsize", "953.67"), Map.of()).violations());
+        assertEquals(List.of(), judge(map("uploads.av.maxsize", "90.00"), Map.of()).violations());
+        // what Float.parseFloat takes counts as written: Infinity is above, 9e2 below
+        assertEquals(ProblemCode.CONFIG_ABOVE_UPLOAD_CAP,
+                only(judge(map("uploads.av.maxsize", "Infinity"), Map.of())).code());
+        assertEquals(List.of(), judge(map("uploads.av.maxsize", "9e2"), Map.of()).violations());
+        // an unparsable value is the type's refusal alone, never also this one
+        assertEquals(ProblemCode.CONFIG_NOT_NUMBER, only(judge(map("uploads.av.maxsize", "huge"), Map.of())).code());
     }
 
     @Test

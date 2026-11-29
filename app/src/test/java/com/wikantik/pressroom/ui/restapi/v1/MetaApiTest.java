@@ -499,6 +499,23 @@ class MetaApiTest {
         }
     }
 
+    /** The reported limits are the effective ones: clamped to the multipart cap, the default for a stored non-number. */
+    @Test
+    void metaReportsTheClampedAndDefaultedLimits() throws Exception {
+        try (MockedStatic<WebloggerRuntimeConfig> rt = Mockito.mockStatic(WebloggerRuntimeConfig.class)) {
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.file.maxsize")).thenReturn("many");
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.av.maxsize")).thenReturn("5000");
+
+            JsonNode limits = meta().get("limits");
+
+            assertEquals(25L * 1024 * 1024, limits.get("uploadFileBytes").asLong());
+            assertEquals((long) (953.67 * 1024 * 1024), limits.get("uploadAvBytes").asLong());
+
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.av.maxsize")).thenReturn("9O");
+            assertEquals(90L * 1024 * 1024, meta().get("limits").get("uploadAvBytes").asLong());
+        }
+    }
+
     /** The settings screen's "At most N" tip and the field's max: the ceiling the save refuses above, read afresh. */
     @Test
     void maxEntriesPerPageFollowsTheRuntimeSettingOnEveryRequest() throws Exception {
