@@ -86,7 +86,7 @@ class BlockFormFixturesTest {
             String name = index++ + " " + fixture.get("block").asString() + ": " + fixture.get("note").asString();
             tests.add(dynamicTest(name, () -> check(fixture)));
         }
-        assertEquals(17, tests.size(), "block-forms.json is expected to hold seventeen fixtures");
+        assertEquals(18, tests.size(), "block-forms.json is expected to hold eighteen fixtures");
         return tests;
     }
 

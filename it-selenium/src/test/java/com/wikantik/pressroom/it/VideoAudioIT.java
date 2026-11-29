@@ -294,8 +294,8 @@ class VideoAudioIT extends PressroomIT {
             form.$(".modal-footer .btn-primary").shouldBe(visible).click();
             $$(DIALOGS).shouldHave(size(0));
 
-            // a block with a Markdown body is always closed, empty or not (block-forms.json pins it)
-            assertEquals("[video id=\"" + clipId + "\"][/video]", Editor.getText().strip());
+            // a player with no caption is written as the bare tag (block-forms.json pins it)
+            assertEquals("[video id=\"" + clipId + "\"]", Editor.getText().strip());
         } finally {
             logout();
         }

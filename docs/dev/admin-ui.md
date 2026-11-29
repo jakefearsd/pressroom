@@ -323,7 +323,12 @@ around the caret. Save writes only that block's text.
   files). The video form takes a file (`id`) or a YouTube or Vimeo `url`; `validateBlock` refuses a video with neither
   (`block.video.error.source`). The `caption` field is the embed's caption (the `url` form reads only the `caption`
   attribute); the markdown body is the caption of a file. Hints under the url and captions fields and a line at the top
-  of the form say so; the captions hint nudges and never blocks.
+  of the form say so; the captions hint nudges and never blocks. Once a file is chosen the empty `caption` field is
+  hidden, once an address is given the empty body is (`irrelevantCaption`); a caption already written stays in sight.
+  A video or audio block with no caption is written as the bare tag (`[video id="m1"]`, `BARE_WHEN_EMPTY` in
+  `blockModel.ts`), as the chooser's insert writes it; every other block keeps the closer of an empty body.
+- **The captions chooser** asks `GET .../media?type=captions` (the stored `text/vtt` files, narrowed before paging), so
+  documents cannot crowd caption files out.
 - **The upload screen** shows the limit of the files chosen (`limits.uploadFileBytes` for images, documents and
   captions, `limits.uploadAvBytes` for video and audio, from `/v1/meta`; nothing is shown or enforced when the meta names
   none) and refuses a file over it before sending, naming the limit and the local-network route.

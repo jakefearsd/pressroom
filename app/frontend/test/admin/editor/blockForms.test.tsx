@@ -120,6 +120,10 @@ async function fill(scope: HTMLElement, schemaName: string, values: Record<strin
   }
 }
 
+/** A video's empty caption that does not apply (the address's once a file is chosen, the file's once an address is given): not shown. */
+const hiddenCaption = (f: Fixture, name: string): boolean => f.block === 'video' && (f.values[name] ?? '') === ''
+  && ((name === 'caption' && (f.values['id'] ?? '') !== '') || (name === 'body' && (f.values['url'] ?? '') !== ''));
+
 const rows = (scope: HTMLElement) => within(scope).getAllByRole('listitem').map((li) => li.querySelector('.block-item-title')?.textContent);
 const save = (scope: HTMLElement) => userEvent.click(within(scope).getByRole('button', { name: 'Save' }));
 const cancelDialog = (scope: HTMLElement) => userEvent.click(within(scope).getByRole('button', { name: 'Cancel' }));
@@ -242,6 +246,49 @@ describe('block forms: video and audio', () => {
     await waitFor(() => { expect(offered()).toEqual(['song.mp3']); });
   });
 
+  it('a video or audio file with no caption is written without a closer', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const video = await insertBlock('video');
+    await chooseFile(video, 'video.id', 'm1');
+    await save(video);
+    expect(doc()).toBe('[video id="m1"]');
+
+    await setDoc('');
+    const audio = await insertBlock('audio');
+    await chooseFile(audio, 'audio.id', 'm1');
+    await save(audio);
+    expect(doc()).toBe('[audio id="m1"]');
+  });
+
+  it('the video form shows only the caption that applies once a file or an address is given', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const label = (key: string) => within(top()).queryByLabelText(LABELS[key] ?? key);
+    let form = await insertBlock('video');
+    expect(label('video.caption')).not.toBeNull();
+    expect(label('video.body')).not.toBeNull();
+
+    // a file: its caption is the body; the address's caption goes
+    await chooseFile(form, 'video.id', 'm1');
+    expect(label('video.caption')).toBeNull();
+    expect(label('video.body')).not.toBeNull();
+    await cancelDialog(form);
+
+    // an address: its caption is the attribute; the file's goes
+    form = await insertBlock('video');
+    setField(form, 'video.url', 'https://youtu.be/dQw4w9WgXcQ');
+    expect(label('video.body')).toBeNull();
+    expect(label('video.caption')).not.toBeNull();
+    await cancelDialog(form);
+
+    // a caption already written stays in sight, whichever applies, so it is never dropped unseen
+    await setDoc('[video url="https://youtu.be/dQw4w9WgXcQ"]Written for a file[/video]', 0);
+    await click('Edit block');
+    form = await screen.findByRole('dialog', { name: 'Edit Video' });
+    expect(within(form).getByLabelText(LABELS['video.body'] ?? '')).toHaveValue('Written for a file');
+  });
+
   it('a bare video cannot be saved: it needs a file or a YouTube or Vimeo address', async () => {
     await openEditor('');
     const form = await insertBlock('video');
@@ -251,7 +298,7 @@ describe('block forms: video and audio', () => {
     expect(doc()).toBe('');
     setField(form, 'video.url', 'https://youtu.be/dQw4w9WgXcQ');
     await save(form);
-    expect(doc()).toBe('[video url="https://youtu.be/dQw4w9WgXcQ"][/video]');
+    expect(doc()).toBe('[video url="https://youtu.be/dQw4w9WgXcQ"]');
   });
 
   it('the video form says YouTube and Vimeo addresses work, and that the caption below is for a file', async () => {
@@ -269,7 +316,7 @@ describe('block forms: video and audio', () => {
     await chooseFile(form, 'video.id', 'm1');
     await save(form);
     expect(dialogs()).toHaveLength(0);
-    expect(doc()).toBe('[video id="m1"][/video]');
+    expect(doc()).toBe('[video id="m1"]');
   });
 
   it('a hand-typed attribute the form does not know (autoplay) survives, and the form never writes one itself', async () => {
@@ -280,7 +327,7 @@ describe('block forms: video and audio', () => {
     const form = await screen.findByRole('dialog', { name: 'Edit Video' });
     setField(form, 'video.lang', 'de');
     await save(form);
-    expect(doc()).toBe('[video id="m1" lang="de" autoplay="yes"][/video]');
+    expect(doc()).toBe('[video id="m1" lang="de" autoplay="yes"]');
     await setDoc('');
     const fresh = await insertBlock('video');
     setField(fresh, 'video.url', 'https://vimeo.com/76979871');
@@ -304,6 +351,8 @@ describe('block forms: Edit block', () => {
           const group = mediaGroup(form, `${f.block}.${fs.name}`);
           if (value === '') expect(within(group).getByRole('button', { name: 'Choose…' })).toBeInTheDocument();
           else expect(await within(group).findByText(FILE_NAMES[value] ?? value)).toBeInTheDocument();
+        } else if (hiddenCaption(f, fs.name)) {
+          expect(within(form).queryByLabelText(LABELS[`${f.block}.${fs.name}`] ?? fs.name)).toBeNull();
         } else {
           expect(field(form, `${f.block}.${fs.name}`).value).toBe(value);
         }

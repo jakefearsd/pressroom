@@ -36,6 +36,17 @@ const fieldsOf = (name: string): FieldSchema[] => schemaOf(name)?.fields ?? [];
 /** A model read by modelFromTag or made by emptyModel holds every field; '' is absent. */
 const valueOf = (m: BlockModel, name: string): string => m.values[name] ?? '';
 
+/**
+ * Whether a video form field is the caption that does not apply, so is not shown: once a file is chosen the
+ * address's caption (`caption`), once an address is given the file's (the body). One already written stays in
+ * sight, so it is never dropped unseen.
+ */
+function irrelevantCaption(model: BlockModel, name: string): boolean {
+  if (model.name !== 'video' || valueOf(model, name) !== '') return false;
+  if (name === 'caption') return valueOf(model, 'id') !== '';
+  return name === 'body' && valueOf(model, 'url') !== '';
+}
+
 /** The help under a field, or null: the link shapes of an href, and how a video takes an address and captions. */
 function fieldHint(t: Translate, block: string, name: string): string | null {
   if (name === 'href') return t('blockForm.hint.href');
@@ -136,7 +147,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
     if (failedSaves > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [failedSaves]);
   const schema = schemaOf(model.name);
-  const fields = fieldsOf(model.name).filter((f) => f.kind !== 'opaque');
+  const fields = fieldsOf(model.name).filter((f) => f.kind !== 'opaque' && !irrelevantCaption(model, f.name));
   const childName = schema?.child?.name;
   const errors = tried ? problems(t, model) : {};
 

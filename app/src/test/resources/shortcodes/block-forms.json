@@ -215,13 +215,22 @@
     "text": "[audio id=\"m1\"]Recorded live[/audio]"
   },
   {
+    "note": "audio with no caption is written without a closer",
+    "block": "audio",
+    "values": {
+      "id": "m1"
+    },
+    "extras": [],
+    "text": "[audio id=\"m1\"]"
+  },
+  {
     "note": "video url only (embed) round-trips",
     "block": "video",
     "values": {
       "url": "https://youtu.be/dQw4w9WgXcQ"
     },
     "extras": [],
-    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\"][/video]"
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\"]"
   },
   {
     "note": "video embed with url and caption",
@@ -231,7 +240,7 @@
       "caption": "Recorded at the festival"
     },
     "extras": [],
-    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\" caption=\"Recorded at the festival\"][/video]"
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\" caption=\"Recorded at the festival\"]"
   },
   {
     "note": "video with an unknown attribute keeps it",
@@ -245,6 +254,6 @@
         "yes"
       ]
     ],
-    "text": "[video id=\"m1\" autoplay=\"yes\"][/video]"
+    "text": "[video id=\"m1\" autoplay=\"yes\"]"
   }
 ]
