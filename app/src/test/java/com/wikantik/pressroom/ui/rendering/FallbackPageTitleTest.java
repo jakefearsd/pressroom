@@ -54,6 +54,10 @@ class FallbackPageTitleTest {
             "weblog.vm: $trackerSiteId", // #set of a null website id; tested with $utils.isNotEmpty
             "weblog.vm: trackerSiteId", // #set of a null website id; tested with $utils.isNotEmpty
             "weblog.vm: seoBusinessJson", // #set of a null business JSON-LD; tested with #if
+            "weblog.vm: $seoPageCrumbsJson", // null for a page with no parent (no trail); tested with #if
+            "weblog.vm: seoPageCrumbsJson", // #set of a null trail JSON-LD; tested with #if
+            "weblog.vm: $utils.pageBreadcrumbJsonLd()", // returns null for a page with no trail; the result is tested with #if($seoPageCrumbsJson)
+            "templates/weblog/page.vm|standard: $model.page.parent", // null for a top-level page; tested with #if before the trail styles
             "weblog.vm: seoImage" // #set of a null image; tested with #if
     );
 

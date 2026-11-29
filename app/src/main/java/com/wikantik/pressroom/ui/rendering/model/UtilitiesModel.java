@@ -41,11 +41,13 @@ import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.jsonld.BreadcrumbJsonLd;
 import com.wikantik.pressroom.business.jsonld.BusinessJsonLd;
 import com.wikantik.pressroom.business.jsonld.EntryJsonLd;
+import com.wikantik.pressroom.business.jsonld.PageTrail;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.ui.core.security.sso.SignInMark;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.pojos.JsonLdType;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.wrapper.MediaFileWrapper;
@@ -547,6 +549,45 @@ public class UtilitiesModel implements Model {
                     urls.getWeblogCollectionURL(blog, null, category.getName(), null, null, -1, true)));
         }
         trail.add(new BreadcrumbJsonLd.Crumb(entryName, entryUrl));
+        return BreadcrumbJsonLd.build(trail);
+    }
+
+    /**
+     * The steps of a child page's trail for the showPageTrail macro and the
+     * JSON-LD, as {@code name}/{@code url} maps (Velocity does not see record
+     * accessors), both RAW: the macro escapes the name. Empty for a page
+     * with no trail (no parent, the front page at the root), and when there
+     * is no tier. See {@link PageTrail}.
+     *
+     * @param canonical the page's canonical address, or blank for the strategy's
+     * @param homeLabel what to call the front page when the site has no name
+     */
+    public List<Map<String, String>> pageTrail(WeblogPage page, String canonical, String homeLabel) {
+        Weblog blog = page == null ? null : page.getWeblog();
+        if (blog == null || weblogger == null) {
+            return List.of();
+        }
+        URLStrategy urls = weblogger.getUrlStrategy();
+        BreadcrumbJsonLd.Crumb siteHome = blog.hasSiteChrome() ? null : new BreadcrumbJsonLd.Crumb(
+                StringUtils.defaultIfBlank(WebloggerRuntimeConfig.getProperty("site.name"), homeLabel),
+                DiscoveryModel.siteHomeUrl(weblogger, urls));
+        List<Map<String, String>> steps = new ArrayList<>();
+        for (BreadcrumbJsonLd.Crumb crumb : PageTrail.steps(blog, page, urls, siteHome, canonical)) {
+            steps.add(Map.of("name", crumb.name(), "url", crumb.url()));
+        }
+        return steps;
+    }
+
+    /**
+     * The finished {@code BreadcrumbList} JSON for a child static page, or
+     * null when it has no trail: the same steps as {@link #pageTrail}, handed
+     * RAW to {@link BreadcrumbJsonLd}, whose writer is the one escape.
+     */
+    public String pageBreadcrumbJsonLd(WeblogPage page, String canonical, String homeLabel) {
+        List<BreadcrumbJsonLd.Crumb> trail = new ArrayList<>();
+        for (Map<String, String> step : pageTrail(page, canonical, homeLabel)) {
+            trail.add(new BreadcrumbJsonLd.Crumb(step.get("name"), step.get("url")));
+        }
         return BreadcrumbJsonLd.build(trail);
     }
 

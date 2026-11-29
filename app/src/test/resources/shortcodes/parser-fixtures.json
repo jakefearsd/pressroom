@@ -1020,6 +1020,30 @@
      "body": null
     }
    ]
+  },
+  {
+   "name": "a bare tag with no attributes and no body (the subpages block)",
+   "names": [
+    "subpages"
+   ],
+   "text": "Intro\n\n[subpages]\n\n[subpages x=\"1\"] and [[subpages]] stay",
+   "expect": [
+    {
+     "name": "subpages",
+     "attributes": [],
+     "body": null
+    },
+    {
+     "name": "subpages",
+     "attributes": [
+      [
+       "x",
+       "1"
+      ]
+     ],
+     "body": null
+    }
+   ]
   }
  ]
 }

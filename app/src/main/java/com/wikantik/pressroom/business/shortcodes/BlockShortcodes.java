@@ -34,7 +34,7 @@ final class BlockShortcodes {
     static List<ShortcodeHandler> all(Weblogger weblogger) {
         return List.of(new HeroShortcode(weblogger), new FeaturesShortcode(weblogger),
                 new CardsShortcode(weblogger), new TimelineShortcode(),
-                new PostsShortcode(weblogger), new SectionShortcode(),
+                new PostsShortcode(weblogger), new SubpagesShortcode(weblogger), new SectionShortcode(),
                 new FileShortcode(weblogger));
     }
 }

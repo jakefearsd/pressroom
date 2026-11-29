@@ -469,6 +469,20 @@ caller passes nothing and gets no og:image on such a view, as before.
     $seoBusinessJson
     </script>
         #end
+## A child static page adds one more block: where it sits, as a
+## BreadcrumbList (the same steps as the visible trail, the
+## showPageTrail macro; null for a page with no parent, so every
+## other page is unchanged). Raw titles go over, the JSON writer
+## escapes. Reset first: a #set to null keeps the old value.
+#if ($seoPage)
+#set($seoPageCrumbsJson = false)
+#set($seoPageCrumbsJson = $utils.pageBreadcrumbJsonLd($seoPage.pojo, $seoCanonical, $text.get("discovery.frontPage")))
+#if ($seoPageCrumbsJson)
+    <script type="application/ld+json">
+    $seoPageCrumbsJson
+    </script>
+#end
+#end
     #end
 #end
 
@@ -1459,6 +1473,8 @@ pb- and media class the handlers emit is styled here and every one styled here i
   posts     div.pb-posts (h2.pb-posts-title, div.pb-posts-list > div.pb-post
             (div.pb-post-media > a > picture > img, div.pb-post-body (p.pb-post-date,
             h3.pb-post-title > a)))
+  subpages  div.pb-subpages > ul.pb-subpages-list > li.pb-subpage (a.pb-subpage-title,
+            p.pb-subpage-desc)
   file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
             (div.pb-file-thumb > span.pb-icon.pb-icon-NAME, div.pb-file-body
             (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
@@ -1770,6 +1786,24 @@ pb- and media class the handlers emit is styled here and every one styled here i
 }
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a { color: inherit; text-decoration: none; }
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a:hover { text-decoration: underline; }
+
+/* Subpages: a page's published children as a quiet list, the title linked, the description under it. */
+:where($pressroomContentScope) .pb-subpages { margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0; }
+:where($pressroomContentScope) .pb-subpages-list { margin: 0; padding: 0; list-style: none; }
+:where($pressroomContentScope) .pb-subpage {
+  margin: 0;
+  padding: calc(var(--pb-gap, 1.5rem) / 2) 0;
+  border-top: 1px solid var(--pb-line, rgba(127, 127, 127, .3));
+}
+:where($pressroomContentScope) .pb-subpage:last-child { border-bottom: 1px solid var(--pb-line, rgba(127, 127, 127, .3)); }
+:where($pressroomContentScope) .pb-subpage .pb-subpage-title {
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.1em;
+  color: inherit;
+  text-decoration: none;
+}
+:where($pressroomContentScope) .pb-subpage .pb-subpage-title:hover { text-decoration: underline; }
+:where($pressroomContentScope) .pb-subpage .pb-subpage-desc { margin: .15em 0 0; font-size: .9em; color: var(--pb-ink-soft, inherit); }
 
 /* Files: a download card. The thumbnail is a fixed box, so the layout does not shift when a
    preview arrives; the title's link stretches over the whole card. */
@@ -2995,6 +3029,23 @@ the unsubscribe link.
 #end
 #end
 
+
+#**
+Show a child page's breadcrumbs above its title:
+    #showPageTrail($model.page)
+
+$ptPage is the WeblogPageWrapper. The steps are the ones the BreadcrumbList
+carries ($utils.pageTrail: site front page on the platform, the blog, each
+published ancestor, the page), raw, so every name and address is escaped here.
+Every step but the last is a link; the last is text. A page with no parent (or
+the front page at the root) has no steps and prints nothing, byte for byte.
+*#
+#macro(showPageTrail $ptPage)
+#set($ptSteps = $utils.pageTrail($ptPage.pojo, $model.canonicalUrl, $text.get("discovery.frontPage")))
+#if($ptSteps && !$ptSteps.isEmpty())
+<nav class="page-trail" aria-label="$utils.escapeHTML($text.get("weblog.breadcrumbs"))"><ol>#foreach($ptStep in $ptSteps)#if($foreach.hasNext)<li><a href="$utils.escapeHTML($ptStep.url)">$utils.escapeHTML($ptStep.name)</a></li>#else<li><span aria-current="page">$utils.escapeHTML($ptStep.name)</span></li>#end#end</ol></nav>
+#end
+#end
 
 #**
 Show a strand page's parts as a numbered list beneath its text:

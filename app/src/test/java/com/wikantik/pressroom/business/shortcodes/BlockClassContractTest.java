@@ -31,6 +31,7 @@ import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.pojos.WeblogEntry;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,8 +95,10 @@ class BlockClassContractTest {
         tier.addFile("v-mp4", "clip.mp4", "video/mp4", false, false);
         tier.addFile("c-vtt", "de.vtt", "text/vtt", false, false);
         tier.addFile("a-mp3", "song.mp3", "audio/mpeg", false, false);
-        String html = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class))
-                .expand(tier.context, EVERY_VARIANT);
+        ShortcodeExpander expander = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class));
+        String html = expander.expand(tier.context, EVERY_VARIANT)
+                // [subpages] renders only on a stored page that has children
+                + expander.expand(pageWithAChild(tier), "[subpages]");
 
         Set<String> emitted = new TreeSet<>();
         Matcher classes = EMITTED.matcher(html);
@@ -137,6 +140,25 @@ class BlockClassContractTest {
         int end = vm.indexOf("\n#end", start);
         assertTrue(start > 0 && end > start, "the showBlockStyles macro is in weblog.vm");
         return vm.substring(start, end).replaceAll("(?s)/\\*.*?\\*/", "");
+    }
+
+    private static WeblogPage pageWithAChild(ChildBlockFixture tier) throws Exception {
+        WeblogPage section = new WeblogPage();
+        section.setId("section");
+        section.setWeblog(tier.weblog);
+        section.setSlug("section");
+        WeblogPage child = new WeblogPage();
+        child.setId("child");
+        child.setWeblog(tier.weblog);
+        child.setSlug("child");
+        child.setTitle("Child");
+        child.setSearchDescription("About the child");
+        child.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        child.setParent(section);
+        when(tier.weblogger.getWeblogPageManager().getPublishedChildren(section)).thenReturn(List.of(child));
+        when(tier.weblogger.getUrlStrategy().getWeblogStaticPageURL(tier.weblog, child, true))
+                .thenReturn("http://example.com/blog/section/child");
+        return section;
     }
 
     private static void onePostWithAPicture(ChildBlockFixture tier) throws Exception {

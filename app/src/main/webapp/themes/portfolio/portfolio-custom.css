@@ -974,3 +974,11 @@ body.pf { --site-bar-surface: var(--pf-surface); --site-bar-line: var(--pf-line)
   font-size: .8125rem; text-decoration: none;
 }
 .reader-follow-line, .entry-save-row { margin: 1.5rem 0 0; font-size: .875rem; }
+
+/* Page trail (sites phase 6): where a child page sits, quiet above its title. */
+.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--pf-muted); }
+.page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
+.page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--pf-line); }
+.page-trail a { color: inherit; text-decoration-color: var(--pf-line); text-underline-offset: .2em; }
+.page-trail a:hover { color: var(--pf-accent); }
+.page-trail [aria-current="page"] { color: inherit; }
