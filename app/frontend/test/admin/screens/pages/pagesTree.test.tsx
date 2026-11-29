@@ -53,6 +53,15 @@ describe('PagesList as a tree', () => {
     expect(within(row('photography')).queryByText(/Parent/)).toBeNull();
   });
 
+  it('shows each row at its path, published or not', async () => {
+    await open([...TREE,
+      page({ id: 'a3', slug: 'pricing', title: 'Pricing', navOrder: 7, status: 'DRAFT', parent: 'a', path: 'services/pricing' })]);
+    const address = (slug: string) => row(slug).querySelector('td.data')?.textContent;
+    expect(address('pricing')).toBe('/services/pricing');
+    expect(within(row('photography')).getByRole('link', { name: '/services/photography' })).toBeInTheDocument();
+    expect(address('services')).toBe('/services');
+  });
+
   it('renders a hostile title as text', async () => {
     await open();
     const link = within(row('weddings')).getByRole('link', { name: 'Weddings <i>x</i>' });

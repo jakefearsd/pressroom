@@ -199,8 +199,8 @@ export function PagesList() {
                         setOver(null);
                       }}>
                     <td className="data">
-                      {href === undefined ? `/${p.slug ?? ''}` : (
-                        <a href={href} target="_blank" rel="noopener">{`/${p.slug ?? ''}`}</a>
+                      {href === undefined ? `/${p.path ?? p.slug ?? ''}` : (
+                        <a href={href} target="_blank" rel="noopener">{`/${p.path ?? p.slug ?? ''}`}</a>
                       )}
                     </td>
                     <td>
