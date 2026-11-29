@@ -148,15 +148,19 @@ public interface URLStrategy {
     /**
      * Get url for a published static Page, which is served at
      * {@code /<handle>/<slug>} (not the {@code /page/<slug>} route of
-     * {@link #getWeblogPageURL}, which serves CUSTOM templates).
+     * {@link #getWeblogPageURL}, which serves CUSTOM templates). Only for a
+     * slug that names no page yet ({@code PageReference}'s "not yet" case):
+     * a caller holding the page uses the page form, which knows its parent.
      */
     String getWeblogStaticPageURL(Weblog weblog, String slug, boolean absolute);
 
 
     /**
      * The url of a published static Page of this weblog: the weblog's root
-     * while the page is its front page ({@code weblog.frontPageId}), else the
-     * page's slug address, {@link #getWeblogStaticPageURL(Weblog, String, boolean)}.
+     * while the page is its front page ({@code weblog.frontPageId}, or the
+     * site front door's page), else the page's path ({@link
+     * WeblogPage#getPath}: {@code <root>services/photography}), each segment
+     * encoded on its own. The one builder for a page that exists.
      */
     String getWeblogStaticPageURL(Weblog weblog, WeblogPage page, boolean absolute);
 

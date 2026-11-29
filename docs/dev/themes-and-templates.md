@@ -707,6 +707,55 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   comment in `_header.vm` sits at column 0 on purpose: an indented `##` line
   comment leaves its indent in the output, which the byte-for-byte golden
   would catch.
+- **Dropdowns (sites phase 6).** `PageModel.getNavPages` lists top-level
+  pages only; `getNavChildren(WeblogWrapper, WeblogPage)` gives a nav page's
+  published, show-in-nav children in nav order (never the front page; read
+  from the remembered `getPublishedPages` list, no query per item, so a draft
+  or trashed parent's children are in no nav). A menu PAGE row with
+  `showChildren` gets `MenuLink.getChildren()` from the same rule, and
+  `isCurrentSection()` when a child is served (`aria-current="page"` stays on
+  the exact page). The showPageLinks macro emits a parent with children as
+  `li.page-nav-item[.menu-item].has-sub` (`.current-section` for a menu item
+  whose child is served) holding its link, then the showNavSubOpen macro's
+  `details.nav-sub[name=nav-sub]` (a summary of `span.nav-sub-caret` and
+  `span.nav-sub-label`, "Pages under X" from `weblog.nav.subpagesOf` with the
+  argument escaped, then a `ul`), closed
+  by the showNavSubClose macro; never `open`. The fallback nav's
+  items carry no `menu-item` class, as before. Frontpage's tabs (the site space's
+  tabs and its menu rows alike) wrap a parent with children in
+  `div.fd-tab-group`, inline-flex (a span may not hold a `details`), around the
+  same details. A dropdown with no visible children
+  is the plain item, so a blog with no parents renders byte for byte as before
+  (`NavGoldenCharacterisationTest`). Each theme's stylesheet ends with the
+  dropdown block (absolute panel under its item; at <=560px, and in the site
+  theme's drawer, inline under the item with the caret at the row's end;
+  `NavDropdownStylesheetTest` pins the selectors and the site drawer rules).
+  `.st-menu ul`/`a` rules reach the nested list too, so the site block
+  restates them for `.nav-sub > ul`.
+  - **Looked at, at 1280px and 390px, in every theme** (`NavDropdownScreensIT`, screenshots in
+    `it-selenium/target/nav-screens/`): it asserts the layout facts the string tests cannot (nothing of
+    the nav or the crumbs off the side, the caret a 24px target beside its link and at the end of its
+    row at phone width, every child link on screen, uncovered and on an opaque panel, the crumbs above
+    the title). Its first run found four things, each now pinned by `NavDropdownStylesheetTest`: the
+    caret was a 15 by 12px target (now `min-width`/`min-height: 24px`, centred, the item
+    `align-items: center`); portfolio's `ul.rCategory li { display: inline }` outranked the item rule,
+    so the caret wrapped under its link (the item rule names `ul.rCategory li.has-sub` too); the site
+    theme's inline header puts its nav at the right edge, where a panel opening rightwards scrolled the
+    page sideways (`body.st-hd-inline` opens it leftwards, `right: 0`); and at <=560px a nav whose
+    lists are shrink-wrapped flex items (journal, travel) left the caret mid-row, as did frontpage's
+    unwrapped tabs (the list holding a dropdown takes the row; the tabs wrap). A reader's keyboard
+    walk (Tab to the link, Tab to the summary, Enter, Tab to the first child, Enter) is
+    `NavDropdownIT`, in journal and the site theme's minimal-header drawer at both widths.
+  - **One script: Escape and an outside click close an open dropdown.** A `details` element does
+    neither by itself, so the showNavSubScript macro emits one small inline script (Escape closes it
+    and returns focus to its summary; a click outside closes it). The showPageLinks macro calls it after
+    its items when it drew a dropdown (a `script` is allowed inside a `ul`), frontpage's tabs before
+    `</nav>` likewise, so a nav without a dropdown carries none and the goldens hold. Listeners on the
+    document, so it needs no element to exist yet; a second copy returns at once. Inline is what the
+    themes' `script-src 'self' 'unsafe-inline'` already allows; it makes no request and names no URL, so
+    it assumes no context path (`NavDropdownCspTest`). It holds no `$` or `#`: the rendering tests read
+    either inside a nav as a leaked Velocity reference. Without it the dropdown still works from the
+    summary.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 

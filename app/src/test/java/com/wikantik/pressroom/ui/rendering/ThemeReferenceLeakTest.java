@@ -242,6 +242,9 @@ class ThemeReferenceLeakTest {
             "weblog.vm: trackerSiteId", // #set of a null website id; tested with $utils.isNotEmpty
             "weblog.vm: responsiveObjectPosition", // #set of a null focal point; tested with #if
             "weblog.vm: seoBusinessJson", // #set of a null business JSON-LD; tested with #if
+            "weblog.vm: $seoPageCrumbsJson", // null for a page with no parent (no trail); tested with #if
+            "weblog.vm: seoPageCrumbsJson", // #set of a null trail JSON-LD; tested with #if
+            "weblog.vm: $utils.pageBreadcrumbJsonLd()", // returns null for a page with no trail; the result is tested with #if($seoPageCrumbsJson)
             "weblog.vm: seoCanonical", // #set of a null canonical URL; tested with #if
             "weblog.vm: seoImage", // #set of a null image; tested with #if
             "weblog.vm: seoPublisher", // #set of a null publisher JSON; tested with #if

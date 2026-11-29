@@ -50,7 +50,7 @@
 </header>
 
 <main class="qj-main qj-main-entry" id="main">
-    <article class="qj-reading">
+    <article class="qj-reading">#showPageTrail($model.page)
         <h1 class="qj-h1">$utils.escapeHTML($model.page.title)</h1>
         <div class="qj-prose">$!model.page.renderedContent</div>
         ## A strand page lists its parts beneath its text (weblog.vm).

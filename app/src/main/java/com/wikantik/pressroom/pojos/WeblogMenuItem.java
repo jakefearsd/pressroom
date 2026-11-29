@@ -27,6 +27,7 @@ public class WeblogMenuItem implements Serializable {
     private String pageId;
     private String categoryId;
     private String outsideUrl;
+    private boolean showChildren;
 
     public WeblogMenuItem() {
     }
@@ -104,6 +105,19 @@ public class WeblogMenuItem implements Serializable {
 
     public void setOutsideUrl(String outsideUrl) {
         this.outsideUrl = outsideUrl;
+    }
+
+    /**
+     * On a {@code PAGE} item, whether the page's published, show-in-nav
+     * children render as a dropdown under it (sites phase 6); false on every
+     * other kind, which the menu rules refuse. Stored in {@code show_children}.
+     */
+    public boolean isShowChildren() {
+        return showChildren;
+    }
+
+    public void setShowChildren(boolean showChildren) {
+        this.showChildren = showChildren;
     }
 
     /** Rows are one item when they are one row: equal ids. */

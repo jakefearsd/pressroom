@@ -124,6 +124,10 @@ weblog (site_space) WHERE site_space` (at most one site space).
 to `handle/slug` using the front-page blog's handle (guarded `UPDATE`: once
 the value contains `/` it no longer matches, and a blank value or an install
 with no front-page blog is left alone, where a bare slug now means a site page).
+`V065__page_parent.sql` (sites phase 6) adds `pressroom_weblogpage.parent_id`, a
+self-FK `ON DELETE SET NULL` (index `pwp_parent_idx`), and `weblog_menu_item.show_children`;
+`removePage` re-parents children itself, so the `SET NULL` is only the backstop and what keeps
+`removePages`' bulk delete legal (entries.md, "Pages").
 
 `V041__pressroom_rename.sql` renames every `roller_*` relation and constraint <!-- rebrand:keep -->
 in `public` to `pressroom_*` (catalog only: rows, grants, foreign keys and the

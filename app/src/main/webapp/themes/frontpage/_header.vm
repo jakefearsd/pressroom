@@ -103,12 +103,25 @@
       #end
   </div>
   <nav class="fd-tabs" aria-label="Site">
+      #set($fdSubAny = false)
       #if($model.weblog.siteSpace)
       ## On the site's own pages there are no recent posts to show: the tabs
       ## are the site nav (its show-in-nav pages, as a blog's Pages are in
       ## its theme) and the site directory, which is not this weblog's page.
       #foreach($navPage in $model.getNavPages($model.weblog))
-      <a href="$url.staticPage($navPage.slug)"#if($model.page && $model.page.slug == $navPage.slug) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>
+      #set($fdKids = $model.getNavChildren($model.weblog, $navPage))
+      #if($fdKids.isEmpty())
+      <a href="$url.staticPage($navPage)"#if($model.page && $model.page.id == $navPage.id) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>
+      #else
+      #set($fdSection = false)
+      #set($fdSubAny = true)
+      #foreach($fdKid in $fdKids)
+      #if($model.page && $model.page.id == $fdKid.id)
+      #set($fdSection = true)
+      #end
+      #end
+      <div class="fd-tab-group#if($fdSection) current-section#end"><a href="$url.staticPage($navPage)"#if($model.page && $model.page.id == $navPage.id) aria-current="page"#end>$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($fdKid in $fdKids)<li class="page-nav-item"><a href="$url.staticPage($fdKid)"#if($model.page && $model.page.id == $fdKid.id) aria-current="page"#end>$utils.escapeHTML($fdKid.title)</a></li>#end#showNavSubClose()</div>
+      #end
       #end
       <a href="$url.site/pressroom-ui/siteDirectory.rol">Directory</a>
       #else
@@ -120,7 +133,12 @@
       #set($fdMenu = $model.getMenu($model.weblog))
       #if(!$fdMenu.isEmpty())
       #foreach($menuLink in $fdMenu)
+      #if($menuLink.children.isEmpty())
       <a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>
+      #else
+      #set($fdSubAny = true)
+      <div class="fd-tab-group#if($menuLink.currentSection) current-section#end"><a class="menu-item" href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</div>
+      #end
       #end
       #else
       <a href="$url.posts"#if($fdTab == "home") aria-current="page"#end>Recent posts</a>
@@ -128,5 +146,8 @@
       <a href="$url.page("directory")"#if($fdTab == "directory") aria-current="page"#end>Directory</a>
       #end
       #end
+      #end
+      #if($fdSubAny)
+      #showNavSubScript()
       #end
   </nav>

@@ -284,4 +284,24 @@ class SiteSettingsRulesTest {
         assertEquals(1, judgement.violations().size(), judgement.violations().toString());
         return judgement.violations().get(0);
     }
+
+    /**
+     * A site address written as a reference (spec 2026-11-28-sites-phase6-page-hierarchy, "Page
+     * references"; criterion 16): {@code guides/berlin} reads as blog {@code guides}, finds no blog
+     * and is refused, and the message now says how a page is named.
+     */
+    @Test
+    void guidesSlashBerlinRefusedWithNewMessage() throws Exception {
+        RuleViolation refused = RuleViolation.invalid(PRIVACY, "configForm.error.privacyPage.notFound", List.of(),
+                ProblemCode.CONFIG_PRIVACY_PAGE_UNPUBLISHED);
+        assertEquals(refused, only(judge(map(PRIVACY, "guides/berlin"), Map.of())));
+
+        java.util.Properties english = new java.util.Properties();
+        try (java.io.InputStream in = SiteSettingsRulesTest.class.getResourceAsStream("/ApplicationResources.properties")) {
+            english.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        String naming = "Name a page by its slug: berlin for a site page, blog-handle/slug for a blog's page.";
+        assertTrue(english.getProperty("configForm.error.privacyPage.notFound").endsWith(" " + naming));
+        assertTrue(english.getProperty("api.problem.config.privacyPageUnpublished").endsWith(" " + naming));
+    }
 }

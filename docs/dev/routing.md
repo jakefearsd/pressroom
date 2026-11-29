@@ -10,7 +10,9 @@ resolves through the index at the end of `CLAUDE.md`.
 `/` reaches `index.jsp` (the welcome file; the dispatcher serves `*.rol`
 only), which forwards wherever `FrontDoor.forwardPath` says. With
 `site.frontpage.page` set, that is the site page of that slug
-(`/pressroom-ui/rendering/page/site-space/<slug>`) when it is published, and
+(`/pressroom-ui/rendering/page/site-space/<path>`, the page's full path with
+each segment encoded, so a front door under a parent forwards as
+`.../site-space/guides/berlin`) when it is published, and
 the discovery front page when it is not (deleted, a draft, a failed lookup):
 `/` is never a 404 or a 500 (a locale-shaped slug, saved before such slugs
 were refused, falls back too: the page servlet would read it as a locale).
@@ -36,15 +38,23 @@ bootstrap, before the site space exists, or when looking it up fails. `/`
 used to forward to the setup page, which is admin-only, so on a site with no
 front page every reader got the sign-in form.
 
-Site pages answer at `/<slug>` on the site host: `WeblogRequestMapper`,
-after the reserved-path and blog-handle checks fail (a blog handle wins), on
-a lone segment with no trailing slash, forwards to the page servlet for the
-site space when it has a PUBLISHED page of that slug
-(`FrontDoor.isPublishedSitePage`, the rule `/` uses too). A draft holds its
+Site pages answer at `/<slug>` and, under a parent, `/<parent>/<slug>` on
+the site host: `WeblogRequestMapper`, after the reserved-path and blog-handle
+checks fail (a blog handle wins), on a path of one to `PageTree.MAX_DEPTH`
+segments with no trailing slash, looks the LAST segment up among the site
+space's PUBLISHED pages (`FrontDoor.publishedSitePage`, the rule `/` uses
+too). In a two-segment path each segment's shape is checked first (not
+reserved, not locale-shaped, not blank), with no lookup for one that fails;
+a lone segment is looked up as it always was. When the page's path
+(`WeblogPage.getPath()`) is the one asked for, the request is forwarded as
+`/pressroom-ui/rendering/page/site-space/<path>`, segments as they came; when
+it is not (the page moved, or was asked for under the wrong parent), the
+answer is a 301 to its address from the URL strategy. A published child of a
+draft or trashed parent is served at its path. A draft holds its
 slug against blogs but declines here and 404s like any unknown path; as the
 front door's page it must not answer a permanent 301 to a root showing the
 directory. Never on a custom domain, where `/<slug>` is that blog's Page. The
-front door's own (published) slug answers 301 to `<ctx>/`. The lookup costs
+front door's own (published) slug answers 301 to `<ctx>/`, at any depth. The lookup costs
 no query once warm: the published pages are remembered by id, the site space
 through the handle cache, and its absence by `JPAWeblogManagerImpl` until
 `getOrCreateSiteSpace` creates one. "Is this the front door's
@@ -55,7 +65,8 @@ serves the site space only to a FORWARD dispatch, and only a
 `WeblogPageRequest` (and the resource, media and search requests) parses
 its hyphenated handle, and each of those servlets has the same FORWARD
 gate, so `/pressroom-ui/rendering/{page,feed,search,...}/site-space/...`
-requested directly is a 404.
+requested directly is a 404. The handle form `/site-space/<a>/<b>` is a 404
+as before.
 
 The site space's ASSETS keep the handle. Its pages live at the root, but the
 url strategy (`MultiWeblogURLStrategy.assetRoot`) builds the theme
@@ -116,7 +127,9 @@ A blog can make one of its own published pages its root (design:
   draft, another blog's and an unknown id are one refusal).
 - **The request path never trusts the id**: `WeblogPageRequest.resolveFrontDoor()`
   (called by `PageServlet` just before `generateKey`, so the root takes the
-  cache key and template branch of `/<handle>/<slug>`) looks the id up among
+  cache key and template branch of the page's own address; it sets the page
+  path to the front page's full path, so a front page under a parent shares
+  the key of `/<handle>/<parent>/<slug>`) looks the id up among
   `getPublishedPages(weblog)` and falls back to the post list when it does not
   resolve (a row changed behind the app's back, a lookup failure). **Never a
   404 at a blog root.**
@@ -152,6 +165,72 @@ A blog can make one of its own published pages its root (design:
   mapper keeps locale and context for `posts` as for other forward targets,
   and the browser suite (`FrontDoorIT`) is run at both context paths.
 
+## Nested page paths (sites phase 6)
+
+A page under a parent answers at its path: `<ctx>/<handle>/services/photography`
+on the main host, `<ctx>/services/photography` on a custom domain (spec
+`docs/superpowers/specs/2026-11-28-sites-phase6-page-hierarchy-design.md`).
+
+- **Mapper**: `calculateForwardUrl` forwards an unknown context with exactly one
+  data segment (`/<a>/<b>`, after the optional locale) as the `PAGE_PATH`
+  target: context, data and locale kept. It still declines a deeper path
+  (the migration seam: `/2019/05/old.html` is unchanged) and a path with a
+  segment no page could carry (reserved, blank, malformed encoding:
+  `WeblogPageRequest.isPageSegment`), so the redirect seam answers those as
+  before. `/posts/<x>` stays declined, a trailing slash is `slashMisplaced`,
+  POST declines. No clash is possible: a first segment is a context word or a
+  slug, and slugs are never context words or locales.
+- **Two-segment probes cost a page lookup now.** `/<handle>/wp-admin/setup.php`
+  and the like used to be the mapper's decline (the rules, then the plain
+  container 404). They now forward to `PageServlet`, which looks the last
+  segment up among the published pages (one database lookup, memoized for the
+  request; a cache miss, since a 404 is never cached) and, finding none, answers the decided 404
+  with the weblog's name and address for the error page (the themed 404, as
+  for `/<handle>/<unknown-slug>`). The rules are still consulted first at that
+  seam, so nothing an owner wrote stops answering. A deeper probe
+  (`/<handle>/a/b/c`) is still declined by the mapper.
+- **Page request**: the `default` branch of `parseContextArgument` sets
+  `pagePath` (`a/b`, each segment decoded) and `pageSlug` (the last segment);
+  a top-level slug's path is the slug. A segment that is reserved, blank, or
+  decodes to a slash is an `InvalidRequestException` at either depth (a slash
+  would make `/a%2Fb` read as the path `a/b`). `getWeblogPageContent()`
+  resolves the slug among the PUBLISHED pages as before, then compares the
+  page's `getPath()` with the path asked for: a mismatch is no content and the
+  page is remembered as `getMovedPage()`. A draft is neither.
+- **The moved page's 301**: at `PageServlet`'s `selectTemplate == null` exit,
+  AFTER the redirect rules (an owner's rule wins), a request with a moved page
+  answers 301 to `getWeblogStaticPageURL(weblog, page, true)` plus the
+  reader's query string (`RedirectResponder.originalQueryString`). That covers
+  a re-parent and its reverse, a renamed or deleted parent and a wrong parent,
+  with no rule minted and no chain. It is still the decided-404 seam, not a
+  new one, and it returns before anything is rendered or cached.
+- **Cache key**: `CacheKeys` writes the requested path as one encoded
+  segment, `/pageslug/<encode(path)>` (`/` as `%2F`), so a top-level key is
+  unchanged and a wrong parent never reads the bytes of the real path. A
+  moved page's old bytes expire because the move went through `savePage`.
+- **Locale**: a two-segment path after a locale (`/de/a/b`) now reaches the
+  page servlet instead of the mapper's decline, which consulted the rules
+  with the locale. So `PageServlet`'s seam asks for the path as the reader
+  wrote it first (`/de/a/b`), then without the locale (`/a/b`, as it always
+  did for `/<locale>/<slug>`): a migrated localised rule still answers.
+  A side effect: `/de/old` now also consults a rule sourced at `/de/old`
+  before `/old`. The moved page's 301 drops the locale on purpose
+  (`/de/photography` 301 to `/services/photography`): multi-locale weblogs are
+  gone, so a locale view is never served (`PageServlet.rejectionReason`) and
+  keeping the locale would 301 the reader onto a 404
+  (`PageServletMovedPageTest.aLocalisedOldAddressAnswersTheServedAddressWithoutTheLocale`).
+- **Encoded segments**: the mapper decodes the raw URI once to judge a
+  segment's shape; the page request decodes the container-decoded path once
+  more, as it always did for a top-level slug. So `/<handle>/a%2Fb` and
+  `/<handle>/a/b%252Fc` are plain 404s (no rule consulted): no slug holds a
+  `/`, and an encoded slash must never share a cache key with a real path.
+- **Old addresses on every host**: the inferred 301 is absolute, from the URL
+  strategy (`site.absoluteurl`, or `https://<domain><ctx>` for a custom
+  domain), as is the site host's mismatch 301; the site front door's 301 stays
+  `<ctx>/` from the request. A conditional GET of a moved address can still
+  answer 304 before the 301, as on any 404 path. `PageHierarchyIT` drives all
+  of this against the WAR at `/` and `/pressroom`.
+
 ## Redirects (301s for URLs that would otherwise 404)
 
 `pressroom_weblog_redirect` (V028) maps one weblog-relative path to another
@@ -164,7 +243,9 @@ screen).
   `selectTemplate == null` and `rejectionReason != null` exits,
   `WeblogRequestMapper`'s two `sendError(SC_NOT_FOUND)` sites and its
   `calculateForwardUrl == null` decline. So a rule cannot shadow live content
-  (`RedirectServingTest.aRuleCanNeverShadowLiveContent`). **Never add a
+  (`RedirectServingTest.aRuleCanNeverShadowLiveContent`, and its nested-path
+  twin). At `selectTemplate == null` the rules go first and the moved page's
+  inferred 301 second ("Nested page paths"). **Never add a
   fifth call site that has not already decided to 404.** The mapper's decline
   holds only by argument, so it is pinned too.
 - **Every failure around a redirect degrades to the decided 404, never a

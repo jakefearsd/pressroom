@@ -173,9 +173,14 @@ class WeblogPageRequestTest {
                 "A page link containing a '.' is an asset and must not be counted as a hit");
     }
 
+    /**
+     * Since sites phase 6 {@code /myblog/bogus/value} is a nested page's path
+     * ({@code WeblogPageRequestPathTest}); one segment more is deeper than pages
+     * go and still the clean 404 an unrecognised context always was.
+     */
     @Test
     void unknownContextWithAValueIsRejected() {
-        assertThrows(InvalidRequestException.class, () -> parse("/myblog/bogus/value"),
+        assertThrows(InvalidRequestException.class, () -> parse("/myblog/bogus/value/more"),
                 "An unrecognised context must be a clean 404, not a blank page");
     }
 

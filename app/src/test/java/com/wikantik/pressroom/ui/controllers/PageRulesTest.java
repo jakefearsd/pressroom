@@ -31,7 +31,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -222,5 +224,40 @@ class PageRulesTest {
         strand.setStrand(true);
         when(entries.getStrandPartCount(strand)).thenThrow(new WebloggerException("down"));
         assertThrows(WebloggerException.class, () -> PageRules.strandProblem(weblog, strand, false, entries));
+    }
+
+    // --- preview scratch ---
+
+    /**
+     * The preview's scratch page carries the stored page's id, slug and parent (sites phase 6:
+     * {@code [subpages]} lists the children of the page being previewed), never the row itself.
+     */
+    @Test
+    void thePreviewScratchCarriesTheStoredPagesIdSlugAndParentButIsNotTheRow() {
+        WeblogPage parent = page("parent-id", WeblogPage.PubStatus.PUBLISHED);
+        WeblogPage stored = page("stored-id", WeblogPage.PubStatus.PUBLISHED);
+        stored.setSlug("services");
+        stored.setParent(parent);
+        stored.setContent("stored text");
+
+        WeblogPage scratch = PageRules.previewScratch(weblog, stored, "unsaved text");
+
+        assertNotSame(stored, scratch);
+        assertEquals("stored-id", scratch.getId());
+        assertEquals("services", scratch.getSlug());
+        assertSame(parent, scratch.getParent());
+        assertSame(weblog, scratch.getWeblog());
+        assertEquals("unsaved text", scratch.getContent());
+        assertEquals("stored text", stored.getContent(), "the row is untouched");
+    }
+
+    @Test
+    void aNewPagesPreviewScratchHasNoSlugNoParentAndEmptyTextForNull() {
+        WeblogPage scratch = PageRules.previewScratch(weblog, null, null);
+
+        assertNull(scratch.getSlug());
+        assertNull(scratch.getParent());
+        assertEquals("", scratch.getContent());
+        assertSame(weblog, scratch.getWeblog());
     }
 }

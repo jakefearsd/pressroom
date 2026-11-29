@@ -14,6 +14,7 @@ import { useApi } from '../context';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
 import { moveItem } from '../lib/reorder';
+import { childCount, MENU_CHILDREN_HINT_ABOVE } from './pages/pageTree';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -36,26 +37,31 @@ interface Row {
   page: string;
   category: string;
   url: string;
+  /** A PAGE row: show the page's subpages as a dropdown (omitted by the API means off). */
+  children: boolean;
 }
 
-type Field = 'kind' | 'label' | 'page' | 'category' | 'url';
+type Field = 'kind' | 'label' | 'page' | 'category' | 'url' | 'children';
 type RowErrors = Partial<Record<Field, string>>;
 
 let nextKey = 0;
-const blank = (): Row => ({ key: nextKey++, kind: 'PAGE', label: '', page: '', category: '', url: '' });
+const blank = (): Row => ({ key: nextKey++, kind: 'PAGE', label: '', page: '', category: '', url: '', children: true });
 
 const toRow = (item: MenuItem): Row => ({
   key: nextKey++, kind: item.kind, label: item.label ?? '', page: item.page ?? '', category: item.category ?? '',
-  url: item.url ?? ''
+  url: item.url ?? '', children: item.children === true
 });
 
-/** The API's item for a row: only the field its kind uses, and no empty label. */
-export function toItem(row: Row): MenuItem {
+/**
+ * The API's item for a row: only the field its kind uses, and no empty label. `parents`, once the
+ * pages are known, holds the pages that have subpages: the flag is meaningless on any other.
+ */
+export function toItem(row: Row, parents?: ReadonlySet<string>): MenuItem {
   const label = row.label.trim();
   return {
     kind: row.kind,
     ...(label === '' ? {} : { label }),
-    ...(row.kind === 'PAGE' ? { page: row.page } : {}),
+    ...(row.kind === 'PAGE' ? { page: row.page, ...(row.children && (parents === undefined || parents.has(row.page)) ? { children: true } : {}) } : {}),
     ...(row.kind === 'CATEGORY' ? { category: row.category } : {}),
     ...(row.kind === 'URL' ? { url: row.url.trim() } : {})
   };
@@ -96,7 +102,7 @@ export function checkRow(t: Translate, row: Row): RowErrors {
   return errors;
 }
 
-const FIELD_OF = /^items\[(\d+)]\.(label|kind|page|category|url)$/;
+const FIELD_OF = /^items\[(\d+)]\.(label|kind|page|category|url|children)$/;
 
 /** Splits a refused PUT into the messages that belong to a row and those that do not. */
 function sortProblem(error: ApiError, count: number): { byRow: Map<number, RowErrors>; rest: string[] } {
@@ -137,7 +143,11 @@ export function Menu() {
   const [saving, setSaving] = useState(false);
 
   const current = draft ?? saved;
-  const sig = (rows: readonly Row[]) => JSON.stringify(rows.map(toItem));
+  const parents = useMemo(
+    () => (pagesQuery.isSuccess ? new Set(pagesQuery.data.flatMap((p) => (p.parent === undefined ? [] : [p.parent]))) : undefined),
+    [pagesQuery.isSuccess, pagesQuery.data]);
+  const itemOf = (row: Row) => toItem(row, parents);
+  const sig = (rows: readonly Row[]) => JSON.stringify(rows.map(itemOf));
   const dirty = draft !== null && sig(draft) !== sig(saved);
 
   useEffect(() => {
@@ -176,7 +186,7 @@ export function Menu() {
     setSaving(true);
     try {
       const stored = await call(api.PUT('/v1/weblogs/{handle}/menu', {
-        params: { path: { handle } }, body: { items: current.map(toItem) }
+        params: { path: { handle } }, body: { items: current.map(itemOf) }
       }));
       queries.setQueryData(['menu', handle], stored);
       setDraft(null);
@@ -235,6 +245,7 @@ export function Menu() {
                          dragging={dragging === index} pagesLoaded={pagesQuery.isSuccess}
                          errors={rowErrors.get(index) ?? {}}
                          pages={pages.map((p) => ({ id: p.id ?? '', title: p.title ?? '', published: p.status === 'PUBLISHED' }))}
+                         subpages={childCount(pages, row.page)}
                          categories={categories.map((c) => ({ id: c.id ?? '', name: c.name ?? '' }))}
                          onChange={(patch) => { change(index, patch); }}
                          onMove={(to) => { edit(moveItem(current, index, to)); }}
@@ -281,6 +292,8 @@ interface RowProps {
   pagesLoaded: boolean;
   errors: RowErrors;
   pages: { id: string; title: string; published: boolean }[];
+  /** How many pages sit under the row's page. */
+  subpages: number;
   categories: { id: string; name: string }[];
   onChange: (patch: Partial<Row>) => void;
   onMove: (to: number) => void;
@@ -291,7 +304,7 @@ interface RowProps {
 }
 
 function MenuRow({
-  row, index, last, dragging, pagesLoaded, errors, pages, categories, onChange, onMove, onRemove, onDragStart, onDragEnd,
+  row, index, last, dragging, pagesLoaded, errors, pages, subpages, categories, onChange, onMove, onRemove, onDragStart, onDragEnd,
   onDrop
 }: RowProps) {
   const t = useT();
@@ -341,6 +354,18 @@ function MenuRow({
               ))}
             </select>
           </>
+        ) : null}
+        {row.kind === 'PAGE' && subpages > 0 ? (
+          <div className="form-check editor-quiet-check menu-children">
+            <label className="form-check-label">
+              <input type="checkbox" className="form-check-input menu-children-box" checked={row.children}
+                     onChange={(event) => { onChange({ children: event.target.checked }); }} />
+              {' '}{t('weblogMenu.children')}
+            </label>
+            {row.children && subpages > MENU_CHILDREN_HINT_ABOVE ? (
+              <div className="form-text menu-children-hint">{t('pages.subpages.many', subpages)}</div>
+            ) : null}
+          </div>
         ) : null}
         {row.kind === 'CATEGORY' ? (
           <>

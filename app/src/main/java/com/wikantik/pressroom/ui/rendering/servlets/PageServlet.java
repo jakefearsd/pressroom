@@ -18,6 +18,7 @@
 
 package com.wikantik.pressroom.ui.rendering.servlets;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,7 @@ import com.wikantik.pressroom.pojos.ThemeTemplate;
 import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.rendering.FrontDoor;
@@ -99,12 +101,21 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
      * Consult the redirect rules for a request this servlet has decided to
      * 404. Called ONLY after that decision -- the ordering is what makes a
      * rule unable to shadow live content.
+     *
+     * <p>With a locale, the path as the reader wrote it ({@code /de/a/b}) is
+     * asked first: a locale then two segments used to be the mapper's
+     * decline, which consulted it so, and reaches this seam since nested
+     * page paths (sites phase 6). The path without the locale is asked after,
+     * as it always was.
      */
     private boolean answeredByRedirect(WeblogPageRequest pageRequest, Weblog weblog,
             HttpServletRequest request, HttpServletResponse response) {
         String pathInfo = pageRequest.getPathInfo();
         String path = pathInfo == null ? "/" : "/" + pathInfo;
-        return redirectResponder.answer(weblog, path, request, response);
+        String locale = pageRequest.getLocale();
+        return locale != null && pathInfo != null
+                && redirectResponder.answer(weblog, "/" + locale + path, request, response)
+                || redirectResponder.answer(weblog, path, request, response);
     }
 
     /**
@@ -201,8 +212,13 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
             // A decided 404 -- one of the redirect consultation seams. The
             // ordering IS the safety property: a rule is only ever asked
             // about a request nothing serves, so it cannot shadow live
-            // content (see RedirectResponder).
-            redirectOrNotFound(pageRequest, weblog, request, response);
+            // content (see RedirectResponder). After the rules, a page whose
+            // slug is the last segment but whose path is another answers
+            // 301 to its address (sites phase 6): an owner's rule wins.
+            if (!answeredByRedirect(pageRequest, weblog, request, response)
+                    && !answeredAsMovedPage(pageRequest, weblog, request, response)) {
+                sendNotFoundInWeblog(request, response, weblog);
+            }
             return;
         }
 
@@ -260,6 +276,38 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
         return themeReload
                 && !WeblogTheme.CUSTOM.equals(weblog.getEditorTheme())
                 && (pathInfo == null || !pathInfo.endsWith(".css"));
+    }
+
+    /**
+     * Answers a request for a page's old or wrong address with a 301 to its
+     * real one, plus the reader's query string: the page whose slug is the
+     * request's last segment, published, at another path (moved, its parent
+     * renamed or deleted, or asked for under the wrong parent). The address
+     * is the URL strategy's, as every page link is, so a custom domain, the
+     * context path and a front page's root come with it. A locale in the old
+     * address is not carried over: multi-locale weblogs are gone, so a locale
+     * view is never served (see rejectionReason) and the bare address is the
+     * one that answers. Never cached: this returns before anything is rendered.
+     *
+     * @return true when the 301 was written
+     */
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "The Location is the URL strategy's address for a published page of this "
+                    + "weblog, built from the weblog's own root and the page's stored slugs, each "
+                    + "segment encoded; only the reader's query string follows it, after a '?'.")
+    private boolean answeredAsMovedPage(WeblogPageRequest pageRequest, Weblog weblog,
+            HttpServletRequest request, HttpServletResponse response) {
+        WeblogPage moved = pageRequest.getMovedPage();
+        if (moved == null) {
+            return false;
+        }
+        // Found by its slug, so it has one: the strategy always has an address for it.
+        String address = weblogger.getUrlStrategy().getWeblogStaticPageURL(weblog, moved, true);
+        String query = RedirectResponder.originalQueryString(request);
+        response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
+        response.setHeader("Location", query == null ? address : address + "?" + query);
+        return true;
     }
 
     /** A decided 404, where a redirect rule may answer instead. */

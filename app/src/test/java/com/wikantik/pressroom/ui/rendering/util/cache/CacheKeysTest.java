@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 import com.wikantik.pressroom.util.Utilities;
 import org.junit.jupiter.api.Test;
 
@@ -176,5 +177,41 @@ public class CacheKeysTest {
         assertEquals("", CacheKeys.params(new HashMap<>()),
                 "No parameters means no parameter segment. This used to throw a "
                         + "StringIndexOutOfBoundsException when every entry was skipped.");
+    }
+
+    // ------------------------------------------------- page paths (sites phase 6)
+
+    private static String pageKey(String slug, String path) {
+        WeblogPageRequest request = new WeblogPageRequest();
+        request.setPageSlug(slug);
+        request.setPagePath(path);
+        StringBuilder key = new StringBuilder();
+        CacheKeys.appendPageSegments(key, request);
+        return key.toString();
+    }
+
+    /** A top-level page's path is its slug, so its key is the one it always had. */
+    @Test
+    public void topLevelKeyUnchanged() {
+        assertEquals("/pageslug/about/page=0", pageKey("about", "about"));
+        assertEquals("/pageslug/a%20b/page=0", pageKey("a b", "a b"));
+    }
+
+    /**
+     * The requested path is one encoded segment: {@code a/b} is {@code a%2Fb}, which a
+     * slug spelled with a literal {@code %2F} can never produce (its percent is encoded
+     * too), and a slug that decodes to a slash never parses at all.
+     */
+    @Test
+    public void slashInPathNeverCollides() {
+        assertEquals("/pageslug/a%2Fb/page=0", pageKey("b", "a/b"));
+        assertNotEquals(pageKey("b", "a/b"), pageKey("a%2Fb", "a%2Fb"));
+    }
+
+    /** The key is the path asked for, not the page it resolves to: a wrong parent never reads the page's bytes. */
+    @Test
+    public void mismatchedPathNeverHitsRealPathBytes() {
+        assertNotEquals(pageKey("photography", "services/photography"), pageKey("photography", "x/photography"));
+        assertNotEquals(pageKey("photography", "services/photography"), pageKey("photography", "photography"));
     }
 }

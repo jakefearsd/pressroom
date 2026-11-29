@@ -111,6 +111,28 @@ class JPAWeblogMenuManagerImplTest {
         assertEquals("https://shop.example.com/", menu.get(0).getOutsideUrl());
     }
 
+    /** A PAGE item's dropdown switch (sites phase 6, V065) is stored and read back; unset is false. */
+    @Test
+    void showChildrenRoundTripsAndDefaultsToFalse() throws Exception {
+        WeblogPage services = savePage("services");
+        WeblogPage about = savePage("about");
+        WeblogMenuItem dropdown = item(MenuKind.PAGE, null, services.getId(), null, null);
+        dropdown.setShowChildren(true);
+
+        replace(dropdown, item(MenuKind.PAGE, null, about.getId(), null, null));
+
+        List<WeblogMenuItem> menu = menu().getMenu(managed());
+        assertEquals(List.of(true, false), menu.stream().map(WeblogMenuItem::isShowChildren).toList());
+
+        List<WeblogMenuItem> read = new java.util.ArrayList<>(menu);
+        java.util.Collections.reverse(read);
+        menu().replaceMenu(managed(), read);
+        TestUtils.endSession(true);
+        assertEquals(List.of(false, true),
+                menu().getMenu(managed()).stream().map(WeblogMenuItem::isShowChildren).toList(),
+                "a re-save of the rows read keeps it");
+    }
+
     @Test
     void replaceWithEmptyListClearsMenu() throws Exception {
         replace(item(MenuKind.POSTS, null, null, null, null));

@@ -84,8 +84,9 @@ public final class FrontDoor {
         if (slug != null) {
             // A locale-shaped slug (saved before such slugs were refused) would
             // be read as a locale by the page servlet and 404: fall back.
-            return !LocaleSegment.isLocale(slug) && canShowSitePage(tier, slug)
-                    ? PAGE_SERVLET + Weblog.SITE_SPACE_HANDLE + "/" + URLUtilities.encode(slug)
+            WeblogPage page = LocaleSegment.isLocale(slug) ? null : sitePageToShow(tier, slug);
+            return page != null
+                    ? PAGE_SERVLET + Weblog.SITE_SPACE_HANDLE + "/" + encodedPath(page)
                     : fallback(tier);
         }
         String handle = WebloggerRuntimeConfig.getProperty("site.frontpage.weblog.handle");
@@ -110,39 +111,55 @@ public final class FrontDoor {
         }
     }
 
-    private static boolean canShowSitePage(Weblogger tier, String slug) {
+    /** The published site page to show at {@code /}, or null to show the fallback. */
+    private static WeblogPage sitePageToShow(Weblogger tier, String slug) {
         if (tier == null) {
-            return false;
+            return null;
         }
         try {
-            return isPublishedSitePage(tier, slug);
+            return publishedSitePage(tier, slug);
         } catch (Exception ex) {
             // A display decision: the fallback is always a safe thing to show
             // at /, and a page that could not be looked up is not one to forward to.
             log.warn("Could not look up the front door's site page '{}'; showing the fallback",
                     slug, ex);
-            return false;
+            return null;
         }
     }
 
     /**
-     * Whether the site space has a published page with this slug: the one rule
-     * for what {@code /} and {@code /<slug>} may serve (a draft holds its slug
-     * but is never served). Both lookups are remembered by the business tier
-     * -- the site space or its absence, the published pages by id -- so a warm
-     * answer costs no query, which matters to the mapper: it asks on every
-     * single-segment url no blog claims.
+     * The page's full path for the forward, each segment encoded on its own
+     * (sites phase 6): a front door under a parent is forwarded as
+     * {@code .../site-space/guides/berlin}, which the page request matches
+     * against the page's real path. The page servlet decodes each segment, as
+     * it does {@code $url.staticPage}'s.
      */
-    static boolean isPublishedSitePage(Weblogger tier, String slug) throws WebloggerException {
+    private static String encodedPath(WeblogPage page) {
+        StringBuilder path = new StringBuilder();
+        for (WeblogPage ancestor : page.getAncestors()) {
+            path.append(URLUtilities.encode(ancestor.getSlug())).append('/');
+        }
+        return path.append(URLUtilities.encode(page.getSlug())).toString();
+    }
+
+    /**
+     * The site space's published page with this slug, or null: the one rule
+     * for what {@code /}, {@code /<slug>} and {@code /<parent>/<slug>} may
+     * serve (a draft holds its slug but is never served). Both lookups are
+     * remembered by the business tier -- the site space or its absence, the
+     * published pages by id -- so a warm answer costs no query, which matters
+     * to the mapper: it asks on every page-shaped url no blog claims.
+     */
+    static WeblogPage publishedSitePage(Weblogger tier, String slug) throws WebloggerException {
         Weblog site = tier.getWeblogManager().getSiteSpace();
         if (site == null) {
-            return false;
+            return null;
         }
         for (WeblogPage page : tier.getWeblogPageManager().getPublishedPages(site)) {
             if (slug.equals(page.getSlug())) {
-                return true;
+                return page;
             }
         }
-        return false;
+        return null;
     }
 }

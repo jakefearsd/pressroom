@@ -41,7 +41,11 @@ public interface WeblogPageManager {
      * after the save commits and its failure never costs the save.
      *
      * <p>Throws {@link WebloggerException} for a slug that is blank, contains
-     * a slash or is reserved, as before.
+     * a slash or is reserved, as before, and for a parent change that breaks
+     * the hierarchy rules (another weblog's or a trashed parent, the page
+     * itself, a cycle, more than two levels): the backstop behind
+     * {@code PageRules.parentProblem}. A parent left as it was loaded is not
+     * re-judged, so a child of a trashed parent still saves.
      *
      * @param editor the acting user, or null for a save no person made
      * @param revisionNote why the save was made, or null
@@ -119,6 +123,36 @@ public interface WeblogPageManager {
      * The published pages belonging to a weblog, in nav order.
      */
     List<WeblogPage> getPublishedPages(Weblog weblog) throws WebloggerException;
+
+    /**
+     * The page's direct children, whatever their status (drafts and the trash
+     * included), in nav order; empty for a page with none or a null page.
+     */
+    List<WeblogPage> getChildren(WeblogPage parent) throws WebloggerException;
+
+    /**
+     * The page's direct children that are PUBLISHED, in nav order. Taken from
+     * the remembered {@link #getPublishedPages} list of the parent's weblog,
+     * never by a query of its own, so a render may ask once per menu item.
+     * Show-in-nav and the front page are the caller's to filter.
+     */
+    List<WeblogPage> getPublishedChildren(WeblogPage parent) throws WebloggerException;
+
+    /**
+     * Whether the page has a child of any status, the trash included (as a
+     * strand's parts count the trash). A page with children may not take a
+     * parent of its own (two levels).
+     */
+    boolean hasChildren(WeblogPage page) throws WebloggerException;
+
+    /**
+     * Whether {@code slug} breaks a rule a page of {@code weblog} saved today
+     * must meet: blank, reserved, locale-shaped, a {@code /}, too long, and in
+     * the site space a blog handle, a protected path or {@code sitemap-*}. A
+     * legacy page saved before a rule existed keeps its own address but may
+     * not be chosen as a parent. A lookup that cannot run throws.
+     */
+    boolean slugBreaksRules(Weblog weblog, String slug) throws WebloggerException;
 
     /**
      * Sets the navigation order of a weblog's pages: the named pages of this

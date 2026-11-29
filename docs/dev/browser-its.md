@@ -317,6 +317,24 @@ that the next incremental build does not replace: delete it (the class asserts t
 `theAdminWorksFromAnotherAddressOfTheSameServer` signs in and uploads at `localhost` while the run's absolute URL
 says `127.0.0.1`: the large-upload route `docker_deployment.md` gives.
 
+## Page hierarchy ITs (sites phase 6)
+
+`PageHierarchyIT` makes a parent and a child in the React editor (the parent select and the address it
+shows, the Pages tree), then reads every address over plain HTTP with redirects off (the 301 and its
+`Location` are the assertion): the nested address, the old top-level address with its query, a wrong
+parent, a trailing slash and an unknown child, a move to the top level and back, a renamed parent; the
+reader's crumbs, dropdown and `[subpages]` in the browser; the sitemap's `loc`. It also drives a trashed,
+restored and deleted parent, a nested page on a custom domain (a `Host` header) and a nested site page,
+and a nested front page. **The site space is offered to a session only, never to a token**
+(`PressroomHandlerInterceptor.siteSpaceOffered`), so site pages are made and removed in the editor
+(`PageHierarchyIT.createPageInTheEditor` / `removeSitePages`, children first), never through
+`AdminToken`. `NavDropdownIT` is the keyboard walk, Escape and the outside click (criterion 13); `NavDropdownScreensIT` the layout
+facts and screenshots in every theme at 1280px and 390px (`themes-and-templates.md`, "Dropdowns"). Width
+comes from CDP `Emulation.setDeviceMetricsOverride`, cleared in a `finally`, as in `SiteHomeScreensIT`.
+Each holds `GLOBAL_CONFIG` for READ (they create weblogs). Selenide's `text()` is a case-insensitive
+substring: a row's title link is found by `tr[data-page-slug=...] .page-title-cell a`, never by
+`findBy(text("Photography"))` (it matched the address column's `.../photography` first).
+
 ## Interaction ITs
 
 `MembersIT` (grant, change, remove a member, each checked as that person; an Author is answered 403 by the

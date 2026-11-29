@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePages, type PageView } from '../../api/pages';
 import { call } from '../../api/client';
@@ -14,6 +14,9 @@ import { useT } from '../../i18n/messages';
 import { Markup, markupArg } from '../../components/Markup';
 import { runBulk } from '../../lib/bulk';
 import { isSiteSpace } from './urls';
+import {
+  buildTree, childCount, MENU_CHILDREN_HINT_ABOVE, moveSibling, preorderRenumber, type TreeRow
+} from './pageTree';
 
 
 interface Progress {
@@ -31,50 +34,64 @@ export function PagesList() {
   const trashQuery = usePages(handle, 'TRASHED');
   const weblog = useWeblog(isSiteSpace(handle) ? undefined : handle).data;
 
-  const pages = pagesQuery.data ?? [];
-  const [order, setOrder] = useState<string[] | null>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
+  const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
+  // The tree as the author has rearranged it, until it is saved; null means the stored order.
+  const [moved, setMoved] = useState<TreeRow[] | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<PageView | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
 
-  const loadedIds = pages.map((p) => p.id ?? '');
-  const ids = order ?? loadedIds;
+  const stored = useMemo(() => buildTree(pages), [pages]);
+  const rows = moved ?? stored;
+  const dirty = moved !== null && moved.some((r, i) => r.page.id !== stored[i]?.page.id);
   const byId = new Map(pages.map((p) => [p.id ?? '', p]));
-  const rows = ids.flatMap((id) => byId.get(id) ?? []);
-  const dirty = order !== null && order.join(',') !== loadedIds.join(',');
   const trashed = trashQuery.data?.length ?? 0;
 
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= ids.length || from === to) {
-      return;
+  /** Move `from` to where `to` is, among siblings only; a drop onto another group changes nothing. */
+  const move = (from: string, to: string) => {
+    const next = moveSibling(rows, from, to);
+    if (next !== null) {
+      setMoved(next);
     }
-    const next = [...ids];
-    next.splice(to, 0, ...next.splice(from, 1));
-    setOrder(next);
+  };
+  /** The sibling a row steps over when it moves one place up or down; none at the ends of its group. */
+  const sibling = (index: number, step: -1 | 1): string | undefined => {
+    const row = rows[index];
+    if (row === undefined) {
+      return undefined;
+    }
+    if (row.depth === 1) {
+      const next = rows[index + step];
+      return next?.depth === 1 && next.page.parent === row.page.parent ? next.page.id : undefined;
+    }
+    // A top-level page steps over a whole block: its neighbour is the previous or next top-level row.
+    const tops = rows.filter((r) => r.depth === 0);
+    return tops[tops.indexOf(row) + step]?.page.id;
   };
 
   const saveOrder = async () => {
     setMessages([]);
     setErrors([]);
     // Only pages whose position changed need a call: the order is the pages' own navOrder, 0..n-1.
-    const changed = rows.flatMap((page, index) => (page.navOrder === index ? [] : [{ page, index }]));
+    const changed = preorderRenumber(rows);
     setProgress({ done: 0, total: changed.length });
-    const failed = await runBulk(changed, async ({ page, index }) => {
+    const failed = await runBulk(changed, async ({ id, navOrder }) => {
       await call(api.PATCH('/v1/weblogs/{handle}/pages/{id}', {
-        params: { path: { handle, id: page.id ?? '' } }, body: { navOrder: index }
+        params: { path: { handle, id } }, body: { navOrder }
       }));
     }, (done) => { setProgress({ done, total: changed.length }); });
     setProgress(null);
     await queries.invalidateQueries({ queryKey: ['pages', handle] });
     if (failed.length === 0) {
-      setOrder(null);
+      setMoved(null);
       setMessages([t('weblogPagesForm.orderSaved')]);
     } else {
       setErrors([
         t('weblogPagesForm.orderFailed', failed.length),
-        ...failed.map(({ item, error }) => `/${item.page.slug ?? ''}: ${error instanceof Error ? error.message : String(error)}`)
+        ...failed.map(({ item, error }) => `/${byId.get(item.id)?.slug ?? ''}: ${error instanceof Error ? error.message : String(error)}`)
       ]);
     }
   };
@@ -86,7 +103,7 @@ export function PagesList() {
     },
     onSuccess: async (page) => {
       setConfirming(null);
-      setOrder(null);
+      setMoved(null);
       setMessages([t('pages.trash.moved', page.slug ?? '')]);
       setErrors([]);
       await queries.invalidateQueries({ queryKey: ['pages', handle] });
@@ -149,44 +166,70 @@ export function PagesList() {
               </tr>
             </thead>
             <tbody id="pagesList">
-              {rows.map((p, index) => {
+              {rows.map(({ page: p, depth, mark }, index) => {
                 const title = p.title ?? '';
+                const id = p.id ?? '';
                 const home = frontPage !== undefined && frontPage === p.id;
                 const href = p.status === 'PUBLISHED' ? p.absoluteUrl : undefined;
-                const edit = p.id ?? '';
+                const edit = id;
+                const up = sibling(index, -1);
+                const down = sibling(index, 1);
+                const kids = childCount(pages, id);
+                const refused = over === id && dragging !== null && moveSibling(rows, dragging, id) === null;
+                const className = ['page-row', depth === 1 ? 'page-child' : '', refused ? 'page-drop-refused' : '']
+                  .filter((c) => c !== '').join(' ');
                 return (
-                  <tr key={p.id} className="page-row" draggable data-page-id={p.id} data-page-slug={p.slug}
-                      onDragStart={() => { setDragging(index); }}
-                      onDragOver={(event) => { event.preventDefault(); }}
+                  <tr key={p.id} className={className} draggable data-page-id={p.id} data-page-slug={p.slug}
+                      data-page-depth={depth}
+                      onDragStart={() => { setDragging(id); }}
+                      onDragEnd={() => { setDragging(null); setOver(null); }}
+                      onDragOver={(event) => {
+                        setOver(id);
+                        // Only a sibling is a place to drop: no preventDefault elsewhere, so the browser refuses it too.
+                        if (dragging === null || moveSibling(rows, dragging, id) !== null) {
+                          event.preventDefault();
+                        }
+                      }}
                       onDrop={(event) => {
                         event.preventDefault();
                         if (dragging !== null) {
-                          move(dragging, index);
+                          move(dragging, id);
                         }
                         setDragging(null);
+                        setOver(null);
                       }}>
                     <td className="data">
-                      {href === undefined ? `/${p.slug ?? ''}` : (
-                        <a href={href} target="_blank" rel="noopener">{`/${p.slug ?? ''}`}</a>
+                      {href === undefined ? `/${p.path ?? p.slug ?? ''}` : (
+                        <a href={href} target="_blank" rel="noopener">{`/${p.path ?? p.slug ?? ''}`}</a>
                       )}
                     </td>
                     <td>
-                      <Link to={edit}>{title}</Link>
-                      {home ? <> <span className="status-pill page-home-marker">{t('weblogPagesForm.homePage')}</span></> : null}
+                      <span className="page-title-cell">
+                        <Link to={edit}>{title}</Link>
+                        {home ? <> <span className="status-pill page-home-marker">{t('weblogPagesForm.homePage')}</span></> : null}
+                        {mark === undefined ? null : (
+                          <> <span className="page-tree-mark">
+                            {t(mark === 'parentTrashed' ? 'pages.tree.parentTrashed' : 'pages.tree.parentDraft')}
+                          </span></>
+                        )}
+                        {kids > MENU_CHILDREN_HINT_ABOVE ? (
+                          <span className="form-text page-tree-hint">{t('pages.subpages.many', kids)}</span>
+                        ) : null}
+                      </span>
                     </td>
                     <td><StatusPill status={p.status ?? 'DRAFT'} /></td>
                     <td>{p.showInNav === true ? '✓' : ''}</td>
-                    <td className="data page-nav-order">{order === null ? p.navOrder : index}</td>
+                    <td className="data page-nav-order">{moved === null ? p.navOrder : index}</td>
                     <td className="row-actions">
                       <span className="bi bi-grip-vertical page-order-handle" aria-hidden="true" />
-                      <button type="button" className="row-action page-order-up"
+                      <button type="button" className="row-action page-order-up" disabled={up === undefined}
                               aria-label={`${t('weblogPagesForm.moveUp')}: ${title}`}
-                              onClick={() => { move(index, index - 1); }}>
+                              onClick={() => { if (up !== undefined) { move(id, up); } }}>
                         <span className="bi bi-arrow-up" aria-hidden="true" title={t('weblogPagesForm.moveUp')} />
                       </button>
-                      <button type="button" className="row-action page-order-down"
+                      <button type="button" className="row-action page-order-down" disabled={down === undefined}
                               aria-label={`${t('weblogPagesForm.moveDown')}: ${title}`}
-                              onClick={() => { move(index, index + 1); }}>
+                              onClick={() => { if (down !== undefined) { move(id, down); } }}>
                         <span className="bi bi-arrow-down" aria-hidden="true" title={t('weblogPagesForm.moveDown')} />
                       </button>
                       <Link to={edit} className="row-action" aria-label={`${t('generic.edit')}: ${title}`}>
@@ -209,7 +252,7 @@ export function PagesList() {
 
       {confirming === null ? null : (
         <ConfirmDialog
-          title={trashQuestion(t, confirming, frontPage === confirming.id)}
+          title={trashQuestion(t, confirming, frontPage === confirming.id, childCount(pages, confirming.id ?? ''))}
           confirmLabel={t('pages.trash.move')}
           onConfirm={() => { trash.mutate(confirming); }}
           onCancel={() => { setConfirming(null); }} />
@@ -218,12 +261,13 @@ export function PagesList() {
   );
 }
 
-/** "Move this page to the trash: 'X'?" plus what it does to a strand's posts and the blog's root. */
-export function trashQuestion(t: ReturnType<typeof useT>, page: PageView, home: boolean): string {
+/** "Move this page to the trash: 'X'?" plus what it does to a strand's posts, the blog's root and its subpages. */
+export function trashQuestion(t: ReturnType<typeof useT>, page: PageView, home: boolean, children = 0): string {
   const parts = page.parts?.length ?? 0;
   return [
     `${t('weblogPagesForm.removeConfirm')}: '${page.title ?? ''}'?`,
     parts > 0 ? t('pages.deleteStrandConfirm', parts) : '',
-    home ? t('pages.deleteHomeConfirm') : ''
+    home ? t('pages.deleteHomeConfirm') : '',
+    children > 0 ? t('pages.deleteChildrenConfirm', children) : ''
   ].filter((s) => s !== '').join(' ');
 }

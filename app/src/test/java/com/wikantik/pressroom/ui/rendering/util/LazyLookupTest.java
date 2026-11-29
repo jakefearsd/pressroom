@@ -295,6 +295,9 @@ class LazyLookupTest {
         Weblog weblog = weblog();
         com.wikantik.pressroom.pojos.WeblogPage page =
                 new com.wikantik.pressroom.pojos.WeblogPage();
+        // the page a slug lookup finds carries that slug: since sites phase 6
+        // its path is compared with the path asked for
+        page.setSlug("about");
         page.setStatus(com.wikantik.pressroom.pojos.WeblogPage.PubStatus.PUBLISHED);
         when(weblogger.getWeblogManager()).thenReturn(weblogManager);
         when(weblogger.getWeblogPageManager()).thenReturn(pageManager);

@@ -19,6 +19,11 @@ package com.wikantik.pressroom.pojos;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeContext;
@@ -44,7 +49,9 @@ public class WeblogPage implements ShortcodeContext, Serializable, SeoFields {
     private String id = EntityIds.newId();
     private Weblog weblog;
     private String slug;
+    private WeblogPage parent;
     private transient String loadedSlug;
+    private transient String loadedParentId;
     private transient WeblogPageRevision loadedContent;
     private String title;
     private String content;
@@ -101,6 +108,52 @@ public class WeblogPage implements ShortcodeContext, Serializable, SeoFields {
     }
 
     /**
+     * The page this one sits under, of the same weblog, or null for a
+     * top-level page (sites phase 6). It decides the page's address
+     * ({@link #getPath}), the menu dropdown it appears in and its crumbs,
+     * nothing else. Same weblog, two levels and no cycles are the rules'
+     * ({@code PageRules.parentProblem}), re-checked by {@code savePage}.
+     */
+    public WeblogPage getParent() {
+        return parent;
+    }
+
+    public void setParent(WeblogPage parent) {
+        this.parent = parent;
+    }
+
+    /**
+     * This page's ancestors, the top-level one first; empty for a top-level
+     * page. The walk stops at a page already seen, so a cycle written behind
+     * the rules (corrupt data) ends instead of looping. Not mapped: a getter
+     * without a setter.
+     */
+    public List<WeblogPage> getAncestors() {
+        Deque<WeblogPage> ancestors = new ArrayDeque<>();
+        Set<String> seen = new HashSet<>();
+        seen.add(id);
+        for (WeblogPage up = parent; up != null && seen.add(up.getId()); up = up.getParent()) {
+            ancestors.addFirst(up);
+        }
+        return List.copyOf(ancestors);
+    }
+
+    /**
+     * The weblog-relative address: the ancestors' slugs, then this page's
+     * own, joined by {@code /} ({@code services/photography}; {@code about}
+     * for a top-level page). Raw, unencoded: the URL strategy encodes each
+     * segment. Whether the page is a front page does not change it. Computed
+     * on every call, as a parent or a slug may change at any save.
+     */
+    public String getPath() {
+        StringBuilder path = new StringBuilder();
+        for (WeblogPage ancestor : getAncestors()) {
+            path.append(ancestor.getSlug()).append('/');
+        }
+        return path.append(slug).toString();
+    }
+
+    /**
      * The slug this page was LOADED with, snapshotted by a JPA post-load
      * callback (see {@code WeblogPage.orm.xml}) -- the same mechanism entry
      * revisions use. {@code savePage} only ever sees the caller's new value,
@@ -117,13 +170,26 @@ public class WeblogPage implements ShortcodeContext, Serializable, SeoFields {
     }
 
     /**
+     * The id of the parent this page was LOADED with (null for a top-level
+     * page, or one never loaded), snapshotted with {@link #getLoadedSlug}:
+     * with it, {@code savePage} can tell where the page lived before this
+     * save, which is what a rename's or a move's redirect needs. Getter-only,
+     * so not mapped.
+     */
+    public String getLoadedParentId() {
+        return loadedParentId;
+    }
+
+    /**
      * JPA post-load callback; also called by {@code savePage} once a save is
      * stored, so a further save in the same session measures from it. Takes
-     * the slug (see {@link #getLoadedSlug}) and the title and content, the
+     * the slug and parent (see {@link #getLoadedSlug}, {@link
+     * #getLoadedParentId}) and the title and content, the
      * baseline a save's revision is cut from.
      */
     public void snapshotLoaded() {
         this.loadedSlug = slug;
+        this.loadedParentId = parent == null ? null : parent.getId();
         // Built without an id: most loaded pages are never saved, and every
         // load would otherwise draw a UUID. contentBeingReplaced assigns one
         // when the snapshot is going to be stored.

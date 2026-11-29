@@ -255,4 +255,28 @@ class WeblogCreationRulesTest {
 
         assertTrue(keys(bean("travel")).contains("createWeblog.error.handleIsSitePage"));
     }
+
+    /**
+     * A child site page's slug blocks a blog handle as a top-level one does (spec
+     * 2026-11-28-sites-phase6-page-hierarchy, criterion 8): the rule reads every site page of
+     * any status, whatever its depth. A characterisation: no code changed for it.
+     */
+    @Test
+    void handleEqualToChildSitePageSlugRefused() throws Exception {
+        Weblog site = new Weblog();
+        site.setHandle(Weblog.SITE_SPACE_HANDLE);
+        site.setSiteSpace(true);
+        WeblogPage guides = new WeblogPage();
+        guides.setSlug("guides");
+        guides.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        WeblogPage berlin = new WeblogPage();
+        berlin.setSlug("berlin");
+        berlin.setParent(guides);
+        berlin.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        when(weblogs.getSiteSpace()).thenReturn(site);
+        when(pages.getPages(site)).thenReturn(List.of(guides, berlin));
+
+        assertTrue(keys(bean("berlin")).contains("createWeblog.error.handleIsSitePage"));
+        assertTrue(keys(bean("BERLIN")).contains("createWeblog.error.handleIsSitePage"));
+    }
 }

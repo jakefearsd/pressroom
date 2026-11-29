@@ -499,12 +499,45 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   Removing the whole weblog clears the id with its
   pages (`FrontPageInvariantTest`). Saved pages also enter the search index
   (`architecture.md`, "Document kinds"): PUBLISHED and not `noindex`.
+- **Page hierarchy** (V065; spec `2026-11-28-sites-phase6-page-hierarchy-design.md`).
+  `WeblogPage.parent` (ManyToOne, eager, column `parent_id`) names one page of the same weblog;
+  null is top level. `getPath()` is the ancestors' slugs then the page's own, `/`-joined
+  (`services/photography`; `about` at the top), raw, computed per call; `getAncestors()` is the
+  chain, top first, and stops at a page already seen, so corrupt data never loops.
+  - **Slugs stay unique per weblog** at any depth, so every slug lookup (`getPageBySlug`,
+    `PageReference`, `BlockLinks`, `site.frontpage.page`, the API's `slug`) keeps its meaning
+    and the last segment alone names the page.
+  - **Rules**: `PageRules.parentProblem(weblogger, weblog, stored, parentId)` (the parent
+    through `WeblogOwnership.page`) over `business.PageTree.placementFault`, the one generic
+    walk: `parent.invalid` (unknown, foreign, trashed, itself, a cycle, a parent whose own
+    slug breaks today's rules, a chain longer than `MAX_DEPTH + 1`) and `parent.tooDeep`
+    (the parent has a parent, or the page has children of any status, trash included),
+    both 400s on `parent` with no argument. `MAX_DEPTH` is 2. Keeping the parent a page
+    already has passes (a child of a trashed parent still saves). `savePage` re-checks a
+    changed parent as a `WebloggerException` backstop. Every slug rule applies at every
+    depth; `WeblogPageManager.slugBreaksRules` asks the save's own slug checks.
+  - **Lifecycle**: unpublishing, trashing or restoring a parent changes nothing about its
+    children (they stay served at their addresses). `removePage` (and so the purge) moves
+    the children to the deleted page's own parent by one bulk update and refreshes the
+    managed ones; `removePages` needs nothing (the self-FK's `SET NULL`).
+  - **Addresses and rules**: `getWeblogStaticPageURL(Weblog, WeblogPage, boolean)` is the one
+    builder for a page that exists (front-door rules first, then each segment encoded on its
+    own); the slug overload is for a slug naming no page (`PageReference`'s "not yet").
+    `StaticPageCallerSweepTest` fails on a `staticPage(` with a `.slug` argument in a template.
+    A rename mints `SLUG_HISTORY` in path form, from `loadedParentId` + `loadedSlug` (post-load
+    snapshots) to the saved path; a move alone mints nothing and calls
+    `WeblogRedirectManager.recordMove` (re-points rules targeting the old path, removes rules
+    sitting on the new one). A renamed parent mints only its own rule.
+  - **Children lookups**: `getChildren` (any status, nav order), `getPublishedChildren` (from
+    the remembered published list, no query of its own), `hasChildren`.
+  - Block `href`s may name a child by its full path, accepted only when it equals `getPath()`.
 - **A new page with no slug takes it from its title**
   (`WeblogPage.slugFromTitle`: runs of letters and digits, lower-cased, joined
   by hyphens), in the editor and on an API create alike; the derived slug
   meets the rules a typed one does. An existing page's emptied slug is still
   an error, never a silent rename.
-- **Routing**: a published page is served at `/<handle>/<slug>`. **Not
+- **Routing**: a published page is served at `/<handle>/<path>` (`/<handle>/<slug>` at the top
+  level; see "Page hierarchy"). **Not
   `/<handle>/page/<slug>`**, the CUSTOM-template route (see Templates); the
   admin screens once emitted it. `ReservedSlugs` (shared by
   `WeblogPageManager` at save and `WeblogPageRequest` at parse) is the one

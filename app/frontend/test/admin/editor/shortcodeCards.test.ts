@@ -16,4 +16,15 @@ describe('shortcode cards', () => {
     expect(SHORTCODE_CARDS.find((c) => c.name === 'video')?.snippet).toBe('[video id="media-id"]');
     expect(SHORTCODE_CARDS.find((c) => c.name === 'audio')?.snippet).toBe('[audio id="media-id"]');
   });
+
+  it('subpagesCardInsertsTheBareTagWithNoForm', () => {
+    const names = SHORTCODE_CARDS.map((c) => c.name);
+    expect(names.indexOf('subpages')).toBe(names.indexOf('posts') + 1);
+    const card = SHORTCODE_CARDS.find((c) => c.name === 'subpages');
+    expect(card?.snippet).toBe('[subpages]');
+    expect(card?.labelKey).toBe('shortcode.subpages.label');
+    expect(card?.schema).toBeUndefined();
+    expect(card?.hasForm ?? false).toBe(false);
+    expect(card?.usesMediaChooser).toBe(false);
+  });
 });

@@ -469,6 +469,20 @@ caller passes nothing and gets no og:image on such a view, as before.
     $seoBusinessJson
     </script>
         #end
+## A child static page adds one more block: where it sits, as a
+## BreadcrumbList (the same steps as the visible trail, the
+## showPageTrail macro; null for a page with no parent, so every
+## other page is unchanged). Raw titles go over, the JSON writer
+## escapes. Reset first: a #set to null keeps the old value.
+#if ($seoPage)
+#set($seoPageCrumbsJson = false)
+#set($seoPageCrumbsJson = $utils.pageBreadcrumbJsonLd($seoPage.pojo, $seoCanonical, $text.get("discovery.frontPage")))
+#if ($seoPageCrumbsJson)
+    <script type="application/ld+json">
+    $seoPageCrumbsJson
+    </script>
+#end
+#end
     #end
 #end
 
@@ -1459,6 +1473,8 @@ pb- and media class the handlers emit is styled here and every one styled here i
   posts     div.pb-posts (h2.pb-posts-title, div.pb-posts-list > div.pb-post
             (div.pb-post-media > a > picture > img, div.pb-post-body (p.pb-post-date,
             h3.pb-post-title > a)))
+  subpages  div.pb-subpages > ul.pb-subpages-list > li.pb-subpage (a.pb-subpage-title,
+            p.pb-subpage-desc)
   file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
             (div.pb-file-thumb > span.pb-icon.pb-icon-NAME, div.pb-file-body
             (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
@@ -1770,6 +1786,24 @@ pb- and media class the handlers emit is styled here and every one styled here i
 }
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a { color: inherit; text-decoration: none; }
 :where($pressroomContentScope) .pb-posts .pb-post .pb-post-title a:hover { text-decoration: underline; }
+
+/* Subpages: a page's published children as a quiet list, the title linked, the description under it. */
+:where($pressroomContentScope) .pb-subpages { margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0; }
+:where($pressroomContentScope) .pb-subpages-list { margin: 0; padding: 0; list-style: none; }
+:where($pressroomContentScope) .pb-subpage {
+  margin: 0;
+  padding: calc(var(--pb-gap, 1.5rem) / 2) 0;
+  border-top: 1px solid var(--pb-line, rgba(127, 127, 127, .3));
+}
+:where($pressroomContentScope) .pb-subpage:last-child { border-bottom: 1px solid var(--pb-line, rgba(127, 127, 127, .3)); }
+:where($pressroomContentScope) .pb-subpage .pb-subpage-title {
+  font-family: var(--pb-font-heading, inherit);
+  font-size: 1.1em;
+  color: inherit;
+  text-decoration: none;
+}
+:where($pressroomContentScope) .pb-subpage .pb-subpage-title:hover { text-decoration: underline; }
+:where($pressroomContentScope) .pb-subpage .pb-subpage-desc { margin: .15em 0 0; font-size: .9em; color: var(--pb-ink-soft, inherit); }
 
 /* Files: a download card. The thumbnail is a fixed box, so the layout does not shift when a
    preview arrives; the title's link stretches over the whole card. */
@@ -2521,15 +2555,87 @@ itself, as the fallback page template does.
 *#
 #macro(showPageLinks $weblog)
 #set($menuLinks = $model.getMenu($weblog))
+#set($navSubAny = false)
 #if($menuLinks.isEmpty())
 #foreach($navPage in $model.getNavPages($weblog))
+#set($navKids = $model.getNavChildren($weblog, $navPage))
+#if($navKids.isEmpty())
     <li class="page-nav-item"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
+#else
+#set($navSubAny = true)
+    <li class="page-nav-item has-sub"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($navKid in $navKids)<li class="page-nav-item"><a href="$url.staticPage($navKid)">$utils.escapeHTML($navKid.title)</a></li>#end#showNavSubClose()</li>
+#end
 #end
 #else
 #foreach($menuLink in $menuLinks)
+#if($menuLink.children.isEmpty())
     <li class="page-nav-item menu-item"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a></li>
+#else
+#set($navSubAny = true)
+    <li class="page-nav-item menu-item has-sub#if($menuLink.currentSection) current-section#end"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</li>
 #end
 #end
+#end
+#if($navSubAny)
+#showNavSubScript()
+#end
+#end
+
+
+#**
+The one-level dropdown under a nav or menu item that has subpages, in two
+macros because the caller's list items sit between them: the showNavSubOpen
+macro opens the details element and the showNavSubClose macro closes it.
+$subOwner is the item's label, raw; it is escaped here, as the argument of the
+screen-reader label the summary carries ("Pages under X"). The parent stays a
+real link beside it; the summary is the separate control, so Tab reaches the
+link and then the summary and Enter or Space opens it with no script. Never
+rendered open. Every theme reaches these through the showPageLinks macro, and
+frontpage's tabs call them directly.
+*#
+#macro(showNavSubOpen $subOwner)<details class="nav-sub" name="nav-sub"><summary><span class="nav-sub-caret" aria-hidden="true"></span><span class="nav-sub-label">$text.get("weblog.nav.subpagesOf", [$utils.escapeHTML($subOwner)])</span></summary><ul>#end
+#macro(showNavSubClose)</ul></details>#end
+
+
+#**
+The showNavSubScript macro: the dropdowns' one progressive enhancement. Escape
+closes an open dropdown and puts focus back on its summary; a click outside an
+open dropdown closes it. Without it a dropdown still opens and closes from its
+summary. A nav that drew a dropdown calls it once, after its items (a script is
+allowed inside a ul); a nav with none never does, so a blog with no parent
+renders as before. Inline, which the themes' script-src 'self' 'unsafe-inline'
+allows, and it makes no request and names no URL, so it assumes no context
+path. Listeners sit on the document, so they need no element to exist yet, and
+a second copy on one page returns at once. No dollar or hash sign in it: the
+rendering tests read either inside a nav as a leaked Velocity reference.
+*#
+#macro(showNavSubScript)
+<script data-nav-sub>
+(function () {
+  if (window.pressroomNavSub) { return; }
+  window.pressroomNavSub = true;
+  function expanded() {
+    return Array.prototype.slice.call(document.querySelectorAll('details.nav-sub[open]'));
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') { return; }
+    var subs = expanded();
+    if (!subs.length) { return; }
+    var active = document.activeElement;
+    var back = subs[0];
+    subs.forEach(function (sub) {
+      if (sub.contains(active)) { back = sub; }
+      sub.open = false;
+    });
+    back.querySelector('summary').focus();
+  });
+  document.addEventListener('click', function (event) {
+    expanded().forEach(function (sub) {
+      if (!sub.contains(event.target)) { sub.open = false; }
+    });
+  });
+})();
+</script>
 #end
 
 
@@ -2837,7 +2943,7 @@ description, its pages and the blog directory, then the colophon.
             <p class="fd-label" id="fd-sitenav-label">$text.get("discovery.siteNav")</p>
             <ul>
             #foreach($navPage in $model.getNavPages($weblog))
-                <li><a href="$url.staticPage($navPage.slug)">$utils.escapeHTML($navPage.title)</a></li>
+                <li><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
             #end
                 <li><a href="$url.site/pressroom-ui/siteDirectory.rol">$text.get("discovery.directory")</a></li>
             </ul>
@@ -2995,6 +3101,23 @@ the unsubscribe link.
 #end
 #end
 
+
+#**
+Show a child page's breadcrumbs above its title:
+    #showPageTrail($model.page)
+
+$ptPage is the WeblogPageWrapper. The steps are the ones the BreadcrumbList
+carries ($utils.pageTrail: site front page on the platform, the blog, each
+published ancestor, the page), raw, so every name and address is escaped here.
+Every step but the last is a link; the last is text. A page with no parent (or
+the front page at the root) has no steps and prints nothing, byte for byte.
+*#
+#macro(showPageTrail $ptPage)
+#set($ptSteps = $utils.pageTrail($ptPage.pojo, $model.canonicalUrl, $text.get("discovery.frontPage")))
+#if($ptSteps && !$ptSteps.isEmpty())
+<nav class="page-trail" aria-label="$utils.escapeHTML($text.get("weblog.breadcrumbs"))"><ol>#foreach($ptStep in $ptSteps)#if($foreach.hasNext)<li><a href="$utils.escapeHTML($ptStep.url)">$utils.escapeHTML($ptStep.name)</a></li>#else<li><span aria-current="page">$utils.escapeHTML($ptStep.name)</span></li>#end#end</ol></nav>
+#end
+#end
 
 #**
 Show a strand page's parts as a numbered list beneath its text:

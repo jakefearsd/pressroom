@@ -376,7 +376,8 @@ class EntryRendererTest {
 
     @Test
     void theEditorsInsertMenuComesFromTheRenderersOwnRegistry() {
-        assertEquals(16, renderer.shortcodeCards().size(),
+        // 17: phase 5's video and audio cards plus phase 6's [subpages]; each branch counted only its own.
+        assertEquals(17, renderer.shortcodeCards().size(),
                 "the insert menu offers exactly the shortcodes this renderer expands");
         assertEquals("image", renderer.shortcodeCards().get(0).name());
     }

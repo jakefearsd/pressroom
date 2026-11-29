@@ -23,6 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerConfig;
@@ -72,6 +73,10 @@ public class WeblogPageRequest extends WeblogRequest {
     // access. null on every other kind of request.
     private String pageSlug;
 
+    // lightweight: the decoded page path asked for (/<handle>/<parent>/<slug>
+    // is "parent/slug"), set with pageSlug; see getPagePath()
+    private String pagePath;
+
     // lightweight: the request is /<handle>/posts, the post listing's own path
     private boolean postsPath;
 
@@ -81,6 +86,7 @@ public class WeblogPageRequest extends WeblogRequest {
     private WeblogCategory weblogCategory;
     private WeblogPage weblogPageContent;
     private boolean weblogPageContentResolved;
+    private WeblogPage movedPage;
 
     // Page hits
     private boolean websitePageHit;
@@ -150,6 +156,8 @@ public class WeblogPageRequest extends WeblogRequest {
      *   /tags/&lt;tag&gt;+&lt;tag&gt;    tags
      *   /page/&lt;pagelink&gt;     custom page
      *   /posts                the post listing (no context)
+     *   /&lt;slug&gt;               a page
+     *   /&lt;parent&gt;/&lt;slug&gt;      a nested page (sites phase 6)
      * </pre>
      * A null or blank path is the weblog homepage.
      */
@@ -211,9 +219,45 @@ public class WeblogPageRequest extends WeblogRequest {
                 this.tags = parseTags(argument.replace('+', ' '), request);
                 otherPageHit = true;
             }
-            default -> throw new InvalidRequestException("context " + this.context
-                    + "not supported, " + request.getRequestURL());
+            default -> parsePagePath(argument, request);
         }
+    }
+
+    /**
+     * A nested page's path, {@code /<parent>/<slug>} (sites phase 6): at most
+     * {@link PageTree#MAX_DEPTH} segments, each decoded and each one a page's
+     * slug could be. The last is the slug, resolved as a top-level slug is
+     * (see {@link #getWeblogPageContent()}); the whole is the path its real
+     * ancestors must spell. Anything else is the invalid request an unknown
+     * context always was.
+     */
+    private void parsePagePath(String argument, HttpServletRequest request)
+            throws InvalidRequestException {
+
+        String[] rest = argument.split("/", -1);
+        if (rest.length + 1 > PageTree.MAX_DEPTH) {
+            throw new InvalidRequestException("page path deeper than pages go, "
+                    + request.getRequestURL());
+        }
+        String slug = pageSegmentOrReject(this.context, request);
+        StringBuilder path = new StringBuilder(slug);
+        for (String segment : rest) {
+            slug = pageSegmentOrReject(segment, request);
+            path.append('/').append(slug);
+        }
+        this.pagePath = path.toString();
+        this.pageSlug = slug;
+        otherPageHit = true;
+    }
+
+    /** One segment of a page path, decoded, or the invalid request a segment no slug could be is. */
+    private static String pageSegmentOrReject(String segment, HttpServletRequest request)
+            throws InvalidRequestException {
+        String decoded = decodeOrReject(segment, request);
+        if (!isPageSegment(decoded)) {
+            throw new InvalidRequestException("not a page path, " + request.getRequestURL());
+        }
+        return decoded;
     }
 
     /**
@@ -248,12 +292,16 @@ public class WeblogPageRequest extends WeblogRequest {
         // encodes the slug with URLUtilities.encode (a space becomes '+'), and the
         // servlet container's own path decoding never touches '+' -- only URLDecoder
         // does. Without this, a slug with a space round-trips as a literal '+' and 404s.
+        //
+        // A segment that decodes to a slash is no slug either: kept, /a%2Fb
+        // would read as the path a/b and share its cache key.
         String slug = decodeOrReject(this.context, request);
-        if (ReservedSlugs.isReserved(slug)) {
+        if (!isPageSegment(slug)) {
             throw new InvalidRequestException("invalid index page, "
                     + request.getRequestURL());
         }
         this.pageSlug = slug;
+        this.pagePath = slug;
         otherPageHit = true;
     }
 
@@ -333,6 +381,16 @@ public class WeblogPageRequest extends WeblogRequest {
         params.remove("page");
         params.remove("tags");
         return params;
+    }
+
+    /**
+     * Whether a decoded path segment could be a page's slug, at any depth: not
+     * reserved (nor blank), and no slash. Shared with WeblogRequestMapper,
+     * which declines a page path that fails it, so the redirect seam still
+     * answers what no page could ever be.
+     */
+    public static boolean isPageSegment(String decoded) {
+        return !ReservedSlugs.isReserved(decoded) && decoded.indexOf('/') < 0;
     }
 
     boolean isValidDestination(String servlet) {
@@ -430,6 +488,7 @@ public class WeblogPageRequest extends WeblogRequest {
             return false;
         }
         this.pageSlug = front.getSlug();
+        this.pagePath = front.getPath();
         setWeblogPageContent(front);
         return true;
     }
@@ -578,18 +637,56 @@ public class WeblogPageRequest extends WeblogRequest {
     }
 
     /**
+     * The page path this request asked for, decoded: {@code services/photography}
+     * for a nested page, the slug itself for a top-level one, the front page's
+     * path once {@link #resolveFrontDoor()} has made a root its page. Null on
+     * every other kind of request. Set during parsing with no database access;
+     * it is what the cache key carries, so a request for the wrong parent never
+     * shares the bytes of the page's real address. A slug set alone (by
+     * {@link #setPageSlug}) is its own path.
+     */
+    public String getPagePath() {
+        return pagePath != null ? pagePath : pageSlug;
+    }
+
+    public void setPagePath(String pagePath) {
+        this.pagePath = pagePath;
+    }
+
+    /**
+     * The published page whose slug is this request's last segment but whose
+     * real path is another, or null: the page the servlet answers with a 301
+     * when no redirect rule has. Resolved with {@link #getWeblogPageContent()}.
+     */
+    public WeblogPage getMovedPage() {
+        getWeblogPageContent();
+        return movedPage;
+    }
+
+    /**
      * The published {@link WeblogPage} resolved from {@link #getPageSlug()},
-     * or null on every other kind of request, or when the slug does not name
-     * a published page. Resolved lazily, on first call, against the
-     * database -- and memoized, including a null answer, so that repeat
-     * calls (the servlet's template selection, then the model, on the same
-     * request) cost one lookup rather than one each. A cache hit never
+     * or null on every other kind of request, when the slug does not name
+     * a published page, or when that page's path is not
+     * {@link #getPagePath()} (then it is {@link #getMovedPage()}). Resolved
+     * lazily, on first call, against the database -- and memoized,
+     * including a null answer, so that repeat calls (the servlet's template
+     * selection, then the model, on the same request) cost one lookup rather
+     * than one each. A cache hit never
      * reaches this getter at all, since the servlet only calls it after a
      * cache miss.
      */
     public WeblogPage getWeblogPageContent() {
         if (!weblogPageContentResolved) {
-            weblogPageContent = lookUpPage(pageSlug);
+            WeblogPage page = lookUpPage(pageSlug);
+            // The last segment names the page; the rest must be its real
+            // ancestors. A mismatch (an old address after a move, a wrong
+            // parent) is no content -- the servlet's decided 404 -- and the
+            // page is remembered for the 301 that follows.
+            if (page != null && !page.getPath().equals(getPagePath())) {
+                movedPage = page;
+                page = null;
+            }
+            weblogPageContent = page;
             weblogPageContentResolved = true;
         }
         return weblogPageContent;

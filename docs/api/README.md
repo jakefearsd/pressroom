@@ -70,6 +70,10 @@ worked changes):
   `ADMIN` token); MCP `weblogs` `get_menu` and `set_menu`. New problem codes `menu.tooMany`,
   `menuItem.kindUnknown`, `menuItem.fieldNotForKind`, `menuItem.pageUnknown`, `menuItem.categoryUnknown`,
   `menuItem.urlInvalid`. See [Menu](#menu).
+- Pages nest: a page view gains `parent` (absent at the top level) and a read-only `path`
+  (`services/photography`); create and `PATCH` take `parent`, and `clear: ["parent"]` makes a page top level.
+  A menu `PAGE` item gains an optional `children` flag. New problem codes `parent.invalid`, `parent.tooDeep` and
+  `menuItem.childrenNotPage`. See [Pages](#pages) and [Menu](#menu).
 - A weblog reads and writes `privacyPage`, the id of one of its published pages that its footer's privacy link
   points to (else the install's privacy page); anything else is a 400 `privacyPage.invalid`, and
   `"clear": ["privacyPage"]` removes it. See [Site administration](#site-administration).
@@ -812,7 +816,10 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `menuItem.fieldNotForKind` | 400 | `invalid-request` | A menu item carries a target its kind does not use (a `PAGE` item with a `url`). |
 | `menuItem.pageUnknown` | 400 | `invalid-request` | A menu item's `page` is not the id of a page of this weblog. |
 | `menuItem.categoryUnknown` | 400 | `invalid-request` | A menu item's `category` is not the id of a category of this weblog. |
+| `menuItem.childrenNotPage` | 400 | `invalid-request` | A menu item that is not a `PAGE` one carries `children: true`. |
 | `menuItem.urlInvalid` | 400 | `invalid-request` | A menu item's `url` is not an absolute `http`, `https` or `mailto` address, or carries a user name or password. |
+| `parent.invalid` | 400 | `invalid-request` | A page's `parent` is not a live page of this weblog it may sit under: unknown, another weblog's, in the trash, the page itself, or a page whose own slug breaks today's rules. One body for every case. |
+| `parent.tooDeep` | 400 | `invalid-request` | Pages nest two levels deep: the `parent` has a parent itself, or the page has children (any status, the trash included). |
 | `http.error` | the reply's (4xx) | `about:blank` | MCP only: a REST reply with no problem body of its own; `title` is the status phrase. |
 
 A 400 or 409 about one field carries `errors: [{"field", "message"}]`, where
@@ -1689,6 +1696,22 @@ POST   /api/v1/weblogs/{handle}/pages/{id}/revisions/{revisionId}/restore  put a
 > It moves the page to the trash, as `DELETE` on an entry does. To remove a
 > page for good, trash it and then call `delete-forever`.
 
+### Page paths and old addresses
+
+Every page view carries a read-only `path`: the weblog-relative address readers type after the blog's root,
+`services/photography` for a page `photography` under `services`, and just the slug (`about`) at the top level,
+the same for a front page (`absoluteUrl` and `frontDoor` say where it is served). It is computed, so renaming or
+moving a page, or renaming its parent, changes it. The old address answers a 301 to the new one, query string
+kept. A rename of the page's own slug records a redirect (listed under [Redirects](#redirects), from the old path to
+the new). A move records nothing: any address whose last segment is a published page's slug, but whose parents are
+not that page's (its old place, or a wrong parent), answers a 301 to where the page is now, so a renamed parent
+redirects itself and its children follow, and deleting a parent for good re-parents its children to its own parent
+and their old addresses follow too. A redirect you made for an old address wins over the automatic one; a redirect
+whose source is a live page's address is never consulted. An address with a trailing slash, or deeper than two
+segments, is not a page address. Trashing or unpublishing a parent leaves its children as they were (served, but
+out of the nav and the dropdown until the parent is published again). Over MCP: `pages create` / `update` take `parent`, `clear` takes `parent`, and `pages
+list` / `get` return `parent` and `path`.
+
 ### Page preview
 
 `POST .../pages/{id}/preview` with `{"text": "..."}` renders that Markdown as the
@@ -1822,12 +1845,13 @@ omitted), and create and `PATCH` accept them:
 | `searchDescription` | The meta description search engines and share previews show. Trimmed; at most 255 characters. |
 | `canonicalUrl` | An absolute `http`/`https` URL the page canonicalises to, by the validator the page and entry editors use; anything else is a 400 on `canonicalUrl`. |
 | `noindex` | `true` asks search engines not to index the page. Not clearable. |
+| `parent` | The id of the page this one sits under (`PageView.parent`, absent at the top level). Pages nest two levels deep: the parent must be a live, top-level page of this weblog, and a page with children of any status (the trash included) cannot take one. Another weblog's page, a trashed or unknown id, the page itself and a cycle are one `parent.invalid` 400 on `parent` (nothing says which; no 404 or 403 of its own), and a depth over two is `parent.tooDeep`. A `PATCH` without `parent` leaves it alone, `null` is absent, and `clear: ["parent"]` moves the page to the top level. |
 | `ogImageId` | The share image: the id of an image in this weblog's media, outside any private directory, the rule entry writes apply. Another weblog's media id, a non-image or an unknown id is a 400 on `ogImageId`; sending back the stored id is not re-checked. |
 
 These follow the entry fields' rules, and as on an entry write a refused page
 write lists every bad field in `errors` and changes nothing. A `PATCH` that
 omits a field leaves it alone; `clear` removes `metaTitle`,
-`searchDescription`, `canonicalUrl` or `ogImageId` (see [Removing a
+`searchDescription`, `canonicalUrl`, `ogImageId` or `parent` (see [Removing a
 value](#removing-a-value)), and `clear` on a create is a 400. A duplicate
 slug is still a 409, reported once every field has passed.
 
@@ -1984,6 +2008,16 @@ and a link (and the featured image when it is public). It renders nothing at all
 
 A post published later by the schedule appears in the next render; the list
 follows the weblog's content (edits, trash, unpublish) like any other text.
+
+### `[subpages]` (no attributes, no body)
+
+The current page's published child pages that show in the menu, in menu order,
+each as a linked title with its search description under it. Put it on a section
+page and its links to its children keep themselves current. It renders nothing
+at all (no heading) in a post, on a page with no such children, and in the
+preview of a page that is not saved yet. Unknown attributes are ignored. A page
+parent is set in the editor's page settings, the Pages screen or the API
+`parent` field.
 
 ### `[section]` (needs a body)
 
@@ -2173,6 +2207,7 @@ A saved menu changes the next render of every page. Each item:
 | `category` | A `CATEGORY` item's category: the id of a category of this weblog (a rename keeps the item). |
 | `url` | A `URL` item's address: an absolute `http` or `https` address with no user name or password, or a `mailto:` address; at most 2048 characters. `javascript:`, `data:`, `//host` and anything else are refused. |
 | `label` | Shown instead of the target's own title, at most 80 characters, plain text. Required on a `URL` item. |
+| `children` | Optional boolean, a `PAGE` item only: `true` shows the page's published, show-in-nav subpages as a dropdown under it. Omitted is `false`, and every item is read back with it, so a menu written by an agent that predates it is unchanged. `true` on any other kind is a 400 `menuItem.childrenNotPage` on `items[i].children`. |
 
 An item carries only its kind's field (a blank one counts as absent), and a menu holds at most 50 items. A
 refused `PUT` stores nothing and reports every broken rule on its item's index:
