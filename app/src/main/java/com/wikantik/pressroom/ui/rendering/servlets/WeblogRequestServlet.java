@@ -64,9 +64,21 @@ abstract class WeblogRequestServlet<R extends WeblogRequest> extends HttpServlet
         return true;
     }
 
+    /**
+     * Answers a request that is not this servlet's own kind before it is parsed as one, returning
+     * true when it did. None here; the preview hands its media route to the media servlet.
+     */
+    boolean answeredBeforeParsing(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        return false;
+    }
+
     @Override
     protected final void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if (answeredBeforeParsing(request, response)) {
+            return;
+        }
         R parsed;
         Weblog weblog;
         try {

@@ -1,7 +1,11 @@
 package com.wikantik.pressroom.ui.restapi;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
@@ -9,7 +13,7 @@ import com.wikantik.pressroom.business.ContentHashes;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.fetch.FetchRefusal;
-import com.wikantik.pressroom.business.fetch.FetchedDocument;
+import com.wikantik.pressroom.business.fetch.FetchedFile;
 import com.wikantik.pressroom.business.fetch.FetchedImage;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -21,13 +25,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * One image import from a public URL, shared by the media import endpoint
+ * One import from a public URL, shared by the media import endpoint
  * and the entry writes that import, so they cannot drift on what an import
  * is. The fetched bytes are stored through {@link MediaUploads#store}, the
  * path a browser upload takes, so every upload rule applies. Bytes already in
  * the target directory (matched by content hash) return that file instead of
  * a copy, which makes a retried or re-run publish cost a download, not a
- * duplicate.
+ * duplicate. A file import arrives as a temp file and is streamed from it;
+ * the temp file is deleted once the import is decided, whatever the outcome.
  *
  * <p>Each import commits ({@code weblogger.flush()}) before it returns:
  * creating a media file writes its bytes to disk at once, so an import that
@@ -70,28 +75,138 @@ public final class MediaImports {
     public static Imported importImage(Weblogger weblogger, RemoteImageFetcher fetcher, Weblog weblog,
                                        MediaFileDirectory directory, String url, String name, String altText)
             throws ImportRefused, WebloggerException {
-        return run(weblogger, weblog, directory, url, altText, () -> {
-            FetchedImage image = fetcher.fetch(url, MediaUploads.maxFileBytes(), name);
-            return new FetchedDocument(image.fileName(), image.kind().contentType(), image.bytes());
-        });
+        return run(weblogger, weblog, directory, url, altText,
+                () -> new InMemory(fetcher.fetch(url, MediaUploads.maxFileBytes(), name)));
     }
 
     /**
      * {@link #importImage} for a file of any type: the upload rules (allowed
      * and forbidden extensions, quota, size) decide what is stored, exactly as
-     * for a browser upload.
+     * for a browser upload. The fetch is handed both limits, the video and
+     * audio one and the per-file one, and the fetched bytes choose which
+     * applies; the body streams to a temp file, never into memory.
      */
     public static Imported importFile(Weblogger weblogger, RemoteImageFetcher fetcher, Weblog weblog,
                                       MediaFileDirectory directory, String url, String name, String altText)
             throws ImportRefused, WebloggerException {
-        return run(weblogger, weblog, directory, url, altText,
-                () -> fetcher.fetchFile(url, MediaUploads.maxFileBytes(), name));
+        return run(weblogger, weblog, directory, url, altText, () -> new OnDisk(
+                fetcher.fetchMedia(url, MediaUploads.maxFileBytes(), MediaUploads.maxAvBytes(), name)));
     }
 
     /** Fetches the bytes of one import. */
     @FunctionalInterface
     private interface Fetch {
-        FetchedDocument get() throws FetchRefusal;
+        Fetched get() throws FetchRefusal;
+    }
+
+    /** What one import fetched, ready to store; closing it releases whatever holds the bytes. */
+    private interface Fetched extends AutoCloseable {
+        long size();
+
+        String sha256Hex();
+
+        MediaUploads.Source source();
+
+        @Override
+        void close();
+    }
+
+    /** An image, already in memory under the per-file limit. */
+    private record InMemory(FetchedImage image) implements Fetched {
+        @Override
+        public long size() {
+            return image.size();
+        }
+
+        @Override
+        public String sha256Hex() {
+            return ContentHashes.sha256Hex(image.bytes());
+        }
+
+        @Override
+        public MediaUploads.Source source() {
+            return MediaUploads.Source.of(image.fileName(), image.kind().contentType(), image.bytes());
+        }
+
+        @Override
+        public void close() {
+            // nothing holds it but the array
+        }
+    }
+
+    /**
+     * A file in a temp file: hashed while it streamed there, stored by
+     * streaming from it. Closing closes every stream the store opened on it
+     * (the store hands a stream to the media file and does not close it), then
+     * deletes it.
+     */
+    private static final class OnDisk implements Fetched {
+        private final FetchedFile file;
+        private final List<InputStream> opened = new ArrayList<>();
+
+        OnDisk(FetchedFile file) {
+            this.file = file;
+        }
+
+        @Override
+        public long size() {
+            return file.size();
+        }
+
+        @Override
+        public String sha256Hex() {
+            return file.sha256Hex();
+        }
+
+        @Override
+        public MediaUploads.Source source() {
+            MediaUploads.Source disk = MediaUploads.Source.of(file.fileName(), file.contentType(), file.path(),
+                    file.size());
+            return new MediaUploads.Source() {
+                @Override
+                public String fileName() {
+                    return disk.fileName();
+                }
+
+                @Override
+                public String contentType() {
+                    return disk.contentType();
+                }
+
+                @Override
+                public long size() {
+                    return disk.size();
+                }
+
+                @Override
+                public boolean isEmpty() {
+                    return disk.isEmpty();
+                }
+
+                @Override
+                public InputStream openStream() throws IOException {
+                    InputStream in = disk.openStream();
+                    opened.add(in);
+                    return in;
+                }
+            };
+        }
+
+        // PMD reads the loop variable as a resource this method opened and leaves open; it is
+        // closed right below, and the streams were opened (and handed to the store) by source().
+        @SuppressWarnings("PMD.CloseResource")
+        @Override
+        public void close() {
+            for (InputStream in : opened) {
+                try {
+                    in.close();
+                } catch (IOException cleanup) {
+                    // Cleanup only: the import is decided, and deleting the file below frees it anyway.
+                    IMPORT_LOG.debug("Could not close a stream on an import's temp file", cleanup);
+                }
+            }
+            file.close();
+        }
     }
 
     private static Imported run(Weblogger weblogger, Weblog weblog, MediaFileDirectory directory, String url,
@@ -99,11 +214,10 @@ public final class MediaImports {
         long started = System.nanoTime();
         String outcome = "error";
         long bytes = 0;
-        try {
-            FetchedDocument fetched = fetch.get();
+        try (Fetched fetched = fetch.get()) {
             bytes = fetched.size();
             MediaFileManager mfm = weblogger.getMediaFileManager();
-            MediaFile existing = mfm.getMediaFileByContentHash(directory, ContentHashes.sha256Hex(fetched.bytes()));
+            MediaFile existing = mfm.getMediaFileByContentHash(directory, fetched.sha256Hex());
             if (existing != null) {
                 if (altText != null && existing.getAltText() == null) {
                     existing.setAltText(altText);
@@ -114,9 +228,7 @@ public final class MediaImports {
                 return new Imported(existing, false);
             }
             PressroomMessages messages = new PressroomMessages();
-            MediaUploads.Result stored = MediaUploads.store(
-                    MediaUploads.Source.of(fetched.fileName(), fetched.contentType(), fetched.bytes()),
-                    weblog, directory, mfm, messages);
+            MediaUploads.Result stored = MediaUploads.store(fetched.source(), weblog, directory, mfm, messages);
             if (stored.file() == null) {
                 outcome = stored.status();
                 throw new ImportRefused(stored.status(), stored.detail(), null);

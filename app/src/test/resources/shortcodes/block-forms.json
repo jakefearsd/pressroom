@@ -189,5 +189,71 @@
     },
     "extras": [],
     "text": "[file id=\"m1\" title=\"CV\"]"
+  },
+  {
+    "note": "video with poster, captions, lang, label and a caption body",
+    "block": "video",
+    "values": {
+      "id": "m1",
+      "poster": "m3",
+      "captions": "m2",
+      "lang": "de",
+      "label": "Deutsch",
+      "body": "Filmed at dawn"
+    },
+    "extras": [],
+    "text": "[video id=\"m1\" poster=\"m3\" captions=\"m2\" lang=\"de\" label=\"Deutsch\"]Filmed at dawn[/video]"
+  },
+  {
+    "note": "audio with a caption",
+    "block": "audio",
+    "values": {
+      "id": "m1",
+      "body": "Recorded live"
+    },
+    "extras": [],
+    "text": "[audio id=\"m1\"]Recorded live[/audio]"
+  },
+  {
+    "note": "audio with no caption is written without a closer",
+    "block": "audio",
+    "values": {
+      "id": "m1"
+    },
+    "extras": [],
+    "text": "[audio id=\"m1\"]"
+  },
+  {
+    "note": "video url only (embed) round-trips",
+    "block": "video",
+    "values": {
+      "url": "https://youtu.be/dQw4w9WgXcQ"
+    },
+    "extras": [],
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\"]"
+  },
+  {
+    "note": "video embed with url and caption",
+    "block": "video",
+    "values": {
+      "url": "https://youtu.be/dQw4w9WgXcQ",
+      "caption": "Recorded at the festival"
+    },
+    "extras": [],
+    "text": "[video url=\"https://youtu.be/dQw4w9WgXcQ\" caption=\"Recorded at the festival\"]"
+  },
+  {
+    "note": "video with an unknown attribute keeps it",
+    "block": "video",
+    "values": {
+      "id": "m1"
+    },
+    "extras": [
+      [
+        "autoplay",
+        "yes"
+      ]
+    ],
+    "text": "[video id=\"m1\" autoplay=\"yes\"]"
   }
 ]

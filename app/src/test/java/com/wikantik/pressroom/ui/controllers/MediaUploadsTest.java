@@ -45,7 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -172,6 +174,38 @@ class MediaUploadsTest {
         assertTrue(java.util.Arrays.equals(bytes, stored.getInputStream().readAllBytes()));
     }
 
+    /** A fetched file's temp file is streamed to the store, not read into memory first; empty is refused the same. */
+    @Test
+    void aFileSourceReachesCreateMediaFileAsAStreamOverTheFile() throws Exception {
+        byte[] bytes = "WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Path file = Files.createTempFile("media-uploads-test-", ".tmp");
+        try {
+            Files.write(file, bytes);
+            MediaFileManager manager = mock(MediaFileManager.class);
+
+            MediaUploads.Result r = MediaUploads.store(MediaUploads.Source.of("subs.vtt", "text/vtt", file,
+                    bytes.length), weblog, dir, manager, new PressroomMessages());
+
+            assertEquals("created", r.status());
+            ArgumentCaptor<MediaFile> captor = ArgumentCaptor.forClass(MediaFile.class);
+            verify(manager).createMediaFile(org.mockito.ArgumentMatchers.eq(weblog), captor.capture(), any());
+            MediaFile stored = captor.getValue();
+            assertEquals("subs.vtt", stored.getName());
+            assertEquals("text/vtt", stored.getContentType());
+            assertEquals(bytes.length, stored.getLength());
+            try (java.io.InputStream in = stored.getInputStream()) {
+                assertFalse(in instanceof java.io.ByteArrayInputStream, "streamed from the file");
+                assertTrue(java.util.Arrays.equals(bytes, in.readAllBytes()));
+            }
+
+            MediaUploads.Result empty = MediaUploads.store(MediaUploads.Source.of("subs.vtt", "text/vtt", file, 0),
+                    weblog, dir, manager, new PressroomMessages());
+            assertEquals("The file is empty.", empty.detail());
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
     @Test
     void anEmptyByteArraySourceIsRefusedBeforeTheManager() throws Exception {
         MediaFileManager manager = mock(MediaFileManager.class);
@@ -192,5 +226,67 @@ class MediaUploadsTest {
         weblogger.getPropertiesManager().saveProperties(config);
 
         assertEquals(2L * 1024 * 1024, MediaUploads.maxFileBytes());
+    }
+
+    @Test
+    void vttAndM4aGetCanonicalStoredTypes() throws Exception {
+        MediaFileManager manager = mock(MediaFileManager.class);
+        byte[] bytes = {1, 2, 3};
+
+        MediaUploads.store(MediaUploads.Source.of("a.vtt", "application/octet-stream", bytes), weblog, dir, manager,
+                new PressroomMessages());
+        MediaUploads.store(MediaUploads.Source.of("b.m4a", null, bytes), weblog, dir, manager,
+                new PressroomMessages());
+
+        ArgumentCaptor<MediaFile> captor = ArgumentCaptor.forClass(MediaFile.class);
+        verify(manager, times(2))
+                .createMediaFile(eq(weblog), captor.capture(), any());
+        assertEquals("text/vtt", captor.getAllValues().get(0).getContentType());
+        assertEquals("audio/mp4", captor.getAllValues().get(1).getContentType());
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("application/octet-stream", "a.vtt"));
+    }
+
+    /** Characterisation: passes against the old code too; the old extension lookup is unchanged for non-AV files. */
+    @Test
+    void otherFilesClaimingOctetStreamKeepTheirOldEffectiveTypes() {
+        assertEquals("image/png", MediaUploads.effectiveContentType("application/octet-stream", "a.png"));
+        // the JDK type map does not know pdf, so the generic type stays
+        assertEquals("application/octet-stream", MediaUploads.effectiveContentType("application/octet-stream", "a.pdf"));
+    }
+
+    /** A browser's text/plain for a captions file is stored as text/vtt; on a video or audio name it stays as claimed. */
+    @Test
+    void textPlainOnAVttIsStoredAsCaptions() {
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/plain", "de.vtt"));
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/plain; charset=UTF-8", "de.vtt"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "clip.mp4"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "song.mp3"));
+        assertEquals("text/plain", MediaUploads.effectiveContentType("text/plain", "notes.txt"));
+        // a captions claim is stored as its canonical type, parameters dropped
+        assertEquals("text/vtt", MediaUploads.effectiveContentType("text/vtt; charset=utf-8", "de.vtt"));
+    }
+
+    @Test
+    void anHtmlNamedVideoStaysVideo() {
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("video/mp4", "evil.html"));
+    }
+
+    /**
+     * A video, audio or captions file is stored under its one canonical type, whatever alias was sent:
+     * the players and Range read the stored type alone, so an application/ogg .ogg stored as sent would
+     * never play.
+     */
+    @Test
+    void videoAudioAndCaptionsAreStoredUnderTheirCanonicalType() {
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("application/ogg", "song.ogg"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("application/ogg", "voice.opus"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("audio/x-vorbis+ogg", "song.ogg"));
+        assertEquals("audio/ogg", MediaUploads.effectiveContentType("audio/opus", "voice.opus"));
+        assertEquals("audio/mp4", MediaUploads.effectiveContentType("audio/x-m4a", "a.m4a"));
+        assertEquals("audio/mpeg", MediaUploads.effectiveContentType("audio/mp3", "a.mp3"));
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("video/x-m4v", "a.m4v"));
+        assertEquals("video/mp4", MediaUploads.effectiveContentType("VIDEO/MP4; codecs=avc1", "a.mp4"));
+        // application/ogg on a name that is not ours stays as claimed: not video, not audio
+        assertEquals("application/ogg", MediaUploads.effectiveContentType("application/ogg", "film.ogv"));
     }
 }

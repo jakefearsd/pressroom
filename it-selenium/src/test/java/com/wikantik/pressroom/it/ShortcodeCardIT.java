@@ -63,7 +63,7 @@ class ShortcodeCardIT extends PressroomIT {
         // rather than an accident.
         $$("#shortcodeInsertMenu .shortcode-card").shouldHave(exactTexts(
                 "Image…", "Photo gallery", "Map with pins",
-                "Call to action", "Questions and answers", "Video", "Contact form",
+                "Call to action", "Questions and answers", "Video", "Audio", "Contact form",
                 "Subscribe form", "Hero banner", "Feature columns", "Cards", "Timeline",
                 "Latest posts", "Section", "Document download"));
 

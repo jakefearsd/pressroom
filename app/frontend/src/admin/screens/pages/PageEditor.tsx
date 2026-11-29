@@ -440,14 +440,17 @@ function PageForm({ handle, page, onSaved }: {
         </ConfirmDialog>
       ) : null}
       {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser === 'ogImage'}
+        <MediaChooser handle={handle} imagesOnly={chooser === 'ogImage'} hideCaptions
                       onSelect={(media) => {
                         const target = chooser;
                         setChooser(null);
                         if (target === 'ogImage') {
                           set('ogImageId', media.id);
                         } else {
-                          editor.current?.insert(mediaInsertText(media));
+                          const text = mediaInsertText(media);
+                          if (text !== null) {
+                            editor.current?.insert(text);
+                          }
                         }
                       }}
                       onCancel={() => { setChooser(null); }} />

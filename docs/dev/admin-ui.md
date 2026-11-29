@@ -63,9 +63,13 @@ server-rendered is listed under "What stays JSP, and why".
   (`.empty-state`: one sentence, at most one primary action), `StatusPill` (`.status-pill.status-<state>`, the one
   pill for every entry and page state, plus the `unsaved` state of a new entry), `DateTime`, `Pager`,
   `PasswordFields` (show/hide and the "match" line).
-- **`screens/media/MediaChooser`**: `<MediaChooser handle imagesOnly? onSelect(choice) onCancel />`,
-  `choice = {id, name, url, isImage, file}`; `imagesOnly` lists images outside private folders (what featured and
-  share images accept). It does not close itself; the host unmounts it in `onSelect` or `onCancel`.
+- **`screens/media/MediaChooser`**: `<MediaChooser handle imagesOnly? kinds? hideCaptions? onSelect(choice) onCancel />`,
+  `choice = {id, name, url, isImage, contentType, file}`; `imagesOnly` lists images outside private folders (what
+  featured and share images accept). `kinds` (`image`, `video`, `audio`, `captions`) lists one kind of file, outside
+  private folders (a player's files are public): the list API narrows by video, audio or other, and the chooser keeps
+  what `mediaKindOf` (`screens/media/shared.ts`, a hand mirror of `MediaKinds.kindOf`) says is of the kind, so a stored
+  text/html named .mp4 is never offered. `hideCaptions` is for the insert choosers (a `.vtt` is not insertable alone).
+  It does not close itself; the host unmounts it in `onSelect` or `onCancel`.
 - **`editor/CodeMirrorField` + `editor/EditorSurface`**: the Markdown surface the entry and page editors share
   (`kind="page"` picks the page preview routes): toolbar, write/split/preview with the weblog's theme in the frame,
   media insert, shortcodes (`shortcodeCards.ts`), word count and reading time. A page has one save, so Ctrl+S and
@@ -314,9 +318,24 @@ around the caret. Save writes only that block's text.
   chooser lists every file, not only images) and an optional `title`; no body.
   `blockForms.test.tsx` drives its Insert form, `FileBlockIT` does it in a
   browser and reads the card in the preview.
+- **The `video` and `audio` blocks** (Sites phase 5): `chooserKindOf(block, field)` (`blockSchemas.ts`) says which
+  chooser a media field opens (video `id` video files, `poster` images, `captions` `.vtt` files, audio `id` audio
+  files). The video form takes a file (`id`) or a YouTube or Vimeo `url`; `validateBlock` refuses a video with neither
+  (`block.video.error.source`). The `caption` field is the embed's caption (the `url` form reads only the `caption`
+  attribute); the markdown body is the caption of a file. Hints under the url and captions fields and a line at the top
+  of the form say so; the captions hint nudges and never blocks. Once a file is chosen the empty `caption` field is
+  hidden, once an address is given the empty body is (`irrelevantCaption`); a caption already written stays in sight.
+  A video or audio block with no caption is written as the bare tag (`[video id="m1"]`, `BARE_WHEN_EMPTY` in
+  `blockModel.ts`), as the chooser's insert writes it; every other block keeps the closer of an empty body.
+- **The captions chooser** asks `GET .../media?type=captions` (the stored `text/vtt` files, narrowed before paging), so
+  documents cannot crowd caption files out.
+- **The upload screen** shows the limit of the files chosen (`limits.uploadFileBytes` for images, documents and
+  captions, `limits.uploadAvBytes` for video and audio, from `/v1/meta`; nothing is shown or enforced when the meta names
+  none) and refuses a file over it before sending, naming the limit and the local-network route.
 - **`mediaInsertText`** (`editor/mediaInsert.ts`) is the one place that turns a
-  chosen media file into text: `[image id=".."]` for an image, `[file id=".."]`
-  for anything else. The toolbar's media chooser (entries and pages) and
+  chosen media file into text: `[image id=".."]` for an image, `[video id=".."]` /
+  `[audio id=".."]` for those files (by stored type, the name only when the type says nothing), null for a `.vtt`
+  (not insertable alone), `[file id=".."]` for anything else. The toolbar's media chooser (entries and pages) and
   "new entry from media" (`?mediaId=`) both go through it; none of them writes
   a hand-built link or `<img>` any more (the old `markdownLink` is gone). An id
   holding a quote or bracket throws: ids are server-generated.

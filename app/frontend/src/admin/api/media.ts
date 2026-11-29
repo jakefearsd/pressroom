@@ -9,7 +9,7 @@ export type MediaCrop = components['schemas']['MediaCrop'];
 export type DirectoryView = components['schemas']['DirectoryView'];
 export type UploadResponse = components['schemas']['UploadResponse'];
 
-/** What GET .../media can be asked: a folder, name prefix, type (image, video, audio, other), sort. */
+/** What GET .../media can be asked: a folder, name prefix, type (image, video, audio, other, captions), sort. */
 export interface MediaFilter {
   directoryId?: string | undefined;
   q?: string | undefined;

@@ -6,6 +6,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import com.wikantik.pressroom.business.EntryRenderer;
+import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import com.wikantik.pressroom.ui.restapi.ColumnLimits;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -309,6 +311,23 @@ class EntriesWriteApiEditsTest {
         assertEquals("<p>The jetty. The beach. The beach.</p>", view.get("html").asString());
         nothingSaved();
         verify(fx.weblogger, never()).flush();
+    }
+
+    /**
+     * The editor shows the preview on the main address, so the entry renders as the owner's preview
+     * there (a custom-domain blog's players then fetch from the preview's media route), and only for
+     * the render.
+     */
+    @Test
+    void thePreviewRendersAsTheOwnersPreview() throws Exception {
+        EntryRenderer renderer = echoingRenderer();
+        doAnswer(inv -> "<p>" + PreviewRendering.active() + "</p>").when(renderer).transformedText(any());
+
+        JsonNode view = json(fx.send(post("/v1/weblogs/myblog/entries/preview").content("{\"text\":\"x\"}"))
+                .andExpect(status().isOk()));
+
+        assertEquals("<p>true</p>", view.get("html").asString());
+        assertFalse(PreviewRendering.active());
     }
 
     @Test

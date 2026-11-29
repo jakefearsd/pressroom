@@ -28,6 +28,7 @@ import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.ui.core.PressroomContext;
@@ -42,6 +43,8 @@ import jakarta.servlet.jsp.PageContext;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 
 /**
@@ -56,6 +59,11 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     private static final long serialVersionUID = 1L;
 
     private static final Logger log = LoggerFactory.getLogger(PreviewServlet.class);
+
+    /** A media file of a weblog, under the preview root: the handle, then the id ({@code HTMLSanitizer}'s id rule). */
+    private static final Pattern MEDIA_ROUTE = Pattern.compile("/([A-Za-z0-9_-]+)/mediaresource/([A-Za-z0-9-]{1,64})");
+
+    private static final String MEDIA_SERVLET = "/pressroom-ui/rendering/media-resources";
     
     
     private final transient Weblogger weblogger;
@@ -88,6 +96,39 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     @Override
     WeblogPreviewRequest parseRequest(HttpServletRequest request) throws WebloggerException {
         return new WeblogPreviewRequest(weblogger, request);
+    }
+
+    /**
+     * The preview's media route, {@code /<handle>/mediaresource/<id>} under this servlet: what a
+     * custom-domain blog's players fetch from in the owner's preview ({@code AvMarkup}, and what {@code
+     * PreviewURLStrategy} gives every media URL). The preview runs on the main address, where the
+     * domain's own {@code /mediaresource/<id>} is nobody's. Only the weblog's editors are handed the file,
+     * forwarded to the media servlet, which applies every rule it applies to the domain's route (another
+     * weblog's or an unknown id, a private folder, byte ranges); anyone else gets the 404 the rest of
+     * the preview gives them.
+     */
+    @Override
+    boolean answeredBeforeParsing(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String pathInfo = request.getPathInfo();
+        Matcher media = pathInfo == null ? null : MEDIA_ROUTE.matcher(pathInfo);
+        if (media == null || !media.matches()) {
+            return false;
+        }
+        Weblog weblog;
+        try {
+            weblog = weblogger.getWeblogManager().getWeblogByHandle(media.group(1), Boolean.TRUE);
+        } catch (WebloggerException e) {
+            log.debug("could not look up weblog {} for a preview media file", media.group(1), e);
+            weblog = null;
+        }
+        if (weblog == null || !WeblogEditors.requesterMayEdit(weblog, weblogger.getUserManager())) {
+            RenderingServletUtils.sendNotFound(response);
+            return true;
+        }
+        request.getRequestDispatcher(MEDIA_SERVLET + '/' + weblog.getHandle() + '/' + media.group(2))
+                .forward(request, response);
+        return true;
     }
 
     // Gated by the editors check below, not by how the site space is reached.
@@ -178,11 +219,14 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         
         
-        if (RenderingServletUtils.renderAndFlush(page, model,
-                PressroomConstants.TWENTYFOUR_KB_IN_BYTES, contentType,
+        // as the owner's preview on the main address (PreviewRendering): a
+        // custom-domain blog's players fetch from the media route above
+        String type = contentType;
+        if (PreviewRendering.render(() -> RenderingServletUtils.renderAndFlush(page, model,
+                PressroomConstants.TWENTYFOUR_KB_IN_BYTES, type,
                 "page " + page.getId(),
                 "Couldn't find renderer for preview page " + page.getId(),
-                response) == null) {
+                response)) == null) {
             return;
         }
         

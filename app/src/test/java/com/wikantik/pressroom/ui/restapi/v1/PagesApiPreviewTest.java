@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import com.wikantik.pressroom.business.EntryRenderer;
+import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.User;
@@ -16,8 +17,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -86,6 +89,20 @@ class PagesApiPreviewTest {
         assertTrue(view.get("warnings").isArray());
         assertEquals("stored text", stored.getContent(), "the stored row is never touched");
         verify(pages, never()).savePage(any());
+    }
+
+    /**
+     * The editor shows the preview on the main address, so the page renders as the owner's preview
+     * there (a custom-domain blog's players then fetch from the preview's media route), and only for
+     * the render.
+     */
+    @Test
+    void thePreviewRendersAsTheOwnersPreview() throws Exception {
+        doAnswer(inv -> "<p>" + PreviewRendering.active() + "</p>").when(renderer).pageContent(any());
+
+        assertEquals("<p>true</p>", send("/v1/weblogs/myblog/pages/preview", "{\"text\":\"x\"}", 200)
+                .get("html").asString());
+        assertFalse(PreviewRendering.active());
     }
 
     @Test

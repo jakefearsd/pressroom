@@ -19,6 +19,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.AnchorTakenException;
 import com.wikantik.pressroom.business.EntryPins;
+import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -452,7 +453,8 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         // saveWeblogEntry -- a future change adding either here would
         // silently persist preview text over the stored entry.
         entry.setText(text == null ? "" : text);
-        String html = weblogger.getEntryRenderer().transformedText(entry);
+        // as the owner's preview: the editor shows it on the main address (PreviewRendering)
+        String html = PreviewRendering.render(() -> weblogger.getEntryRenderer().transformedText(entry));
         List<String> warnings = new ArrayList<>(PreviewLint.warnings(html));
         warnings.addAll(SeoBodies.warnings(weblogger, entry.getWebsite(), entry, html));
         return new EntryDtos.PreviewView(html, warnings);

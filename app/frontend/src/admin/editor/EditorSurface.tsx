@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/refs --
    The editor handle and the latest-commands ref are read only inside event handlers and effects (a
    toolbar click, a key, a scroll); the lint cannot see that through the closures built each render. */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
 import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
@@ -397,7 +397,13 @@ function Guide({ modifier: mod, saveActionKey, primaryActionKey, onClose }: {
         <table className="editor-guide-table">
           <tbody>
             {SHORTCODE_CARDS.map((card) => (
-              <tr key={card.name} data-shortcode={card.name}><td><code>{card.snippet}</code></td><td>{t(card.labelKey)}</td></tr>
+              <tr key={card.name} data-shortcode={card.name}>
+                <td>
+                  <code>{card.snippet}</code>
+                  {card.guideExamples?.map((example) => (<Fragment key={example}><br /><code>{example}</code></Fragment>))}
+                </td>
+                <td>{t(card.labelKey)}</td>
+              </tr>
             ))}
           </tbody>
         </table>

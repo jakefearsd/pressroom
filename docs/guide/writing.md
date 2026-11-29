@@ -59,7 +59,8 @@ attributes.
 |---|---|
 | `[image]` | A responsive picture with optional caption and alt text. |
 | `[gallery]` | A grid of the photos in a media folder, with a lightbox. Private folders are refused. |
-| `[video]` | A YouTube or Vimeo video. Nothing loads from the provider until the reader clicks. |
+| `[video]` | A video you uploaded (`[video id=".."]`, MP4 or WebM, with an optional poster and captions), or a YouTube or Vimeo video (`[video url=".."]`; nothing loads from the provider until the reader clicks). |
+| `[audio]` | An audio file you uploaded (`[audio id=".."]`, MP3, M4A or Ogg) with the browser's own player. |
 | `[map]` with `[pin]` | A map with pins; or `auto` to map a folder's geotagged photos. |
 | `[cta]` | A call-to-action button. |
 | `[faq]` with `[q]` and `[a]` | Questions and answers (also reported to search engines). |

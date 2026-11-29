@@ -39,7 +39,9 @@ final class MediaResponseHeaders {
 
     /** Types a browser shows without running anything of the file's own. */
     private static final Set<String> PASSIVE = Set.of("image/jpeg", "image/png", "image/gif", "image/webp",
-            "image/avif", "image/bmp", "image/x-icon", "image/vnd.microsoft.icon", "application/pdf", "text/plain");
+            "image/avif", "image/bmp", "image/x-icon", "image/vnd.microsoft.icon", "application/pdf", "text/plain",
+            // WebVTT captions: text the player parses, never markup it runs
+            "text/vtt");
 
     private static final String SVG = "image/svg+xml";
 
@@ -75,7 +77,7 @@ final class MediaResponseHeaders {
      * charset=utf-8" is text/html. Only A-Z fold (media types are ASCII), so
      * no Unicode case mapping can turn another string into an allowed type.
      */
-    private static String baseType(String type) {
+    static String baseType(String type) {
         int semicolon = type.indexOf(';');
         String base = (semicolon < 0 ? type : type.substring(0, semicolon)).trim();
         StringBuilder folded = new StringBuilder(base.length());

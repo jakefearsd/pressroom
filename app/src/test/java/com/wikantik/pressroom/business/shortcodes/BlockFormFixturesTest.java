@@ -51,7 +51,9 @@ import static org.mockito.Mockito.when;
  * know them: {@code note} (why the case exists), {@code items} (a container's children, each with
  * {@code lead}, the text before the child, {@code values} and {@code extras}) and {@code tail} (the
  * text after the last child). The ids {@code m1}, {@code m2}, {@code m3} stand for media ids; here
- * each is replaced by the one public image the fixture weblog owns. A link {@code href} of
+ * each is replaced by the one public image the fixture weblog owns, except a player's own file: a
+ * {@code [video]}'s {@code id} and {@code captions} become a public MP4 and VTT, an {@code [audio]}'s
+ * {@code id} a public MP3. A link {@code href} of
  * {@code /about} names the fixture weblog's published page, as an author writes it.
  *
  * <p>Two outcomes are the documented ones, not failures. A container whose children have prose
@@ -65,7 +67,12 @@ class BlockFormFixturesTest {
     private static final String RESOURCE = "/shortcodes/block-forms.json";
 
     private static final Map<String, String> ROOT_CLASS = Map.of("hero", "pb-hero", "features", "pb-features",
-            "cards", "pb-cards", "timeline", "pb-timeline", "posts", "pb-posts", "section", "pb-section", "file", "pb-file");
+            "cards", "pb-cards", "timeline", "pb-timeline", "posts", "pb-posts", "section", "pb-section", "file", "pb-file",
+            "video", "media media-video", "audio", "media media-audio");
+
+    /** The player's own file for each media field of a {@code [video]} or {@code [audio]}. */
+    private static final Map<String, String> PLAYER_FILES = Map.of("video.id", "v-1", "video.captions", "c-1",
+            "audio.id", "a-1");
 
     @TestFactory
     List<DynamicTest> everyFormWrittenTextRendersItsBlock() throws Exception {
@@ -79,7 +86,7 @@ class BlockFormFixturesTest {
             String name = index++ + " " + fixture.get("block").asString() + ": " + fixture.get("note").asString();
             tests.add(dynamicTest(name, () -> check(fixture)));
         }
-        assertEquals(12, tests.size(), "block-forms.json is expected to hold twelve fixtures");
+        assertEquals(18, tests.size(), "block-forms.json is expected to hold eighteen fixtures");
         return tests;
     }
 
@@ -87,7 +94,17 @@ class BlockFormFixturesTest {
         ChildBlockFixture tier = new ChildBlockFixture();
         ShortcodeExpander expander = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class));
         String block = fixture.get("block").asString();
-        String text = fixture.get("text").asString().replaceAll("\"m[0-9]\"", "\"mf-1\"");
+        String text = fixture.get("text").asString();
+        for (Map.Entry<String, String> player : PLAYER_FILES.entrySet()) {
+            String[] field = player.getKey().split("\\.");
+            if (field[0].equals(block)) {
+                text = text.replaceAll(field[1] + "=\"m[0-9]\"", field[1] + "=\"" + player.getValue() + "\"");
+            }
+        }
+        text = text.replaceAll("\"m[0-9]\"", "\"mf-1\"");
+        tier.addFile("v-1", "clip.mp4", "video/mp4", false, false);
+        tier.addFile("c-1", "de.vtt", "text/vtt", false, false);
+        tier.addFile("a-1", "song.mp3", "audio/mpeg", false, false);
         onePost(tier);
 
         String html = expander.expand(tier.context, text);
@@ -96,11 +113,13 @@ class BlockFormFixturesTest {
             return;
         }
 
-        assertTrue(html.contains("class=\"" + ROOT_CLASS.get(block))
-                        || html.contains("class=\"" + ROOT_CLASS.get(block) + "-")
+        // A video with an address is the YouTube/Vimeo embed, whose root is its own figure.
+        String root = fixture.get("values").has("url") ? "video-figure" : ROOT_CLASS.get(block);
+        assertTrue(html.contains("class=\"" + root)
+                        || html.contains("class=\"" + root + "-")
                         || html.contains("class=\"pb-cards-"),
                 "the " + block + " block did not render:\n" + html);
-        assertFalse(html.matches("(?s).*\\[/?(hero|features|feature|cards|card|timeline|event|posts|section|file)[ \\]].*"),
+        assertFalse(html.matches("(?s).*\\[/?(hero|features|feature|cards|card|timeline|event|posts|section|file|video|audio)[ \\]].*"),
                 "shortcode text is left behind:\n" + html);
         values(block, fixture.get("values"), html);
         JsonNode items = fixture.get("items");
@@ -151,7 +170,15 @@ class BlockFormFixturesTest {
                 case "tone" -> assertTrue(html.contains("pb-tone-" + value), name + ":\n" + html);
                 case "icon" -> assertTrue(values.has("image") || html.contains("pb-icon-" + value),
                         "an image wins over an icon; otherwise the icon shows:\n" + html);
-                case "image", "file", "id" -> assertTrue(html.contains("mediaresource/mf-1"), name + ":\n" + html);
+                case "image", "file" -> assertTrue(html.contains("mediaresource/mf-1"), name + ":\n" + html);
+                case "id", "captions" -> assertTrue(html.contains("mediaresource/"
+                        + PLAYER_FILES.getOrDefault(block + "." + name, "mf-1")), name + ":\n" + html);
+                case "poster" -> assertTrue(html.contains("poster=\"/blog/mediaresource/mf-1?w=960\""), name + ":\n" + html);
+                case "lang" -> assertTrue(html.contains("srclang=\"" + value + "\""), name + ":\n" + html);
+                case "caption" -> assertTrue(html.contains("<figcaption>" + escaped(value) + "</figcaption>"),
+                        name + ":\n" + html);
+                case "url" -> assertTrue(html.contains("data-provider=\"youtube\""), name + ":\n" + html);
+                case "label" -> assertTrue(html.contains("label=\"" + escaped(value) + "\""), name + ":\n" + html);
                 case "action" -> assertTrue(!hasTarget(values) || html.contains(escaped(value)), name + ":\n" + html);
                 case "when", "place" -> assertTrue(html.contains(escaped(value)), name + ":\n" + html);
                 case "title" -> assertTrue("posts".equals(block)

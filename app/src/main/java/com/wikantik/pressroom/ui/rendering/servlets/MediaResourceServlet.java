@@ -22,8 +22,12 @@ import com.wikantik.pressroom.business.FilePathException;
 import com.wikantik.pressroom.business.FileNotFoundException;
 import java.io.UncheckedIOException;
 import java.io.IOException;
+import java.io.FilterOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Enumeration;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
@@ -32,7 +36,6 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.FileContentManager;
@@ -111,6 +114,16 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
             return;
         }
         ModDateHeaderUtil.setLastModifiedHeader(response, resourceLastMod);
+
+        // Byte ranges (seeking, Safari's playback) only for a video or audio
+        // original, and only now: every refusal and the 304 above come first,
+        // so a refused request never learns the file's length.
+        boolean original = !resourceRequest.isThumbnail() && !renditionRequest;
+        if (original && rangeable(mediaFile.getContentType())) {
+            response.setContentType(MediaResponseHeaders.apply(response, mediaFile.getContentType()));
+            serveRangeable(request, response, weblog, mediaFile);
+            return;
+        }
 
         Served served = null;
         if (resourceRequest.isThumbnail()) {
@@ -241,29 +254,105 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
         }
     }
 
-    /** Copies the stream to the reader and closes it; a reader who leaves is not an error. */
+    /**
+     * Whether a file stored as {@code contentType} answers byte ranges: a
+     * video or audio type, judged on the stored type alone, never on the
+     * file's name (a page uploaded as {@code clip.mp4} is still a page).
+     * Captions ({@code text/vtt}) are small and always sent whole.
+     */
+    static boolean rangeable(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        String base = MediaResponseHeaders.baseType(contentType);
+        return base.startsWith("video/") || base.startsWith("audio/");
+    }
+
+    /**
+     * A video or audio original: the whole file with its length, one slice
+     * of it (206), or 416 for a range past its end. The length is the file's
+     * on disk, so a stale row can neither cut a reply short nor let a range
+     * reach past the file; the row's length is used only when there is no
+     * stored file to measure.
+     */
+    private void serveRangeable(HttpServletRequest request, HttpServletResponse response, Weblog weblog,
+            MediaFile mediaFile) throws IOException {
+        long length = lengthOnDisk(weblog, mediaFile);
+        response.setHeader("Accept-Ranges", "bytes");
+        ByteRanges.Decision decision = ByteRanges.decide(rangeHeader(request),
+                request.getHeader("If-Range"), length, mediaFile.getLastModified());
+        switch (decision) {
+            case ByteRanges.Slice slice -> {
+                response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+                response.setHeader("Content-Range",
+                        "bytes " + slice.first() + "-" + slice.last() + "/" + length);
+                response.setContentLengthLong(slice.length());
+                send(mediaFile::getInputStream, mediaFile, response, slice.first(), slice.length());
+            }
+            case ByteRanges.Unsatisfiable _ -> {
+                response.setStatus(HttpServletResponse.SC_REQUESTED_RANGE_NOT_SATISFIABLE);
+                response.setHeader("Content-Range", "bytes */" + length);
+                response.setContentLength(0);
+            }
+            case ByteRanges.Whole _ -> {
+                response.setContentLengthLong(length);
+                send(mediaFile::getInputStream, mediaFile, response, 0, Long.MAX_VALUE);
+            }
+        }
+    }
+
+    /**
+     * The Range header, or null for none. Several Range lines are, in effect, a multi-range request, which
+     * is answered whole: they are joined with commas, as RFC 9110 reads repeated list headers, so {@link
+     * ByteRanges} sees the comma and decides {@code Whole}.
+     */
+    private static String rangeHeader(HttpServletRequest request) {
+        Enumeration<String> lines = request.getHeaders("Range");
+        if (!lines.hasMoreElements()) {
+            return null;
+        }
+        String first = lines.nextElement();
+        if (!lines.hasMoreElements()) {
+            return first;
+        }
+        StringBuilder joined = new StringBuilder(first);
+        while (lines.hasMoreElements()) {
+            joined.append(',').append(lines.nextElement());
+        }
+        return joined.toString();
+    }
+
+    /** The stored file's size, or the row's length when no stored file can be found. */
+    private long lengthOnDisk(Weblog weblog, MediaFile mediaFile) {
+        try {
+            return weblogger.getFileContentManager().getFileContent(weblog, mediaFile.getId()).getLength();
+        } catch (FileNotFoundException | FilePathException | UncheckedIOException e) {
+            log.debug("No stored file to measure for {}; using its recorded length", mediaFile.getId());
+            return mediaFile.getLength();
+        }
+    }
+
+    /** Copies the whole stream to the reader and closes it; a reader who leaves is not an error. */
     private static void serve(InputStream resourceStream, MediaFile mediaFile, HttpServletResponse response)
             throws IOException {
-        // make sure stream to resource file is closed
-        try (InputStream in = resourceStream) {
-            // ok, lets serve up the file
-            byte[] buf = new byte[PressroomConstants.EIGHT_KB_IN_BYTES];
-            int length;
-            OutputStream out = response.getOutputStream();
-            while ((length = in.read(buf)) > 0) {
-                try {
-                    out.write(buf, 0, length);
-                } catch (IOException gone) {
-                    readerWentAway(mediaFile, gone);
-                    return;
-                }
-            }
-            try {
-                out.close();
-            } catch (IOException gone) {
-                readerWentAway(mediaFile, gone);
-            }
+        send(() -> resourceStream, mediaFile, response, 0, Long.MAX_VALUE);
+    }
 
+    /**
+     * Opens the stream, copies {@code count} bytes of it from {@code skip} on
+     * to the reader and closes it. A reader who leaves is not an error; a file
+     * that cannot be opened or read (gone since its length was taken) is a 500
+     * while nothing has been sent yet, never a 206 that promised bytes.
+     */
+    private static void send(Supplier<InputStream> resource, MediaFile mediaFile, HttpServletResponse response,
+            long skip, long count) throws IOException {
+        // make sure stream to resource file is closed
+        try (InputStream in = Objects.requireNonNull(resource.get(), "no stored file")) {
+            OutputStream out = new ReaderOutput(response.getOutputStream());
+            ByteRanges.copy(in, out, skip, count);
+            out.close();
+        } catch (ReaderGone gone) {
+            readerWentAway(mediaFile, gone);
         } catch (IOException | RuntimeException ex) {
             log.error("ERROR serving media file {}", mediaFile.getId(), ex);
             if (!response.isCommitted()) {
@@ -278,8 +367,44 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
      * ClientAbortException), which is routine on a gallery page and not a
      * server error. A failure to READ the file still reaches the ERROR above.
      */
-    private static void readerWentAway(MediaFile mediaFile, IOException gone) {
-        log.debug("Reader went away while media file {} was being served: {}", mediaFile.getId(), gone.toString());
+    private static void readerWentAway(MediaFile mediaFile, ReaderGone gone) {
+        log.debug("Reader went away while media file {} was being served: {}", mediaFile.getId(),
+                String.valueOf(gone.getCause()));
+    }
+
+    /** A write to the reader failed, as opposed to a read of the file. */
+    private static final class ReaderGone extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        ReaderGone(IOException cause) {
+            super(cause);
+        }
+    }
+
+    /** The reader's stream, its failures told apart from the file's as {@link ReaderGone}. */
+    private static final class ReaderOutput extends FilterOutputStream {
+
+        ReaderOutput(OutputStream reader) {
+            super(reader);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            try {
+                out.write(b, off, len);
+            } catch (IOException gone) {
+                throw new ReaderGone(gone);
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                out.close();
+            } catch (IOException gone) {
+                throw new ReaderGone(gone);
+            }
+        }
     }
 
     /**

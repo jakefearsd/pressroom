@@ -71,6 +71,9 @@ class BlockStylesThemeContractTest {
 
     private static final String ICON_LINK = "images/blocks/icons.css";
 
+    /** A class of the [video] and [audio] players: {@code .media} or {@code .media-*}. */
+    private static final Pattern MEDIA_CLASS = Pattern.compile("\\.media(?![a-z0-9])|\\.media-[a-z]");
+
     /** One rule of the block style block, standing for the whole of it. */
     private static final String MARKER = ".pb-hero {";
 
@@ -139,7 +142,8 @@ class BlockStylesThemeContractTest {
                     continue; // the one page-level rule: the full-bleed band must not scroll sideways
                 }
                 blockRules++;
-                if (!trimmed.startsWith(":where(" + SCOPE + ") ") || !trimmed.contains(".pb-")) {
+                // a block part is a pb- class, or a media class of the [video] and [audio] players
+                if (!trimmed.startsWith(":where(" + SCOPE + ") ") || !trimmed.contains(".pb-") && !MEDIA_CLASS.matcher(trimmed).find()) {
                     unscoped.add(trimmed);
                 }
             }
@@ -150,6 +154,42 @@ class BlockStylesThemeContractTest {
         // it is full-bleed wherever the theme puts the content column, and needs no page-level rule.
         assertTrue(css.contains("fill 0 / 0 / 0 100vmax"), "a toned band paints full-bleed:\n" + css);
         assertFalse(css.contains("body:has("), "no page-level rule:\n" + css);
+    }
+
+    /**
+     * The [video] and [audio] rules: every player class is styled, and they read only properties of the
+     * contract, each with a fallback, and set none (no new --pb- property).
+     */
+    @Test
+    void videoRulesUseOnlyPbProperties() throws Exception {
+        String css = blockStyleBlock(render("/" + HANDLE)).replaceAll("(?s)/\\*.*?\\*/", "");
+        Matcher rule = Pattern.compile("([^{}]+)\\{([^{}]*)\\}").matcher(css);
+        StringBuilder media = new StringBuilder();
+        while (rule.find()) {
+            if (MEDIA_CLASS.matcher(rule.group(1)).find()) {
+                media.append(rule.group(1).trim()).append(" {").append(rule.group(2)).append("}\n");
+            }
+        }
+        String rules = media.toString();
+        for (String selector : List.of(".media {", ".media-video .media-player", ".media-audio .media-player",
+                ".media-caption", ".media-fallback")) {
+            assertTrue(rules.contains(selector), selector + " is not styled:\n" + rules);
+        }
+        for (String declaration : List.of("aspect-ratio: 16 / 9", "background: var(--pb-ink, #000)",
+                "border-radius: var(--pb-radius, 6px)", "color: var(--pb-ink-soft,", "var(--pb-gap, 1.5rem)")) {
+            assertTrue(rules.contains(declaration), declaration + " missing:\n" + rules);
+        }
+        Matcher read = Pattern.compile("var\\(\\s*(--[a-z-]+)\\s*([,)])").matcher(rules);
+        int reads = 0;
+        while (read.find()) {
+            reads++;
+            assertTrue(PROPERTIES.contains(read.group(1)), read.group(1) + " is not a contract property:\n" + rules);
+            assertEquals(",", read.group(2), read.group(1) + " is read with no fallback:\n" + rules);
+        }
+        assertTrue(reads >= 5, rules);
+        assertFalse(Pattern.compile("(?m)(^|[;{\\s])--[a-z-]+\\s*:").matcher(rules).find(),
+                "the player rules set no custom property:\n" + rules);
+        assertFalse(rules.contains("autoplay"), rules);
     }
 
     @Test

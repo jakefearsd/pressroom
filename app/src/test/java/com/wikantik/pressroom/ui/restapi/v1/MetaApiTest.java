@@ -382,7 +382,8 @@ class MetaApiTest {
             assertEquals("https://blog.example.com", body.get("siteUrl").asString());
             assertEquals(List.of("customThemes", "groupBlogging", "userWeblogCreation", "uploads", "readerSignIn",
                     "analytics", "searchEnabled", "mailConfigured"), names(body.get("features")));
-            assertEquals(List.of("maxBodyBytes", "maxListLimit", "entryTextMaxChars"), names(body.get("limits")));
+            assertEquals(List.of("maxBodyBytes", "maxListLimit", "entryTextMaxChars", "uploadFileBytes",
+                    "uploadAvBytes"), names(body.get("limits")));
         }
     }
 
@@ -482,6 +483,37 @@ class MetaApiTest {
         assertEquals(Paging.MAX_LIMIT, limits.get("maxListLimit").asInt());
         assertEquals(ColumnLimits.ENTRY_TEXT, limits.get("entryTextMaxChars").asInt());
         assertEquals(200, Paging.MAX_LIMIT);
+    }
+
+    /** The upload screen's limits: the file limit and the video and audio limit, in bytes, read afresh. */
+    @Test
+    void metaReportsEffectiveLimits() throws Exception {
+        try (MockedStatic<WebloggerRuntimeConfig> rt = Mockito.mockStatic(WebloggerRuntimeConfig.class)) {
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.file.maxsize")).thenReturn("7.00");
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.av.maxsize")).thenReturn("200");
+
+            JsonNode limits = meta().get("limits");
+
+            assertEquals(7L * 1024 * 1024, limits.get("uploadFileBytes").asLong());
+            assertEquals(200L * 1024 * 1024, limits.get("uploadAvBytes").asLong());
+        }
+    }
+
+    /** The reported limits are the effective ones: clamped to the multipart cap, the default for a stored non-number. */
+    @Test
+    void metaReportsTheClampedAndDefaultedLimits() throws Exception {
+        try (MockedStatic<WebloggerRuntimeConfig> rt = Mockito.mockStatic(WebloggerRuntimeConfig.class)) {
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.file.maxsize")).thenReturn("many");
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.av.maxsize")).thenReturn("5000");
+
+            JsonNode limits = meta().get("limits");
+
+            assertEquals(25L * 1024 * 1024, limits.get("uploadFileBytes").asLong());
+            assertEquals((long) (953.67 * 1024 * 1024), limits.get("uploadAvBytes").asLong());
+
+            rt.when(() -> WebloggerRuntimeConfig.getProperty("uploads.av.maxsize")).thenReturn("9O");
+            assertEquals(90L * 1024 * 1024, meta().get("limits").get("uploadAvBytes").asLong());
+        }
     }
 
     /** The settings screen's "At most N" tip and the field's max: the ceiling the save refuses above, read afresh. */

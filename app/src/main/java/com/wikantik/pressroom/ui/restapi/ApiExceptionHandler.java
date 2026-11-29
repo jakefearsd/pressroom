@@ -2,6 +2,7 @@ package com.wikantik.pressroom.ui.restapi;
 
 import jakarta.servlet.http.HttpServletRequest;
 import com.wikantik.pressroom.business.AnchorLockTimeoutException;
+import com.wikantik.pressroom.business.UploadLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -169,6 +171,22 @@ public class ApiExceptionHandler {
                                                            HttpServletRequest request) {
         log.info("Unanswerable Accept at {}", request.getRequestURI());
         return handleApiException(ApiException.notAcceptable(), request);
+    }
+
+    /**
+     * A multipart body over the server's own parser limit ({@link UploadLimits#MULTIPART_CAP_BYTES}). The
+     * parse is lazy ({@code spring.servlet.multipart.resolve-lazily}), so it fails while the upload's
+     * arguments are read, inside the handler and so here; eagerly it would fail before any handler was
+     * chosen, where this advice is never asked, and the reader would get the container's bare 413. The
+     * answer is a 413 naming the largest file the server takes, in the words of the per-file refusal
+     * ({@code error.upload.filemax}), logged at INFO: a client's mistake.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiProblem> handleUploadTooLarge(MaxUploadSizeExceededException ex,
+                                                           HttpServletRequest request) {
+        log.info("Upload over the multipart limit at {}", request.getRequestURI());
+        return handleApiException(ApiException.problem(ProblemCode.UPLOAD_TOO_LARGE,
+                UploadLimits.MULTIPART_CAP_MEGABYTES.toPlainString()), request);
     }
 
     /**

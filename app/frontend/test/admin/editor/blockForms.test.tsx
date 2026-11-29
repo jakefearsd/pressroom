@@ -26,13 +26,18 @@ const LABELS: Record<string, string> = {
   'event.when': 'When', 'event.title': 'Title', 'event.place': 'Where', 'event.body': 'Text',
   'posts.count': 'How many', 'posts.category': 'Category', 'posts.title': 'Heading',
   'section.tone': 'Background',
-  'file.id': 'File', 'file.title': 'Title'
+  'file.id': 'File', 'file.title': 'Title',
+  'video.id': 'Video file', 'video.poster': 'Poster image', 'video.captions': 'Captions file',
+  'video.lang': 'Captions language', 'video.label': 'Captions label', 'video.url': 'YouTube or Vimeo address',
+  'video.caption': 'Caption for a YouTube or Vimeo address', 'video.body': 'Caption', 'audio.id': 'Audio file', 'audio.body': 'Caption'
 };
 const CARD_LABELS: Record<string, string> = {
   hero: 'Hero banner', features: 'Feature columns', cards: 'Cards', timeline: 'Timeline', posts: 'Latest posts', section: 'Section',
-  file: 'Document download'
+  file: 'Document download', video: 'Video', audio: 'Audio'
 };
 const CHILD_LABELS: Record<string, string> = { feature: 'Feature', card: 'Card', event: 'Event' };
+/** What the chooser of a field filtered by kind offers (the fixtures' ids m1/m2 are a video, an audio file and a captions file there). */
+const CHOOSER_NAMES: Record<string, string> = { 'video.id': 'clip.mp4', 'audio.id': 'song.mp3', 'video.captions': 'de.vtt' };
 /** The fixtures' media ids, offered by the chooser under these names. */
 const FILE_NAMES: Record<string, string> = { m1: 'm1.jpg', m2: 'm2.pdf', m3: 'm3.jpg', img1: 'a.jpg', doc1: 'guide.pdf' };
 
@@ -42,11 +47,16 @@ function fixtureMedia() {
     { id: 'm2', name: 'm2.pdf', contentType: 'application/pdf', length: 1, url: 'https://x/m2', directory: 'd1' },
     { id: 'm3', name: 'm3.jpg', contentType: 'image/jpeg', length: 1, url: 'https://x/m3', directory: 'd1' }
   ];
+  // What a chooser filtered by kind lists: the server's coarse type search, which the chooser narrows by content type.
+  const clip = { id: 'm1', name: 'clip.mp4', contentType: 'video/mp4', length: 1, url: 'https://x/m1', directory: 'd1' };
+  const song = { id: 'm1', name: 'song.mp3', contentType: 'audio/mpeg', length: 1, url: 'https://x/m1', directory: 'd1' };
+  const captions = { id: 'm2', name: 'de.vtt', contentType: 'text/vtt', length: 1, url: 'https://x/m2', directory: 'd1' };
   server.use(
     http.get(`${API}/weblogs/:handle/media`, ({ request }) => {
-      const imagesOnly = new URL(request.url).searchParams.get('type') === 'image';
-      return HttpResponse.json({ items: imagesOnly ? files.filter((f) => f.contentType.startsWith('image/')) : files,
-        offset: 0, limit: 200, hasMore: false });
+      const type = new URL(request.url).searchParams.get('type');
+      const items = type === 'image' ? files.filter((f) => f.contentType.startsWith('image/'))
+        : type === 'video' ? [clip] : type === 'audio' ? [song] : type === 'captions' ? [captions] : files;
+      return HttpResponse.json({ items, offset: 0, limit: 200, hasMore: false });
     }),
     http.get(`${API}/weblogs/:handle/media/:id`, ({ params }) => {
       const file = files.find((f) => f.id === params['id']);
@@ -94,7 +104,7 @@ async function chooseFile(scope: HTMLElement, key: string, id: string) {
   const group = mediaGroup(scope, key);
   await userEvent.click(within(group).getByRole('button', { name: /^(Choose|Change)/ }));
   const chooser = await screen.findByRole('dialog', { name: 'Choose an image' });
-  await userEvent.click(await within(chooser).findByLabelText(FILE_NAMES[id] ?? id, { selector: '.mediaObject' }));
+  await userEvent.click(await within(chooser).findByLabelText(CHOOSER_NAMES[key] ?? FILE_NAMES[id] ?? id, { selector: '.mediaObject' }));
   await waitFor(() => { expect(screen.queryByRole('dialog', { name: 'Choose an image' })).toBeNull(); });
 }
 
@@ -109,6 +119,10 @@ async function fill(scope: HTMLElement, schemaName: string, values: Record<strin
     else setField(scope, `${schemaName}.${f.name}`, value);
   }
 }
+
+/** A video's empty caption that does not apply (the address's once a file is chosen, the file's once an address is given): not shown. */
+const hiddenCaption = (f: Fixture, name: string): boolean => f.block === 'video' && (f.values[name] ?? '') === ''
+  && ((name === 'caption' && (f.values['id'] ?? '') !== '') || (name === 'body' && (f.values['url'] ?? '') !== ''));
 
 const rows = (scope: HTMLElement) => within(scope).getAllByRole('listitem').map((li) => li.querySelector('.block-item-title')?.textContent);
 const save = (scope: HTMLElement) => userEvent.click(within(scope).getByRole('button', { name: 'Save' }));
@@ -155,7 +169,7 @@ describe('block forms: Insert', () => {
     });
 
   it('every block has a form-expressible fixture or its own Insert case below', () => {
-    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts', 'file']));
+    expect(new Set(expressible.map((f) => f.block))).toEqual(new Set(['hero', 'timeline', 'posts', 'file', 'video', 'audio']));
   });
 
   it('the features and cards Insert forms write their children in the order added', async () => {
@@ -207,6 +221,121 @@ describe('block forms: Insert', () => {
   });
 });
 
+describe('block forms: video and audio', () => {
+  const offered = () => [...document.querySelectorAll('.mediaObject')].map((m) => m.getAttribute('aria-label'));
+
+  it('each media field of the video form opens a chooser filtered to what it takes', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const form = await insertBlock('video');
+    for (const [key, expected] of [['video.id', ['clip.mp4']], ['video.poster', ['m1.jpg', 'm3.jpg']], ['video.captions', ['de.vtt']]] as const) {
+      await userEvent.click(within(mediaGroup(form, key)).getByRole('button', { name: /^Choose/ }));
+      const chooser = await screen.findByRole('dialog', { name: 'Choose an image' });
+      await waitFor(() => { expect(within(chooser).getAllByLabelText(/./, { selector: '.mediaObject' }).length).toBeGreaterThan(0); });
+      expect(offered()).toEqual(expected);
+      await userEvent.click(within(chooser).getByRole('button', { name: 'Cancel' }));
+    }
+  });
+
+  it('the audio form offers audio files only', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const form = await insertBlock('audio');
+    await userEvent.click(within(mediaGroup(form, 'audio.id')).getByRole('button', { name: /^Choose/ }));
+    await screen.findByRole('dialog', { name: 'Choose an image' });
+    await waitFor(() => { expect(offered()).toEqual(['song.mp3']); });
+  });
+
+  it('a video or audio file with no caption is written without a closer', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const video = await insertBlock('video');
+    await chooseFile(video, 'video.id', 'm1');
+    await save(video);
+    expect(doc()).toBe('[video id="m1"]');
+
+    await setDoc('');
+    const audio = await insertBlock('audio');
+    await chooseFile(audio, 'audio.id', 'm1');
+    await save(audio);
+    expect(doc()).toBe('[audio id="m1"]');
+  });
+
+  it('the video form shows only the caption that applies once a file or an address is given', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const label = (key: string) => within(top()).queryByLabelText(LABELS[key] ?? key);
+    let form = await insertBlock('video');
+    expect(label('video.caption')).not.toBeNull();
+    expect(label('video.body')).not.toBeNull();
+
+    // a file: its caption is the body; the address's caption goes
+    await chooseFile(form, 'video.id', 'm1');
+    expect(label('video.caption')).toBeNull();
+    expect(label('video.body')).not.toBeNull();
+    await cancelDialog(form);
+
+    // an address: its caption is the attribute; the file's goes
+    form = await insertBlock('video');
+    setField(form, 'video.url', 'https://youtu.be/dQw4w9WgXcQ');
+    expect(label('video.body')).toBeNull();
+    expect(label('video.caption')).not.toBeNull();
+    await cancelDialog(form);
+
+    // a caption already written stays in sight, whichever applies, so it is never dropped unseen
+    await setDoc('[video url="https://youtu.be/dQw4w9WgXcQ"]Written for a file[/video]', 0);
+    await click('Edit block');
+    form = await screen.findByRole('dialog', { name: 'Edit Video' });
+    expect(within(form).getByLabelText(LABELS['video.body'] ?? '')).toHaveValue('Written for a file');
+  });
+
+  it('a bare video cannot be saved: it needs a file or a YouTube or Vimeo address', async () => {
+    await openEditor('');
+    const form = await insertBlock('video');
+    await save(form);
+    expect(within(form).getByText('Choose a video file or enter a YouTube or Vimeo address.')).toBeInTheDocument();
+    expect(dialogs()).toHaveLength(1);
+    expect(doc()).toBe('');
+    setField(form, 'video.url', 'https://youtu.be/dQw4w9WgXcQ');
+    await save(form);
+    expect(doc()).toBe('[video url="https://youtu.be/dQw4w9WgXcQ"]');
+  });
+
+  it('the video form says YouTube and Vimeo addresses work, and that the caption below is for a file', async () => {
+    await openEditor('');
+    const form = await insertBlock('video');
+    expect(within(form).getByText(/Choose a video file you uploaded, or paste a YouTube or Vimeo address/)).toBeInTheDocument();
+    expect(within(form).getByLabelText('YouTube or Vimeo address')).toHaveAccessibleDescription(/instead of a video file/);
+  });
+
+  it('captionsFieldHelpNudgesWithoutBlocking', async () => {
+    fixtureMedia();
+    await openEditor('');
+    const form = await insertBlock('video');
+    expect(within(mediaGroup(form, 'video.captions')).getByText(/Captions help viewers who cannot hear/)).toBeInTheDocument();
+    await chooseFile(form, 'video.id', 'm1');
+    await save(form);
+    expect(dialogs()).toHaveLength(0);
+    expect(doc()).toBe('[video id="m1"]');
+  });
+
+  it('a hand-typed attribute the form does not know (autoplay) survives, and the form never writes one itself', async () => {
+    fixtureMedia();
+    const typed = '[video id="m1" autoplay="yes"][/video]';
+    await openEditor(typed, 3);
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Video' });
+    setField(form, 'video.lang', 'de');
+    await save(form);
+    expect(doc()).toBe('[video id="m1" lang="de" autoplay="yes"]');
+    await setDoc('');
+    const fresh = await insertBlock('video');
+    setField(fresh, 'video.url', 'https://vimeo.com/76979871');
+    await save(fresh);
+    expect(doc()).not.toContain('autoplay');
+  });
+});
+
 describe('block forms: Edit block', () => {
   it.each(fixtures.map((f) => [f.block, f.note, f] as const))(
     'Edit block on a %s reopens the form with every value (%s), and Save writes the same text back', async (_b, _n, f) => {
@@ -222,6 +351,8 @@ describe('block forms: Edit block', () => {
           const group = mediaGroup(form, `${f.block}.${fs.name}`);
           if (value === '') expect(within(group).getByRole('button', { name: 'Choose…' })).toBeInTheDocument();
           else expect(await within(group).findByText(FILE_NAMES[value] ?? value)).toBeInTheDocument();
+        } else if (hiddenCaption(f, fs.name)) {
+          expect(within(form).queryByLabelText(LABELS[`${f.block}.${fs.name}`] ?? fs.name)).toBeNull();
         } else {
           expect(field(form, `${f.block}.${fs.name}`).value).toBe(value);
         }

@@ -230,6 +230,18 @@ describe('new entry from media (?mediaId=)', () => {
     expect(cm().state.doc.toString()).toBe('[image id="img1"]\n\n[file id="doc1"]');
   });
 
+  it('seeds a [video] and an [audio] shortcode for those files and leaves a captions file out', async () => {
+    const files: Record<string, { name: string; contentType: string }> = {
+      v1: { name: 'clip.mp4', contentType: 'video/mp4' }, a1: { name: 'song.mp3', contentType: 'audio/mpeg' },
+      c1: { name: 'de.vtt', contentType: 'text/vtt' }
+    };
+    server.use(http.get(`${API}/weblogs/:handle/media/:id`, ({ params }) => HttpResponse.json({
+      id: params['id'], length: 1, url: 'https://x/m', ...files[String(params['id'])] })));
+    open('/weblogs/alpha/entries/new?mediaId=v1&mediaId=c1&mediaId=a1');
+    await screen.findByLabelText('Category');
+    expect(cm().state.doc.toString()).toBe('[video id="v1"]\n\n[audio id="a1"]');
+  });
+
   it('shows another failure of the lookup rather than an empty editor', async () => {
     server.use(http.get(`${API}/weblogs/:handle/media/:id`, () => HttpResponse.error()));
     open('/weblogs/alpha/entries/new?mediaId=img1');

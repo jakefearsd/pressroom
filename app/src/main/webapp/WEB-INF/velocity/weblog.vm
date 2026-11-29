@@ -1425,7 +1425,7 @@ window.pressroomPreviewInit = (function (prev) {
 
 #**
 The showBlockStyles macro: the base look of the page blocks ([hero], [features],
-[cards], [timeline], [posts], [section], [file]). The showContentAssets macro calls it, so it
+[cards], [timeline], [posts], [section], [file]) and of the [video] and [audio] players. The showContentAssets macro calls it, so it
 ships in every bundled head, once, through the same path as the callouts.
 
 Every rule starts with :where($pressroomContentScope), which adds no specificity. Layout
@@ -1443,7 +1443,7 @@ the theme's own palette switch already flips the properties it sets.
 The icons are a separate static stylesheet (images/blocks/icons.css), one link.
 
 Markup contract (the handlers emit exactly this; BlockClassContractTest pins that every
-pb- class the handlers emit is styled here and every one styled here is emitted):
+pb- and media class the handlers emit is styled here and every one styled here is emitted):
   hero      div.pb-hero.pb-hero-right|left|behind > div.pb-hero-body (body, its first
             heading the large intro; div.pb-hero-actions > a.pb-button)
             + div.pb-hero-media > picture > img
@@ -1462,6 +1462,11 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
   file      div.pb-file.pb-file-pdf|document|spreadsheet|slides|archive|other
             (div.pb-file-thumb > span.pb-icon.pb-icon-NAME, div.pb-file-body
             (h3.pb-file-title > a, p.pb-file-meta (span.pb-file-type, span.pb-file-size)))
+  video     figure.media.media-video > video.media-player[controls preload=metadata
+            playsinline poster] (source, track[kind=captions], a.media-fallback)
+            + figcaption.media-caption (body)
+  audio     figure.media.media-audio > audio.media-player[controls preload=metadata]
+            (source, a.media-fallback) + figcaption.media-caption (body)
 *#
 #macro(showBlockStyles)
 <link rel="stylesheet" href="$url.site/images/blocks/icons.css">
@@ -1810,6 +1815,27 @@ pb- class the handlers emit is styled here and every one styled here is emitted)
 :where($pressroomContentScope) .pb-file-type { text-transform: uppercase; letter-spacing: .04em; }
 :where($pressroomContentScope) .pb-file-size::before { content: "\00b7"; margin: 0 .5em; }
 :where($pressroomContentScope) :is(.pb-tone-accent, .pb-tone-strong) .pb-file .pb-file-thumb { color: inherit; }
+
+/* Video and audio: the browser's own player across the column. A video keeps a 16:9 box in the
+   ink colour until its metadata loads; the poster or first frame then fills it. The fallback link
+   is the player's element content, shown only by a browser with no player, so nothing hides it. */
+:where($pressroomContentScope) .media { margin: var(--pb-gap, 1.5rem) 0; }
+:where($pressroomContentScope) .media-video .media-player {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--pb-ink, #000);
+  border-radius: var(--pb-radius, 6px);
+}
+:where($pressroomContentScope) .media-audio .media-player { display: block; width: 100%; }
+:where($pressroomContentScope) .media-caption {
+  margin-top: calc(var(--pb-gap, 1.5rem) / 2);
+  font-size: .9em;
+  color: var(--pb-ink-soft, inherit);
+}
+:where($pressroomContentScope) .media-fallback { display: inline-block; padding: calc(var(--pb-gap, 1.5rem) / 2); }
+:where($pressroomContentScope) .media-video .media-fallback { color: var(--pb-surface, #ffffff); }
 
 @media (max-width: 40rem) {
   :where($pressroomContentScope) .pb-hero { flex-direction: column; align-items: stretch; }

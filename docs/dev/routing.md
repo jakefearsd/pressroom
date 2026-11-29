@@ -272,6 +272,19 @@ A weblog with `weblog.custom_domain` set is served at that hostname's root:
   next render (`SiteChromeDomainFlipTest`). No per-blog opt-out; the site
   space is never a site. Templates: `themes-and-templates.md`, "Site
   chrome".
+- **The owner's preview plays a custom-domain blog's video and audio from
+  the preview's own media route.** The preview (the preview servlet and the
+  editor's entry and page preview routes) runs on the main address, where the
+  domain's `/mediaresource/<id>` is nobody's and the path form 301s to the
+  domain. So a render inside `PreviewRendering` gives a custom-domain blog's
+  players `<ctx>/pressroom-ui/authoring/preview/<handle>/mediaresource/<id>`
+  (`AvMarkup`; the shape `PreviewURLStrategy` gives every media URL, and one the
+  sanitizer admits), which `PreviewServlet` forwards to the media servlet for
+  the weblog's editors and 404s for anyone else. Such a render is never kept:
+  `EntryRenderer` neither reads nor writes its entry cache inside one, and the
+  preview never passes the page or feed caches. The published page keeps
+  `/mediaresource/<id>` (`CustomDomainPreviewMediaTest`; in a browser,
+  `VideoAudioIT.theOwnersPreviewOfACustomDomainBlogPlaysItsVideo`).
 - The path form 301s (never `sendRedirect`, whose 302 tells crawlers not to
   transfer ranking). The site sitemap index **omits** custom-domain weblogs:
   an index may only reference its own host's sitemaps.

@@ -447,7 +447,11 @@ Nothing in `meta` is cached: every flag is read per request through
 `AnalyticsManager.getStatus().configured()`), and `siteUrl` reuses
 `SsoConfig.configuredAbsoluteUrl`, never `getAbsoluteContextURL`.
 `limits.maxListLimit` is `Paging.MAX_LIMIT`, the one constant the list
-controllers cap against. `ProfileView` is pinned by `MetaApiTest` to its
+controllers cap against. `limits.uploadFileBytes` and `limits.uploadAvBytes`
+are `UploadLimits`' effective limits, read per request: the AV one never above
+the multipart cap (953.67 MB), and a stored setting that is not a number reads
+as its default, so `meta` never fails on a hand-edited row (media.md, "Video,
+audio and captions"). `ProfileView` is pinned by `MetaApiTest` to its
 component set: a new member is a deliberate change and never a credential.
 The profile is excluded from MCP; `site_info` is the tool for `meta`.
 
@@ -714,9 +718,24 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   = ...)))` is what keeps openapi.json naming `EntryView`/`EntryPage`: `EntriesOpenApiTest` generates
   the document with springdoc and pins it. A write records an unknown name in its `FieldErrors`.
 - **`MediaImports` is the one import path**, shared by `media/imports` (`importFile`, any type the
-  upload rules allow, through `RemoteImageFetcher.fetchFile`) and the entry writes (`importImage`,
-  images only). Both fetches share one download, so every network guard applies to both. It
-  commits each file as it is stored (a file on disk must have its row), and logs the host only.
+  upload rules allow, through `RemoteImageFetcher.fetchMedia`) and the entry writes (`importImage`,
+  images only). Both fetches share one download (`download` with a body reader), so every network
+  guard applies to both. `fetchMedia` streams the body to a temp file in the fetcher's private
+  (owner-only) temp directory while hashing it, never into memory; its first 4,096 bytes
+  (`AvKind`) choose the cap, the video and audio limit or the file limit, and a video, audio or
+  caption type or extension the bytes do not bear out is dropped. `MediaImports` closes the
+  `FetchedFile` (and every stream the store opened on it) once the import is decided, which
+  deletes it; a match is found by the hash taken while streaming, not by reading the file again.
+  It commits each file as it is stored (a file on disk must have its row), and logs the host only.
+  The kind also picks the deadline: 30 s for images and documents, `Policy.avDeadline` (30 s plus
+  the AV limit at 1 MiB/s, at most 90 s, under the Cloudflare tunnel's 100 s request limit) for
+  video and audio. Posting the same URL again answers 200 with the stored file (matched by hash, no
+  copy, no quota charge). The MCP `media import` description lists the AV types.
+- **Upload size problems.** A multipart body over the server's parser limit is a 413
+  `upload.tooLarge` (lazy multipart parsing puts the failure inside the handler, where
+  `ApiExceptionHandler` answers it), and `PATCH /admin/config` refuses `uploads.av.maxsize` above
+  that limit with 400 `config.aboveUploadCap` (`SiteSettingsRules`, shared with the screen). A file
+  over its per-file or quota limit stays a per-file refusal in the upload's 207 results.
 - **Preview `warnings` come from `PreviewLint`, over the sanitizer's output.** Its attributes are
   always double-quoted, so a pattern is exact enough. The warnings are advice, never a refusal: the
   same text saves. `PreviewLint` has two rules: an inline `color`/`background` (unreadable in a dark

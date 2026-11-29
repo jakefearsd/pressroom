@@ -20,15 +20,16 @@ package com.wikantik.pressroom.ui.controllers;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
-import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.MediaKinds;
+import com.wikantik.pressroom.business.UploadLimits;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -65,7 +66,7 @@ public final class MediaUploads {
     private MediaUploads() {
     }
 
-    /** The bytes of one file to store, wherever they came from: a multipart part or a fetched image. */
+    /** The bytes of one file to store, wherever they came from: a multipart part, a fetched image or a fetched file. */
     public interface Source {
         String fileName();
 
@@ -134,12 +135,57 @@ public final class MediaUploads {
                 }
             };
         }
+
+        /**
+         * A file on disk of {@code size} bytes (a fetched file's temp file), streamed when stored, never
+         * read into memory. The caller owns the file and closes what {@link #openStream} returns.
+         */
+        static Source of(String fileName, String contentType, Path path, long size) {
+            return new Source() {
+                @Override
+                public String fileName() {
+                    return fileName;
+                }
+
+                @Override
+                public String contentType() {
+                    return contentType;
+                }
+
+                @Override
+                public long size() {
+                    return size;
+                }
+
+                @Override
+                public boolean isEmpty() {
+                    return size == 0;
+                }
+
+                @Override
+                public InputStream openStream() throws IOException {
+                    return Files.newInputStream(path);
+                }
+            };
+        }
     }
 
     /** The per-file limit in bytes, computed exactly as FileContentManagerImpl.canSave computes it. */
     public static long maxFileBytes() {
-        BigDecimal maxFileMB = new BigDecimal(WebloggerRuntimeConfig.getProperty("uploads.file.maxsize"));
-        return (long) (PressroomConstants.ONE_MB_IN_BYTES * maxFileMB.doubleValue());
+        return UploadLimits.maxFileBytes();
+    }
+
+    /** The video and audio limit in bytes ({@code uploads.av.maxsize}). */
+    public static long maxAvBytes() {
+        return UploadLimits.maxAvBytes();
+    }
+
+    /**
+     * The per-file limit that applies to this upload: the video and audio limit for those kinds (by stored
+     * type, or by extension when the type is generic), the file limit for everything else, captions included.
+     */
+    public static long maxBytesFor(String contentType, String fileName) {
+        return UploadLimits.maxBytes(contentType, fileName);
     }
 
     /**
@@ -246,12 +292,20 @@ public final class MediaUploads {
     }
 
     /**
-     * {@code claimed}, the type a browser or client sent, unless it is
-     * missing or the generic {@code octet-stream}: then the type the file
-     * name implies, when it implies one. Shared by every upload path, the
-     * edit form's content replacement included.
+     * The type a file is stored under. A video, audio or captions file ({@link MediaKinds#canonicalType}
+     * of the claim and the name) gets its one canonical type, whatever alias was sent: {@code
+     * application/ogg} on a {@code .ogg} is {@code audio/ogg}, {@code audio/x-m4a} is {@code audio/mp4},
+     * {@code text/plain} on a {@code .vtt} (what browsers commonly send) is {@code text/vtt}. The players
+     * and Range read the stored type alone, so an alias stored as sent would never play. Any other file
+     * keeps {@code claimed}, unless that is missing or the generic {@code octet-stream}: then the type the
+     * file name implies, when it implies one. Shared by every upload path, the edit form's content
+     * replacement and the import by URL included.
      */
     public static String effectiveContentType(String claimed, String fileName) {
+        String canonical = MediaKinds.canonicalType(claimed, fileName);
+        if (canonical != null) {
+            return canonical;
+        }
         if (claimed == null || claimed.endsWith("/octet-stream")) {
             String detected = Utilities.getContentTypeFromFileName(fileName);
             if (detected != null) {

@@ -77,7 +77,8 @@ public class MediaReadApi extends MediaApiBase implements UISecurityEnforced {
             @Parameter(description = "Only files whose name starts with this text, as the Media Files screen's "
                     + "search does; across the weblog, or within directoryId when both are given.")
             @RequestParam(value = "q", required = false) String q,
-            @Parameter(description = "Only files of this type: image, video, audio or other (the screen's Others).")
+            @Parameter(description = "Only files of this type: image, video, audio or other (the screen's Others), "
+                    + "or captions (the stored text/vtt files among the others).")
             @RequestParam(value = "type", required = false) String type,
             @Parameter(description = "Order by name (the default, ignoring case), date_uploaded (newest first) "
                     + "or type (content type), then name.")
@@ -109,9 +110,9 @@ public class MediaReadApi extends MediaApiBase implements UISecurityEnforced {
             throw ApiException.problemOnField("largerThan", ProblemCode.PARAMETER_INVALID_VALUE, "largerThan");
         }
         MediaFileDirectory directory = StringUtils.isNotBlank(wanted) ? requireDirectory(request, wanted) : null;
-        List<MediaFile> files = MediaListing.sorted(
+        List<MediaFile> files = MediaListing.sorted(MediaListing.narrowed(
                 MediaListing.find(weblogger.getMediaFileManager(), weblog, directory, q, wantedType,
-                        largerThan == null ? 0 : largerThan, tags), order);
+                        largerThan == null ? 0 : largerThan, tags), type), order);
 
         long size = limit == null ? Long.MAX_VALUE : Math.min(limit, MAX_LIMIT);
         List<MediaDtos.MediaView> items = files.stream().skip(from).limit(size)

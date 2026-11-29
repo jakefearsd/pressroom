@@ -376,7 +376,7 @@ class EntryRendererTest {
 
     @Test
     void theEditorsInsertMenuComesFromTheRenderersOwnRegistry() {
-        assertEquals(15, renderer.shortcodeCards().size(),
+        assertEquals(16, renderer.shortcodeCards().size(),
                 "the insert menu offers exactly the shortcodes this renderer expands");
         assertEquals("image", renderer.shortcodeCards().get(0).name());
     }

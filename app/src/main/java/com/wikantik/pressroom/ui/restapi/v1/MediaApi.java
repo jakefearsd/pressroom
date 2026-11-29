@@ -137,7 +137,8 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
     }
 
     /**
-     * Import a file of any allowed type from a public URL through {@link MediaImports}: 201
+     * Import a file of any allowed type (video, audio and captions included, streamed to a temp file under
+     * the limit its bytes choose) from a public URL through {@link MediaImports}: 201
      * with a Location for a new file, 200 with the file already in the
      * directory when the bytes match one. The checks before any network
      * request are this endpoint's own and log their refusal on the same

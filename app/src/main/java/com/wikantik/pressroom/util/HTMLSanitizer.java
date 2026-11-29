@@ -21,8 +21,15 @@ package com.wikantik.pressroom.util;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.text.StringEscapeUtils;
 import com.wikantik.pressroom.config.WebloggerConfig;
+import org.owasp.html.AttributePolicy;
+import org.owasp.html.ElementPolicy;
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The boundary between what an author writes and what a visitor's browser
@@ -55,6 +62,29 @@ import org.owasp.html.PolicyFactory;
  * aspect ratio as an {@code ar-NNN} class resolved by rules in the theme's own
  * (unsanitized) style block -- see {@code GalleryMarkup} and the
  * {@code #showGalleryGridStyles} macro.
+ *
+ * <p><b>Media allow-list</b> (sites phase 5; spec
+ * {@code 2026-11-28-sites-phase5-video-audio-design.md}, "Sanitizer change").
+ * Exactly this, pinned one refusal per test by {@code HTMLSanitizerMediaTest}:
+ * <pre>
+ *   video   controls preload playsinline poster src  (+ the global attributes)
+ *   audio   controls preload src                     (+ the global attributes)
+ *   source  srcset sizes type media (as before) + src
+ *   track   kind srclang label src
+ * </pre>
+ * {@code src} on those four and {@code poster} admit only a root-relative
+ * {@code /<segments>/mediaresource/<id>} path ({@code id} 1-64 of
+ * {@code [A-Za-z0-9-]}), optionally {@code ?w=<2-4 digits>}, or on a poster
+ * {@code ?t=true}: no scheme, host, {@code //}, {@code ..}, {@code %},
+ * backslash, whitespace or fragment, so only this site's own uploads can play.
+ * {@code controls} and {@code preload="metadata"} are forced onto every player
+ * ({@code preload} may also stay {@code none}); {@code track kind} is
+ * {@code captions} or {@code subtitles}; {@code srclang} is a language tag;
+ * {@code label} is at most 40 characters. Everything else -- {@code autoplay},
+ * {@code loop}, {@code muted}, {@code crossorigin}, {@code width}/{@code height},
+ * {@code default} on a track, {@code data-*}, every {@code on*} handler -- is
+ * dropped because nothing allows it. The theme's {@code media-src 'self'} CSP is
+ * the second wall, not a reason to relax this one.
  */
 public final class HTMLSanitizer {
 
@@ -77,6 +107,47 @@ public final class HTMLSanitizer {
     @SuppressWarnings("PMD.MutableStaticState") // test seam, see the SpotBugs justification above
     public static Boolean xssEnabled =
             WebloggerConfig.getBooleanProperty("weblogAdminsUntrusted", Boolean.FALSE);
+
+    private static final String MEDIA_ROUTE = "/mediaresource/";
+
+    private static final Pattern MEDIA_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
+
+    /** What may precede the route: {@code /}, then segment characters and slashes. */
+    private static final Pattern MEDIA_SEGMENTS = Pattern.compile("/[A-Za-z0-9._~/-]*");
+
+    /** The query a {@code src} may carry: one rendition width. */
+    private static final Pattern SRC_QUERY = Pattern.compile("w=[0-9]{2,4}");
+
+    /** The query a {@code poster} may carry: a width, or the thumbnail. */
+    private static final Pattern POSTER_QUERY = Pattern.compile("w=[0-9]{2,4}|t=true");
+
+    private static final AttributePolicy MEDIA_SRC = (element, attribute, value) ->
+            isMediaUrl(value, SRC_QUERY) ? value : null;
+
+    private static final AttributePolicy MEDIA_POSTER = (element, attribute, value) ->
+            isMediaUrl(value, POSTER_QUERY) ? value : null;
+
+    /** A boolean attribute: present means on, whatever the value says. */
+    private static final AttributePolicy BOOLEAN = (element, attribute, value) -> attribute;
+
+    private static final AttributePolicy LANGUAGE_TAG =
+            wholeMatch(Pattern.compile("[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*"));
+
+    private static final int MAX_TRACK_LABEL = 40;
+
+    private static final AttributePolicy TRACK_LABEL = (element, attribute, value) ->
+            value.codePointCount(0, value.length()) <= MAX_TRACK_LABEL ? value : null;
+
+    /**
+     * Forces the player's controls and a metadata-only preload. Runs after the
+     * attribute policies, so an author's refused {@code preload="auto"} is
+     * already gone and gets {@code metadata} here.
+     */
+    private static final ElementPolicy PLAYER = (element, attributes) -> {
+        addIfAbsent(attributes, "controls", "controls");
+        addIfAbsent(attributes, "preload", "metadata");
+        return element;
+    };
 
     private static final PolicyFactory POLICY = new HtmlPolicyBuilder()
             // http/https/mailto only. Protocol checks do not apply to relative
@@ -119,6 +190,20 @@ public final class HTMLSanitizer {
 
             .allowAttributes("srcset", "sizes", "type", "media").onElements("source")
 
+            // ---- native players: the media allow-list in the class comment, and
+            // nothing more. allowStandardUrlProtocols above still runs on src and
+            // poster; MEDIA_SRC/MEDIA_POSTER are the stricter filter.
+            .allowElements(PLAYER, "video", "audio")
+            .allowElements("track")
+            .allowAttributes("src").matching(MEDIA_SRC).onElements("video", "audio", "source", "track")
+            .allowAttributes("poster").matching(MEDIA_POSTER).onElements("video")
+            .allowAttributes("controls").matching(BOOLEAN).onElements("video", "audio")
+            .allowAttributes("playsinline").matching(BOOLEAN).onElements("video")
+            .allowAttributes("preload").matching(oneOf("metadata", "none")).onElements("video", "audio")
+            .allowAttributes("kind").matching(oneOf("captions", "subtitles")).onElements("track")
+            .allowAttributes("srclang").matching(LANGUAGE_TAG).onElements("track")
+            .allowAttributes("label").matching(TRACK_LABEL).onElements("track")
+
             // the map shortcode's payload: pins as JSON in a data attribute;
             // the video shortcode's provider + id, which #showEmbedAssets
             // reads to build the frame on click; and the contact/subscribe
@@ -144,6 +229,63 @@ public final class HTMLSanitizer {
             .toFactory();
 
     private HTMLSanitizer() {
+    }
+
+    /**
+     * A media upload's URL, whole string: {@code /}, any number of non-empty
+     * path segments (never {@code .} or {@code ..}), {@code mediaresource/}, an
+     * id, then optionally {@code ?} and a query {@code allowedQuery} matches.
+     * Checked against the value as the OWASP lexer hands it over, entities
+     * already decoded and nothing trimmed, so {@code &#x6A;avascript:} arrives
+     * as {@code javascript:} and fails on its first character. Written as
+     * steps rather than one pattern with a repeated segment group, which
+     * find-sec-bugs reads (REDOS) as a backtracking risk.
+     */
+    private static boolean isMediaUrl(String value, Pattern allowedQuery) {
+        int query = value.indexOf('?');
+        if (query < 0) {
+            return isMediaPath(value);
+        }
+        return isMediaPath(value.substring(0, query))
+                && allowedQuery.matcher(value.substring(query + 1)).matches();
+    }
+
+    private static boolean isMediaPath(String path) {
+        int route = path.lastIndexOf(MEDIA_ROUTE);
+        if (route < 0 || path.contains("..")) {
+            return false;
+        }
+        // "/" or "/h/" or "/pressroom/h/": the slash before the route included
+        String segments = path.substring(0, route + 1);
+        return MEDIA_SEGMENTS.matcher(segments).matches()
+                && !segments.contains("//")
+                && !segments.contains("/./")
+                && MEDIA_ID.matcher(path.substring(route + MEDIA_ROUTE.length())).matches();
+    }
+
+    /** Keeps the value only when the whole of it matches. */
+    private static AttributePolicy wholeMatch(Pattern pattern) {
+        return (element, attribute, value) -> pattern.matcher(value).matches() ? value : null;
+    }
+
+    /** An enumerated attribute: one of {@code allowed}, case ignored, written lower-case. */
+    private static AttributePolicy oneOf(String... allowed) {
+        Set<String> values = Set.of(allowed);
+        return (element, attribute, value) -> {
+            String lower = value.toLowerCase(Locale.ROOT);
+            return values.contains(lower) ? lower : null;
+        };
+    }
+
+    /** {@code attributes} alternates name and value, as {@link ElementPolicy} hands it over. */
+    private static void addIfAbsent(List<String> attributes, String name, String value) {
+        for (int i = 0; i < attributes.size(); i += 2) {
+            if (name.equals(attributes.get(i))) {
+                return;
+            }
+        }
+        attributes.add(name);
+        attributes.add(value);
     }
 
     /**

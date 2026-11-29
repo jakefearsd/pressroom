@@ -41,9 +41,9 @@ import com.wikantik.pressroom.util.HTMLSanitizer;
  * Markdown pass verbatim the same way.
  *
  * <p>Handlers build HTML only through {@link #tag}, {@link #link},
- * {@link #esc}, {@link #body}, {@link BlockIcons#span} and
- * {@link ImageMarkup#picture}; no handler concatenates a start tag of its
- * own.
+ * {@link #esc}, {@link #body}, {@link BlockIcons#span},
+ * {@link ImageMarkup#picture} and, for the players, {@link AvMarkup#figure};
+ * no handler concatenates a start tag of its own.
  */
 final class BlockMarkup {
 
@@ -51,7 +51,8 @@ final class BlockMarkup {
      * The elements {@link #tag} writes: the sanitizer's block allow-list
      * minus the ones that need an attribute besides {@code class}
      * ({@code a}: {@link #link}; {@code img}, {@code picture},
-     * {@code source}: {@link ImageMarkup}).
+     * {@code source}: {@link ImageMarkup}; {@code video}, {@code audio},
+     * {@code source}, {@code track}: {@link AvMarkup}).
      */
     private static final Set<String> ELEMENTS =
             Set.of("div", "span", "p", "h2", "h3", "ul", "ol", "li", "figure", "figcaption");

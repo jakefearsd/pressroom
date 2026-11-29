@@ -206,6 +206,46 @@ so a title with a quote or `</script>` stays inside its string.
   except the placeholder's thumbnail `<img>` (e.g. `i.ytimg.com`). Each theme
   CSP carries the provider's `frame-src`, pinned byte-for-byte by three
   rendering tests (as `img-src * data:` is).
+- **`[video id= poster= captions= lang= label=]` and `[audio id=]`** (Sites
+  phase 5) render the browser's own player for an uploaded file: one
+  `VideoShortcode` handles both video forms (a non-blank `url`, or neither
+  attribute, takes the embed path above, byte for byte unchanged; `url` wins
+  when both are given), `AudioShortcode` the audio one, sharing `AvMarkup`.
+  Markup: `figure.media.media-video > video.media-player[controls preload=metadata
+  playsinline title poster] > source[src type] + track[kind=captions src srclang
+  label] + a.media-fallback`, then `figcaption.media-caption` from the body
+  (Markdown through `BlockMarkup.body`); audio is the same without poster,
+  playsinline and track. Media resolve through `PublicMedia` (public, this
+  weblog, the right kind by stored type: `MediaKinds`); every URL is
+  `URLStrategy.getMediaFileURL`, root-relative, never from the request. An
+  unresolvable `id` renders `""` and reports the read; a bad `poster` or
+  `captions` drops only that part; a blank `id` leaves the text as written.
+  `poster` is the 960 rendition of an author-chosen image; `lang` must look
+  like a language tag, else the weblog's locale (its language alone when the
+  whole tag does not fit, as for `ja_JP_JP`), else `en`; `label` defaults to
+  `shortcode.video.captions` and is cut at 40 code points.
+  **Fixed attributes**: `controls`, `preload="metadata"`, `playsinline`
+  (video) are always written, in the long form the sanitizer re-serialises to
+  (`controls="controls"`), and an author cannot add `autoplay`, `loop`,
+  `muted` or anything else: the handler ignores them and the sanitizer drops
+  them.
+  **Sanitizer table** (`HTMLSanitizer`, pinned by `HTMLSanitizerMediaTest`):
+  `video`/`audio` (`controls` and `preload` forced: missing ones added,
+  `preload` only `metadata` or `none`), `playsinline` and `poster` on video
+  only, `source src`, `track` with `kind` (`captions`/`subtitles`), `srclang`
+  (a language tag), `label` (at most 40) and `src`. Every `src`/`poster`
+  must be a root-relative media route, `/<segments>/mediaresource/<id>`
+  (lower case, no scheme, host, `//`, `..`, `.`, `%`, backslash, space or
+  look-alike slash), with only `?w=NN..NNNN` (and `?t=true` on a poster).
+  Event handlers, `autoplay`, `loop`, `muted`, `crossorigin`, `controlslist`,
+  `width`/`height`, `data-*`, `srcset` on video and every other element are
+  refused. The global attributes (`class id lang dir title style`) apply as
+  everywhere.
+  **CSP**: every shipped theme template (and the four default weblog
+  templates) carries `media-src 'self'` directly after `img-src * data:`,
+  pinned by `ThemeMediaCspTest` and the rendering tests; `ThemeVideoRenderingTest`
+  renders both players through each shared theme. The players' styles ride
+  in the showBlockStyles macro (`--pb-*` only, with fallbacks).
 - `[contact]`/`[subscribe]` use the same placeholder-div pattern (an inert slot
   `<div>`, never a `<form>`; `#showAudienceAssets` injects the real form — see
   Audience). `[contact]` carries a server-built `data-endpoint`; `[subscribe]`

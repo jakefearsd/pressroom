@@ -176,6 +176,8 @@ public enum ProblemCode {
     CLEAR_AND_SET("clear.setAndCleared", ProblemType.INVALID_REQUEST, 1),
     /** An image import was asked for on a site that takes no uploads. */
     UPLOAD_DISABLED("upload.disabled", ProblemType.INVALID_REQUEST, 0),
+    /** A multipart body over the server's own parser limit: refused before any file reached the upload rules. */
+    UPLOAD_TOO_LARGE("upload.tooLarge", ProblemType.TOO_LARGE, 1),
     /** `featuredImageAlt` was sent without `featuredImageUrl`. */
     IMAGE_ALT_WITHOUT_URL("image.altWithoutUrl", ProblemType.INVALID_REQUEST, 0),
     /** Both `featuredImageUrl` and `featuredImageId` were sent. */
@@ -308,6 +310,8 @@ public enum ProblemCode {
     CONFIG_NOT_INTEGER("config.notInteger", ProblemType.INVALID_REQUEST, 1),
     /** A number setting that is not a number. */
     CONFIG_NOT_NUMBER("config.notNumber", ProblemType.INVALID_REQUEST, 1),
+    /** {@code uploads.av.maxsize} above the largest file the server's multipart parser accepts. */
+    CONFIG_ABOVE_UPLOAD_CAP("config.aboveUploadCap", ProblemType.INVALID_REQUEST, 2),
     /** {@code site.frontpage.weblog.handle} names the site space, which holds the site's pages and is no blog. */
     CONFIG_FRONT_DOOR_SITE_SPACE("config.frontDoorSiteSpace", ProblemType.INVALID_REQUEST, 0),
     /** {@code site.frontpage.page} changed to a slug that is not a published site page. */

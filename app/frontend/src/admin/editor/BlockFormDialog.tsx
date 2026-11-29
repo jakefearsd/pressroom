@@ -5,7 +5,7 @@ import { useT, type Translate } from '../i18n/messages';
 import { MediaChooser } from '../screens/media/MediaChooser';
 import { BLOCK_ICON_NAMES } from './blockIcons';
 import { UnserializableValueError, emptyChild, emptyModel, serializeBlock, validateBlock, type BlockModel } from './blockModel';
-import { parentBlockOf, schemaOf, type FieldSchema } from './blockSchemas';
+import { chooserKindOf, parentBlockOf, schemaOf, type FieldSchema } from './blockSchemas';
 import { useLatest } from './useLatest';
 
 /*
@@ -21,6 +21,8 @@ import { useLatest } from './useLatest';
  * block.posts.count block.posts.category block.posts.title
  * block.section.tone
  * block.file.id block.file.title
+ * block.video.id block.video.poster block.video.captions block.video.lang block.video.label block.video.url
+ * block.video.caption block.video.body block.audio.id block.audio.body
  * Choice values in words (block.<block>.<field>.<value>):
  * block.hero.side.right block.hero.side.left block.hero.side.behind
  * block.features.columns.2 block.features.columns.3 block.features.columns.4
@@ -33,6 +35,25 @@ const hasBothQuotes = (value: string) => value.includes('"') && value.includes("
 const fieldsOf = (name: string): FieldSchema[] => schemaOf(name)?.fields ?? [];
 /** A model read by modelFromTag or made by emptyModel holds every field; '' is absent. */
 const valueOf = (m: BlockModel, name: string): string => m.values[name] ?? '';
+
+/**
+ * Whether a video form field is the caption that does not apply, so is not shown: once a file is chosen the
+ * address's caption (`caption`), once an address is given the file's (the body). One already written stays in
+ * sight, so it is never dropped unseen.
+ */
+function irrelevantCaption(model: BlockModel, name: string): boolean {
+  if (model.name !== 'video' || valueOf(model, name) !== '') return false;
+  if (name === 'caption') return valueOf(model, 'id') !== '';
+  return name === 'body' && valueOf(model, 'url') !== '';
+}
+
+/** The help under a field, or null: the link shapes of an href, and how a video takes an address and captions. */
+function fieldHint(t: Translate, block: string, name: string): string | null {
+  if (name === 'href') return t('blockForm.hint.href');
+  if (block === 'video' && name === 'url') return t('blockForm.hint.videoUrl');
+  if (block === 'video' && name === 'captions') return t('blockForm.hint.videoCaptions');
+  return null;
+}
 
 /** The message key prefix of a block's or a child's field labels: `block.hero.`, `block.cards.card.`. */
 function labelPrefix(schemaName: string): string {
@@ -116,7 +137,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
   const [model, setModel] = useState(initial);
   const [tried, setTried] = useState(false);
   const [unwritable, setUnwritable] = useState<string | null>(null);
-  const [chooser, setChooser] = useState<FieldSchema | null>(null);
+  const [chooser, setChooser] = useState<{ field: FieldSchema; block: string } | null>(null);
   const [child, setChild] = useState<{ index: number; model: BlockModel } | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   // Bumped by each failed Save: the effect below then moves the focus to the first marked field.
@@ -126,7 +147,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
     if (failedSaves > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [failedSaves]);
   const schema = schemaOf(model.name);
-  const fields = fieldsOf(model.name).filter((f) => f.kind !== 'opaque');
+  const fields = fieldsOf(model.name).filter((f) => f.kind !== 'opaque' && !irrelevantCaption(model, f.name));
   const childName = schema?.child?.name;
   const errors = tried ? problems(t, model) : {};
 
@@ -195,13 +216,15 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                   note={unwritable === null ? null : <p className="block-form-note" role="alert" style={{ color: 'var(--bad)' }}>{unwritable}</p>}>
         <form ref={formRef} className="form-stacked block-form" onSubmit={(e) => { e.preventDefault(); }}>
           <div role="status" className="visually-hidden">{Object.keys(errors).length > 0 ? t('blockForm.error.summary') : ''}</div>
+          {model.name === 'video' ? <p className="form-text block-form-intro">{t('blockForm.hint.videoSource')}</p> : null}
           {fields.map((f) => {
             const fieldId = `${id}-${f.name}`;
             const label = t(`${prefix}${f.name}`);
             const error = errors[f.name];
             const value = valueOf(model, f.name);
             const choices = f.choices ?? [];
-            const hintId = f.name === 'href' ? `${fieldId}-hint` : undefined;
+            const hint = fieldHint(t, model.name, f.name);
+            const hintId = hint === null ? undefined : `${fieldId}-hint`;
             const describedBy = [hintId, error === undefined ? undefined : `${fieldId}-error`].filter((x) => x !== undefined).join(' ');
             const invalid = {
               ...(error === undefined ? {} : { 'aria-invalid': true }),
@@ -212,8 +235,8 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
               <div key={f.name} className="mb-3">
                 {f.kind === 'media' ? (
                   <MediaField handle={handle} id={fieldId} label={label} value={value} knownName={names[value]}
-                              invalid={error !== undefined}
-                              onChoose={() => { setChooser(f); }} onRemove={() => { setValue(f.name, ''); }} />
+                              invalid={error !== undefined} hint={hint}
+                              onChoose={() => { setChooser({ field: f, block: model.name }); }} onRemove={() => { setValue(f.name, ''); }} />
                 ) : (
                   <>
                     <label htmlFor={fieldId} className="form-label">{label}</label>
@@ -236,7 +259,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
                              {...(f.kind === 'icon' ? { list: `${fieldId}-icons` } : {})}
                              onChange={(e) => { setValue(f.name, e.target.value); }} />
                     )}
-                    {hintId === undefined ? null : <div id={hintId} className="form-text">{t('blockForm.hint.href')}</div>}
+                    {hintId === undefined ? null : <div id={hintId} className="form-text">{hint}</div>}
                     {f.kind === 'icon' ? (
                       <datalist id={`${fieldId}-icons`}>{BLOCK_ICON_NAMES.map((n) => <option key={n} value={n} />)}</datalist>
                     ) : null}
@@ -293,10 +316,10 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
         </form>
       </FormDialog>
       {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser.imagesOnly === true} onCancel={() => { setChooser(null); }}
+        <MediaChooser handle={handle} kinds={chooserKindOf(chooser.block, chooser.field)} onCancel={() => { setChooser(null); }}
                       onSelect={(choice) => {
                         setNames((n) => ({ ...n, [choice.id]: choice.name }));
-                        setValue(chooser.name, choice.id);
+                        setValue(chooser.field.name, choice.id);
                         setChooser(null);
                       }} />
       )}
@@ -310,13 +333,14 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
 }
 
 /** A media field: the chosen file's name (or its id, when the library cannot name it), Choose or Change, and Remove. */
-function MediaField({ handle, id, label, value, knownName, invalid, onChoose, onRemove }: {
-  handle: string; id: string; label: string; value: string; knownName: string | undefined; invalid: boolean;
+function MediaField({ handle, id, label, value, knownName, invalid, hint, onChoose, onRemove }: {
+  handle: string; id: string; label: string; value: string; knownName: string | undefined; invalid: boolean; hint: string | null;
   onChoose: () => void; onRemove: () => void;
 }) {
   const t = useT();
   return (
-    <div role="group" aria-labelledby={`${id}-label`} className="block-media">
+    <div role="group" aria-labelledby={`${id}-label`} className="block-media"
+         {...(hint === null ? {} : { 'aria-describedby': `${id}-hint` })}>
       <p className="form-label mb-1" id={`${id}-label`}>{label}</p>
       <div className="d-flex flex-wrap align-items-center gap-2">
         {value === '' ? null : (
@@ -330,6 +354,7 @@ function MediaField({ handle, id, label, value, knownName, invalid, onChoose, on
           <button type="button" className="btn btn-sm btn-link" onClick={onRemove}>{t('blockForm.media.remove')}</button>
         )}
       </div>
+      {hint === null ? null : <div id={`${id}-hint`} className="form-text">{hint}</div>}
     </div>
   );
 }

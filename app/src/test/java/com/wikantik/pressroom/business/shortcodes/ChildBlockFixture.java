@@ -76,6 +76,8 @@ final class ChildBlockFixture {
         when(urls.getWeblogStaticPageURL(weblog, about, true)).thenReturn(ABOUT_URL);
         when(urls.getMediaFileURL(eq(weblog), anyString(), eq(true)))
                 .thenAnswer(call -> "http://example.com/blog/mediaresource/" + call.getArgument(1));
+        when(urls.getMediaFileURL(eq(weblog), anyString(), eq(false)))
+                .thenAnswer(call -> "/blog/mediaresource/" + call.getArgument(1));
         when(weblogger.getMediaFileManager()).thenReturn(media);
         when(weblogger.getWeblogPageManager()).thenReturn(pages);
         when(weblogger.getUrlStrategy()).thenReturn(urls);
@@ -87,6 +89,22 @@ final class ChildBlockFixture {
         file.setName(name);
         file.setContentType(contentType);
         file.setLength(length);
+        when(media.getMediaFile(id)).thenReturn(file);
+    }
+
+    /**
+     * A media file for the {@code [video]}/{@code [audio]} tests: this weblog's and public, unless
+     * {@code foreign} (another weblog's) or {@code hidden} (in a private directory).
+     */
+    void addFile(String id, String name, String contentType, boolean foreign, boolean hidden) throws Exception {
+        MediaFileDirectory directory = null;
+        if (hidden) {
+            directory = new MediaFileDirectory(weblog, "hidden-" + id, null);
+            directory.setPrivate(true);
+        }
+        MediaFile file = file(id, foreign ? other : weblog, directory);
+        file.setName(name);
+        file.setContentType(contentType);
         when(media.getMediaFile(id)).thenReturn(file);
     }
 
