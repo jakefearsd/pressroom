@@ -465,3 +465,30 @@ body.fd .more-from-site-home a { color: var(--fd-accent); }
 .page-trail a { color: inherit; text-decoration-color: var(--fd-line); text-underline-offset: .2em; }
 .page-trail a:hover { color: var(--fd-accent); }
 .page-trail [aria-current="page"] { color: inherit; }
+/* ---- nav dropdown (sites phase 6): a page item with subpages ----
+ * A <details> after the item's link: the link stays a link and the summary's
+ * caret is the separate control (Tab, then Enter or Space; no script). The
+ * panel is the nested list, absolutely placed under its item; at narrow
+ * widths it flows under the item and the caret sits at the row's end. The
+ * summary's text is the screen-reader label, hidden visually. */
+.fd-tabs li.has-sub, .fd-tabs .fd-tab-group { position: relative; display: inline-flex; align-items: baseline; gap: .1rem; }
+.fd-tabs .nav-sub { display: block; }
+.fd-tabs .nav-sub summary { display: inline-flex; align-items: center; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--fd-ink-soft); }
+.fd-tabs .nav-sub summary::-webkit-details-marker { display: none; }
+.fd-tabs .nav-sub summary:hover { color: var(--fd-ink); }
+.fd-tabs .nav-sub summary:focus-visible { outline: 2px solid var(--fd-focus); outline-offset: 2px; }
+.fd-tabs .nav-sub-caret { display: block; width: .4em; height: .4em; margin-top: -.25em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.fd-tabs .nav-sub[open] .nav-sub-caret { margin-top: .2em; transform: rotate(-135deg); }
+.fd-tabs .nav-sub-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fd-tabs .nav-sub > ul { position: absolute; top: 100%; left: 0; z-index: 20; display: block; min-width: 12rem; margin: .35rem 0 0; padding: .4rem 0; list-style: none; text-align: left; background: var(--fd-surface); border: 1px solid var(--fd-line); border-radius: .25rem; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.fd-tabs .nav-sub > ul li { display: block; margin: 0; font-size: inherit; letter-spacing: normal; text-transform: none; }
+.fd-tabs .nav-sub > ul a { display: block; padding: .35rem .9rem; border: 0; box-shadow: none; color: var(--fd-ink); text-decoration: none; white-space: nowrap; }
+.fd-tabs .nav-sub > ul a:hover { color: var(--fd-accent); }
+.fd-tabs .nav-sub > ul a[aria-current="page"] { color: var(--fd-accent); font-weight: 700; }
+.fd-tabs li.current-section > a, .fd-tabs .fd-tab-group.current-section > a { color: var(--fd-ink); box-shadow: inset 0 -2px var(--fd-accent); }
+@media (max-width: 560px) {
+    .fd-tabs li.has-sub, .fd-tabs .fd-tab-group { display: block; flex: 1 1 100%; padding-right: 2.5rem; }
+    .fd-tabs .nav-sub summary { position: absolute; top: 0; right: 0; padding: .1rem .75rem; }
+    .fd-tabs .nav-sub > ul { position: static; min-width: 0; margin: .25rem 0 .25rem 1rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+    .fd-tabs .nav-sub > ul a { padding: .3rem 0; white-space: normal; }
+}

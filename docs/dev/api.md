@@ -842,6 +842,27 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   field; `McpInstructions.TEXT` has one line on both (`McpInstructionsTest` requires the points; the text
   stays under 3,000 characters).
 
+## Page hierarchy over the API
+
+- **`parent` is judged by `PageRules.parentProblem`, shared with the editor** (`PagesApi.checkParent`, collected
+  with the other field errors, only when `parent` is sent). It resolves through `WeblogOwnership.page`, so another
+  blog's id, a trashed id, an unknown id and the page itself are one `parent.invalid` 400 on `parent`; the API
+  answers 404 only for the page the route names. `parent.tooDeep` is the depth rule both ways. A lookup failure
+  throws (opaque 500), never a pass.
+- **The write path**: `PageDtos.applyWrite` stays pure and does not touch `parent`, except through `PAGE_CLEAR`
+  (`clear: ["parent"]`, which sets it null); `PagesApi.resolveParent` sets a named parent after `applyWrite`.
+  Null is absent, as everywhere on `PageWrite`; a blank string is `parent.invalid`. An unchanged parent (even a
+  trashed one) is kept without being re-resolved. `savePage`'s backstop re-judges any changed parent.
+- **`PageView.parent` / `path`** come from `WeblogPage.getParent()` / `getPath()`. `@Schema` descriptions carry
+  the depth rule, because `McpInstructions.TEXT` is at its cap; the tool schemas are derived from the DTOs, so
+  `pages create/update` get `parent` and `clear` its text with no catalog code. No route is added.
+- **Menu `children`** (`MenuDtos.MenuItem.children`, a nullable `Boolean`; never `@Schema(defaultValue)`, which
+  would make it required in the generated TypeScript): `MenuRules.Candidate.children()`; true on a non-PAGE item is
+  `MENU_CHILDREN_NOT_PAGE` on `items[i].children`; `rows()` stores `showChildren` for PAGE items only. The view
+  always returns the boolean.
+- `FormBodyParityTest`: `EditableFieldManifest.page()` lists `parent`; `menuItem()` is a new resource for the
+  Menu screen's row. No SA decision-log entry: additive and optional.
+
 ## A weblog's menu
 
 - **`MenuApi`** (`GET`/`PUT /v1/weblogs/{handle}/menu`; public reference `docs/api/README.md`, "Menu") declares what
