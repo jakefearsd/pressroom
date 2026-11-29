@@ -21,7 +21,7 @@ afterEach(() => { server.resetHandlers(); });
 afterAll(() => { server.close(); });
 
 const base: SiteValues = { sitePalette: 'CHALK', siteTypePair: 'SYSTEM', siteHeader: 'INLINE', siteDensity: 'COMFORTABLE',
-  siteImages: 'ROUNDED', siteLogo: '' };
+  siteImages: 'ROUNDED', siteLogo: '', favicon: '' };
 
 const show = (values: SiteValues, theme: string | undefined, onChange = vi.fn()) => {
   renderInApp(<MemoryRouter><SiteLook values={values} onChange={onChange} handle="alpha" theme={theme} /></MemoryRouter>);
@@ -69,6 +69,61 @@ describe('SiteLook', () => {
     await waitFor(() => { expect(document.getElementById('site_logo_preview')).toHaveAttribute('src', '/m/logo.png'); });
     await userEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
     expect(onChange).toHaveBeenCalledWith('siteLogo', '');
+  });
+
+  it('showsTheChosenFaviconPreview', async () => {
+    show({ ...base, favicon: 'm1' }, 'site');
+    await waitFor(() => { expect(document.getElementById('site_favicon_preview')).toHaveAttribute('src', '/m/logo.png'); });
+    expect(screen.getByRole('button', { name: 'Remove favicon' })).toBeInTheDocument();
+  });
+
+  it('chooseFaviconSetsValueFromTheMediaChooser', async () => {
+    const onChange = show(base, 'site');
+    expect(screen.queryByRole('button', { name: 'Remove favicon' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Choose favicon image' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'new.png' }));
+    expect(onChange).toHaveBeenCalledWith('favicon', 'm2');
+    expect(onChange).not.toHaveBeenCalledWith('siteLogo', expect.anything());
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+  });
+
+  it('clearFaviconSendsEmptyString', async () => {
+    const onChange = show({ ...base, favicon: 'm1' }, 'site');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove favicon' }));
+    expect(onChange).toHaveBeenCalledWith('favicon', '');
+  });
+
+  it('faviconFieldErrorRendersUnderTheControl', () => {
+    renderInApp(<MemoryRouter><SiteLook values={base} onChange={vi.fn()} handle="alpha" theme="site"
+      fieldProps={(k) => ({ id: `f_${k}`, ...(k === 'favicon' ? { 'aria-invalid': true as const } : {}) })}
+      feedback={(k) => (k === 'favicon' ? <span>Not an image.</span> : null)} /></MemoryRouter>);
+    expect(screen.getByText('Not an image.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose favicon image' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Choose image' })).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('chooserOffersImagesOnly', async () => {
+    let seen = '';
+    server.use(http.get(`${API}/weblogs/alpha/media`, ({ request }) => {
+      seen = request.url;
+      return HttpResponse.json({ items: [], offset: 0, limit: 50, hasMore: false, total: 0 });
+    }));
+    show(base, 'site');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose favicon image' }));
+    await waitFor(() => { expect(seen).not.toBe(''); });
+    expect(new URL(seen, 'http://x').searchParams.get('type')).toBe('image');
+  });
+
+  it('faviconAppliesOnEveryThemeSoItIsNotUnderTheNotOnSiteNote', () => {
+    show(base, 'journal');
+    const note = document.getElementById('site-look-not-on-site');
+    expect(note).toHaveTextContent(/look choices and the logo/);
+    const row = document.getElementById('site_favicon_label')?.closest('[role="group"]') ?? null;
+    expect(row).not.toBeNull();
+    expect(note?.contains(row)).toBe(false);
+    expect(row).toHaveTextContent(/on every theme/);
+    expect(row?.closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose favicon image' })).toBeEnabled();
   });
 
   it('showsTheNotOnSiteThemeNoteOnlyWhenTheThemeIsNotSite', () => {

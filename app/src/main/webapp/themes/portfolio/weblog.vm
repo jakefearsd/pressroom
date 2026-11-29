@@ -25,7 +25,7 @@
     #else
     <title>$model.weblog.name</title>
     #end
-    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)
     #showAnalyticsTrackingCode($model.weblog)
     <link rel="stylesheet" href="$model.weblog.stylesheet">

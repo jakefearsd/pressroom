@@ -171,7 +171,7 @@ class WeblogSettingsProblemCodesTest {
     void aNonFiniteCoordinateIsFieldNotFinite() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));

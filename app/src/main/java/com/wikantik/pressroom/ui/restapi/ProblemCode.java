@@ -490,6 +490,8 @@ public enum ProblemCode {
     SITE_IMAGES_INVALID("siteImages.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code siteLogo} is not a public image of this weblog. */
     SITE_LOGO_INVALID("siteLogo.invalid", ProblemType.INVALID_REQUEST, 0),
+    /** {@code favicon} is not a public image of this weblog. */
+    FAVICON_INVALID("favicon.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code placeType} is not LodgingBusiness. */
     PLACE_TYPE_INVALID("placeType.invalid", ProblemType.INVALID_REQUEST, 0),
     /** A {@code placeType} was set with no {@code placeLocality}. */

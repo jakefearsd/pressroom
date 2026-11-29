@@ -53,6 +53,7 @@ public final class RuleProblems {
             case SITE_DENSITY -> ProblemCode.SITE_DENSITY_INVALID;
             case SITE_IMAGES -> ProblemCode.SITE_IMAGES_INVALID;
             case SITE_LOGO -> ProblemCode.SITE_LOGO_INVALID;
+            case FAVICON -> ProblemCode.FAVICON_INVALID;
             case TOO_LONG -> ProblemCode.FIELD_TOO_LONG;
             case NOT_UUID -> ProblemCode.FIELD_NOT_UUID;
             case BUSINESS_UNKNOWN -> ProblemCode.BUSINESS_UNKNOWN;

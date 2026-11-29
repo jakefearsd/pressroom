@@ -786,7 +786,11 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   (a default makes the generated TypeScript field required and breaks every existing patch call site).
   Settings are kept when the theme is not `site` and ignored by it. `WeblogSettingsApiSiteLookTest`. The MCP
   `weblogs` `update` action takes the six as arguments (`McpSiteLookTest`); `McpInstructions` does not name
-  them (it sits at its 3,000-character budget; the tool schema carries their descriptions). The logo replaces
+  them (it sits at its 3,000-character budget; the tool schema carries their descriptions). The site
+  favicon is a seventh weblog field, `favicon` (a media id, bean `favicon`, `clear: ["favicon"]`; not a theme
+  setting, so it applies on every theme): `WeblogSettingsRules.Reason.FAVICON` refuses anything that is not a
+  public image of this blog as `favicon.invalid` on that field. `WeblogSettingsApiSiteLookTest`,
+  `McpSiteLookTest`. The logo replaces
   the text name in the header (alt = the blog name) and falls back to the name when it stops being usable at
   render (`PageModel.getSiteLogo`); public text in `docs/api/README.md`, beside `privacyPage`.
 - **Page trash over the API** (public table in `docs/api/README.md`, "Page trash"). `DELETE

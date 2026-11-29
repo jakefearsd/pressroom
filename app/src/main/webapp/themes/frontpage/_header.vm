@@ -36,7 +36,7 @@
     #else
     <title>$fdName</title>
     #end
-    <link href="$url.absoluteSite/favicon.svg" rel="icon" type="image/svg+xml" />
+    #showFavicon($model.weblog)
     ## The site space (the site's own pages) has no posts, so no feed.
     #if(!$model.weblog.siteSpace)
     #showAutodiscoveryLinks($model.weblog)

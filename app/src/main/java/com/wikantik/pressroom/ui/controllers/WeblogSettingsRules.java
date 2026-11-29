@@ -94,7 +94,7 @@ public final class WeblogSettingsRules {
     /** What a {@link Violation} means, for the API's problem code. */
     public enum Reason {
         ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, ENTRY_ORDER, PAGE_WIDTH, SITE_PALETTE, SITE_TYPE_PAIR, SITE_HEADER, SITE_DENSITY,
-        SITE_IMAGES, SITE_LOGO, TOO_LONG, NOT_UUID,
+        SITE_IMAGES, SITE_LOGO, FAVICON, TOO_LONG, NOT_UUID,
         BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
         CUSTOM_DOMAIN_UNCHECKABLE
@@ -181,6 +181,7 @@ public final class WeblogSettingsRules {
                     "siteImages must be ROUNDED or SQUARE.", Reason.SITE_IMAGES));
         }
         checkSiteLogo(bean, context, found);
+        checkFavicon(bean, context, found);
     }
 
     /**
@@ -197,6 +198,22 @@ public final class WeblogSettingsRules {
         if (WeblogOwnership.publicImage(context.weblogger(), id, context.weblog()) == null) {
             found.add(simple("siteLogo", "weblogSettings.error.siteLogo",
                     "siteLogo must be the id of a public image of this blog.", Reason.SITE_LOGO));
+        }
+    }
+
+    /**
+     * The favicon follows the logo rule: a public image of this very blog, one
+     * message for a foreign, private, deleted or non-image id, and a stored id
+     * resubmitted unchanged is not re-judged.
+     */
+    private static void checkFavicon(WeblogConfigBean bean, Context context, List<Violation> found) {
+        String id = StringUtils.trimToNull(bean.getFavicon());
+        if (id == null || id.equals(context.weblog().getFaviconId())) {
+            return;
+        }
+        if (WeblogOwnership.publicImage(context.weblogger(), id, context.weblog()) == null) {
+            found.add(simple("favicon", "weblogSettings.error.favicon",
+                    "favicon must be the id of a public image of this blog.", Reason.FAVICON));
         }
     }
 

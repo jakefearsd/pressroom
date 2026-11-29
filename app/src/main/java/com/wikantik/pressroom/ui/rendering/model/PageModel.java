@@ -499,6 +499,23 @@ public class PageModel implements Model {
 
 
     /**
+     * The blog's own favicon for the head, or null for the platform's. The
+     * stored id is checked on every render (the same rule as
+     * {@link #getSiteLogo}): the file can since have been deleted, moved into
+     * a private folder or belong elsewhere, and anything that is not now a
+     * public image of this blog gives null, so the head falls back to the
+     * platform tag. A failed lookup also gives null (the lookup logs it), so
+     * a page never fails over its favicon. Takes the wrapper for the reason
+     * {@link #getNavPages} does.
+     */
+    public MediaFileWrapper getFavicon(WeblogWrapper faviconWeblog) {
+        Weblog target = faviconWeblog.getPojo();
+        MediaFile icon = WeblogOwnership.publicImage(weblogger, target.getFaviconId(), target);
+        return icon == null ? null : MediaFileWrapper.wrap(icon, urlStrategy, weblogger);
+    }
+
+
+    /**
      * Published pages that belong in navigation, in nav order -- the source
      * for {@code #showPageLinks} in every bundled theme.
      *
