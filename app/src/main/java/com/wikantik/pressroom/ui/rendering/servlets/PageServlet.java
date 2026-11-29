@@ -284,8 +284,10 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
      * request's last segment, published, at another path (moved, its parent
      * renamed or deleted, or asked for under the wrong parent). The address
      * is the URL strategy's, as every page link is, so a custom domain, the
-     * context path and a front page's root come with it. Never cached: this
-     * returns before anything is rendered.
+     * context path and a front page's root come with it. A locale in the old
+     * address is not carried over: multi-locale weblogs are gone, so a locale
+     * view is never served (see rejectionReason) and the bare address is the
+     * one that answers. Never cached: this returns before anything is rendered.
      *
      * @return true when the 301 was written
      */

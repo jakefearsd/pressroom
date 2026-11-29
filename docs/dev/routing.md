@@ -205,7 +205,11 @@ on the main host, `<ctx>/services/photography` on a custom domain (spec
   wrote it first (`/de/a/b`), then without the locale (`/a/b`, as it always
   did for `/<locale>/<slug>`): a migrated localised rule still answers.
   A side effect: `/de/old` now also consults a rule sourced at `/de/old`
-  before `/old`.
+  before `/old`. The moved page's 301 drops the locale on purpose
+  (`/de/photography` 301 to `/services/photography`): multi-locale weblogs are
+  gone, so a locale view is never served (`PageServlet.rejectionReason`) and
+  keeping the locale would 301 the reader onto a 404
+  (`PageServletMovedPageTest.aLocalisedOldAddressAnswersTheServedAddressWithoutTheLocale`).
 - **Encoded segments**: the mapper decodes the raw URI once to judge a
   segment's shape; the page request decodes the container-decoded path once
   more, as it always did for a top-level slug. So `/<handle>/a%2Fb` and

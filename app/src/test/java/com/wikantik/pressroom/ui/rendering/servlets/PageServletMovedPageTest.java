@@ -299,6 +299,33 @@ class PageServletMovedPageTest {
                 response.getHeader("Location"));
     }
 
+    /**
+     * A localised old address answers the page's served address, with no locale: multi-locale weblogs are
+     * gone, so {@code <root>/de/services/photography} is a locale view no weblog serves (a 404), and putting
+     * the reader's locale back would 301 them onto it. Characterisation: the whole-phase review asked for the
+     * locale to be kept; the test written for that failed on its own 404 assertion, so it pins this instead.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/pressroom"})
+    void aLocalisedOldAddressAnswersTheServedAddressWithoutTheLocale(String contextPath) throws Exception {
+        context(contextPath);
+        photographyUnderServices();
+        save("x", null);
+
+        assertEquals(404, get("/de/services/photography").getStatus(), "a locale view is never served");
+
+        MockHttpServletRequest request = request("/de/photography");
+        request.setQueryString("ref=old");
+        MockHttpServletResponse old = RenderingTestSupport.execute(RenderingTestSupport.pageServlet(), request);
+        assertEquals(301, old.getStatus());
+        assertEquals(address("/services/photography") + "?ref=old", old.getHeader("Location"));
+        assertEquals(200, get("/services/photography").getStatus(), "where it lands serves");
+
+        MockHttpServletResponse wrongParent = get("/de/x/photography");
+        assertEquals(301, wrongParent.getStatus());
+        assertEquals(address("/services/photography"), wrongParent.getHeader("Location"));
+    }
+
     /** What the weblog's page cache holds for that path, whatever its age, or null. */
     private Object cached(String path) throws Exception {
         String key = RenderCaches.forPage(false).generateKey(
