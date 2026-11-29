@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.business.MediaKinds;
+import com.wikantik.pressroom.business.PreviewRendering;
+import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.wrapper.MediaFileWrapper;
@@ -50,7 +52,8 @@ import com.wikantik.pressroom.util.I18nUtils;
  * loops or starts muted. Every URL is the weblog's root-relative media URL
  * ({@code URLStrategy.getMediaFileURL(weblog, id, false)}), the only shape the
  * sanitizer admits for these elements, built from the weblog and never from
- * the request. {@code ShortcodeContext} cannot say it is rendering for a feed
+ * the request; only the owner's preview of a custom-domain blog differs (see
+ * {@link #url}). {@code ShortcodeContext} cannot say it is rendering for a feed
  * or an email, so the same markup goes there (feed readers drop the player and
  * show the link).
  */
@@ -206,7 +209,19 @@ final class AvMarkup {
         return LANGUAGE_TAG.matcher(language).matches() ? language : "en";
     }
 
+    /**
+     * A file's root-relative media URL. In the owner's preview of a custom-domain blog
+     * ({@link PreviewRendering}) the preview's own media route, {@code
+     * <ctx>/pressroom-ui/authoring/preview/<handle>/mediaresource/<id>}: the preview runs on the main
+     * address, where the domain's {@code /mediaresource/<id>} is nobody's, and the preview servlet hands
+     * the weblog's editors the file there. Every other render, the published one included, gets the
+     * weblog's own media URL.
+     */
     private static String url(Weblogger weblogger, Weblog weblog, String id) {
-        return weblogger.getUrlStrategy().getMediaFileURL(weblog, id, false);
+        URLStrategy urls = weblogger.getUrlStrategy();
+        if (weblog.hasSiteChrome() && PreviewRendering.active()) {
+            urls = urls.getPreviewURLStrategy(null);
+        }
+        return urls.getMediaFileURL(weblog, id, false);
     }
 }

@@ -61,6 +61,7 @@ import static com.codeborne.selenide.Selenide.$$;
 import static com.codeborne.selenide.Selenide.executeAsyncJavaScript;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.open;
+import static com.codeborne.selenide.Selenide.switchTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -332,6 +333,71 @@ class VideoAudioIT extends PressroomIT {
         }
     }
 
+    /**
+     * The owner's live preview of a custom-domain blog runs on the main address, not the domain: the
+     * page editor's preview pane frames the theme there and fills it with the server's render. The
+     * player's source, poster and caption track must all load from there (the published page on the
+     * domain keeps the domain's own media route, which the main address does not serve for it).
+     */
+    @Test
+    void theOwnersPreviewOfACustomDomainBlogPlaysItsVideo() throws Exception {
+        String site = "avsite" + Long.toString(System.nanoTime(), 36);
+        send("POST", "/api/v1/weblogs", Map.of("handle", site, "name", "A video site", "theme", "journal"), 201);
+        send("PATCH", "/api/v1/weblogs/" + site, Map.of("customDomain", site + ".example.com"), 200);
+        String video = upload(site, "harbour.webm", "video/webm", clip, null);
+        String poster = upload(site, "harbour.png", "image/png", png(), null);
+        String captions = upload(site, "harbour.vtt", "text/vtt",
+                "WEBVTT\n\n00:00.000 --> 00:02.000\nThe harbour at dawn\n".getBytes(StandardCharsets.UTF_8), null);
+
+        loginAsAdmin();
+        try {
+            openPath(PagesMediaApp.newPage(site));
+            PagesMediaApp.awaitPageEditor();
+            $(Editor.MODE_WRITE).click();
+            Editor.setText("[video id=\"" + video + "\" poster=\"" + poster + "\" captions=\"" + captions
+                    + "\"]The harbour at dawn[/video]");
+            $(Editor.MODE_PREVIEW).should(visible).click();
+            switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
+            try {
+                $("#previewArticle " + PLAYER).should(exist, Duration.ofSeconds(15));
+                Map<String, Object> loaded = executeAsyncJavaScript(String.join("\n",
+                        "var done = arguments[arguments.length - 1];",
+                        "var v = document.querySelector(arguments[0]);",
+                        "var src = v.querySelector('source').src, track = v.querySelector('track').src;",
+                        "var status = function (url, headers) {",
+                        "  return fetch(url, { headers: headers || {}, cache: 'no-store' })",
+                        "    .then(function (r) { return r.status; }, function () { return -1; });",
+                        "};",
+                        "var metadata = new Promise(function (resolve) {",
+                        "  var timer = setTimeout(function () { resolve(-1); }, 15000);",
+                        "  var ready = function () { clearTimeout(timer); resolve(v.duration); };",
+                        "  if (v.readyState >= 1) { ready(); } else {",
+                        "    v.addEventListener('loadedmetadata', ready);",
+                        "    v.addEventListener('error', function () { clearTimeout(timer); resolve(-2); }, true);",
+                        "  }",
+                        "});",
+                        "Promise.all([metadata, status(src, { Range: 'bytes=0-99' }), status(v.poster), status(track)])",
+                        "  .then(function (r) {",
+                        "    done({ duration: r[0], source: r[1], poster: r[2], track: r[3], src: src,",
+                        "      posterUrl: v.poster, trackUrl: track, error: v.error && v.error.code });",
+                        "  });"),
+                        "#previewArticle " + PLAYER);
+                assertEquals(206L, ((Number) loaded.get("source")).longValue(), String.valueOf(loaded));
+                assertEquals(200L, ((Number) loaded.get("poster")).longValue(), String.valueOf(loaded));
+                assertEquals(200L, ((Number) loaded.get("track")).longValue(), String.valueOf(loaded));
+                double duration = ((Number) loaded.get("duration")).doubleValue();
+                assertTrue(duration > 2.5 && duration < 3.5, String.valueOf(loaded));
+                assertNull(loaded.get("error"), String.valueOf(loaded));
+            } finally {
+                switchTo().defaultContent();
+            }
+        } finally {
+            // the mode is remembered in localStorage, and classes share a browser
+            $(Editor.MODE_WRITE).click();
+            logout();
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** The media route for a file of this class's weblog, under the context path: what the player's src is. */
@@ -363,6 +429,12 @@ class VideoAudioIT extends PressroomIT {
 
     /** Uploads the clip under {@code name} through the API's multipart route; its media id. */
     private static String upload(String name, String directoryId) throws Exception {
+        return upload(handle, name, "video/webm", clip, directoryId);
+    }
+
+    /** Uploads {@code bytes} as {@code name} of {@code type} to {@code weblog}; its media id. */
+    private static String upload(String weblog, String name, String type, byte[] bytes, String directoryId)
+            throws Exception {
         String boundary = "----videoaudioit" + System.nanoTime();
         StringBuilder fields = new StringBuilder();
         if (directoryId != null) {
@@ -370,14 +442,14 @@ class VideoAudioIT extends PressroomIT {
                     .append(directoryId).append("\r\n");
         }
         byte[] head = (fields + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
-                + name + "\"\r\nContent-Type: video/webm\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+                + name + "\"\r\nContent-Type: " + type + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
         byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-        byte[] body = new byte[head.length + clip.length + tail.length];
+        byte[] body = new byte[head.length + bytes.length + tail.length];
         System.arraycopy(head, 0, body, 0, head.length);
-        System.arraycopy(clip, 0, body, head.length, clip.length);
-        System.arraycopy(tail, 0, body, head.length + clip.length, tail.length);
+        System.arraycopy(bytes, 0, body, head.length, bytes.length);
+        System.arraycopy(tail, 0, body, head.length + bytes.length, tail.length);
         HttpResponse<String> response = CLIENT.send(
-                HttpRequest.newBuilder(URI.create(baseUrl() + "/api/v1/weblogs/" + handle + "/media"))
+                HttpRequest.newBuilder(URI.create(baseUrl() + "/api/v1/weblogs/" + weblog + "/media"))
                         .timeout(Duration.ofSeconds(30))
                         .header("Authorization", token.bearer())
                         .header("Content-Type", "multipart/form-data; boundary=" + boundary)
@@ -385,10 +457,26 @@ class VideoAudioIT extends PressroomIT {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(201, response.statusCode(), "upload: " + response.body());
         JsonNode file = JSON.readTree(response.body()).path("results").path(0).path("file");
-        assertEquals("video/webm", file.path("contentType").asString(null), response.body());
+        assertEquals(type, file.path("contentType").asString(null), response.body());
         String id = file.path("id").asString(null);
         assertNotNull(id, "the upload answers the new file's id: " + response.body());
         return id;
+    }
+
+    /** A small PNG, for a poster. */
+    private static byte[] png() throws IOException {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(160, 90,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        try {
+            g.setColor(new java.awt.Color(40, 90, 140));
+            g.fillRect(0, 0, 160, 90);
+        } finally {
+            g.dispose();
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     private static Path resource(String name) throws URISyntaxException, IOException {

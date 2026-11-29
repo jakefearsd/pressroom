@@ -215,6 +215,9 @@ file, by stored content type first, then the file name's last extension:
   the file removes the one file there is.
 - **Captions are inline** text served from the media route, referenced by the
   player's `<track>`; only a CAPTIONS-kind file is accepted as `captions=`.
+- **Preview of a custom-domain blog**: its players' URLs become the preview's
+  media route (`PreviewRendering`; `routing.md`, "Virtual hosts"), because the
+  preview runs on the main address where `/mediaresource/<id>` is not served.
 - **Import by URL streams** (`RemoteImageFetcher.fetchMedia`): the body goes
   to a temp file in the fetcher's private owner-only directory while it is
   hashed, never into memory; its first 4,096 bytes (`AvKind`) choose the cap

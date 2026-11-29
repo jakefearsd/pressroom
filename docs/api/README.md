@@ -1204,7 +1204,12 @@ entry that does not exist yet) renders `{"text": "..."}` through the real
 pipeline — shortcode expansion, then Markdown, then sanitization — the exact
 sequence a saved entry goes through, so what you preview cannot disagree
 with what gets published. Nothing is persisted; this is the only way to see
-`[gallery]`/`[map]`/etc. expand before committing to a save. The response
+`[gallery]`/`[map]`/etc. expand before committing to a save. One difference
+is deliberate: on a weblog with a custom domain, a `[video]` or `[audio]`
+player's URLs in the preview are the owner's preview route on the main
+address (`/pressroom-ui/authoring/preview/{handle}/mediaresource/{id}`), where
+the editor shows the preview, not the domain's `/mediaresource/{id}`; the
+published page keeps the latter. The response
 is `{"html": "...", "warnings": [...]}`. `warnings` lists what will render
 badly, and is empty when nothing will: an element that sets a text color
 or background inline, a code block that names no language, and the body
