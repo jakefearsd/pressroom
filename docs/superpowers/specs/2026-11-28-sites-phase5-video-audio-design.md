@@ -541,9 +541,10 @@ keep `private, no-store`); otherwise leaves caching alone.
 - `tel:` links: "don't need them to be links" — they stay refused.
 - PDF previews: dropped from phase 4, so there is no preview precedent; posters
   are author-chosen images only.
-- Not explicitly answered: LAN-only large uploads, keeping audio, caption nudge,
-  first-party vs embedded clips. The recommendations above are the working
-  answers until Jake says otherwise.
+- Later the same day: "lan only is fine" (large uploads go over the LAN; no
+  chunked upload) and, on audio, "its fine, I'll barely use this" (audio stays).
+- Not explicitly answered: caption nudge, first-party vs embedded clips. The
+  recommendations above stand.
 
 ## Left to the builder
 
