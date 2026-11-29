@@ -223,8 +223,13 @@ file, by stored content type first, then the file name's last extension:
   hashed, never into memory; its first 4,096 bytes (`AvKind`) choose the cap
   (the AV or the file limit) and the deadline. Images and documents keep the
   30 s whole-fetch deadline; video and audio get `Policy.avDeadline`, 30 s
-  plus the AV limit at 1 MiB/s, at most five minutes (two minutes for 90 MB).
+  plus the AV limit at 1 MiB/s, at most 90 s (90 MB reaches the cap). The cap
+  keeps the whole fetch inside the Cloudflare tunnel's 100 s request limit, so
+  a client never sees a 524 while the server goes on storing; a source slower
+  than about 1 MB/s cannot deliver a 90 MB file in time (use the LAN upload).
   The fetch starts on the AV allowance and the request's alarm is brought
-  forward to 30 s as soon as the first bytes show anything else; the per-read
-  socket timeout (30 s) still ends a stalled read. `MediaImports` closes the
+  forward to 30 s from the start as soon as the first bytes show anything
+  else, so a document whose first bytes are slow (a stalled redirect chain)
+  may take up to the AV allowance, never more; the per-read socket timeout
+  (30 s) still ends a stalled read. `MediaImports` closes the
   `FetchedFile`, deleting it, once the import is decided.

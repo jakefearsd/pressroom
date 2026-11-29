@@ -86,19 +86,27 @@ public class RemoteImageFetcher implements AutoCloseable {
      * <p>{@code deadline} bounds a whole fetch (every redirect and the body) of an image or a document, and
      * any one read. A video or audio file is larger: its import may take {@link #avDeadline}, the deadline
      * plus its limit at {@code avBytesPerSecond}, at most {@code avDeadlineCap}. Production reckons with
-     * 1 MiB/s (8 Mbit/s, a fraction of a home line's download and far below any host that serves video), so
-     * the 90 MB default gets two minutes, and a five-minute ceiling keeps a slow drip from holding an
-     * import, and its temp file, open for long whatever the limit.
+     * 1 MiB/s (8 Mbit/s, a fraction of a home line's download and far below any host that serves video), and
+     * caps the whole fetch at 90 s: the Cloudflare tunnel in front of the site ends a request at 100 s, and
+     * an import that outlasted it would answer the client 524 while the server went on to store the file.
+     * The 90 MB default therefore gets the full 90 s (its 115 s at 1 MiB/s, capped); a source slower than
+     * about 1 MB/s cannot deliver a file that large in time, and the LAN upload is the way in for it.
+     *
+     * <p>A document import is decided by its first bytes like any file, so until they arrive (a stalled
+     * redirect chain, a slow first byte) it runs on the video and audio allowance; once they show a
+     * document, the request's alarm is brought forward to {@code deadline} from the fetch's start. So a
+     * document import takes at most {@code deadline} when its body has started in time, and never more than
+     * {@link #avDeadline} in any case.
      */
     record Policy(Predicate<InetAddress> addresses, boolean anyPort, Duration connectTimeout,
                   Duration deadline, int maxRedirects, long avBytesPerSecond, Duration avDeadlineCap) {
         static final Policy PRODUCTION = new Policy(PublicAddresses::isPublic, false,
                 Duration.ofSeconds(5), Duration.ofSeconds(30), 3);
 
-        /** A policy with production's video and audio allowance: 1 MiB/s, at most five minutes. */
+        /** A policy with production's video and audio allowance: 1 MiB/s, at most 90 s. */
         Policy(Predicate<InetAddress> addresses, boolean anyPort, Duration connectTimeout, Duration deadline,
                 int maxRedirects) {
-            this(addresses, anyPort, connectTimeout, deadline, maxRedirects, 1L << 20, Duration.ofMinutes(5));
+            this(addresses, anyPort, connectTimeout, deadline, maxRedirects, 1L << 20, Duration.ofSeconds(90));
         }
 
         /** The whole-fetch deadline of a video or audio import whose limit is {@code avMaxBytes}. */
@@ -195,7 +203,9 @@ public class RemoteImageFetcher implements AutoCloseable {
      * for anything else, captions included. A declared length over the larger limit is refused before the
      * body, one over the limit that applies as soon as the kind is known, and the body itself at the first
      * byte over, whatever the header said; no more than that limit is ever written. The kind chooses the
-     * deadline the same way: {@link Policy#avDeadline} for video and audio, the ordinary one otherwise.
+     * deadline the same way: {@link Policy#avDeadline} for video and audio; for anything else the ordinary
+     * one, counted from the fetch's start, once the first bytes show what it is (until then the video and
+     * audio allowance runs; see {@link Policy}).
      *
      * <p>Video, audio and captions take {@link MediaKinds}' type and extension. Anything else takes the
      * sniffed type when the bytes are an image or a PDF ({@code %PDF-} within the first 1024 bytes, as

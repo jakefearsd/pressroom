@@ -981,17 +981,21 @@ class RemoteImageFetcherTest {
 
     /**
      * Production: a video or audio import may take 30 s plus its limit at 1 MiB/s (a conservative 8 Mbit/s),
-     * so the 90 MB default gets two minutes; at most five minutes whatever the limit. Images and documents
-     * keep the 30 s.
+     * at most 90 s whatever the limit, so the whole fetch ends inside the Cloudflare tunnel's 100 s request
+     * limit and the client never sees a 524 while the server goes on storing. The 90 MB default gets the
+     * full 90 s (30 s plus 85 s, capped); a 40 MB limit 70 s. Images and documents keep the 30 s.
      */
     @Test
-    void theAvDeadlineScalesWithTheLimitAndIsCapped() {
+    void theAvDeadlineScalesWithTheLimitAndIsCappedUnderTheTunnelsLimit() {
         RemoteImageFetcher.Policy production = RemoteImageFetcher.Policy.PRODUCTION;
         assertEquals(Duration.ofSeconds(30), production.deadline());
-        assertEquals(Duration.ofSeconds(120), production.avDeadline(90 * MB));
+        assertEquals(Duration.ofSeconds(90), production.avDeadline(90 * MB));
+        assertEquals(Duration.ofSeconds(70), production.avDeadline(40 * MB));
         assertEquals(Duration.ofSeconds(30), production.avDeadline(0));
-        assertEquals(Duration.ofMinutes(5), production.avDeadline(1_000_000_000L));
-        assertEquals(Duration.ofMinutes(5), production.avDeadline(Long.MAX_VALUE));
+        assertEquals(Duration.ofSeconds(90), production.avDeadline(1_000_000_000L));
+        assertEquals(Duration.ofSeconds(90), production.avDeadline(Long.MAX_VALUE));
+        assertTrue(production.avDeadline(Long.MAX_VALUE).compareTo(Duration.ofSeconds(100)) < 0,
+                "under the tunnel's 100 s");
     }
 
     /** A first 4,096 bytes at once, then one byte every 200 ms, {@code drips} times: a body that arrives slowly. */

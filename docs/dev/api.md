@@ -728,9 +728,8 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   deletes it; a match is found by the hash taken while streaming, not by reading the file again.
   It commits each file as it is stored (a file on disk must have its row), and logs the host only.
   The kind also picks the deadline: 30 s for images and documents, `Policy.avDeadline` (30 s plus
-  the AV limit at 1 MiB/s, at most five minutes) for video and audio. Through the Cloudflare tunnel
-  a request ends at 100 s, so a slow AV import can answer the client 524 while the server finishes
-  and stores the file; posting the same URL again answers 200 with that file (matched by hash, no
+  the AV limit at 1 MiB/s, at most 90 s, under the Cloudflare tunnel's 100 s request limit) for
+  video and audio. Posting the same URL again answers 200 with the stored file (matched by hash, no
   copy, no quota charge). The MCP `media import` description lists the AV types.
 - **Upload size problems.** A multipart body over the server's parser limit is a 413
   `upload.tooLarge` (lazy multipart parsing puts the failure inside the handler, where
