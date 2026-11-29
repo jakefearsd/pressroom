@@ -25,6 +25,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.config.RuntimeConfigAttachment;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.rendering.util.WeblogRequest;
@@ -164,14 +165,24 @@ class PageBreadcrumbJsonLdTest {
         assertTrue(model(null).pageTrail(page("photo", "Photo", page("services", "S", null)), null, "x").isEmpty());
     }
 
+    /**
+     * The front-page step is named {@code site.name}, else the label. The runtime config is attached
+     * here: read from whatever an earlier class in the same JVM left attached, it named the step
+     * "Pressroom Site" in a full run and "Front page" alone.
+     */
     @Test
     void pageTrailGivesVelocityNameUrlMaps() {
         WeblogPage child = page("photo", "Photo", page("services", "Services", null));
 
-        List<Map<String, String>> trail = model(weblogger).pageTrail(child, null, "Front page");
+        try (RuntimeConfigAttachment _ = RuntimeConfigAttachment.answering("site.name", "")) {
+            List<Map<String, String>> trail = model(weblogger).pageTrail(child, null, "Front page");
 
-        assertEquals(List.of("Front page", "Fish & \"Chips\"", "Services", "Photo"),
-                trail.stream().map(step -> step.get("name")).toList());
-        assertEquals("https://site.example/testblog/services/photo", trail.get(3).get("url"));
+            assertEquals(List.of("Front page", "Fish & \"Chips\"", "Services", "Photo"),
+                    trail.stream().map(step -> step.get("name")).toList());
+            assertEquals("https://site.example/testblog/services/photo", trail.get(3).get("url"));
+        }
+        try (RuntimeConfigAttachment _ = RuntimeConfigAttachment.answering("site.name", "Harbour Guides")) {
+            assertEquals("Harbour Guides", model(weblogger).pageTrail(child, null, "Front page").get(0).get("name"));
+        }
     }
 }
