@@ -584,6 +584,8 @@ public enum ProblemCode {
     PARENT_INVALID("parent.invalid", ProblemType.INVALID_REQUEST, 0),
     /** A page's {@code parent} has a parent itself, or the page has children: pages nest two levels at most. */
     PARENT_TOO_DEEP("parent.tooDeep", ProblemType.INVALID_REQUEST, 0),
+    /** A menu item other than a PAGE one carries {@code children: true}; {0} the kind. */
+    MENU_CHILDREN_NOT_PAGE("menuItem.childrenNotPage", ProblemType.INVALID_REQUEST, 1),
     /**
      * RFC 9457's {@code about:blank}, which MCP answers for an error reply
      * that brought no problem body of its own: the status is the reply's and

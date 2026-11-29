@@ -40,8 +40,9 @@ public final class McpToolCatalog {
                             + "businessId on update.", "GET " + W + "/businesses"),
                     action("get_menu", "The weblog's menu, in order; no items means the default nav.",
                             "GET " + W + "/menu"),
-                    action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, POSTS, "
-                            + "CATEGORY with category, URL with url and label; at most 50); [] removes it.",
+                    action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, and children true to "
+                            + "show its subpages; POSTS, CATEGORY with category, URL with url and label; at most 50); "
+                            + "[] removes it.",
                             "PUT " + W + "/menu")),
             tool("entries", "Blog entries: write, revise, publish, trash and preview, and read or restore "
                     + "their earlier revisions.", false,
@@ -109,10 +110,11 @@ public final class McpToolCatalog {
             tool("pages", "A weblog's standalone pages (DRAFT or PUBLISHED); delete moves one to the trash.", false,
                     action("list", "List pages.", "GET " + W + "/pages"),
                     action("get", "One page.", "GET " + W + "/pages/{id}"),
-                    action("create", "Create a page.", "POST " + W + "/pages"),
+                    action("create", "Create a page; parent nests it under a top-level page.", "POST " + W + "/pages"),
                     action("update", "Change the fields given; others are left alone. expectedContentHash refuses "
                             + "the update if the page's text changed since it was read; revisionNote labels the "
-                            + "revision it leaves.", "PATCH " + W + "/pages/{id}"),
+                            + "revision it leaves; parent moves it under another page, clear [\"parent\"] to top level.",
+                            "PATCH " + W + "/pages/{id}"),
                     action("preview", "Render page text as it would publish, without saving; edits apply to "
                             + "the stored text. Omit id for an unsaved page.",
                             "POST " + W + "/pages/{id}/preview", "POST " + W + "/pages/preview"),
