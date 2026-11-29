@@ -152,13 +152,13 @@ public final class SiteSettingsRules {
     }
 
     /**
-     * {@code uploads.av.maxsize} (a float, already checked, so {@code Infinity} is one) above the largest
-     * file the server's multipart parser accepts, which no upload could reach.
+     * {@code uploads.av.maxsize} (a float, already checked) not at most the largest file the server's
+     * multipart parser accepts, which no upload could reach: above it, {@code Infinity} or {@code NaN}.
      */
     private static Optional<RuleViolation> checkUploadCap(PropertyDef def, String value) {
         String name = def.getName();
         if (!UploadLimits.AV.equals(name)
-                || !(Double.parseDouble(value) > UploadLimits.MULTIPART_CAP_MEGABYTES.doubleValue())) {
+                || Double.parseDouble(value) <= UploadLimits.MULTIPART_CAP_MEGABYTES.doubleValue()) {
             return Optional.empty();
         }
         String cap = UploadLimits.MULTIPART_CAP_MEGABYTES.toPlainString();

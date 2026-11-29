@@ -114,9 +114,11 @@ class SiteSettingsRulesTest {
                 ProblemCode.CONFIG_ABOVE_UPLOAD_CAP, "uploads.av.maxsize", "953.67"), violation);
         assertEquals(List.of(), judge(map("uploads.av.maxsize", "953.67"), Map.of()).violations());
         assertEquals(List.of(), judge(map("uploads.av.maxsize", "90.00"), Map.of()).violations());
-        // what Float.parseFloat takes counts as written: Infinity is above, 9e2 below
+        // what Float.parseFloat takes counts as written: Infinity and NaN are not at most the cap, 9e2 is
         assertEquals(ProblemCode.CONFIG_ABOVE_UPLOAD_CAP,
                 only(judge(map("uploads.av.maxsize", "Infinity"), Map.of())).code());
+        assertEquals(ProblemCode.CONFIG_ABOVE_UPLOAD_CAP,
+                only(judge(map("uploads.av.maxsize", "NaN"), Map.of())).code());
         assertEquals(List.of(), judge(map("uploads.av.maxsize", "9e2"), Map.of()).violations());
         // an unparsable value is the type's refusal alone, never also this one
         assertEquals(ProblemCode.CONFIG_NOT_NUMBER, only(judge(map("uploads.av.maxsize", "huge"), Map.of())).code());
