@@ -35,6 +35,8 @@ public final class VirtualHostRegistry {
 
     private static final Logger log = LoggerFactory.getLogger(VirtualHostRegistry.class);
 
+    private static final String WWW = "www.";
+
     /** A built map and the generation its build began in. */
     private record Snapshot(long generation, Map<String, String> hostToHandle) {
     }
@@ -93,6 +95,35 @@ public final class VirtualHostRegistry {
     public String handleFor(String hostHeader) {
         String host = normalise(hostHeader);
         return host == null ? null : map().get(host);
+    }
+
+    /**
+     * The custom domain this Host header is the {@code www} twin of, or null.
+     * A host that serves a weblog itself has no twin; otherwise its twin is
+     * the same name with a leading {@code www.} label added, or taken off
+     * when what remains still has more than one label. A weblog answers on
+     * exactly one hostname, so the operator routes both spellings here and
+     * the other one is answered with a redirect to this.
+     */
+    public String twinHostFor(String hostHeader) {
+        String host = normalise(hostHeader);
+        if (host == null) {
+            return null;
+        }
+        Map<String, String> hosts = map();
+        if (hosts.containsKey(host)) {
+            return null;
+        }
+        String twin;
+        if (host.startsWith(WWW)) {
+            twin = host.substring(WWW.length());
+            if (twin.indexOf('.') < 0) {
+                return null;
+            }
+        } else {
+            twin = WWW + host;
+        }
+        return hosts.containsKey(twin) ? twin : null;
     }
 
     /** The hostname this weblog is served at, or null if it has none. */

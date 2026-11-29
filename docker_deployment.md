@@ -508,6 +508,12 @@ Five steps, in order:
    immediately — `VirtualHostRegistry` resolves the `Host` header to a weblog
    on every request, so there is nothing else to deploy.
 
+**The `www` twin.** A weblog answers on exactly one hostname. Route the other
+spelling (`example.org` for a weblog at `www.example.org`, or the reverse) to
+the same origin and Pressroom answers it with a 301 to the weblog's domain,
+path and query kept. Any other hostname that matches no weblog gets the main
+site, so route only a weblog's domain and its twin.
+
 **Both `VHOST_ZONE` and `VHOST_DNS_API_TOKEN` are optional.** Left unset,
 `docker-compose.prod.yml` substitutes safe placeholders (an unresolvable
 `.invalid` zone and a token-shaped-but-fake string) so the wildcard site

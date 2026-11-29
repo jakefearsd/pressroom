@@ -221,4 +221,51 @@ class VirtualHostRegistryTest {
         assertEquals("b", registry.handleFor("b.example.com"));
     }
 
+    // ------------------------------------------------------------ www twins
+
+    @Test
+    void aBareHostWhoseWwwTwinIsACustomDomainNamesThatTwin() throws WebloggerException {
+        VirtualHostRegistry registry =
+                new VirtualHostRegistry(managerWith(weblogWithDomain("jake", "www.jakefear.com")));
+
+        assertEquals("www.jakefear.com", registry.twinHostFor("JakeFear.com:443"));
+    }
+
+    @Test
+    void aWwwHostWhoseBareTwinIsACustomDomainNamesThatTwin() throws WebloggerException {
+        VirtualHostRegistry registry =
+                new VirtualHostRegistry(managerWith(weblogWithDomain("maiia", "maiiavorobiova.com")));
+
+        assertEquals("maiiavorobiova.com", registry.twinHostFor("www.maiiavorobiova.com"));
+    }
+
+    /** A host that is a custom domain itself is served, never sent to its twin. */
+    @Test
+    void aHostThatIsACustomDomainHasNoTwin() throws WebloggerException {
+        VirtualHostRegistry registry = new VirtualHostRegistry(managerWith(
+                weblogWithDomain("a", "example.com"), weblogWithDomain("b", "www.example.com")));
+
+        assertNull(registry.twinHostFor("example.com"));
+        assertNull(registry.twinHostFor("www.example.com"));
+    }
+
+    @Test
+    void aHostWhoseTwinIsNoCustomDomainHasNoTwin() throws WebloggerException {
+        VirtualHostRegistry registry =
+                new VirtualHostRegistry(managerWith(weblogWithDomain("jake", "www.jakefear.com")));
+
+        assertNull(registry.twinHostFor("blog.wikantik.com"));
+        assertNull(registry.twinHostFor(null));
+    }
+
+    /** Only a whole leading {@code www.} label is taken off, and never down to a single label. */
+    @Test
+    void wwwIsStrippedOnlyAsAWholeLabelAboveASingleLabel() throws WebloggerException {
+        VirtualHostRegistry registry = new VirtualHostRegistry(managerWith(
+                weblogWithDomain("a", "localhost"), weblogWithDomain("b", "jakefear.com")));
+
+        assertNull(registry.twinHostFor("www.localhost"));
+        assertNull(registry.twinHostFor("wwwjakefear.com"));
+    }
+
 }

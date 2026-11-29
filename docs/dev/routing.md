@@ -305,6 +305,14 @@ A weblog with `weblog.custom_domain` set is served at that hostname's root:
   so it works before `PersistenceSessionFilter` and `ControlPlaneHostFilter`
   can sit at filter order **35**, ahead of Spring Security (40), whose login
   302 would otherwise mint a session and CSRF token on the custom domain.
+- **A weblog answers on one hostname; its `www` twin is a 301.** When a Host
+  matches no weblog but its twin does (`www.` added, or taken off while more
+  than one label remains), `ControlPlaneHostFilter` answers a 301 to
+  `https://<custom domain>` plus the request URI (context path included) and
+  query, ahead of the control-plane rule, so an operator may route both
+  spellings to the origin. Never for the site's own host, and not at all
+  while `site.absoluteurl` is unset (the site host is then unknown).
+  `VirtualHostRegistry.twinHostFor` holds the rule.
 - **Generated urls derive from the WEBLOG, never the request**:
   `WeblogPageCache` keys on the handle and `#showSeoHead` bakes absolute
   canonical/`og:url` values into those bytes, so a request-derived url would

@@ -68,6 +68,37 @@ public class ControlPlaneHostFilter implements Filter {
     }
 
     /**
+     * The custom domain a request on its {@code www} twin is sent to, or null.
+     * A weblog answers on one hostname; when the operator routes the other
+     * spelling here too, it is answered with a 301 rather than the main site.
+     * Never the site's own host, and nothing at all while site.absoluteurl is
+     * unset, since the site host is then unknown (fail closed).
+     */
+    private String twinHost(String hostHeader) {
+        if (!provider.isBootstrapped()) {
+            return null;
+        }
+        VirtualHostRegistry registry = weblogger.getVirtualHostRegistry();
+        String siteUrl = siteHostUrl();
+        if (registry == null || siteUrl == null) {
+            return null;
+        }
+        String host = VirtualHostRegistry.normalise(hostHeader);
+        if (host == null || host.equals(VirtualHostRegistry.normalise(hostOf(siteUrl)))) {
+            return null;
+        }
+        return registry.twinHostFor(host);
+    }
+
+    /** The authority of an absolute url: what lies between {@code ://} and the next slash. */
+    private static String hostOf(String url) {
+        int scheme = url.indexOf("://");
+        String rest = scheme < 0 ? url : url.substring(scheme + 3);
+        int slash = rest.indexOf('/');
+        return slash < 0 ? rest : rest.substring(0, slash);
+    }
+
+    /**
      * True when this path is control plane and belongs on the site host.
      * Package-private-plus for the test; the ordering of the two /pressroom-ui
      * checks is the whole rule.
@@ -94,7 +125,9 @@ public class ControlPlaneHostFilter implements Filter {
                     + "under the general, protocol-independent Filter contract, not in this deployment. "
                     + "The redirect's Location is site.absoluteurl (operator configuration) plus the "
                     + "request's own path, which belongsToSiteHost has just required to start with "
-                    + "/pressroom-ui/ or /api/, so it cannot leave the site host.")
+                    + "/pressroom-ui/ or /api/, so it cannot leave the site host. The www-twin redirect's "
+                    + "Location is https:// plus a custom domain the registry holds (a weblog setting) plus "
+                    + "the request's own URI, so its host is never taken from the request.")
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
             throws IOException, ServletException {
 
@@ -104,6 +137,17 @@ public class ControlPlaneHostFilter implements Filter {
         String path = request.getRequestURI();
         if (request.getContextPath() != null && !request.getContextPath().isEmpty()) {
             path = path.substring(request.getContextPath().length());
+        }
+
+        String twin = twinHost(request.getHeader("Host"));
+        if (twin != null) {
+            StringBuilder target = new StringBuilder("https://").append(twin).append(request.getRequestURI());
+            if (request.getQueryString() != null) {
+                target.append('?').append(request.getQueryString());
+            }
+            response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
+            response.setHeader("Location", target.toString());
+            return;
         }
 
         if (belongsToSiteHost(path)

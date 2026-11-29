@@ -356,4 +356,95 @@ class ControlPlaneHostFilterTest {
         assertEquals(200, response.getStatus());
         assertNotNull(chain.getRequest(), "a pre-bootstrap request is served, not redirected");
     }
+
+    // ------------------------------------------------------------ www twins
+
+    private static MockHttpServletRequest twinRequest(String uri) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+        request.addHeader("Host", "www." + VHOST);
+        return request;
+    }
+
+    @Test
+    void aRequestOnTheWwwTwinOfACustomDomainRedirectsToTheDomain() throws Exception {
+        givenSiteAbsoluteUrl(SITE_URL);
+        MockHttpServletRequest request = twinRequest("/portfolio/wikantik");
+        request.setQueryString("utm=x");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertEquals(301, response.getStatus());
+        assertEquals("https://vhost.example.com/portfolio/wikantik?utm=x", response.getHeader("Location"));
+        assertNull(chain.getRequest(), "a redirected request must not reach the rest of the chain");
+    }
+
+    @Test
+    void theTwinRedirectKeepsTheContextPath() throws Exception {
+        givenSiteAbsoluteUrl(SITE_URL + "/pressroom");
+        MockHttpServletRequest request = twinRequest("/pressroom/about");
+        request.setContextPath("/pressroom");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        assertEquals("https://vhost.example.com/pressroom/about", response.getHeader("Location"));
+    }
+
+    /** The site's own host is never sent away, even when its twin is a weblog's domain. */
+    @Test
+    void theSiteHostIsNeverSentToItsTwin() throws Exception {
+        givenSiteAbsoluteUrl("https://www." + VHOST);
+        MockHttpServletRequest request = twinRequest("/");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(response.getHeader("Location"));
+        assertEquals(request, chain.getRequest());
+    }
+
+    /** A site.absoluteurl written without a scheme still names the site host. */
+    @Test
+    void aSchemelessSiteAbsoluteUrlStillProtectsTheSiteHost() throws Exception {
+        givenSiteAbsoluteUrl("www." + VHOST + "/pressroom");
+        MockHttpServletRequest request = twinRequest("/");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(response.getHeader("Location"));
+        assertEquals(request, chain.getRequest());
+    }
+
+    /** Without site.absoluteurl the site host is unknown, so no twin is redirected (fail closed). */
+    @Test
+    void anUnsetSiteAbsoluteUrlServesTheTwinInsteadOfRedirecting() throws Exception {
+        givenSiteAbsoluteUrl(null);
+        MockHttpServletRequest request = twinRequest("/");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(response.getHeader("Location"));
+        assertEquals(request, chain.getRequest());
+    }
+
+    @Test
+    void beforeBootstrapATwinIsNotRedirected() throws Exception {
+        givenSiteAbsoluteUrl(SITE_URL);
+        when(provider.isBootstrapped()).thenReturn(false);
+        MockHttpServletRequest request = twinRequest("/");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertNull(response.getHeader("Location"));
+        assertEquals(request, chain.getRequest());
+    }
 }
