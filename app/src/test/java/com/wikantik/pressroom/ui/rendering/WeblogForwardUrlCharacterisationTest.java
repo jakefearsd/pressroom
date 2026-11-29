@@ -31,7 +31,8 @@ import static org.mockito.Mockito.mock;
  *   mediaresource                        media       n        n       y
  *   search                               search      y        n       n
  *   anything else, no data               page        y        y       n
- *   anything else, with data             (unsupported)
+ *   anything else, one data segment      page        y        y       y   (a nested page)
+ *   anything else, deeper                (unsupported)
  * </pre>
  */
 class WeblogForwardUrlCharacterisationTest {
@@ -154,11 +155,20 @@ class WeblogForwardUrlCharacterisationTest {
                 forward("myblog", "en_US", "about", null));
     }
 
+    /** Sites phase 6: one further segment is a nested page's path, locale kept. */
+    @Test
+    void anUnknownSegmentWithOneFurtherSegmentIsANestedPagePath() {
+        assertEquals(PAGE + "/myblog/services/photography",
+                forward("myblog", null, "services", "photography"));
+        assertEquals(PAGE + "/myblog/en_US/services/photography",
+                forward("myblog", "en_US", "services", "photography"));
+    }
+
     @Test
     void anUnknownSegmentWithFurtherPathIsUnsupported() {
-        assertNull(forward("myblog", null, "about", "more"),
-                "a second path segment is never part of a page slug, so this is not a "
-                        + "weblog url at all and must fall through to the next handler");
+        assertNull(forward("myblog", null, "about", "more/still"),
+                "deeper than the page tree goes, so this is not a weblog url at all and "
+                        + "must fall through to the next handler");
     }
 
     // --- method -----------------------------------------------------------

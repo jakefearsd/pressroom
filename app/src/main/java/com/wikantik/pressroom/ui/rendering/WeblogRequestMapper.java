@@ -35,11 +35,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
+import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.VirtualHostRegistry;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.rendering.util.LocaleSegment;
+import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 
 
 /**
@@ -96,6 +99,15 @@ public class WeblogRequestMapper {
      */
     private static final ForwardTarget PAGE_SLUG =
             new ForwardTarget(PAGE_SERVLET, true, true, false);
+
+    /**
+     * An unreserved first segment with exactly one more after it -- a nested
+     * page's path, {@code /<parent>/<slug>} (sites phase 6). Context, data and
+     * locale are kept; WeblogPageRequest resolves the last segment among the
+     * published pages and compares the rest with the page's real ancestors.
+     */
+    private static final ForwardTarget PAGE_PATH =
+            new ForwardTarget(PAGE_SERVLET, true, true, true);
 
     /**
      * {@code /<handle>/posts}, the post listing's own path: forwarded as the
@@ -243,7 +255,8 @@ public class WeblogRequestMapper {
      * @param path          the normalized path, no outer slashes
      * @param firstSegment  its first segment: content on a custom domain,
      *                      otherwise the candidate weblog handle
-     * @param loneSegment   the path is one segment, non-empty, no trailing slash
+     * @param pageShaped    the path could be a site page's: one to
+     *                      {@link PageTree#MAX_DEPTH} segments, no trailing slash
      * @param weblogHandle  the host's weblog, or the first segment; null for
      *                      the bare site root
      * @param pathInfo      the weblog-relative rest, null for the weblog root
@@ -254,20 +267,21 @@ public class WeblogRequestMapper {
      *                      forcing it for every vhost request would make the
      *                      404 branch swallow every permalink.
      */
-    private record MappedPath(String path, String firstSegment, boolean loneSegment,
+    private record MappedPath(String path, String firstSegment, boolean pageShaped,
                               String weblogHandle, String pathInfo, boolean trailingSlash) {
 
         static MappedPath of(NormalizedPath normalized, String vhostHandle) {
             String path = normalized.path();
             int firstSlash = path.indexOf('/');
             String firstSegment = firstSlash < 0 ? path : path.substring(0, firstSlash);
-            boolean loneSegment = firstSlash < 0 && !path.isEmpty() && !normalized.trailingSlash();
+            boolean pageShaped = !path.isEmpty() && !normalized.trailingSlash()
+                    && path.split("/", -1).length <= PageTree.MAX_DEPTH;
             if (vhostHandle != null) {
-                return new MappedPath(path, firstSegment, loneSegment, vhostHandle,
+                return new MappedPath(path, firstSegment, pageShaped, vhostHandle,
                         path.isEmpty() ? null : path, normalized.trailingSlash() || path.isEmpty());
             }
             String pathInfo = firstSlash < 0 ? null : path.substring(firstSlash + 1);
-            return new MappedPath(path, firstSegment, loneSegment, path.isEmpty() ? null : firstSegment,
+            return new MappedPath(path, firstSegment, pageShaped, path.isEmpty() ? null : firstSegment,
                     pathInfo, normalized.trailingSlash());
         }
     }
@@ -336,12 +350,13 @@ public class WeblogRequestMapper {
                     forwardedAsSiteAsset(mapped.pathInfo(), mapped.trailingSlash(), request, response));
         }
         if (!this.isWeblog(weblogHandle)) {
-            // Not a blog: on the site host a lone segment may be a site page,
-            // /<slug>. Asked only now, after the cheaper checks have failed and
-            // a blog has had its claim (a blog handle wins over a site slug),
-            // and never on a custom domain, where /<slug> is that blog's Page.
-            if (mapped.loneSegment()) {
-                return SiteHostAnswer.of(answeredAsSitePage(mapped.firstSegment(), request, response));
+            // Not a blog: on the site host the path may be a site page's,
+            // /<slug> or /<parent>/<slug>. Asked only now, after the cheaper
+            // checks have failed and a blog has had its claim (a blog handle
+            // wins over a site slug), and never on a custom domain, where
+            // /<slug> is that blog's Page.
+            if (mapped.pageShaped()) {
+                return SiteHostAnswer.of(answeredAsSitePage(mapped.path(), request, response));
             }
             log.debug("SKIPPED {}", weblogHandle);
             return SiteHostAnswer.DECLINED;
@@ -526,15 +541,19 @@ public class WeblogRequestMapper {
         ForwardTarget target = (context == null) ? HOME : FORWARD_TARGETS.get(context);
 
         if (target == null) {
-            // Every reserved first-segment word is a key in FORWARD_TARGETS, so
-            // anything reaching here is either a static-page slug
-            // (/<handle>/<slug>, nothing after it) or unsupported
-            // (/<handle>/<foo>/<bar>). A second path segment is never part of a
-            // page slug, so that second kind is not a weblog url at all.
-            if (data != null) {
+            // Every routed context word is a key in FORWARD_TARGETS, so anything
+            // reaching here is a static page's slug (/<handle>/<slug>, nothing
+            // after it), a nested page's path (/<handle>/<parent>/<slug>), or
+            // unsupported: deeper than the page tree goes, or a segment no page
+            // could carry. The unsupported kind declines, which is the redirect
+            // seam for migrated paths (/2019/05/old-post.html).
+            if (data == null) {
+                target = PAGE_SLUG;
+            } else if (isPagePath(context, data)) {
+                target = PAGE_PATH;
+            } else {
                 return null;
             }
-            target = PAGE_SLUG;
         } else if (POSTS.equals(context) && data != null) {
             // /posts/<anything> is no second address for the listing
             return null;
@@ -558,6 +577,36 @@ public class WeblogRequestMapper {
     }
     
     
+    /**
+     * Whether {@code <context>/<data>} has the shape of a nested page's path:
+     * at most {@link PageTree#MAX_DEPTH} segments, each of which decodes to
+     * something a page's slug could be (not reserved, not blank, no slash;
+     * {@link WeblogPageRequest#isPageSegment}). Anything else is declined as
+     * it was before pages had parents, so a redirect rule still answers it.
+     */
+    private static boolean isPagePath(String context, String data) {
+        String[] segments = (context + "/" + data).split("/", -1);
+        if (segments.length > PageTree.MAX_DEPTH) {
+            return false;
+        }
+        for (String segment : segments) {
+            String decoded = decodedOrNull(segment);
+            if (decoded == null || !WeblogPageRequest.isPageSegment(decoded)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The segment decoded once, or null when its percent-encoding is malformed. */
+    private static String decodedOrNull(String segment) {
+        try {
+            return URLDecoder.decode(segment, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
+    }
+
     /**
      * The registry on the bootstrapped tier, or null before bootstrap -- a
      * request that arrives that early (installation.type=manual, no database
@@ -608,61 +657,93 @@ public class WeblogRequestMapper {
     }
 
     /**
-     * Serve {@code /<segment>} as a site page when the site space has a
-     * PUBLISHED page with that slug. A draft holds its slug against blogs but
-     * is not served: it declines here and 404s like any unknown path, rather
-     * than reaching the servlet -- or, as the front door's page, answering a
-     * permanent 301 to a root that shows the directory. The front door's own
-     * page has one address, {@code /}, so its slug answers 301 there. POST is
-     * never forwarded (see {@link #calculateForwardUrl}).
+     * Serve {@code /<slug>} or {@code /<parent>/<slug>} as a site page when the
+     * site space has a PUBLISHED page with the last segment's slug. A draft
+     * holds its slug against blogs but is not served: it declines here and
+     * 404s like any unknown path, rather than reaching the servlet -- or, as
+     * the front door's page, answering a permanent 301 to a root that shows
+     * the directory. The front door's own page has one address, {@code /},
+     * so its slug answers 301 there, at any depth. A page whose path is not
+     * the one asked for (moved, or asked for under the wrong parent) answers
+     * 301 to its address (sites phase 6); a page's draft or trashed parent
+     * changes nothing, the path is the same. POST is never forwarded (see
+     * {@link #calculateForwardUrl}).
+     *
+     * <p>In a path of two segments, each is checked for a slug's shape first
+     * (not reserved, not locale-shaped, not blank), with no lookup for one
+     * that is not: two-segment probes are common. A lone segment is looked up
+     * as it always was.
      *
      * <p>A lookup that fails is a decline -- the 404 this url was before site
      * pages -- never a 500.
      *
+     * @param path the normalized path, one or two raw segments
      * @return true when the request was forwarded or redirected
      */
-    @SuppressFBWarnings(
-            value = "UNVALIDATED_REDIRECT",
-            justification = "The Location is the request's own context path plus '/', and the "
-                    + "original query string after a '?': it never leaves this host or this "
-                    + "application's root.")
-    private boolean answeredAsSitePage(String segment, HttpServletRequest request,
+    private boolean answeredAsSitePage(String path, HttpServletRequest request,
             HttpServletResponse response) throws ServletException, IOException {
 
         if (!provider.isBootstrapped() || "POST".equals(request.getMethod())) {
             return false;
         }
-        String slug;
-        try {
-            slug = URLDecoder.decode(segment, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException malformed) {
-            return false;
-        }
-        try {
-            if (!FrontDoor.isPublishedSitePage(weblogger, slug)) {
+        String[] segments = path.split("/", -1);
+        String[] decoded = new String[segments.length];
+        for (int i = 0; i < segments.length; i++) {
+            decoded[i] = decodedOrNull(segments[i]);
+            if (decoded[i] == null || segments.length > 1 && !isSitePathSegment(decoded[i])) {
                 return false;
             }
+        }
+        String slug = decoded[decoded.length - 1];
+        WeblogPage page;
+        try {
+            page = FrontDoor.publishedSitePage(weblogger, slug);
         } catch (Exception ex) {
-            log.warn("Could not look up site page {}; declining it", segment, ex);
+            log.warn("Could not look up site page {}; declining it", path, ex);
+            return false;
+        }
+        if (page == null) {
             return false;
         }
 
         if (WebloggerRuntimeConfig.isFrontDoorPage(slug)) {
-            StringBuilder root = new StringBuilder(request.getContextPath()).append('/');
-            if (request.getQueryString() != null) {
-                root.append('?').append(request.getQueryString());
-            }
-            response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
-            response.setHeader("Location", root.toString());
+            permanentRedirect(request.getContextPath() + '/', request, response);
+            return true;
+        }
+        if (!page.getPath().equals(String.join("/", decoded))) {
+            // Found by its slug, so it has one: the strategy always has an address for it.
+            permanentRedirect(weblogger.getUrlStrategy().getWeblogStaticPageURL(page.getWeblog(), page, true),
+                    request, response);
             return true;
         }
 
-        // The segment as it came: WeblogPageRequest decodes it, as it does a
-        // blog Page's slug.
-        String forwardUrl = PAGE_SERVLET + '/' + Weblog.SITE_SPACE_HANDLE + '/' + segment;
+        // The segments as they came: WeblogPageRequest decodes them, as it
+        // does a blog Page's slug.
+        String forwardUrl = PAGE_SERVLET + '/' + Weblog.SITE_SPACE_HANDLE + '/' + path;
         log.debug("forwarding site page to {}", forwardUrl);
         request.getRequestDispatcher(forwardUrl).forward(request, response);
         return true;
+    }
+
+    /** A segment of a site page's path could be a slug: not reserved, blank, a slash or a locale. */
+    private static boolean isSitePathSegment(String decoded) {
+        return WeblogPageRequest.isPageSegment(decoded) && !LocaleSegment.isLocale(decoded);
+    }
+
+    /** A 301 to {@code location} plus the request's query string. */
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "Callers pass the request's own context path plus '/', or the URL "
+                    + "strategy's address for a published site page built from its stored slugs, each "
+                    + "segment encoded; only the original query string follows, after a '?'.")
+    private static void permanentRedirect(String location, HttpServletRequest request,
+            HttpServletResponse response) {
+        StringBuilder target = new StringBuilder(location);
+        if (request.getQueryString() != null) {
+            target.append('?').append(request.getQueryString());
+        }
+        response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
+        response.setHeader("Location", target.toString());
     }
 
     /**

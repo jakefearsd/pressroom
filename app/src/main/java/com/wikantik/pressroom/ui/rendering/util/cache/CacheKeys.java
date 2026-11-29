@@ -50,7 +50,7 @@ final class CacheKeys {
     /**
      * The segments of a page key after its prefix, which the per-weblog and
      * site-wide page caches share: the view ([/entry/anchor[/page/name]] for
-     * a permalink, else [/pageslug/slug][/page/name][/date/d][/cat/c]
+     * a permalink, else [/pageslug/path][/page/name][/date/d][/cat/c]
      * [/tags/t]), then [/locale], [/page=n] (not for a permalink) and
      * [/user=u]. Every segment built from request data is labelled and
      * escaped: a category called "en" must not produce the key of the
@@ -115,13 +115,18 @@ final class CacheKeys {
 
     private static void appendListingView(StringBuilder key, WeblogPageRequest pageRequest) {
         if (pageRequest.getPageSlug() != null) {
-            // the raw path segment of a bare-slug page (/<handle>/about),
+            // the page path asked for (/<handle>/about is "about",
+            // /<handle>/services/photography is "services/photography"),
             // read here rather than the WeblogPage it resolves to, so
             // that generating a key never queries the database. Without
             // this segment every bare-slug page on a weblog -- and the
             // weblog's homepage -- shared one cache key, so whichever
-            // page rendered first was served for all of them.
-            key.append("/pageslug/").append(encode(pageRequest.getPageSlug()));
+            // page rendered first was served for all of them. The PATH,
+            // not the slug (sites phase 6): /x/photography names the
+            // same slug as /services/photography but must never read its
+            // bytes. One encoded segment, '/' as %2F, so a top-level key
+            // is what it always was.
+            key.append("/pageslug/").append(encode(pageRequest.getPagePath()));
         }
 
         if (pageRequest.getWeblogPageName() != null) {
