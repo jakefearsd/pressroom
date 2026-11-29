@@ -212,6 +212,18 @@ opts in by markup, `data-reveal` on the input (it needs an `id`; on `<form:passw
   (`weblogMenu.pageTrashed`), never "Choose…"; the Settings privacy select does the same for a trashed privacy page
   (`weblogSettings.privacyPage.trashed`; a draft shows its title, marked), never the raw id. The rail row has a
   `LegacyAdminRedirects` entry only so `MenuHelper.appPath` can find the route. `Routes` pins `#menu-screen`.
+- **Page hierarchy** (sites phase 6; spec `docs/superpowers/specs/2026-11-28-sites-phase6-page-hierarchy-design.md`).
+  `screens/pages/pageTree.ts` is the pure model: `buildTree` (pre-order rows, `depth` 0/1, a `mark` for a child of a
+  trashed or draft parent; a child of a trashed parent is listed at the top level), `moveSibling` (siblings only; a top-level
+  page takes its children), `preorderRenumber` (the changed pages only: `navOrder` stays one 0-based sequence per blog),
+  `validParents` (top-level, not itself, none when the page has children), `childCount`. `PagesList` moves rows by
+  buttons (disabled at the ends of a group) or drag; a drop onto another group is refused (`page-drop-refused`, no
+  `preventDefault`). Selectors are added (`data-page-depth`, `.page-child`), `#pages-list-marker` is unchanged.
+  `PageEditor` has a "Parent page" select (`#page_bean_parent`) in the Navigation box, the address line
+  (`#page_parent_address`, parent `path` + slug) and the server's `parent.invalid`/`parent.tooDeep` on the field;
+  `writeOf` sends `parent` (or `clear: ["parent"]`) only when it changed. `Menu` shows "Show its subpages as a dropdown"
+  on a PAGE row whose page has children (default on for an added row; `children` is sent only for such a page).
+  Above `MENU_CHILDREN_HINT_ABOVE` (10) children both screens say the dropdown is long (`pages.subpages.many`).
 - **Copyright**: Settings carries a per-blog `copyright` (V038, plain text, 255 max, blank stored as null so the
   footer falls back to "(c) year blog name"); `WeblogSettingsRules` bounds it; `/api/v1` mirrors `tagline`.
 - **Footer (colophon)**: `tiles/footer.jsp` (and the React frame) render one `Colophon.of(...)` record (holder =
