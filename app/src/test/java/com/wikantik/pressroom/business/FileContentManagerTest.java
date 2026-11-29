@@ -598,6 +598,128 @@ public class FileContentManagerTest  {
                     "a content type with no subtype is not one");
         }
 
+        // ---- Sites phase 5: video and audio have their own per-file limit ----
+
+        private static final long MB = 1024L * 1024L;
+
+        private void configureAv(String fileMB, String avMB, String dirMB) throws Exception {
+            PropertiesManager pmgr = TestUtils.weblogger().getPropertiesManager();
+            Map<String, RuntimeConfigProperty> config = pmgr.getProperties();
+            config.get("uploads.enabled").setValue("true");
+            config.get("uploads.file.maxsize").setValue(fileMB);
+            config.get("uploads.av.maxsize").setValue(avMB);
+            config.get("uploads.dir.maxsize").setValue(dirMB);
+            config.get("uploads.types.allowed").setValue("");
+            config.get("uploads.types.forbid").setValue("");
+            pmgr.saveProperties(config);
+            TestUtils.endSession(true);
+        }
+
+        private String refusedWith(String fileName, String type, long size) throws Exception {
+            PressroomMessages messages = new PressroomMessages();
+            assertFalse(canSave(fileName, type, size, messages));
+            var errors = messages.getErrors();
+            var error = errors.next();
+            assertEquals("error.upload.filemax", error.getKey());
+            return String.valueOf(error.getArgs()[1]);
+        }
+
+        @Test
+        void avFileUsesTheAvLimit() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertTrue(canSave("tour.mp4", "video/mp4", 60 * MB, new PressroomMessages()));
+            assertTrue(canSave("song.mp3", "audio/mpeg", 60 * MB, new PressroomMessages()));
+        }
+
+        @Test
+        void sixtyMbPdfIsRefusedNamingTwentyFive() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertEquals("25.00", refusedWith("guide.pdf", "application/pdf", 60 * MB));
+        }
+
+        @Test
+        void ninetyFiveMbMp4IsRefusedNamingNinety() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertEquals("90.00", refusedWith("tour.mp4", "video/mp4", 95 * MB));
+        }
+
+        @Test
+        void captionsUseTheFileLimit() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertEquals("25.00", refusedWith("tour.vtt", "text/vtt", 30 * MB));
+        }
+
+        @Test
+        void octetStreamMp4UsesTheAvLimit() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertTrue(canSave("tour.mp4", "application/octet-stream", 60 * MB, new PressroomMessages()));
+            assertEquals("90.00", refusedWith("tour.mp4", "application/octet-stream", 95 * MB));
+        }
+
+        @Test
+        void sitesOwnFileLimitIsKept() throws Exception {
+            configureAv("7", "90.00", "3072.00");
+            assertEquals("7", refusedWith("guide.pdf", "application/pdf", 8 * MB));
+            assertTrue(canSave("tour.mp4", "video/mp4", 60 * MB, new PressroomMessages()));
+        }
+
+        @Test
+        void avLimitIsEditableAtRuntime() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            assertFalse(canSave("tour.mp4", "video/mp4", 150 * MB, new PressroomMessages()));
+            configureAv("25.00", "200", "3072.00");
+            assertTrue(canSave("tour.mp4", "video/mp4", 150 * MB, new PressroomMessages()));
+        }
+
+        /** A video and audio limit above the server's multipart cap is clamped to it, in the check and its message. */
+        @Test
+        void anAvLimitAboveTheMultipartCapIsClampedToIt() throws Exception {
+            configureAv("25.00", "5000", "9000");
+            assertTrue(canSave("tour.mp4", "video/mp4", 900 * MB, new PressroomMessages()));
+            assertEquals("953.67", refusedWith("tour.mp4", "video/mp4", 960 * MB));
+        }
+
+        /** The per-file limit was computed as an int: above 2047 MB it overflowed and refused everything. */
+        @Test
+        void fileLimitAbove2GbDoesNotOverflow() throws Exception {
+            configureAv("3000", "90.00", "9000");
+            assertTrue(canSave("guide.pdf", "application/pdf", 100 * MB, new PressroomMessages()));
+            // (int) of a double saturates at 2147483647, so a size between 2 GB and the limit was refused
+            assertTrue(canSave("guide.pdf", "application/pdf", 2500 * MB, new PressroomMessages()),
+                    "a limit above 2047 MB must not be capped at 2 GB");
+            assertEquals("3000", refusedWith("guide.pdf", "application/pdf", 3001 * MB));
+        }
+
+        @Test
+        void replaceUsesTheSameKindAwareLimit() throws Exception {
+            configureAv("25.00", "90.00", "3072.00");
+            var weblog = TestUtils.getManagedWebsite(testWeblog);
+            var cmgr = TestUtils.weblogger().getFileContentManager();
+            assertTrue(cmgr.canReplace(weblog, "none", "tour.mp4", "video/mp4", 60 * MB, new PressroomMessages()));
+            PressroomMessages messages = new PressroomMessages();
+            assertFalse(cmgr.canReplace(weblog, "none", "guide.pdf", "application/pdf", 60 * MB, messages));
+            assertEquals("error.upload.filemax", messages.getErrors().next().getKey());
+        }
+
+        @Test
+        void quotaCountsAvBytes() throws Exception {
+            configureAv("25.00", "90.00", "100");
+            Path stored = Path.of(com.wikantik.pressroom.config.WebloggerConfig.getProperty("mediafiles.storage.dir"),
+                    testWeblog.getHandle(), "av-" + UUIDGenerator.generateUUID().substring(0, 8) + ".bin");
+            Files.createDirectories(stored.getParent());
+            try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(stored.toFile(), "rw")) {
+                f.setLength(60 * MB);
+            }
+            try {
+                PressroomMessages messages = new PressroomMessages();
+                assertFalse(canSave("tour.mp4", "video/mp4", 50 * MB, messages), "60 + 50 MB is over 100 MB");
+                assertEquals("error.upload.dirmax", messages.getErrors().next().getKey());
+                assertTrue(canSave("tour.mp4", "video/mp4", 30 * MB, new PressroomMessages()));
+            } finally {
+                Files.deleteIfExists(stored);
+            }
+        }
+
         private boolean canSave(String fileName, String contentType, long size,
                 PressroomMessages messages) throws Exception {
             return TestUtils.weblogger().getFileContentManager()

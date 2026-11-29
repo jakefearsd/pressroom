@@ -140,6 +140,12 @@ function markdownBody(value: string, tagName: string): string {
   return `${eol}${escaped}${eol}`;
 }
 
+/**
+ * The blocks whose empty, optional body is not written: the players, whose body is only a caption. Elsewhere an
+ * empty body keeps its closer (a container's child, say, where a bare tag would read as the start of the next).
+ */
+const BARE_WHEN_EMPTY: ReadonlySet<string> = new Set(['video', 'audio']);
+
 /** The shortcode text of a model. Throws UnserializableValueError for a value the grammar cannot carry. */
 export function serializeBlock(model: BlockModel): string {
   const schema = requireSchema(model.name);
@@ -158,6 +164,8 @@ export function serializeBlock(model: BlockModel): string {
   }
   if (schema.body === null) return open;
   const raw = model.values.body ?? '';
+  // A player with no caption is written as the bare tag ([video id="m1"]), as the Insert menu's chooser writes it.
+  if (raw === '' && schema.body.kind === 'markdown' && schema.body.required !== true && BARE_WHEN_EMPTY.has(model.name)) return open;
   return open + (schema.body.kind === 'opaque' ? raw : markdownBody(raw, model.name)) + closer;
 }
 
@@ -203,6 +211,10 @@ function check(prefix: string, fields: FieldSchema[], values: Record<string, str
 export function validateBlock(model: BlockModel): Record<string, string> {
   const errors: Record<string, string> = {};
   check('', requireSchema(model.name).fields, model.values, errors);
+  // Neither field is required on its own (a file has an id, an embed an address), but a bare [video] shows nothing.
+  if (model.name === 'video' && (model.values['id'] ?? '').trim() === '' && (model.values['url'] ?? '').trim() === '') {
+    errors['id'] = 'block.video.error.source';
+  }
   model.items.forEach((item, i) => check(`items.${i}.`, requireSchema(item.model.name).fields, item.model.values, errors));
   return errors;
 }

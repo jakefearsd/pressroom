@@ -32,6 +32,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.boot.SsoConfig;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
+import com.wikantik.pressroom.ui.controllers.MediaUploads;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
 import com.wikantik.pressroom.ui.restapi.ColumnLimits;
 import com.wikantik.pressroom.ui.restapi.Paging;
@@ -123,7 +124,7 @@ public class MetaApi {
                 WebloggerRuntimeConfig.getBooleanProperty("search.enabled"),
                 PasswordLinkMailer.isReady());
         MetaDtos.Limits limits = new MetaDtos.Limits(ApiBodyLimitFilter.MAX_BODY_BYTES, Paging.MAX_LIMIT,
-                ColumnLimits.ENTRY_TEXT);
+                ColumnLimits.ENTRY_TEXT, MediaUploads.maxFileBytes(), MediaUploads.maxAvBytes());
         return ResponseEntity.ok(new MetaDtos.MetaView(version == null || version.isBlank() ? null : version,
                 siteUrl == null || siteUrl.isEmpty() ? null : siteUrl, features, limits,
                 WebloggerRuntimeConfig.getIntProperty(TrashPurgeTask.RETENTION_PROPERTY),

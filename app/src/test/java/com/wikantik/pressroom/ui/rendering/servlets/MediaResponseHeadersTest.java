@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.rendering.servlets;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -83,5 +84,42 @@ class MediaResponseHeadersTest {
 
         assertEquals("application/octet-stream", MediaResponseHeaders.apply(response, type));
         assertTrue(String.valueOf(response.getHeader("Content-Disposition")).startsWith("attachment"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"text/vtt", "text/vtt; charset=utf-8"})
+    void vttIsInlineWithNosniff(String type) {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertEquals(type, MediaResponseHeaders.apply(response, type));
+        assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
+        assertNull(response.getHeader("Content-Disposition"), "captions are fetched by the player, inline");
+        assertNull(response.getHeader("Content-Security-Policy"), type);
+    }
+
+    /**
+     * Characterisation, written with the captions change: it passed before
+     * text/vtt joined the passive types and must still pass after, so the
+     * new entry cannot have opened anything wider.
+     */
+    @Test
+    void htmlIsStillAnAttachmentUnderSandbox() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        MediaResponseHeaders.apply(response, "text/html");
+
+        assertEquals("attachment", response.getHeader("Content-Disposition"));
+        assertEquals("sandbox", response.getHeader("Content-Security-Policy"));
+    }
+
+    @Test
+    void uploadedHtmlClaimingVttParametersFoldsCase() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertEquals("TEXT/VTT; charset=utf-8", MediaResponseHeaders.apply(response, "TEXT/VTT; charset=utf-8"));
+        assertNull(response.getHeader("Content-Disposition"));
+        assertNull(response.getHeader("Content-Security-Policy"));
+        assertEquals("nosniff", response.getHeader("X-Content-Type-Options"),
+                "a page uploaded as captions stays text: the browser never sniffs it into HTML");
     }
 }

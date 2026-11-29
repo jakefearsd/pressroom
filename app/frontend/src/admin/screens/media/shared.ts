@@ -31,3 +31,37 @@ export const newEntryPath = (handle: string, mediaIds: Iterable<string>): string
 
 /** Splits a tags field on spaces and commas, as the edit form's do. */
 export const splitTags = (value: string): string[] => value.split(/[\s,]+/).filter((tag) => tag !== '');
+
+/** What a file is to the editor and the upload limit: the video, audio and captions files an author may upload. */
+export type MediaKind = 'video' | 'audio' | 'captions';
+
+const KIND_BY_TYPE: Readonly<Record<string, MediaKind>> = {
+  'video/mp4': 'video', 'video/x-m4v': 'video', 'video/webm': 'video',
+  'audio/mpeg': 'audio', 'audio/mp3': 'audio', 'audio/x-mp3': 'audio', 'audio/mp4': 'audio', 'audio/x-m4a': 'audio',
+  'audio/m4a': 'audio', 'audio/ogg': 'audio', 'audio/x-vorbis+ogg': 'audio', 'audio/opus': 'audio', 'text/vtt': 'captions'
+};
+const KIND_BY_EXTENSION: Readonly<Record<string, MediaKind>> = {
+  mp4: 'video', m4v: 'video', webm: 'video', mp3: 'audio', m4a: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', vtt: 'captions'
+};
+/** Stated types that say nothing about the content: the extension decides. */
+const EXTENSION_DECIDES = ['application/octet-stream', 'application/ogg'];
+/** What browsers commonly send for a .vtt: it makes a .vtt captions, never anything video or audio. */
+const TEXT_PLAIN = 'text/plain';
+
+/**
+ * The kind of a file, as MediaKinds.kindOf decides it on the server (a hand mirror, pinned by tests): the
+ * content type decides when it names a type we know; the extension decides only when the type is blank,
+ * octet-stream or application/ogg, and text/plain on a .vtt is captions. Any other type (text/html,
+ * application/pdf, text/plain on a video or audio name) is no kind, whatever the name says.
+ */
+export function mediaKindOf(contentType: string | null | undefined, fileName: string | null | undefined): MediaKind | null {
+  const type = (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  const byType = KIND_BY_TYPE[type];
+  if (byType !== undefined) return byType;
+  const name = fileName ?? '';
+  const dot = name.lastIndexOf('.');
+  const byExtension = dot < 0 ? null : (KIND_BY_EXTENSION[name.slice(dot + 1).trim().toLowerCase()] ?? null);
+  if (type === TEXT_PLAIN) return byExtension === 'captions' ? 'captions' : null;
+  if (type !== '' && !EXTENSION_DECIDES.includes(type)) return null;
+  return byExtension;
+}

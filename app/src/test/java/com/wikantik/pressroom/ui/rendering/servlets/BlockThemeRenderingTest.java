@@ -133,6 +133,40 @@ class BlockThemeRenderingTest {
         }
     }
 
+    /**
+     * The players load their file from the blog's own origin (a root-relative media URL), and the
+     * policy starts from {@code default-src 'none'}, so every shared theme must name exactly
+     * {@code media-src 'self'} or the browser blocks every [video] and [audio] player silently.
+     * The page carries no uploaded file here, so the source is the policy's side of the check.
+     */
+    @Test
+    void renderedPagePolicyPermitsThePlayerSourceOnEverySharedTheme() throws Exception {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
+            switchTheme(theme);
+            String csp = cspOf(render("/" + HANDLE + "/blocks"), theme);
+            assertTrue(csp.contains("img-src * data:; media-src 'self'; "), theme + ": media-src follows img-src");
+            assertEquals(1, StringUtils.countMatches(csp, "media-src"), theme + ": one media-src");
+        }
+    }
+
+    /**
+     * The [video] and [audio] players' rules ride in the same shared block styles on every shared
+     * theme, once (their markup is covered with a mocked tier in the handler tests: this page has no
+     * uploaded file).
+     */
+    @Test
+    void everySharedThemeCarriesThePlayerStylesOnce() throws Exception {
+        for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {
+            switchTheme(theme);
+            String body = render("/" + HANDLE + "/blocks");
+            for (String rule : List.of(".media-video .media-player {", ".media-audio .media-player {",
+                    ".media-caption {")) {
+                assertEquals(1, StringUtils.countMatches(body, rule), theme + " must carry " + rule + " once:\n" + body);
+            }
+            assertNoVelocityLeak(body, theme);
+        }
+    }
+
     @Test
     void theCspIsTheOneEachThemeTemplateAlwaysCarried() throws Exception {
         for (String theme : List.of("journal", "portfolio", "site", "travel", "frontpage")) {

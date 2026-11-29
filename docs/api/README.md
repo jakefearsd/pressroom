@@ -471,18 +471,17 @@ are not:** `ApiExceptionHandler` is `@RestControllerAdvice(basePackages =
 "com.wikantik.pressroom.ui.restapi")`, and package-scoped advice is
 only ever consulted once a request has been dispatched to a handler method
 in that package. A request to an unmapped path under `/api/...` (404), the
-right path with the wrong HTTP verb (405), a `POST .../media` with no
-multipart body (415), or a multipart body exceeding
-`spring.servlet.multipart.max-request-size` (1GB; 413) never reaches a
-handler method to dispatch to in the first place — Spring answers all four
-itself, before `ApiExceptionHandler` is in the picture, and Boot's own
-`/error` renders them as plain `application/json`, not
-`application/problem+json`. The 413 case is `MaxUploadSizeExceededException`,
-raised by `DispatcherServlet.checkMultipart` before handler mapping even
-runs, same as the other three. Do not assume a client can branch on
-`Content-Type: application/problem+json` to detect an API error uniformly;
-check the status code, and expect these four to look different on the wire
-from every other failure in this document.
+right path with the wrong HTTP verb (405), or a `POST .../media` with no
+multipart body (415) never reaches a handler method to dispatch to in the
+first place — Spring answers all three itself, before `ApiExceptionHandler`
+is in the picture, and Boot's own `/error` renders them as plain
+`application/json`, not `application/problem+json`. (A multipart body over
+the server's multipart limit, 1,000,000,000 bytes, used to be a fourth; since
+0.19.0 the body is parsed when the upload reads it, inside the handler, and
+it answers a problem body: 413 `upload.tooLarge`.) Do not assume a client can
+branch on `Content-Type: application/problem+json` to detect an API error
+uniformly; check the status code, and expect these three to look different on
+the wire from every other failure in this document.
 
 ```json
 {
@@ -615,6 +614,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `clear.togetherOnly` | 400 | `invalid-request` | `clear` names only one of a pair that clears together. |
 | `clear.setAndCleared` | 400 | `invalid-request` | A field is both sent and named in `clear`. |
 | `upload.disabled` | 400 | `invalid-request` | An image import was asked for on a site that takes no uploads. |
+| `upload.tooLarge` | 413 | `too-large` | A multipart upload over the largest file the server accepts at all (about 953 MB), refused before any file reached the upload rules; `detail` names the limit. |
 | `image.altWithoutUrl` | 400 | `invalid-request` | `featuredImageAlt` was sent without `featuredImageUrl`. |
 | `image.urlAndId` | 400 | `invalid-request` | Both `featuredImageUrl` and `featuredImageId` were sent. |
 | `image.urlAndClear` | 400 | `invalid-request` | `featuredImageUrl` was sent with `clear: [featuredImageId]`. |
@@ -681,6 +681,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `config.notBoolean` | 400 | `invalid-request` | A boolean setting that is not `true` or `false`. |
 | `config.notInteger` | 400 | `invalid-request` | An integer setting that is not an integer. |
 | `config.notNumber` | 400 | `invalid-request` | A number setting that is not a number. |
+| `config.aboveUploadCap` | 400 | `invalid-request` | `uploads.av.maxsize` above the largest file the server accepts in one upload (953.67 MB). |
 | `config.frontDoorSiteSpace` | 400 | `invalid-request` | `site.frontpage.weblog.handle` names the site space, which holds the site's pages and is no blog. |
 | `config.frontDoorPageUnpublished` | 400 | `invalid-request` | `site.frontpage.page` changed to a slug that is not a published site page. |
 | `config.frontDoorBothSet` | 400 | `invalid-request` | Both front-door settings would be non-empty after the patch. |
@@ -850,7 +851,7 @@ is every taken name: a category or directory `name`, a page `slug`, a user's
 | 404 | The resource does not exist, **or the caller may not see it.** A weblog outside a token's pin, a weblog the caller holds no role on, a foreign entry/category/page/media id, and a genuinely-missing id are all 404 — never 403, because a 403 there would confirm the resource exists under someone else's weblog. Also what an unmapped path under `/api/...` answers — see the note above on why that one is plain `application/json`, not a problem body. |
 | 405 | The path exists but not for this HTTP verb (e.g. `DELETE` on a collection endpoint that only supports `GET`/`POST`). Plain `application/json` from Boot's own `/error`, not a problem body — see the note above. |
 | 409 | The request conflicts with the resource's current state: trashing an already-trashed entry, restoring one that isn't trashed, PATCHing a trashed entry (restore it first), a duplicate category/directory/page-slug name, deleting a weblog's last category, publishing a comment its author deleted, an `anchor` another entry of the weblog holds (a trashed one included), an entry update whose `expectedContentHash` is not the stored text's (`entry-changed`, see [Changing part of the text](#changing-part-of-the-text)), a redirect whose source another rule holds (`redirect.sourceInUse`), a media file `name` another file of the directory holds (`media.nameInUse`), a crop of a file that is not a JPEG or PNG (`media.notCroppable`) or of a size the file no longer has (`media.cropStale`), deleting a business profile some weblog uses (`business.inUse`). |
-| 413 | A JSON request body that declares a length over 4,048,576 bytes (room for a 1,000,000-character entry in 3-byte characters plus 1 MiB for the other fields; `/api/mcp` has the same limit): a problem body whose `type` ends in `/too-large`, sent before anything reads the body. A body that declares no length (chunked) is read up to the same cap and then refused with the same 413 `request.tooLarge` (before 0.16.3, a 400 `request.malformedBody`). Uploads are not held to it. A multipart request body larger than `spring.servlet.multipart.max-request-size` (1GB) is also a 413, but plain `application/json` from Boot's own `/error`, not a problem body — see the note above. Distinct from the per-file media-quota refusal below, which is never a whole-request 413. |
+| 413 | A JSON request body that declares a length over 4,048,576 bytes (room for a 1,000,000-character entry in 3-byte characters plus 1 MiB for the other fields; `/api/mcp` has the same limit): a problem body whose `type` ends in `/too-large`, sent before anything reads the body. A body that declares no length (chunked) is read up to the same cap and then refused with the same 413 `request.tooLarge` (before 0.16.3, a 400 `request.malformedBody`). Uploads are not held to it. A multipart request body larger than the server's multipart limit (1,000,000,000 bytes, about 953 MB) is also a 413, a problem body with code `upload.tooLarge` whose `detail` names the limit. Distinct from the per-file media-quota refusal below, which is never a whole-request 413. |
 | 406 | An `Accept` the API cannot answer (`text/html`, say). A problem body (`type` ending in `/not-acceptable`), written as `application/problem+json` regardless. |
 | 415 | A JSON route sent a body in another media type (`application/x-www-form-urlencoded`, `text/plain`): a problem body whose `type` ends in `/unsupported-media-type`. `POST .../media` without a `multipart/form-data` body is also 415, but that one is plain `application/json`, not a problem body — see the note above. |
 | 429 | Throttled: the request throttle (`request.throttled`, with `Retry-After`; see below), or a comment reply over the account's comment rate limit (`comment.replyRateLimited`, with no `Retry-After`). |
@@ -918,6 +919,8 @@ setting an operator changes shows in the next response.
 | `limits.maxBodyBytes` | The largest JSON request body, in bytes (see Errors, 413). |
 | `limits.maxListLimit` | The largest page a list answers (200); a bigger `limit` is capped to it. |
 | `limits.entryTextMaxChars` | The most characters an entry's text may hold. |
+| `limits.uploadFileBytes` | The largest image or document upload, in bytes (the `uploads.file.maxsize` setting). Read afresh on every request. |
+| `limits.uploadAvBytes` | The largest video or audio upload, in bytes (the `uploads.av.maxsize` setting, 90 MB by default). Read afresh on every request. |
 | `trashRetentionDays` | Days a trashed entry is kept before the sweep deletes it for good: negative keeps it until someone deletes it, 0 deletes it on the next sweep. Read afresh on every request. |
 | `maxEntriesPerPage` | The most entries a weblog may show on one page (the `site.pages.maxEntries` setting): the ceiling a settings save refuses above. Read afresh on every request. |
 | `pageTrashRetentionDays` | The same for a trashed page (the page trash has its own setting). |
@@ -1203,7 +1206,12 @@ entry that does not exist yet) renders `{"text": "..."}` through the real
 pipeline — shortcode expansion, then Markdown, then sanitization — the exact
 sequence a saved entry goes through, so what you preview cannot disagree
 with what gets published. Nothing is persisted; this is the only way to see
-`[gallery]`/`[map]`/etc. expand before committing to a save. The response
+`[gallery]`/`[map]`/etc. expand before committing to a save. One difference
+is deliberate: on a weblog with a custom domain, a `[video]` or `[audio]`
+player's URLs in the preview are the owner's preview route on the main
+address (`/pressroom-ui/authoring/preview/{handle}/mediaresource/{id}`), where
+the editor shows the preview, not the domain's `/mediaresource/{id}`; the
+published page keeps the latter. The response
 is `{"html": "...", "warnings": [...]}`. `warnings` lists what will render
 badly, and is empty when nothing will: an element that sets a text color
 or background inline, a code block that names no language, and the body
@@ -1521,7 +1529,9 @@ Media Files pages do.
 `MediaView`s sorted by name (or by `sort`, below). `q` keeps the files whose
 name starts with that text and `type` the files of one type (`image`, `video`,
 `audio` or `other`), exactly as the Media Files screen's search does: across the
-weblog, or within the directory when `directoryId` is also given. `largerThan`
+weblog, or within the directory when `directoryId` is also given. `type=captions`
+keeps the caption files among the others (stored as `text/vtt`, what a
+`[video]`'s `captions` takes), before paging. `largerThan`
 keeps the files strictly larger than that many bytes (negative is a 400
 `parameter.invalidValue`) and `tags` those carrying any of the named tags
 (repeat it, or separate with commas), so a page of the answer holds the matches. `sort` is
@@ -1555,18 +1565,28 @@ still a 2xx.
 
 **Import by URL.** `POST .../media/imports` with `{"url": "...", "name": "...",
 "directoryId": "...", "altText": "..."}` (only `url` is required) fetches one
-file (an image or a document) and stores it exactly as an upload would,
-answering 201 with the `MediaView` and a `Location` header. Use an image's `id`
-as an entry's `featuredImageId`. The type is decided by the bytes when they are
-an image (JPEG, PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`,
-else by the URL's extension, and the stored extension follows a sniffed type.
+file (an image, a document, or a video, audio or captions file) and stores it
+exactly as an upload would, answering 201 with the `MediaView` and a `Location`
+header. Use an image's `id` as an entry's `featuredImageId`. The type is decided
+by the bytes when they are video, audio or captions (MP4, M4A, WebM, MP3, Ogg,
+WebVTT, stored as `mp4`, `m4a`, `webm`, `mp3`, `ogg`, `vtt`), an image (JPEG,
+PNG, GIF, WebP) or a PDF, else by the server's `Content-Type`, else by the URL's
+extension, and the stored extension follows a sniffed type. A video, audio or
+captions type or extension that the bytes do not bear out is dropped, so a page
+served as `video/mp4` is never stored as video. A Matroska (`.mkv`) file starts
+with the same bytes as WebM and is stored as `video/webm`; most browsers cannot
+play it, and the player then shows its own error, so convert it to MP4 or WebM
+first. The body streams to a temp file
+(deleted once the import is decided), and its first bytes choose the limit it
+is read up to: the site's video and audio limit (`uploads.av.maxsize`) for
+video and audio, its per-file limit for everything else, captions included.
 What is allowed is the upload rules' call: the site's allowed and forbidden file
-types, its per-file size (the body is read up to that limit) and the weblog's
-quota apply, and a refusal is a 400 `media.importRefused` on `url`. Entry
+types, those size limits and the weblog's quota apply, and a refusal is a 400
+`media.importRefused` on `url`. Entry
 writes (`featuredImageUrl`, `importExternalImages`) still import images only.
 Uploading a file stays REST-only. Only public hosts are fetched,
 on ports 80 and 443, following at most 3 redirects (each re-checked), within 30
-seconds overall. The site's per-file size limit and its uploads-enabled switch
+seconds overall. The site's size limits and its uploads-enabled switch
 apply as they do for uploads. A refused URL is a 400 on `url` whose `detail` says why.
 Bytes already in the target directory (matched by content hash) answer **200** with that file, with
 no copy and no quota charge. If the existing file has no alt text, it takes the
@@ -1863,7 +1883,8 @@ Over MCP: `pages update` with `strand`, `pages set_parts` with `entries`, and
 
 Seven shortcodes lay out a page, or a post, as sections: a hero, a feature list,
 cards, a timeline, a list of recent posts, a coloured band and a download card
-for a file. They are written
+for a file; `[video]` and `[audio]` (below) put a player for an uploaded file
+in the same flow. They are written
 in the text of an entry or page like `[image]` (the editor's Insert menu opens a
 form for each), and every theme styles them. The text is rendered as Markdown
 inside each block, so `**bold**`, links and lists work in a body. Nothing here
@@ -1993,6 +2014,60 @@ import` takes documents by URL) and use its `id`.
 `[file]` with no `id` stays as text. An `id` that is unknown, in a private
 folder or another weblog's renders nothing (no error), as `[image]` does. Every
 card shows its type icon; there are no document previews.
+
+### `[video]` and `[audio]` (the body is an optional caption)
+
+The browser's own player for a video or audio file of this weblog's media,
+across the column, with a caption under it from the body (Markdown).
+
+```
+[video id="7c1e9a" poster="4f1c2a" captions="b2d9e0" lang="de" label="Deutsch"]Filmed at dawn[/video]
+[audio id="91aa0f"]The harbour at night[/audio]
+[video url="https://youtu.be/dQw4w9WgXcQ" caption="What this shows"]
+```
+
+| `[video]` attribute | Meaning | Default |
+|---|---|---|
+| `id` | media id of an MP4 (`video/mp4`) or WebM (`video/webm`) file | |
+| `poster` | media id of a public image, shown before playing (its 960 px rendition) | the first frame |
+| `captions` | media id of a WebVTT (`.vtt`) captions file: one track | none |
+| `lang` | the captions' language tag (`de`, `pt-BR`) | the weblog's language |
+| `label` | the captions' name in the player's menu, at most 40 characters | "Captions" in the weblog's language |
+| `url` | a YouTube or Vimeo address instead of a file: the click-to-play embed (with `caption`), exactly as before | |
+
+| `[audio]` attribute | Meaning |
+|---|---|
+| `id` | **required**: media id of an MP3 (`audio/mpeg`), M4A (`audio/mp4`) or Ogg (`audio/ogg`) file |
+
+The players always have controls, load only the file's metadata until a
+reader presses play, and never play by themselves: `autoplay`, `loop`,
+`muted` and any other attribute are ignored, and the sanitizer removes them
+from hand-written HTML too. Seeking works because the media route answers
+byte ranges. A `[video]` or `[audio]` with no `id` (and no `url`) stays as
+text; an `id` that is unknown, private, another weblog's or the wrong kind
+(an audio file in `[video]`) renders nothing; a `poster` or `captions` that
+does not work is dropped alone.
+
+**Getting the file in.** Upload it (`POST .../media`, multipart) or import it
+by URL (`media import`; the bytes decide the type). Video and audio may be up
+to `limits.uploadAvBytes` (the `uploads.av.maxsize` setting, 90 MB by
+default), captions and everything else up to `limits.uploadFileBytes`
+(25 MB), all within the weblog's quota (3 GB by default); `GET /v1/meta`
+reports both limits. Through a Cloudflare tunnel a request body over 100 MB is
+refused before it reaches the site; larger uploads go over the local network
+(`docker_deployment.md`, "Large uploads"). A multipart body over the server's
+own ceiling (about 953 MB) answers 413 `upload.tooLarge`.
+
+**Make it web-ready first.** Browsers play H.264 video with AAC audio in an
+MP4 everywhere; keep it at 1080p at most and about 5 Mbit/s, with the index at
+the front so playback starts before the download ends:
+
+```
+ffmpeg -i in.mov -c:v libx264 -preset slow -crf 23 -vf scale=-2:1080 -c:a aac -b:a 128k -movflags +faststart out.mp4
+```
+
+At that rate a minute is about 40 MB, so the 90 MB default holds about two
+minutes. Use YouTube or Vimeo (`[video url=".."]`) for anything longer.
 
 ### Icons
 

@@ -307,14 +307,17 @@ public class EntryRenderer {
     }
 
     /**
-     * The entry's slot, or null when its render may not be kept: no cache,
-     * not published (a draft's saves do not move {@code lastModified}), no
+     * The entry's slot, or null when its render may not be kept: no cache, a
+     * render for the owner's preview ({@link PreviewRendering}, which may differ
+     * from the published one, so is neither read from the cache nor kept), not
+     * published (a draft's saves do not move {@code lastModified}), no
      * stamp to validate against, or an entry plugin registered (a plugin may
      * read anything).
      */
     private String slotKey(WeblogEntry entry, Map<String, WeblogEntryPlugin> plugins) {
         Weblog weblog = entry.getWebsite();
-        if (urlStrategy == null || entry.getId() == null || entry.getStatus() != PubStatus.PUBLISHED
+        if (urlStrategy == null || PreviewRendering.active()
+                || entry.getId() == null || entry.getStatus() != PubStatus.PUBLISHED
                 || weblog == null || weblog.getLastModified() == null
                 || (plugins != null && !plugins.isEmpty())) {
             return null;

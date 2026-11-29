@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.StrandRules;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -142,8 +143,10 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         return renderPreview(requireActionWeblog(request), null, body.text());
     }
 
+    /** Renders as the owner's preview ({@link PreviewRendering}): the editor shows it on the main address. */
     private EntryDtos.PreviewView renderPreview(Weblog weblog, WeblogPage stored, String text) {
-        String html = weblogger.getEntryRenderer().pageContent(PageRules.previewScratch(weblog, stored, text));
+        String html = PreviewRendering.render(
+                () -> weblogger.getEntryRenderer().pageContent(PageRules.previewScratch(weblog, stored, text)));
         return new EntryDtos.PreviewView(html, new ArrayList<>(PreviewLint.warnings(html)));
     }
 

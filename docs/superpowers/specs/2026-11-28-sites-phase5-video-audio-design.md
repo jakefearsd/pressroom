@@ -490,13 +490,16 @@ keep `private, no-store`); otherwise leaves caching alone.
 - Sanitizer `src` admits root-relative `mediaresource/<id>` paths only, via an
   attribute policy; `controls` and `preload` are forced, not merely allowed.
 - Multi-range requests are ignored (200), not served as multipart.
-- Range applies to video, audio and `.vtt` originals only, not renditions,
-  PDFs or other files.
+- Range applies to video and audio originals only (a stored `video/*` or
+  `audio/*` type), not to `.vtt` captions (served whole, as "Serving with
+  Range" says; corrected at close, the earlier wording here listed `.vtt`),
+  renditions, PDFs or other files.
 - Import by URL for AV streams to a temp file instead of a `byte[]`.
 - Content type from a fixed extension table; uploaded bytes are not validated
   as playable media.
-- Phase 5 needs no migration and no SA decision entry: nothing here binds
-  another repository (the only external effect is operator docs).
+- Phase 5 needs no SA decision entry: nothing here binds another repository
+  (the only external effect is operator docs). It needed one migration after
+  all, V064, for the quota raise Jake asked for (see "What Jake said").
 
 ## Questions for Jake
 

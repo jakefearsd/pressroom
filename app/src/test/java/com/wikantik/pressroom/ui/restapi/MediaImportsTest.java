@@ -20,15 +20,28 @@ package com.wikantik.pressroom.ui.restapi;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.LoggerConfig;
+import org.apache.logging.log4j.core.config.Property;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.CwebpEncoder;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.ContentHashes;
 import com.wikantik.pressroom.business.fetch.FetchRefusal;
-import com.wikantik.pressroom.business.fetch.FetchedDocument;
+import com.wikantik.pressroom.business.fetch.FetchedFile;
+import com.wikantik.pressroom.business.fetch.FetchedFiles;
 import com.wikantik.pressroom.business.fetch.FetchedImage;
 import com.wikantik.pressroom.business.fetch.ImageKind;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
@@ -127,10 +140,24 @@ public class MediaImportsTest {
     private static final byte[] PDF = "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n".getBytes(StandardCharsets.US_ASCII);
     private static final String PDF_URL = "https://files.example.com/guide.pdf";
 
+    /** The temp files the mock handed out, so a test can check that each was deleted after its import. */
+    private final List<Path> handedOut = new ArrayList<>();
+
     private RemoteImageFetcher serving(String url, String name, String contentType, byte[] bytes) throws Exception {
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(eq(url), anyLong(), any())).thenReturn(new FetchedDocument(name, contentType, bytes));
+        when(fetcher.fetchMedia(eq(url), anyLong(), anyLong(), any())).thenAnswer(inv -> {
+            FetchedFile file = FetchedFiles.of(name, contentType, bytes);
+            handedOut.add(file.path());
+            return file;
+        });
         return fetcher;
+    }
+
+    private void assertEveryTempFileDeleted() {
+        assertFalse(handedOut.isEmpty());
+        for (Path path : handedOut) {
+            assertFalse(Files.exists(path), "left behind: " + path);
+        }
     }
 
     private MediaImports.Imported importFile(RemoteImageFetcher fetcher, String url, String alt) throws Exception {
@@ -192,7 +219,7 @@ public class MediaImportsTest {
     }
 
     @Test
-    void importRefusesAForbiddenExtension() throws Exception {
+    void importOfForbiddenExtensionIsRefusedByUploadRules() throws Exception {
         byte[] exe = "MZ not a program".getBytes(StandardCharsets.US_ASCII);
         RemoteImageFetcher fetcher = serving("https://files.example.com/setup.exe", "setup.exe",
                 "application/x-msdownload", exe);
@@ -202,6 +229,7 @@ public class MediaImportsTest {
 
         assertEquals("forbidden_extension", refused.outcome());
         assertEquals(0, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
+        assertEveryTempFileDeleted();
     }
 
     /** No sniffed type, no header, no known extension: stored as the generic type, which is only ever an attachment. */
@@ -247,29 +275,35 @@ public class MediaImportsTest {
         }
     }
 
-    /** The cap handed to the fetcher is the per-file limit; a fetcher honouring it refuses a body one byte over. */
+    /**
+     * The caps handed to the fetcher are the per-file limit and the video and audio limit (the bytes choose
+     * which applies); a fetcher honouring them refuses a body one byte over.
+     */
     @Test
     void importRefusesOverTheFileLimit() throws Exception {
         String maxsize = config("uploads.file.maxsize");
+        String avMaxsize = config("uploads.av.maxsize");
         try {
             setConfig("uploads.file.maxsize", "25.00");
+            setConfig("uploads.av.maxsize", "90.00");
             long limit = 25L * 1024 * 1024;
             RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-            when(fetcher.fetchFile(eq(PDF_URL), anyLong(), any())).thenAnswer(inv -> {
+            when(fetcher.fetchMedia(eq(PDF_URL), anyLong(), anyLong(), any())).thenAnswer(inv -> {
                 long cap = inv.getArgument(1);
                 if (limit + 1 > cap) {
                     throw new FetchRefusal("Larger than this site's 25.00 MB per-file limit.");
                 }
-                return new FetchedDocument("guide.pdf", "application/pdf", PDF);
+                return FetchedFiles.of("guide.pdf", "application/pdf", PDF);
             });
 
             MediaImports.ImportRefused refused = assertThrows(MediaImports.ImportRefused.class,
                     () -> importFile(fetcher, PDF_URL, null));
 
             assertEquals("refused", refused.outcome());
-            verify(fetcher).fetchFile(PDF_URL, limit, null);
+            verify(fetcher).fetchMedia(PDF_URL, limit, 90L * 1024 * 1024, null);
         } finally {
             setConfig("uploads.file.maxsize", maxsize);
+            setConfig("uploads.av.maxsize", avMaxsize);
         }
     }
 
@@ -284,6 +318,127 @@ public class MediaImportsTest {
                         mfMgr.getMediaFileDirectory(rootDirectory.getId()), PDF_URL, null, null));
 
         assertEquals("Not a JPEG, PNG, GIF or WebP image.", refused.getMessage());
-        verify(fetcher, never()).fetchFile(any(), anyLong(), any());
+        verify(fetcher, never()).fetchMedia(any(), anyLong(), anyLong(), any());
+    }
+
+    // -- importFile: video, audio and captions, streamed --------------------------------------
+
+    private static final byte[] MP4 = java.util.Arrays.copyOf(
+            "\0\0\0\u0018ftypisom\0\0\u0002\0isomiso2".getBytes(StandardCharsets.ISO_8859_1), 4096);
+    private static final String MP4_URL = "https://media.example.com/clip.mp4";
+
+    @Test
+    void importedMp4IsStoredWithCanonicalTypeAndExtension() throws Exception {
+        MediaImports.Imported imported = importFile(serving(MP4_URL, "clip.mp4", "video/mp4", MP4), MP4_URL,
+                null);
+
+        assertTrue(imported.created());
+        com.wikantik.pressroom.pojos.MediaFile row = mfMgr.getMediaFile(imported.file().getId());
+        assertEquals("clip.mp4", row.getName());
+        assertEquals("video/mp4", row.getContentType());
+        assertEquals(MP4.length, row.getLength());
+        assertEquals(ContentHashes.sha256Hex(MP4), row.getContentHash());
+        assertEveryTempFileDeleted();
+    }
+
+    private static final byte[] OGG = java.util.Arrays.copyOf("OggS\0\u0002".getBytes(StandardCharsets.ISO_8859_1), 4096);
+
+    /**
+     * An import is stored through the same canonicalisation as an upload: a fetched file handed over as
+     * application/ogg (or another alias) is stored as audio/ogg, the one type the player and Range read.
+     */
+    @Test
+    void anImportedAliasIsStoredUnderTheCanonicalType() throws Exception {
+        String url = "https://media.example.com/birds.ogg";
+        MediaImports.Imported imported = importFile(serving(url, "birds.ogg", "application/ogg", OGG), url, null);
+
+        assertTrue(imported.created());
+        assertEquals("audio/ogg", mfMgr.getMediaFile(imported.file().getId()).getContentType());
+        assertEveryTempFileDeleted();
+    }
+
+    /**
+     * The match is by the hash the fetch took while streaming: the second fetch's file is not read again to
+     * find it. Here that file's bytes are deliberately not the ones its hash describes, so a re-read would
+     * not match and would store a copy.
+     */
+    @Test
+    void sameBytesMatchTheExistingFile() throws Exception {
+        RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
+        when(fetcher.fetchMedia(eq(MP4_URL), anyLong(), anyLong(), any()))
+                .thenAnswer(FetchedFiles.serving("clip.mp4", "video/mp4", MP4))
+                .thenAnswer(inv -> {
+                    FetchedFile other = FetchedFiles.of("clip.mp4", "video/mp4", PDF);
+                    handedOut.add(other.path());
+                    return new FetchedFile(other.fileName(), other.contentType(), other.path(), MP4.length,
+                            ContentHashes.sha256Hex(MP4));
+                });
+
+        MediaImports.Imported first = importFile(fetcher, MP4_URL, null);
+        MediaImports.Imported second = importFile(fetcher, MP4_URL, "A clip");
+
+        assertTrue(first.created());
+        assertFalse(second.created());
+        assertEquals(first.file().getId(), second.file().getId());
+        assertEquals(1, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
+        assertEquals("A clip", mfMgr.getMediaFile(first.file().getId()).getAltText());
+        assertEveryTempFileDeleted();
+    }
+
+    @Test
+    void importRefusedLogsOutcomeRefused() throws Exception {
+        RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
+        when(fetcher.fetchMedia(eq(MP4_URL), anyLong(), anyLong(), any()))
+                .thenThrow(new FetchRefusal("The server took too long."));
+        List<String> lines = new ArrayList<>();
+
+        MediaImports.ImportRefused refused = capturingImportLog(lines,
+                () -> assertThrows(MediaImports.ImportRefused.class, () -> importFile(fetcher, MP4_URL, null)));
+
+        assertEquals("refused", refused.outcome());
+        assertEquals("The server took too long.", refused.getMessage());
+        assertEquals(1, lines.size(), lines.toString());
+        assertTrue(lines.get(0).matches("weblog=mediaImportsTestWeblog host=media\\.example\\.com outcome=refused "
+                + "bytes=0 ms=\\d+"), lines.get(0));
+    }
+
+    /** Runs {@code body} with the import logger captured at INFO into {@code lines}. */
+    private static <T> T capturingImportLog(List<String> lines, java.util.concurrent.Callable<T> body)
+            throws Exception {
+        AbstractAppender appender = new AbstractAppender("import-capture", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                lines.add(event.getMessage().getFormattedMessage());
+            }
+        };
+        appender.start();
+        LoggerContext ctx = (LoggerContext) LogManager.getContext(false);
+        LoggerConfig lc = new LoggerConfig("pressroom.media.import", Level.INFO, false);
+        lc.addAppender(appender, Level.INFO, null);
+        ctx.getConfiguration().addLogger("pressroom.media.import", lc);
+        ctx.updateLoggers();
+        try {
+            return body.call();
+        } finally {
+            ctx.getConfiguration().removeLogger("pressroom.media.import");
+            ctx.updateLoggers();
+            appender.stop();
+        }
+    }
+
+    @Test
+    void quotaExceededIsReportedAsQuota() throws Exception {
+        String dirMax = config("uploads.dir.maxsize");
+        try {
+            setConfig("uploads.dir.maxsize", "0.001");
+            MediaImports.ImportRefused refused = assertThrows(MediaImports.ImportRefused.class,
+                    () -> importFile(serving(MP4_URL, "clip.mp4", "video/mp4", MP4), MP4_URL, null));
+
+            assertEquals("quota_exceeded", refused.outcome());
+            assertEquals(0, mfMgr.getMediaFileDirectory(rootDirectory.getId()).getMediaFiles().size());
+            assertEveryTempFileDeleted();
+        } finally {
+            setConfig("uploads.dir.maxsize", dirMax);
+        }
     }
 }

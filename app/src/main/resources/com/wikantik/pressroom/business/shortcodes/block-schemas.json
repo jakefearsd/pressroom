@@ -210,5 +210,69 @@
       }
     ],
     "child": null
+  },
+  "video": {
+    "fields": [
+      {
+        "name": "id",
+        "kind": "media",
+        "required": false,
+        "imagesOnly": false
+      },
+      {
+        "name": "poster",
+        "kind": "media",
+        "required": false,
+        "imagesOnly": true
+      },
+      {
+        "name": "captions",
+        "kind": "media",
+        "required": false,
+        "imagesOnly": false
+      },
+      {
+        "name": "lang",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "label",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "url",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "caption",
+        "kind": "text",
+        "required": false
+      },
+      {
+        "name": "body",
+        "kind": "markdown",
+        "required": false
+      }
+    ],
+    "child": null
+  },
+  "audio": {
+    "fields": [
+      {
+        "name": "id",
+        "kind": "media",
+        "required": true,
+        "imagesOnly": false
+      },
+      {
+        "name": "body",
+        "kind": "markdown",
+        "required": false
+      }
+    ],
+    "child": null
   }
 }

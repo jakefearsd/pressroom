@@ -11,6 +11,8 @@ export interface ShortcodeCard {
   schema?: BlockSchema;
   /** True when Insert opens the block form instead of inserting `snippet`. */
   hasForm?: boolean;
+  /** More forms of the shortcode the writing guide shows under `snippet` (never inserted). */
+  guideExamples?: readonly string[];
 }
 
 function block(name: string, snippet: string): ShortcodeCard {
@@ -26,7 +28,7 @@ function block(name: string, snippet: string): ShortcodeCard {
  * Labels: shortcode.image.label shortcode.gallery.label shortcode.map.label shortcode.cta.label
  * shortcode.faq.label shortcode.video.label shortcode.contact.label shortcode.subscribe.label
  * shortcode.hero.label shortcode.features.label shortcode.cards.label shortcode.timeline.label
- * shortcode.posts.label shortcode.section.label shortcode.file.label
+ * shortcode.posts.label shortcode.section.label shortcode.file.label shortcode.audio.label
  */
 export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'image', labelKey: 'shortcode.image.label', snippet: '', usesMediaChooser: true },
@@ -40,8 +42,9 @@ export const SHORTCODE_CARDS: readonly ShortcodeCard[] = [
   { name: 'faq', labelKey: 'shortcode.faq.label',
     snippet: '[faq]\n[q]How do I get there?[/q]\n[a]Answer.[/a]\n[q]When should I visit?[/q]\n[a]Answer.[/a]\n[/faq]',
     usesMediaChooser: false },
-  { name: 'video', labelKey: 'shortcode.video.label',
-    snippet: '[video url="https://youtu.be/dQw4w9WgXcQ" caption="What this shows"]', usesMediaChooser: false },
+  { ...block('video', '[video id="media-id"]'),
+    guideExamples: ['[video url="https://youtu.be/dQw4w9WgXcQ" caption="What this shows"]'] },
+  block('audio', '[audio id="media-id"]'),
   { name: 'contact', labelKey: 'shortcode.contact.label', snippet: '[contact]', usesMediaChooser: false },
   { name: 'subscribe', labelKey: 'shortcode.subscribe.label', snippet: '[subscribe]', usesMediaChooser: false },
   // The page blocks: snippets identical to the Java handlers' cards (the block form edits them after insertion).

@@ -95,6 +95,18 @@ class ShortcodeExpanderTest {
 
     // ------------------------------------------------------------- expansion
 
+    /**
+     * One handler answers to {@code video} (the embed and the uploaded file share the tag), and the
+     * {@code audio} player is registered beside it, so each has one Insert card.
+     */
+    @Test
+    void videoRegistersOnce() {
+        List<String> names = BuiltInExpanders.withMocks().cards().stream().map(ShortcodeCard::name).toList();
+        assertEquals(1, names.stream().filter("video"::equals).count(), names.toString());
+        assertEquals(1, names.stream().filter("audio"::equals).count(), names.toString());
+        assertEquals(names.indexOf("video") + 1, names.indexOf("audio"), names.toString());
+    }
+
     @Test
     void aSelfClosingShortcodeIsReplaced() {
         assertEquals("before LOUD after",

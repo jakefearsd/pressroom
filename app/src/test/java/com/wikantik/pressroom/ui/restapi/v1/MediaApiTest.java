@@ -10,7 +10,7 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
 import com.wikantik.pressroom.business.fetch.FetchRefusal;
-import com.wikantik.pressroom.business.fetch.FetchedDocument;
+import com.wikantik.pressroom.business.fetch.FetchedFiles;
 import com.wikantik.pressroom.business.fetch.ImageKind;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
@@ -968,8 +968,8 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
         try (MockedStatic<WebloggerRuntimeConfig> _ = runtimeConfig(true)) {
@@ -1001,8 +1001,8 @@ class MediaApiTest {
         Weblog weblog = aWeblog("myblog");
         byte[] pdf = "%PDF-1.7 a guide".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile("https://files.example.com/guide.pdf", 2097152L, "Guide"))
-                .thenReturn(new FetchedDocument("Guide.pdf", "application/pdf", pdf));
+        when(fetcher.fetchMedia("https://files.example.com/guide.pdf", 2097152L, 94371840L, "Guide"))
+                .thenAnswer(FetchedFiles.serving("Guide.pdf", "application/pdf", pdf));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
         try (MockedStatic<WebloggerRuntimeConfig> _ = runtimeConfig(true)) {
@@ -1023,12 +1023,45 @@ class MediaApiTest {
         verify(weblogger).flush();
     }
 
+    /**
+     * A video by URL: the fetcher is handed both limits (the bytes choose which applies) and the file is
+     * stored under the type and name the fetch recognised.
+     */
+    @Test
+    void restImportAcceptsVideoUrl() throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        byte[] mp4 = java.util.Arrays.copyOf(
+                "\0\0\0\u0018ftypisom".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), 512);
+        String videoUrl = "https://media.example.com/harbour.mp4";
+        RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
+        when(fetcher.fetchMedia(videoUrl, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("harbour.mp4", "video/mp4", mp4));
+        MediaApi controller = importController(weblogger, weblog, fetcher);
+
+        try (MockedStatic<WebloggerRuntimeConfig> _ = runtimeConfig(true)) {
+            String body = mockMvc(controller)
+                    .perform(importRequest(weblog, "{\"url\":\"" + videoUrl + "\"}"))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            tools.jackson.databind.JsonNode json = new tools.jackson.databind.ObjectMapper().readTree(body);
+            assertEquals("harbour.mp4", json.get("name").asString());
+            assertEquals("video/mp4", json.get("contentType").asString());
+            assertEquals(mp4.length, json.get("length").asInt());
+        }
+        ArgumentCaptor<MediaFile> created = ArgumentCaptor.forClass(MediaFile.class);
+        verify(weblogger.getMediaFileManager()).createMediaFile(org.mockito.ArgumentMatchers.eq(weblog),
+                created.capture(), any());
+        assertEquals("video/mp4", created.getValue().getContentType());
+        verify(fetcher).fetchMedia(videoUrl, 2097152L, 94371840L, null);
+    }
+
     @Test
     void aRefusedFetchIsA400CarryingItsDetail() throws Exception {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
+        when(fetcher.fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any()))
                 .thenThrow(new FetchRefusal("That address is not on the public internet."));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
@@ -1056,7 +1089,7 @@ class MediaApiTest {
                     .andReturn().getResponse().getContentAsString();
             assertTrue(body.contains("File upload is disabled for this site."), body);
         }
-        verify(fetcher, never()).fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(fetcher, never()).fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any());
     }
 
     @Test
@@ -1064,8 +1097,8 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any()))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager manager = weblogger.getMediaFileManager();
         doAnswer(inv -> {
@@ -1096,7 +1129,7 @@ class MediaApiTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertTrue(body.contains("url is required."), body);
-        verify(fetcher, never()).fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(fetcher, never()).fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any());
     }
 
     @Test
@@ -1104,8 +1137,8 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager mfm = weblogger.getMediaFileManager();
         MediaFile existing = new MediaFile();
@@ -1133,8 +1166,8 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager mfm = weblogger.getMediaFileManager();
         MediaFile existing = new MediaFile();
@@ -1157,7 +1190,7 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
+        when(fetcher.fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any()))
                 .thenThrow(new FetchRefusal("That address is not on the public internet."));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
@@ -1214,8 +1247,8 @@ class MediaApiTest {
         byte[] served = imageBytes(kind);
         String url = "https://img.example.com/photo?id=7";
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(url, 2097152L, null))
-                .thenReturn(new FetchedDocument("photo." + kind.extension(), kind.contentType(), served));
+        when(fetcher.fetchMedia(url, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("photo." + kind.extension(), kind.contentType(), served));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager mfm = weblogger.getMediaFileManager();
         var stored = captureStoredBytes(mfm);
@@ -1246,8 +1279,8 @@ class MediaApiTest {
         Weblog weblog = aWeblog("myblog");
         byte[] served = imageBytes(ImageKind.JPEG);
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", served));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", served));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         var stored = captureStoredBytes(weblogger.getMediaFileManager());
 
@@ -1266,8 +1299,8 @@ class MediaApiTest {
         Weblog weblog = aWeblog("myblog");
         MediaFileDirectory travel = aDirectory(weblog, "travel");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager mfm = weblogger.getMediaFileManager();
         when(mfm.getMediaFileDirectory(travel.getId())).thenReturn(travel);
@@ -1306,7 +1339,7 @@ class MediaApiTest {
                         .andExpect(status().isNotFound());
             }
         }
-        verify(fetcher, never()).fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(fetcher, never()).fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any());
         verify(weblogger.getMediaFileManager(), never()).createMediaFile(any(), any(), any());
     }
 
@@ -1316,8 +1349,8 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any()))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         MediaApi controller = importController(weblogger, weblog, fetcher);
         MediaFileManager manager = weblogger.getMediaFileManager();
         doAnswer(inv -> {
@@ -1371,10 +1404,10 @@ class MediaApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         RemoteImageFetcher fetcher = mock(RemoteImageFetcher.class);
-        when(fetcher.fetchFile(SIGNED_URL, 2097152L, null))
-                .thenReturn(new FetchedDocument("sunset.jpg", "image/jpeg", JPEG_BYTES));
+        when(fetcher.fetchMedia(SIGNED_URL, 2097152L, 94371840L, null))
+                .thenAnswer(FetchedFiles.serving("sunset.jpg", "image/jpeg", JPEG_BYTES));
         String refusedUrl = "https://Img.Example.com/private/sunset.png?sig=SECRET";
-        when(fetcher.fetchFile(refusedUrl, 2097152L, null)).thenThrow(new FetchRefusal("The server took too long."));
+        when(fetcher.fetchMedia(refusedUrl, 2097152L, 94371840L, null)).thenThrow(new FetchRefusal("The server took too long."));
         MediaApi controller = importController(weblogger, weblog, fetcher);
 
         List<String> lines = importLogLines(() -> {
@@ -1436,7 +1469,7 @@ class MediaApiTest {
         }
         assertTrue(lines.get(0).contains("host=img.example.com"), lines.get(0));
         assertTrue(lines.get(1).contains("host=? "), lines.get(1));
-        verify(fetcher, never()).fetchFile(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(fetcher, never()).fetchMedia(any(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), any());
     }
 
     @Test

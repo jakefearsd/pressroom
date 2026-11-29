@@ -124,8 +124,8 @@ public final class ShortcodeExpander {
     public static ShortcodeExpander builtIn(Weblogger weblogger, MediaFileManager mediaFiles) {
         List<ShortcodeHandler> all = new ArrayList<>(List.of(new ImageShortcode(weblogger),
                 new GalleryShortcode(weblogger), new MapShortcode(mediaFiles),
-                new CtaShortcode(), new FaqShortcode(), new VideoShortcode(),
-                new ContactShortcode(), new SubscribeShortcode()));
+                new CtaShortcode(), new FaqShortcode(), new VideoShortcode(weblogger),
+                new AudioShortcode(weblogger), new ContactShortcode(), new SubscribeShortcode()));
         all.addAll(BlockShortcodes.all(weblogger));
         return new ShortcodeExpander(all);
     }

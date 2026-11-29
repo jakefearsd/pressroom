@@ -41,9 +41,10 @@ import static org.mockito.Mockito.when;
 
 /**
  * The class contract between the block handlers and the showBlockStyles macro in
- * {@code weblog.vm}: the {@code pb-} classes the block handlers emit, over every variant
- * (each hero side, each tone, each column count, each card style, every optional part
- * present), are exactly the classes the block styles name. A class styled but never
+ * {@code weblog.vm}: the {@code pb-} classes the block handlers emit, and the {@code media}
+ * classes of the {@code [video]} and {@code [audio]} players, over every variant (each hero
+ * side, each tone, each column count, each card style, every optional part present), are
+ * exactly the classes the block styles name. A class styled but never
  * emitted is dead CSS; a class emitted but never styled is a block part no theme sees
  * laid out. The per-icon classes ({@code pb-icon-NAME}) are the icon stylesheet's, pinned
  * by {@code BlockStylesThemeContractTest}, and left out on both sides.
@@ -51,7 +52,7 @@ import static org.mockito.Mockito.when;
 class BlockClassContractTest {
 
     private static final Pattern EMITTED = Pattern.compile("class=\"([^\"]*)\"");
-    private static final Pattern STYLED = Pattern.compile("\\.(pb-[a-z0-9-]+)");
+    private static final Pattern STYLED = Pattern.compile("\\.(pb-[a-z0-9-]+|media(?:-[a-z0-9-]+)?)");
 
     private static final String EVERY_VARIANT = String.join("\n\n",
             "[hero image=\"mf-1\" side=\"right\" action=\"Go\" href=\"about\"]Hi[/hero]",
@@ -74,7 +75,11 @@ class BlockClassContractTest {
             "[file id=\"f-xls\"]",
             "[file id=\"f-ppt\"]",
             "[file id=\"f-zip\"]",
-            "[file id=\"f-other\"]");
+            "[file id=\"f-other\"]",
+            "[video id=\"v-mp4\" poster=\"mf-1\" captions=\"c-vtt\" lang=\"de\" label=\"Deutsch\"]A caption[/video]",
+            "[video id=\"v-mp4\"]",
+            "[audio id=\"a-mp3\"]A caption[/audio]",
+            "[audio id=\"a-mp3\"]");
 
     @Test
     void theHandlersEmitExactlyTheClassesTheBlockStylesName() throws Exception {
@@ -86,6 +91,9 @@ class BlockClassContractTest {
         tier.addFile("f-ppt", "deck.pptx", null, 20_000);
         tier.addFile("f-zip", "photos.zip", null, 20_000);
         tier.addFile("f-other", "thing.xyz", null, 20_000);
+        tier.addFile("v-mp4", "clip.mp4", "video/mp4", false, false);
+        tier.addFile("c-vtt", "de.vtt", "text/vtt", false, false);
+        tier.addFile("a-mp3", "song.mp3", "audio/mpeg", false, false);
         String html = ShortcodeExpander.builtIn(tier.weblogger, mock(MediaFileManager.class))
                 .expand(tier.context, EVERY_VARIANT);
 
@@ -93,7 +101,7 @@ class BlockClassContractTest {
         Matcher classes = EMITTED.matcher(html);
         while (classes.find()) {
             for (String token : classes.group(1).split(" ")) {
-                if (token.startsWith("pb-") && !token.startsWith("pb-icon-")) {
+                if (token.startsWith("pb-") && !token.startsWith("pb-icon-") || isMediaClass(token)) {
                     emitted.add(token);
                 }
             }
@@ -107,12 +115,19 @@ class BlockClassContractTest {
         }
 
         assertTrue(emitted.size() > 30, "every variant renders:\n" + html);
+        assertTrue(emitted.containsAll(Set.of("media", "media-video", "media-audio", "media-player", "media-caption",
+                "media-fallback")), "the players render:\n" + html);
         Set<String> dead = new TreeSet<>(styled);
         dead.removeAll(emitted);
         Set<String> unstyled = new TreeSet<>(emitted);
         unstyled.removeAll(styled);
         assertEquals(Set.of(), dead, "styled but never emitted");
         assertEquals(Set.of(), unstyled, "emitted but never styled");
+    }
+
+    /** {@code media} and {@code media-*}: the video and audio players' classes. */
+    private static boolean isMediaClass(String token) {
+        return "media".equals(token) || token.startsWith("media-");
     }
 
     /** The rules of the showBlockStyles macro, comments and the markup-contract comment above it left out. */
