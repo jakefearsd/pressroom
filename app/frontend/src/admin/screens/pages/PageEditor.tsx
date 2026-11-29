@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { call } from '../../api/client';
 import { useMeta, useWeblog } from '../../api/queries';
-import { usePage, useStrandCandidates, type PageView, type PageWrite } from '../../api/pages';
+import { usePage, usePages, useStrandCandidates, type PageView, type PageWrite } from '../../api/pages';
 import { ApiError } from '../../api/problem';
 import { useBoot } from '../../context';
 import type { SaveState } from '../../editor/EditorSurface';
@@ -23,6 +23,7 @@ import { RevisionsPanel } from './RevisionsPanel';
 import { StrandParts, type PartInfo } from './StrandParts';
 import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
+import { childCount, validParents } from './pageTree';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -39,11 +40,13 @@ export interface FormState {
   canonicalUrl: string;
   noindex: boolean;
   ogImageId: string;
+  /** The parent page's id; empty for a top-level page. */
+  parent: string;
 }
 
 const EMPTY: FormState = {
   title: '', slug: '', status: 'DRAFT', text: '', showInNav: true, navOrder: '0', strand: false, parts: [],
-  metaTitle: '', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: ''
+  metaTitle: '', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: '', parent: ''
 };
 
 const dirty0 = (snapshot: string, page: PageView | undefined): boolean => snapshot !== JSON.stringify(formOf(page));
@@ -54,7 +57,8 @@ function formOf(page: PageView | undefined): FormState {
     text: page.text ?? '', showInNav: page.showInNav === true, navOrder: String(page.navOrder ?? 0),
     strand: page.strand === true, parts: (page.parts ?? []).map((p) => p.id ?? ''),
     metaTitle: page.metaTitle ?? '', searchDescription: page.searchDescription ?? '',
-    canonicalUrl: page.canonicalUrl ?? '', noindex: page.noindex === true, ogImageId: page.ogImageId ?? ''
+    canonicalUrl: page.canonicalUrl ?? '', noindex: page.noindex === true, ogImageId: page.ogImageId ?? '',
+    parent: page.parent ?? ''
   };
 }
 
@@ -72,7 +76,7 @@ const CONTROL_IDS: Record<string, string> = {
   title: 'page_bean_title', slug: 'page_bean_slug', status: 'page_bean_status', navOrder: 'page_bean_navOrder',
   strand: 'page_bean_strand', entries: 'page_strand_parts', metaTitle: 'seo_metaTitle',
   searchDescription: 'seo_metaDescription', canonicalUrl: 'seo_canonicalUrl', noindex: 'seo_noindex',
-  ogImageId: 'seo_ogImage_clear', text: 'edit_content'
+  ogImageId: 'seo_ogImage_clear', text: 'edit_content', parent: 'page_bean_parent'
 };
 
 const OPTIONAL = ['metaTitle', 'searchDescription', 'canonicalUrl', 'ogImageId'] as const;
@@ -140,6 +144,7 @@ function PageForm({ handle, page, onSaved }: {
   // The API never serves the site space as a weblog; its pages live at the site root.
   const weblog = useWeblog(siteSpace ? undefined : handle).data;
   const siteUrl = useMeta().data?.siteUrl;
+  const livePages = usePages(handle).data ?? [];
   // Where readers reach the blog (its own domain when it has one): the slug's prefix.
   const base = siteSpace ? (siteUrl === undefined ? undefined : `${siteUrl}/`) : weblog?.absoluteUrl;
 
@@ -233,6 +238,12 @@ function PageForm({ handle, page, onSaved }: {
   });
   const fields = useFieldErrors(save.error, (field) => CONTROL_IDS[field] ?? field);
   const field = (name: string, baseClass = '') => fields.props(name, baseClass);
+  const hasChildren = page?.id !== undefined && childCount(livePages, page.id) > 0;
+  const parents = validParents(livePages, page);
+  // Where the page will be served: the blog's root, its parent's path, then the slug field.
+  const parentPath = livePages.find((p) => p.id === form.parent)?.path;
+  const address = form.slug.trim() === '' ? undefined
+    : `${base ?? '/'}${parentPath === undefined || hasChildren ? '' : `${parentPath}/`}${form.slug.trim()}`;
 
   const trash = useMutation({
     mutationFn: () => call(api.DELETE('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page?.id ?? '' } } })),
@@ -321,6 +332,27 @@ function PageForm({ handle, page, onSaved }: {
 
             <div className="editor-box">
               <p className="rail-group-label">{t('pageEdit.navigationGroup')}</p>
+              <label className="editor-field-label" htmlFor="page_bean_parent">{t('pageEdit.parent')}</label>
+              <select {...field('parent', 'form-select')} name="bean.parent" value={form.parent}
+                      disabled={hasChildren} {...(fields.invalid('parent') ? { 'aria-describedby': 'page_bean_parent-error' } : {})}
+                      onChange={(e) => { set('parent', e.target.value); }}>
+                <option value="">{t('pageEdit.parent.none')}</option>
+                {form.parent === '' || parents.some((p) => p.id === form.parent) ? null : (
+                  <option value={form.parent}>{t('pageEdit.parent.trashed')}</option>
+                )}
+                {parents.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.status === 'PUBLISHED' ? p.title : t('pageEdit.parent.draft', p.title ?? '')}
+                  </option>
+                ))}
+              </select>
+              {fields.invalid('parent') ? (
+                <div id="page_bean_parent-error" className="invalid-feedback d-block">{fields.message('parent')}</div>
+              ) : null}
+              {hasChildren ? <div className="form-text">{t('pageEdit.parent.hasChildren')}</div> : null}
+              {address === undefined ? null : (
+                <div id="page_parent_address" className="form-text">{t('pageEdit.parent.address', address)}</div>
+              )}
               <div className="form-check editor-quiet-check">
                 <label className="form-check-label">
                   <input type="checkbox" className="form-check-input" name="bean.showInNav" checked={form.showInNav}
@@ -437,6 +469,7 @@ function PageForm({ handle, page, onSaved }: {
         <ConfirmDialog title={`${t('pages.trash.move')}: ${page.title ?? ''}`} confirmLabel={t('pages.trash.move')}
                        onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
           {(page.parts?.length ?? 0) > 0 ? <p>{t('pages.deleteStrandConfirm', page.parts?.length ?? 0)}</p> : null}
+          {hasChildren ? <p>{t('pages.deleteChildrenConfirm', childCount(livePages, page.id ?? ''))}</p> : null}
         </ConfirmDialog>
       ) : null}
       {chooser === null ? null : (
@@ -484,7 +517,15 @@ export function writeOf(form: FormState, page: PageView | undefined, siteSpace: 
     ...(siteSpace ? {} : { strand: form.strand }),
     ...(page?.contentHash === undefined ? {} : { expectedContentHash: page.contentHash })
   };
+  // The parent travels only when it changed: an id to set it, clear to make the page top level.
   const clear: string[] = [];
+  if (form.parent !== (page?.parent ?? '')) {
+    if (form.parent === '') {
+      clear.push('parent');
+    } else {
+      body.parent = form.parent;
+    }
+  }
   for (const name of OPTIONAL) {
     if (form[name].trim() !== '') {
       body[name] = form[name].trim();

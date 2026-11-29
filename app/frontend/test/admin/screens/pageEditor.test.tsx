@@ -596,7 +596,7 @@ describe('PageEditor: the writing surface', () => {
 describe('writeOf', () => {
   const form: FormState = {
     title: ' T ', slug: '  ', status: 'DRAFT', text: 'x', showInNav: false, navOrder: 'nope', strand: false, parts: [],
-    metaTitle: ' m ', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: ''
+    metaTitle: ' m ', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: '', parent: ''
   };
   it('leaves out a blank slug and an unreadable order, trims optional text, and never clears on a create', () => {
     expect(writeOf(form, undefined, false)).toEqual({
