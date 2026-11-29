@@ -212,6 +212,35 @@ class SiteSpaceThemeRenderingTest {
         assertTrue(body.contains("href=\"/pressroom/pressroom-ui/siteDirectory.rol\""), body);
     }
 
+    /**
+     * The site space has no Menu screen: its nav is the fallback nav, so a
+     * site page with a published, show-in-nav child gets the dropdown in every
+     * theme (frontpage's tabs wrap it in a tab group), and a plain page does not.
+     */
+    @Test
+    void aSitePageWithAChildGetsADropdownInTheSiteNavInEveryTheme() throws Exception {
+        WeblogPage kid = new WeblogPage();
+        kid.setWeblog(TestUtils.getManagedWebsite(site));
+        kid.setSlug("sitethemekid");
+        kid.setTitle("Kid <Desk>");
+        kid.setContent("Kid body.");
+        kid.setStatus(WeblogPage.PubStatus.PUBLISHED);
+        kid.setShowInNav(true);
+        kid.setParent(TestUtils.weblogger().getWeblogPageManager()
+                .getPageBySlug(TestUtils.getManagedWebsite(site), "sitethemecontact"));
+        TestUtils.weblogger().getWeblogPageManager().savePage(kid);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        for (String theme : THEMES) {
+            String body = sitePage(theme);
+            assertTrue(body.contains("<details class=\"nav-sub\" name=\"nav-sub\"><summary>"), theme + ":\n" + body);
+            assertTrue(body.contains("Pages under Contact Desk</span>"), theme + ":\n" + body);
+            assertTrue(body.contains(">Kid &lt;Desk&gt;</a></li></ul></details>"), theme + ":\n" + body);
+            assertEquals("frontpage".equals(theme), body.contains("<span class=\"fd-tab-group\">"), theme);
+            assertFalse(body.contains("Kid <Desk>"), theme);
+        }
+    }
+
     @Test
     void theFrontDoorPagesCanonicalIsTheRoot() throws Exception {
         setProperty("site.frontpage.page", "sitethemeabout");

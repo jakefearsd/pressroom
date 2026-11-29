@@ -712,3 +712,44 @@ body.st .reader-follow-masthead button, body.st .reader-save button {
     cursor: pointer;
 }
 body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(--s-line); }
+
+/* ---- nav dropdown (sites phase 6): a page item with subpages ----
+ * A <details> after the item's link: the link stays a link and the summary's
+ * caret is the separate control (Tab, then Enter or Space; no script). The
+ * panel is the nested list, absolutely placed under its item; at narrow
+ * widths it flows under the item and the caret sits at the row's end. The
+ * summary's text is the screen-reader label, hidden visually. */
+.st-menu li.has-sub, .st-menu .fd-tab-group { position: relative; display: inline-flex; align-items: baseline; gap: .1rem; }
+.st-menu .nav-sub { display: block; }
+.st-menu .nav-sub summary { display: inline-flex; align-items: center; padding: .1rem .3rem; cursor: pointer; list-style: none; color: var(--s-ink-soft); }
+.st-menu .nav-sub summary::-webkit-details-marker { display: none; }
+.st-menu .nav-sub summary:hover { color: var(--s-ink); }
+.st-menu .nav-sub summary:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px; }
+.st-menu .nav-sub-caret { display: block; width: .4em; height: .4em; margin-top: -.25em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.st-menu .nav-sub[open] .nav-sub-caret { margin-top: .2em; transform: rotate(-135deg); }
+.st-menu .nav-sub-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.st-menu .nav-sub > ul { position: absolute; top: 100%; left: 0; z-index: 20; display: block; min-width: 12rem; margin: .35rem 0 0; padding: .4rem 0; list-style: none; text-align: left; background: var(--s-surface); border: 1px solid var(--s-line); border-radius: .25rem; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.st-menu .nav-sub > ul li { display: block; margin: 0; font-size: inherit; letter-spacing: normal; text-transform: none; }
+.st-menu .nav-sub > ul a { display: block; padding: .35rem .9rem; border: 0; box-shadow: none; color: var(--s-ink); text-decoration: none; white-space: nowrap; }
+.st-menu .nav-sub > ul a:hover { color: var(--s-accent); }
+.st-menu .nav-sub > ul a[aria-current="page"] { color: var(--s-accent); font-weight: 700; }
+.st-menu li.current-section > a, .st-menu .fd-tab-group.current-section > a { color: var(--s-ink); box-shadow: inset 0 -2px var(--s-accent); }
+@media (max-width: 40rem) {
+    .st-menu li.has-sub, .st-menu .fd-tab-group { display: block; flex: 1 1 100%; padding-right: 2.5rem; }
+    .st-menu .nav-sub summary { position: absolute; top: 0; right: 0; padding: .1rem .75rem; }
+    .st-menu .nav-sub > ul { position: static; min-width: 0; margin: .25rem 0 .25rem 1rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+    .st-menu .nav-sub > ul a { padding: .3rem 0; white-space: normal; }
+}
+
+/* The drawer (the minimal header at every width, and every header at 40rem
+ * and below): the open list flows inside the drawer, under its item, the
+ * caret at the row's end. The checkbox toggle and its sibling order are
+ * untouched; <details> works inside the drawer with no script. */
+body.st-hd-minimal .st-menu li.has-sub { display: block; flex: 1 1 100%; padding-right: 2.5rem; }
+body.st-hd-minimal .st-menu .nav-sub summary { position: absolute; top: 0; right: 0; padding: 12px .75rem; }
+body.st-hd-minimal .st-menu .nav-sub > ul { position: static; min-width: 0; margin: 0 0 0 1rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+body.st-hd-minimal .st-menu .nav-sub > ul a { padding: 12px 0; white-space: normal; border-bottom: 1px solid var(--s-line); }
+@media (max-width: 40rem) {
+    .st-menu .nav-sub summary { padding: 12px .75rem; }
+    .st-menu .nav-sub > ul a { padding: 12px 0; border-bottom: 1px solid var(--s-line); }
+}

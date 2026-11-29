@@ -2523,14 +2523,38 @@ itself, as the fallback page template does.
 #set($menuLinks = $model.getMenu($weblog))
 #if($menuLinks.isEmpty())
 #foreach($navPage in $model.getNavPages($weblog))
+#set($navKids = $model.getNavChildren($weblog, $navPage))
+#if($navKids.isEmpty())
     <li class="page-nav-item"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a></li>
+#else
+    <li class="page-nav-item has-sub"><a href="$url.staticPage($navPage)">$utils.escapeHTML($navPage.title)</a>#showNavSubOpen($navPage.title)#foreach($navKid in $navKids)<li class="page-nav-item"><a href="$url.staticPage($navKid)">$utils.escapeHTML($navKid.title)</a></li>#end#showNavSubClose()</li>
+#end
 #end
 #else
 #foreach($menuLink in $menuLinks)
+#if($menuLink.children.isEmpty())
     <li class="page-nav-item menu-item"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.external) rel="noopener"#end#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a></li>
+#else
+    <li class="page-nav-item menu-item has-sub#if($menuLink.currentSection) current-section#end"><a href="$utils.escapeHTML($menuLink.href)"#if($menuLink.current) aria-current="page"#end>$utils.escapeHTML($menuLink.label)</a>#showNavSubOpen($menuLink.label)#foreach($subLink in $menuLink.children)<li class="page-nav-item menu-item"><a href="$utils.escapeHTML($subLink.href)"#if($subLink.current) aria-current="page"#end>$utils.escapeHTML($subLink.label)</a></li>#end#showNavSubClose()</li>
 #end
 #end
 #end
+#end
+
+
+#**
+The one-level dropdown under a nav or menu item that has subpages, in two
+macros because the caller's list items sit between them: the showNavSubOpen
+macro opens the details element and the showNavSubClose macro closes it.
+$subOwner is the item's label, raw; it is escaped here, as the argument of the
+screen-reader label the summary carries ("Pages under X"). The parent stays a
+real link beside it; the summary is the separate control, so Tab reaches the
+link and then the summary and Enter or Space opens it with no script. Never
+rendered open. Every theme reaches these through the showPageLinks macro, and
+frontpage's tabs call them directly.
+*#
+#macro(showNavSubOpen $subOwner)<details class="nav-sub" name="nav-sub"><summary><span class="nav-sub-caret" aria-hidden="true"></span><span class="nav-sub-label">$text.get("weblog.nav.subpagesOf", [$utils.escapeHTML($subOwner)])</span></summary><ul>#end
+#macro(showNavSubClose)</ul></details>#end
 
 
 #**

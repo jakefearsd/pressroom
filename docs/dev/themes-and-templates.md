@@ -707,6 +707,30 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   comment in `_header.vm` sits at column 0 on purpose: an indented `##` line
   comment leaves its indent in the output, which the byte-for-byte golden
   would catch.
+- **Dropdowns (sites phase 6).** `PageModel.getNavPages` lists top-level
+  pages only; `getNavChildren(WeblogWrapper, WeblogPage)` gives a nav page's
+  published, show-in-nav children in nav order (never the front page; read
+  from the remembered `getPublishedPages` list, no query per item, so a draft
+  or trashed parent's children are in no nav). A menu PAGE row with
+  `showChildren` gets `MenuLink.getChildren()` from the same rule, and
+  `isCurrentSection()` when a child is served (`aria-current="page"` stays on
+  the exact page). The showPageLinks macro emits a parent with children as
+  `li.page-nav-item[.menu-item].has-sub` (`.current-section` for a menu item
+  whose child is served) holding its link, then the showNavSubOpen macro's
+  `details.nav-sub[name=nav-sub]` (a summary of `span.nav-sub-caret` and
+  `span.nav-sub-label`, "Pages under X" from `weblog.nav.subpagesOf` with the
+  argument escaped, then a `ul`), closed
+  by the showNavSubClose macro; never `open`, no script. The fallback nav's
+  items carry no `menu-item` class, as before. Frontpage's tabs wrap a parent
+  with children in `span.fd-tab-group` (the site space's tabs and its menu
+  rows alike) around the same details. A dropdown with no visible children
+  is the plain item, so a blog with no parents renders byte for byte as before
+  (`NavGoldenCharacterisationTest`). Each theme's stylesheet ends with the
+  dropdown block (absolute panel under its item; at <=560px, and in the site
+  theme's drawer, inline under the item with the caret at the row's end;
+  `NavDropdownStylesheetTest` pins the selectors and the site drawer rules).
+  `.st-menu ul`/`a` rules reach the nested list too, so the site block
+  restates them for `.nav-sub > ul`.
 - **Canonical and SEO** follow the strategy (`PageModel.getCanonicalUrl`):
   listing canonical = the collection URL, front page canonical = the root.
 
