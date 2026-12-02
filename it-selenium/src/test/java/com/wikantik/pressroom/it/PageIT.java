@@ -22,6 +22,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import com.codeborne.selenide.CollectionCondition;
@@ -98,6 +100,10 @@ class PageIT extends PressroomIT {
             + "var last = blocks[blocks.length - 1];"
             + "return {top: last.getBoundingClientRect().top + window.scrollY, scrolled: window.scrollY,"
             + " inner: window.innerHeight, height: document.documentElement.scrollHeight};";
+
+    /** In the frame: {@code p}, the paragraph "A paragraph to find.". */
+    private static final String FIND_PARAGRAPH = "var p = Array.from(document.querySelectorAll('#previewArticle p'))"
+            + ".find(function (el) { return el.textContent === 'A paragraph to find.'; });";
 
     private HttpClient http;
 
@@ -655,7 +661,56 @@ class PageIT extends PressroomIT {
         });
     }
 
+    /**
+     * A click that operates something in the preview, or ends a text selection there, is not a request to find
+     * the source: the caret stays where it was. A click on a paragraph still finds its line. The player is the
+     * author's own, inside a section; the summary is dropped into the frame here, as no block renders one today.
+     */
+    @Test
+    void aClickOnAControlOrOnSelectedTextLeavesTheCaretWhereItWas() throws Exception {
+        openSitePageEditor("A paragraph to find.\n\n[section tone=\"soft\"]\n<audio controls></audio>\n[/section]\n\n"
+                + "Last line.", false);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            inPreview(() -> $("#previewArticle audio").should(exist, RENDER));
+            $(Editor.CONTENT).click();
+            $(Editor.CONTENT).sendKeys(Keys.chord(Keys.CONTROL, Keys.END));
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> "Last line.".equals(caretLine()));
+            List<String> moved = new ArrayList<>();
+            caretAfter(moved, "a click on the player", "document.querySelector('#previewArticle audio').click();");
+            caretAfter(moved, "a click on a summary",
+                    "var block = document.querySelector('#previewArticle audio').closest('[class*=\"pr-src-\"]');"
+                            + "block.insertAdjacentHTML('beforeend', '<details><summary>More</summary>Hidden.</details>');"
+                            + "block.querySelector('summary').click();");
+            caretAfter(moved, "a click that ends a text selection",
+                    FIND_PARAGRAPH + "var range = document.createRange(); range.selectNodeContents(p);"
+                            + "var selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);"
+                            + "p.click(); selection.removeAllRanges();");
+            assertEquals(List.of(), moved, "none of these is a request to find the source");
+            inPreview(() -> executeJavaScript(FIND_PARAGRAPH + "p.click();"));
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
+                    .until(driver -> "A paragraph to find.".equals(caretLine()));
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Runs {@code script} in the frame and gives the shell and the editor time to act; when the caret has left the
+     * last line, says so in {@code moved} and puts it back, so each click is judged alone.
+     */
+    private static void caretAfter(List<String> moved, String what, String script) {
+        inPreview(() -> executeJavaScript(script));
+        com.codeborne.selenide.Selenide.sleep(400);
+        String line = caretLine();
+        if (!"Last line.".equals(line)) {
+            moved.add(what + " moved the caret to \"" + line + "\"");
+            $(Editor.CONTENT).sendKeys(Keys.chord(Keys.CONTROL, Keys.END));
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> "Last line.".equals(caretLine()));
+        }
+    }
 
     /** The text of the editor line holding the caret, from the DOM selection CodeMirror keeps in step with it. */
     private static String caretLine() {

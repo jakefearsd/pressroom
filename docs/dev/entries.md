@@ -197,8 +197,10 @@ index built before the removal until the entry's document is replaced
     pixels; `height`, the document's `scrollHeight`) after every fill that carried a `seq`, and again, at
     most once per animation frame, on a window resize or a `ResizeObserver` change of the article (a picture
     loading); `pressroom-preview-click` (`seq`, `offset`, the mark of the nearest element at or around the
-    click target that has one; no message when none has). Each side checks the origin is its own and the
-    sender is its own frame (the editor: `event.source` is its iframe's window; the shell: `window.parent`).
+    click target that has one; no message when none has, when the click is inside something it operates
+    rather than points at, or when it ends a text selection: see Click to find). Each side checks the origin
+    is its own and the sender is its own frame (the editor: `event.source` is its iframe's window; the shell:
+    `window.parent`).
   - **Following by block happens only in Side, and only while the editor can scroll.** The editor passes
     `editorTop` (its top line's offset, `CodeMirrorField.topVisibleOffset`, its length, and whether it is
     scrolled to its end) only while the place is `side`: in Full the editor is hidden and would read as its
@@ -214,12 +216,17 @@ index built before the removal until the entry's document is replaced
     render on screen unmappable, the editor's scroll fraction is sent. A fill opens at the block
     the render it replaces put the editor's top line at, so typing does not jump; a fresh anchors message
     re-syncs by block only and never sends a fraction.
-  - **Click to find.** A click in the frame sends its mark's offset; the editor maps it to today's text and
-    puts the caret there, scrolled to the editor's top (`CodeMirrorField.scrollToOffset`, `y: 'start'`,
+  - **Click to find.** A click on a block is a request to find its source; a click that operates something
+    is not. The shell sends nothing for a click while the frame's selection is not collapsed (the author is
+    selecting text to copy) or inside `summary`, `audio`, `video`, `button`, `input`, `select`, `textarea`,
+    `label` or a `.leaflet-container` (`pressroomPreviewOperated`). A link still finds its source: links are
+    inert, so a click on one can only be pointing. A click that does find sends its mark's offset; the editor
+    maps it to today's text and puts the caret there, scrolled to the editor's top (`CodeMirrorField.scrollToOffset`, `y: 'start'`,
     nothing during IME composition). In Full the place first becomes Side (synchronously, so the editor is
     laid out before it scrolls).
   - **The preview is inert.** The shell script cancels, in the capture phase, a click on any `a[href]` and on
-    a control that submits a form, and every `submit`, after sending the click's offset, so a click never
+    a control that submits a form, and every `submit`, after sending the click's offset (a link's; a submit
+    control is operated, so it finds nothing), so a click never
     replaces the shell with a live page that no longer follows the editor. The shells also leave out the
     audience assets, so a `[contact]` or `[subscribe]` form there is not a live, posting form.
 - **List actions**: bulk actions loop per id through the ownership lookup;

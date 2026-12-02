@@ -2436,7 +2436,8 @@ The panes find each other through the source marks (a pr-src-N class the
 server puts on each block when the editor asks): after each fill and on a
 resize this reports where every marked block sits, so the editor scrolls by
 block, and a click reports the offset of the marked block around it, so the
-editor puts its caret on that block's source. Both carry the seq of the fill
+editor puts its caret on that block's source (not a click that operates a
+control or ends a text selection). Both carry the seq of the fill
 they describe, and the editor drops any about a fill no longer on screen.
 *#
 #macro(showPreviewShellScript)
@@ -2456,6 +2457,10 @@ function pressroomPreviewFollow(data) {
 }
 // The seq the editor gave the fill on screen; null until one carries a seq.
 var pressroomPreviewSeq = null;
+// What a click operates rather than points at: a click inside one of these
+// does not find its source. A link is not here: links are inert, so a click
+// on one can only be pointing.
+var pressroomPreviewOperated = 'summary, audio, video, button, input, select, textarea, label, .leaflet-container';
 // The source offset in an element's pr-src-N class, or -1 when it has none.
 function pressroomPreviewMark(el) {
   var mark = /(?:^|\s)pr-src-(\d+)(?:\s|$)/.exec(el.getAttribute('class') || '');
@@ -2527,7 +2532,12 @@ document.addEventListener('click', function (event) {
   // author's raw HTML, the entries a posts block lists) belongs to the
   // nearest marked ancestor; with none, the click reports nothing. Sent
   // before a link or a submit is cancelled below, so those find theirs too.
-  if (pressroomPreviewSeq !== null) {
+  // A click that operates something (a player, a disclosure, a map, a form
+  // control) or ends a text selection the author is making to copy is not
+  // a request to find the source, and reports nothing.
+  var selection = window.getSelection();
+  var selecting = selection !== null && !selection.isCollapsed;
+  if (pressroomPreviewSeq !== null && !selecting && !target.closest(pressroomPreviewOperated)) {
     for (var el = target; el && el.nodeType === 1; el = el.parentElement) {
       var offset = pressroomPreviewMark(el);
       if (offset >= 0) {
