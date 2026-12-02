@@ -385,7 +385,15 @@ class PageIT extends PressroomIT {
         String admin = webdriver().driver().getWebDriver().getWindowHandle();
         $("#pageFullPreview").click();
         try {
-            switchTo().window("pressroom-preview");
+            // Switched to by handle once the window exists: by name, the switch can land while the new window is
+            // still loading and its name is not yet set. The name is then checked from inside it.
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
+                    .until(driver -> driver.getWindowHandles().size() > 1);
+            String preview = webdriver().driver().getWebDriver().getWindowHandles().stream()
+                    .filter(handle -> !handle.equals(admin)).findFirst().orElseThrow();
+            switchTo().window(preview);
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
+                    .until(driver -> "pressroom-preview".equals(executeJavaScript("return window.name;")));
             $("article.qj-reading h1.qj-h1").shouldHave(exactText("Draft In Full"));
             $("article.qj-reading .qj-prose strong").shouldHave(exactText("saved"));
         } finally {

@@ -17,14 +17,18 @@
  */
 package com.wikantik.pressroom.it.support;
 
+import java.time.Duration;
+
+import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.SelenideElement;
 import com.codeborne.selenide.WebDriverRunner;
 import org.openqa.selenium.Dimension;
+import org.openqa.selenium.TimeoutException;
 
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The one place the browser suite names the Markdown editor's DOM. Every
@@ -76,12 +80,20 @@ public final class Editor {
      * of the viewport's foot less the 24px bottom margin, wherever the header ended (spec criterion 1).
      */
     public static void assertSurfaceReachesViewportFoot() {
-        executeJavaScript("window.scrollTo(0, 0)");
-        double bottom = ((Number) executeJavaScript(
-                "return document.querySelector('#editorSurface').getBoundingClientRect().bottom")).doubleValue();
-        double foot = ((Number) executeJavaScript("return window.innerHeight")).doubleValue() - 24;
-        assertTrue(Math.abs(bottom - foot) <= 4,
-                "the surface ends at " + bottom + "px; the viewport's foot less the margin is " + foot + "px");
+        // After a window resize the surface measures itself again (a resize listener, a ResizeObserver), a frame
+        // or more later: waited for, and the last numbers measured are the failure's.
+        double[] last = new double[2];
+        try {
+            Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> {
+                executeJavaScript("window.scrollTo(0, 0)");
+                last[0] = ((Number) executeJavaScript(
+                        "return document.querySelector('#editorSurface').getBoundingClientRect().bottom")).doubleValue();
+                last[1] = ((Number) executeJavaScript("return window.innerHeight")).doubleValue() - 24;
+                return Math.abs(last[0] - last[1]) <= 4;
+            });
+        } catch (TimeoutException e) {
+            fail("the surface ends at " + last[0] + "px; the viewport's foot less the margin is " + last[1] + "px", e);
+        }
     }
 
     private Editor() { }
