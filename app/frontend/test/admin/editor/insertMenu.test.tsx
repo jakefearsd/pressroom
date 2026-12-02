@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InsertMenu } from '../../../src/admin/editor/InsertMenu';
 import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
@@ -51,10 +51,13 @@ describe('the Insert menu', () => {
     expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
   });
 
+  // Focus moved with no mouse event, so only the blur handler can close it (a click would close it as an outside click).
   it('focus leaving the menu closes it', async () => {
     setup();
     await userEvent.click(toggle());
-    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(items()[0]).toHaveFocus();
+    act(() => { screen.getByRole('button', { name: 'Elsewhere' }).focus(); });
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
     expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
   });
 
