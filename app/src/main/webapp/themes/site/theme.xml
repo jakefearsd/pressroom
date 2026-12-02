@@ -115,6 +115,18 @@
         </rendition>
     </template>
 
+    <template action="custom">
+        <name>_previewPage</name>
+        <description>_previewPage</description>
+        <navbar>false</navbar>
+        <hidden>true</hidden>
+        <contentType>text/html</contentType>
+        <rendition>
+            <contentsFile>previewPage.vm</contentsFile>
+            <templateLanguage>velocity</templateLanguage>
+        </rendition>
+    </template>
+
     <!-- the header and footer every page template parses (#includeTemplate) -->
     <template action="custom">
         <name>_header</name>

@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { PreviewPane } from '../../../src/admin/editor/PreviewPane';
+import { renderInApp } from '../support';
 import { API, cm, lastRequest, open, problem, resetState, server, state, typeInEditor } from './harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
@@ -214,7 +216,34 @@ describe('the writing surface: modes and preview', () => {
     expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/e1/preview');
     expect(lastRequest('POST')?.body).toEqual({ text: 'Hello **Rome**' });
     expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<p>rendered</p>', scroll: 0 }, window.location.origin);
+    expect(post.mock.calls[0]?.[0]).not.toHaveProperty('title');
     expect(screen.queryByText('rendered')).toBeNull();
+  });
+
+  it('a page preview frames the page shell and posts the title', async () => {
+    server.use(http.post(`${API}/weblogs/:handle/pages/:id/preview`, async ({ request }) => {
+      const { text } = await request.json() as { text: string };
+      return HttpResponse.json({ html: `<p>${text}</p>` });
+    }));
+    const pane = (title: string) => (
+      <PreviewPane handle="alpha" entryId="p1" kind="page" title={title} text="Page text" visible width="desktop"
+                   scrollFraction={() => 0} />
+    );
+    const { rerender } = renderInApp(pane('About <b>A & B</b>'));
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true&kind=page');
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'pressroom-preview-ready' }, origin: window.location.origin, source: frame.contentWindow })); });
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<p>Page text</p>', scroll: 0, title: 'About <b>A & B</b>' },
+        window.location.origin);
+    });
+    rerender(pane('A new title'));
+    await waitFor(() => {
+      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', html: '<p>Page text</p>', scroll: 0, title: 'A new title' },
+        window.location.origin);
+    }, { timeout: 2000 });
   });
 
   it('re-renders after a pause when the text changes, and previews a new entry as a scratch row', async () => {

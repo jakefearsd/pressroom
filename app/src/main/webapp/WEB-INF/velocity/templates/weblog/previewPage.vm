@@ -1,0 +1,47 @@
+#**
+The default rendering for the page editor's live-preview shell, used when the
+weblog's theme does not supply a template named _previewPage.
+
+The entry shell (preview.vm) with a page's shape: a page is laid out wider
+than a post's reading column, so the column here is a page's width, and the
+page title the editor sends stands above the article (#previewTitle). The
+editor fills both over postMessage (the showPreviewShellScript macro). This
+template cannot know a theme's own page classes, so, like preview.vm, it uses
+neutral pressroom-preview-* names and gets the stylesheet and the shortcode
+assets right instead.
+*#
+<!DOCTYPE html>
+## lang must be a BCP-47 tag; $model.weblog.locale is Java's stored form
+## ("en_US"), which no user agent recognises. WeblogWrapper#getLanguageTag
+## does the conversion -- same as templates/weblog/page.vm.
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    ## templates/weblog/page.vm's policy with frame-ancestors 'self' rather
+    ## than 'none': this document is meant to be framed by the editor, on the
+    ## same origin. Everything else is byte-identical, so a page never
+    ## previews under a policy the published page does not have.
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'">
+    <title>Preview</title>
+    #if($model.weblog.stylesheet)<link rel="stylesheet" href="$model.weblog.stylesheet">#end
+    <style>
+    .pressroom-preview { margin: 0; }
+    .pressroom-preview-main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    </style>
+    ## The same asset macros as preview.vm, in the same order and for the same
+    ## reasons; the audience assets are deliberately absent there and here.
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showMapAssets()
+    #showContentAssets()
+    #showEmbedAssets()
+    #showPreviewShellScript()
+</head>
+<body class="pressroom-preview">
+<main class="pressroom-preview-main">
+    <h1 class="pressroom-preview-title" id="previewTitle"></h1>
+    <article id="previewArticle" class="pressroom-preview-prose pressroom-content"></article>
+</main>
+</body>
+</html>

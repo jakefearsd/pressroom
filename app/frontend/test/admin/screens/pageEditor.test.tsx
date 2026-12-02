@@ -528,11 +528,12 @@ describe('PageEditor: the writing surface', () => {
     await screen.findByDisplayValue('About us');
     await user.click(screen.getByRole('radio', { name: 'Full' }));
     const { frame, post, announce } = frameOf();
-    expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true');
+    expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true&kind=page');
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(writes).toEqual([{ method: 'POST', url: '/weblogs/alpha/pages/p2/preview', body: { text: 'Hello **world**' } }]);
-    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<h2>Hello</h2>', scroll: 0 }, window.location.origin);
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<h2>Hello</h2>', scroll: 0, title: 'About us' },
+      window.location.origin);
     await user.click(screen.getByRole('radio', { name: 'Off' }));
     expect(document.getElementById('editorPreviewPane')).toBeNull();
   });

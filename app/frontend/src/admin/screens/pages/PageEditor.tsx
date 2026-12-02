@@ -306,7 +306,7 @@ function PageForm({ handle, page, onSaved }: {
             {page?.frontDoor === true && page.absoluteUrl !== undefined ? (
               <p className="form-text editor-permalink-note">{t('pageEdit.frontDoorNote', page.absoluteUrl)}</p>
             ) : null}
-            <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" contextPath={contextPath}
+            <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
                            text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
                            primaryActionKey="generic.save" saveActionKey="generic.save"
                            onSave={() => { save.mutate(); }} onPublish={() => { save.mutate(); }}

@@ -82,8 +82,9 @@ class ThemePolishTest {
     }
 
     /**
-     * A theme's {@code _preview} shell, which is a frame body rather than a
-     * page and is exempt from the favicon rule below.
+     * A theme's {@code _preview} shell (or the page editor's
+     * {@code _previewPage}), which is a frame body rather than a page and is
+     * exempt from the favicon rule below.
      *
      * <p>Both halves of that rule's reasoning are about a *tab*: the icon a
      * reader sees, and the {@code /favicon.ico} a browser asks for when none
@@ -98,7 +99,8 @@ class ThemePolishTest {
      * page is held to the rule like every other template.
      */
     private static boolean isPreviewShell(Path template, String src) {
-        return "preview.vm".equals(template.getFileName().toString())
+        String file = template.getFileName().toString();
+        return ("preview.vm".equals(file) || "previewPage.vm".equals(file))
                 && src.contains("id=\"previewArticle\"");
     }
 

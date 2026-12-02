@@ -54,8 +54,10 @@ const modifier = () => (isMac() ? '⌘' : 'Ctrl');
 interface Props {
   handle: string;
   entryId: string | undefined;
-  /** A static page is written on the same surface; only its preview routes differ. */
+  /** A static page is written on the same surface; only its preview routes and shell differ. */
   kind?: 'entry' | 'page';
+  /** A page's title, which its preview shows above the text; entries leave it out. */
+  title?: string;
   contextPath: string;
   text: string;
   onTextChange: (text: string) => void;
@@ -335,7 +337,7 @@ export function EditorSurface(props: Props) {
                            onItalic={() => { commandsRef.current['italic']?.(); }}
                            onLink={() => { commandsRef.current['link']?.(); }}
                            onUpload={upload} />
-          <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} text={props.text}
+          <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
         </div>
         <div className="editor-status" id="editorStatus">

@@ -2453,12 +2453,30 @@ window.addEventListener('message', function (event) {
     return;
   }
   if (data.type !== 'pressroom-preview') { return; }
+  // A page's shell shows the page title the editor sends; an entry's sends
+  // none. Set as text: a title is what the author typed, never markup.
+  var title = document.getElementById('previewTitle');
+  if (title && typeof data.title === 'string') { title.textContent = data.title; }
   var article = document.getElementById('previewArticle');
   if (!article) { return; }
   article.innerHTML = data.html;
   if (window.pressroomPreviewInit) { window.pressroomPreviewInit(article); }
   if (typeof data.scroll === 'number') { pressroomPreviewScrollTo(data.scroll); }
 });
+// The preview is a picture of the post or page, not a way off it: a link or
+// a form in it does nothing, or one click would replace this shell with a
+// live page that no longer follows the editor. Captured on the document, so
+// it runs before anything inside the content can act on the click.
+document.addEventListener('click', function (event) {
+  var target = event.target;
+  if (!target || !target.closest) { return; }
+  var control = target.closest('button, input');
+  if (target.closest('a[href]')
+      || (control && (control.type === 'submit' || control.type === 'image'))) {
+    event.preventDefault();
+  }
+}, true);
+document.addEventListener('submit', function (event) { event.preventDefault(); }, true);
 // Announced on DOMContentLoaded rather than from this inline script, which
 // runs during head parse. The gallery asset macro registers its half of
 // pressroomPreviewInit from a module, and a module is deferred -- so announcing

@@ -182,10 +182,10 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         // no longer has anything to trigger it.
 
         // WeblogPreviewRequest keeps no reference to the request it was parsed
-        // from, so the one flag the shell needs is read here and passed down
+        // from, so the two values the shell needs are read here and passed down
         // rather than reached for inside selectTemplate.
         Template page = selectTemplate(previewRequest, weblog, tmpWebsite,
-                "true".equals(request.getParameter("shell")));
+                "true".equals(request.getParameter("shell")), "page".equals(request.getParameter("kind")));
         if (page == null) {
             // Either the tags rung refused outright (a tags preview without a
             // tags template must not fall through to the front page) or nothing
@@ -280,12 +280,14 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
      * @param shell whether the request asked for the editor's live-preview
      *              shell ({@code ?shell=true}); false is every other caller and
      *              leaves the ladder below exactly as it was.
+     * @param pageShell whether that shell is the page editor's ({@code &kind=page});
+     *              ignored without {@code shell}.
      */
     private Template selectTemplate(WeblogPreviewRequest previewRequest, Weblog weblog,
-                                    Weblog tmpWebsite, boolean shell) {
+                                    Weblog tmpWebsite, boolean shell, boolean pageShell) {
 
         if (shell) {
-            return previewShell(tmpWebsite);
+            return pageShell ? previewPageShell(tmpWebsite) : previewShell(tmpWebsite);
         }
 
         Template page = null;
@@ -332,6 +334,19 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     private Template previewShell(Weblog tmpWebsite) {
         return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_preview",
                 "templates/weblog/preview.vm");
+    }
+
+    /**
+     * The page editor's shell: a page is laid out by the theme's page template,
+     * not by a post's reading column, so its preview is framed like that page,
+     * with the page title the editor sends above the article it fills. The
+     * same two rungs as {@link #previewShell}: the theme's own
+     * {@code _previewPage}, else the shared one, a wide column. Never null, for
+     * the same reason.
+     */
+    private Template previewPageShell(Weblog tmpWebsite) {
+        return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_previewPage",
+                "templates/weblog/previewPage.vm");
     }
 
     /**

@@ -17,8 +17,10 @@ interface Props {
   handle: string;
   /** The saved entry (or page) being edited; absent for a new one (previews a scratch row). */
   entryId: string | undefined;
-  /** What is being written: an entry (the default) or a static page, which has its own preview routes. */
+  /** What is being written: an entry (the default) or a static page, which has its own preview routes and shell. */
   kind?: 'entry' | 'page';
+  /** A page's title, shown above its text in the page shell; an entry's shell has no title and is sent none. */
+  title?: string;
   /** The editor's current text. */
   text: string;
   /** Whether the pane is on screen: nothing is rendered while the author is only writing. */
@@ -29,9 +31,13 @@ interface Props {
   ref?: Ref<PreviewHandle>;
 }
 
-/** The weblog's own theme around one empty article: the shell the preview posts server HTML into (PreviewServlet ?shell=true). */
-export function previewShellUrl(contextPath: string, handle: string): string {
-  return `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?shell=true`;
+/**
+ * The weblog's own theme around one empty article: the shell the preview posts server HTML into (PreviewServlet
+ * ?shell=true). A page's shell (&kind=page) is laid out like the theme's page, with the page title above the article.
+ */
+export function previewShellUrl(contextPath: string, handle: string, kind: 'entry' | 'page' = 'entry'): string {
+  const shell = `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?shell=true`;
+  return kind === 'page' ? `${shell}&kind=page` : shell;
 }
 
 /**
@@ -41,7 +47,7 @@ export function previewShellUrl(contextPath: string, handle: string): string {
  * made meanwhile collapse into one follow-up, so a slow render never paints over a newer one.
  * The HTML never enters this document, so nothing here needs dangerouslySetInnerHTML.
  */
-export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, width, scrollFraction, ref }: Props) {
+export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visible, width, scrollFraction, ref }: Props) {
   const t = useT();
   const api = useApi();
   const { contextPath } = useBoot();
@@ -51,7 +57,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, wi
   const ready = useRef(false);
   const inflight = useRef(false);
   const pending = useRef(false);
-  const latest = useLatest({ text, scrollFraction, entryId });
+  const latest = useLatest({ text, title, scrollFraction, entryId });
 
   const post = (message: Record<string, unknown>) => {
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
@@ -67,7 +73,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, wi
     }
     inflight.current = true;
     try {
-      const { text: current, entryId: id, scrollFraction: fraction } = latest.current;
+      const { text: current, title: heading, entryId: id, scrollFraction: fraction } = latest.current;
       const view = kind === 'page'
         ? (id === undefined
           ? await call(api.POST('/v1/weblogs/{handle}/pages/preview', { params: { path: { handle } }, body: { text: current } }))
@@ -75,7 +81,8 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, wi
         : id === undefined
         ? await call(api.POST('/v1/weblogs/{handle}/entries/preview', { params: { path: { handle } }, body: { text: current } }))
         : await call(api.POST('/v1/weblogs/{handle}/entries/{id}/preview', { params: { path: { handle, id } }, body: { text: current } }));
-      post({ type: 'pressroom-preview', html: view.html ?? '', scroll: fraction() });
+      // The title is sent only when there is one to show (a page); an entry's message is what it always was.
+      post({ type: 'pressroom-preview', html: view.html ?? '', scroll: fraction(), ...(heading === undefined ? {} : { title: heading }) });
     } catch {
       post({ type: 'pressroom-preview', html: `<p class="pressroom-preview-error">${t('weblogEdit.previewFailed')}</p>` });
     } finally {
@@ -117,7 +124,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, wi
     }
     const timer = setTimeout(() => { void push.current(); }, PREVIEW_DEBOUNCE_MS);
     return () => { clearTimeout(timer); };
-  }, [text, visible, push]);
+  }, [text, title, visible, push]);
 
   // The frame is laid out at the device width and scaled down to the pane; the pane's own size is what is observed.
   useLayoutEffect(() => {
@@ -146,7 +153,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, wi
       <div className="editor-preview-stage">
       {/* allow-same-origin is required: without it the frame's origin is opaque and both sides refuse its messages. */}
       <iframe ref={frame} title={t('editor.preview')} sandbox="allow-scripts allow-same-origin"
-              src={previewShellUrl(contextPath, handle)}
+              src={previewShellUrl(contextPath, handle, kind)}
               style={{ width: deviceWidth, height: box.frameHeight, transform: `scale(${String(box.scale)})`, transformOrigin: '0 0', marginLeft: box.left }} />
       </div>
     </div>

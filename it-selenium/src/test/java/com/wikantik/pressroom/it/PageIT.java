@@ -22,7 +22,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 
+import com.codeborne.selenide.CollectionCondition;
+import com.wikantik.pressroom.it.support.AdminToken;
 import com.wikantik.pressroom.it.support.BrowserHealth;
 import com.wikantik.pressroom.it.support.Editor;
 import com.wikantik.pressroom.it.support.PagesMediaApp;
@@ -32,13 +35,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceAccessMode;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.openqa.selenium.Keys;
+import org.openqa.selenium.WebElement;
 
 import static com.codeborne.selenide.Condition.checked;
+import static com.codeborne.selenide.Condition.exactText;
 import static com.codeborne.selenide.Condition.exist;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.$$;
+import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.switchTo;
 import static com.codeborne.selenide.Selenide.webdriver;
 import static com.codeborne.selenide.WebDriverConditions.urlContaining;
@@ -75,8 +81,11 @@ class PageIT extends PressroomIT {
      */
     private static final String PAGE_EDIT_ON_SHARED = PagesMediaApp.newPage(WEBLOG_HANDLE);
 
-    /** The shell renders through the theme; journal's prose class is qj-prose. */
-    private static final String PREVIEW_ARTICLE = "#previewArticle.qj-prose";
+    /**
+     * A page previews in a page shell; journal ships none of its own, so it is the shared one, whose
+     * article carries the shared prose class (the theme's stylesheet still applies around it).
+     */
+    private static final String PREVIEW_ARTICLE = "#previewArticle.pressroom-preview-prose";
 
     /** The push is debounced by 400ms and then round-trips to the server. */
     private static final Duration RENDER = Duration.ofSeconds(5);
@@ -332,7 +341,233 @@ class PageIT extends PressroomIT {
         webdriver().shouldNotHave(urlContaining("/pages/new"));
     }
 
+    // ------------------------------------------- the page preview on the site theme
+
+    /**
+     * The page title is text: the shell sets it as text, so markup in a title shows as typed and
+     * makes no element (Review Focus 5).
+     */
+    @Test
+    void aTitleWithMarkupShowsAsText() throws Exception {
+        openSitePageEditor("Some words.", false);
+        try {
+            $("#page_bean_title").setValue("<b>A & B</b>");
+            $(Editor.PREVIEW_SIDE).click();
+            inPreview(() -> {
+                $("#previewTitle").shouldHave(exactText("<b>A & B</b>"), RENDER);
+                $$("#previewTitle b").shouldHave(CollectionCondition.size(0));
+            });
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
+    /**
+     * A link in the preview does nothing: one click would replace the shell with a live page, and the
+     * preview would stop following the editor (spec criterion 5). Clicked by script, so the frame's
+     * scale does not matter; the follow-up edit is the barrier that shows the shell is still there.
+     */
+    @Test
+    void aLinkClickDoesNotNavigateTheFrame() throws Exception {
+        openSitePageEditor("[Elsewhere](" + baseUrl() + "/" + WEBLOG_HANDLE + "/)", false);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            String before = fromPreview(() -> {
+                $("#previewArticle a").should(exist, RENDER);
+                executeJavaScript("window.pressroomStayed = true;");
+                String href = executeJavaScript("return window.location.href;");
+                executeJavaScript("document.querySelector('#previewArticle a').click();");
+                return href;
+            });
+            assertTheShellStayed(before, "after a link click");
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
+    /**
+     * A form in the preview does not submit, whether its button is clicked or it is submitted another
+     * way (Enter in a field, a script): the site footer's search box is a real form in the page shell.
+     * The editor's frame is sandboxed without {@code allow-forms}, which already stops a submission
+     * there; the shell cancels both itself as well, so it holds wherever the shell is framed.
+     */
+    @Test
+    void aFormSubmitInThePreviewIsPrevented() throws Exception {
+        openSitePageEditor("Some words.", false);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            String before = fromPreview(() -> {
+                $(".st-footer form.site-search").should(exist, RENDER);
+                executeJavaScript("window.pressroomStayed = true;"
+                        + "document.querySelector('.st-footer form.site-search input[name=q]').value = 'harbour';");
+                String href = executeJavaScript("return window.location.href;");
+                executeJavaScript("document.querySelector('.st-footer form.site-search button[type=submit]').click();");
+                return href;
+            });
+            assertTheShellStayed(before, "after the search button was clicked");
+            inPreview(() -> executeJavaScript(
+                    "document.querySelector('.st-footer form.site-search').requestSubmit();"));
+            assertTheShellStayed(before, "after the search form was submitted");
+            inPreview(() -> {
+                assertEquals(Boolean.TRUE, executeJavaScript("var form = document.querySelector('.st-footer form.site-search');"
+                        + "var e = new MouseEvent('click', {bubbles: true, cancelable: true});"
+                        + "form.querySelector('button[type=submit]').dispatchEvent(e); return e.defaultPrevented;"),
+                        "the shell cancels a click on a submit button");
+                assertEquals(Boolean.TRUE, executeJavaScript("var form = document.querySelector('.st-footer form.site-search');"
+                        + "var e = new SubmitEvent('submit', {bubbles: true, cancelable: true});"
+                        + "form.dispatchEvent(e); return e.defaultPrevented;"),
+                        "the shell cancels a submission");
+            });
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
+    /** The page shell's h1 follows the title field as the author types, without a reload (spec criterion 4). */
+    @Test
+    void thePreviewTitleFollowsTheTitleField() throws Exception {
+        openSitePageEditor("Some words.", false);
+        try {
+            $("#page_bean_title").setValue("First title");
+            $(Editor.PREVIEW_SIDE).click();
+            inPreview(() -> {
+                $("article.st-page.st-wrap h1#previewTitle").shouldHave(exactText("First title"), RENDER);
+                executeJavaScript("window.pressroomStayed = true;");
+            });
+            replaceText($("#page_bean_title"), "A second title");
+            inPreview(() -> {
+                $("#previewTitle").shouldHave(exactText("A second title"), RENDER);
+                assertEquals(Boolean.TRUE, executeJavaScript("return window.pressroomStayed === true;"),
+                        "the title changed without reloading the shell");
+            });
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
+    /**
+     * A page previews in the page's own layout (spec criterion 3): a hero with its picture on the left,
+     * in the site theme's page column, sits beside its text at Desktop and stacks at Phone.
+     */
+    @Test
+    void aHeroPreviewsSideBySideAtDesktopAndStackedAtPhone() throws Exception {
+        openSitePageEditor("[hero side=\"left\" image=\"{IMG}\"]\n## Side by side\n"
+                + "The picture is on the left and these words are beside it.\n[/hero]", true);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            $(Editor.WIDTH_DESKTOP).click();
+            inPreview(() -> {
+                $("article.st-page.st-wrap #previewArticle .pb-hero-left .pb-hero-media img").should(exist, RENDER);
+                awaitImages();
+                Map<String, Object> desk = heroBoxes();
+                double mediaLeft = number(desk, "mediaLeft");
+                double bodyLeft = number(desk, "bodyLeft");
+                assertTrue(mediaLeft < bodyLeft, "at Desktop the picture is left of the text: " + desk);
+                assertTrue(number(desk, "mediaTop") < number(desk, "bodyBottom")
+                        && number(desk, "bodyTop") < number(desk, "mediaBottom"),
+                        "at Desktop the picture and the text are side by side: " + desk);
+            });
+            $(Editor.WIDTH_PHONE).click();
+            inPreview(() -> {
+                assertEquals(390L, ((Number) executeJavaScript("return window.innerWidth;")).longValue());
+                Map<String, Object> phone = heroBoxes();
+                assertTrue(number(phone, "bodyBottom") <= number(phone, "mediaTop")
+                        || number(phone, "mediaBottom") <= number(phone, "bodyTop"),
+                        "at Phone the picture and the text are stacked: " + phone);
+            });
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * A weblog of its own on the {@code site} theme with one page holding {@code text}, opened in the
+     * page editor with the write pane showing. With {@code withImage}, a picture is uploaded first and
+     * its id replaces {@code {IMG}}; that needs uploads on, which this class reads under its
+     * {@code GLOBAL_CONFIG} READ lock, as the media classes do.
+     */
+    private void openSitePageEditor(String text, boolean withImage) throws Exception {
+        String handle = "pagesite" + nonce();
+        String pageId;
+        if (withImage) {
+            enableUploads();
+        }
+        try (AdminToken token = AdminToken.mint("PageIT", "ADMIN", null)) {
+            BlockScreensIT.send(token.raw(), "POST", "/api/v1/weblogs",
+                    Map.of("handle", handle, "name", "Site " + handle, "theme", "site"), 201);
+            String body = withImage ? text.replace("{IMG}", BlockScreensIT.upload(token.raw(), handle)) : text;
+            pageId = BlockScreensIT.send(token.raw(), "POST", "/api/v1/weblogs/" + handle + "/pages",
+                    Map.of("title", "Preview page", "slug", "preview-page", "text", body), 201)
+                    .path("id").asString(null);
+        }
+        openPath(PagesMediaApp.pages(handle) + "/" + pageId);
+        PagesMediaApp.awaitPageEditor();
+        $(Editor.PREVIEW_OFF).click();
+        $(Editor.ROOT).shouldBe(visible);
+    }
+
+    /** Uploads must be on for the picture; the media classes switch them on the same way. */
+    private void enableUploads() {
+        openGlobalConfig();
+        WebElement checkbox = $("input[name='uploads.enabled']").should(exist).toWebElement();
+        if (!checkbox.isSelected()) {
+            checkbox.click();
+            clickAndAwaitSavedMessage($("#saveButton"));
+        }
+    }
+
+    /** Runs {@code body} inside the preview frame and switches back, whatever happens. */
+    private static void inPreview(Runnable body) {
+        fromPreview(() -> {
+            body.run();
+            return null;
+        });
+    }
+
+    /** Answers {@code body}, run inside the preview frame; switches back whatever happens. */
+    private static <T> T fromPreview(java.util.function.Supplier<T> body) {
+        switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
+        try {
+            return body.get();
+        } finally {
+            switchTo().defaultContent();
+        }
+    }
+
+    /**
+     * The shell is the same document it was before: an edit typed now reaches it (the barrier), and
+     * its location and the marker set before the action are both still there.
+     */
+    private static void assertTheShellStayed(String before, String when) {
+        String word = "Still" + nonce();
+        Editor.type("\n\n" + word);
+        inPreview(() -> {
+            $("#previewArticle").shouldHave(text(word), RENDER);
+            assertEquals(before, executeJavaScript("return window.location.href;"), "the frame's location " + when);
+            assertEquals(Boolean.TRUE, executeJavaScript("return window.pressroomStayed === true;"),
+                    "the same document " + when);
+        });
+    }
+
+    /** Waits until every picture in the frame has loaded, so the boxes have their real heights. */
+    private static void awaitImages() {
+        com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> Boolean.TRUE.equals(executeJavaScript(
+                "return Array.from(document.images).every(function (i) { return i.complete && i.naturalWidth > 0; });")));
+    }
+
+    /** The hero's picture and text boxes in the frame's own pixels. */
+    private static Map<String, Object> heroBoxes() {
+        return executeJavaScript("var m = document.querySelector('#previewArticle .pb-hero-media').getBoundingClientRect();"
+                + "var b = document.querySelector('#previewArticle .pb-hero-body').getBoundingClientRect();"
+                + "return {mediaLeft: m.left, mediaTop: m.top, mediaBottom: m.bottom,"
+                + " bodyLeft: b.left, bodyTop: b.top, bodyBottom: b.bottom};");
+    }
+
+    private static double number(Map<String, Object> boxes, String key) {
+        return ((Number) boxes.get(key)).doubleValue();
+    }
 
     /**
      * Opens the shared weblog's page editor with the write pane showing.

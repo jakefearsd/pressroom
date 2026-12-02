@@ -85,6 +85,8 @@ class RenderedTemplateCoverageTest {
         RENDERED_BY.put("templates/weblog/site-search.vm", named("servlets.SearchServletRenderingTest"));
         // preview.vm: the PreviewServlet shell.
         RENDERED_BY.put("templates/weblog/preview.vm", named("servlets.PreviewShellRenderingTest"));
+        // previewPage.vm: the PreviewServlet page shell (?kind=page) of a theme with no _previewPage.
+        RENDERED_BY.put("templates/weblog/previewPage.vm", named("servlets.PagePreviewShellRenderingTest"));
     }
 
     /** A package-private test class in a subpackage, named relative to this package so it survives the package move. */

@@ -1,0 +1,47 @@
+#**
+The page editor's live-preview shell for the site theme: page.vm with the
+article emptied.
+
+A page on this theme is laid out by page.vm, the header and the footer around
+the site column, so its preview is too: the same header and footer partials,
+the same main and article, and the page's h1 (#previewTitle) and text column
+(#previewArticle) left empty for the editor to fill over postMessage (the
+showPreviewShellScript macro). The head is preview.vm's: the policy with
+frame-ancestors 'self', and no audience assets.
+*#
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    ## page.vm's policy with frame-ancestors 'self' rather than 'none':
+    ## this document is meant to be framed by the editor on the same origin.
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'">
+    <title>Preview</title>
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    ## The audience assets are deliberately absent: a [contact] or [subscribe]
+    ## form in a preview would be a live, posting form on unsaved text.
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showMapAssets()
+    #showContentAssets()
+    #showEmbedAssets()
+    #showPreviewShellScript()
+</head>
+<!-- page preview shell -->
+<body class="st $model.weblog.siteClasses#if($model.weblog.wideLayout) st-wide#end">
+<a class="st-skip" href="#main">Skip to content</a>
+#set($stReading = true)
+#includeTemplate($model.weblog "_header")
+
+<main class="st-main" id="main">
+    <article class="st-page st-wrap">
+        <h1 class="st-h1" id="previewTitle"></h1>
+        <div id="previewArticle" class="st-prose st-page-prose pressroom-content"></div>
+    </article>
+</main>
+
+#includeTemplate($model.weblog "_footer")
+
+</body>
+</html>
