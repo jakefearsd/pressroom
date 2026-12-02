@@ -2,7 +2,7 @@
 # Upgrade a host to a published release, from this checkout.
 #
 # Usage:
-#   bin/deploy-host.sh HOST [VERSION] [--dir DIR] [--no-backup] [--prune] [--url URL]
+#   bin/deploy-host.sh HOST [VERSION] [--dir DIR] [--no-backup] [--no-prune] [--url URL]
 #   bin/deploy-host.sh HOST VERSION --cutover [--url URL]
 #   bin/deploy-host.sh HOST VERSION --cutover --check
 #
@@ -12,14 +12,17 @@
 #   --dir DIR    the deploy directory on the host; default: pressroom, in the
 #                ssh user's home
 #   --no-backup  handed to upgrade.sh: skip the pre-upgrade backup
-#   --prune      handed to upgrade.sh: prune dangling images afterwards
+#   --no-prune   handed to upgrade.sh: keep every image and every set of
+#                replaced files. By default the running release and the two
+#                newest others are kept (deploy.sh, upgrade.sh). --prune, the
+#                old opt-in, is accepted and changes nothing.
 #   --url URL    afterwards, require URL to answer 200. This is the public
 #                route, which the health check inside the container never
 #                takes.
 #   --cutover    the one-time move of a 0.4.x host from its old deploy
 #                directory to pressroom/ (docs/dev/pressroom-cutover.md).
 #                It always backs up and always makes the default directory,
-#                so it takes none of --dir, --no-backup or --prune.
+#                so it takes none of --dir, --no-backup, --prune or --no-prune.
 #   --check      with --cutover: the read-only check to run first. Copies
 #                only deploy/cutover-pressroom.sh into the old directory and
 #                runs its --check there, in the foreground: no backup, no
@@ -53,7 +56,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --dir) DIR="${2:?--dir needs a directory}"; DIR_GIVEN=--dir; shift ;;
         --url) URL="${2:?--url needs a url}"; shift ;;
-        --no-backup|--prune) FLAGS="${FLAGS} $1" ;;
+        --no-backup|--prune|--no-prune) FLAGS="${FLAGS} $1" ;;
         --cutover) CUTOVER=1 ;;
         --check) CHECK=1 ;;
         -h|--help) usage; exit 0 ;;

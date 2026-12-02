@@ -97,12 +97,12 @@ class DeployHostScriptTest {
 
     @Test
     void passesAVersionADirectoryAndTheUpgradeFlagsThrough() throws Exception {
-        ScriptRun.Result r = deploy("docker1", "0.3.0", "--dir", "/srv/pressroom", "--no-backup", "--prune");
+        ScriptRun.Result r = deploy("docker1", "0.3.0", "--dir", "/srv/pressroom", "--no-backup", "--no-prune");
 
         assertEquals(0, r.exit(), r.out());
         assertTrue(calls().contains("docker1:/srv/pressroom/upgrade.sh"), calls());
-        assertTrue(calls().contains("ssh docker1 cd /srv/pressroom && bash upgrade.sh 0.3.0 --no-backup --prune\n"),
-                calls());
+        assertTrue(calls().contains(
+                "ssh docker1 cd /srv/pressroom && bash upgrade.sh 0.3.0 --no-backup --no-prune\n"), calls());
     }
 
     /** The one-time move from the old deploy directory, which stays as it was for a rollback. */
@@ -259,7 +259,7 @@ class DeployHostScriptTest {
     /** The cutover always backs up and always moves to the default directory. */
     @Test
     void cutoverRefusesTheUpgradeOnlyFlags() throws Exception {
-        for (String flag : new String[] {"--no-backup", "--prune"}) {
+        for (String flag : new String[] {"--no-backup", "--prune", "--no-prune"}) {
             ScriptRun.Result r = deploy("docker1", "0.5.0", "--cutover", flag);
             assertEquals(2, r.exit(), flag + ": " + r.out());
             assertTrue(r.out().contains("--cutover takes no " + flag), r.out());

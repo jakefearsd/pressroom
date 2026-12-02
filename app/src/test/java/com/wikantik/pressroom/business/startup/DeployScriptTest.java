@@ -62,6 +62,10 @@ class DeployScriptTest {
                 case "$*" in
                   "volume ls"*) exit 0 ;;
                   *" run --rm -T admin status"*) echo "STATUS-OUTPUT-LINE"; exit "$STUB_STATUS_RC" ;;
+                  "compose ps --format {{.Image}} app") echo "${STUB_RUNNING-}"; exit 0 ;;
+                  "image ls --format {{.Tag}} "*-caddy) printf '%s' "${STUB_CADDY_TAGS-}"; exit 0 ;;
+                  "image ls --format {{.Tag}} "*) printf '%s' "${STUB_APP_TAGS-}"; exit 0 ;;
+                  "image rm "*) exit "${STUB_RM_RC:-0}" ;;
                 esac
                 exit 0
                 """);
@@ -294,5 +298,111 @@ class DeployScriptTest {
         Files.writeString(dir.resolve(".env"), "POSTGRES_PASSWORD=x-changeme-x\nIMAGE_VERSION=0.16.7\n");
         Result r = deploy(0);
         assertEquals(0, r.exit(), r.out());
+    }
+
+    private static final String APP = "ghcr.io/jakefearsd/pressroom";
+    private static final String CADDY = "ghcr.io/jakefearsd/pressroom-caddy";
+
+    /** Releases on the host, out of order, with tags no release has; 0.10.1 runs. */
+    private void releasesOnTheHost() {
+        String tags = "0.9.9\n0.10.1\n<none>\n0.8.0\nlatest\n0.10.0\n0.9.10\n";
+        inherited.put("STUB_RUNNING", APP + ":0.10.1");
+        inherited.put("STUB_APP_TAGS", tags);
+        inherited.put("STUB_CADDY_TAGS", tags);
+    }
+
+    /** The {@code image rm} calls, in order. */
+    private static List<String> removed(String calls) {
+        return calls.lines().filter(l -> l.startsWith("image rm ")).map(l -> l.substring(9)).toList();
+    }
+
+    /**
+     * Every deploy keeps the release the app runs and the two releases before
+     * it (by version, not by spelling: 0.9.10 is after 0.9.9), for both
+     * images, and removes the older ones, then the dangling images. Only
+     * after the app is healthy, and only release tags of Pressroom's own
+     * images: other stacks share the host.
+     */
+    @Test
+    void keepsTheRunningReleaseAndTheTwoBeforeItAndRemovesTheRest() throws Exception {
+        releasesOnTheHost();
+
+        Result r = deploy(0);
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(List.of(APP + ":0.8.0", APP + ":0.9.9", CADDY + ":0.8.0", CADDY + ":0.9.9"),
+                removed(r.calls()), r.calls());
+        assertTrue(r.calls().contains("image prune -f\n"), r.calls());
+        assertTrue(r.calls().indexOf("actuator/health") < r.calls().indexOf("image rm "),
+                "removed only once the app is healthy: " + r.calls());
+        assertTrue(r.calls().indexOf("image rm ") < r.calls().indexOf("image prune -f"), r.calls());
+    }
+
+    /** After a rollback the newer release stays, as one of the two kept. */
+    @Test
+    void aNewerReleaseIsOneOfTheTwoKept() throws Exception {
+        inherited.put("STUB_RUNNING", APP + ":0.19.1");
+        inherited.put("STUB_APP_TAGS", "0.18.0\n0.19.0\n0.19.1\n0.19.2\n");
+
+        Result r = deploy(0);
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(List.of(APP + ":0.18.0"), removed(r.calls()), r.calls());
+    }
+
+    @Test
+    void noPruneRemovesNothing() throws Exception {
+        releasesOnTheHost();
+
+        Result r = deploy(0, "--no-prune");
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(List.of(), removed(r.calls()), r.calls());
+        assertFalse(r.calls().contains("image prune"), r.calls());
+    }
+
+    /** --prune was the opt-in before pruning became the default; older callers still pass it. */
+    @Test
+    void theOldPruneFlagIsStillAccepted() throws Exception {
+        releasesOnTheHost();
+
+        Result r = deploy(0, "--prune");
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(4, removed(r.calls()).size(), r.calls());
+    }
+
+    /** Cleanup is not the deploy: a release an old container still holds stays, with a warning. */
+    @Test
+    void aRemovalThatFailsWarnsButDoesNotFailTheDeploy() throws Exception {
+        releasesOnTheHost();
+        inherited.put("STUB_RM_RC", "1");
+
+        Result r = deploy(0);
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(4, removed(r.calls()).size(), "one failure stops no other removal: " + r.calls());
+        assertTrue(r.out().contains("warning: could not remove " + APP + ":0.8.0"), r.out());
+        assertTrue(r.calls().contains("image prune -f\n"), r.calls());
+    }
+
+    /**
+     * Not knowing what runs means not knowing what to keep: an image built on
+     * this host (--no-pull), or no answer at all, removes no release.
+     */
+    @Test
+    void aRunningImageThatIsNotAReleaseRemovesNoRelease() throws Exception {
+        for (String running : new String[] {APP + ":local", ""}) {
+            releasesOnTheHost();
+            inherited.put("STUB_RUNNING", running);
+            Files.deleteIfExists(dir.resolve("calls.log"));
+
+            Result r = deploy(0);
+
+            assertEquals(0, r.exit(), r.out());
+            assertEquals(List.of(), removed(r.calls()), running + ": " + r.calls());
+            assertTrue(r.out().contains("warning: the app runs no release image"), r.out());
+            assertTrue(r.calls().contains("image prune -f\n"), r.calls());
+        }
     }
 }

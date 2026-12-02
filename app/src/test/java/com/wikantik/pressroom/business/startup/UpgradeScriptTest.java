@@ -242,11 +242,84 @@ class UpgradeScriptTest {
     }
 
     @Test
-    void pruneIsHandedToDeploySh() throws Exception {
+    void noPruneIsHandedToDeploySh() throws Exception {
+        ScriptRun.Result r = upgrade("0.2.2", "--no-prune");
+
+        assertEquals(0, r.exit(), r.out());
+        assertTrue(ScriptRun.log(log()).contains("deploy.sh --no-prune IMAGE_VERSION=0.2.2"), ScriptRun.log(log()));
+    }
+
+    /** --prune was the opt-in before pruning became the default; older callers still pass it. */
+    @Test
+    void theOldPruneFlagIsAcceptedAndPrunesAsBefore() throws Exception {
         ScriptRun.Result r = upgrade("0.2.2", "--prune");
 
         assertEquals(0, r.exit(), r.out());
-        assertTrue(ScriptRun.log(log()).contains("deploy.sh --prune IMAGE_VERSION=0.2.2"), ScriptRun.log(log()));
+        assertTrue(ScriptRun.log(log()).contains("deploy.sh  IMAGE_VERSION=0.2.2"), ScriptRun.log(log()));
+    }
+
+    private static final List<String> KEPT_NAMES =
+            List.of(".env", "docker-compose.prod.yml", "deploy.sh", "env.example");
+
+    /** Sets of replaced files from three earlier upgrades, and files upgrade.sh never wrote. */
+    private void earlierUpgrades() throws Exception {
+        for (String ts : List.of("20260101T000000Z", "20260201T000000Z", "20260301T000000Z")) {
+            for (String name : KEPT_NAMES) {
+                Files.writeString(host.resolve(name + ".bak-" + ts), ts);
+            }
+        }
+        Files.writeString(host.resolve("notes.bak-20250101T000000Z"), "mine");
+        Files.writeString(host.resolve(".env.bak-by-hand"), "mine");
+    }
+
+    private List<String> bakNames() throws Exception {
+        try (Stream<Path> files = Files.list(host)) {
+            return files.map(f -> f.getFileName().toString()).filter(n -> n.contains(".bak-")).sorted().toList();
+        }
+    }
+
+    /**
+     * Each upgrade's copies roll back to the release before it, so keeping
+     * this upgrade's set and the one before matches the two earlier releases
+     * deploy.sh keeps the images of. Older sets go, once the new release
+     * runs; a .bak upgrade.sh did not write stays.
+     */
+    @Test
+    void keepsTheTwoNewestSetsOfReplacedFiles() throws Exception {
+        earlierUpgrades();
+
+        ScriptRun.Result r = upgrade("0.2.2");
+
+        assertEquals(0, r.exit(), r.out());
+        List<String> names = bakNames();
+        assertTrue(names.containsAll(List.of("notes.bak-20250101T000000Z", ".env.bak-by-hand")), names.toString());
+        for (String name : KEPT_NAMES) {
+            assertEquals(2, names.stream().filter(n -> n.startsWith(name + ".bak-2")).count(), names.toString());
+            assertTrue(names.contains(name + ".bak-20260301T000000Z"), names.toString());
+        }
+        assertEquals(10, names.size(), names.toString());
+    }
+
+    @Test
+    void noPruneKeepsEverySetOfReplacedFiles() throws Exception {
+        earlierUpgrades();
+
+        ScriptRun.Result r = upgrade("0.2.2", "--no-prune");
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals(18, bakNames().size(), bakNames().toString());
+    }
+
+    /** An upgrade that did not reach the new release may need any of them. */
+    @Test
+    void aFailedUpgradeRemovesNoSetOfReplacedFiles() throws Exception {
+        earlierUpgrades();
+        env.put("STUB_APP_VERSION", "0.2.1");
+
+        ScriptRun.Result r = upgrade("0.2.2");
+
+        assertNotEquals(0, r.exit(), r.out());
+        assertEquals(18, bakNames().size(), bakNames().toString());
     }
 
     @Test

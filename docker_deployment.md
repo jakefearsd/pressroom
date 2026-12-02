@@ -1299,8 +1299,8 @@ never overwrite `.env` itself; it holds your secrets.
 Once the two files are in place:
 
 ```bash
-./deploy.sh           # pull the images and deploy, or:
-./deploy.sh --prune   # the above, plus `docker image prune -f` after
+./deploy.sh              # pull the images, deploy, clear out old images, or:
+./deploy.sh --no-prune   # the above, keeping every image
 ```
 
 (equivalently, `docker compose pull && docker compose up -d`.) There is no `git pull` — the host
@@ -1315,6 +1315,17 @@ exits non-zero if it doesn't). Nothing is silently swallowed: a failed pull
 or an app that never goes healthy both cause `deploy.sh` to exit non-zero
 rather than leaving the stack in a half-upgraded state without telling you.
 
+Once `app` is healthy, `deploy.sh` keeps the release it runs and the two newest
+other releases on the host (the two before it, or a newer one after a rollback),
+for the app image and the caddy image alike, so a rollback to either needs no
+pull. Older release tags of those two images are removed, then dangling images
+(`docker image prune -f`). It never removes another image by tag (other stacks
+share the host, and the 0.4.x images the cutover's rollback needs are in
+a different repository), and it removes no release at all when `app` runs an
+image that is not a release tag, such as one built on the host. A removal that
+fails is a warning, never a failed deploy. `--prune`, the opt-in before pruning
+became the default, is still accepted and changes nothing.
+
 Always have a recent, verified backup before upgrading across a schema
 change (see [Backup and restore](#backup-and-restore)).
 
@@ -1326,7 +1337,7 @@ it there. It is a release asset from 0.5.0 on; on a host with no checkout, downl
 beside the others and run it from the deploy directory:
 
 ```bash
-./upgrade.sh 0.2.3          # or: --no-backup, --prune
+./upgrade.sh 0.2.3          # or: --no-backup, --no-prune
 ```
 
 The steps, in order:
@@ -1340,6 +1351,10 @@ The steps, in order:
 6. Runs `./deploy.sh`.
 7. Checks that `app` is running the new image. An `IMAGE_VERSION` exported in your shell
    overrides `.env` and would leave the old image up, healthy.
+8. Keeps the two newest sets of `.bak-<UTC stamp>` files and removes older sets. This
+   upgrade's set rolls back to the release before it and the previous set to the one
+   before that, the same two releases whose images `deploy.sh` keeps. A `.bak` it did
+   not write stays. `--no-prune` keeps every set, and every image.
 
 It prints the one-line rollback, which restores the `.bak` files and reruns `./deploy.sh`.
 On a host the cutover made, it also says that the `.bak` files reach only the version they

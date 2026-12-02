@@ -7,12 +7,21 @@
 # docker-compose.prod.yml as depends_on conditions, where `docker compose up
 # -d` enforces it whether or not anyone runs this file. What remains is a
 # convenience wrapper: pull, up, and wait for health with a real timeout,
-# then check for an admin account and say how to create one if none exists.
+# then check for an admin account and say how to create one if none exists,
+# and clear out old images.
 #
 # Usage:
-#   ./deploy.sh [--prune] [--no-pull]
+#   ./deploy.sh [--no-prune] [--no-pull]
 #
-#   --prune    run `docker image prune -f` after a successful deploy
+#   --no-prune keep every image. By default, once the app is healthy, the
+#              release it runs and the KEEP_PREVIOUS (2) newest other releases
+#              stay (the two before it, or a newer one after a rollback), for
+#              the app image and the caddy image alike; older
+#              release tags of those two images are removed, then dangling
+#              images (`docker image prune -f`). Other images on the host are
+#              never touched by tag. A removal that fails is a warning, never
+#              a failed deploy. (--prune, the opt-in before this was the
+#              default, is still accepted and changes nothing.)
 #   --no-pull  start the images already on this host; for images built
 #              here (the cutover rehearsal), which no registry holds
 #
@@ -32,11 +41,14 @@ COMPOSE=(docker compose)
 # What a .env without the line gets.
 DEFAULT_COMPOSE_FILES="docker-compose.prod.yml"
 
-PRUNE=0
+PRUNE=1
+# The releases kept besides the running one: a rollback to either needs no pull.
+KEEP_PREVIOUS=2
 PULL=1
 for arg in "$@"; do
     case "$arg" in
-        --prune) PRUNE=1 ;;
+        --prune) ;;
+        --no-prune) PRUNE=0 ;;
         --no-pull) PULL=0 ;;
         -h|--help)
             awk '/^#!/{next} !/^#/{exit} {sub(/^# ?/,""); print}' "$0"
@@ -149,9 +161,40 @@ case "${admin_rc}" in
         ;;
 esac
 
-if [[ "${PRUNE}" -eq 1 ]]; then
+# Release tags of this deploy's two images, older than the running release
+# and the KEEP_PREVIOUS before it, go; then dangling images. What runs decides
+# what stays, so a running image that is not a release tag (built here, or no
+# answer) removes no release.
+prune_images() {
+    local running current repo image tags tag
+    running=$("${COMPOSE[@]}" ps --format '{{.Image}}' app </dev/null 2>/dev/null) || running=""
+    current="${running##*:}"
+    if [[ -z "${running}" || "${running}" != *:* || ! "${current}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "    warning: the app runs no release image (${running:-none}); no release removed." >&2
+    else
+        repo="${running%:*}"
+        echo "==> Keeping ${current} and the ${KEEP_PREVIOUS} newest other releases; removing older ones..."
+        for image in "${repo}" "${repo}-caddy"; do
+            tags=$(docker image ls --format '{{.Tag}}' "${image}" </dev/null) || {
+                echo "    warning: could not list the ${image} images; none removed." >&2
+                continue
+            }
+            while IFS= read -r tag; do
+                [[ -n "${tag}" ]] || continue
+                if docker image rm "${image}:${tag}" </dev/null >/dev/null; then
+                    echo "    removed ${image}:${tag}"
+                else
+                    echo "    warning: could not remove ${image}:${tag}; it stays." >&2
+                fi
+            done < <(grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"${tags}" | grep -vxF "${current}" \
+                     | sort -V | head -n "-${KEEP_PREVIOUS}")
+        done
+    fi
     echo "==> Pruning dangling images..."
-    docker image prune -f
+    docker image prune -f </dev/null || echo "    warning: could not prune dangling images." >&2
+}
+if [[ "${PRUNE}" -eq 1 ]]; then
+    prune_images
 fi
 
 echo "==> Deploy complete."

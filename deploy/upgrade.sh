@@ -2,11 +2,14 @@
 # Upgrade this host's stack to a release, in one command.
 #
 # Usage:
-#   ./upgrade.sh VERSION [--no-backup] [--prune]
+#   ./upgrade.sh VERSION [--no-backup] [--no-prune]
 #
 #   VERSION      the release to move to, e.g. 0.2.3 (a leading v is fine)
 #   --no-backup  skip the backup taken before anything changes
-#   --prune      handed to deploy.sh: prune dangling images afterwards
+#   --no-prune   handed to deploy.sh, which then keeps every image; and keep
+#                every set of replaced files (step 8). (--prune, the opt-in
+#                before pruning was the default, is accepted and changes
+#                nothing.)
 #
 # Run from the directory holding the compose files and .env. It does
 # the Upgrades steps of docker_deployment.md, ordered so that nothing changes
@@ -22,6 +25,10 @@
 #   5. moves the new files in and sets IMAGE_VERSION in .env
 #   6. names any key the new env.example sets that .env does not
 #   7. runs ./deploy.sh, then checks the app runs the new image
+#   8. keeps the KEEP_SETS (2) newest sets of <name>.bak-<timestamp> files
+#      and removes older sets: this upgrade's set rolls back to the release
+#      before, the one before that two releases back, matching the images
+#      deploy.sh keeps. Only once the new release runs.
 #
 # It refuses to cross 0.5.0 in either direction. 0.5.0's migration V041
 # renames the schema in place, so neither swapping in a 0.5 image nor
@@ -43,11 +50,13 @@ usage() { awk '/^#!/{next} !/^#/{exit} {sub(/^# ?/,""); print}' "$0"; }
 
 VERSION=""
 BACKUP=1
-PRUNE=0
+PRUNE=1
+KEEP_SETS=2
 for arg in "$@"; do
     case "$arg" in
         --no-backup) BACKUP=0 ;;
-        --prune) PRUNE=1 ;;
+        --prune) ;;
+        --no-prune) PRUNE=0 ;;
         -h|--help) usage; exit 0 ;;
         *)
             if [[ -n "${VERSION}" ]]; then usage >&2; exit 2; fi
@@ -188,9 +197,9 @@ fi
 
 echo "==> Running deploy.sh..."
 if [[ "${PRUNE}" -eq 1 ]]; then
-    ./deploy.sh --prune
-else
     ./deploy.sh
+else
+    ./deploy.sh --no-prune
 fi
 
 # deploy.sh's health check passes on whatever image came up. An
@@ -206,3 +215,19 @@ if [[ "${running}" != *":${VERSION}" ]]; then
     exit 1
 fi
 echo "==> Upgraded to ${VERSION}."
+
+# Step 8. Only the names this script copies, with the stamp it writes: a
+# .bak someone made by hand is theirs.
+if [[ "${PRUNE}" -eq 1 ]]; then
+    stamps=$(for f in .env "${FILES[@]}"; do
+                 for b in "${f}".bak-*; do
+                     [[ -f "${b}" ]] && printf '%s\n' "${b#"${f}".bak-}"
+                 done
+             done | grep -E '^[0-9]{8}T[0-9]{6}Z$' | LC_ALL=C sort -u | head -n "-${KEEP_SETS}") || true
+    for old in ${stamps}; do
+        for f in .env "${FILES[@]}"; do
+            rm -f -- "${f}.bak-${old}"
+        done
+        echo "    removed the files replaced at ${old}"
+    done
+fi
