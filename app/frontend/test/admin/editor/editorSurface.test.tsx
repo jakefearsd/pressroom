@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { PreviewPane } from '../../../src/admin/editor/PreviewPane';
+import { ChangeSet } from '@codemirror/state';
+import { PreviewPane, type PreviewHandle } from '../../../src/admin/editor/PreviewPane';
 import { renderInApp } from '../support';
 import { API, cm, lastRequest, open, problem, resetState, server, state, typeInEditor } from './harness';
 
@@ -196,8 +197,8 @@ describe('the writing surface: modes and preview', () => {
     expect(tools().every((b) => !b.disabled)).toBe(true);
   });
 
-  async function previewFrame() {
-    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+  async function previewFrame(place: 'Side' | 'Full' = 'Side') {
+    await userEvent.click(screen.getByRole('radio', { name: place }));
     const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
     const post = vi.fn();
     Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
@@ -214,8 +215,8 @@ describe('the writing surface: modes and preview', () => {
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/e1/preview');
-    expect(lastRequest('POST')?.body).toEqual({ text: 'Hello **Rome**' });
-    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<p>rendered</p>', scroll: 0 }, window.location.origin);
+    expect(lastRequest('POST')?.body).toEqual({ text: 'Hello **Rome**', sourceMarks: true });
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>rendered</p>', scroll: 0 }, window.location.origin);
     expect(post.mock.calls[0]?.[0]).not.toHaveProperty('title');
     expect(screen.queryByText('rendered')).toBeNull();
   });
@@ -236,12 +237,12 @@ describe('the writing surface: modes and preview', () => {
     Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'pressroom-preview-ready' }, origin: window.location.origin, source: frame.contentWindow })); });
     await waitFor(() => {
-      expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<p>Page text</p>', scroll: 0, title: 'About <b>A & B</b>' },
+      expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>Page text</p>', scroll: 0, title: 'About <b>A & B</b>' },
         window.location.origin);
     });
     rerender(pane('A new title'));
     await waitFor(() => {
-      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', html: '<p>Page text</p>', scroll: 0, title: 'A new title' },
+      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>Page text</p>', scroll: 0, title: 'A new title' },
         window.location.origin);
     }, { timeout: 2000 });
   });
@@ -255,7 +256,7 @@ describe('the writing surface: modes and preview', () => {
     expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/preview');
     await typeInEditor('typed');
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); }, { timeout: 2000 });
-    expect(lastRequest('POST')?.body).toEqual({ text: 'typed' });
+    expect(lastRequest('POST')?.body).toEqual({ text: 'typed', sourceMarks: true });
   });
 
   it('ignores a ready message from any window but its own frame or any other origin', async () => {
@@ -276,7 +277,7 @@ describe('the writing surface: modes and preview', () => {
     const { post, announce } = await previewFrame();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<p class="pressroom-preview-error">Preview could not be rendered.</p>' }, window.location.origin);
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p class="pressroom-preview-error">Preview could not be rendered.</p>' }, window.location.origin);
   });
 
   it('keeps one render in flight and follows with one more for everything typed meanwhile', async () => {
@@ -313,6 +314,167 @@ describe('the writing surface: modes and preview', () => {
     fireEvent.scroll(cm().scrollDOM);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
     expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview-scroll', scroll: 0 }, window.location.origin);
+  });
+
+  /** A message from the frame, as the shell posts it; `source` stands in for any other window. */
+  const fromFrame = (frame: HTMLIFrameElement, data: object, source: Window | null = frame.contentWindow) => {
+    act(() => { window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source })); });
+  };
+  const caret = () => cm().state.selection.main.head;
+
+  it('the preview request asks for source marks', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(lastRequest('POST')?.body).toEqual({ text: 'Hello **Rome**', sourceMarks: true });
+  });
+
+  it('a click message moves the caret to the mapped offset', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    await act(async () => { cm().dispatch({ changes: { from: 0, insert: 'abc' }, selection: { anchor: 0 } }); });
+    // Only our own frame may move the caret.
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 10 }, window);
+    expect(caret()).toBe(0);
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 10 });
+    expect(caret()).toBe(13);
+    expect(cm().hasFocus).toBe(true);
+  });
+
+  // A characterisation guard, passing from the start: the field pushes the stored text through CodeMirror, which
+  // makes every line end LF, and the screen's text follows the editor's, so the rendered text is the document.
+  it('renders the editor\'s own text, so offsets fit it whatever line ends the stored text had', async () => {
+    state.entry['text'] = 'one\r\ntwo\r\nthree';
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(lastRequest('POST')?.body).toEqual({ text: 'one\ntwo\nthree', sourceMarks: true });
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 8 });
+    expect(cm().state.doc.lineAt(caret()).text).toBe('three');
+  });
+
+  it('a click message with an old seq is ignored', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    await typeInEditor('!');
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); }, { timeout: 2000 });
+    expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'pressroom-preview', seq: 2 }), window.location.origin);
+    const before = caret();
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 2 });
+    expect(caret()).toBe(before);
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 2, offset: 2 });
+    expect(caret()).toBe(2);
+  });
+
+  it('in Full, a click switches to Side first', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame('Full');
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'full');
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 6 });
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'side');
+    expect(caret()).toBe(6);
+  });
+
+  it('with no anchors the scroll message is the fraction, as before', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 0, top: 0 }], height: 900 });
+    expect(post).toHaveBeenCalledTimes(1);
+    fireEvent.scroll(cm().scrollDOM);
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', scroll: 0 }, window.location.origin);
+  });
+
+  it('with anchors the scroll message is the top the anchors give for the editor\'s top line, sent again when they change', async () => {
+    const handle = { current: null as PreviewHandle | null };
+    let top = { offset: 6, length: 14 };
+    renderInApp(<PreviewPane handle="alpha" entryId="e1" text="Hello **Rome**" visible width="desktop" ref={handle}
+                             scrollFraction={() => 0.25} editorTop={() => top} />);
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    fromFrame(frame, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    const anchors = [{ offset: 2, top: 100 }, { offset: 10, top: 500 }];
+    // Another window's anchors, and anchors of a render not on screen, are not ours.
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors, height: 1000 }, window);
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 7, anchors, height: 1000 });
+    expect(post).toHaveBeenCalledTimes(1);
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors, height: 1000 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 300 }, window.location.origin);
+    top = { offset: 10, length: 14 };
+    act(() => { handle.current?.scroll(); });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 500 }, window.location.origin);
+    // Text typed above the blocks since that render moves them down in today's text.
+    act(() => { handle.current?.docChanged(ChangeSet.of([{ from: 0, insert: 'abcd' }], 14).desc); });
+    top = { offset: 10, length: 18 };
+    act(() => { handle.current?.scroll(); });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 300 }, window.location.origin);
+  });
+
+  it('scrolls by fraction while the blocks it knows are malformed or belong to a render no longer on screen', async () => {
+    const handle = { current: null as PreviewHandle | null };
+    const onSourceClick = vi.fn();
+    const pane = (text: string) => (
+      <PreviewPane handle="alpha" entryId="e1" text={text} visible width="desktop" ref={handle} onSourceClick={onSourceClick}
+                   scrollFraction={() => 0.25} editorTop={() => ({ offset: 6, length: text.length })} />
+    );
+    const { rerender } = renderInApp(pane('Hello **Rome**'));
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    act(() => { handle.current?.scroll(); });
+    expect(post).not.toHaveBeenCalled();
+    fromFrame(frame, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    const scrolled = () => { act(() => { handle.current?.scroll(); }); return post.mock.lastCall?.[0] as object; };
+    act(() => { window.dispatchEvent(new MessageEvent('message', { data: null, origin: window.location.origin, source: frame.contentWindow })); });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: 'everywhere', height: 1000 });
+    expect(scrolled()).toEqual({ type: 'pressroom-preview-scroll', scroll: 0.25 });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, height: 'tall',
+      anchors: [{ offset: '2', top: 100 }, null, { offset: 2, top: 100 }, { offset: 10, top: 500 }] });
+    expect(scrolled()).toEqual({ type: 'pressroom-preview-scroll', top: 300 });
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 'the third block' });
+    expect(onSourceClick).not.toHaveBeenCalled();
+    // A second render is on screen and has not been measured yet: the first one's blocks no longer place it.
+    rerender(pane('Hello **Rome**!'));
+    await waitFor(() => { expect(post).toHaveBeenCalledWith(expect.objectContaining({ seq: 2 }), window.location.origin); }, { timeout: 2000 });
+    expect(scrolled()).toEqual({ type: 'pressroom-preview-scroll', scroll: 0.25 });
+  });
+
+  it('a new render is put where the blocks were, not at the fraction, once the shell has measured them', async () => {
+    const pane = (text: string) => (
+      <PreviewPane handle="alpha" entryId="e1" text={text} visible width="desktop"
+                   scrollFraction={() => 0.25} editorTop={() => ({ offset: 6, length: text.length })} />
+    );
+    const { rerender } = renderInApp(pane('Hello **Rome**'));
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    fromFrame(frame, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ seq: 1, scroll: 0.25 }), window.location.origin);
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 2, top: 100 }, { offset: 10, top: 500 }], height: 1000 });
+    rerender(pane('Hello **Rome**!'));
+    await waitFor(() => {
+      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>rendered</p>', top: 300 }, window.location.origin);
+    }, { timeout: 2000 });
   });
 });
 

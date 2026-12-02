@@ -1,16 +1,23 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import type { ChangeDesc } from '@codemirror/state';
 import { useLatest } from './useLatest';
 import { call } from '../api/client';
 import { useApi, useBoot } from '../context';
 import { useT } from '../i18n/messages';
 import { DEVICE_WIDTH, type PreviewWidth } from './previewSettings';
 import { frameBox } from './previewScale';
+import { previewTopFor, RenderSequence, type Anchor } from './previewSync';
 
 export const PREVIEW_DEBOUNCE_MS = 400;
 
 export interface PreviewHandle {
-  /** Scrolls the preview to a fraction of its height (the editor's scroll position). */
-  scroll(fraction: number): void;
+  /**
+   * Scrolls the preview to follow the editor: the block at the editor's top line to the frame's top, interpolated
+   * between the marked blocks; by the editor's scroll fraction while fewer than two marks are on screen.
+   */
+  scroll(): void;
+  /** A change to the editor's text, so offsets from a render of older text can be carried into today's. */
+  docChanged(change: ChangeDesc): void;
 }
 
 interface Props {
@@ -28,7 +35,26 @@ interface Props {
   /** The device the page is laid out as: its CSS width is previewSettings.DEVICE_WIDTH, scaled down to fit the pane. */
   width: PreviewWidth;
   scrollFraction: () => number;
+  /** The offset at the editor's top line and the text's length, for scrolling by block; without it, by fraction. */
+  editorTop?: () => { offset: number; length: number };
+  /** A click in the preview, at the offset in today's text of the marked block that holds it. */
+  onSourceClick?: (offset: number) => void;
   ref?: Ref<PreviewHandle>;
+}
+
+const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/** The anchors a shell reported, keeping only well-formed ones. */
+function anchorList(value: unknown): Anchor[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((item: unknown) => {
+    const { offset, top } = (item ?? {}) as { offset?: unknown; top?: unknown };
+    const o = finite(offset);
+    const t = finite(top);
+    return o === null || t === null ? [] : [{ offset: o, top: t }];
+  });
 }
 
 /**
@@ -46,8 +72,12 @@ export function previewShellUrl(contextPath: string, handle: string, kind: 'entr
  * theme, so prose is shown set the way it will publish. At most one render is in flight; edits
  * made meanwhile collapse into one follow-up, so a slow render never paints over a newer one.
  * The HTML never enters this document, so nothing here needs dangerouslySetInnerHTML.
+ *
+ * The server marks each block with the offset of its source (sourceMarks), and the shell reports where the marked
+ * blocks sit and which one a click landed in. Those offsets are into the text of one render, numbered when its text
+ * was read (RenderSequence); the edits made since are composed, so a click finds its source in today's text.
  */
-export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visible, width, scrollFraction, ref }: Props) {
+export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visible, width, scrollFraction, editorTop, onSourceClick, ref }: Props) {
   const t = useT();
   const api = useApi();
   const { contextPath } = useBoot();
@@ -57,10 +87,33 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
   const ready = useRef(false);
   const inflight = useRef(false);
   const pending = useRef(false);
-  const latest = useLatest({ text, title, scrollFraction, entryId });
+  const latest = useLatest({ text, title, scrollFraction, editorTop, onSourceClick, entryId });
+  const renders = useRef(new RenderSequence());
+  /** Where the marked blocks of the render on screen sit, as the shell last measured them. */
+  const anchors = useRef<{ seq: number; anchors: readonly Anchor[]; height: number } | null>(null);
 
   const post = (message: Record<string, unknown>) => {
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  };
+
+  /** The frame's scrollTop for the editor's top line, from the anchors of the render on screen; null without them. */
+  const editorBlockTop = (): number | null => {
+    const measured = anchors.current;
+    const at = latest.current.editorTop;
+    if (measured === null || at === undefined) {
+      return null;
+    }
+    const { offset, length } = at();
+    const mapped: Anchor[] = [];
+    for (const anchor of measured.anchors) {
+      // Null once another render is on screen, or once the edits since this one are unknown.
+      const today = renders.current.map(measured.seq, anchor.offset);
+      if (today === null) {
+        return null;
+      }
+      mapped.push({ offset: today, top: anchor.top });
+    }
+    return previewTopFor(offset, mapped, measured.height, length);
   };
 
   const push = useLatest(async (): Promise<void> => {
@@ -72,19 +125,29 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
       return;
     }
     inflight.current = true;
+    const { text: current, title: heading, entryId: id, scrollFraction: fraction } = latest.current;
+    const seq = renders.current.begin(current.length);
     try {
-      const { text: current, title: heading, entryId: id, scrollFraction: fraction } = latest.current;
+      const body = { text: current, sourceMarks: true };
       const view = kind === 'page'
         ? (id === undefined
-          ? await call(api.POST('/v1/weblogs/{handle}/pages/preview', { params: { path: { handle } }, body: { text: current } }))
-          : await call(api.POST('/v1/weblogs/{handle}/pages/{id}/preview', { params: { path: { handle, id } }, body: { text: current } })))
+          ? await call(api.POST('/v1/weblogs/{handle}/pages/preview', { params: { path: { handle } }, body }))
+          : await call(api.POST('/v1/weblogs/{handle}/pages/{id}/preview', { params: { path: { handle, id } }, body })))
         : id === undefined
-        ? await call(api.POST('/v1/weblogs/{handle}/entries/preview', { params: { path: { handle } }, body: { text: current } }))
-        : await call(api.POST('/v1/weblogs/{handle}/entries/{id}/preview', { params: { path: { handle, id } }, body: { text: current } }));
+        ? await call(api.POST('/v1/weblogs/{handle}/entries/preview', { params: { path: { handle } }, body }))
+        : await call(api.POST('/v1/weblogs/{handle}/entries/{id}/preview', { params: { path: { handle, id } }, body }));
+      // Where the blocks of the render on screen put the editor's top line, read before this render replaces it: the
+      // new one opens there rather than at the fraction, so a render while typing does not jump and come back.
+      const top = editorBlockTop();
+      const place = top === null ? { scroll: fraction() } : { top };
       // The title is sent only when there is one to show (a page); an entry's message is what it always was.
-      post({ type: 'pressroom-preview', html: view.html ?? '', scroll: fraction(), ...(heading === undefined ? {} : { title: heading }) });
+      if (renders.current.show(seq)) {
+        post({ type: 'pressroom-preview', seq, html: view.html ?? '', ...place, ...(heading === undefined ? {} : { title: heading }) });
+      }
     } catch {
-      post({ type: 'pressroom-preview', html: `<p class="pressroom-preview-error">${t('weblogEdit.previewFailed')}</p>` });
+      if (renders.current.show(seq)) {
+        post({ type: 'pressroom-preview', seq, html: `<p class="pressroom-preview-error">${t('weblogEdit.previewFailed')}</p>` });
+      }
     } finally {
       inflight.current = false;
       if (pending.current) {
@@ -94,13 +157,25 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
     }
   });
 
-  useImperativeHandle(ref, () => ({
-    scroll(fraction) {
-      if (ready.current) {
-        post({ type: 'pressroom-preview-scroll', scroll: fraction });
-      }
+  // The block at the editor's top line goes to the frame's top; the fraction, as before, while there is no map.
+  // `byBlockOnly` is a fresh measure of a render the fill already scrolled by fraction: only a block top improves it.
+  const follow = useLatest((byBlockOnly: boolean): void => {
+    if (!ready.current) {
+      return;
     }
-  }), []);
+    const { scrollFraction: fraction } = latest.current;
+    const top = editorBlockTop();
+    if (top !== null) {
+      post({ type: 'pressroom-preview-scroll', top });
+    } else if (!byBlockOnly) {
+      post({ type: 'pressroom-preview-scroll', scroll: fraction() });
+    }
+  });
+
+  useImperativeHandle(ref, () => ({
+    scroll() { follow.current(false); },
+    docChanged(change) { renders.current.change(change); }
+  }), [follow]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -108,15 +183,28 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) {
         return;
       }
-      const data = event.data as { type?: unknown } | null;
-      if (data !== null && data.type === 'pressroom-preview-ready') {
+      const data = event.data as { type?: unknown; seq?: unknown; offset?: unknown; anchors?: unknown; height?: unknown } | null;
+      if (data === null || typeof data !== 'object') {
+        return;
+      }
+      if (data.type === 'pressroom-preview-ready') {
         ready.current = true;
         void push.current();
+      } else if (data.type === 'pressroom-preview-anchors' && data.seq === renders.current.shown) {
+        anchors.current = { seq: data.seq, anchors: anchorList(data.anchors), height: finite(data.height) ?? 0 };
+        follow.current(true);
+      } else if (data.type === 'pressroom-preview-click' && typeof data.seq === 'number') {
+        // A click on an older render than the one on screen names text that is no longer where it says.
+        const offset = finite(data.offset);
+        const at = offset === null ? null : renders.current.map(data.seq, offset);
+        if (at !== null) {
+          latest.current.onSourceClick?.(at);
+        }
       }
     };
     window.addEventListener('message', onMessage);
     return () => { window.removeEventListener('message', onMessage); };
-  }, [push]);
+  }, [push, follow, latest]);
 
   useEffect(() => {
     if (!visible) {

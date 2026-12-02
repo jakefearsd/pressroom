@@ -2430,6 +2430,13 @@ fragment need the asset scripts run over them again, and only the editor
 bundle knows how. And the ready message is what lets the editor stop
 guessing when the frame is live rather than posting into a document that has
 not parsed yet.
+
+The panes find each other through the source marks (a pr-src-N class the
+server puts on each block when the editor asks): after each fill and on a
+resize this reports where every marked block sits, so the editor scrolls by
+block, and a click reports the offset of the marked block around it, so the
+editor puts its caret on that block's source. Both carry the seq of the fill
+they describe, and the editor drops any about a fill no longer on screen.
 *#
 #macro(showPreviewShellScript)
 <script>
@@ -2439,6 +2446,48 @@ function pressroomPreviewScrollTo(fraction) {
   var max = document.documentElement.scrollHeight - window.innerHeight;
   window.scrollTo(0, Math.max(0, max) * fraction);
 }
+// Once the editor has block positions it sends a top in this document's own
+// pixels (the frame is scaled in the editor, but these are unscaled), else
+// the fraction as before.
+function pressroomPreviewFollow(data) {
+  if (typeof data.top === 'number') { window.scrollTo(0, Math.max(0, data.top)); }
+  else if (typeof data.scroll === 'number') { pressroomPreviewScrollTo(data.scroll); }
+}
+// The seq the editor gave the fill on screen; null until one carries a seq.
+var pressroomPreviewSeq = null;
+// The source offset in an element's pr-src-N class, or -1 when it has none.
+function pressroomPreviewMark(el) {
+  var mark = /(?:^|\s)pr-src-(\d+)(?:\s|$)/.exec(el.getAttribute('class') || '');
+  return mark ? Number(mark[1]) : -1;
+}
+// Where each marked block of the fill starts, in document order, with the
+// document's height: what the editor interpolates between to scroll by block.
+function pressroomPreviewAnchors() {
+  var article = document.getElementById('previewArticle');
+  if (!article || pressroomPreviewSeq === null) { return; }
+  var anchors = [];
+  var marked = article.querySelectorAll('[class*="pr-src-"]');
+  for (var i = 0; i < marked.length; i++) {
+    var offset = pressroomPreviewMark(marked[i]);
+    if (offset >= 0) {
+      anchors.push({ offset: offset, top: marked[i].getBoundingClientRect().top + window.scrollY });
+    }
+  }
+  window.parent.postMessage({ type: 'pressroom-preview-anchors', seq: pressroomPreviewSeq, anchors: anchors,
+      height: document.documentElement.scrollHeight }, window.location.origin);
+}
+// A resize moves the blocks, and so does a picture that loads after the fill
+// (the article's own size changes): measured again once per frame.
+var pressroomPreviewMeasureQueued = false;
+function pressroomPreviewMeasureSoon() {
+  if (pressroomPreviewMeasureQueued) { return; }
+  pressroomPreviewMeasureQueued = true;
+  window.requestAnimationFrame(function () {
+    pressroomPreviewMeasureQueued = false;
+    pressroomPreviewAnchors();
+  });
+}
+window.addEventListener('resize', pressroomPreviewMeasureSoon);
 window.addEventListener('message', function (event) {
   if (event.origin !== window.location.origin) { return; }
   // The origin check alone cannot tell the editor tab that framed this
@@ -2449,7 +2498,7 @@ window.addEventListener('message', function (event) {
   // A scroll carries no html: the editor sends one of these per animation
   // frame while the author scrolls, and re-rendering on each would be absurd.
   if (data.type === 'pressroom-preview-scroll') {
-    if (typeof data.scroll === 'number') { pressroomPreviewScrollTo(data.scroll); }
+    pressroomPreviewFollow(data);
     return;
   }
   if (data.type !== 'pressroom-preview') { return; }
@@ -2460,8 +2509,10 @@ window.addEventListener('message', function (event) {
   var article = document.getElementById('previewArticle');
   if (!article) { return; }
   article.innerHTML = data.html;
+  pressroomPreviewSeq = typeof data.seq === 'number' ? data.seq : null;
   if (window.pressroomPreviewInit) { window.pressroomPreviewInit(article); }
-  if (typeof data.scroll === 'number') { pressroomPreviewScrollTo(data.scroll); }
+  pressroomPreviewFollow(data);
+  pressroomPreviewAnchors();
 });
 // The preview is a picture of the post or page, not a way off it: a link or
 // a form in it does nothing, or one click would replace this shell with a
@@ -2470,6 +2521,21 @@ window.addEventListener('message', function (event) {
 document.addEventListener('click', function (event) {
   var target = event.target;
   if (!target || !target.closest) { return; }
+  // A click finds its source: the nearest marked block around it, itself
+  // included. Output with no mark of its own (prose in a section body, an
+  // author's raw HTML, the entries a posts block lists) belongs to the
+  // nearest marked ancestor; with none, the click reports nothing. Sent
+  // before a link or a submit is cancelled below, so those find theirs too.
+  if (pressroomPreviewSeq !== null) {
+    for (var el = target; el && el.nodeType === 1; el = el.parentElement) {
+      var offset = pressroomPreviewMark(el);
+      if (offset >= 0) {
+        window.parent.postMessage({ type: 'pressroom-preview-click', seq: pressroomPreviewSeq, offset: offset },
+            window.location.origin);
+        break;
+      }
+    }
+  }
   var control = target.closest('button, input');
   if (target.closest('a[href]')
       || (control && (control.type === 'submit' || control.type === 'image'))) {
@@ -2485,6 +2551,10 @@ document.addEventListener('submit', function (event) { event.preventDefault(); }
 // are guaranteed to have run by DOMContentLoaded; the map and embed macros
 // are classic scripts and have run already either way.
 document.addEventListener('DOMContentLoaded', function () {
+  var article = document.getElementById('previewArticle');
+  if (article && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(pressroomPreviewMeasureSoon).observe(article);
+  }
   window.parent.postMessage({ type: 'pressroom-preview-ready' }, window.location.origin);
 });
 </script>

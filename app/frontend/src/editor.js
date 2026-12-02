@@ -77,6 +77,8 @@ export function create(options) {
     if (update.docChanged) {
       textarea.value = update.state.doc.toString();
       if (options.onChange) options.onChange();
+      /* The change itself, for a host that maps positions across edits (the preview's source marks). */
+      if (options.onChanges) options.onChanges(update.changes);
     }
   });
 

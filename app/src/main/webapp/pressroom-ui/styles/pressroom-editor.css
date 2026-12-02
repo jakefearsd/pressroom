@@ -56,6 +56,10 @@
 .editor-surface[data-preview="side"] .editor-preview-pane { border-left: 1px solid var(--line); }
 .editor-surface[data-preview="full"] .editor-write { display: none; }
 .editor-write { overflow: auto; min-height: 0; }
+/* The editor is as tall as its pane and CodeMirror's own scroller scrolls inside it: the preview follows the
+   scroller's scroll events, and the wrapper editor.js inserts needs the height too, or the editor grows to its
+   text and the pane scrolls instead, unseen by the preview. */
+.editor-write .pressroom-editor { height: 100%; }
 .editor-write .cm-editor { border: 0; border-radius: 0; height: 100%; }
 .editor-preview-pane { overflow: hidden; min-height: 0; }
 /* The frame is laid out at a device width and scaled down by inline style; its unscaled box must not make the pane scroll. */

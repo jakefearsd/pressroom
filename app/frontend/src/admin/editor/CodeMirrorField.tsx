@@ -1,4 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import type { ChangeDesc } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { useLatest } from './useLatest';
 import { create, type PressroomEditor, type ShortcodeOption } from '../../editor.js';
 
@@ -6,12 +8,18 @@ import { create, type PressroomEditor, type ShortcodeOption } from '../../editor
 export interface EditorHandle extends PressroomEditor {
   /** Replaces the first occurrence of `needle`, leaving the caret where it is; false when it is gone. */
   replaceInEditor(needle: string, replacement: string): boolean;
+  /** Puts the caret at `offset`, scrolled into view, and focuses the editor; nothing while an IME is composing. */
+  scrollToOffset(offset: number): void;
+  /** The offset at the top of the editor's visible text (within a wrapped line, in proportion to how far down it is). */
+  topVisibleOffset(): number;
 }
 
 export interface CodeMirrorFieldProps {
   /** The text; a change that did not come from typing (a restored draft, a reload) is pushed into the editor. */
   value: string;
   onChange: (text: string) => void;
+  /** Each document change, for mapping a position across it (the preview's source marks). */
+  onDocChange?: (change: ChangeDesc) => void;
   label: string;
   placeholder: string;
   shortcodes: readonly ShortcodeOption[];
@@ -60,6 +68,27 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       }
       view.dispatch({ changes: { from: at, to: at + needle.length, insert: replacement } });
       return true;
+    },
+    scrollToOffset(offset) {
+      const view = editor.current?.view;
+      // A dispatch during composition would cut the IME's text short: the caret stays where the author is typing.
+      if (view === undefined || view.composing) {
+        return;
+      }
+      const at = Math.min(Math.max(0, offset), view.state.doc.length);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at) });
+      view.focus();
+    },
+    topVisibleOffset() {
+      const view = editor.current?.view;
+      if (view === undefined) {
+        return 0;
+      }
+      // documentTop is the first line's top on screen (past the padding); the scroller's top is the visible top.
+      const height = Math.max(0, view.scrollDOM.getBoundingClientRect().top - view.documentTop);
+      const block = view.lineBlockAtHeight(height);
+      const within = block.height > 0 ? Math.min(1, Math.max(0, (height - block.top) / block.height)) : 0;
+      return block.from + Math.round(within * block.length);
     }
   }), []);
 
@@ -84,7 +113,8 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       shortcodes: latest.current.shortcodes,
       ...via('onSave'), ...via('onPublish'), ...via('onHelp'), ...via('onBold'), ...via('onItalic'), ...via('onLink'),
       ...(latest.current.onUpload === undefined ? {} : { onUpload: (files: File[]) => { latest.current.onUpload?.(files); } }),
-      onChange: () => { latest.current.onChange(created.getValue()); }
+      onChange: () => { latest.current.onChange(created.getValue()); },
+      onChanges: (changes: ChangeDesc) => { latest.current.onDocChange?.(changes); }
     });
     editor.current = created as EditorHandle;
     // The browser suite's seam (it/support/Editor.java), the names the JSP editors' page script gave: the one

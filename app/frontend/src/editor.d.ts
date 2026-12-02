@@ -1,4 +1,5 @@
 /** Types for editor.js (the CodeMirror 6 setup the JSP editors and the React admin share); the .js is not forked. */
+import type { ChangeDesc } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 export interface ShortcodeOption {
@@ -13,6 +14,8 @@ export interface EditorOptions {
   placeholder?: string;
   shortcodes?: readonly ShortcodeOption[];
   onChange?: () => void;
+  /** Each document change, beside onChange: what changed, for mapping a position across it. */
+  onChanges?: (changes: ChangeDesc) => void;
   onUpload?: (files: File[]) => void;
   onSave?: () => void;
   onPublish?: () => void;

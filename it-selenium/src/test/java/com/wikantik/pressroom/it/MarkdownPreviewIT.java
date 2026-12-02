@@ -33,6 +33,7 @@ import static com.codeborne.selenide.Condition.exist;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
+import static com.codeborne.selenide.Selenide.$$;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.switchTo;
 
@@ -133,7 +134,8 @@ class MarkdownPreviewIT extends PressroomIT {
 
         Editor.type("\n\nA new paragraph.");
         switchTo().frame($(PREVIEW_FRAME));
-        $(PREVIEW_ARTICLE + " p").shouldHave(text("A new paragraph."), RENDER);
+        // Wherever the caret landed: the editor fills its pane, so a click below the text puts the caret at its end.
+        $$(PREVIEW_ARTICLE + " p").findBy(text("A new paragraph.")).should(exist, RENDER);
         switchTo().defaultContent();
     }
 

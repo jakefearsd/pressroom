@@ -90,6 +90,18 @@ class PageIT extends PressroomIT {
     /** The push is debounced by 400ms and then round-trips to the server. */
     private static final Duration RENDER = Duration.ofSeconds(5);
 
+    /** The first line of the last block of the scrolling test. */
+    private static final String LAST_BLOCK_START = "LastBlockStarts";
+
+    /**
+     * In the frame: the last marked block's top in the document, how far the frame is scrolled, its viewport
+     * height and the document's height, all in the frame's own pixels.
+     */
+    private static final String LAST_BLOCK_BOX = "var blocks = document.querySelectorAll('#previewArticle [class*=\"pr-src-\"]');"
+            + "var last = blocks[blocks.length - 1];"
+            + "return {top: last.getBoundingClientRect().top + window.scrollY, scrolled: window.scrollY,"
+            + " inner: window.innerHeight, height: document.documentElement.scrollHeight};";
+
     private HttpClient http;
 
     @BeforeEach
@@ -307,7 +319,8 @@ class PageIT extends PressroomIT {
 
         Editor.type("\n\nA new paragraph.");
         switchTo().frame($(Editor.PREVIEW_FRAME));
-        $(PREVIEW_ARTICLE + " p").shouldHave(text("A new paragraph."), RENDER);
+        // Wherever the caret landed: the editor fills its pane, so a click below the text puts the caret at its end.
+        $$(PREVIEW_ARTICLE + " p").findBy(text("A new paragraph.")).should(exist, RENDER);
         switchTo().defaultContent();
 
         // The mode is remembered in localStorage for the whole install, so a
@@ -480,7 +493,88 @@ class PageIT extends PressroomIT {
         }
     }
 
+    /**
+     * A click in the preview puts the editor's caret on the opening line of the block it landed in (spec
+     * criterion 7). The click is on the third block's prose, which has no mark of its own, so it finds the
+     * section around it. Clicked by script, so the frame's scale does not matter.
+     */
+    @Test
+    void clickingAPreviewBlockPutsTheCaretOnItsOpeningLine() throws Exception {
+        openSitePageEditor("[hero side=\"right\"]\nThe first block.\n[/hero]\n\n"
+                + "[cta href=\"https://example.com/book\" label=\"The second block\"]\n\n"
+                + "[section tone=\"soft\"]\nThe third block.\n[/section]", false);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            inPreview(() -> {
+                $("#previewArticle").shouldHave(text("The third block."), RENDER);
+                executeJavaScript("Array.from(document.querySelectorAll('#previewArticle p'))"
+                        + ".find(function (p) { return p.textContent.indexOf('The third block.') >= 0; }).click();");
+            });
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
+                    .until(driver -> "[section tone=\"soft\"]".equals(caretLine()));
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
+    /**
+     * Scrolling the editor until the last block's first line is at its top brings that block into the frame:
+     * the panes follow each other by block. The text is laid out so that the editor's scroll fraction would
+     * leave the block below the frame (checked, so the test cannot pass by fraction): twenty headed parts
+     * that are short in the editor and tall in the preview, then a paragraph of one word per line, long in
+     * the editor and a few lines in the preview.
+     */
+    @Test
+    void scrollingTheEditorToTheLastBlockBringsItIntoTheFrame() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int part = 1; part <= 20; part++) {
+            body.append("## Part ").append(part).append("\n\nWords about part ").append(part).append(".\n\n");
+        }
+        body.append(LAST_BLOCK_START);
+        for (int word = 0; word < 80; word++) {
+            body.append("\nword").append(word);
+        }
+        openSitePageEditor(body.toString(), false);
+        try {
+            $(Editor.PREVIEW_SIDE).click();
+            inPreview(() -> $("#previewArticle").shouldHave(text("word79"), RENDER));
+            com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> Boolean.TRUE.equals(executeJavaScript(
+                    "var want = arguments[0]; var s = document.querySelector('.pressroom-editor .cm-scroller');"
+                            + "var line = Array.from(s.querySelectorAll('.cm-line'))"
+                            + ".find(function (l) { return l.textContent === want; });"
+                            + "if (!line) { s.scrollTop += s.clientHeight / 2; return false; }"
+                            + "var gap = line.getBoundingClientRect().top - s.getBoundingClientRect().top;"
+                            + "if (Math.abs(gap) > 2) { s.scrollTop += gap; return false; }"
+                            + "return true;", LAST_BLOCK_START)));
+            double fraction = ((Number) executeJavaScript("var s = document.querySelector('.pressroom-editor .cm-scroller');"
+                    + "return s.scrollTop / (s.scrollHeight - s.clientHeight);")).doubleValue();
+            assertTrue(fraction < 0.95, "the editor is not simply at its end: " + fraction);
+            inPreview(() -> {
+                Map<String, Object> frame = executeJavaScript(LAST_BLOCK_BOX);
+                double byFraction = fraction * (number(frame, "height") - number(frame, "inner"));
+                assertTrue(number(frame, "top") >= byFraction + number(frame, "inner"),
+                        "the fraction would leave the last block below the frame: " + frame + ", fraction " + fraction);
+                com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> {
+                    Map<String, Object> now = executeJavaScript(LAST_BLOCK_BOX);
+                    double top = number(now, "top") - number(now, "scrolled");
+                    return top >= 0 && top < number(now, "inner");
+                });
+            });
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    /** The text of the editor line holding the caret, from the DOM selection CodeMirror keeps in step with it. */
+    private static String caretLine() {
+        return executeJavaScript("var n = window.getSelection().anchorNode;"
+                + "var el = n && (n.nodeType === 1 ? n : n.parentElement);"
+                + "var line = el && el.closest('.pressroom-editor .cm-line');"
+                + "return line ? line.textContent : null;");
+    }
+
 
     /**
      * A weblog of its own on the {@code site} theme with one page holding {@code text}, opened in the

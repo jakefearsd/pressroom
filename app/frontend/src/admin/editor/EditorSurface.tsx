@@ -2,6 +2,7 @@
    The editor handle and the latest-commands ref are read only inside event handlers and effects (a
    toolbar click, a key, a scroll); the lint cannot see that through the closures built each render. */
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
 import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
@@ -225,12 +226,21 @@ export function EditorSurface(props: Props) {
       queued = true;
       window.requestAnimationFrame(() => {
         queued = false;
-        preview.current?.scroll(editor.current?.scrollFraction() ?? 0);
+        preview.current?.scroll();
       });
     };
     view.scrollDOM.addEventListener('scroll', onScroll);
     return () => { view.scrollDOM.removeEventListener('scroll', onScroll); };
   }, [place, editor]);
+
+  // A click in the preview puts the caret on its source. In Full the write pane is shown first (synchronously, so
+  // the editor is laid out before it scrolls), since a caret in a hidden editor is no use to anyone.
+  const findSource = (offset: number) => {
+    if (place === 'full') {
+      flushSync(() => { choose({ place: 'side', width }); });
+    }
+    editor.current?.scrollToOffset(offset);
+  };
 
   const upload = (files: File[]) => {
     const queue = [...files];
@@ -336,9 +346,11 @@ export function EditorSurface(props: Props) {
                            onBold={() => { commandsRef.current['bold']?.(); }}
                            onItalic={() => { commandsRef.current['italic']?.(); }}
                            onLink={() => { commandsRef.current['link']?.(); }}
-                           onUpload={upload} />
+                           onUpload={upload} onDocChange={(change) => { preview.current?.docChanged(change); }} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
-                       visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
+                       visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
+                       editorTop={() => ({ offset: editor.current?.topVisibleOffset() ?? 0, length: editor.current?.view?.state.doc.length ?? 0 })}
+                       onSourceClick={findSource} />
         </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>
