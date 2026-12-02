@@ -5,6 +5,19 @@ import { INSERT_ORDER, type ShortcodeCard, type ShortcodeGroup } from './shortco
 const GROUPS: readonly ShortcodeGroup[] = ['blocks', 'content'];
 
 /**
+ * The cards of one group (each card's own `group`), in INSERT_ORDER's order; a card the order does not name goes at
+ * the group's end, in the order the cards came, so a new card shows up rather than vanishing from the menu.
+ */
+function cardsOf(cards: readonly ShortcodeCard[], group: ShortcodeGroup): ShortcodeCard[] {
+  const order = INSERT_ORDER[group];
+  const rank = (card: ShortcodeCard) => {
+    const at = order.indexOf(card.name);
+    return at < 0 ? order.length : at;
+  };
+  return cards.filter((card) => card.group === group).sort((a, b) => rank(a) - rank(b));
+}
+
+/**
  * The toolbar's Insert menu: the cards in two labelled groups, closing on Escape (focus back on the button), a
  * click outside, focus leaving, or a pick. It only reports the pick; what a card does stays with the host.
  * Group labels: editor.insert.group.blocks editor.insert.group.content
@@ -71,7 +84,7 @@ export function InsertMenu({ cards, onPick, disabled = false }: {
           <li key={group} role="presentation" className="insert-section">
             <span className="insert-group" role="presentation">{t(`editor.insert.group.${group}`)}</span>
             <ul role="group" aria-label={t(`editor.insert.group.${group}`)}>
-              {INSERT_ORDER[group].map((name) => cards.find((c) => c.name === name)).flatMap((card) => (card ? [card] : [])).map((card) => (
+              {cardsOf(cards, group).map((card) => (
                 <li key={card.name} role="presentation">
                   <button type="button" role="menuitem" tabIndex={-1} className="dropdown-item shortcode-card"
                           data-shortcode={card.name} data-snippet={card.snippet} data-chooser={String(card.usesMediaChooser)}

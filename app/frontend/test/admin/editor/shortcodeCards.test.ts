@@ -1,4 +1,4 @@
-import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
+import { INSERT_ORDER, SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
 
 describe('shortcode cards', () => {
   it('insertMenuListsVideoAndAudioCardsWithForms', () => {
@@ -34,5 +34,15 @@ describe('shortcode cards', () => {
     }
     const blocks = SHORTCODE_CARDS.filter((c) => c.group === 'blocks').map((c) => c.name);
     expect(blocks.sort()).toEqual(['cards', 'features', 'hero', 'posts', 'section', 'subpages', 'timeline']);
+  });
+
+  it('the Insert menu order and the cards name the same shortcodes, each once', () => {
+    const ordered = [...INSERT_ORDER.blocks, ...INSERT_ORDER.content];
+    const names = SHORTCODE_CARDS.map((c) => c.name);
+    expect(new Set(ordered).size).toBe(ordered.length);
+    expect([...ordered].sort()).toEqual([...names].sort());
+    for (const card of SHORTCODE_CARDS) {
+      expect(INSERT_ORDER[card.group]).toContain(card.name);
+    }
   });
 });

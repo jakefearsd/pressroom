@@ -24,6 +24,16 @@ describe('the Insert menu', () => {
     expect(screen.getByRole('menu')).toHaveClass('show');
   });
 
+  it('lists a card the order does not name at the end of its own group, rather than dropping it', async () => {
+    const extra = (name: string, group: 'blocks' | 'content') =>
+      ({ name, group, labelKey: `shortcode.${name}.label`, snippet: `[${name}]`, usesMediaChooser: false });
+    renderInApp(<InsertMenu cards={[extra('newblock', 'blocks'), ...SHORTCODE_CARDS, extra('newcontent', 'content')]} onPick={vi.fn()} />);
+    await userEvent.click(toggle());
+    const names = items().map((i) => i.getAttribute('data-shortcode'));
+    expect(names).toEqual(['hero', 'features', 'cards', 'timeline', 'posts', 'subpages', 'section', 'newblock',
+      'image', 'gallery', 'video', 'audio', 'file', 'map', 'cta', 'faq', 'contact', 'subscribe', 'newcontent']);
+  });
+
   it('Escape closes it and returns focus to the button', async () => {
     setup();
     await userEvent.click(toggle());
