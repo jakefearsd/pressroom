@@ -342,7 +342,7 @@ function PageForm({ handle, page, onSaved }: {
                 </a>
               )}
               {publicUrl === undefined ? null : (
-                <a id="pageViewLink" target="_blank" rel="noopener" href={publicUrl}>{t('pageEdit.viewPage')}</a>
+                <a id="pageViewLink" className="editor-preview-link" target="_blank" rel="noopener" href={publicUrl}>{t('pageEdit.viewPage')}</a>
               )}
             </div>
 

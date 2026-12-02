@@ -389,6 +389,8 @@ describe('PageEditor: the full preview', () => {
     const view = document.getElementById('pageViewLink');
     expect(view).toHaveAttribute('href', 'https://blog.example.com/alpha/about');
     expect(view).toHaveTextContent('View page');
+    // The same quiet link as Full preview beside it, not a bare browser link.
+    expect(view).toHaveClass('editor-preview-link');
   });
 
   it('a new page shows neither', async () => {
