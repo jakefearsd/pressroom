@@ -1227,7 +1227,11 @@ to an unpublished entry, an image of the weblog placed with a plain
 without complaint. `POST .../entries/{id}/preview`
 also takes `edits` in place of `text` (below): it renders what an update
 with those edits would store, and saves nothing. On `.../entries/preview`,
-with no entry to apply them to, `edits` is a 400.
+with no entry to apply them to, `edits` is a 400. `"sourceMarks": true` (for
+editors; pages take it too) puts a class `pr-src-<offset>` on each top-level
+block of `html`, the offset (UTF-16 code units) of its source in the text
+rendered; the warnings are the same as without it. Absent or false, the
+response is unchanged.
 
 ### Smaller responses
 

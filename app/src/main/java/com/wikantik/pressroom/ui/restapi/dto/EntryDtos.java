@@ -138,6 +138,9 @@ public final class EntryDtos {
      * apply to its stored text in place of {@code text}. {@code featuredImageId}
      * is accepted and ignored: it only served a warning about the body
      * repeating the featured image, retired with spec 2026-11-07.
+     * {@code sourceMarks} is the editor's: with it, each top-level block
+     * names its offset in the text ({@code SourceMarks}); without it, the
+     * response is what it always was.
      */
     public record PreviewRequest(
             @Schema(description = "The text to render, in Markdown; absent renders an empty draft.")
@@ -146,7 +149,15 @@ public final class EntryDtos {
             List<TextEdit> edits,
             @Schema(description = "Ignored; accepted so older clients keep working. It served a warning about "
                     + "the body repeating the featured image, which no theme does any more.", deprecated = true)
-            String featuredImageId) {
+            String featuredImageId,
+            @Schema(description = "When true, each top-level block of the HTML carries a class pr-src-<offset>, "
+                    + "the offset of its source in the submitted text. For editors; default false.")
+            Boolean sourceMarks) {
+
+        /** Whether the editor asked for source marks. */
+        public boolean marked() {
+            return Boolean.TRUE.equals(sourceMarks);
+        }
     }
 
     /**

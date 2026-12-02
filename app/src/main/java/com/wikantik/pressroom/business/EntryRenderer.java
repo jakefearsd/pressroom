@@ -32,6 +32,7 @@ import com.wikantik.pressroom.business.EntryHtmlCache.Inputs;
 import com.wikantik.pressroom.business.EntryHtmlCache.Part;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeExpander;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeReads;
+import com.wikantik.pressroom.business.shortcodes.SourceMap;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -127,12 +128,28 @@ public class EntryRenderer {
         return render(content, text, ShortcodeReads.IGNORED);
     }
 
+    /**
+     * {@link #render(ShortcodeContext, String)} for the editor's preview, with
+     * each top-level block marked {@code pr-src-<offset>}, the offset of its
+     * source in {@code text} ({@link SourceMarks}); stripping the marks gives
+     * exactly what {@code render} does. Like every plain method it never reads
+     * or writes the entry cache.
+     *
+     * @param content what is being rendered, for weblog and slug context
+     * @param text    the source; null returns null
+     */
+    public String renderMarked(ShortcodeContext content, String text) {
+        return text == null ? null : render(content, text, ShortcodeReads.IGNORED, MarkdownRenderer.sourceMap(text));
+    }
+
     private String render(ShortcodeContext content, String text, ShortcodeReads reads) {
-        if (text == null) {
-            return null;
-        }
-        String out = expander.expand(content, text, reads);
-        out = MarkdownRenderer.render(out);
+        return text == null ? null : render(content, text, reads, null);
+    }
+
+    /** The pipeline; a null {@code map} marks nothing. */
+    private String render(ShortcodeContext content, String text, ShortcodeReads reads, SourceMap map) {
+        String out = expander.expand(content, text, reads, map);
+        out = MarkdownRenderer.render(out, map);
         return HTMLSanitizer.conditionallySanitize(out);
     }
 
@@ -209,6 +226,11 @@ public class EntryRenderer {
     /** A static page's content, through the same pipeline entries use. */
     public String pageContent(WeblogPage page) {
         return render(page, page.getContent());
+    }
+
+    /** {@link #pageContent}, marked for the editor's preview as {@link #renderMarked} marks. */
+    public String pageContentMarked(WeblogPage page) {
+        return renderMarked(page, page.getContent());
     }
 
     /**

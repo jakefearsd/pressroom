@@ -7039,6 +7039,10 @@
             "type" : "string",
             "deprecated" : true,
             "description" : "Ignored; accepted so older clients keep working. It served a warning about the body repeating the featured image, which no theme does any more."
+          },
+          "sourceMarks" : {
+            "type" : "boolean",
+            "description" : "When true, each top-level block of the HTML carries a class pr-src-<offset>, the offset of its source in the submitted text. For editors; default false."
           }
         }
       },

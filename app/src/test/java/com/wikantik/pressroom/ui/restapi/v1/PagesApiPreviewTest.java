@@ -1,9 +1,12 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import com.wikantik.pressroom.business.EntryRenderer;
+import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.plugins.PluginManager;
+import com.wikantik.pressroom.business.shortcodes.ShortcodeExpander;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -153,5 +156,53 @@ class PagesApiPreviewTest {
         JsonNode problem = send("/v1/weblogs/myblog/pages/p8/preview", "{\"text\":\"t\"}", 404);
 
         assertEquals("page.notFound", problem.get("code").asString());
+    }
+
+    // ------------------------------------------------------------------ source marks
+
+    /** The real pipeline, as the editor's preview runs it. */
+    private void renderForReal() {
+        when(weblogger.getEntryRenderer()).thenReturn(new EntryRenderer(
+                ShortcodeExpander.builtIn(weblogger, mock(MediaFileManager.class)),
+                mock(PluginManager.class)));
+    }
+
+    @Test
+    void previewWithoutSourceMarksIsUnchanged() throws Exception {
+        renderForReal();
+        when(pages.getPage("p1")).thenReturn(page(weblog, "p1", "about", "stored"));
+        String text = "# Title\\n\\nBody";
+
+        for (String flag : new String[] {"", ",\"sourceMarks\":false", ",\"sourceMarks\":null"}) {
+            for (String path : new String[] {"/v1/weblogs/myblog/pages/preview", "/v1/weblogs/myblog/pages/p1/preview"}) {
+                JsonNode view = send(path, "{\"text\":\"" + text + "\"" + flag + "}", 200);
+                assertEquals("<h1 id=\"title\">Title</h1>\n<p>Body</p>\n", view.get("html").asString(), path + flag);
+            }
+        }
+    }
+
+    @Test
+    void previewWithSourceMarksCarriesTheClasses() throws Exception {
+        renderForReal();
+        when(pages.getPage("p1")).thenReturn(page(weblog, "p1", "about", "stored"));
+        String body = "{\"text\":\"# Title\\n\\nBody\",\"sourceMarks\":true}";
+
+        for (String path : new String[] {"/v1/weblogs/myblog/pages/preview", "/v1/weblogs/myblog/pages/p1/preview"}) {
+            JsonNode view = send(path, body, 200);
+            assertEquals("<h1 id=\"title\" class=\"pr-src-0\">Title</h1>\n<p class=\"pr-src-9\">Body</p>\n",
+                    view.get("html").asString(), path);
+            assertTrue(view.get("warnings").isArray(), path);
+        }
+    }
+
+    @Test
+    void previewWithSourceMarksMarksWhatTheEditsProduce() throws Exception {
+        renderForReal();
+        when(pages.getPage("p1")).thenReturn(page(weblog, "p1", "about", "One\n\nTwo"));
+
+        JsonNode view = send("/v1/weblogs/myblog/pages/p1/preview",
+                "{\"edits\":[{\"find\":\"One\",\"replace\":\"First\"}],\"sourceMarks\":true}", 200);
+
+        assertEquals("<p class=\"pr-src-0\">First</p>\n<p class=\"pr-src-7\">Two</p>\n", view.get("html").asString());
     }
 }

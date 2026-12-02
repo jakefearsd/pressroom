@@ -742,6 +742,15 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   theme) and a code block naming no language.
   After them come the SEO body checks' messages (`SeoBodies`, the same findings `audits seo_entry`
   reports; `docs/dev/content-features.md`, SEO). The CLI prints them on stderr, so stdout stays the HTML.
+- **Preview `sourceMarks`** (the editor's click-to-source and scroll sync): `EntryRenderer.renderMarked`
+  / `pageContentMarked`. The expander marks the first element of each tag's output, nested ones
+  too, unless the tag is in code (`MarkdownRenderer.sourceMap` finds fences, indented code and code
+  spans in the text as sent); the Markdown step marks every other top-level block through an
+  `AttributeProvider`, mapping its offset back through the `SourceMap` of top-level replacements
+  (escapes included). An author's own raw HTML block gets no mark. `SourceMarks.strip(marked)` equals
+  the unmarked render, sanitizer on or off (`SourceMarkedRenderingTest` over both fixture files), so
+  the warnings are read from the stripped HTML. The marked path never touches `EntryHtmlCache`, and
+  runs no entry plugin (none in production): its offsets are into the text as sent.
 - **`EntryImports.BUDGET` (60 s) and `MAX_BODY_IMAGES` (10).** Cloudflare ends a request at 100
   seconds, and the entry still has to save after the last fetch; each fetch has its own 30-second
   deadline, so the budget only decides whether a new fetch starts.

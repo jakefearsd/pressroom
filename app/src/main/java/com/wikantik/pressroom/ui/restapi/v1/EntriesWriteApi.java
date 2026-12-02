@@ -19,7 +19,9 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.AnchorTakenException;
 import com.wikantik.pressroom.business.EntryPins;
+import com.wikantik.pressroom.business.EntryRenderer;
 import com.wikantik.pressroom.business.PreviewRendering;
+import com.wikantik.pressroom.business.SourceMarks;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -392,7 +394,8 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
      * shortcodes -- {@code [gallery]}, {@code [map]} -- so this is the only
      * way an agent can see what it is about to publish before actually
      * publishing it. With {@code edits} in place of {@code text}, it renders
-     * what an update with those edits would store.
+     * what an update with those edits would store. With {@code sourceMarks},
+     * each top-level block names its offset in that text.
      */
     @Operation(operationId = "entriesPreview")
     @PostMapping("/{id}/preview")
@@ -403,7 +406,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         FieldErrors errors = new FieldErrors();
         String text = EntryEdits.resolve(errors, body.text(), body.edits(), entry.getText());
         errors.throwIfAny();
-        return renderPreview(entry, text);
+        return renderPreview(entry, text, body.marked());
     }
 
     /**
@@ -427,7 +430,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         WeblogEntry entry = new WeblogEntry();
         entry.setWebsite(weblog);
         entry.setCreatorUserName(user.getUserName());
-        return renderPreview(entry, body.text());
+        return renderPreview(entry, body.text(), body.marked());
     }
 
     /**
@@ -445,8 +448,15 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
      * reports), each a sentence. Their lookups are reads whose queries never
      * flush ({@code FlushModeType.COMMIT}), so they cannot persist the text
      * set below either.
+     *
+     * <p>{@code marked}, the editor's preview, renders the shared pipeline
+     * with source marks ({@code EntryRenderer.renderMarked}): no entry
+     * plugin runs, since the marks are offsets into the text as sent (no
+     * plugin is registered in production). The warnings are read from the
+     * HTML with the marks taken out, so they are the unmarked preview's.
      */
-    private EntryDtos.PreviewView renderPreview(WeblogEntry entry, String text) throws WebloggerException {
+    private EntryDtos.PreviewView renderPreview(WeblogEntry entry, String text, boolean marked)
+            throws WebloggerException {
         // Mutates a JPA-managed entity (when entry came from requireLiveEntry
         // rather than the previewNew scratch path) without saving. Safe only
         // because nothing on this request path calls weblogger.flush() or
@@ -454,9 +464,12 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         // silently persist preview text over the stored entry.
         entry.setText(text == null ? "" : text);
         // as the owner's preview: the editor shows it on the main address (PreviewRendering)
-        String html = PreviewRendering.render(() -> weblogger.getEntryRenderer().transformedText(entry));
-        List<String> warnings = new ArrayList<>(PreviewLint.warnings(html));
-        warnings.addAll(SeoBodies.warnings(weblogger, entry.getWebsite(), entry, html));
+        EntryRenderer renderer = weblogger.getEntryRenderer();
+        String html = PreviewRendering.render(
+                () -> marked ? renderer.renderMarked(entry, entry.getText()) : renderer.transformedText(entry));
+        String unmarked = marked ? SourceMarks.strip(html) : html;
+        List<String> warnings = new ArrayList<>(PreviewLint.warnings(unmarked));
+        warnings.addAll(SeoBodies.warnings(weblogger, entry.getWebsite(), entry, unmarked));
         return new EntryDtos.PreviewView(html, warnings);
     }
 

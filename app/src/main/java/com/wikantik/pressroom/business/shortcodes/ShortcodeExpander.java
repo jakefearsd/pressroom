@@ -27,6 +27,7 @@ import java.util.regex.Matcher;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.SourceMarks;
 import com.wikantik.pressroom.business.Weblogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -146,7 +147,7 @@ public final class ShortcodeExpander {
      * or returns null leaves its shortcode in the output exactly as written.
      */
     public String expand(ShortcodeContext content, String text) {
-        return expand(content, text, ShortcodeReads.IGNORED, 0);
+        return expand(content, text, ShortcodeReads.IGNORED, null);
     }
 
     /**
@@ -154,7 +155,54 @@ public final class ShortcodeExpander {
      * owner of everything a handler looked up beyond the content's weblog.
      */
     public String expand(ShortcodeContext content, String text, ShortcodeReads reads) {
-        return expand(content, text, reads, 0);
+        return expand(content, text, reads, null);
+    }
+
+    /**
+     * {@link #expand(ShortcodeContext, String, ShortcodeReads)}, and with a
+     * {@code map}, for a preview's source marks: the first element of every
+     * tag's output, a nested tag's too, gets the class
+     * {@code pr-src-<offset of its opening bracket>} ({@link SourceMarks})
+     * unless the tag sits in code, and each top-level replacement (an escape
+     * included) is added to {@code map}, so that an offset of the expanded
+     * text can be turned back into one of {@code text}. A null map expands
+     * exactly as the other forms do.
+     */
+    public String expand(ShortcodeContext content, String text, ShortcodeReads reads, SourceMap map) {
+        return expand(content, text, reads, 0, Marking.of(map));
+    }
+
+    /**
+     * Where the text being expanded sits in the text as written, for source
+     * marks: {@code base} is its offset there, and only the top level (the
+     * text as written itself) records its replacements. {@link #NONE} when
+     * nothing is marked.
+     */
+    private record Marking(SourceMap map, int base, boolean top) {
+
+        static final Marking NONE = new Marking(null, 0, false);
+
+        static Marking of(SourceMap map) {
+            return map == null ? NONE : new Marking(map, 0, true);
+        }
+
+        /** The marking of a body that starts at {@code offset} of this text. */
+        Marking inner(int offset) {
+            return map == null ? NONE : new Marking(map, base + offset, false);
+        }
+
+        /** A tag's output, marked with where the tag starts, unless nothing is marked or it is code. */
+        String mark(String html, int tagStart) {
+            int source = base + tagStart;
+            return map == null || !map.marks(source) ? html : SourceMarks.onFirstElement(html, source);
+        }
+
+        /** Records that {@code [from, to)} of this text became {@code [outFrom, outTo)}, at the top level. */
+        void replaced(int from, int to, int outFrom, int outTo) {
+            if (top) {
+                map.add(from, to, outFrom, outTo);
+            }
+        }
     }
 
     /**
@@ -196,7 +244,8 @@ public final class ShortcodeExpander {
             justification = "Lower-cases a shortcode name to look up one of Pressroom's registered handlers, "
                     + "whose names are ASCII; it chooses only which built-in renders the author's content, "
                     + "and EntryRenderer's sanitizing step still follows.")
-    private String expand(ShortcodeContext content, String text, ShortcodeReads reads, int depth) {
+    private String expand(ShortcodeContext content, String text, ShortcodeReads reads, int depth,
+            Marking marking) {
         if (text == null || handlers.isEmpty() || depth > MAX_NESTING_DEPTH
                 || text.indexOf('[') < 0) {
             return text;
@@ -210,7 +259,7 @@ public final class ShortcodeExpander {
         while (last < text.length() && matcher.find(last)) {
             String name = matcher.group(2).toLowerCase(Locale.ROOT);
             ShortcodeHandler handler = handlers.get(name);
-            expandedAnything |= appendPlainText(out, text, last, matcher.start());
+            expandedAnything |= appendPlainText(out, text, last, matcher.start(), marking);
             if (handler == null) {
                 // Unknown shortcode: pass through unchanged (forward-compat).
                 out.append(text, matcher.start(), matcher.end());
@@ -221,7 +270,9 @@ public final class ShortcodeExpander {
             boolean doubledBracket = !matcher.group(1).isEmpty();
             if (doubledBracket && closesDoubled(text, matcher.end())) {
                 // [[name ...]] is the escape form: emit the literal [name ...]
+                int outFrom = out.length();
                 out.append(text, matcher.start() + 1, matcher.end());
+                marking.replaced(matcher.start(), matcher.end() + 1, outFrom, out.length());
                 last = matcher.end() + 1;
                 expandedAnything = true;
                 continue;
@@ -231,9 +282,11 @@ public final class ShortcodeExpander {
                 out.append('[');
             }
             int tagStart = matcher.start() + (doubledBracket ? 1 : 0);
-            Rendered rendered = render(content, text, reads, depth, matcher, name, handler);
+            Rendered rendered = render(content, text, reads, depth, matcher, name, handler, marking);
             if (rendered.replacement() != null) {
-                out.append(rendered.replacement());
+                int outFrom = out.length();
+                out.append(marking.mark(rendered.replacement(), tagStart));
+                marking.replaced(tagStart, rendered.consumedEnd(), outFrom, out.length());
                 expandedAnything = true;
             } else {
                 out.append(text, tagStart, rendered.consumedEnd());
@@ -241,7 +294,7 @@ public final class ShortcodeExpander {
             last = rendered.consumedEnd();
         }
 
-        expandedAnything |= appendPlainText(out, text, last, text.length());
+        expandedAnything |= appendPlainText(out, text, last, text.length(), marking);
         if (!expandedAnything) {
             return text;
         }
@@ -265,7 +318,7 @@ public final class ShortcodeExpander {
      * the author wrote it.
      */
     private Rendered render(ShortcodeContext content, String text, ShortcodeReads reads, int depth,
-            Matcher matcher, String name, ShortcodeHandler handler) {
+            Matcher matcher, String name, ShortcodeHandler handler, Marking marking) {
         boolean selfClosing = ShortcodeSyntax.isSelfClosing(matcher.group(3), matcher.group(4));
         String attributeText = matcher.group(3);
         if (selfClosing) {
@@ -281,7 +334,8 @@ public final class ShortcodeExpander {
         int consumedEnd = matcher.end();
         int closerAt = selfClosing ? -1 : findMatchingCloser(text, name, matcher.end());
         if (closerAt >= 0) {
-            body = expand(content, text.substring(matcher.end(), closerAt), reads, depth + 1);
+            body = expand(content, text.substring(matcher.end(), closerAt), reads, depth + 1,
+                    marking.inner(matcher.end()));
             consumedEnd = closerAt + name.length() + 3; // "[/" + name + "]"
         }
 
@@ -302,14 +356,15 @@ public final class ShortcodeExpander {
      * unescaping {@code [[/name]]} to the literal {@code [/name]} for
      * registered names on the way (the closer counterpart of the
      * {@code [[name ...]]} escape, which the main loop handles because it
-     * matches ShortcodeSyntax.OPEN_TAG). Returns whether anything was unescaped.
+     * matches ShortcodeSyntax.OPEN_TAG), each unescape a replacement for
+     * {@code marking}. Returns whether anything was unescaped.
      */
     @SuppressFBWarnings(
             value = "IMPROPER_UNICODE",
             justification = "Lower-cases a shortcode name to check it against Pressroom's registered ASCII "
                     + "handler names, only to decide whether an escaped closer in the author's text is "
                     + "unescaped.")
-    private boolean appendPlainText(StringBuilder out, String text, int from, int to) {
+    private boolean appendPlainText(StringBuilder out, String text, int from, int to, Marking marking) {
         boolean changed = false;
         int pos = from;
         int idx;
@@ -319,8 +374,10 @@ public final class ShortcodeExpander {
             if (close >= 0 && close + 1 < to && text.charAt(close + 1) == ']'
                     && handlers.containsKey(
                             text.substring(nameStart, close).toLowerCase(Locale.ROOT))) {
-                out.append(text, pos, idx)
-                        .append("[/").append(text, nameStart, close).append(']');
+                out.append(text, pos, idx);
+                int outFrom = out.length();
+                out.append("[/").append(text, nameStart, close).append(']');
+                marking.replaced(idx, close + 2, outFrom, out.length());
                 pos = close + 2;
                 changed = true;
             } else {

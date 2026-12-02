@@ -1535,6 +1535,56 @@ class EntriesWriteApiControllerTest {
         assertNotNull(json.get("html"));
     }
 
+    /** Posts a preview of {@code json} to {@code path}, for an existing entry-1 holding other text. */
+    private tools.jackson.databind.JsonNode previewOfEntry(String path, String json) throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        WeblogEntry entry = new WeblogEntry();
+        entry.setId("entry-1");
+        entry.setWebsite(weblog);
+        entry.setText("stored text");
+        when(weblogger.getWeblogEntryManager().getWeblogEntry("entry-1")).thenReturn(entry);
+
+        String body = mockMvc(controllerFor(weblogger))
+                .perform(post(path)
+                        .requestAttr("actionWeblog", weblog)
+                        .requestAttr("authenticatedUser", aUser("maiia"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return new tools.jackson.databind.ObjectMapper().readTree(body);
+    }
+
+    @Test
+    void previewWithoutSourceMarksIsUnchanged() throws Exception {
+        for (String flag : List.of("", ",\"sourceMarks\":false", ",\"sourceMarks\":null")) {
+            for (String path : List.of("/v1/weblogs/myblog/entries/preview", "/v1/weblogs/myblog/entries/entry-1/preview")) {
+                tools.jackson.databind.JsonNode view = previewOfEntry(path, "{\"text\":\"# Title\\n\\nBody\"" + flag + "}");
+                assertEquals("<h1 id=\"title\">Title</h1>\n<p>Body</p>\n", view.get("html").asString(), path + flag);
+            }
+        }
+    }
+
+    /**
+     * The editor's preview asks for source marks: each top-level block names
+     * its offset in the sent text, and the warnings are those of the HTML
+     * without them (an h1 in the body is one).
+     */
+    @Test
+    void previewWithSourceMarksCarriesTheClasses() throws Exception {
+        for (String path : List.of("/v1/weblogs/myblog/entries/preview", "/v1/weblogs/myblog/entries/entry-1/preview")) {
+            tools.jackson.databind.JsonNode marked = previewOfEntry(path,
+                    "{\"text\":\"# Title\\n\\nBody\",\"sourceMarks\":true}");
+            tools.jackson.databind.JsonNode plain = previewOfEntry(path, "{\"text\":\"# Title\\n\\nBody\"}");
+
+            assertEquals("<h1 id=\"title\" class=\"pr-src-0\">Title</h1>\n<p class=\"pr-src-9\">Body</p>\n",
+                    marked.get("html").asString(), path);
+            assertEquals(plain.get("warnings"), marked.get("warnings"), path);
+            assertFalse(marked.get("warnings").isEmpty(), "the h1 is warned about either way: " + marked);
+        }
+    }
+
     /** Malformed JSON on preview is 400, not the generic 500 handler. */
     @Test
     void previewWithMalformedJsonIsBadRequestNotAnOpaque500() throws Exception {

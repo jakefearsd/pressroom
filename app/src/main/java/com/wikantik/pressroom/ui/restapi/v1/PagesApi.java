@@ -13,7 +13,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.EntryRenderer;
 import com.wikantik.pressroom.business.PreviewRendering;
+import com.wikantik.pressroom.business.SourceMarks;
 import com.wikantik.pressroom.business.StrandRules;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -118,7 +120,8 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
      * Previews an existing page's unsaved text, as {@code PageEditController#pageEditPreview} does: rendered
      * through {@code EntryRenderer.pageContent} (shortcodes, Markdown, sanitizer) on a scratch page carrying
      * the stored page's id, slug and parent, so nothing is saved. A trashed page is a 404, as for a read. With {@code edits}
-     * in place of {@code text}, it renders what an update with those edits would store.
+     * in place of {@code text}, it renders what an update with those edits would store. With {@code sourceMarks},
+     * each top-level block names its offset in that text ({@code EntryRenderer.pageContentMarked}).
      */
     @Operation(operationId = "pagesPreview")
     @PostMapping("/{id}/preview")
@@ -129,7 +132,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         FieldErrors errors = new FieldErrors();
         String text = EntryEdits.resolve(errors, body.text(), body.edits(), page.getContent());
         errors.throwIfAny();
-        return renderPreview(page.getWeblog(), page, text);
+        return renderPreview(page.getWeblog(), page, text, body.marked());
     }
 
     /** Previews text for a page that does not exist yet; {@code edits} need a stored text, so here they are a 400. */
@@ -140,14 +143,20 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         if (EntryEdits.sent(body.edits())) {
             throw ApiException.problemOnField("edits", ProblemCode.EDITS_PREVIEW_NEEDS_ID);
         }
-        return renderPreview(requireActionWeblog(request), null, body.text());
+        return renderPreview(requireActionWeblog(request), null, body.text(), body.marked());
     }
 
-    /** Renders as the owner's preview ({@link PreviewRendering}): the editor shows it on the main address. */
-    private EntryDtos.PreviewView renderPreview(Weblog weblog, WeblogPage stored, String text) {
+    /**
+     * Renders as the owner's preview ({@link PreviewRendering}): the editor shows it on the main address.
+     * Marked or not, the warnings are those of the HTML without marks.
+     */
+    private EntryDtos.PreviewView renderPreview(Weblog weblog, WeblogPage stored, String text, boolean marked) {
+        WeblogPage scratch = PageRules.previewScratch(weblog, stored, text);
+        EntryRenderer renderer = weblogger.getEntryRenderer();
         String html = PreviewRendering.render(
-                () -> weblogger.getEntryRenderer().pageContent(PageRules.previewScratch(weblog, stored, text)));
-        return new EntryDtos.PreviewView(html, new ArrayList<>(PreviewLint.warnings(html)));
+                () -> marked ? renderer.pageContentMarked(scratch) : renderer.pageContent(scratch));
+        String unmarked = marked ? SourceMarks.strip(html) : html;
+        return new EntryDtos.PreviewView(html, new ArrayList<>(PreviewLint.warnings(unmarked)));
     }
 
     @Operation(operationId = "pagesCreate")
