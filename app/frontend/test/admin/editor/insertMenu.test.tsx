@@ -61,6 +61,17 @@ describe('the Insert menu', () => {
     expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
   });
 
+  // A click into the preview iframe: its mousedown never reaches this document, and the focus leaves the window
+  // (relatedTarget null), so only the window's own blur tells the menu.
+  it('closes when the window loses focus, as on a click into the preview frame', async () => {
+    setup();
+    await userEvent.click(toggle());
+    expect(screen.getByRole('menu')).toHaveClass('show');
+    act(() => { window.dispatchEvent(new FocusEvent('blur')); });
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('ArrowDown and ArrowUp move between items, wrapping', async () => {
     setup();
     await userEvent.click(toggle());

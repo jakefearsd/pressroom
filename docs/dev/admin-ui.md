@@ -82,7 +82,7 @@ server-rendered is listed under "What stays JSP, and why".
   each card in the group its own `group` names, in the order `INSERT_ORDER` (`shortcodeCards.ts`) gives (a card's
   `group` is derived from it). A card not named in `INSERT_ORDER` goes at the end of its group, never dropped, and
   `shortcodeCards.test.ts` fails until the order names it. It closes like a menu: on Escape (focus back on the button), a mousedown outside,
-  focus leaving it, a pick, or the toolbar being disabled (Full preview); arrow keys move between items and open it
+  focus leaving it, the window losing focus (a click into the preview frame sends no mousedown here), a pick, or the toolbar being disabled (Full preview); arrow keys move between items and open it
   from the button. It only reports the pick: the host inserts the snippet or opens the block form. `CodeMirrorField` wraps `src/editor.js`, which also builds the highlighter; there is no
   separate editor bundle any more. **Test seams** the browser suite names (`it/support/Editor.java`):
   `window.pressroomGetEntryText`, `window.pressroomSetEntryText` (`CodeMirrorField`) and

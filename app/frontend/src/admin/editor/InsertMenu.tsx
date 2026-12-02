@@ -19,7 +19,8 @@ function cardsOf(cards: readonly ShortcodeCard[], group: ShortcodeGroup): Shortc
 
 /**
  * The toolbar's Insert menu: the cards in two labelled groups, closing on Escape (focus back on the button), a
- * click outside, focus leaving, or a pick. It only reports the pick; what a card does stays with the host.
+ * click outside, focus leaving (the window losing focus too, as on a click into the preview frame), or a pick. It
+ * only reports the pick; what a card does stays with the host.
  * Group labels: editor.insert.group.blocks editor.insert.group.content
  */
 export function InsertMenu({ cards, onPick, disabled = false }: {
@@ -44,8 +45,15 @@ export function InsertMenu({ cards, onPick, disabled = false }: {
     const away = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
+    // A click into the preview iframe sends no mousedown here and blurs with no relatedTarget: the window's own blur
+    // (fired only when this window loses focus, never for focus moving inside it) is what closes the menu then.
+    const left = () => { setOpen(false); };
     document.addEventListener('mousedown', away);
-    return () => { document.removeEventListener('mousedown', away); };
+    window.addEventListener('blur', left);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      window.removeEventListener('blur', left);
+    };
   }, [open]);
 
   const move = (event: KeyboardEvent, step: number) => {
