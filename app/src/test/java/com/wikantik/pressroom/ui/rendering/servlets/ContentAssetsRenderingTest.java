@@ -171,10 +171,10 @@ class ContentAssetsRenderingTest {
                 }
             }
         }
-        assertEquals(25, checked,
-                "the map assets are called from 25 heads (5 per article theme, 6 in the site theme with "
-                        + "its page preview shell, frontpage's header, the three shared fallbacks); a change "
-                        + "in that count needs a look at whether the new head renders content");
+        assertEquals(28, checked,
+                "the map assets are called from 28 heads (6 per article theme and the site theme, each "
+                        + "with its page preview shell, frontpage's header, the three shared fallbacks); a "
+                        + "change in that count needs a look at whether the new head renders content");
         assertTrue(missing.isEmpty(), "heads without exactly one content-asset call: " + missing);
     }
 

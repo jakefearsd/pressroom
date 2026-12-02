@@ -50,7 +50,7 @@ class ThemeMediaCspTest {
 
     @Test
     void theScanSeesEveryShippedPolicy() throws IOException {
-        assertEquals(27, policies().size(), "22 theme templates and 5 default weblog templates carry a policy");
+        assertEquals(30, policies().size(), "25 theme templates and 5 default weblog templates carry a policy");
     }
 
     @Test

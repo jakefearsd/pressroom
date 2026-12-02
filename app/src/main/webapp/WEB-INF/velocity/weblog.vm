@@ -2536,9 +2536,11 @@ document.addEventListener('click', function (event) {
       }
     }
   }
+  // A submit control is one that submits a form: an untyped button outside
+  // a form submits nothing, so its click goes through.
   var control = target.closest('button, input');
   if (target.closest('a[href]')
-      || (control && (control.type === 'submit' || control.type === 'image'))) {
+      || (control && control.form && (control.type === 'submit' || control.type === 'image'))) {
     event.preventDefault();
   }
 }, true);

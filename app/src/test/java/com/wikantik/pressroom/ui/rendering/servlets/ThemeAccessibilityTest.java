@@ -81,8 +81,9 @@ class ThemeAccessibilityTest {
     }
 
     /**
-     * A theme's {@code _preview} shell, which is a frame body rather than a
-     * page and is exempt from the skip-link rule below.
+     * A theme's {@code _preview} shell (or the page editor's
+     * {@code _previewPage}), which is a frame body rather than a page and is
+     * exempt from the skip-link rule below.
      *
      * <p>The shell is what the entry editor loads into its preview iframe:
      * the theme's stylesheet and asset macros wrapped around one empty
@@ -100,7 +101,8 @@ class ThemeAccessibilityTest {
      * page is held to the rule like every other template.
      */
     private static boolean isPreviewShell(Path template, String src) {
-        return "preview.vm".equals(template.getFileName().toString())
+        String file = template.getFileName().toString();
+        return ("preview.vm".equals(file) || "previewPage.vm".equals(file))
                 && src.contains("id=\"previewArticle\"");
     }
 

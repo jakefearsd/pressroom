@@ -65,6 +65,14 @@ class PagePreviewShellRenderingTest {
 
     private static final List<String> BUNDLED_THEMES = List.of("journal", "travel", "portfolio", "frontpage", "site");
 
+    /** The themes that ship their own {@code _previewPage}; frontpage and a custom theme get the shared one. */
+    private static final List<String> THEMED_PAGE_SHELLS = List.of("journal", "travel", "portfolio", "site");
+
+    /** An opening tag: its name and its attributes. */
+    private static final Pattern OPENING_TAG = Pattern.compile("<([a-z][a-z0-9]*)\\b([^>]*)>");
+
+    private static final Pattern CLASS_ATTRIBUTE = Pattern.compile("\\bclass=\"([^\"]*)\"");
+
     private static final Pattern CSP = Pattern.compile(
             "<meta http-equiv=\"Content-Security-Policy\" content=\"([^\"]*)\">");
 
@@ -164,19 +172,53 @@ class PagePreviewShellRenderingTest {
         }
     }
 
+    /**
+     * A theme's page shell is laid out by the classes its published page uses: the opening tags from the
+     * page template's {@code main} to the element holding the page's text, read from that theme's own
+     * {@code page.vm}, appear in the shell in the same order with the same classes, the title element
+     * empty and marked {@code #previewTitle}, the text element marked {@code #previewArticle}. Read from
+     * the source, so a page template that changes its column is a shell that must change with it.
+     */
     @Test
-    void aCustomThemeFallsBackToTheSharedPageShell() throws Exception {
-        switchTheme(WeblogTheme.CUSTOM);
+    void eachThemedPageShellCarriesItsPageTemplatesColumn() throws Exception {
+        for (String theme : THEMED_PAGE_SHELLS) {
+            switchTheme(theme);
+            String source = Files.readString(Path.of("src/main/webapp/themes", theme, "page.vm"), StandardCharsets.UTF_8);
+            int main = source.indexOf("<main");
+            int text = source.indexOf("$!model.page.renderedContent");
+            assertTrue(main >= 0 && text > main, theme + ": page.vm has a main and the page's text in it");
+            List<String> published = classesOfOpeningTags(source.substring(main, text));
 
-        String html = pageShell();
+            String html = pageShell();
+            int shellMain = html.indexOf("<main");
+            int article = html.indexOf("id=\"previewArticle\"");
+            assertTrue(shellMain >= 0 && article > shellMain, theme + ": the shell's main holds the article:\n" + html);
+            List<String> shell = classesOfOpeningTags(html.substring(shellMain, html.indexOf('>', article) + 1));
 
-        assertTrue(html.contains("<h1 class=\"pressroom-preview-title\" id=\"previewTitle\"></h1>"), html);
-        assertTrue(html.contains("<article id=\"previewArticle\" class=\"pressroom-preview-prose pressroom-content\">"),
-                "the shared page shell's article, in the content-assets scope:\n" + html);
-        assertTrue(html.contains("max-width: 72rem"), "a page's wide column, not a post's measure:\n" + html);
-        assertFalse(html.contains("max-width: 46rem"), "not the entry shell's column:\n" + html);
-        assertTrue(html.contains("addEventListener('message'"), html);
-        assertNoUnresolvedReferences(html);
+            assertEquals(published, shell, theme + ": the shell's column is the page's column");
+            assertTrue(html.contains("<h1 class=\"" + classOf(published, "h1") + "\" id=\"previewTitle\"></h1>"),
+                    theme + ": the page's own h1, empty until the editor sends the title:\n" + html);
+            assertFalse(html.contains("pressroom-preview-main"), theme + ": not the shared shell:\n" + html);
+            assertNoUnresolvedReferences(html);
+        }
+    }
+
+    /** Frontpage ships no {@code _previewPage} and a custom theme has none: both get the shared page shell. */
+    @Test
+    void frontpageAndACustomThemeFallBackToTheSharedPageShell() throws Exception {
+        for (String theme : List.of("frontpage", WeblogTheme.CUSTOM)) {
+            switchTheme(theme);
+
+            String html = pageShell();
+
+            assertTrue(html.contains("<h1 class=\"pressroom-preview-title\" id=\"previewTitle\"></h1>"), theme + ":\n" + html);
+            assertTrue(html.contains("<article id=\"previewArticle\" class=\"pressroom-preview-prose pressroom-content\">"),
+                    theme + ": the shared page shell's article, in the content-assets scope:\n" + html);
+            assertTrue(html.contains("max-width: 72rem"), theme + ": a page's wide column, not a post's measure:\n" + html);
+            assertFalse(html.contains("max-width: 46rem"), theme + ": not the entry shell's column:\n" + html);
+            assertTrue(html.contains("addEventListener('message'"), html);
+            assertNoUnresolvedReferences(html);
+        }
     }
 
     /**
@@ -197,18 +239,20 @@ class PagePreviewShellRenderingTest {
     }
 
     /**
-     * The page shell previews under the policy the published page has: the theme's page template's
-     * policy (site's own {@code page.vm}; for the shared shell, the shared {@code page.vm}) with the
-     * one directive a framed document needs, {@code frame-ancestors 'self'} for {@code 'none'}.
+     * The page shell previews under the policy the published page has: the theme's own {@code page.vm}
+     * policy (for the shared shell, the shared {@code page.vm}'s) with the one directive a framed
+     * document needs, {@code frame-ancestors 'self'} for {@code 'none'}.
      */
     @Test
     void thePageShellCspMatchesThePageTemplateExceptFrameAncestors() throws Exception {
-        switchTheme("site");
-        String site = pageShell();
-        assertTrue(site.contains("id=\"previewTitle\""), "site's page shell:\n" + site);
-        assertEquals(framed(cspOfSource("themes/site/page.vm")), cspOf(site), "site");
+        for (String theme : THEMED_PAGE_SHELLS) {
+            switchTheme(theme);
+            String themed = pageShell();
+            assertTrue(themed.contains("id=\"previewTitle\""), theme + "'s page shell:\n" + themed);
+            assertEquals(framed(cspOfSource("themes/" + theme + "/page.vm")), cspOf(themed), theme);
+        }
 
-        switchTheme("journal");
+        switchTheme("frontpage");
         String shared = pageShell();
         assertTrue(shared.contains("id=\"previewTitle\""), "the shared page shell:\n" + shared);
         assertEquals(framed(cspOfSource("WEB-INF/velocity/templates/weblog/page.vm")), cspOf(shared),
@@ -216,6 +260,22 @@ class PagePreviewShellRenderingTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Each opening tag in {@code markup} as {@code name.class list} ({@code name.} without a class). */
+    private static List<String> classesOfOpeningTags(String markup) {
+        List<String> tags = new java.util.ArrayList<>();
+        Matcher tag = OPENING_TAG.matcher(markup);
+        while (tag.find()) {
+            Matcher cls = CLASS_ATTRIBUTE.matcher(tag.group(2));
+            tags.add(tag.group(1) + "." + (cls.find() ? cls.group(1) : ""));
+        }
+        return tags;
+    }
+
+    private static String classOf(List<String> tags, String name) {
+        return tags.stream().filter(t -> t.startsWith(name + ".")).findFirst()
+                .map(t -> t.substring(name.length() + 1)).orElseThrow();
+    }
 
     private String pageShell() throws Exception {
         return preview("shell", "true", "kind", "page");

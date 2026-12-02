@@ -81,11 +81,8 @@ class PageIT extends PressroomIT {
      */
     private static final String PAGE_EDIT_ON_SHARED = PagesMediaApp.newPage(WEBLOG_HANDLE);
 
-    /**
-     * A page previews in a page shell; journal ships none of its own, so it is the shared one, whose
-     * article carries the shared prose class (the theme's stylesheet still applies around it).
-     */
-    private static final String PREVIEW_ARTICLE = "#previewArticle.pressroom-preview-prose";
+    /** A page previews in journal's own page shell, so its text carries journal's prose class, qj-prose. */
+    private static final String PREVIEW_ARTICLE = "#previewArticle.qj-prose";
 
     /** The push is debounced by 400ms and then round-trips to the server. */
     private static final Duration RENDER = Duration.ofSeconds(5);
@@ -430,6 +427,12 @@ class PageIT extends PressroomIT {
                         + "var e = new SubmitEvent('submit', {bubbles: true, cancelable: true});"
                         + "form.dispatchEvent(e); return e.defaultPrevented;"),
                         "the shell cancels a submission");
+                // A button that submits nothing (no form) is not a submit control: its click goes through.
+                assertEquals(Boolean.FALSE, executeJavaScript("var b = document.createElement('button');"
+                        + "b.textContent = 'Not a submit'; document.body.appendChild(b);"
+                        + "var e = new MouseEvent('click', {bubbles: true, cancelable: true});"
+                        + "b.dispatchEvent(e); b.remove(); return e.defaultPrevented;"),
+                        "the shell leaves a button outside a form alone");
             });
         } finally {
             $(Editor.PREVIEW_OFF).click();

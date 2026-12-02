@@ -1,0 +1,46 @@
+#**
+The page editor's live-preview shell for Portfolio: preview.vm shaped like page.vm.
+
+A page on this theme is laid out by page.vm, so its preview is too: the same
+body, main and article classes and the page's own h1, the title (previewTitle)
+and the text (previewArticle) left empty for the editor to fill over
+postMessage (the showPreviewShellScript macro). Like preview.vm it is a frame
+body, not a page: no header, no nav, no footer. The head is preview.vm's,
+policy included; PagePreviewShellRenderingTest reads page.vm and fails when
+this column stops matching it.
+*#
+<!doctype html>
+<html lang="$model.weblog.getLanguageTag()">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    ## permalink.vm's policy with one directive changed: frame-ancestors
+    ## 'self' rather than 'none', because this document is MEANT to be framed
+    ## by the editor on the same origin. Everything else is byte-identical --
+    ## a preview must not render under a policy the published page lacks.
+    ## No font-src, exactly as this theme's other pages: portfolio uses
+    ## system fonts only.
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'">
+    <title>Preview</title>
+    <link rel="stylesheet" href="$model.weblog.stylesheet">
+    ## The audience assets are deliberately absent: a [contact] or [subscribe]
+    ## form in a preview would be a live, posting form on unsaved text.
+    #showGalleryGridStyles()
+    #showGalleryAssets()
+    #showMapAssets()
+    #showContentAssets()
+    #showEmbedAssets()
+    #showPreviewShellScript()
+</head>
+<!-- page preview shell -->
+<body class="pf#if($model.weblog.wideLayout) pf-wide#end">
+<main class="pf-main pf-main-entry">
+    <article class="pf-entry">
+        <div class="pf-entry-body">
+            <h1 class="pf-entry-title" id="previewTitle"></h1>
+            <div id="previewArticle" class="pf-entry-content"></div>
+        </div>
+    </article>
+</main>
+</body>
+</html>
