@@ -750,7 +750,16 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   (escapes included). An author's own raw HTML block gets no mark. `SourceMarks.strip(marked)` equals
   the unmarked render, sanitizer on or off (`SourceMarkedRenderingTest` over both fixture files), so
   the warnings are read from the stripped HTML. The marked path never touches `EntryHtmlCache`, and
-  runs no entry plugin (none in production): its offsets are into the text as sent.
+  runs no entry plugin (none in production): its offsets are into the text as sent. All four preview
+  routes take it (`EntryDtos.PreviewRequest.sourceMarks`; `entries/preview`, `entries/{id}/preview`,
+  `pages/preview`, `pages/{id}/preview`); the editor always sends it, and what the frame does with the
+  marks is entries.md, "Live preview". **Known limits**: prose inside a `[section]` body has no mark of its
+  own (the section handler renders its body's Markdown itself, so its paragraphs are not top-level blocks;
+  a shortcode nested there is marked), nor has an author's raw HTML block; both belong to the nearest
+  marked block around them. And `MarkdownRenderer.sourceMap` finds code by parsing the text as sent, so it
+  cannot see code that only the section's own rendering makes: a shortcode inside a `[section]` body whose
+  output lands in an indented code block of that body is marked anyway, and the preview can then show the
+  mark as text. Preview-only.
 - **`EntryImports.BUDGET` (60 s) and `MAX_BODY_IMAGES` (10).** Cloudflare ends a request at 100
   seconds, and the entry still has to save after the last fetch; each fetch has its own 30-second
   deadline, so the budget only decides whether a new fetch starts.

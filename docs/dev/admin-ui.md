@@ -71,9 +71,18 @@ server-rendered is listed under "What stays JSP, and why".
   text/html named .mp4 is never offered. `hideCaptions` is for the insert choosers (a `.vtt` is not insertable alone).
   It does not close itself; the host unmounts it in `onSelect` or `onCancel`.
 - **`editor/CodeMirrorField` + `editor/EditorSurface`**: the Markdown surface the entry and page editors share
-  (`kind="page"` picks the page preview routes): toolbar, write/split/preview with the weblog's theme in the frame,
-  media insert, shortcodes (`shortcodeCards.ts`), word count and reading time. A page has one save, so Ctrl+S and
-  Ctrl+Enter both save. `CodeMirrorField` wraps `src/editor.js`, which also builds the highlighter; there is no
+  (`kind="page"` picks the page preview routes and shell, and `title` is shown above a page's preview): toolbar, the
+  preview's place (off, side, full) and device width (phone, desktop) with the weblog's theme in the frame, media
+  insert, shortcodes (`shortcodeCards.ts`), word count and reading time. The surface fills the window under the
+  page's header (`useSurfaceTop`). The preview, its two stored settings, the source marks and the messages between
+  the editor and the frame: entries.md, Entry editing, "Live preview". A page has one save, so Ctrl+S and
+  Ctrl+Enter both save.
+- **`editor/InsertMenu`**: the toolbar's Insert menu (`#shortcodeInsertMenu`, button `#shortcodeInsertButton`),
+  `<InsertMenu cards onPick disabled? />`. Two labelled groups, page blocks then content (`editor.insert.group.*`),
+  each listed in the order `INSERT_ORDER` (`shortcodeCards.ts`) gives (a card's `group` is derived from it). A card
+  not named in `INSERT_ORDER` is not listed. It closes like a menu: on Escape (focus back on the button), a mousedown outside,
+  focus leaving it, a pick, or the toolbar being disabled (Full preview); arrow keys move between items and open it
+  from the button. It only reports the pick: the host inserts the snippet or opens the block form. `CodeMirrorField` wraps `src/editor.js`, which also builds the highlighter; there is no
   separate editor bundle any more. **Test seams** the browser suite names (`it/support/Editor.java`):
   `window.pressroomGetEntryText`, `window.pressroomSetEntryText` (`CodeMirrorField`) and
   `window.pressroomUploadImages` (`EditorSurface`). They are production code; do not remove or rename them.
@@ -249,7 +258,12 @@ Current facts about screens, by area.
   page trash shows the retention from `meta.pageTrashRetentionDays`; uploads share description, copyright and tags
   by PATCH afterwards; search sends `q`, `type`, `largerThan` (bytes), `tags`; Delete folder is offered for an
   empty, non-default folder; Replace file (`PUT .../media/{id}/content`) is sent first on Save; Crop loads the
-  Cropper.js v2 webjar on demand (`crop.ts`).
+  Cropper.js v2 webjar on demand (`crop.ts`). The page editor's rail links every saved page, draft or published, to
+  its full preview (`#pageFullPreview`, `?previewPage=<id>` on the authoring preview route, the saved text: entries.md,
+  "Full preview of a saved page") and a published one to its address (`#pageViewLink`, `pageEdit.viewPage`). The
+  Navigation box has no nav-order field, and with a menu `#pageNavMenuLine` (`pageEdit.nav.menuDecides`, a link to
+  the Menu screen) replaces "Show in navigation"; the Pages list orders by row and drops its flag column then
+  (entries.md, "Nav order").
 - **Settings, create, theme, templates, stylesheet, members, inbox, remove**: `subscribeForm` is
   `on`/`offNoList`/`offNotConfigured`, `customDomainOutsideCertZone` is the "no wildcard certificate" warning,
   `GET /v1/meta` carries `maxEntriesPerPage`; create-weblog prefills from `GET /v1/me/profile`. The theme preview is

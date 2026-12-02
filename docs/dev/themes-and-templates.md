@@ -242,6 +242,40 @@ space (`GET /v1/admin/site-theme`).
   is the blog's own when it names one ("The favicon" below), else the install's.
 
 ## Templates
+- **The editors' preview shells.** `PreviewServlet` with `?shell=true` serves
+  the frame the editor's live preview fills (entries.md, "Live preview"): for
+  an entry, the theme's `_preview` template, else the shared
+  `templates/weblog/preview.vm`; with `&kind=page`, for the page editor, the
+  theme's `_previewPage`, else the shared `templates/weblog/previewPage.vm` (a
+  page-wide neutral column with `pressroom-preview-*` classes; frontpage and a
+  custom theme get it). `site`, `journal`, `travel` and `portfolio` each ship a
+  `previewPage.vm`, declared in `theme.xml` as a hidden custom template named
+  `_previewPage` (`navbar` false, `text/html`); a custom theme supplies one the
+  same way, and until it does its pages preview in the shared shell. A shell is
+  a frame body, not a page: the theme's stylesheet, the asset macros
+  (gallery grid styles, gallery, map, content, embed) and the
+  showPreviewShellScript macro, around an empty `#previewArticle` (and, in a
+  page shell, an empty `#previewTitle` the editor fills with the page title).
+  No audience assets (a `[contact]` or `[subscribe]` form would post unsaved
+  text), and no colophon, skip link or favicon (`ThemeColophonTest`'s
+  `NOT_A_PAGE`; the `isPreviewShell` exemptions in `ThemeAccessibilityTest` and
+  `ThemePolishTest`). Its Content-Security-Policy is its page template's with
+  `frame-ancestors 'self'` for `'none'`
+  (`PagePreviewShellRenderingTest.thePageShellCspMatchesThePageTemplateExceptFrameAncestors`).
+  Links and forms in every shell are inert (the shell script cancels them).
+  **A theme's page shell keeps the structural classes of its `page.vm`**: the
+  opening tags from `page.vm`'s `main` to the element holding the page's text
+  appear in the shell in the same order with the same classes, the title
+  element empty and marked `#previewTitle`, the text element `#previewArticle`
+  (`PagePreviewShellRenderingTest.eachThemedPageShellCarriesItsPageTemplatesColumn`,
+  read from the sources). A change to a theme's page column changes its
+  `previewPage.vm` in the same commit. The entry shell (`?shell=true` without
+  `kind=page`) is pinned byte for byte, theme by theme, against
+  `preview-shell-golden-<theme>.html` beside that test (inline style and script
+  bodies, cache stamps and webjar versions elided). A full preview of a saved
+  page (`?previewPage=<id>`, no `shell`) is not a shell: it renders the
+  theme's `_page`, else `templates/weblog/page.vm` (entries.md, "Full preview
+  of a saved page").
 - Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit
   screens call it); it resolves client ids through `WeblogOwnership` (pinned by
   `TemplatesApiTest`).
@@ -910,9 +944,10 @@ footer form's input styles for `.XX-header .site-search`.
 
 The `showContentAssets` macro in `WEB-INF/velocity/weblog.vm` styles and
 enhances Markdown content for readers. It is called beside the map assets in
-all 18 heads that call those (each article theme's `weblog`, `permalink`,
-`searchresults`, `page` and `preview` templates, frontpage's `_header`, and the
-shared `templates/weblog/page.vm` and `preview.vm`). `ContentAssetsRenderingTest`
+all 28 heads that call those (the `weblog`, `permalink`, `searchresults`,
+`page`, `preview` and `previewPage` templates of journal, portfolio, travel and
+site, frontpage's `_header`, and the shared `templates/weblog/page.vm`,
+`preview.vm` and `previewPage.vm`). `ContentAssetsRenderingTest`
 renders every one and also scans the sources, so a new head that calls the
 map assets without this macro fails the build.
 

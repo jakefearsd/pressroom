@@ -1231,7 +1231,13 @@ with no entry to apply them to, `edits` is a 400. `"sourceMarks": true` (for
 editors; pages take it too) puts a class `pr-src-<offset>` on each top-level
 block of `html`, the offset (UTF-16 code units) of its source in the text
 rendered; the warnings are the same as without it. Absent or false, the
-response is unchanged.
+response is unchanged. It is what lets an editor find the source of a block
+clicked in the preview and scroll the two side by side; published HTML never
+carries a mark. Two known limits: an author's own raw HTML block, and prose
+inside a `[section]` body, carry no mark of their own (they belong to the
+nearest marked block around them); and a shortcode whose output lands in an
+indented code block inside a `[section]` body can show its mark as text
+(`class="pr-src-..."`) in the marked preview.
 
 ### Smaller responses
 

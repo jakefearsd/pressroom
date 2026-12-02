@@ -306,7 +306,14 @@ the root pass cannot (`SeoController.robots()`'s test had hardcoded the buggy ur
 or the empty invitation: `#pages-list-marker` exists while the query is still loading), `savePage` (waits for the
 editor's status to read "Saved": a save is an XHR, not a navigation, and a banner alone cannot tell this save from the
 last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` fall
-back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry). `MediaCropIT` has no hidden-lightbox race (a `ResizeObserver` seeds the selection whenever the canvas gets a size).
+back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry).
+The editor's preview is driven through `Editor`'s selectors: `PREVIEW_OFF`/`PREVIEW_SIDE`/`PREVIEW_FULL`
+(`#editorPreviewPlace button[data-value=...]`) and `WIDTH_PHONE`/`WIDTH_DESKTOP` (`#editorPreviewWidth`); the old
+`#editorMode` write/split/preview buttons are gone. The setting persists in the browser's `localStorage`, so a class
+sets the place it needs rather than assuming Off. `Editor.withViewport` runs a body at an exact viewport size and
+restores the window; `Editor.assertSurfaceReachesViewportFoot` checks the surface fills the window. Since CodeMirror
+fills its pane (entries.md, "Live preview"), a click in the middle of the editor lands below short text and puts the
+caret at its end: an assertion on where typed text appears in the preview finds it by text, not as the first `p`. `MediaCropIT` has no hidden-lightbox race (a `ResizeObserver` seeds the selection whenever the canvas gets a size).
 
 `VideoAudioIT` (Sites phase 5) uploads `clip.webm` (16 KB, 3 s VP8, made with ffmpeg; WebM because every Chrome build
 plays VP8) into a weblog of its own and plays, seeks and measures it in the reader's browser. **Test resources are

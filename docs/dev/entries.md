@@ -91,14 +91,9 @@ index built before the removal until the entry's document is replaced
   use those and the `Editor` test helper, never CM6's API.
   `pressroomEditorChangeListeners` is the fourth seam: every change-driven
   feature (autosave, live preview, word count) pushes a listener onto it.
-  **Live preview is theme-true**: an iframe onto `PreviewServlet?shell=true`,
-  which resolves the theme's own `_preview` template (or a shared shell) so
-  the pane carries the weblog's real stylesheet; the editor posts rendered
-  fragments over `postMessage` after each debounced render, and the
-  `showPreviewShellScript` macro (`weblog.vm`) swaps `#previewArticle`'s
-  content and calls `window.pressroomPreviewInit` so galleries/maps/embeds
-  initialise. Paste/drop of an image posts to the media upload endpoint (the
-  REST API's `MediaUploads` helper) and inserts an `[image]` shortcode.
+  The live preview has its own bullet below. Paste/drop of an image posts to
+  the media upload endpoint (the REST API's `MediaUploads` helper) and inserts
+  an `[image]` shortcode.
 - **Autosave is LOCAL ONLY; there is no server endpoint** (`localStorage`;
   React `useDraftKeeper`/`drafts.ts`, for entries and pages alike). A server endpoint would multiply `weblogentry_revision` rows
   against `entry.revisions.retention`'s default **-1, keep everything** (see
@@ -134,6 +129,93 @@ index built before the removal until the entry's document is replaced
   `change`), and stays despite drafts.
 - **Preview** is server-side (the preview endpoints in `EntriesWriteApi` and
   `PagesApi`): only the server can expand shortcodes.
+- **Live preview** (approved controls: `docs/design/editor/editor-writing-surface.html`;
+  `app/frontend/src/admin/editor/`: `PreviewPane.tsx`, `previewSettings.ts`, `previewScale.ts`,
+  `previewSync.ts`, `useSurfaceTop.ts`; the frame's half is the showPreviewShellScript macro in
+  `WEB-INF/velocity/weblog.vm`). The pane is a sandboxed iframe (`allow-scripts allow-same-origin`) onto
+  `/pressroom-ui/authoring/preview/<handle>/?shell=true` (`&kind=page` from the page editor), the theme's own
+  shell (themes-and-templates.md, Templates, "The editors' preview shells"), so the text is set in the
+  weblog's real stylesheet. Rendered HTML never enters the admin document. At most one render is in flight,
+  `PREVIEW_DEBOUNCE_MS` (400) after the last change; edits meanwhile collapse into one follow-up. Nothing
+  renders while the preview is off.
+  - **Two settings, not a mode.** Place (`off`, `side`, `full`; the toolbar's `#editorPreviewPlace`) and
+    width (`phone`, `desktop`; `#editorPreviewWidth`, shown only while the preview is on), each a group of
+    `role="radio"` buttons with `data-value`. They are stored together, as JSON `{place, width}`, in
+    `localStorage` under `pressroom.editor.preview.v2:<context path>`: per browser and install, not per
+    entry. A value under the old `pressroom.editor.mode.v1:<context path>` key (`write`, `split`,
+    `preview`) is read as `off`, `side`, `full` at Desktop; anything unreadable is `off` at Desktop. The
+    surface carries `data-preview="<place>"`, which the CSS keys on (Side is two columns, stacked under
+    760px). In Full the formatting tools, the Insert menu and Edit block are disabled, and an open Insert
+    menu closes.
+  - **Real widths.** The frame is laid out at `DEVICE_WIDTH` (Desktop 1280, Phone 390 CSS pixels), so the
+    theme's media queries answer as on that device, and scaled to fit the pane (`frameBox`: scale
+    `min(1, pane width / device width)`, the frame's unscaled height `pane height / scale`, centred by a
+    left margin; `transform-origin: 0 0`). The pane's size is watched with a `ResizeObserver`.
+    `.editor-preview-stage` clips the unscaled box so the pane never scrolls; the frame scrolls itself.
+  - **The surface fills the window.** `.editor-surface` is
+    `height: max(420px, calc(100vh - var(--editor-above-surface, 310px)))`. `useSurfaceTop` sets
+    `--editor-above-surface` to the surface's document top plus `SURFACE_BOTTOM_MARGIN` (24px), measured on
+    mount, on a window resize and through a `ResizeObserver` on `document.body` (a header that wraps, a
+    banner). The 310px is only the first paint. ITs: `Editor.assertSurfaceReachesViewportFoot`.
+  - **CodeMirror's own scroller must be what scrolls.** `editor.js` wraps CodeMirror in
+    `.pressroom-editor`. That wrapper had no height, so `.cm-editor { height: 100% }` resolved to nothing:
+    the editor grew to its text and `.editor-write` (overflow auto) scrolled in its place. `view.scrollDOM`
+    then never fired `scroll`, and editor-to-preview scroll sync never ran in the real app, while every
+    jsdom test passed (they fire `scroll` on the scroller directly). `.editor-write .pressroom-editor
+    { height: 100% }` (`pressroom-editor.css`) is load-bearing. A change to the editor's wrapper or the
+    panes' layout must keep a bounded `.cm-editor` with `.cm-scroller` overflowing, and be checked in a
+    browser (`PageIT.scrollingTheEditorToTheLastBlockBringsItIntoTheFrame`), never in jsdom alone.
+  - **Source marks.** The editor asks every preview route for `sourceMarks: true` (api.md, "Preview
+    `sourceMarks`"): each top-level block of the HTML then carries a class `pr-src-<offset>`, the offset
+    (UTF-16 code units) of its source in the text sent. Preview-only; published HTML never carries one.
+    Prose inside a `[section]` body and an author's raw HTML block have no mark of their own: they belong
+    to the nearest marked block around them.
+  - **The sequence number.** `RenderSequence` (`previewSync.ts`) numbers each render when its text is read
+    (`begin`, from the editor's document, not the React prop, so the changes composed below are against
+    the same text). The editor shows an answer only when it is newer than the one on screen (`show`), and
+    the shell reports every measure and click with the `seq` of the fill it describes; anything about
+    another fill is dropped.
+  - **Offsets through later edits.** Every CodeMirror change reaches the pane (`CodeMirrorField`'s
+    `onDocChange`, `PreviewHandle.docChanged`) and is composed into the changes since each render in
+    flight or on screen (`RenderSequence.change`). An offset the shell reports is carried into today's text
+    by `mapRendered` (`ChangeDesc.mapPos`, associating forward): a position in text deleted since maps to
+    where the deletion was, one past the end holds at the end. A change that does not fit the length that
+    render's changes reached leaves it unmappable (null), and its offsets are refused, never guessed, until
+    the next render.
+  - **Messages, editor to shell** (`postMessage` to the page's own origin):
+    `pressroom-preview` (`seq`, `html`; then `top`, the frame's scrollTop in its own unscaled pixels, when
+    the render on screen has anchors to place the editor's top line by, else `scroll`, the editor's scroll
+    fraction 0 to 1; and `title`, a page's title, only from the page editor). A failed render sends
+    `seq` and an error paragraph as `html`, with no scroll. `pressroom-preview-scroll` (`top`, or `scroll`
+    without it) when the editor scrolls, at most once per animation frame. The shell fills `#previewArticle`
+    (`innerHTML`), sets `#previewTitle`'s `textContent` (a title is never markup), keeps the `seq`, runs
+    `window.pressroomPreviewInit(article)` (galleries, maps, embeds, highlighting), scrolls, and measures.
+  - **Messages, shell to editor**: `pressroom-preview-ready` on `DOMContentLoaded` (the editor posts nothing
+    before it); `pressroom-preview-anchors` (`seq`, `anchors`: `{offset, top}` for each
+    `[class*="pr-src-"]` element of `#previewArticle` in document order, `top` in the frame's unscaled
+    pixels; `height`, the document's `scrollHeight`) after every fill that carried a `seq`, and again, at
+    most once per animation frame, on a window resize or a `ResizeObserver` change of the article (a picture
+    loading); `pressroom-preview-click` (`seq`, `offset`, the mark of the nearest element at or around the
+    click target that has one; no message when none has). Each side checks the origin is its own and the
+    sender is its own frame (the editor: `event.source` is its iframe's window; the shell: `window.parent`).
+  - **Following by block happens only in Side.** The editor passes `editorTop` (its top line's offset,
+    `CodeMirrorField.topVisibleOffset`, its length, and whether it is scrolled to its end) only while the
+    place is `side`: in Full the editor is hidden and would read as its top, so every fresh measure would
+    scroll the preview back up. With anchors, `previewTopFor` interpolates between them, the map running
+    from (0, 0) through the anchors to (text length, document height), keeping an anchor only where both
+    offset and top move on (columns side by side cannot fold it back); an editor at its end takes the frame
+    to its end (`previewScrollFor`). **The fraction fallback**: with fewer than two anchors, with the
+    render on screen unmappable, or in Full, the editor's scroll fraction is sent. A fill opens at the block
+    the render it replaces put the editor's top line at, so typing does not jump; a fresh anchors message
+    re-syncs by block only and never sends a fraction.
+  - **Click to find.** A click in the frame sends its mark's offset; the editor maps it to today's text and
+    puts the caret there, scrolled to the editor's top (`CodeMirrorField.scrollToOffset`, `y: 'start'`,
+    nothing during IME composition). In Full the place first becomes Side (synchronously, so the editor is
+    laid out before it scrolls).
+  - **The preview is inert.** The shell script cancels, in the capture phase, a click on any `a[href]` and on
+    a control that submits a form, and every `submit`, after sending the click's offset, so a click never
+    replaces the shell with a live page that no longer follows the editor. The shells also leave out the
+    audience assets, so a `[contact]` or `[subscribe]` form there is not a live, posting form.
 - **List actions**: bulk actions loop per id through the ownership lookup;
   delete goes through `trashEntry` so the Lucene index cannot be orphaned.
   **Delete moves an entry to the trash** (see Trash), and the flash copy says so.
@@ -482,6 +564,17 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   (numbers only this blog's own named pages, skips stale, foreign and repeated
   ids, lets unnamed pages follow in their prior order, bumps `lastModified`)
   has no production caller now; only tests exercise it.
+  **The admin shows no nav-order number**: the Pages list's row order is the
+  nav order, and the page editor has no nav-order field (it sends no
+  `navOrder`; `parseSnapshot` drops the key from an older local draft).
+  **With a menu, the flag gives way to the Menu screen**: while the weblog's
+  saved menu has an item (`useHasMenu`, false while the menu loads or fails,
+  and for the site space), the page editor shows `#pageNavMenuLine`, a line
+  linking to the Menu screen, in place of the "Show in navigation" checkbox,
+  and the Pages list drops its "Show in navigation" column. Every bundled
+  theme draws a menu in place of the flagged pages
+  (themes-and-templates.md, "A saved menu replaces the page-flag nav"). The
+  API keeps both `navOrder` and `showInNav`, read and written.
 - **Front door**: a blog may make one published page its root
   (`weblog.front_page_id`, V049; chosen in the blog settings under "Order
   posts", offering only this blog's published pages, never for the site
