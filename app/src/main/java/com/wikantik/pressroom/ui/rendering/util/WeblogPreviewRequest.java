@@ -36,6 +36,12 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
     private static final Logger log = LoggerFactory.getLogger(WeblogPreviewRequest.class);
     
     private static final String PREVIEW_SERVLET = "/pressroom-ui/authoring/preview";
+
+    /** The longest page id the store holds ({@code pressroom_weblogpage.id}, varchar(48)). */
+    static final int MAX_PAGE_ID = 48;
+
+    /** The longest entry anchor the store holds ({@code weblogentry.anchor}, varchar(255)). */
+    static final int MAX_ANCHOR = 255;
     
     // lightweight attributes
     private String themeName;
@@ -65,17 +71,33 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
         
         // we may also have a specific entry to preview
         if(request.getParameter("previewEntry") != null) {
-            this.previewEntry = decodeOrReject(request.getParameter("previewEntry"), request);
+            this.previewEntry = storable(decodeOrReject(request.getParameter("previewEntry"), request),
+                    MAX_ANCHOR, "previewEntry");
         }
 
         // or a saved page, by id: an opaque key, looked up only through
         // WeblogOwnership by the servlet, so it is kept exactly as sent
-        this.previewPage = request.getParameter("previewPage");
+        this.previewPage = storable(request.getParameter("previewPage"), MAX_PAGE_ID, "previewPage");
 
         log.debug("theme = {}", this.themeName);
     }
     
     
+    /**
+     * The value as sent, or a refusal of the request (the 404 an unknown one gets) when no stored row can
+     * have it: longer than its column, or holding a control character. The store is never asked about
+     * those: a NUL in a query parameter is a database error, which would be a 500.
+     */
+    private static String storable(String value, int maxLength, String parameter) throws InvalidRequestException {
+        if (value == null) {
+            return null;
+        }
+        if (value.length() > maxLength || value.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidRequestException("malformed " + parameter + " in a preview request");
+        }
+        return value;
+    }
+
     @Override
     boolean isValidDestination(String servlet) {
         return servlet != null && PREVIEW_SERVLET.equals(servlet);

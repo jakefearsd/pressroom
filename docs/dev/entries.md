@@ -459,7 +459,9 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   so the model is the published page's; `X-Robots-Tag: noindex`, `Cache-Control: no-store`, and nothing
   enters a render cache. Beyond the preview's editor check it needs `POST` on the weblog (what `PagesApi`
   asks for), and the id resolves through `WeblogOwnership.page` against the path's weblog: anything else is
-  a 404.
+  a 404. An id (or a `previewEntry` anchor) longer than its column or holding a control character is refused
+  when `WeblogPreviewRequest` reads it, the same 404, never handed to the store (a NUL there is a database
+  error, a 500). The site space's own pages preview the same way, for whoever may edit the site space.
 - **Page trash** (V050; spec `2026-11-15-page-revisions-and-trash-design.md`,
   Part 1). Deleting a page sets `PubStatus.TRASHED` and `trashed_at`; nothing
   but the trash's own "delete forever" and the purge calls `removePage`.

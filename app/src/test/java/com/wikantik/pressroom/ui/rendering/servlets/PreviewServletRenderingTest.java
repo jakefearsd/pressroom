@@ -288,7 +288,7 @@ class PreviewServletRenderingTest {
      * refuses one on its own as well, with the 404 an unknown weblog gets.
      */
     @Test
-    void anAnonymousCallerIsSentToSignIn() throws Exception {
+    void anAnonymousCallerReachingTheServletIsA404() throws Exception {
         WeblogPage draft = givenAPage(weblog, "secret", "Secret", "Not for readers.", WeblogPage.PubStatus.DRAFT);
         RenderingTestSupport.signOut();
 
@@ -296,6 +296,83 @@ class PreviewServletRenderingTest {
 
         assertEquals(404, response.getStatus());
         assertFalse(response.getContentAsString().contains("Not for readers"));
+    }
+
+    /**
+     * The site space's own pages (the site's root pages: about, contact) open in full preview like any
+     * blog's, draft and published, for a caller who may edit the site space; to anyone else, here a
+     * signed-in author with no permission on it, each is the 404 an unknown page gets. The site space is
+     * system-owned (no permission row), so it is a site administrator who may edit it.
+     */
+    @Test
+    void aSiteSpacePageOpensInFullPreviewOnlyForItsEditors() throws Exception {
+        User admin = TestUtils.setupUser("previewsiteadmin");
+        User outsider = TestUtils.setupUser("previewsiteoutsider");
+        TestUtils.weblogger().getUserManager().grantRole("admin", TestUtils.getManagedUser(admin));
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        Weblog site = TestUtils.weblogger().getWeblogManager()
+                .getOrCreateSiteSpace(TestUtils.getManagedUser(admin));
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        try {
+            WeblogPage draft = givenAPage(site, "site-draft", "Site Draft", "The site's *draft* words.",
+                    WeblogPage.PubStatus.DRAFT);
+            WeblogPage live = givenAPage(site, "site-live", "Site Live", "The site's **live** words.",
+                    WeblogPage.PubStatus.PUBLISHED);
+            String root = "/" + Weblog.SITE_SPACE_HANDLE + "/";
+
+            RenderingTestSupport.signInAs(admin.getUserName());
+            MockHttpServletResponse draftShown = previewPage(root, draft.getId());
+            assertEquals(200, draftShown.getStatus());
+            assertTrue(draftShown.getContentAsString().contains("<em>draft</em> words"), draftShown.getContentAsString());
+            assertEquals("noindex", draftShown.getHeader("X-Robots-Tag"));
+            assertEquals("no-store", draftShown.getHeader("Cache-Control"));
+            MockHttpServletResponse liveShown = previewPage(root, live.getId());
+            assertEquals(200, liveShown.getStatus());
+            assertTrue(liveShown.getContentAsString().contains("<strong>live</strong> words"), liveShown.getContentAsString());
+            assertEquals("noindex", liveShown.getHeader("X-Robots-Tag"));
+            assertEquals("no-store", liveShown.getHeader("Cache-Control"));
+
+            RenderingTestSupport.signInAs(outsider.getUserName());
+            MockHttpServletResponse draftRefused = previewPage(root, draft.getId());
+            assertEquals(404, draftRefused.getStatus());
+            assertFalse(draftRefused.getContentAsString().contains("draft</em> words"));
+            MockHttpServletResponse liveRefused = previewPage(root, live.getId());
+            assertEquals(404, liveRefused.getStatus());
+            assertFalse(liveRefused.getContentAsString().contains("live</strong> words"));
+        } finally {
+            TestUtils.endSession(false);
+            com.wikantik.pressroom.business.WeblogManager weblogs = TestUtils.weblogger().getWeblogManager();
+            Weblog current = weblogs.getSiteSpace();
+            if (current != null) {
+                weblogs.removeWeblog(current);
+                TestUtils.endSession(true);
+            }
+            TestUtils.teardownUser(admin.getUserName());
+            TestUtils.teardownUser(outsider.getUserName());
+            TestUtils.endSession(true);
+        }
+    }
+
+    /**
+     * An id no page can have (a control character, NUL among them, or longer than the id column's 48) is
+     * refused when the request is read, as the 404 an unknown id gets, never handed to the store.
+     */
+    @Test
+    void aMalformedPageIdIsA404() throws Exception {
+        assertEquals(404, previewPage("/previewblog/", "abc\0def").getStatus());
+        assertEquals(404, previewPage("/previewblog/", "line\nbreak").getStatus());
+        assertEquals(404, previewPage("/previewblog/", "x".repeat(49)).getStatus());
+    }
+
+    /** The same for {@code previewEntry}'s anchor: a control character, or longer than the anchor column's 255. */
+    @Test
+    void aMalformedPreviewEntryAnchorIsA404() throws Exception {
+        assertEquals(404, previewEntry("abc\0def").getStatus());
+        assertEquals(404, previewEntry("abc%00def").getStatus());
+        assertEquals(404, previewEntry("tab\there").getStatus());
+        assertEquals(404, previewEntry("x".repeat(256)).getStatus());
     }
 
     /** Characterisation: the entry preview beside it is unchanged, and carries none of the page's headers. */
@@ -329,6 +406,13 @@ class PreviewServletRenderingTest {
         TestUtils.weblogger().flush();
         TestUtils.endSession(true);
         return page;
+    }
+
+    private static MockHttpServletResponse previewEntry(String anchor) throws Exception {
+        MockHttpServletRequest request = RenderingTestSupport
+                .anonymousGet("/pressroom-ui/authoring/preview", "/previewblog/");
+        request.setParameter("previewEntry", anchor);
+        return RenderingTestSupport.execute(RenderingTestSupport.previewServlet(), request);
     }
 
     private static MockHttpServletResponse previewPage(String pathInfo, String id) throws Exception {
