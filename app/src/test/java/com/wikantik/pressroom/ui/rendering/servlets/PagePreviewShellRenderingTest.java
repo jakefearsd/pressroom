@@ -214,8 +214,11 @@ class PagePreviewShellRenderingTest {
             assertTrue(html.contains("<h1 class=\"pressroom-preview-title\" id=\"previewTitle\"></h1>"), theme + ":\n" + html);
             assertTrue(html.contains("<article id=\"previewArticle\" class=\"pressroom-preview-prose pressroom-content\">"),
                     theme + ": the shared page shell's article, in the content-assets scope:\n" + html);
-            assertTrue(html.contains("max-width: 72rem"), theme + ": a page's wide column, not a post's measure:\n" + html);
-            assertFalse(html.contains("max-width: 46rem"), theme + ": not the entry shell's column:\n" + html);
+            // The column rule itself, not any 46rem: the content assets give a timeline event's body that measure.
+            assertTrue(html.contains(".pressroom-preview-main { max-width: 72rem"),
+                    theme + ": a page's wide column, not a post's measure:\n" + html);
+            assertFalse(html.contains(".pressroom-preview-main { max-width: 46rem"),
+                    theme + ": not the entry shell's column:\n" + html);
             assertTrue(html.contains("addEventListener('message'"), html);
             assertNoUnresolvedReferences(html);
         }
