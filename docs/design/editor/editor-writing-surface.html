@@ -1,4 +1,5 @@
 <!-- @dsCard group="Editor" name="Entry editor — Writing surface & publish rail" subtitle="Title + editor lead; scheduling, organize and SEO move to a quiet right rail" -->
+<meta charset="utf-8">
 <style>
   .ed-card * { margin: 0; padding: 0; box-sizing: border-box; }
   .ed-card { display: flex; flex-direction: column; gap: 24px; font-family: "IBM Plex Sans", system-ui, sans-serif; }
@@ -58,7 +59,9 @@
   .ed-danger:hover { color: var(--bad); }
   .ed-note { margin-top: 18px; padding: 12px 16px; background: var(--accent-quiet); border-radius: 6px;
     font-size: 14.5px; color: var(--ink); max-width: 62ch; }
-  .ed-modebar { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; flex-wrap: wrap; }
+  .ed-toolbar { align-items: center; }
+  .ed-toolctl { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ed-toolbar.solo { border-bottom: 1px solid var(--line); border-radius: 6px; }
   .ed-ctl { display: flex; align-items: center; gap: 8px; }
   .ed-ctl > .ed-ctllabel { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
     color: var(--ink-soft); }
@@ -73,6 +76,7 @@
   .ed-menu p.ed-item { font-size: 14.5px; color: var(--ink); padding: 4px 16px; }
   .ed-menu hr { border: none; border-top: 1px solid var(--line); margin: 8px 0 4px; }
   .ed-states { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+  .ed-state:not(:last-child) { width: 400px; }
   .ed-state { display: flex; flex-direction: column; gap: 10px; }
   @media (max-width: 760px) { .ed-grid { grid-template-columns: 1fr; } }
 </style>
@@ -83,12 +87,12 @@
       <div>
         <input class="ed-title" value="Field Notes from the Coast">
         <p class="ed-perma">coastal-guides.example/harbor-notes/entry/field-notes-from-the-coast · <b>copy</b></p>
-        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span>Phone</span><span class="on">Desktop</span></div></div></div>
         <div class="ed-toolbar">
           <span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">H</span>
           <span class="ed-tool sep"></span>
           <span class="ed-tool">“”</span><span class="ed-tool">•</span><span class="ed-tool">⛓</span>
           <span class="ed-tool">▣</span><span class="ed-tool sep"></span><span class="ed-tool">[+]</span>
+          <div class="ed-toolctl"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-seg" role="group" aria-label="Preview width"><span>Phone</span><span class="on">Desktop</span></div></div>
         </div>
         <div class="ed-body">
           <p>The fog burned off at seven, which the forecast promised and the</p>
@@ -135,12 +139,12 @@
       <div>
         <input class="ed-title" value="Field Notes from the Coast">
         <p class="ed-perma">coastal-guides.example/harbor-notes/entry/field-notes-from-the-coast · <b>copy</b></p>
-        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div>
         <div class="ed-toolbar">
           <span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">H</span>
           <span class="ed-tool sep"></span>
           <span class="ed-tool">“”</span><span class="ed-tool">•</span><span class="ed-tool">⛓</span>
           <span class="ed-tool">▣</span><span class="ed-tool sep"></span><span class="ed-tool">[+]</span>
+          <div class="ed-toolctl"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div>
         </div>
         <div class="ed-body">
           <p>The fog burned off at seven, which the forecast promised and the</p>
@@ -181,15 +185,15 @@
     <p class="ed-mode">Preview controls and Insert menu</p>
     <div class="ed-states">
       <div class="ed-state">
-        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div>
+        <div class="ed-toolbar solo"><span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">[+]</span><div class="ed-toolctl"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div></div>
         <p class="ed-when">Preview off: no width control</p>
       </div>
       <div class="ed-state">
-        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span class="on">Phone</span><span>Desktop</span></div></div></div>
+        <div class="ed-toolbar solo"><span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">[+]</span><div class="ed-toolctl"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-seg" role="group" aria-label="Preview width"><span class="on">Phone</span><span>Desktop</span></div></div></div>
         <p class="ed-when">Side, phone width</p>
       </div>
       <div class="ed-state">
-        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span>Side</span><span class="on">Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span>Phone</span><span class="on">Desktop</span></div></div></div>
+        <div class="ed-toolbar solo"><span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">[+]</span><div class="ed-toolctl"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span>Side</span><span class="on">Full</span></div></div><div class="ed-seg" role="group" aria-label="Preview width"><span>Phone</span><span class="on">Desktop</span></div></div></div>
         <p class="ed-when">Full, desktop width</p>
       </div>
       <div class="ed-state">
