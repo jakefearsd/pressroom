@@ -545,9 +545,10 @@ body.st .st-tags a { padding: 2px 10px; border: 1px solid var(--s-line); border-
 body.st .st-tags a:hover { border-color: var(--s-accent); color: var(--s-accent); }
 
 /* A page: blocks take the site's width, running text keeps the measure. */
+/* The timeline is an ol but a block: it fills the column, its event text is held to 46rem. */
 .st-page > .st-h1 { max-width: var(--s-measure); }
 .st-page-prose { max-width: none; }
-.st-page-prose > :where(p, ul, ol, dl, h2, h3, h4, blockquote, pre, table, hr) { max-width: var(--s-measure); }
+.st-page-prose > :where(p, ul, ol:not(.pb-timeline), dl, h2, h3, h4, blockquote, pre, table, hr) { max-width: var(--s-measure); }
 
 /* A page that opens with a hero (both home cards): the hero meets the header.
    The page's title leaves the screen but stays in the outline (visually

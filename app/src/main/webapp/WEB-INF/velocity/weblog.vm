@@ -1754,6 +1754,7 @@ pb- and media class the handlers emit is styled here and every one styled here i
 :where($pressroomContentScope) .pb-event .pb-event-place { margin: 0 0 .25em; font-size: .85em; color: var(--pb-ink-soft, inherit); }
 :where($pressroomContentScope) .pb-event .pb-event-body p { margin: 0 0 .5em; }
 :where($pressroomContentScope) .pb-event-body > :last-child { margin-bottom: 0; }
+:where($pressroomContentScope) .pb-event-body { max-width: 46rem; }
 
 /* Posts: the newest posts as a thumbnail grid under an optional heading. */
 :where($pressroomContentScope) .pb-posts { margin: calc(var(--pb-gap, 1.5rem) * 1.5) 0; }

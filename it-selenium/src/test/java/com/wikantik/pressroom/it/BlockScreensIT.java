@@ -179,6 +179,46 @@ class BlockScreensIT extends PressroomIT {
         assertTrue(failures.isEmpty(), "the blocks do not look right:\n  " + String.join("\n  ", failures));
     }
 
+    /** Spec criterion 13: the timeline fills the site column (capped at 46rem of text), and the phone does not scroll sideways. */
+    @Test
+    void theTimelineUsesTheSiteColumn() throws Exception {
+        loginAsAdmin();
+        boolean uploadsWere = setGlobalFlag("uploads.enabled", true);
+        HasCdp cdp = (HasCdp) WebDriverRunner.getWebDriver();
+        try (AdminToken token = AdminToken.mint("BlockScreensIT", "ADMIN", null)) {
+            String handle = "timeline" + Long.toString(System.nanoTime(), 36);
+            fixture(token.raw(), handle, "site");
+            for (int width : new int[] {1280, 390}) {
+                cdp.executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                        Map.of("width", width, "height", 900, "deviceScaleFactor", 1, "mobile", width < 600));
+                try {
+                    openPath("/" + handle + "/blocks");
+                    $(".pb-timeline .pb-event-body").should(exist);
+                    BrowserHealth.current().settle();
+                    List<Number> facts = executeJavaScript(
+                            "const wrap = document.querySelector('.st-wrap'); const cs = getComputedStyle(wrap);"
+                            + "const inner = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);"
+                            + "let widest = 0; for (const b of document.querySelectorAll('.pb-event-body')) widest = Math.max(widest, b.getBoundingClientRect().width);"
+                            + "const root = document.documentElement;"
+                            + "return [widest, inner, 46 * parseFloat(getComputedStyle(root).fontSize), root.scrollWidth - root.clientWidth];");
+                    double widest = facts.get(0).doubleValue();
+                    double inner = facts.get(1).doubleValue();
+                    double cap = facts.get(2).doubleValue();
+                    assertTrue(facts.get(3).doubleValue() <= 1, "sideways scroll at " + width + "px");
+                    if (width == 1280) {
+                        assertTrue(widest > inner / 2, "the widest event body is " + widest + "px of a " + inner + "px column");
+                        assertTrue(widest <= cap + 1, "the widest event body is " + widest + "px, over 46rem (" + cap + "px)");
+                    }
+                } finally {
+                    cdp.executeCdpCommand("Emulation.clearDeviceMetricsOverride", Map.of());
+                }
+            }
+        } finally {
+            setGlobalFlag("uploads.enabled", uploadsWere);
+            logout();
+        }
+    }
+
     /** Opens the blocks page at one width, saves a full-page screenshot and returns the layout problems. */
     private List<String> look(String handle, String theme, boolean narrow) throws IOException {
         HasCdp cdp = (HasCdp) WebDriverRunner.getWebDriver();
