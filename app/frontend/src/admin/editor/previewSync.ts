@@ -49,6 +49,25 @@ export function previewTopFor(editorOffset: number, anchors: readonly Anchor[], 
   return (points[points.length - 1] as Anchor).top;
 }
 
+/** Where the editor is: the offset at its top line, its text's length, and whether it is scrolled to its end. */
+export interface EditorPlace {
+  offset: number;
+  length: number;
+  atEnd?: boolean;
+}
+
+/**
+ * Preview scrollTop for where the editor is: by block (previewTopFor), except that an editor scrolled to its end
+ * takes the preview to its end. The editor's top line stops short of the last block once the editor can scroll no
+ * further, so without this a tall last block could never be reached. Null with fewer than two anchors.
+ */
+export function previewScrollFor(editor: EditorPlace, anchors: readonly Anchor[], previewHeight: number): number | null {
+  if (anchors.length < 2) {
+    return null;
+  }
+  return editor.atEnd === true ? previewHeight : previewTopFor(editor.offset, anchors, previewHeight, editor.length);
+}
+
 /**
  * The renders of one preview: each request is numbered when its text is read, only an answer newer than the one on
  * screen is shown, and every document change made since a render's text was read is composed for it, so an offset

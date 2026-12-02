@@ -8,7 +8,7 @@ import { create, type PressroomEditor, type ShortcodeOption } from '../../editor
 export interface EditorHandle extends PressroomEditor {
   /** Replaces the first occurrence of `needle`, leaving the caret where it is; false when it is gone. */
   replaceInEditor(needle: string, replacement: string): boolean;
-  /** Puts the caret at `offset`, scrolled into view, and focuses the editor; nothing while an IME is composing. */
+  /** Puts the caret at `offset`, scrolled to the editor's top, and focuses the editor; nothing while an IME is composing. */
   scrollToOffset(offset: number): void;
   /** The offset at the top of the editor's visible text (within a wrapped line, in proportion to how far down it is). */
   topVisibleOffset(): number;
@@ -76,7 +76,8 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
         return;
       }
       const at = Math.min(Math.max(0, offset), view.state.doc.length);
-      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at) });
+      // At the top, as the preview puts the block at the editor's top line: the clicked block is at the top of both.
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'start' }) });
       view.focus();
     },
     topVisibleOffset() {

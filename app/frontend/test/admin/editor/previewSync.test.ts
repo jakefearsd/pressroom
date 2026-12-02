@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChangeSet } from '@codemirror/state';
-import { mapRendered, previewTopFor, RenderSequence } from '../../../src/admin/editor/previewSync';
+import { mapRendered, previewScrollFor, previewTopFor, RenderSequence } from '../../../src/admin/editor/previewSync';
 
 /** One change over a document of `length`: `insert` at `from`, replacing up to `to`. */
 const change = (length: number, from: number, to: number, insert = '') => ChangeSet.of([{ from, to, insert }], length).desc;
@@ -54,6 +54,23 @@ describe('previewTopFor', () => {
   it('returns null for fewer than two anchors', () => {
     expect(previewTopFor(5, [], 1000, 50)).toBeNull();
     expect(previewTopFor(5, [{ offset: 0, top: 0 }], 1000, 50)).toBeNull();
+  });
+});
+
+describe('previewScrollFor', () => {
+  const anchors = [{ offset: 10, top: 100 }, { offset: 30, top: 500 }];
+
+  it('follows the editor\'s top line while the editor is short of its end', () => {
+    expect(previewScrollFor({ offset: 20, length: 50, atEnd: false }, anchors, 1000)).toBe(300);
+  });
+
+  it('takes the preview to its end when the editor is scrolled to its end, so a tall last block can be reached', () => {
+    expect(previewScrollFor({ offset: 20, length: 50, atEnd: true }, anchors, 1000)).toBe(1000);
+  });
+
+  it('leaves the fraction to it with fewer than two anchors, at the end too', () => {
+    expect(previewScrollFor({ offset: 20, length: 50, atEnd: true }, [{ offset: 0, top: 0 }], 1000)).toBeNull();
+    expect(previewScrollFor({ offset: 20, length: 50, atEnd: false }, [], 1000)).toBeNull();
   });
 });
 

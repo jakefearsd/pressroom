@@ -233,6 +233,18 @@ export function EditorSurface(props: Props) {
     return () => { view.scrollDOM.removeEventListener('scroll', onScroll); };
   }, [place, editor]);
 
+  // Where the editor is, for the preview to follow by block: only in Side, since in Full the editor is hidden and has
+  // no top line (it would read as the top, and every fresh measure of the frame would scroll the preview back up).
+  const editorPlace = () => {
+    const scroller = editor.current?.view?.scrollDOM;
+    const max = scroller === undefined ? 0 : scroller.scrollHeight - scroller.clientHeight;
+    return {
+      offset: editor.current?.topVisibleOffset() ?? 0,
+      length: editor.current?.view?.state.doc.length ?? 0,
+      atEnd: scroller !== undefined && max > 0 && scroller.scrollTop >= max - 1
+    };
+  };
+
   // A click in the preview puts the caret on its source. In Full the write pane is shown first (synchronously, so
   // the editor is laid out before it scrolls), since a caret in a hidden editor is no use to anyone.
   const findSource = (offset: number) => {
@@ -349,8 +361,8 @@ export function EditorSurface(props: Props) {
                            onUpload={upload} onDocChange={(change) => { preview.current?.docChanged(change); }} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
-                       editorTop={() => ({ offset: editor.current?.topVisibleOffset() ?? 0, length: editor.current?.view?.state.doc.length ?? 0 })}
-                       onSourceClick={findSource} />
+                       currentText={() => editor.current?.view === undefined ? props.text : editor.current.getValue()}
+                       editorTop={place === 'side' ? editorPlace : undefined} onSourceClick={findSource} />
         </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>

@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import type { ChangeDesc } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { CodeMirrorField, type EditorHandle } from '../../../src/admin/editor/CodeMirrorField';
 
 const mount = (props: Partial<React.ComponentProps<typeof CodeMirrorField>> = {}) => {
@@ -48,10 +49,14 @@ describe('CodeMirrorField: the handle', () => {
 describe('CodeMirrorField: finding a place', () => {
   const head = (h: EditorHandle) => h.view.state.selection.main.head;
 
-  it('puts the caret at an offset, clamped to the text, and focuses the editor', () => {
+  it('puts the caret at an offset, clamped to the text, at the top of the editor, and focuses the editor', () => {
     const { handle } = mount();
+    const scroll = vi.spyOn(EditorView, 'scrollIntoView');
     act(() => { handle().scrollToOffset(6); });
     expect(head(handle())).toBe(6);
+    // At the top, where the preview puts the block the editor's top line is in: both panes show it at the top.
+    expect(scroll).toHaveBeenCalledWith(6, { y: 'start' });
+    scroll.mockRestore();
     expect(handle().view.hasFocus).toBe(true);
     act(() => { handle().scrollToOffset(99); });
     expect(head(handle())).toBe(11);

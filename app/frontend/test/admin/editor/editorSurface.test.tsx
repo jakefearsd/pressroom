@@ -401,6 +401,69 @@ describe('the writing surface: modes and preview', () => {
     expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', scroll: 0 }, window.location.origin);
   });
 
+  it('in Full the preview keeps its own place when the shell measures again: the hidden editor has no top line', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame('Full');
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 0, top: 0 }, { offset: 6, top: 300 }], height: 900 });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('in Side the preview follows the editor when the shell measures again', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 0, top: 0 }, { offset: 6, top: 300 }], height: 900 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 0 }, window.location.origin);
+  });
+
+  it('in Side an editor scrolled to its end takes the preview to its end', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    const scroller = cm().scrollDOM;
+    Object.defineProperty(scroller, 'scrollHeight', { value: 1500, configurable: true });
+    Object.defineProperty(scroller, 'clientHeight', { value: 500, configurable: true });
+    scroller.scrollTop = 1000;
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 0, top: 0 }, { offset: 6, top: 300 }], height: 900 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 900 }, window.location.origin);
+  });
+
+  it('renders the editor\'s document as it is when the render starts, so the changes composed after it fit it', async () => {
+    const onSourceClick = vi.fn();
+    const handle = { current: null as PreviewHandle | null };
+    // The prop lags a keystroke behind the document (React has not committed it yet).
+    renderInApp(<PreviewPane handle="alpha" entryId="e1" text="Hello" currentText={() => 'Hello!'} visible width="desktop"
+                             ref={handle} scrollFraction={() => 0} onSourceClick={onSourceClick} />);
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    fromFrame(frame, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(lastRequest('POST')?.body).toEqual({ text: 'Hello!', sourceMarks: true });
+    act(() => { handle.current?.docChanged(ChangeSet.of([{ from: 0, insert: 'ab' }], 6).desc); });
+    fromFrame(frame, { type: 'pressroom-preview-click', seq: 1, offset: 3 });
+    expect(onSourceClick).toHaveBeenCalledWith(5);
+  });
+
+  it('with the editor scrolled to its end the preview goes to its end', async () => {
+    renderInApp(<PreviewPane handle="alpha" entryId="e1" text="Hello **Rome**" visible width="desktop" scrollFraction={() => 1}
+                             editorTop={() => ({ offset: 6, length: 14, atEnd: true })} />);
+    const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
+    fromFrame(frame, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 2, top: 100 }, { offset: 10, top: 500 }], height: 1000 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview-scroll', top: 1000 }, window.location.origin);
+  });
+
   it('with anchors the scroll message is the top the anchors give for the editor\'s top line, sent again when they change', async () => {
     const handle = { current: null as PreviewHandle | null };
     let top = { offset: 6, length: 14 };

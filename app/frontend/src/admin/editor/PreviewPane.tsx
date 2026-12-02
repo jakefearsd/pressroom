@@ -6,7 +6,7 @@ import { useApi, useBoot } from '../context';
 import { useT } from '../i18n/messages';
 import { DEVICE_WIDTH, type PreviewWidth } from './previewSettings';
 import { frameBox } from './previewScale';
-import { previewTopFor, RenderSequence, type Anchor } from './previewSync';
+import { previewScrollFor, RenderSequence, type Anchor, type EditorPlace } from './previewSync';
 
 export const PREVIEW_DEBOUNCE_MS = 400;
 
@@ -30,13 +30,22 @@ interface Props {
   title?: string;
   /** The editor's current text. */
   text: string;
+  /**
+   * The editor's document as it is now, read when a render starts; `text` when absent. The prop follows the editor
+   * only once React commits, while document changes are composed as they happen, so the text a render is of must
+   * come from the document they apply to.
+   */
+  currentText?: () => string;
   /** Whether the pane is on screen: nothing is rendered while the author is only writing. */
   visible: boolean;
   /** The device the page is laid out as: its CSS width is previewSettings.DEVICE_WIDTH, scaled down to fit the pane. */
   width: PreviewWidth;
   scrollFraction: () => number;
-  /** The offset at the editor's top line and the text's length, for scrolling by block; without it, by fraction. */
-  editorTop?: () => { offset: number; length: number };
+  /**
+   * Where the editor is (its top line's offset, its length, whether it is at its end), for scrolling by block;
+   * without it the preview scrolls by fraction, and only when the editor scrolls. Absent while the editor is hidden.
+   */
+  editorTop?: () => EditorPlace;
   /** A click in the preview, at the offset in today's text of the marked block that holds it. */
   onSourceClick?: (offset: number) => void;
   ref?: Ref<PreviewHandle>;
@@ -77,7 +86,9 @@ export function previewShellUrl(contextPath: string, handle: string, kind: 'entr
  * blocks sit and which one a click landed in. Those offsets are into the text of one render, numbered when its text
  * was read (RenderSequence); the edits made since are composed, so a click finds its source in today's text.
  */
-export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visible, width, scrollFraction, editorTop, onSourceClick, ref }: Props) {
+export function PreviewPane({
+  handle, entryId, kind = 'entry', title, text, currentText, visible, width, scrollFraction, editorTop, onSourceClick, ref
+}: Props) {
   const t = useT();
   const api = useApi();
   const { contextPath } = useBoot();
@@ -87,7 +98,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
   const ready = useRef(false);
   const inflight = useRef(false);
   const pending = useRef(false);
-  const latest = useLatest({ text, title, scrollFraction, editorTop, onSourceClick, entryId });
+  const latest = useLatest({ text, currentText, title, scrollFraction, editorTop, onSourceClick, entryId });
   const renders = useRef(new RenderSequence());
   /** Where the marked blocks of the render on screen sit, as the shell last measured them. */
   const anchors = useRef<{ seq: number; anchors: readonly Anchor[]; height: number } | null>(null);
@@ -103,7 +114,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
     if (measured === null || at === undefined) {
       return null;
     }
-    const { offset, length } = at();
+    const place = at();
     const mapped: Anchor[] = [];
     for (const anchor of measured.anchors) {
       // Null once another render is on screen, or once the edits since this one are unknown.
@@ -113,7 +124,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
       }
       mapped.push({ offset: today, top: anchor.top });
     }
-    return previewTopFor(offset, mapped, measured.height, length);
+    return previewScrollFor(place, mapped, measured.height);
   };
 
   const push = useLatest(async (): Promise<void> => {
@@ -125,7 +136,8 @@ export function PreviewPane({ handle, entryId, kind = 'entry', title, text, visi
       return;
     }
     inflight.current = true;
-    const { text: current, title: heading, entryId: id, scrollFraction: fraction } = latest.current;
+    const { text: prop, currentText: read, title: heading, entryId: id, scrollFraction: fraction } = latest.current;
+    const current = read === undefined ? prop : read();
     const seq = renders.current.begin(current.length);
     try {
       const body = { text: current, sourceMarks: true };
