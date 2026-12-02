@@ -280,7 +280,7 @@ class VideoAudioIT extends PressroomIT {
             openPath(AdminApp.newEntry(handle));
             AdminApp.awaitEditor();
             $(Editor.ROOT).should(exist);
-            $(Editor.MODE_WRITE).click();
+            $(Editor.PREVIEW_OFF).click();
             Editor.setText("");
 
             $("#shortcodeInsertButton").shouldBe(visible).click();
@@ -353,10 +353,10 @@ class VideoAudioIT extends PressroomIT {
         try {
             openPath(PagesMediaApp.newPage(site));
             PagesMediaApp.awaitPageEditor();
-            $(Editor.MODE_WRITE).click();
+            $(Editor.PREVIEW_OFF).click();
             Editor.setText("[video id=\"" + video + "\" poster=\"" + poster + "\" captions=\"" + captions
                     + "\"]The harbour at dawn[/video]");
-            $(Editor.MODE_PREVIEW).should(visible).click();
+            $(Editor.PREVIEW_FULL).should(visible).click();
             switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
             try {
                 $("#previewArticle " + PLAYER).should(exist, Duration.ofSeconds(15));
@@ -393,7 +393,7 @@ class VideoAudioIT extends PressroomIT {
             }
         } finally {
             // the mode is remembered in localStorage, and classes share a browser
-            $(Editor.MODE_WRITE).click();
+            $(Editor.PREVIEW_OFF).click();
             logout();
         }
     }

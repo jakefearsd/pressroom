@@ -508,13 +508,13 @@ describe('PageEditor: the writing surface', () => {
     return { frame, post, announce };
   };
 
-  it('is the entry editor\'s surface: toolbar, write, split and preview, words and the save state', async () => {
+  it('is the entry editor\'s surface: toolbar, the preview control, words and the save state', async () => {
     withPage();
     await open('/weblogs/alpha/pages/p2');
     await screen.findByDisplayValue('About us');
     expect(document.getElementById('editorToolbar')).not.toBeNull();
-    expect(within(document.getElementById('editorMode') as HTMLElement).getAllByRole('radio').map((r) => r.textContent))
-      .toEqual(['Write', 'Split', 'Preview']);
+    expect(within(document.getElementById('editorPreviewPlace') as HTMLElement).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['Off', 'Side', 'Full']);
     expect(document.getElementById('editorStatusWords')).toHaveTextContent('words');
     expect(document.getElementById('editorStatusSave')).toHaveTextContent('Saved');
     expect(document.getElementById('editorPreviewPane')).toBeNull();
@@ -526,14 +526,14 @@ describe('PageEditor: the writing surface', () => {
     server.use(writing('post', '/weblogs/alpha/pages/p2/preview', () => HttpResponse.json({ html: '<h2>Hello</h2>', warnings: [] })));
     const { user } = await open('/weblogs/alpha/pages/p2');
     await screen.findByDisplayValue('About us');
-    await user.click(screen.getByRole('radio', { name: 'Preview' }));
+    await user.click(screen.getByRole('radio', { name: 'Full' }));
     const { frame, post, announce } = frameOf();
     expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true');
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(writes).toEqual([{ method: 'POST', url: '/weblogs/alpha/pages/p2/preview', body: { text: 'Hello **world**' } }]);
     expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', html: '<h2>Hello</h2>', scroll: 0 }, window.location.origin);
-    await user.click(screen.getByRole('radio', { name: 'Write' }));
+    await user.click(screen.getByRole('radio', { name: 'Off' }));
     expect(document.getElementById('editorPreviewPane')).toBeNull();
   });
 
@@ -542,12 +542,12 @@ describe('PageEditor: the writing surface', () => {
     server.use(writing('post', '/weblogs/alpha/pages/preview', () => HttpResponse.json({ html: '<p>x</p>', warnings: [] })));
     const { user } = await open('/weblogs/alpha/pages/new');
     await screen.findByLabelText('Title');
-    await user.click(screen.getByRole('radio', { name: 'Split' }));
+    await user.click(screen.getByRole('radio', { name: 'Side' }));
     const { post, announce } = frameOf();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(writes[0]?.url).toBe('/weblogs/alpha/pages/preview');
-    await user.click(screen.getByRole('radio', { name: 'Write' }));
+    await user.click(screen.getByRole('radio', { name: 'Off' }));
   });
 
   it('choosingAPdfInsertsAFileShortcodeNotALink', async () => {

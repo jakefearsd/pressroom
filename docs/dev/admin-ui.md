@@ -243,7 +243,7 @@ Current facts about screens, by area.
   startDate endDate sortBy offset`; `entries/new?mediaId=` seeds an entry from media files; comments take
   `?status=PENDING|PUBLISHED|HIDDEN`, `?entry=<id>`, `offset`, and `GET .../comments` returns `total` and takes
   `topLevel=true`. Emptying the publish time sends `clear: ["pubTime"]`. The category dialogs are one
-  `CategoryDialog` (POST or PATCH) and `RemoveDialog` (a category in use needs a `moveTo`). `editor.mode.*` labels
+  `CategoryDialog` (POST or PATCH) and `RemoveDialog` (a category in use needs a `moveTo`). `editor.preview.*` labels
   are composed; the keys are listed in `EditorSurface.tsx`'s header.
 - **Pages and media**: the strand "Add posts" control is a search over the entries `text` search (20 results); the
   page trash shows the retention from `meta.pageTrashRetentionDays`; uploads share description, copyright and tags

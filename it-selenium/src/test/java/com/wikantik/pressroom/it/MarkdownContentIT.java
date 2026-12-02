@@ -157,7 +157,7 @@ class MarkdownContentIT extends PressroomIT {
         openEditorInWriteMode(WEBLOG_HANDLE);
         Editor.setText(BODY);
 
-        $(Editor.MODE_PREVIEW).should(visible).click();
+        $(Editor.PREVIEW_FULL).should(visible).click();
         switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
         try {
             String article = "#previewArticle.qj-prose";
@@ -170,7 +170,7 @@ class MarkdownContentIT extends PressroomIT {
             switchTo().defaultContent();
         }
         // Back to write mode: the mode persists in localStorage for the class.
-        $(Editor.MODE_WRITE).click();
+        $(Editor.PREVIEW_OFF).click();
     }
 
     // ---------------------------------------------------------------- helpers
@@ -233,7 +233,7 @@ class MarkdownContentIT extends PressroomIT {
         openPath(AdminApp.newEntry(handle));
         AdminApp.awaitEditor();
         $(Editor.ROOT).should(exist);
-        $(Editor.MODE_WRITE).click();
+        $(Editor.PREVIEW_OFF).click();
         $(Editor.ROOT).shouldBe(visible);
     }
 }

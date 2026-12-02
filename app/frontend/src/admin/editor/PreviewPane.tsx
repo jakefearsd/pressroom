@@ -21,6 +21,8 @@ interface Props {
   text: string;
   /** Whether the pane is on screen: nothing is rendered while the author is only writing. */
   visible: boolean;
+  /** The device width, in CSS pixels, the page is laid out at (previewSettings.DEVICE_WIDTH). */
+  width: number;
   scrollFraction: () => number;
   ref?: Ref<PreviewHandle>;
 }
@@ -119,7 +121,7 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, sc
   return (
     <div className="editor-preview-pane" id="editorPreviewPane" aria-live="polite">
       {/* allow-same-origin is required: without it the frame's origin is opaque and both sides refuse its messages. */}
-      <iframe ref={frame} title={t('editor.mode.preview')} sandbox="allow-scripts allow-same-origin"
+      <iframe ref={frame} title={t('editor.preview')} sandbox="allow-scripts allow-same-origin"
               src={previewShellUrl(contextPath, handle)} />
     </div>
   );

@@ -80,7 +80,7 @@ class FileBlockIT extends PressroomIT {
             openPath(AdminApp.newEntry(WEBLOG_HANDLE));
             AdminApp.awaitEditor();
             $(Editor.ROOT).should(exist);
-            $(Editor.MODE_WRITE).click();
+            $(Editor.PREVIEW_OFF).click();
             AdminApp.titleField().setValue("A document through its form " + Long.toString(System.nanoTime(), 36));
             Editor.setText("");
 
@@ -101,7 +101,7 @@ class FileBlockIT extends PressroomIT {
             AdminApp.saveDraftButton().click();
             AdminApp.awaitSavedBanner();
 
-            $(Editor.MODE_PREVIEW).should(visible).click();
+            $(Editor.PREVIEW_FULL).should(visible).click();
             switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
             try {
                 $("#previewArticle .pb-file.pb-file-pdf .pb-file-title a").shouldHave(text("Our guide"), RENDER);
@@ -114,7 +114,7 @@ class FileBlockIT extends PressroomIT {
             }
         } finally {
             // the mode is remembered in localStorage, and classes share a browser
-            $(Editor.MODE_WRITE).click();
+            $(Editor.PREVIEW_OFF).click();
             logout();
         }
     }

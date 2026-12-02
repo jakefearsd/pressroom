@@ -290,7 +290,7 @@ class PageIT extends PressroomIT {
         openPageEditorInWriteMode();
         Editor.setText("## Field notes\n\nSome *emphasis*.");
 
-        $(Editor.MODE_SPLIT).should(visible).click();
+        $(Editor.PREVIEW_SIDE).should(visible).click();
         switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
         $("link[rel='stylesheet'][href*='journal']").should(exist);
         $(PREVIEW_ARTICLE + " h2").shouldHave(text("Field notes"), RENDER);
@@ -304,7 +304,7 @@ class PageIT extends PressroomIT {
         // The mode is remembered in localStorage for the whole install, so a
         // test that left preview mode on would hide .editor-write from every
         // later test in this browser.
-        $(Editor.MODE_WRITE).click();
+        $(Editor.PREVIEW_OFF).click();
     }
 
     /**
@@ -347,7 +347,7 @@ class PageIT extends PressroomIT {
     private void openPageEditorInWriteMode() {
         openPath(PAGE_EDIT_ON_SHARED);
         PagesMediaApp.awaitPageEditor();
-        $(Editor.MODE_WRITE).click();
+        $(Editor.PREVIEW_OFF).click();
         $(Editor.ROOT).shouldBe(visible);
     }
 

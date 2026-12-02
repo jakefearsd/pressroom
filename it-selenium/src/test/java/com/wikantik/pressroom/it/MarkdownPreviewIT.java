@@ -20,16 +20,21 @@ package com.wikantik.pressroom.it;
 import java.time.Duration;
 
 import com.codeborne.selenide.SelenideElement;
+import com.codeborne.selenide.WebDriverRunner;
 import com.wikantik.pressroom.it.support.AdminApp;
 import com.wikantik.pressroom.it.support.Editor;
 import com.wikantik.pressroom.it.support.PressroomIT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openqa.selenium.Dimension;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static com.codeborne.selenide.Condition.exist;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
+import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.switchTo;
 
 /**
@@ -54,8 +59,8 @@ import static com.codeborne.selenide.Selenide.switchTo;
  */
 class MarkdownPreviewIT extends PressroomIT {
 
-    /** The mode control's Preview radio, and the frame it reveals. */
-    private static final String PREVIEW_BUTTON = Editor.MODE_PREVIEW;
+    /** The preview control's Full place, and the frame it reveals. */
+    private static final String PREVIEW_BUTTON = Editor.PREVIEW_FULL;
     private static final String PREVIEW_FRAME = Editor.PREVIEW_FRAME;
 
     /**
@@ -76,9 +81,9 @@ class MarkdownPreviewIT extends PressroomIT {
      * Opens the add-entry screen with the editor mounted and the write pane
      * showing.
      *
-     * <p>The mode control persists in {@code localStorage} and the browser
+     * <p>The preview control persists in {@code localStorage} and the browser
      * lives for the whole class, so the previous test's Preview click is
-     * still in force when the next one opens the page -- and in preview mode
+     * still in force when the next one opens the page -- and with the preview full
      * {@code .editor-write} is {@code display:none}, where
      * {@code Editor.setText} would wait forever for a pane that is never
      * shown. Waiting for the editor to exist first is what makes the reset
@@ -88,7 +93,7 @@ class MarkdownPreviewIT extends PressroomIT {
         openPath(AdminApp.newEntry(WEBLOG_HANDLE));
         AdminApp.awaitEditor();
         $(Editor.ROOT).should(exist);
-        $(Editor.MODE_WRITE).click();
+        $(Editor.PREVIEW_OFF).click();
         $(Editor.ROOT).shouldBe(visible);
     }
 
@@ -120,7 +125,7 @@ class MarkdownPreviewIT extends PressroomIT {
         openEditorInWriteMode();
         Editor.setText("## Field notes\n\nSome *emphasis*.");
 
-        $(Editor.MODE_SPLIT).should(visible).click();
+        $(Editor.PREVIEW_SIDE).should(visible).click();
         SelenideElement frame = $(PREVIEW_FRAME).shouldBe(visible);
         switchTo().frame(frame);
         $("link[rel='stylesheet'][href*='journal']").should(exist);
@@ -131,5 +136,40 @@ class MarkdownPreviewIT extends PressroomIT {
         switchTo().frame($(PREVIEW_FRAME));
         $(PREVIEW_ARTICLE + " p").shouldHave(text("A new paragraph."), RENDER);
         switchTo().defaultContent();
+    }
+
+    /**
+     * The surface has a height of its own, so the full-width preview is the editing surface's size and not a
+     * short strip (spec criterion 1): with a 1400x840 viewport the pane is at least 420px and at least what is left of the
+     * surface under the toolbar and the status line.
+     */
+    @Test
+    void previewFullIsAsTallAsTheSurface() {
+        Dimension original = WebDriverRunner.getWebDriver().manage().window().getSize();
+        try {
+            // 1400x840 is the viewport: the window also carries the browser's own chrome, so ask for that much more.
+            long chrome = ((Number) executeJavaScript("return window.outerHeight - window.innerHeight")).longValue();
+            WebDriverRunner.getWebDriver().manage().window().setSize(new Dimension(1400, 840 + (int) chrome));
+            openEditorInWriteMode();
+            $(Editor.PREVIEW_FULL).should(visible).click();
+            $(PREVIEW_FRAME).shouldBe(visible);
+            double pane = rect("#editorPreviewPane", "height");
+            double surface = rect(Editor.SURFACE, "height");
+            double toolbar = rect(Editor.TOOLBAR, "height");
+            double status = rect("#editorStatus", "height");
+            assertTrue(pane >= 420, "the preview pane is " + pane + "px tall");
+            assertTrue(pane >= surface - toolbar - status - 4,
+                    "the pane (" + pane + ") fills the surface (" + surface + ") less toolbar (" + toolbar
+                            + ") and status (" + status + ")");
+        } finally {
+            $(Editor.PREVIEW_OFF).click();
+            WebDriverRunner.getWebDriver().manage().window().setSize(original);
+        }
+    }
+
+    private static double rect(String selector, String property) {
+        Object value = executeJavaScript(
+                "return document.querySelector(arguments[0]).getBoundingClientRect()[arguments[1]]", selector, property);
+        return ((Number) value).doubleValue();
     }
 }

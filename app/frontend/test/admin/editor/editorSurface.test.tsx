@@ -121,32 +121,69 @@ describe('the writing surface: toolbar', () => {
 });
 
 describe('the writing surface: modes and preview', () => {
-  it('starts in write mode, remembers a mode per install, and shows the weblog theme shell in preview', async () => {
+  const KEY = 'pressroom.editor.preview.v2:http://pressroom.test/pressroom';
+
+  it('the preview control has Off, Side and Full and stores the choice', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
-    expect(document.getElementById('editorSurface')).toHaveAttribute('data-mode', 'write');
+    const group = document.getElementById('editorPreviewPlace') as HTMLElement;
+    expect(group).toHaveAttribute('role', 'radiogroup');
+    expect(Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('data-value'))).toEqual(['off', 'side', 'full']);
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'off');
     expect(document.getElementById('editorPreviewPane')).toBeNull();
-    await userEvent.click(screen.getByRole('radio', { name: 'Split' }));
-    expect(screen.getByRole('radio', { name: 'Split' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: 'Write' })).toHaveAttribute('aria-checked', 'false');
-    expect(document.getElementById('editorSurface')).toHaveAttribute('data-mode', 'split');
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+    expect(screen.getByRole('radio', { name: 'Side' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'false');
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'side');
     const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
     expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true');
-    expect(window.localStorage.getItem('pressroom.editor.mode.v1:http://pressroom.test/pressroom')).toBe('split');
-    await userEvent.click(screen.getByRole('radio', { name: 'Write' }));
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual({ place: 'side', width: 'desktop' });
+    await userEvent.click(screen.getByRole('radio', { name: 'Off' }));
     expect(document.getElementById('editorPreviewPane')).toBeNull();
   });
 
-  it('opens in the remembered mode', async () => {
+  it('opens in the remembered setting, and the old mode key still counts', async () => {
     window.localStorage.setItem('pressroom.editor.mode.v1:http://pressroom.test/pressroom', 'preview');
     open('/weblogs/alpha/entries/e1');
     await ready();
-    expect(document.getElementById('editorSurface')).toHaveAttribute('data-mode', 'preview');
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'full');
+  });
+
+  it('the width control shows only while the preview is on', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(document.getElementById('editorPreviewWidth')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+    const group = document.getElementById('editorPreviewWidth') as HTMLElement;
+    expect(group).toHaveAttribute('role', 'radiogroup');
+    expect(group).toHaveAccessibleName('Preview width');
+    expect(Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('data-value'))).toEqual(['phone', 'desktop']);
+    expect(screen.getByRole('radio', { name: 'Desktop' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Phone' }));
+    expect(screen.getByRole('radio', { name: 'Phone' })).toHaveAttribute('aria-checked', 'true');
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual({ place: 'side', width: 'phone' });
+    await userEvent.click(screen.getByRole('radio', { name: 'Off' }));
+    expect(document.getElementById('editorPreviewWidth')).toBeNull();
+  });
+
+  it('in Full the write pane is hidden and the editing tools are disabled', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const tools = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.editor-tool[data-cmd]'))
+      .filter((b) => b.dataset['cmd'] !== 'help');
+    expect(tools().length).toBeGreaterThan(5);
+    expect(tools().every((b) => !b.disabled)).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Full' }));
+    expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'full');
+    expect(tools().every((b) => b.disabled)).toBe(true);
+    expect((document.querySelector('.editor-tool[data-cmd="help"]') as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+    expect(tools().every((b) => !b.disabled)).toBe(true);
   });
 
   async function previewFrame() {
-    await userEvent.click(screen.getByRole('radio', { name: 'Preview' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
     const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
     const post = vi.fn();
     Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });

@@ -9,12 +9,14 @@ import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { PreviewPane, type PreviewHandle } from './PreviewPane';
+import {
+  DEVICE_WIDTH, readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
+} from './previewSettings';
 import { SHORTCODE_CARDS } from './shortcodeCards';
 import { uploadImage } from './upload';
 import { useLatest } from './useLatest';
 
 export type SaveState = 'notSaved' | 'unsaved' | 'savedLocally' | 'saved';
-type Mode = 'write' | 'split' | 'preview';
 export const ERROR_MS = 8000;
 
 /** The open block form: a new block goes in at the caret, an edited one replaces exactly the text it was read from. */
@@ -38,20 +40,14 @@ const TOOLS: ReadonlyArray<{ cmd: string; icon: string; labelKey: string; shortc
 ];
 
 /**
- * The mode labels are composed (`editor.mode.${m}`), which MessageKeyTest cannot see; the keys are
- * listed here: editor.mode.write editor.mode.split editor.mode.preview
+ * The preview controls' labels are composed (`editor.preview.${p}`, `editor.preview.width.${w}`), which
+ * MessageKeyTest cannot see; the keys are listed here: editor.preview.off editor.preview.side
+ * editor.preview.full editor.preview.width.phone editor.preview.width.desktop
  */
+const PLACES: readonly PreviewPlace[] = ['off', 'side', 'full'];
+const WIDTHS: readonly PreviewWidth[] = ['phone', 'desktop'];
 const isMac = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 const modifier = () => (isMac() ? '⌘' : 'Ctrl');
-
-function readMode(key: string): Mode {
-  try {
-    const stored = window.localStorage.getItem(key);
-    return stored === 'split' || stored === 'preview' ? stored : 'write';
-  } catch {
-    return 'write';
-  }
-}
 
 interface Props {
   handle: string;
@@ -75,16 +71,15 @@ interface Props {
 }
 
 /**
- * The writing surface of EditorSurface.jsp + EditorScript.jsp: toolbar, write/split/preview
- * mode, the CodeMirror editor, the preview, status line (words, save state, upload refusals)
+ * The writing surface of EditorSurface.jsp + EditorScript.jsp: toolbar, the preview setting, the CodeMirror editor, the preview, status line (words, save state, upload refusals)
  * and the writing guide. Ctrl+S and Ctrl+Enter are bound inside the editor (CodeMirror's own
  * keymap claims both) and on the document for focus anywhere else.
  */
 export function EditorSurface(props: Props) {
   const t = useT();
   const api = useApi();
-  const modeKey = `pressroom.editor.mode.v1:${props.contextPath}`;
-  const [mode, setModeState] = useState<Mode>(() => readMode(modeKey));
+  const [settings, setSettings] = useState<PreviewSettings>(() => readPreviewSettings(window.localStorage, props.contextPath));
+  const { place, width } = settings;
   const [menuOpen, setMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, minutes: 0 });
@@ -95,13 +90,9 @@ export function EditorSurface(props: Props) {
   const nextRefusal = useRef(0);
   const { onSave, onPublish, onChooseMedia, onTextChange, handle } = props;
 
-  const setMode = (next: Mode) => {
-    setModeState(next);
-    try {
-      window.localStorage.setItem(modeKey, next);
-    } catch {
-      /* storage unavailable: the choice simply does not persist */
-    }
+  const choose = (next: PreviewSettings) => {
+    setSettings(next);
+    writePreviewSettings(window.localStorage, props.contextPath, next);
   };
   useEffect(() => {
     if (editor.current !== null) {
@@ -218,7 +209,7 @@ export function EditorSurface(props: Props) {
   // Editor scroll drives the preview's, one message per animation frame.
   useEffect(() => {
     const view = editor.current?.view;
-    if (mode === 'write' || view === undefined) {
+    if (place === 'off' || view === undefined) {
       return undefined;
     }
     let queued = false;
@@ -234,7 +225,7 @@ export function EditorSurface(props: Props) {
     };
     view.scrollDOM.addEventListener('scroll', onScroll);
     return () => { view.scrollDOM.removeEventListener('scroll', onScroll); };
-  }, [mode, editor]);
+  }, [place, editor]);
 
   const upload = (files: File[]) => {
     const queue = [...files];
@@ -278,13 +269,13 @@ export function EditorSurface(props: Props) {
 
   return (
     <>
-      <div className="editor-surface" id="editorSurface" data-mode={mode}>
+      <div className="editor-surface" id="editorSurface" data-preview={place}>
         <div className="editor-toolbar" id="editorToolbar" role="toolbar" aria-label={t('editor.toolbar')}>
           {TOOLS.map((tool, index) => tool === 'sep'
             ? <span key={`sep${String(index)}`} className="editor-tool-sep" aria-hidden="true" />
             : (
               <button key={tool.cmd} type="button" className="editor-tool" data-cmd={tool.cmd}
-                      title={tip(t(tool.labelKey), tool.shortcut)} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
+                      title={tip(t(tool.labelKey), tool.shortcut)} disabled={place === 'full'} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
                       onClick={() => { commands[tool.cmd]?.(); }}>
                 <span className={`bi ${tool.icon}`} aria-hidden="true" />
                 <span className="visually-hidden">{t(tool.labelKey)}</span>
@@ -292,7 +283,7 @@ export function EditorSurface(props: Props) {
             ))}
           <div className="dropdown d-inline-block" id="shortcodeInsertMenu">
             <button className="editor-tool dropdown-toggle" type="button" id="shortcodeInsertButton"
-                    aria-expanded={menuOpen} onClick={() => { setMenuOpen((o) => !o); }}>
+                    aria-expanded={menuOpen} disabled={place === 'full'} onClick={() => { setMenuOpen((o) => !o); }}>
               {t('weblogEdit.insertShortcode')}
             </button>
             <ul className={`dropdown-menu${menuOpen ? ' show' : ''}`} aria-labelledby="shortcodeInsertButton">
@@ -317,17 +308,32 @@ export function EditorSurface(props: Props) {
               ))}
             </ul>
           </div>
-          <button type="button" className="editor-tool" data-cmd="editBlock" title={t('editor.editBlock')} onClick={editBlock}>
+          <button type="button" className="editor-tool" data-cmd="editBlock" title={t('editor.editBlock')} disabled={place === 'full'} onClick={editBlock}>
             <span className="bi bi-pencil-square" aria-hidden="true" />
             <span className="visually-hidden">{t('editor.editBlock')}</span>
           </button>
-          <div className="editor-mode" id="editorMode" role="radiogroup" aria-label={t('editor.mode')}>
-            {(['write', 'split', 'preview'] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} data-mode={m}
-                      onClick={() => { setMode(m); }}>
-                {t(`editor.mode.${m}`)}
-              </button>
-            ))}
+          <div className="editor-toolctl">
+            <div className="editor-ctl">
+              <span className="editor-ctllabel" aria-hidden="true">{t('editor.preview')}</span>
+              <div className="editor-seg" id="editorPreviewPlace" role="radiogroup" aria-label={t('editor.preview')}>
+                {PLACES.map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={place === p} data-value={p}
+                          onClick={() => { choose({ place: p, width }); }}>
+                    {t(`editor.preview.${p}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {place === 'off' ? null : (
+              <div className="editor-seg" id="editorPreviewWidth" role="radiogroup" aria-label={t('editor.preview.width')}>
+                {WIDTHS.map((w) => (
+                  <button key={w} type="button" role="radio" aria-checked={width === w} data-value={w}
+                          onClick={() => { choose({ place, width: w }); }}>
+                    {t(`editor.preview.width.${w}`)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button type="button" className="editor-tool editor-help" data-cmd="help" data-shortcut
                   title={tip(t('editor.guide'), 'Ctrl+/')} onClick={commands['help']}>
@@ -344,7 +350,7 @@ export function EditorSurface(props: Props) {
                            onLink={() => { commandsRef.current['link']?.(); }}
                            onUpload={upload} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} text={props.text}
-                       visible={mode !== 'write'} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
+                       visible={place !== 'off'} width={DEVICE_WIDTH[width]} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
         </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>

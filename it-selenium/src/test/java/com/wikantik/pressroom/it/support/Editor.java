@@ -40,9 +40,13 @@ public final class Editor {
     public static final String ROOT = ".pressroom-editor .cm-editor";
     public static final String CONTENT = ".pressroom-editor .cm-content";
     public static final String TOOLBAR = "#editorToolbar";
-    public static final String MODE_SPLIT = "#editorMode button[data-mode='split']";
-    public static final String MODE_PREVIEW = "#editorMode button[data-mode='preview']";
-    public static final String MODE_WRITE = "#editorMode button[data-mode='write']";
+    /** The preview control's three places (off, side by side, full width) and the device-width control. */
+    public static final String PREVIEW_OFF = "#editorPreviewPlace button[data-value='off']";
+    public static final String PREVIEW_SIDE = "#editorPreviewPlace button[data-value='side']";
+    public static final String PREVIEW_FULL = "#editorPreviewPlace button[data-value='full']";
+    public static final String WIDTH_PHONE = "#editorPreviewWidth button[data-value='phone']";
+    public static final String WIDTH_DESKTOP = "#editorPreviewWidth button[data-value='desktop']";
+    public static final String SURFACE = "#editorSurface";
     public static final String PREVIEW_PANE = "#editorPreviewPane";
     public static final String PREVIEW_FRAME = "#editorPreviewPane iframe";
 
