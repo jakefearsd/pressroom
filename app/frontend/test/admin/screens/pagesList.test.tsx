@@ -88,7 +88,7 @@ describe('PagesList', () => {
   });
 
   describe('reordering', () => {
-    it('moves rows, shows Save order only once the order differs, and numbers the rows by position', async () => {
+    it('moves rows, shows Save order only once the order differs,', async () => {
       const { user } = await open();
       await screen.findByText('Welcome');
       const order = () => [...document.querySelectorAll('#pagesList tr')].map((r) => r.getAttribute('data-page-slug'));
@@ -96,7 +96,6 @@ describe('PagesList', () => {
       await user.click(within(row('about')).getByRole('button', { name: 'Move up: About us' }));
       expect(order()).toEqual(['about', 'home', 'draft-one']);
       expect(document.getElementById('pagesOrderSave')).not.toHaveAttribute('hidden');
-      expect([...document.querySelectorAll('.page-nav-order')].map((c) => c.textContent)).toEqual(['0', '1', '2']);
       // Moving back restores the loaded order: nothing to save.
       await user.click(within(row('about')).getByRole('button', { name: 'Move down: About us' }));
       expect(document.getElementById('pagesOrderSave')).toHaveAttribute('hidden');

@@ -75,7 +75,6 @@ describe('PagesList as a tree', () => {
     expect(within(row('weddings')).getByRole('button', { name: 'Move down: Weddings <i>x</i>' })).toBeDisabled();
     await user.click(within(row('weddings')).getByRole('button', { name: 'Move up: Weddings <i>x</i>' }));
     expect(order()).toEqual(['services', 'weddings', 'photography', 'contact', 'soon', 'faq', 'orphan']);
-    expect([...document.querySelectorAll('.page-nav-order')].map((c) => c.textContent)).toEqual(['0', '1', '2', '3', '4', '5', '6']);
   });
 
   it('moves a top-level page together with its children', async () => {

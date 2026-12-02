@@ -48,6 +48,7 @@ export function baseHandlers() {
     http.get(`${API}/me`, () => HttpResponse.json(me)),
     http.get(`${API}/meta`, () => HttpResponse.json(meta)),
     http.get(`${API}/weblogs/:handle`, ({ params }) => HttpResponse.json(weblogs[String(params['handle'])] ?? weblogs['alpha'])),
+    http.get(`${API}/weblogs/:handle/menu`, () => HttpResponse.json({ items: [] })),
     http.get(`${API}/weblogs/:handle/pages/:id/revisions`, () => HttpResponse.json([])),
     http.get(`${API}/weblogs/:handle/pages`, ({ request }) =>
       HttpResponse.json(new URL(request.url).searchParams.get('status') === 'TRASHED' ? [] : [

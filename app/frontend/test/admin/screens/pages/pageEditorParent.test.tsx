@@ -123,7 +123,7 @@ describe('PageEditor: parent page', () => {
   });
 
   it('writeOf leaves a new top-level page without parent and clear', () => {
-    const form = { title: 't', slug: '', status: 'DRAFT', text: '', showInNav: true, navOrder: '0', strand: false, parts: [],
+    const form = { title: 't', slug: '', status: 'DRAFT', text: '', showInNav: true, strand: false, parts: [],
       metaTitle: '', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: '', parent: '' } as FormState;
     expect(writeOf(form, undefined, false)).not.toHaveProperty('parent');
     expect(writeOf({ ...form, parent: 'a' }, undefined, false)).toHaveProperty('parent', 'a');

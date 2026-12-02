@@ -25,7 +25,6 @@ describe('PageEditor with a thin page record', () => {
     await screen.findByLabelText('Title');
     expect(input('page_bean_title')).toHaveValue('');
     expect(input('page_bean_status')).toHaveValue('DRAFT');
-    expect(input('page_bean_navOrder')).toHaveValue(0);
     expect(screen.getByLabelText('Show in navigation')).not.toBeChecked();
     await user.click(await screen.findByRole('button', { name: 'Move to the trash:' }));
     expect(screen.getByRole('dialog')).not.toHaveTextContent('posts stay attached');

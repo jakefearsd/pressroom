@@ -27,7 +27,6 @@ describe('PageEditor: a new page', () => {
     expect(input('page_bean_title')).toHaveClass('editor-title');
     await waitFor(() => { expect(document.querySelector('.editor-slug-prefix')).toHaveTextContent('https://blog.example.com/alpha/'); });
     expect(input('page_bean_status')).toHaveValue('DRAFT');
-    expect(input('page_bean_navOrder')).toHaveValue(0);
     expect(screen.getByLabelText('Show in navigation')).toBeChecked();
     expect(document.getElementById('deletePageButton')).toBeNull();
     expect(document.getElementById('pageRevisionsCard')).toBeNull();
@@ -49,7 +48,7 @@ describe('PageEditor: a new page', () => {
     await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/pages/p9'); });
     expect(await screen.findByText('Page saved.')).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'POST', url: '/weblogs/alpha/pages', body: {
-      title: 'Contact', text: '', status: 'PUBLISHED', showInNav: true, noindex: false, navOrder: 0, strand: false
+      title: 'Contact', text: '', status: 'PUBLISHED', showInNav: true, noindex: false, strand: false
     } }]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Edit page' })).toBeInTheDocument();
   });
@@ -111,7 +110,7 @@ describe('PageEditor: a new page', () => {
   });
 
   it('offers unsaved text from an earlier visit and restores every field', async () => {
-    const snapshot = { title: 'Lost title', slug: 'lost', text: 'lost body', status: 'PUBLISHED', navOrder: '4' };
+    const snapshot = { title: 'Lost title', slug: 'lost', text: 'lost body', status: 'PUBLISHED' };
     window.localStorage.setItem(`${APP_DRAFT_PREFIX}jake:alpha:pageEdit:new`,
       JSON.stringify({ text: JSON.stringify(snapshot), at: Date.parse('2026-11-25T10:15:00Z') }));
     const { user } = await open('/weblogs/alpha/pages/new');
@@ -121,7 +120,6 @@ describe('PageEditor: a new page', () => {
     expect(input('page_bean_title')).toHaveValue('Lost title');
     expect(input('page_bean_slug')).toHaveValue('lost');
     expect(input('page_bean_status')).toHaveValue('PUBLISHED');
-    expect(input('page_bean_navOrder')).toHaveValue(4);
     await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('lost body'); });
   });
 
@@ -155,14 +153,13 @@ describe('PageEditor: a new page', () => {
 
 describe('PageEditor: an existing page', () => {
   it('loads the page into the form, with the copy and view links of a published page', async () => {
-    withPage({ metaTitle: 'About', canonicalUrl: 'https://elsewhere.test/a', noindex: true, ogImageId: 'm1', navOrder: 3 });
+    withPage({ metaTitle: 'About', canonicalUrl: 'https://elsewhere.test/a', noindex: true, ogImageId: 'm1' });
     server.use(http.get(`${API}/weblogs/:handle/media/m1`, () => HttpResponse.json({ id: 'm1', url: 'https://cdn.test/m1.jpg' })));
     const { user } = await open('/weblogs/alpha/pages/p2');
     expect(await screen.findByDisplayValue('About us')).toBe(input('page_bean_title'));
     expect(screen.getByRole('heading', { level: 1, name: 'Edit page' })).toBeInTheDocument();
     expect(input('page_bean_slug')).toHaveValue('about');
     expect(input('page_bean_status')).toHaveValue('PUBLISHED');
-    expect(input('page_bean_navOrder')).toHaveValue(3);
     expect(screen.getByLabelText('Show in navigation')).toBeChecked();
     await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('Hello **world**'); });
     expect(document.getElementById('pageViewLink')).toHaveAttribute('href', 'https://blog.example.com/alpha/about');
@@ -198,7 +195,7 @@ describe('PageEditor: an existing page', () => {
     expect(await screen.findByText('Page saved.')).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'PATCH', url: '/weblogs/alpha/pages/p2', body: {
       title: 'About them', text: 'Hello **world**', status: 'DRAFT', showInNav: true, noindex: false, slug: 'about',
-      navOrder: 1, strand: false, expectedContentHash: 'h1', clear: ['metaTitle']
+      strand: false, expectedContentHash: 'h1', clear: ['metaTitle']
     } }]);
     // The saved page is what the form shows now.
     expect(input('page_bean_title')).toHaveValue('About them');
@@ -638,10 +635,10 @@ describe('PageEditor: the writing surface', () => {
 
 describe('writeOf', () => {
   const form: FormState = {
-    title: ' T ', slug: '  ', status: 'DRAFT', text: 'x', showInNav: false, navOrder: 'nope', strand: false, parts: [],
+    title: ' T ', slug: '  ', status: 'DRAFT', text: 'x', showInNav: false, strand: false, parts: [],
     metaTitle: ' m ', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: '', parent: ''
   };
-  it('leaves out a blank slug and an unreadable order, trims optional text, and never clears on a create', () => {
+  it('leaves out a blank slug, trims optional text, and never clears on a create', () => {
     expect(writeOf(form, undefined, false)).toEqual({
       title: ' T ', text: 'x', status: 'DRAFT', showInNav: false, noindex: false, strand: false, metaTitle: 'm' });
   });

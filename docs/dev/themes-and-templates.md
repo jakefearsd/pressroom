@@ -670,6 +670,18 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   `showPageMenu` do. The front page is not a nav item
   (`PageModel.getNavPages` leaves it out): the blog's name links the root it
   is served at. Pages are listed by `navOrder`.
+- **A saved menu replaces the page-flag nav in every bundled theme** (checked
+  per theme; the admin's "Show in navigation" checkbox hides for a weblog
+  whose menu has an item, so there is no `FLAG_NAV_THEMES` list). `site`,
+  `journal`, `travel` and `portfolio` draw their nav through
+  `showPageLinks`, which emits the menu's items when `$model.getMenu` is not
+  empty and the `showInNav` pages otherwise (as does the custom-theme
+  `showPageMenu`); `frontpage`'s `_header.vm` prints the menu's items in place
+  of its tabs. Where the flag still reads with a menu set it is not a blog's
+  nav: the site space (which has no menu) and `frontpage`'s site footer
+  (`showSiteFooter`, site pages only). The Pages list orders by row, and the
+  admin shows no nav-order number; the API still reads and writes `navOrder`
+  and `showInNav`.
 - **Every link to a front page is the blog root**: `$url.staticPage` takes
   the page (`WeblogPage`) or its wrapper (`WeblogPageWrapper`, e.g.
   `$strandNav.strand`), never `.slug`, wherever a template links a page it

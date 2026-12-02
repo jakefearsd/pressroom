@@ -14,6 +14,7 @@ import { useT } from '../../i18n/messages';
 import { Markup, markupArg } from '../../components/Markup';
 import { runBulk } from '../../lib/bulk';
 import { isSiteSpace } from './urls';
+import { useHasMenu } from './useHasMenu';
 import {
   buildTree, childCount, MENU_CHILDREN_HINT_ABOVE, moveSibling, preorderRenumber, type TreeRow
 } from './pageTree';
@@ -32,6 +33,7 @@ export function PagesList() {
   const handle = useParams()['handle'] ?? '';
   const pagesQuery = usePages(handle);
   const trashQuery = usePages(handle, 'TRASHED');
+  const hasMenu = useHasMenu(handle);
   const weblog = useWeblog(isSiteSpace(handle) ? undefined : handle).data;
 
   const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
@@ -158,8 +160,9 @@ export function PagesList() {
                 <th scope="col" className="pressroomtable">{t('weblogPagesForm.slug')}</th>
                 <th scope="col" className="pressroomtable">{t('weblogEdit.title')}</th>
                 <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogEdit.status')}</th>
-                <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogPagesForm.showInNav')}</th>
-                <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogPagesForm.navOrder')}</th>
+                {hasMenu ? null : (
+                  <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogPagesForm.showInNav')}</th>
+                )}
                 <th scope="col" className="pressroomtable row-actions">
                   <span className="visually-hidden">{t('mainPage.actions')}</span>
                 </th>
@@ -218,8 +221,7 @@ export function PagesList() {
                       </span>
                     </td>
                     <td><StatusPill status={p.status ?? 'DRAFT'} /></td>
-                    <td>{p.showInNav === true ? '✓' : ''}</td>
-                    <td className="data page-nav-order">{moved === null ? p.navOrder : index}</td>
+                    {hasMenu ? null : <td>{p.showInNav === true ? '✓' : ''}</td>}
                     <td className="row-actions">
                       <span className="bi bi-grip-vertical page-order-handle" aria-hidden="true" />
                       <button type="button" className="row-action page-order-up" disabled={up === undefined}

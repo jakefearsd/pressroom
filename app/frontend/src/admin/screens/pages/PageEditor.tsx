@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { call } from '../../api/client';
 import { useMeta, useWeblog } from '../../api/queries';
 import { usePage, usePages, useStrandCandidates, type PageView, type PageWrite } from '../../api/pages';
@@ -23,6 +23,7 @@ import { RevisionsPanel } from './RevisionsPanel';
 import { StrandParts, type PartInfo } from './StrandParts';
 import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
+import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
@@ -32,7 +33,6 @@ export interface FormState {
   status: 'DRAFT' | 'PUBLISHED';
   text: string;
   showInNav: boolean;
-  navOrder: string;
   strand: boolean;
   parts: string[];
   metaTitle: string;
@@ -45,7 +45,7 @@ export interface FormState {
 }
 
 const EMPTY: FormState = {
-  title: '', slug: '', status: 'DRAFT', text: '', showInNav: true, navOrder: '0', strand: false, parts: [],
+  title: '', slug: '', status: 'DRAFT', text: '', showInNav: true, strand: false, parts: [],
   metaTitle: '', searchDescription: '', canonicalUrl: '', noindex: false, ogImageId: '', parent: ''
 };
 
@@ -54,7 +54,7 @@ const dirty0 = (snapshot: string, page: PageView | undefined): boolean => snapsh
 function formOf(page: PageView | undefined): FormState {
   return page === undefined ? EMPTY : {
     title: page.title ?? '', slug: page.slug ?? '', status: page.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
-    text: page.text ?? '', showInNav: page.showInNav === true, navOrder: String(page.navOrder ?? 0),
+    text: page.text ?? '', showInNav: page.showInNav === true,
     strand: page.strand === true, parts: (page.parts ?? []).map((p) => p.id ?? ''),
     metaTitle: page.metaTitle ?? '', searchDescription: page.searchDescription ?? '',
     canonicalUrl: page.canonicalUrl ?? '', noindex: page.noindex === true, ogImageId: page.ogImageId ?? '',
@@ -65,7 +65,12 @@ function formOf(page: PageView | undefined): FormState {
 function parseSnapshot(text: string): FormState | null {
   try {
     const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null ? { ...EMPTY, ...(value as Partial<FormState>) } : null;
+    if (typeof value !== 'object' || value === null) {
+      return null;
+    }
+    // Only the form's own fields: an older snapshot may still hold keys the form no longer has (navOrder).
+    const known = Object.fromEntries(Object.entries(value).filter(([key]) => key in EMPTY));
+    return { ...EMPTY, ...(known as Partial<FormState>) };
   } catch {
     return null;
   }
@@ -73,7 +78,7 @@ function parseSnapshot(text: string): FormState | null {
 
 /** The request field names the server reports, mapped to the control that carries each. */
 const CONTROL_IDS: Record<string, string> = {
-  title: 'page_bean_title', slug: 'page_bean_slug', status: 'page_bean_status', navOrder: 'page_bean_navOrder',
+  title: 'page_bean_title', slug: 'page_bean_slug', status: 'page_bean_status',
   strand: 'page_bean_strand', entries: 'page_strand_parts', metaTitle: 'seo_metaTitle',
   searchDescription: 'seo_metaDescription', canonicalUrl: 'seo_canonicalUrl', noindex: 'seo_noindex',
   ogImageId: 'seo_ogImage_clear', text: 'edit_content', parent: 'page_bean_parent'
@@ -141,6 +146,7 @@ function PageForm({ handle, page, onSaved }: {
   const api = useApi();
   const navigate = useNavigate();
   const siteSpace = isSiteSpace(handle);
+  const hasMenu = useHasMenu(handle);
   // The API never serves the site space as a weblog; its pages live at the site root.
   const weblog = useWeblog(siteSpace ? undefined : handle).data;
   const siteUrl = useMeta().data?.siteUrl;
@@ -363,17 +369,19 @@ function PageForm({ handle, page, onSaved }: {
               {address === undefined ? null : (
                 <div id="page_parent_address" className="form-text">{t('pageEdit.parent.address', address)}</div>
               )}
-              <div className="form-check editor-quiet-check">
-                <label className="form-check-label">
-                  <input type="checkbox" className="form-check-input" name="bean.showInNav" checked={form.showInNav}
-                         onChange={(e) => { set('showInNav', e.target.checked); }} />
-                  {' '}{t('weblogPagesForm.showInNav')}
-                </label>
-              </div>
-              <label className="editor-field-label" htmlFor="page_bean_navOrder">{t('weblogPagesForm.navOrder')}</label>
-              <input type="number" {...field('navOrder', 'form-control')} name="bean.navOrder" min={0} value={form.navOrder}
-                     onChange={(e) => { set('navOrder', e.target.value); }} />
-              <div className="form-text">{t('weblogPagesForm.navOrder.tip')}</div>
+              {hasMenu ? (
+                <p id="pageNavMenuLine" className="form-text">
+                  <Link to={`/weblogs/${handle}/menu`}>{t('pageEdit.nav.menuDecides')}</Link>
+                </p>
+              ) : (
+                <div className="form-check editor-quiet-check">
+                  <label className="form-check-label">
+                    <input type="checkbox" className="form-check-input" name="bean.showInNav" checked={form.showInNav}
+                           onChange={(e) => { set('showInNav', e.target.checked); }} />
+                    {' '}{t('weblogPagesForm.showInNav')}
+                  </label>
+                </div>
+              )}
             </div>
 
             {siteSpace ? null : (
@@ -515,7 +523,6 @@ function OgImagePreview({ handle, imageId }: { handle: string; imageId: string }
 
 /** The PageWrite for a save: emptied optional fields are cleared on an update, left out on a create. */
 export function writeOf(form: FormState, page: PageView | undefined, siteSpace: boolean): PageWrite {
-  const navOrder = Number.parseInt(form.navOrder, 10);
   const body: PageWrite = {
     title: form.title,
     text: form.text,
@@ -523,7 +530,6 @@ export function writeOf(form: FormState, page: PageView | undefined, siteSpace: 
     showInNav: form.showInNav,
     noindex: form.noindex,
     ...(form.slug.trim() === '' ? {} : { slug: form.slug.trim() }),
-    ...(Number.isNaN(navOrder) ? {} : { navOrder }),
     ...(siteSpace ? {} : { strand: form.strand }),
     ...(page?.contentHash === undefined ? {} : { expectedContentHash: page.contentHash })
   };
