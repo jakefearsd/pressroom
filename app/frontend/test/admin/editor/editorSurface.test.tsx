@@ -496,6 +496,29 @@ describe('the writing surface: modes and preview', () => {
     expect(onSourceClick).toHaveBeenCalledWith(5);
   });
 
+  it('posts nothing into a frame shown again until that frame says it is ready', async () => {
+    const pane = (visible: boolean) => (
+      <PreviewPane handle="alpha" entryId="e1" text="Hello" visible={visible} width="desktop" scrollFraction={() => 0} />
+    );
+    const { rerender } = renderInApp(pane(true));
+    const first = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const post = vi.fn();
+    Object.defineProperty(first.contentWindow, 'postMessage', { value: post, configurable: true });
+    fromFrame(first, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    rerender(pane(false));
+    expect(document.querySelector('#editorPreviewPane iframe')).toBeNull();
+    rerender(pane(true));
+    const second = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
+    const again = vi.fn();
+    Object.defineProperty(second.contentWindow, 'postMessage', { value: again, configurable: true });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(again).not.toHaveBeenCalled();
+    fromFrame(second, { type: 'pressroom-preview-ready' });
+    await waitFor(() => { expect(again).toHaveBeenCalledTimes(1); });
+    expect(again).toHaveBeenCalledWith(expect.objectContaining({ type: 'pressroom-preview', seq: 2 }), window.location.origin);
+  });
+
   it('with the editor scrolled to its end the preview goes to its end', async () => {
     renderInApp(<PreviewPane handle="alpha" entryId="e1" text="Hello **Rome**" visible width="desktop" scrollFraction={() => 1}
                              editorTop={() => ({ offset: 6, length: 14, atEnd: true })} />);

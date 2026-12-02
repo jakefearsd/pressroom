@@ -192,7 +192,7 @@ index built before the removal until the entry's document is replaced
     (`innerHTML`), sets `#previewTitle`'s `textContent` (a title is never markup), keeps the `seq`, runs
     `window.pressroomPreviewInit(article)` (galleries, maps, embeds, highlighting), scrolls, and measures.
   - **Messages, shell to editor**: `pressroom-preview-ready` on `DOMContentLoaded` (the editor posts nothing
-    before it); `pressroom-preview-anchors` (`seq`, `anchors`: `{offset, top}` for each
+    before it, and turning the preview off forgets it: the frame shown next is a new document); `pressroom-preview-anchors` (`seq`, `anchors`: `{offset, top}` for each
     `[class*="pr-src-"]` element of `#previewArticle` in document order, `top` in the frame's unscaled
     pixels; `height`, the document's `scrollHeight`) after every fill that carried a `seq`, and again, at
     most once per animation frame, on a window resize or a `ResizeObserver` change of the article (a picture

@@ -224,6 +224,13 @@ export function PreviewPane({
     return () => { window.removeEventListener('message', onMessage); };
   }, [push, follow, latest]);
 
+  // Hiding the pane unmounts the frame: the one shown next is a new document, which has said nothing yet.
+  useEffect(() => {
+    if (!visible) {
+      ready.current = false;
+    }
+  }, [visible]);
+
   useEffect(() => {
     if (!visible) {
       return undefined;
