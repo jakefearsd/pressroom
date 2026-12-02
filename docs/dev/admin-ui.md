@@ -262,8 +262,8 @@ Current facts about screens, by area.
   Cropper.js v2 webjar on demand (`crop.ts`). The page editor's rail links every saved page, draft or published, to
   its full preview (`#pageFullPreview`, `?previewPage=<id>` on the authoring preview route, the saved text: entries.md,
   "Full preview of a saved page") and a published one to its address (`#pageViewLink`, `pageEdit.viewPage`). The
-  Navigation box has no nav-order field, and with a menu `#pageNavMenuLine` (`pageEdit.nav.menuDecides`, a link to
-  the Menu screen) replaces "Show in navigation"; the Pages list orders by row and drops its flag column then
+  Navigation box has no nav-order field, and with a menu `#pageNavMenuLine` (`pageEdit.nav.menuDecides`, then a link
+  to the Menu screen, `pageEdit.nav.menuLink`) replaces "Show in navigation"; the Pages list orders by row and drops its flag column then
   (entries.md, "Nav order").
 - **Settings, create, theme, templates, stylesheet, members, inbox, remove**: `subscribeForm` is
   `on`/`offNoList`/`offNotConfigured`, `customDomainOutsideCertZone` is the "no wildcard certificate" warning,

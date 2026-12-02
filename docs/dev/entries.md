@@ -585,7 +585,7 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   **With a menu, the flag gives way to the Menu screen**: while the weblog's
   saved menu has an item (`useHasMenu`, false while the menu loads or fails,
   and for the site space), the page editor shows `#pageNavMenuLine`, a line
-  linking to the Menu screen, in place of the "Show in navigation" checkbox,
+  ending in a link to the Menu screen ("Edit the menu"), in place of the "Show in navigation" checkbox,
   and the Pages list drops its "Show in navigation" column. Every bundled
   theme draws a menu in place of the flagged pages
   (themes-and-templates.md, "A saved menu replaces the page-flag nav"). The

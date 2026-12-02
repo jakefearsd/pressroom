@@ -39,8 +39,11 @@ describe('the page editor navigation fields', () => {
     withMenu(MENU);
     open('/weblogs/alpha/pages/p2');
     await screen.findByDisplayValue('About us');
-    const link = await screen.findByRole('link', { name: /menu decides/i });
+    // Only "Edit the menu" is the link; the sentence before it is text.
+    const link = await screen.findByRole('link', { name: 'Edit the menu' });
     expect(link).toHaveAttribute('href', '/weblogs/alpha/menu');
+    expect(document.getElementById('pageNavMenuLine')).toHaveTextContent('The menu decides what appears in navigation. Edit the menu');
+    expect(screen.queryByRole('link', { name: /menu decides/i })).toBeNull();
     expect(screen.queryByLabelText('Show in navigation')).toBeNull();
   });
 
@@ -49,7 +52,7 @@ describe('the page editor navigation fields', () => {
     server.use(saveAnswer());
     const { user } = open('/weblogs/alpha/pages/p2', { showInNav: false });
     await screen.findByDisplayValue('About us');
-    await screen.findByRole('link', { name: /menu decides/i });
+    await screen.findByRole('link', { name: 'Edit the menu' });
     await user.type(document.getElementById('page_bean_title') as HTMLInputElement, '!');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Page saved.');

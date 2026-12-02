@@ -371,7 +371,8 @@ function PageForm({ handle, page, onSaved }: {
               )}
               {hasMenu ? (
                 <p id="pageNavMenuLine" className="form-text">
-                  <Link to={`/weblogs/${handle}/menu`}>{t('pageEdit.nav.menuDecides')}</Link>
+                  {t('pageEdit.nav.menuDecides')}{' '}
+                  <Link to={`/weblogs/${handle}/menu`}>{t('pageEdit.nav.menuLink')}</Link>
                 </p>
               ) : (
                 <div className="form-check editor-quiet-check">
