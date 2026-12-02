@@ -197,6 +197,17 @@ describe('the writing surface: modes and preview', () => {
     expect(tools().every((b) => !b.disabled)).toBe(true);
   });
 
+  /**
+   * Gives the editor's scroller something to scroll (jsdom lays nothing out, so by default the text fits it):
+   * 1000px of overflow, scrolled to `top`.
+   */
+  const scrollable = (top = 0) => {
+    const scroller = cm().scrollDOM;
+    Object.defineProperty(scroller, 'scrollHeight', { value: 1500, configurable: true });
+    Object.defineProperty(scroller, 'clientHeight', { value: 500, configurable: true });
+    scroller.scrollTop = top;
+  };
+
   async function previewFrame(place: 'Side' | 'Full' = 'Side') {
     await userEvent.click(screen.getByRole('radio', { name: place }));
     const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
@@ -211,6 +222,7 @@ describe('the writing surface: modes and preview', () => {
   it('renders on the server once the shell says it is ready and posts the HTML into the frame, never into this page', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
+    scrollable();
     const { post, announce } = await previewFrame();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
@@ -237,12 +249,12 @@ describe('the writing surface: modes and preview', () => {
     Object.defineProperty(frame.contentWindow, 'postMessage', { value: post, configurable: true });
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'pressroom-preview-ready' }, origin: window.location.origin, source: frame.contentWindow })); });
     await waitFor(() => {
-      expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>Page text</p>', scroll: 0, title: 'About <b>A & B</b>' },
+      expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>Page text</p>', title: 'About <b>A & B</b>' },
         window.location.origin);
     });
     rerender(pane('A new title'));
     await waitFor(() => {
-      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>Page text</p>', scroll: 0, title: 'A new title' },
+      expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>Page text</p>', title: 'A new title' },
         window.location.origin);
     }, { timeout: 2000 });
   });
@@ -306,6 +318,7 @@ describe('the writing surface: modes and preview', () => {
   it('sends the editor scroll to the preview, one message per frame', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
+    scrollable();
     const { post, announce } = await previewFrame();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
@@ -314,6 +327,35 @@ describe('the writing surface: modes and preview', () => {
     fireEvent.scroll(cm().scrollDOM);
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
     expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview-scroll', scroll: 0 }, window.location.origin);
+  });
+
+  it('editor cannot scroll: a fill carries no place and anchors cause no scroll post', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const { frame, post, announce } = await previewFrame();
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>rendered</p>' }, window.location.origin);
+    fromFrame(frame, { type: 'pressroom-preview-anchors', seq: 1, anchors: [{ offset: 0, top: 0 }, { offset: 6, top: 300 }], height: 900 });
+    fireEvent.scroll(cm().scrollDOM);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(post).toHaveBeenCalledTimes(1);
+    await typeInEditor('!');
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); }, { timeout: 2000 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>rendered</p>' }, window.location.origin);
+  });
+
+  it('in Full a re-render carries no place', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    scrollable(500);
+    const { post, announce } = await previewFrame('Full');
+    announce();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<p>rendered</p>' }, window.location.origin);
+    await typeInEditor('!');
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); }, { timeout: 2000 });
+    expect(post).toHaveBeenLastCalledWith({ type: 'pressroom-preview', seq: 2, html: '<p>rendered</p>' }, window.location.origin);
   });
 
   /** A message from the frame, as the shell posts it; `source` stands in for any other window. */
@@ -391,6 +433,7 @@ describe('the writing surface: modes and preview', () => {
   it('with no anchors the scroll message is the fraction, as before', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
+    scrollable();
     const { frame, post, announce } = await previewFrame();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -414,6 +457,7 @@ describe('the writing surface: modes and preview', () => {
   it('in Side the preview follows the editor when the shell measures again', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
+    scrollable();
     const { frame, post, announce } = await previewFrame();
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });

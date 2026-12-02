@@ -570,7 +570,7 @@ describe('PageEditor: the writing surface', () => {
     announce();
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(writes).toEqual([{ method: 'POST', url: '/weblogs/alpha/pages/p2/preview', body: { text: 'Hello **world**', sourceMarks: true } }]);
-    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<h2>Hello</h2>', scroll: 0, title: 'About us' },
+    expect(post).toHaveBeenCalledWith({ type: 'pressroom-preview', seq: 1, html: '<h2>Hello</h2>', title: 'About us' },
       window.location.origin);
     await user.click(screen.getByRole('radio', { name: 'Off' }));
     expect(document.getElementById('editorPreviewPane')).toBeNull();

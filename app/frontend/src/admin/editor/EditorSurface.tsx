@@ -235,13 +235,18 @@ export function EditorSurface(props: Props) {
 
   // Where the editor is, for the preview to follow by block: only in Side, since in Full the editor is hidden and has
   // no top line (it would read as the top, and every fresh measure of the frame would scroll the preview back up).
+  // Null while the text fits the editor: its top is then always 0, and following it would pin a short page's preview
+  // to the top on every render, wherever the author had scrolled the frame.
   const editorPlace = () => {
     const scroller = editor.current?.view?.scrollDOM;
     const max = scroller === undefined ? 0 : scroller.scrollHeight - scroller.clientHeight;
+    if (max <= 0) {
+      return null;
+    }
     return {
       offset: editor.current?.topVisibleOffset() ?? 0,
       length: editor.current?.view?.state.doc.length ?? 0,
-      atEnd: scroller !== undefined && max > 0 && scroller.scrollTop >= max - 1
+      atEnd: scroller !== undefined && scroller.scrollTop >= max - 1
     };
   };
 

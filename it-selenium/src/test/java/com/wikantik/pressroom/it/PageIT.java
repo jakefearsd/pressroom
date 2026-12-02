@@ -607,6 +607,54 @@ class PageIT extends PressroomIT {
         }
     }
 
+    /**
+     * A short page, whose text fits the editor without scrolling, keeps the preview where the author scrolled it:
+     * a re-render after typing does not pin it back to the top. The editor's top is always 0 there, and following
+     * it sent the frame to the top on every render. At Phone the blocks stack, so the frame has room to scroll.
+     */
+    @Test
+    void typingInAShortPageLeavesThePreviewWhereItWasScrolled() {
+        Editor.withViewport(1400, 900, () -> {
+            try {
+                openSitePageEditor("[hero side=\"right\"]\n## A short page\n[/hero]\n\n"
+                        + "[features columns=\"2\"]\n[feature icon=\"star\" title=\"One\"]One.[/feature]\n"
+                        + "[feature icon=\"heart\" title=\"Two\"]Two.[/feature]\n[/features]\n\nThe end.", false);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            try {
+                $(Editor.PREVIEW_SIDE).click();
+                $(Editor.WIDTH_PHONE).click();
+                inPreview(() -> $("#previewArticle").shouldHave(text("The end."), RENDER));
+                Map<String, Object> editor = executeJavaScript("var s = document.querySelector('.pressroom-editor .cm-scroller');"
+                        + "return {height: s.scrollHeight, client: s.clientHeight};");
+                assertTrue(number(editor, "height") <= number(editor, "client"),
+                        "the page's text fits the editor without scrolling: " + editor);
+                double before = fromPreview(() -> {
+                    double room = ((Number) executeJavaScript(
+                            "return document.documentElement.scrollHeight - window.innerHeight;")).doubleValue();
+                    assertTrue(room > 200, "the preview has room to scroll: " + room);
+                    executeJavaScript("window.scrollTo(0, arguments[0]);", room / 2);
+                    return ((Number) executeJavaScript("return window.scrollY;")).doubleValue();
+                });
+                assertTrue(before > 100, "the preview is scrolled down: " + before);
+                $(Editor.CONTENT).click();
+                $(Editor.CONTENT).sendKeys(Keys.chord(Keys.CONTROL, Keys.END), "Qz");
+                inPreview(() -> {
+                    $("#previewArticle").shouldHave(text("The end.Qz"), RENDER);
+                    // The fill, the shell's measure and anything the editor answers it with are a few frames apart.
+                    com.codeborne.selenide.Selenide.sleep(1000);
+                    double after = ((Number) executeJavaScript("return window.scrollY;")).doubleValue();
+                    assertTrue(Math.abs(after - before) <= 24,
+                            "the preview stayed where it was scrolled: " + before + "px before typing, " + after + "px after");
+                });
+            } finally {
+                $(Editor.WIDTH_DESKTOP).click();
+                $(Editor.PREVIEW_OFF).click();
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** The text of the editor line holding the caret, from the DOM selection CodeMirror keeps in step with it. */

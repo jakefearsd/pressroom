@@ -185,9 +185,10 @@ index built before the removal until the entry's document is replaced
   - **Messages, editor to shell** (`postMessage` to the page's own origin):
     `pressroom-preview` (`seq`, `html`; then `top`, the frame's scrollTop in its own unscaled pixels, when
     the render on screen has anchors to place the editor's top line by, else `scroll`, the editor's scroll
-    fraction 0 to 1; and `title`, a page's title, only from the page editor). A failed render sends
-    `seq` and an error paragraph as `html`, with no scroll. `pressroom-preview-scroll` (`top`, or `scroll`
-    without it) when the editor scrolls, at most once per animation frame. The shell fills `#previewArticle`
+    fraction 0 to 1, and neither while nothing places the preview (below); and `title`, a page's title, only
+    from the page editor). A failed render sends `seq` and an error paragraph as `html`, with no scroll. A fill
+    with neither `top` nor `scroll` leaves the frame's scroll where it was. `pressroom-preview-scroll` (`top`,
+    or `scroll` without it) when the editor scrolls, at most once per animation frame. The shell fills `#previewArticle`
     (`innerHTML`), sets `#previewTitle`'s `textContent` (a title is never markup), keeps the `seq`, runs
     `window.pressroomPreviewInit(article)` (galleries, maps, embeds, highlighting), scrolls, and measures.
   - **Messages, shell to editor**: `pressroom-preview-ready` on `DOMContentLoaded` (the editor posts nothing
@@ -198,14 +199,19 @@ index built before the removal until the entry's document is replaced
     loading); `pressroom-preview-click` (`seq`, `offset`, the mark of the nearest element at or around the
     click target that has one; no message when none has). Each side checks the origin is its own and the
     sender is its own frame (the editor: `event.source` is its iframe's window; the shell: `window.parent`).
-  - **Following by block happens only in Side.** The editor passes `editorTop` (its top line's offset,
-    `CodeMirrorField.topVisibleOffset`, its length, and whether it is scrolled to its end) only while the
-    place is `side`: in Full the editor is hidden and would read as its top, so every fresh measure would
-    scroll the preview back up. With anchors, `previewTopFor` interpolates between them, the map running
+  - **Following by block happens only in Side, and only while the editor can scroll.** The editor passes
+    `editorTop` (its top line's offset, `CodeMirrorField.topVisibleOffset`, its length, and whether it is
+    scrolled to its end) only while the place is `side`: in Full the editor is hidden and would read as its
+    top, so every fresh measure would scroll the preview back up. `editorTop` answers null while the text fits
+    the editor (its scroller's max scroll is 0): its top is then always 0, and following it pinned a short
+    page's preview to the top on every render, wherever the author had scrolled the frame. **Nothing places
+    the preview** in Full or while the editor cannot scroll: a fill carries no place, and a fresh anchors
+    message or an editor scroll posts nothing, so the frame keeps its own scroll (typing a page's title in
+    Full does not jump it either). With anchors, `previewTopFor` interpolates between them, the map running
     from (0, 0) through the anchors to (text length, document height), keeping an anchor only where both
     offset and top move on (columns side by side cannot fold it back); an editor at its end takes the frame
-    to its end (`previewScrollFor`). **The fraction fallback**: with fewer than two anchors, with the
-    render on screen unmappable, or in Full, the editor's scroll fraction is sent. A fill opens at the block
+    to its end (`previewScrollFor`). **The fraction fallback**: with fewer than two anchors, or with the
+    render on screen unmappable, the editor's scroll fraction is sent. A fill opens at the block
     the render it replaces put the editor's top line at, so typing does not jump; a fresh anchors message
     re-syncs by block only and never sends a fraction.
   - **Click to find.** A click in the frame sends its mark's offset; the editor maps it to today's text and

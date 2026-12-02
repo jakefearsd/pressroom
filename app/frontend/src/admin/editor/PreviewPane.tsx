@@ -42,10 +42,12 @@ interface Props {
   width: PreviewWidth;
   scrollFraction: () => number;
   /**
-   * Where the editor is (its top line's offset, its length, whether it is at its end), for scrolling by block;
-   * without it the preview scrolls by fraction, and only when the editor scrolls. Absent while the editor is hidden.
+   * Where the editor is (its top line's offset, its length, whether it is at its end), for scrolling by block, else
+   * by fraction. Absent while the editor is hidden (Full), and null while its text fits it without scrolling: then
+   * nothing places the preview (a fill sends no place, a fresh measure or a scroll sends nothing), so the frame keeps
+   * its own scroll and the author's place in a short page.
    */
-  editorTop?: () => EditorPlace;
+  editorTop?: () => EditorPlace | null;
   /** A click in the preview, at the offset in today's text of the marked block that holds it. */
   onSourceClick?: (offset: number) => void;
   ref?: Ref<PreviewHandle>;
@@ -107,14 +109,15 @@ export function PreviewPane({
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
   };
 
-  /** The frame's scrollTop for the editor's top line, from the anchors of the render on screen; null without them. */
-  const editorBlockTop = (): number | null => {
+  /** Where the editor is, or null when nothing should place the preview: the editor is hidden, or cannot scroll. */
+  const editorPlace = (): EditorPlace | null => latest.current.editorTop?.() ?? null;
+
+  /** The frame's scrollTop for the editor at `place`, from the anchors of the render on screen; null without them. */
+  const editorBlockTop = (place: EditorPlace): number | null => {
     const measured = anchors.current;
-    const at = latest.current.editorTop;
-    if (measured === null || at === undefined) {
+    if (measured === null) {
       return null;
     }
-    const place = at();
     const mapped: Anchor[] = [];
     for (const anchor of measured.anchors) {
       // Null once another render is on screen, or once the edits since this one are unknown.
@@ -149,9 +152,11 @@ export function PreviewPane({
         ? await call(api.POST('/v1/weblogs/{handle}/entries/preview', { params: { path: { handle } }, body }))
         : await call(api.POST('/v1/weblogs/{handle}/entries/{id}/preview', { params: { path: { handle, id } }, body }));
       // Where the blocks of the render on screen put the editor's top line, read before this render replaces it: the
-      // new one opens there rather than at the fraction, so a render while typing does not jump and come back.
-      const top = editorBlockTop();
-      const place = top === null ? { scroll: fraction() } : { top };
+      // new one opens there rather than at the fraction, so a render while typing does not jump and come back. With
+      // the editor hidden or unable to scroll, no place: the frame stays where the author left it.
+      const at = editorPlace();
+      const top = at === null ? null : editorBlockTop(at);
+      const place = at === null ? {} : top === null ? { scroll: fraction() } : { top };
       // The title is sent only when there is one to show (a page); an entry's message is what it always was.
       if (renders.current.show(seq)) {
         post({ type: 'pressroom-preview', seq, html: view.html ?? '', ...place, ...(heading === undefined ? {} : { title: heading }) });
@@ -172,11 +177,12 @@ export function PreviewPane({
   // The block at the editor's top line goes to the frame's top; the fraction, as before, while there is no map.
   // `byBlockOnly` is a fresh measure of a render the fill already scrolled by fraction: only a block top improves it.
   const follow = useLatest((byBlockOnly: boolean): void => {
-    if (!ready.current) {
+    const at = editorPlace();
+    if (!ready.current || at === null) {
       return;
     }
     const { scrollFraction: fraction } = latest.current;
-    const top = editorBlockTop();
+    const top = editorBlockTop(at);
     if (top !== null) {
       post({ type: 'pressroom-preview-scroll', top });
     } else if (!byBlockOnly) {
