@@ -154,7 +154,7 @@ describe('PageEditor: a new page', () => {
 });
 
 describe('PageEditor: an existing page', () => {
-  it('loads the page into the form, with the copy and full-preview links of a published page', async () => {
+  it('loads the page into the form, with the copy and view links of a published page', async () => {
     withPage({ metaTitle: 'About', canonicalUrl: 'https://elsewhere.test/a', noindex: true, ogImageId: 'm1', navOrder: 3 });
     server.use(http.get(`${API}/weblogs/:handle/media/m1`, () => HttpResponse.json({ id: 'm1', url: 'https://cdn.test/m1.jpg' })));
     const { user } = await open('/weblogs/alpha/pages/p2');
@@ -165,7 +165,7 @@ describe('PageEditor: an existing page', () => {
     expect(input('page_bean_navOrder')).toHaveValue(3);
     expect(screen.getByLabelText('Show in navigation')).toBeChecked();
     await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('Hello **world**'); });
-    expect(document.querySelector('.editor-preview-link')).toHaveAttribute('href', 'https://blog.example.com/alpha/about');
+    expect(document.getElementById('pageViewLink')).toHaveAttribute('href', 'https://blog.example.com/alpha/about');
     // The SEO drawer is closed until asked for.
     expect(document.getElementById('collapseSeo')).not.toHaveClass('show');
     await user.click(screen.getByRole('button', { name: 'SEO and sharing' }));
@@ -296,17 +296,16 @@ describe('PageEditor: an existing page', () => {
     const { user } = await open('/weblogs/alpha/pages/p2');
     await screen.findByDisplayValue('About us');
     expect(document.querySelector('.editor-slug-prefix')).toHaveTextContent('https://maiia.example.org/');
-    expect(document.querySelector('.editor-preview-link')).toHaveAttribute('href', 'https://maiia.example.org/');
+    expect(document.getElementById('pageViewLink')).toHaveAttribute('href', 'https://maiia.example.org/');
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
     await user.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
     expect(writeText).toHaveBeenCalledWith('https://maiia.example.org/');
   });
 
-  it('offers no copy or full-preview link for a draft', async () => {
+  it('offers no copy link for a draft', async () => {
     withPage({ status: 'DRAFT', absoluteUrl: 'https://blog.example.com/alpha/about' });
     await open('/weblogs/alpha/pages/p2');
     await screen.findByDisplayValue('About us');
-    expect(document.querySelector('.editor-preview-link')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy to clipboard' })).toBeNull();
   });
 
@@ -366,6 +365,48 @@ describe('PageEditor: an existing page', () => {
     await open('/weblogs/alpha/pages/p2');
     expect(await screen.findByText("You may not edit this weblog's pages.")).toBeInTheDocument();
     expect(document.getElementById('pageEditForm')).toBeNull();
+  });
+});
+
+describe('PageEditor: the full preview', () => {
+  // editorBoot's contextPath is http://pressroom.test/pressroom: the href is built on it, never on the root.
+  const fullPreview = 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?previewPage=p2';
+
+  it('a saved draft shows the full preview link and no view link', async () => {
+    withPage({ status: 'DRAFT' });
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    const link = document.getElementById('pageFullPreview');
+    expect(link).toHaveAttribute('href', fullPreview);
+    expect(link).toHaveAttribute('target', 'pressroom-preview');
+    expect(link).toHaveClass('editor-preview-link');
+    expect(link).toHaveTextContent('Full preview');
+    expect(document.getElementById('pageViewLink')).toBeNull();
+  });
+
+  it('a published page shows both', async () => {
+    withPage();
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    expect(document.getElementById('pageFullPreview')).toHaveAttribute('href', fullPreview);
+    const view = document.getElementById('pageViewLink');
+    expect(view).toHaveAttribute('href', 'https://blog.example.com/alpha/about');
+    expect(view).toHaveTextContent('View page');
+  });
+
+  it('a new page shows neither', async () => {
+    await open('/weblogs/alpha/pages/new');
+    await screen.findByLabelText('Title');
+    expect(document.getElementById('pageFullPreview')).toBeNull();
+    expect(document.getElementById('pageViewLink')).toBeNull();
+  });
+
+  it('encodes the handle and the id into the address', async () => {
+    server.use(http.get(`${API}/weblogs/:handle/pages/p2`, () => HttpResponse.json(page({ id: 'a b&c', status: 'DRAFT' }))));
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    expect(document.getElementById('pageFullPreview')).toHaveAttribute('href',
+      'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?previewPage=a%20b%26c');
   });
 });
 

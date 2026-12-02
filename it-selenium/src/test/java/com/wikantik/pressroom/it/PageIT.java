@@ -351,6 +351,45 @@ class PageIT extends PressroomIT {
         webdriver().shouldNotHave(urlContaining("/pages/new"));
     }
 
+    /**
+     * A saved draft opens whole in the theme's page template (spec criterion 8): the rail's full-preview
+     * link is built on the context path the admin runs under, opens in the named preview window, and
+     * shows the saved text, which a reader cannot reach at the page's own address.
+     */
+    @Test
+    void aDraftPageOpensInFullPreview() throws Exception {
+        String slug = "fullpreview" + nonce();
+        String pageId;
+        try (AdminToken token = AdminToken.mint("PageIT", "ADMIN", null)) {
+            pageId = BlockScreensIT.send(token.raw(), "POST", "/api/v1/weblogs/" + WEBLOG_HANDLE + "/pages",
+                    Map.of("title", "Draft In Full", "slug", slug, "text", "Only **saved** words show.",
+                            "status", "DRAFT"), 201)
+                    .path("id").asString(null);
+        }
+        assertEquals(404, statusOf(baseUrl() + "/" + WEBLOG_HANDLE + "/" + slug),
+                "the draft is not at its own address for a reader");
+
+        openPath(PagesMediaApp.pages(WEBLOG_HANDLE) + "/" + pageId);
+        PagesMediaApp.awaitPageEditor();
+        $("#pageViewLink").shouldNot(exist);
+        String href = $("#pageFullPreview").shouldBe(visible).getAttribute("href");
+        assertEquals(baseUrl() + "/pressroom-ui/authoring/preview/" + WEBLOG_HANDLE + "/?previewPage=" + pageId, href,
+                "the full preview is addressed under the context path the admin runs at");
+
+        String admin = webdriver().driver().getWebDriver().getWindowHandle();
+        $("#pageFullPreview").click();
+        try {
+            switchTo().window("pressroom-preview");
+            $("article.qj-reading h1.qj-h1").shouldHave(exactText("Draft In Full"));
+            $("article.qj-reading .qj-prose strong").shouldHave(exactText("saved"));
+        } finally {
+            if (!admin.equals(webdriver().driver().getWebDriver().getWindowHandle())) {
+                webdriver().driver().getWebDriver().close();
+            }
+            switchTo().window(admin);
+        }
+    }
+
     // ------------------------------------------- the page preview on the site theme
 
     /**

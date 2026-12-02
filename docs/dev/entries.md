@@ -371,6 +371,13 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   controller type). The editors and `PagesApi`/`EntriesWriteApi` call them; the page editor judges the slug
   before the save and does not read `WebloggerException` text. Rules needing the store throw on a failed
   lookup (the API's opaque 500); the screens catch it and refuse.
+- **Full preview of a saved page**: `PreviewServlet` `?previewPage=<id>` (the editor rail's `#pageFullPreview`,
+  any saved page; `#pageViewLink` is the published address). The saved text, never the editor's, in the
+  theme's `_page` (else `templates/weblog/page.vm`), with the request given the page's slug, path and content
+  so the model is the published page's; `X-Robots-Tag: noindex`, `Cache-Control: no-store`, and nothing
+  enters a render cache. Beyond the preview's editor check it needs `POST` on the weblog (what `PagesApi`
+  asks for), and the id resolves through `WeblogOwnership.page` against the path's weblog: anything else is
+  a 404.
 - **Page trash** (V050; spec `2026-11-15-page-revisions-and-trash-design.md`,
   Part 1). Deleting a page sets `PubStatus.TRASHED` and `trashed_at`; nothing
   but the trash's own "delete forever" and the purge calls `removePage`.

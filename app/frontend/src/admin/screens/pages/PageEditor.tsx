@@ -265,6 +265,9 @@ function PageForm({ handle, page, onSaved }: {
   const published = page?.id !== undefined && page.status === 'PUBLISHED';
   // The server says where the page is served: a blog's front page is the blog root, the front door the site root.
   const publicUrl = published ? page.absoluteUrl : undefined;
+  // Any saved page, draft or published, previews whole from its saved text (PreviewServlet ?previewPage).
+  const fullPreviewUrl = page?.id === undefined ? undefined
+    : `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewPage=${encodeURIComponent(page.id)}`;
   const copy = () => {
     if (publicUrl !== undefined) {
       void navigator.clipboard.writeText(publicUrl).then(() => {
@@ -327,10 +330,13 @@ function PageForm({ handle, page, onSaved }: {
                   {t('generic.save')}
                 </button>
               </div>
-              {publicUrl === undefined ? null : (
-                <a className="editor-preview-link" target="_blank" rel="noopener" href={publicUrl}>
+              {fullPreviewUrl === undefined ? null : (
+                <a id="pageFullPreview" className="editor-preview-link" target="pressroom-preview" href={fullPreviewUrl}>
                   {t('weblogEdit.fullPreviewMode')}
                 </a>
+              )}
+              {publicUrl === undefined ? null : (
+                <a id="pageViewLink" target="_blank" rel="noopener" href={publicUrl}>{t('pageEdit.viewPage')}</a>
               )}
             </div>
 

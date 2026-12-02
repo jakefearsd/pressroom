@@ -21,6 +21,8 @@ package com.wikantik.pressroom.ui.rendering.servlets;
 import com.wikantik.pressroom.ui.rendering.model.ModelInitData;
 import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPage;
+import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.pojos.Theme;
 import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.pojos.Template;
@@ -31,6 +33,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
+import com.wikantik.pressroom.ui.controllers.WeblogOwnership;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.rendering.util.WeblogPreviewRequest;
 
@@ -184,8 +187,13 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         // WeblogPreviewRequest keeps no reference to the request it was parsed
         // from, so the two values the shell needs are read here and passed down
         // rather than reached for inside selectTemplate.
+        boolean shell = "true".equals(request.getParameter("shell"));
+        boolean savedPage = !shell && previewRequest.getPreviewPage() != null;
+        if (savedPage && !resolveSavedPage(previewRequest, weblog, response)) {
+            return;
+        }
         Template page = selectTemplate(previewRequest, weblog, tmpWebsite,
-                "true".equals(request.getParameter("shell")), "page".equals(request.getParameter("kind")));
+                shell, "page".equals(request.getParameter("kind")));
         if (page == null) {
             // Either the tags rung refused outright (a tags preview without a
             // tags template must not fall through to the front page) or nothing
@@ -198,13 +206,14 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         log.debug("preview page found, dealing with it");
         
         // set the content type
-        String pageLink = previewRequest.getWeblogPageName();
+        // (a saved page is HTML, whatever the url names besides)
+        String pageLink = savedPage ? null : previewRequest.getWeblogPageName();
         String mimeType = pageLink !=  null ? PressroomContext.getServletContext().getMimeType(pageLink) : null;        
         String contentType = "text/html; charset=utf-8";
         if(mimeType != null) {
             // we found a match ... set the content type
             contentType = mimeType+"; charset=utf-8";
-        } else if ("_css".equals(previewRequest.getWeblogPageName())) {
+        } else if ("_css".equals(pageLink)) {
             // TODO: store content-type for each page so this hack is unnecessary
             contentType = "text/css; charset=utf-8";
         }
@@ -219,6 +228,12 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         
         
+        if (savedPage) {
+            // an unpublished page's whole text: never indexed, never kept
+            response.setHeader("X-Robots-Tag", "noindex");
+            response.setHeader("Cache-Control", "no-store");
+        }
+
         // as the owner's preview on the main address (PreviewRendering): a
         // custom-domain blog's players fetch from the media route above
         String type = contentType;
@@ -231,6 +246,30 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         
         log.debug("Exiting");
+    }
+
+    /**
+     * Makes this preview the saved page {@code ?previewPage} names, draft or published, as though
+     * the page servlet were serving it: its slug, its path and the page itself, so the model's
+     * {@code page}, canonical URL and current nav item are the published page's. The id resolves
+     * only through {@link WeblogOwnership#page} against the weblog in the path (the real one, not a
+     * theme preview's copy), so another weblog's page, a trashed one, an unknown or blank id are all
+     * the 404 sent here, and false comes back. So is any page for a caller without {@code POST} on the
+     * weblog: what the pages API asks for, so a contributor who may only write drafts of posts, and
+     * never opens a page in the admin, does not read one here either.
+     */
+    private boolean resolveSavedPage(WeblogPreviewRequest previewRequest, Weblog weblog,
+                                     HttpServletResponse response) throws IOException {
+        WeblogPage saved = WeblogEditors.requesterHolds(weblog, weblogger.getUserManager(), WeblogPermission.POST)
+                ? WeblogOwnership.page(weblogger, previewRequest.getPreviewPage(), weblog) : null;
+        if (saved == null) {
+            RenderingServletUtils.sendNotFound(response);
+            return false;
+        }
+        previewRequest.setPageSlug(saved.getSlug());
+        previewRequest.setPagePath(saved.getPath());
+        previewRequest.setWeblogPageContent(saved);
+        return true;
     }
 
     /**
@@ -270,7 +309,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     /**
      * The template this preview renders with, or null for a 404.
      *
-     * <p>A ladder, in order: the editor's shell, then a page named on the url,
+     * <p>A ladder, in order: the editor's shell, then a saved page
+     * ({@code ?previewPage}), then a page named on the url,
      * then the tags index, then the permalink template, then the theme's
      * default. One rung does not fall through -- a tags-index request against a
      * theme with no tags template returns null rather than dropping to the
@@ -288,6 +328,12 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
 
         if (shell) {
             return pageShell ? previewPageShell(tmpWebsite) : previewShell(tmpWebsite);
+        }
+
+        // a saved page, already resolved by serve: PageServlet's two rungs
+        if (previewRequest.getPreviewPage() != null) {
+            return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_page",
+                    "templates/weblog/page.vm");
         }
 
         Template page = null;

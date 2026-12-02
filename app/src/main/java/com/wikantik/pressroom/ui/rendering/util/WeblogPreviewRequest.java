@@ -40,6 +40,7 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
     // lightweight attributes
     private String themeName;
     private String previewEntry;
+    private final String previewPage;
     private String type = "standard";
     
     // heavyweight attributes
@@ -66,6 +67,10 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
         if(request.getParameter("previewEntry") != null) {
             this.previewEntry = decodeOrReject(request.getParameter("previewEntry"), request);
         }
+
+        // or a saved page, by id: an opaque key, looked up only through
+        // WeblogOwnership by the servlet, so it is kept exactly as sent
+        this.previewPage = request.getParameter("previewPage");
 
         log.debug("theme = {}", this.themeName);
     }
@@ -117,6 +122,15 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
 
     public void setPreviewEntry(String previewEntry) {
         this.previewEntry = previewEntry;
+    }
+
+    /**
+     * The id of the saved page this preview shows whole ({@code ?previewPage=<id>}), draft or
+     * published, or null on every other preview. Present but blank is still a page preview, of a page
+     * that does not exist. Unresolved: the servlet resolves it against the weblog in the path.
+     */
+    public String getPreviewPage() {
+        return previewPage;
     }
     
     // if we have a preview entry we would prefer to return that

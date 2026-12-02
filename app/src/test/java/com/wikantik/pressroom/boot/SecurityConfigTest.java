@@ -386,6 +386,8 @@ class SecurityConfigTest {
             "/pressroom-ui/menu!accept.rol",
             "/pressroom-ui/authoring/entries.rol",
             "/pressroom-ui/authoring/overlay/mediaFileImageChooser.rol",
+            // the full preview of a saved page, draft or published (PreviewServlet, ?previewPage)
+            "/pressroom-ui/authoring/preview/someblog/?previewPage=p1",
             "/pressroom-ui/admin/userAdmin.rol",
             "/pressroom-ui/admin/globalConfig.rol",
             "/pressroom-ui/setup.rol",

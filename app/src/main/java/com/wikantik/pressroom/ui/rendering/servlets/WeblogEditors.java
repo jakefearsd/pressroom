@@ -54,13 +54,22 @@ final class WeblogEditors {
      * membership but holds {@code reader} only, which grants no action.
      */
     static boolean requesterMayEdit(Weblog weblog, UserManager umgr) {
+        return requesterHolds(weblog, umgr, WeblogPermission.EDIT_DRAFT);
+    }
+
+    /**
+     * {@link #requesterMayEdit} for another weblog action: {@code POST} for the blog's pages, which the
+     * pages API asks for (a page is blog-wide structure), so a preview shows a page to exactly those who
+     * may open it in the admin.
+     */
+    static boolean requesterHolds(Weblog weblog, UserManager umgr, String weblogAction) {
         try {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication == null || !authentication.isAuthenticated()
                     || authentication instanceof AnonymousAuthenticationToken) {
                 return false;
             }
-            return userMayEdit(weblog, umgr.getUserByUserName(authentication.getName()), umgr);
+            return userHolds(weblog, umgr.getUserByUserName(authentication.getName()), umgr, weblogAction);
         } catch (Exception e) {
             log.debug("could not resolve an editor session for weblog {}", weblog.getHandle(), e);
             return false;
@@ -73,10 +82,14 @@ final class WeblogEditors {
      * is false.
      */
     static boolean userMayEdit(Weblog weblog, User user, UserManager umgr) {
+        return userHolds(weblog, user, umgr, WeblogPermission.EDIT_DRAFT);
+    }
+
+    private static boolean userHolds(Weblog weblog, User user, UserManager umgr, String weblogAction) {
         try {
             return user != null
                     && umgr.checkPermission(new GlobalPermission(List.of(GlobalPermission.LOGIN)), user)
-                    && umgr.checkPermission(new WeblogPermission(weblog, List.of(WeblogPermission.EDIT_DRAFT)), user);
+                    && umgr.checkPermission(new WeblogPermission(weblog, List.of(weblogAction)), user);
         } catch (Exception e) {
             log.debug("could not check whether a user may edit weblog {}", weblog.getHandle(), e);
             return false;
