@@ -26,6 +26,7 @@ import com.wikantik.pressroom.it.support.PressroomIT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static com.codeborne.selenide.Condition.exist;
@@ -161,6 +162,38 @@ class MarkdownPreviewIT extends PressroomIT {
                 $(Editor.PREVIEW_OFF).click();
             }
         });
+    }
+
+    /**
+     * The frame is a real device: in Side, Desktop lays the page out 1280px wide and Phone 390px, whatever the
+     * window (spec criterion 2). The frame's own viewport is read from inside it.
+     */
+    @Test
+    void theFrameViewportIsTheDeviceWidth() {
+        for (int window : new int[] {1400, 1000}) {
+            Editor.withViewport(window, 840, () -> {
+                try {
+                    openEditorInWriteMode();
+                    $(Editor.PREVIEW_SIDE).should(visible).click();
+                    $(PREVIEW_FRAME).shouldBe(visible);
+                    $(Editor.WIDTH_DESKTOP).click();
+                    assertEquals(1280L, frameInnerWidth(), "Desktop at window " + window);
+                    $(Editor.WIDTH_PHONE).click();
+                    assertEquals(390L, frameInnerWidth(), "Phone at window " + window);
+                } finally {
+                    $(Editor.PREVIEW_OFF).click();
+                }
+            });
+        }
+    }
+
+    private static long frameInnerWidth() {
+        switchTo().frame($(PREVIEW_FRAME));
+        try {
+            return ((Number) executeJavaScript("return window.innerWidth")).longValue();
+        } finally {
+            switchTo().defaultContent();
+        }
     }
 
     private static double rect(String selector, String property) {

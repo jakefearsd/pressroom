@@ -1,8 +1,10 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { useLatest } from './useLatest';
 import { call } from '../api/client';
 import { useApi, useBoot } from '../context';
 import { useT } from '../i18n/messages';
+import { DEVICE_WIDTH, type PreviewWidth } from './previewSettings';
+import { frameBox } from './previewScale';
 
 export const PREVIEW_DEBOUNCE_MS = 400;
 
@@ -21,8 +23,8 @@ interface Props {
   text: string;
   /** Whether the pane is on screen: nothing is rendered while the author is only writing. */
   visible: boolean;
-  /** The device width, in CSS pixels, the page is laid out at (previewSettings.DEVICE_WIDTH). */
-  width: number;
+  /** The device the page is laid out as: its CSS width is previewSettings.DEVICE_WIDTH, scaled down to fit the pane. */
+  width: PreviewWidth;
   scrollFraction: () => number;
   ref?: Ref<PreviewHandle>;
 }
@@ -39,11 +41,13 @@ export function previewShellUrl(contextPath: string, handle: string): string {
  * made meanwhile collapse into one follow-up, so a slow render never paints over a newer one.
  * The HTML never enters this document, so nothing here needs dangerouslySetInnerHTML.
  */
-export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, scrollFraction, ref }: Props) {
+export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, width, scrollFraction, ref }: Props) {
   const t = useT();
   const api = useApi();
   const { contextPath } = useBoot();
   const frame = useRef<HTMLIFrameElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const [paneSize, setPaneSize] = useState({ width: 0, height: 0 });
   const ready = useRef(false);
   const inflight = useRef(false);
   const pending = useRef(false);
@@ -115,14 +119,36 @@ export function PreviewPane({ handle, entryId, kind = 'entry', text, visible, sc
     return () => { clearTimeout(timer); };
   }, [text, visible, push]);
 
+  // The frame is laid out at the device width and scaled down to the pane; the pane's own size is what is observed.
+  useLayoutEffect(() => {
+    const el = pane.current;
+    if (el === null) {
+      return undefined;
+    }
+    const measure = () => {
+      const { width: w, height: h } = el.getBoundingClientRect();
+      setPaneSize((old) => (old.width === w && old.height === h ? old : { width: w, height: h }));
+    };
+    measure();
+    // Every browser has it; jsdom does not, and there the pane simply keeps its first measure.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => { observer?.disconnect(); };
+  }, [visible]);
+
   if (!visible) {
     return null;
   }
+  const deviceWidth = DEVICE_WIDTH[width];
+  const box = frameBox(deviceWidth, paneSize.width, paneSize.height);
   return (
-    <div className="editor-preview-pane" id="editorPreviewPane" aria-live="polite">
+    <div ref={pane} className="editor-preview-pane" id="editorPreviewPane" aria-live="polite">
+      <div className="editor-preview-stage">
       {/* allow-same-origin is required: without it the frame's origin is opaque and both sides refuse its messages. */}
       <iframe ref={frame} title={t('editor.preview')} sandbox="allow-scripts allow-same-origin"
-              src={previewShellUrl(contextPath, handle)} />
+              src={previewShellUrl(contextPath, handle)}
+              style={{ width: deviceWidth, height: box.frameHeight, transform: `scale(${String(box.scale)})`, transformOrigin: '0 0', marginLeft: box.left }} />
+      </div>
     </div>
   );
 }

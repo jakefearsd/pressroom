@@ -11,7 +11,7 @@ import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { InsertMenu } from './InsertMenu';
 import { PreviewPane, type PreviewHandle } from './PreviewPane';
 import {
-  DEVICE_WIDTH, readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
+  readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
 } from './previewSettings';
 import { SHORTCODE_CARDS } from './shortcodeCards';
 import { uploadImage } from './upload';
@@ -336,7 +336,7 @@ export function EditorSurface(props: Props) {
                            onLink={() => { commandsRef.current['link']?.(); }}
                            onUpload={upload} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} text={props.text}
-                       visible={place !== 'off'} width={DEVICE_WIDTH[width]} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
+                       visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0} />
         </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>

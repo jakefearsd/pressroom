@@ -144,6 +144,17 @@ describe('the writing surface: modes and preview', () => {
     expect(document.getElementById('editorPreviewPane')).toBeNull();
   });
 
+  it('the frame takes the device width for the chosen width setting', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+    const frame = document.querySelector('#editorPreviewPane .editor-preview-stage iframe') as HTMLIFrameElement;
+    expect(frame.style.width).toBe('1280px');
+    expect(frame.style.transformOrigin).toBe('0px 0px');
+    await userEvent.click(screen.getByRole('radio', { name: 'Phone' }));
+    expect(frame.style.width).toBe('390px');
+  });
+
   it('opens in the remembered setting, and the old mode key still counts', async () => {
     window.localStorage.setItem('pressroom.editor.mode.v1:http://pressroom.test/pressroom', 'preview');
     open('/weblogs/alpha/entries/e1');
