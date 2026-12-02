@@ -18,10 +18,13 @@
 package com.wikantik.pressroom.it.support;
 
 import com.codeborne.selenide.SelenideElement;
+import com.codeborne.selenide.WebDriverRunner;
+import org.openqa.selenium.Dimension;
 
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The one place the browser suite names the Markdown editor's DOM. Every
@@ -52,6 +55,34 @@ public final class Editor {
 
     /** The toolbar control that opens the media chooser. */
     public static final String MEDIA_INSERT = "#editorToolbar button[data-cmd='image']";
+
+    /**
+     * Runs {@code body} with a {@code width} x {@code height} <em>viewport</em> (the window also carries the
+     * browser's own chrome, so it is asked for that much more) and restores the window afterwards.
+     */
+    public static void withViewport(int width, int height, Runnable body) {
+        Dimension original = WebDriverRunner.getWebDriver().manage().window().getSize();
+        try {
+            long chrome = ((Number) executeJavaScript("return window.outerHeight - window.innerHeight")).longValue();
+            WebDriverRunner.getWebDriver().manage().window().setSize(new Dimension(width, height + (int) chrome));
+            body.run();
+        } finally {
+            WebDriverRunner.getWebDriver().manage().window().setSize(original);
+        }
+    }
+
+    /**
+     * The surface fills the viewport height left under the page header: its bottom edge is within a few pixels
+     * of the viewport's foot less the 24px bottom margin, wherever the header ended (spec criterion 1).
+     */
+    public static void assertSurfaceReachesViewportFoot() {
+        executeJavaScript("window.scrollTo(0, 0)");
+        double bottom = ((Number) executeJavaScript(
+                "return document.querySelector('#editorSurface').getBoundingClientRect().bottom")).doubleValue();
+        double foot = ((Number) executeJavaScript("return window.innerHeight")).doubleValue() - 24;
+        assertTrue(Math.abs(bottom - foot) <= 4,
+                "the surface ends at " + bottom + "px; the viewport's foot less the margin is " + foot + "px");
+    }
 
     private Editor() { }
 

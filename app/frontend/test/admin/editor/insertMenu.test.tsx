@@ -76,4 +76,13 @@ describe('the Insert menu', () => {
     expect(screen.getByRole('menu')).toHaveClass('show');
     expect(items()[0]).toHaveFocus();
   });
+
+  it('closes an open menu when it becomes disabled', async () => {
+    const { rerender } = renderInApp(<InsertMenu cards={SHORTCODE_CARDS} onPick={vi.fn()} />);
+    await userEvent.click(toggle());
+    expect(screen.getByRole('menu')).toHaveClass('show');
+    rerender(<InsertMenu cards={SHORTCODE_CARDS} onPick={vi.fn()} disabled />);
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  });
 });

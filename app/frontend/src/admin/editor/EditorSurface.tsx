@@ -16,6 +16,7 @@ import {
 import { SHORTCODE_CARDS } from './shortcodeCards';
 import { uploadImage } from './upload';
 import { useLatest } from './useLatest';
+import { useSurfaceTop } from './useSurfaceTop';
 
 export type SaveState = 'notSaved' | 'unsaved' | 'savedLocally' | 'saved';
 export const ERROR_MS = 8000;
@@ -87,6 +88,8 @@ export function EditorSurface(props: Props) {
   const [blockForm, setBlockForm] = useState<BlockFormState | null>(null);
   const editor = props.editorRef;
   const preview = useRef<PreviewHandle>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  useSurfaceTop(surface);
   const nextRefusal = useRef(0);
   const { onSave, onPublish, onChooseMedia, onTextChange, handle } = props;
 
@@ -269,7 +272,7 @@ export function EditorSurface(props: Props) {
 
   return (
     <>
-      <div className="editor-surface" id="editorSurface" data-preview={place}>
+      <div className="editor-surface" id="editorSurface" ref={surface} data-preview={place}>
         <div className="editor-toolbar" id="editorToolbar" role="toolbar" aria-label={t('editor.toolbar')}>
           {TOOLS.map((tool, index) => tool === 'sep'
             ? <span key={`sep${String(index)}`} className="editor-tool-sep" aria-hidden="true" />

@@ -24,10 +24,10 @@
    audits pressroom.css. */
 
 /* The surface fills the window under the page's own header, title and tabs, so the preview is never a short
-   strip. --editor-above-surface is what sits above it (measured at 1400px wide: 286px on the entry editor, 237px
-   on the page editor) plus a 24px bottom margin; one value serves both, the page editor ending a little
-   short of the window's foot. The surface is never shorter than 420px. */
-.editor-surface { --editor-above-surface: 310px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: flex; flex-direction: column; height: max(420px, calc(100vh - var(--editor-above-surface))); }
+   strip. useSurfaceTop sets --editor-above-surface from the surface's measured document top plus a bottom
+   margin; the 310px fallback is only the first paint (the entry editor's top at 1400px wide). The surface is
+   never shorter than 420px. */
+.editor-surface { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: flex; flex-direction: column; height: max(420px, calc(100vh - var(--editor-above-surface, 310px))); }
 /* Wraps rather than scrolls. `overflow-x: auto` computes overflow-y to
    `auto` as well, which makes the toolbar a clipping container on BOTH
    axes -- and the shortcode Insert dropdown is a child of it, so at a

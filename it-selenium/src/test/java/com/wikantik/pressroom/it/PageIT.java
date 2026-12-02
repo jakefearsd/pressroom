@@ -351,6 +351,15 @@ class PageIT extends PressroomIT {
         $(Editor.ROOT).shouldBe(visible);
     }
 
+    /** The page editor's surface also ends at the viewport's foot, wherever its header ended. */
+    @Test
+    void thePageEditorSurfaceReachesTheViewportFoot() {
+        Editor.withViewport(1400, 840, () -> {
+            openPageEditorInWriteMode();
+            Editor.assertSurfaceReachesViewportFoot();
+        });
+    }
+
     /**
      * Reordering on the Pages screen reorders the blog's navigation: three
      * published pages in the nav (title order to begin with), the last moved

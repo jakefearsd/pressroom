@@ -18,6 +18,11 @@ export function InsertMenu({ cards, onPick, disabled = false }: {
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
 
+  // A disabled toolbar takes the open menu with it (state adjusted during render, not in an effect).
+  if (disabled && open) {
+    setOpen(false);
+  }
+
   const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
 
   useEffect(() => {

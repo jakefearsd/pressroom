@@ -20,13 +20,11 @@ package com.wikantik.pressroom.it;
 import java.time.Duration;
 
 import com.codeborne.selenide.SelenideElement;
-import com.codeborne.selenide.WebDriverRunner;
 import com.wikantik.pressroom.it.support.AdminApp;
 import com.wikantik.pressroom.it.support.Editor;
 import com.wikantik.pressroom.it.support.PressroomIT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openqa.selenium.Dimension;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -140,31 +138,29 @@ class MarkdownPreviewIT extends PressroomIT {
 
     /**
      * The surface has a height of its own, so the full-width preview is the editing surface's size and not a
-     * short strip (spec criterion 1): with a 1400x840 viewport the pane is at least 420px and at least what is left of the
-     * surface under the toolbar and the status line.
+     * short strip (spec criterion 1): with a 1400x840 viewport the surface ends at the viewport's foot (less its
+     * margin) and the pane is at least 420px and fills what is left under the toolbar and the status line.
      */
     @Test
     void previewFullIsAsTallAsTheSurface() {
-        Dimension original = WebDriverRunner.getWebDriver().manage().window().getSize();
-        try {
-            // 1400x840 is the viewport: the window also carries the browser's own chrome, so ask for that much more.
-            long chrome = ((Number) executeJavaScript("return window.outerHeight - window.innerHeight")).longValue();
-            WebDriverRunner.getWebDriver().manage().window().setSize(new Dimension(1400, 840 + (int) chrome));
-            openEditorInWriteMode();
-            $(Editor.PREVIEW_FULL).should(visible).click();
-            $(PREVIEW_FRAME).shouldBe(visible);
-            double pane = rect("#editorPreviewPane", "height");
-            double surface = rect(Editor.SURFACE, "height");
-            double toolbar = rect(Editor.TOOLBAR, "height");
-            double status = rect("#editorStatus", "height");
-            assertTrue(pane >= 420, "the preview pane is " + pane + "px tall");
-            assertTrue(pane >= surface - toolbar - status - 4,
-                    "the pane (" + pane + ") fills the surface (" + surface + ") less toolbar (" + toolbar
-                            + ") and status (" + status + ")");
-        } finally {
-            $(Editor.PREVIEW_OFF).click();
-            WebDriverRunner.getWebDriver().manage().window().setSize(original);
-        }
+        Editor.withViewport(1400, 840, () -> {
+            try {
+                openEditorInWriteMode();
+                $(Editor.PREVIEW_FULL).should(visible).click();
+                $(PREVIEW_FRAME).shouldBe(visible);
+                Editor.assertSurfaceReachesViewportFoot();
+                double pane = rect("#editorPreviewPane", "height");
+                double surface = rect(Editor.SURFACE, "height");
+                double toolbar = rect(Editor.TOOLBAR, "height");
+                double status = rect("#editorStatus", "height");
+                assertTrue(pane >= 420, "the preview pane is " + pane + "px tall");
+                assertTrue(pane >= surface - toolbar - status - 4,
+                        "the pane (" + pane + ") fills the surface (" + surface + ") less toolbar (" + toolbar
+                                + ") and status (" + status + ")");
+            } finally {
+                $(Editor.PREVIEW_OFF).click();
+            }
+        });
     }
 
     private static double rect(String selector, String property) {
