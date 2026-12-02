@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useT } from '../i18n/messages';
+import { INSERT_ORDER, type ShortcodeCard, type ShortcodeGroup } from './shortcodeCards';
+
+const GROUPS: readonly ShortcodeGroup[] = ['blocks', 'content'];
+
+/**
+ * The toolbar's Insert menu: the cards in two labelled groups, closing on Escape (focus back on the button), a
+ * click outside, focus leaving, or a pick. It only reports the pick; what a card does stays with the host.
+ * Group labels: editor.insert.group.blocks editor.insert.group.content
+ */
+export function InsertMenu({ cards, onPick, disabled = false }: {
+  cards: readonly ShortcodeCard[]; onPick: (card: ShortcodeCard) => void; disabled?: boolean;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+
+  const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    items()[0]?.focus();
+    const away = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', away);
+    return () => { document.removeEventListener('mousedown', away); };
+  }, [open]);
+
+  const move = (event: KeyboardEvent, step: number) => {
+    event.preventDefault();
+    const all = items();
+    if (all.length === 0) return;
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length;
+    all[next]?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (open) move(event, event.key === 'ArrowDown' ? 1 : -1);
+      else if (event.target === button.current) { event.preventDefault(); setOpen(true); }
+    }
+  };
+
+  const onBlur = (event: FocusEvent) => {
+    const to = event.relatedTarget as Node | null;
+    if (to !== null && !root.current?.contains(to)) setOpen(false);
+  };
+
+  return (
+    <div className="dropdown d-inline-block" id="shortcodeInsertMenu" ref={root} onKeyDown={onKeyDown} onBlur={onBlur}>
+      <button className="editor-tool dropdown-toggle" type="button" id="shortcodeInsertButton" ref={button}
+              aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => { setOpen((o) => !o); }}>
+        {t('weblogEdit.insertShortcode')}
+      </button>
+      <ul className={`dropdown-menu insert-menu${open ? ' show' : ''}`} role="menu" ref={menu} aria-labelledby="shortcodeInsertButton">
+        {GROUPS.map((group) => (
+          <li key={group} role="presentation" className="insert-section">
+            <span className="insert-group" role="presentation">{t(`editor.insert.group.${group}`)}</span>
+            <ul role="group" aria-label={t(`editor.insert.group.${group}`)}>
+              {INSERT_ORDER[group].map((name) => cards.find((c) => c.name === name)).flatMap((card) => (card ? [card] : [])).map((card) => (
+                <li key={card.name} role="presentation">
+                  <button type="button" role="menuitem" tabIndex={-1} className="dropdown-item shortcode-card"
+                          data-shortcode={card.name} data-snippet={card.snippet} data-chooser={String(card.usesMediaChooser)}
+                          onClick={() => { setOpen(false); onPick(card); }}>
+                    {t(card.labelKey)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

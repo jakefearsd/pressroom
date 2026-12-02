@@ -92,7 +92,7 @@ async function openEditor(text: string, caret?: number) {
 async function insertBlock(block: string) {
   await click('Insert');
   const menu = document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement;
-  await userEvent.click(within(menu).getByRole('button', { name: CARD_LABELS[block] }));
+  await userEvent.click(within(menu).getByRole('menuitem', { name: CARD_LABELS[block] }));
   return screen.findByRole('dialog', { name: `Insert ${CARD_LABELS[block] ?? ''}` });
 }
 
@@ -212,11 +212,11 @@ describe('block forms: Insert', () => {
   it('the Insert menu still inserts the non-block snippets and opens the chooser for image', async () => {
     await openEditor('');
     await click('Insert');
-    await userEvent.click(screen.getByRole('button', { name: 'Photo gallery' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Photo gallery' }));
     expect(doc()).toBe('[gallery dir="default" row="320"]');
     expect(dialogs()).toHaveLength(0);
     await click('Insert');
-    await userEvent.click(screen.getByRole('button', { name: 'Image…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Image…' }));
     expect(await screen.findByRole('dialog', { name: 'Choose an image' })).toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
 import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
+import { InsertMenu } from './InsertMenu';
 import { PreviewPane, type PreviewHandle } from './PreviewPane';
 import {
   DEVICE_WIDTH, readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
@@ -80,7 +81,6 @@ export function EditorSurface(props: Props) {
   const api = useApi();
   const [settings, setSettings] = useState<PreviewSettings>(() => readPreviewSettings(window.localStorage, props.contextPath));
   const { place, width } = settings;
-  const [menuOpen, setMenuOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, minutes: 0 });
   const [refusals, setRefusals] = useState<Array<{ id: number; message: string }>>([]);
@@ -281,33 +281,16 @@ export function EditorSurface(props: Props) {
                 <span className="visually-hidden">{t(tool.labelKey)}</span>
               </button>
             ))}
-          <div className="dropdown d-inline-block" id="shortcodeInsertMenu">
-            <button className="editor-tool dropdown-toggle" type="button" id="shortcodeInsertButton"
-                    aria-expanded={menuOpen} disabled={place === 'full'} onClick={() => { setMenuOpen((o) => !o); }}>
-              {t('weblogEdit.insertShortcode')}
-            </button>
-            <ul className={`dropdown-menu${menuOpen ? ' show' : ''}`} aria-labelledby="shortcodeInsertButton">
-              {SHORTCODE_CARDS.map((card) => (
-                <li key={card.name}>
-                  <button type="button" className="dropdown-item shortcode-card" data-shortcode={card.name}
-                          data-snippet={card.snippet} data-chooser={String(card.usesMediaChooser)}
-                          onClick={() => {
-                            setMenuOpen(false);
-                            if (card.usesMediaChooser) {
-                              onChooseMedia();
-                            } else if (card.hasForm === true) {
-                              setBlockForm({ mode: 'insert', model: insertModel(card.name) });
-                            } else {
-                              editor.current?.insert(card.snippet);
-                              editor.current?.focus();
-                            }
-                          }}>
-                    {t(card.labelKey)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <InsertMenu cards={SHORTCODE_CARDS} disabled={place === 'full'} onPick={(card) => {
+            if (card.usesMediaChooser) {
+              onChooseMedia();
+            } else if (card.hasForm === true) {
+              setBlockForm({ mode: 'insert', model: insertModel(card.name) });
+            } else {
+              editor.current?.insert(card.snippet);
+              editor.current?.focus();
+            }
+          }} />
           <button type="button" className="editor-tool" data-cmd="editBlock" title={t('editor.editBlock')} disabled={place === 'full'} onClick={editBlock}>
             <span className="bi bi-pencil-square" aria-hidden="true" />
             <span className="visually-hidden">{t('editor.editBlock')}</span>

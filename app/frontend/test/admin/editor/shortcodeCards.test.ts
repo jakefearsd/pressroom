@@ -27,4 +27,12 @@ describe('shortcode cards', () => {
     expect(card?.hasForm ?? false).toBe(false);
     expect(card?.usesMediaChooser).toBe(false);
   });
+
+  it('every card has a group', () => {
+    for (const card of SHORTCODE_CARDS) {
+      expect(['blocks', 'content']).toContain(card.group);
+    }
+    const blocks = SHORTCODE_CARDS.filter((c) => c.group === 'blocks').map((c) => c.name);
+    expect(blocks.sort()).toEqual(['cards', 'features', 'hero', 'posts', 'section', 'subpages', 'timeline']);
+  });
 });

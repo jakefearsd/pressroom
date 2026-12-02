@@ -50,8 +50,9 @@ describe('revisions', () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
     await userEvent.click((await screen.findAllByRole('button', { name: 'Compare' }))[0] as HTMLElement);
-    const body = await screen.findByText('Content');
-    expect(body).toHaveClass('rail-group-label');
+    // The Insert menu's "Content" group label is in the document too; the one wanted is the rail's.
+    const body = (await screen.findAllByText('Content')).find((el) => el.classList.contains('rail-group-label'));
+    expect(body).toBeDefined();
     const pre = [...document.querySelectorAll('#revisionDiffBody pre')].at(-1) as HTMLElement;
     expect(pre.querySelector('.diff-removed')).toHaveTextContent('- old');
     expect(pre.querySelector('.diff-added')).toHaveTextContent('+ Hello **Rome**');

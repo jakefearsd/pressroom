@@ -80,15 +80,16 @@ describe('the writing surface: toolbar', () => {
     await click('Insert');
     const menu = document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement;
     expect(menu).toHaveClass('show');
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(
-      ['Image…', 'Photo gallery', 'Map with pins', 'Call to action', 'Questions and answers', 'Video', 'Audio', 'Contact form', 'Subscribe form',
-       'Hero banner', 'Feature columns', 'Cards', 'Timeline', 'Latest posts', 'Child pages', 'Section', 'Document download']);
-    await userEvent.click(within(menu).getByRole('button', { name: 'Contact form' }));
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(
+      ['Hero banner', 'Feature columns', 'Cards', 'Timeline', 'Latest posts', 'Child pages', 'Section',
+       'Image…', 'Photo gallery', 'Video', 'Audio', 'Document download', 'Map with pins', 'Call to action', 'Questions and answers',
+       'Contact form', 'Subscribe form']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Contact form' }));
     expect(doc()).toBe('[contact]');
     expect(menu).not.toHaveClass('show');
 
     await click('Insert');
-    await userEvent.click(screen.getByRole('button', { name: 'Image…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Image…' }));
     expect(await screen.findByRole('dialog', { name: 'Choose an image' })).toBeInTheDocument();
     // Insert offers every file, not just images.
     expect(await screen.findByLabelText('guide.pdf', { selector: '.mediaObject' })).toBeInTheDocument();

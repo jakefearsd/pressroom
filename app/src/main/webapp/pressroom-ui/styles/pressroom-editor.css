@@ -41,6 +41,10 @@
 .editor-toolctl { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .editor-ctl { display: flex; align-items: center; gap: 8px; }
 .editor-ctllabel { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--ink-soft); }
+/* The Insert menu: two caps-label groups (Page blocks, then Content) over the usual dropdown items. */
+.insert-menu ul { list-style: none; margin: 0; padding: 0; }
+.insert-menu .insert-section + .insert-section { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.insert-menu .insert-group { display: block; padding: 4px 16px 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--ink-soft); }
 .editor-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px; gap: 2px; }
 .editor-seg button { border: 0; background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 4px; cursor: pointer; }
 .editor-seg button[aria-checked="true"] { background: var(--accent-quiet); color: var(--accent); }

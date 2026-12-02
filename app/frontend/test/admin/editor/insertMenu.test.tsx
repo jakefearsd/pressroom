@@ -1,0 +1,79 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { InsertMenu } from '../../../src/admin/editor/InsertMenu';
+import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
+import { renderInApp } from '../support';
+
+function setup() {
+  const onPick = vi.fn();
+  renderInApp(<><InsertMenu cards={SHORTCODE_CARDS} onPick={onPick} /><button type="button">Elsewhere</button></>);
+  return { onPick };
+}
+const toggle = () => screen.getByRole('button', { name: 'Insert' });
+const items = () => screen.getAllByRole('menuitem');
+
+describe('the Insert menu', () => {
+  it('shows both group labels, blocks first', async () => {
+    setup();
+    await userEvent.click(toggle());
+    const labels = screen.getAllByRole('presentation').filter((el) => el.classList.contains('insert-group'));
+    expect(labels.map((l) => l.textContent)).toEqual(['Page blocks', 'Content']);
+    const names = items().map((i) => i.getAttribute('data-shortcode'));
+    expect(names).toEqual(['hero', 'features', 'cards', 'timeline', 'posts', 'subpages', 'section',
+      'image', 'gallery', 'video', 'audio', 'file', 'map', 'cta', 'faq', 'contact', 'subscribe']);
+    expect(screen.getByRole('menu')).toHaveClass('show');
+  });
+
+  it('Escape closes it and returns focus to the button', async () => {
+    setup();
+    await userEvent.click(toggle());
+    expect(items()[0]).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+    expect(toggle()).toHaveFocus();
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a click outside closes it', async () => {
+    setup();
+    await userEvent.click(toggle());
+    await userEvent.click(document.body);
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+  });
+
+  it('focus leaving the menu closes it', async () => {
+    setup();
+    await userEvent.click(toggle());
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+  });
+
+  it('ArrowDown and ArrowUp move between items, wrapping', async () => {
+    setup();
+    await userEvent.click(toggle());
+    const all = items();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(all[1]).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+    expect(all[all.length - 1]).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(all[0]).toHaveFocus();
+  });
+
+  it('picking an item calls onPick once and closes', async () => {
+    const { onPick } = setup();
+    await userEvent.click(toggle());
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Contact form' }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ name: 'contact' });
+    expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
+  });
+
+  it('ArrowDown on the closed button opens it', async () => {
+    setup();
+    toggle().focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menu')).toHaveClass('show');
+    expect(items()[0]).toHaveFocus();
+  });
+});

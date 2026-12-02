@@ -58,14 +58,14 @@ class ShortcodeCardIT extends PressroomIT {
         openEditor();
         $("#shortcodeInsertButton").shouldBe(visible).click();
 
-        // The order is the registry's registration order, which is what an
-        // author sees; asserting it exactly means a reordering is a decision
-        // rather than an accident.
+        // The order is the menu's two groups (page blocks, then content), which
+        // is what an author sees; asserting it exactly means a reordering is a
+        // decision rather than an accident.
         $$("#shortcodeInsertMenu .shortcode-card").shouldHave(exactTexts(
-                "Image…", "Photo gallery", "Map with pins",
-                "Call to action", "Questions and answers", "Video", "Audio", "Contact form",
-                "Subscribe form", "Hero banner", "Feature columns", "Cards", "Timeline",
-                "Latest posts", "Child pages", "Section", "Document download"));
+                "Hero banner", "Feature columns", "Cards", "Timeline", "Latest posts",
+                "Child pages", "Section", "Image…", "Photo gallery", "Video", "Audio",
+                "Document download", "Map with pins", "Call to action",
+                "Questions and answers", "Contact form", "Subscribe form"));
 
         // The menu now hangs off a button INSIDE the toolbar, so the toolbar's
         // own overflow decides whether the menu is a menu or a 22px-tall
