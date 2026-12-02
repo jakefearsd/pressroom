@@ -8,6 +8,7 @@
   .doc-note{font-size:12px;line-height:1.5;color:#5A6168;max-width:700px}
   .cap{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5A6168;font-weight:600;margin:28px 0 10px}
   .panel{width:1100px;max-width:100%;border:1px solid var(--s-line);border-radius:6px;overflow:hidden}
+  .panel--wide{width:1280px}
   /* ---- site theme tokens: palettes (each class sets the palette tokens) ---- */
   .pal-chalk{--s-paper:#FAFAF8;--s-surface:#FFFFFF;--s-ink:#1F2328;--s-ink-soft:#5F6670;--s-line:#E3E3DE;--s-accent:#2F5D8A;--s-accent-ink:#FFFFFF;--s-band:#EEF0EE}
   .pal-harbor{--s-paper:#F6FAFA;--s-surface:#FFFFFF;--s-ink:#14292B;--s-ink-soft:#587073;--s-line:#D8E5E5;--s-accent:#1F7A78;--s-accent-ink:#FFFFFF;--s-band:#E3F0EF}
@@ -119,7 +120,7 @@
   .pr-event__when{font-size:var(--s-fs-small);color:var(--s-ink-soft);font-variant-numeric:tabular-nums;letter-spacing:.03em;padding-top:3px}
   .pr-event h3{font-size:var(--s-fs-h3)}
   .pr-event__place{font-size:var(--s-fs-small);color:var(--s-ink-soft);margin-bottom:var(--s-space-1)}
-  .pr-event p{font-size:.9375rem;color:var(--s-ink-soft);max-width:var(--s-measure)}
+  .pr-event p{font-size:.9375rem;color:var(--s-ink-soft);max-width:46rem}
   /* posts */
   .pr-posts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-gap)}
   .pr-post{color:inherit;text-decoration:none}
@@ -174,7 +175,7 @@
 <div class="cap">[cards style=large] · stacked image cards with captions</div><div class="panel"><section class="pr-section"><div class="pr-wrap"><div class="pr-cards pr-cards--large">
 <a class="pr-card" href="#"><div class="pr-card__img" style="background:var(--s-ph-rose)"></div><div class="pr-card__body"><div><h3>Large card one</h3><p>A line of description for the card.</p></div><span class="pr-card__meta">Category · 2026</span></div></a>
 <a class="pr-card" href="#"><div class="pr-card__img" style="background:var(--s-ph-field)"></div><div class="pr-card__body"><div><h3>Large card two</h3><p>A line of description for the card.</p></div><span class="pr-card__meta">Category · 2026</span></div></a></div></div></section></div>
-<div class="cap">[timeline]</div><div class="panel"><section class="pr-section"><div class="pr-wrap"><ol class="pr-timeline">
+<div class="cap">[timeline] · at 1280px the events fill the site column; event text holds to about 46rem</div><div class="panel panel--wide"><section class="pr-section"><div class="pr-wrap"><ol class="pr-timeline">
 <li class="pr-event"><div class="pr-event__when">2021 – present</div><div><h3>Role or event title</h3><div class="pr-event__place">Place</div><p>A sentence or two about it, written as Markdown.</p></div></li>
 <li class="pr-event"><div class="pr-event__when">2016 – 2021</div><div><h3>An earlier role</h3><div class="pr-event__place">Place</div><p>A sentence or two about it, written as Markdown.</p></div></li>
 <li class="pr-event"><div class="pr-event__when">2012 – 2016</div><div><h3>The role before</h3><div class="pr-event__place">Place</div><p>A sentence or two about it, written as Markdown.</p></div></li></ol></div></section></div>

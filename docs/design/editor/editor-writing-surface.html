@@ -58,6 +58,22 @@
   .ed-danger:hover { color: var(--bad); }
   .ed-note { margin-top: 18px; padding: 12px 16px; background: var(--accent-quiet); border-radius: 6px;
     font-size: 14.5px; color: var(--ink); max-width: 62ch; }
+  .ed-modebar { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; flex-wrap: wrap; }
+  .ed-ctl { display: flex; align-items: center; gap: 8px; }
+  .ed-ctl > .ed-ctllabel { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+    color: var(--ink-soft); }
+  .ed-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+    padding: 2px; gap: 2px; }
+  .ed-seg span { font-size: 12px; font-weight: 600; color: var(--ink-soft); padding: 3px 10px; border-radius: 4px; }
+  .ed-seg span.on { background: var(--accent-quiet); color: var(--accent); }
+  .ed-menu { width: 252px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 0; }
+  .ed-menu .ed-boxlabel { margin: 8px 16px 4px; }
+  .ed-menu .ed-boxlabel:first-child { margin-top: 2px; }
+  .ed-menu p.ed-item { font-size: 14.5px; color: var(--ink); padding: 4px 16px; }
+  .ed-menu hr { border: none; border-top: 1px solid var(--line); margin: 8px 0 4px; }
+  .ed-states { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+  .ed-state { display: flex; flex-direction: column; gap: 10px; }
   @media (max-width: 760px) { .ed-grid { grid-template-columns: 1fr; } }
 </style>
 <div class="ed-card">
@@ -67,6 +83,7 @@
       <div>
         <input class="ed-title" value="Field Notes from the Coast">
         <p class="ed-perma">coastal-guides.example/harbor-notes/entry/field-notes-from-the-coast · <b>copy</b></p>
+        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span>Phone</span><span class="on">Desktop</span></div></div></div>
         <div class="ed-toolbar">
           <span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">H</span>
           <span class="ed-tool sep"></span>
@@ -118,6 +135,7 @@
       <div>
         <input class="ed-title" value="Field Notes from the Coast">
         <p class="ed-perma">coastal-guides.example/harbor-notes/entry/field-notes-from-the-coast · <b>copy</b></p>
+        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div>
         <div class="ed-toolbar">
           <span class="ed-tool on">B</span><span class="ed-tool"><i>I</i></span><span class="ed-tool">H</span>
           <span class="ed-tool sep"></span>
@@ -156,6 +174,38 @@
           <a class="ed-drawer" href="#">Comments &amp; sharing ›<small>open · share link active</small></a>
         </div>
         <button class="ed-danger">Delete this entry</button>
+      </div>
+    </div>
+  </div>
+  <div class="ed-panel ed-light">
+    <p class="ed-mode">Preview controls and Insert menu</p>
+    <div class="ed-states">
+      <div class="ed-state">
+        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span class="on">Off</span><span>Side</span><span>Full</span></div></div></div>
+        <p class="ed-when">Preview off: no width control</p>
+      </div>
+      <div class="ed-state">
+        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span class="on">Side</span><span>Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span class="on">Phone</span><span>Desktop</span></div></div></div>
+        <p class="ed-when">Side, phone width</p>
+      </div>
+      <div class="ed-state">
+        <div class="ed-modebar"><div class="ed-ctl"><span class="ed-ctllabel">Preview</span><div class="ed-seg"><span>Off</span><span>Side</span><span class="on">Full</span></div></div><div class="ed-ctl"><span class="ed-ctllabel">Width</span><div class="ed-seg"><span>Phone</span><span class="on">Desktop</span></div></div></div>
+        <p class="ed-when">Full, desktop width</p>
+      </div>
+      <div class="ed-state">
+          <div class="ed-menu">
+            <p class="ed-boxlabel">Page blocks</p>
+            <p class="ed-item">Hero banner</p><p class="ed-item">Feature columns</p><p class="ed-item">Cards</p>
+            <p class="ed-item">Timeline</p><p class="ed-item">Latest posts</p><p class="ed-item">Child pages</p>
+            <p class="ed-item">Section</p>
+            <hr>
+            <p class="ed-boxlabel">Content</p>
+            <p class="ed-item">Image</p><p class="ed-item">Photo gallery</p><p class="ed-item">Video</p>
+            <p class="ed-item">Audio</p><p class="ed-item">Document download</p><p class="ed-item">Map with pins</p>
+            <p class="ed-item">Call to action</p><p class="ed-item">Questions and answers</p>
+            <p class="ed-item">Contact form</p><p class="ed-item">Subscribe form</p>
+          </div>
+        <p class="ed-when">Insert menu ([+])</p>
       </div>
     </div>
   </div>
