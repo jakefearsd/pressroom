@@ -278,6 +278,16 @@ rules only for a page with a parent).
   (`div.contact-form-unavailable`, key `shortcode.contact.siteSpace`):
   `ContactController` refuses the site space, so a form there would lose
   every message. A site inbox is a later follow-up.
+- **Shortcodes in Markdown code.** The expander runs before CommonMark and
+  knows nothing of Markdown code, so a registered tag in a fenced block (backtick
+  or tilde), an indented code block or an inline code span is expanded like any
+  other, and the HTML it produced then shows as code (CommonMark escapes it).
+  `[[name ...]]` is the way to show a tag's own text. Pinned by
+  `ShortcodeInCodeRenderingTest` and by shared cases in `parser-fixtures.json`
+  (the optional `cards` field lists the `[firstLine, lastLine]` of each card the
+  Rich editor's `cardScan.ts` must find; the Java test ignores it). Rich follows
+  the expander: a column-0 whole-line tag in a fence is a card, an indented or
+  mid-line one is text.
 - **`[file id= title=]`** (Sites phase 4): a download card for any public
   media file of the weblog (`FileShortcode`, built like a page block:
   `BlockMarkup`, `PublicMedia`, styled in `showBlockStyles`). `DocumentKind`

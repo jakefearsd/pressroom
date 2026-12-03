@@ -1043,6 +1043,122 @@
      ],
      "body": null
     }
+   ],
+   "cards": [
+    [
+     3,
+     3
+    ]
+   ]
+  },
+  {
+   "name": "a tag inside a backtick fence is still a tag",
+   "names": [
+    "cta"
+   ],
+   "text": "Intro\n\n```\n[cta label=\"Go\"]\n```\n",
+   "expect": [
+    {
+     "name": "cta",
+     "attributes": [
+      [
+       "label",
+       "Go"
+      ]
+     ],
+     "body": null
+    }
+   ],
+   "cards": [
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "a block inside a tilde fence is still a tag",
+   "names": [
+    "hero"
+   ],
+   "text": "~~~\n[hero]\nHi\n[/hero]\n~~~\n",
+   "expect": [
+    {
+     "name": "hero",
+     "attributes": [],
+     "body": "\nHi\n"
+    }
+   ],
+   "cards": [
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "a tag in an indented code block is still a tag, but not at column 0",
+   "names": [
+    "cta"
+   ],
+   "text": "Code:\n\n    [cta label=\"Go\"]\n",
+   "expect": [
+    {
+     "name": "cta",
+     "attributes": [
+      [
+       "label",
+       "Go"
+      ]
+     ],
+     "body": null
+    }
+   ],
+   "cards": []
+  },
+  {
+   "name": "a tag inside a code span is still a tag, mid-line",
+   "names": [
+    "cta"
+   ],
+   "text": "Use `[cta label=\"Go\"]` here.\n",
+   "expect": [
+    {
+     "name": "cta",
+     "attributes": [
+      [
+       "label",
+       "Go"
+      ]
+     ],
+     "body": null
+    }
+   ],
+   "cards": []
+  },
+  {
+   "name": "a whole-line tag with trailing spaces",
+   "names": [
+    "cta"
+   ],
+   "text": "[cta label=\"Go\"]  \nNext\n",
+   "expect": [
+    {
+     "name": "cta",
+     "attributes": [
+      [
+       "label",
+       "Go"
+      ]
+     ],
+     "body": null
+    }
+   ],
+   "cards": [
+    [
+     1,
+     1
+    ]
    ]
   }
  ]
