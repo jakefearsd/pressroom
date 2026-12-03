@@ -51,6 +51,7 @@ public final class Editor {
     public static final String PREVIEW_OFF = "#editorPreviewPlace button[data-value='off']";
     public static final String PREVIEW_SIDE = "#editorPreviewPlace button[data-value='side']";
     public static final String PREVIEW_FULL = "#editorPreviewPlace button[data-value='full']";
+    public static final String WIDTH_FIT = "#editorPreviewWidth button[data-value='fit']";
     public static final String WIDTH_PHONE = "#editorPreviewWidth button[data-value='phone']";
     public static final String WIDTH_DESKTOP = "#editorPreviewWidth button[data-value='desktop']";
     public static final String SURFACE = "#editorSurface";

@@ -189,6 +189,30 @@ class MarkdownPreviewIT extends PressroomIT {
         }
     }
 
+    /**
+     * With nothing chosen the width is Fit: the page is laid out at the pane's own width and drawn 1:1, so the
+     * frame's viewport is the pane's width and the frame's box is as wide as the pane.
+     */
+    @Test
+    void theDefaultWidthIsFitAtTheWidthOfThePane() {
+        Editor.withViewport(1400, 840, () -> {
+            try {
+                openEditorInWriteMode();
+                $(Editor.PREVIEW_SIDE).should(visible).click();
+                $(PREVIEW_FRAME).shouldBe(visible);
+                $(Editor.WIDTH_FIT).shouldHave(com.codeborne.selenide.Condition.attribute("aria-checked", "true"));
+                com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> Math.abs(
+                        frameInnerWidth() - rect("#editorPreviewPane", "width")) <= 2);
+                double pane = rect("#editorPreviewPane", "width");
+                assertTrue(Math.abs(frameInnerWidth() - pane) <= 2, "the frame's viewport is the pane's width " + pane);
+                assertTrue(Math.abs(rect(PREVIEW_FRAME, "width") - pane) <= 2,
+                        "the frame is drawn as wide as the pane (scale 1): " + rect(PREVIEW_FRAME, "width") + " vs " + pane);
+            } finally {
+                $(Editor.PREVIEW_OFF).click();
+            }
+        });
+    }
+
     private static long frameInnerWidth() {
         switchTo().frame($(PREVIEW_FRAME));
         try {

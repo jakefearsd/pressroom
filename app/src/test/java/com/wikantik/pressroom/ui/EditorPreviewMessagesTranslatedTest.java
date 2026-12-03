@@ -26,7 +26,7 @@ class EditorPreviewMessagesTranslatedTest {
 
     private static final List<String> KEYS = List.of(
             "editor.preview", "editor.preview.off", "editor.preview.side", "editor.preview.full",
-            "editor.preview.width", "editor.preview.width.phone", "editor.preview.width.desktop",
+            "editor.preview.width", "editor.preview.width.fit", "editor.preview.width.phone", "editor.preview.width.desktop",
             "editor.insert.group.blocks", "editor.insert.group.content",
             "pageEdit.viewPage", "pageEdit.nav.menuDecides", "pageEdit.nav.menuLink");
 

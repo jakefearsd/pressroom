@@ -45,10 +45,10 @@ const TOOLS: ReadonlyArray<{ cmd: string; icon: string; labelKey: string; shortc
 /**
  * The preview controls' labels are composed (`editor.preview.${p}`, `editor.preview.width.${w}`), which
  * MessageKeyTest cannot see; the keys are listed here: editor.preview.off editor.preview.side
- * editor.preview.full editor.preview.width.phone editor.preview.width.desktop
+ * editor.preview.full editor.preview.width.fit editor.preview.width.phone editor.preview.width.desktop
  */
 const PLACES: readonly PreviewPlace[] = ['off', 'side', 'full'];
-const WIDTHS: readonly PreviewWidth[] = ['phone', 'desktop'];
+const WIDTHS: readonly PreviewWidth[] = ['fit', 'phone', 'desktop'];
 const isMac = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 const modifier = () => (isMac() ? '⌘' : 'Ctrl');
 

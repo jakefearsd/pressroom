@@ -18,8 +18,8 @@ function memory(initial: Record<string, string> = {}): Storage {
 }
 
 describe('previewSettings', () => {
-  it('defaults are off and desktop', () => {
-    expect(readPreviewSettings(memory(), CTX)).toEqual({ place: 'off', width: 'desktop' });
+  it('defaults are off and fit', () => {
+    expect(readPreviewSettings(memory(), CTX)).toEqual({ place: 'off', width: 'fit' });
   });
 
   it('the device widths are exactly 390 and 1280', () => {
@@ -28,7 +28,7 @@ describe('previewSettings', () => {
 
   it('the old mode migrates', () => {
     for (const [old, place] of [['write', 'off'], ['split', 'side'], ['preview', 'full']] as const) {
-      expect(readPreviewSettings(memory({ [OLD_KEY]: old }), CTX)).toEqual({ place, width: 'desktop' });
+      expect(readPreviewSettings(memory({ [OLD_KEY]: old }), CTX)).toEqual({ place, width: 'fit' });
     }
   });
 
@@ -44,13 +44,22 @@ describe('previewSettings', () => {
     expect(readPreviewSettings(s, CTX)).toEqual({ place: 'full', width: 'phone' });
   });
 
+  it('every width reads back as itself, fit included', () => {
+    for (const width of ['fit', 'phone', 'desktop'] as const) {
+      const s = memory();
+      writePreviewSettings(s, CTX, { place: 'side', width });
+      expect(readPreviewSettings(s, CTX)).toEqual({ place: 'side', width });
+    }
+    expect(readPreviewSettings(memory({ [NEW_KEY]: '{"place":"side","width":"fit"}' }), CTX).width).toBe('fit');
+  });
+
   it('a corrupt or unknown value falls back to the defaults', () => {
-    const off = { place: 'off', width: 'desktop' };
+    const off = { place: 'off', width: 'fit' };
     expect(readPreviewSettings(memory({ [NEW_KEY]: '{not json' }), CTX)).toEqual(off);
     expect(readPreviewSettings(memory({ [NEW_KEY]: 'null' }), CTX)).toEqual(off);
     expect(readPreviewSettings(memory({ [NEW_KEY]: JSON.stringify({ place: 'wide', width: 'tablet' }) }), CTX)).toEqual(off);
     expect(readPreviewSettings(memory({ [NEW_KEY]: JSON.stringify({ place: 'side', width: 'tablet' }) }), CTX))
-      .toEqual({ place: 'side', width: 'desktop' });
+      .toEqual({ place: 'side', width: 'fit' });
     expect(readPreviewSettings(memory({ [OLD_KEY]: 'sideways' }), CTX)).toEqual(off);
   });
 
@@ -59,7 +68,7 @@ describe('previewSettings', () => {
       getItem: () => { throw new Error('denied'); },
       setItem: () => { throw new Error('denied'); }
     } as unknown as Storage;
-    expect(readPreviewSettings(broken, CTX)).toEqual({ place: 'off', width: 'desktop' });
+    expect(readPreviewSettings(broken, CTX)).toEqual({ place: 'off', width: 'fit' });
     expect(() => { writePreviewSettings(broken, CTX, { place: 'side', width: 'desktop' }); }).not.toThrow();
   });
 });

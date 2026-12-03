@@ -6,3 +6,8 @@ export function frameBox(deviceWidth: number, paneWidth: number, paneHeight: num
   }
   return { scale, left: Math.max(0, (paneWidth - deviceWidth * scale) / 2), frameHeight: paneHeight / scale };
 }
+
+/** Fit: the frame is the pane's own size, drawn 1:1. A pane not yet measured (width 0) gives a zero-width frame, never NaN. */
+export function fitBox(paneWidth: number, paneHeight: number): { width: number; scale: number; left: number; frameHeight: number } {
+  return { width: Math.max(0, paneWidth), scale: 1, left: 0, frameHeight: Math.max(0, paneHeight) };
+}

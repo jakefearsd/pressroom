@@ -1,23 +1,24 @@
 /** Where the preview sits, and how wide a device it pretends to be. Kept per install in localStorage. */
 export type PreviewPlace = 'off' | 'side' | 'full';
-export type PreviewWidth = 'phone' | 'desktop';
+/** Fit lays the page out at the pane's own width, 1:1; Phone and Desktop are fixed device widths, scaled down to the pane. */
+export type PreviewWidth = 'fit' | 'phone' | 'desktop';
 
 export interface PreviewSettings {
   place: PreviewPlace;
   width: PreviewWidth;
 }
 
-/** The CSS pixel widths the preview lays the page out at. */
-export const DEVICE_WIDTH: Record<PreviewWidth, number> = { phone: 390, desktop: 1280 };
+/** The CSS pixel widths the preview lays the page out at; Fit has none, it takes the pane's. */
+export const DEVICE_WIDTH: Record<Exclude<PreviewWidth, 'fit'>, number> = { phone: 390, desktop: 1280 };
 
-const DEFAULTS: PreviewSettings = { place: 'off', width: 'desktop' };
+const DEFAULTS: PreviewSettings = { place: 'off', width: 'fit' };
 const OLD_MODE_TO_PLACE: Record<string, PreviewPlace> = { write: 'off', split: 'side', preview: 'full' };
 
 const newKey = (contextPath: string) => `pressroom.editor.preview.v2:${contextPath}`;
 const oldKey = (contextPath: string) => `pressroom.editor.mode.v1:${contextPath}`;
 
 const isPlace = (v: unknown): v is PreviewPlace => v === 'off' || v === 'side' || v === 'full';
-const isWidth = (v: unknown): v is PreviewWidth => v === 'phone' || v === 'desktop';
+const isWidth = (v: unknown): v is PreviewWidth => v === 'fit' || v === 'phone' || v === 'desktop';
 
 /** The stored settings; the pre-v2 write/split/preview mode migrates to off/side/full. Anything unreadable gives the defaults. */
 export function readPreviewSettings(storage: Storage, contextPath: string): PreviewSettings {

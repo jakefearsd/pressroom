@@ -139,15 +139,18 @@ index built before the removal until the entry's document is replaced
   `PREVIEW_DEBOUNCE_MS` (400) after the last change; edits meanwhile collapse into one follow-up. Nothing
   renders while the preview is off.
   - **Two settings, not a mode.** Place (`off`, `side`, `full`; the toolbar's `#editorPreviewPlace`) and
-    width (`phone`, `desktop`; `#editorPreviewWidth`, shown only while the preview is on), each a group of
+    width (`fit`, `phone`, `desktop`; `#editorPreviewWidth`, shown only while the preview is on), each a group of
     `role="radio"` buttons with `data-value`. They are stored together, as JSON `{place, width}`, in
     `localStorage` under `pressroom.editor.preview.v2:<context path>`: per browser and install, not per
     entry. A value under the old `pressroom.editor.mode.v1:<context path>` key (`write`, `split`,
-    `preview`) is read as `off`, `side`, `full` at Desktop; anything unreadable is `off` at Desktop. The
+    `preview`) is read as `off`, `side`, `full` at Fit; anything unreadable is `off` at Fit. The
     surface carries `data-preview="<place>"`, which the CSS keys on (Side is two columns, stacked under
     760px). In Full the formatting tools, the Insert menu and Edit block are disabled, and an open Insert
     menu closes.
-  - **Real widths.** The frame is laid out at `DEVICE_WIDTH` (Desktop 1280, Phone 390 CSS pixels), so the
+  - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
+    margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
+    through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the
+    default. Phone and Desktop: the frame is laid out at `DEVICE_WIDTH` (Desktop 1280, Phone 390 CSS pixels), so the
     theme's media queries answer as on that device, and scaled to fit the pane (`frameBox`: scale
     `min(1, pane width / device width)`, the frame's unscaled height `pane height / scale`, centred by a
     left margin; `transform-origin: 0 0`). The pane's size is watched with a `ResizeObserver`.

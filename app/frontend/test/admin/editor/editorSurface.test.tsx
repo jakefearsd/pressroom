@@ -142,7 +142,7 @@ describe('the writing surface: modes and preview', () => {
     const frame = document.querySelector('#editorPreviewPane iframe') as HTMLIFrameElement;
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
     expect(frame).toHaveAttribute('src', 'http://pressroom.test/pressroom/pressroom-ui/authoring/preview/alpha/?shell=true');
-    expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual({ place: 'side', width: 'desktop' });
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual({ place: 'side', width: 'fit' });
     await userEvent.click(screen.getByRole('radio', { name: 'Off' }));
     expect(document.getElementById('editorPreviewPane')).toBeNull();
   });
@@ -152,6 +152,9 @@ describe('the writing surface: modes and preview', () => {
     await ready();
     await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
     const frame = document.querySelector('#editorPreviewPane .editor-preview-stage iframe') as HTMLIFrameElement;
+    expect(frame.style.transform).toBe('scale(1)');
+    expect(frame.style.marginLeft).toBe('0px');
+    await userEvent.click(screen.getByRole('radio', { name: 'Desktop' }));
     expect(frame.style.width).toBe('1280px');
     expect(frame.style.transformOrigin).toBe('0px 0px');
     await userEvent.click(screen.getByRole('radio', { name: 'Phone' }));
@@ -173,8 +176,9 @@ describe('the writing surface: modes and preview', () => {
     const group = document.getElementById('editorPreviewWidth') as HTMLElement;
     expect(group).toHaveAttribute('role', 'radiogroup');
     expect(group).toHaveAccessibleName('Preview width');
-    expect(Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('data-value'))).toEqual(['phone', 'desktop']);
-    expect(screen.getByRole('radio', { name: 'Desktop' })).toHaveAttribute('aria-checked', 'true');
+    expect(Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('data-value'))).toEqual(['fit', 'phone', 'desktop']);
+    expect(Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.textContent)).toEqual(['Fit', 'Phone', 'Desktop']);
+    expect(screen.getByRole('radio', { name: 'Fit' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(screen.getByRole('radio', { name: 'Phone' }));
     expect(screen.getByRole('radio', { name: 'Phone' })).toHaveAttribute('aria-checked', 'true');
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')).toEqual({ place: 'side', width: 'phone' });

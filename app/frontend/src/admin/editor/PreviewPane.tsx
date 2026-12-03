@@ -5,7 +5,7 @@ import { call } from '../api/client';
 import { useApi, useBoot } from '../context';
 import { useT } from '../i18n/messages';
 import { DEVICE_WIDTH, type PreviewWidth } from './previewSettings';
-import { frameBox } from './previewScale';
+import { fitBox, frameBox } from './previewScale';
 import { previewScrollFor, RenderSequence, type Anchor, type EditorPlace } from './previewSync';
 
 export const PREVIEW_DEBOUNCE_MS = 400;
@@ -38,7 +38,7 @@ interface Props {
   currentText?: () => string;
   /** Whether the pane is on screen: nothing is rendered while the author is only writing. */
   visible: boolean;
-  /** The device the page is laid out as: its CSS width is previewSettings.DEVICE_WIDTH, scaled down to fit the pane. */
+  /** The device the page is laid out as: Phone and Desktop are previewSettings.DEVICE_WIDTH CSS pixels wide, scaled down to the pane; Fit is the pane's own width, 1:1. */
   width: PreviewWidth;
   scrollFraction: () => number;
   /**
@@ -259,15 +259,16 @@ export function PreviewPane({
   if (!visible) {
     return null;
   }
-  const deviceWidth = DEVICE_WIDTH[width];
-  const box = frameBox(deviceWidth, paneSize.width, paneSize.height);
+  const box = width === 'fit'
+    ? fitBox(paneSize.width, paneSize.height)
+    : { width: DEVICE_WIDTH[width], ...frameBox(DEVICE_WIDTH[width], paneSize.width, paneSize.height) };
   return (
     <div ref={pane} className="editor-preview-pane" id="editorPreviewPane" aria-live="polite">
       <div className="editor-preview-stage">
       {/* allow-same-origin is required: without it the frame's origin is opaque and both sides refuse its messages. */}
       <iframe ref={frame} title={t('editor.preview')} sandbox="allow-scripts allow-same-origin"
               src={previewShellUrl(contextPath, handle, kind)}
-              style={{ width: deviceWidth, height: box.frameHeight, transform: `scale(${String(box.scale)})`, transformOrigin: '0 0', marginLeft: box.left }} />
+              style={{ width: box.width, height: box.frameHeight, transform: `scale(${String(box.scale)})`, transformOrigin: '0 0', marginLeft: box.left }} />
       </div>
     </div>
   );

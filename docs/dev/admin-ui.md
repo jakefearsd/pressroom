@@ -72,7 +72,7 @@ server-rendered is listed under "What stays JSP, and why".
   It does not close itself; the host unmounts it in `onSelect` or `onCancel`.
 - **`editor/CodeMirrorField` + `editor/EditorSurface`**: the Markdown surface the entry and page editors share
   (`kind="page"` picks the page preview routes and shell, and `title` is shown above a page's preview): toolbar, the
-  preview's place (off, side, full) and device width (phone, desktop) with the weblog's theme in the frame, media
+  preview's place (off, side, full) and width (fit, the default, phone, desktop) with the weblog's theme in the frame, media
   insert, shortcodes (`shortcodeCards.ts`), word count and reading time. The surface fills the window under the
   page's header (`useSurfaceTop`). The preview, its two stored settings, the source marks and the messages between
   the editor and the frame: entries.md, Entry editing, "Live preview". A page has one save, so Ctrl+S and
