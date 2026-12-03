@@ -2,7 +2,6 @@
    The editor handle and the latest-commands ref are read only inside event handlers and effects (a
    toolbar click, a key, a scroll); the lint cannot see that through the closures built each render. */
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
 import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
@@ -10,13 +9,14 @@ import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { InsertMenu } from './InsertMenu';
-import { PreviewPane, type PreviewHandle } from './PreviewPane';
+import { PreviewPane } from './PreviewPane';
 import {
   readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
 } from './previewSettings';
 import { SHORTCODE_CARDS } from './shortcodeCards';
 import { uploadImage } from './upload';
 import { useLatest } from './useLatest';
+import { usePreviewWiring } from './usePreviewWiring';
 import { useSurfaceTop } from './useSurfaceTop';
 
 export type SaveState = 'notSaved' | 'unsaved' | 'savedLocally' | 'saved';
@@ -90,7 +90,6 @@ export function EditorSurface(props: Props) {
   const [refusals, setRefusals] = useState<Array<{ id: number; message: string }>>([]);
   const [blockForm, setBlockForm] = useState<BlockFormState | null>(null);
   const editor = props.editorRef;
-  const preview = useRef<PreviewHandle>(null);
   const surface = useRef<HTMLDivElement>(null);
   useSurfaceTop(surface);
   const nextRefusal = useRef(0);
@@ -100,6 +99,7 @@ export function EditorSurface(props: Props) {
     setSettings(next);
     writePreviewSettings(window.localStorage, props.contextPath, next);
   };
+  const { preview, editorTop, findSource, onDocChange } = usePreviewWiring({ editor, settings, choose });
   useEffect(() => {
     if (editor.current !== null) {
       setStats(editor.current.stats());
@@ -212,53 +212,6 @@ export function EditorSurface(props: Props) {
     return () => { document.removeEventListener('keydown', onKey); };
   }, [guideOpen]);
 
-  // Editor scroll drives the preview's, one message per animation frame.
-  useEffect(() => {
-    const view = editor.current?.view;
-    if (place === 'off' || view === undefined) {
-      return undefined;
-    }
-    let queued = false;
-    const onScroll = () => {
-      if (queued) {
-        return;
-      }
-      queued = true;
-      window.requestAnimationFrame(() => {
-        queued = false;
-        preview.current?.scroll();
-      });
-    };
-    view.scrollDOM.addEventListener('scroll', onScroll);
-    return () => { view.scrollDOM.removeEventListener('scroll', onScroll); };
-  }, [place, editor]);
-
-  // Where the editor is, for the preview to follow by block: only in Side, since in Full the editor is hidden and has
-  // no top line (it would read as the top, and every fresh measure of the frame would scroll the preview back up).
-  // Null while the text fits the editor: its top is then always 0, and following it would pin a short page's preview
-  // to the top on every render, wherever the author had scrolled the frame.
-  const editorPlace = () => {
-    const scroller = editor.current?.view?.scrollDOM;
-    const max = scroller === undefined ? 0 : scroller.scrollHeight - scroller.clientHeight;
-    if (max <= 0) {
-      return null;
-    }
-    return {
-      offset: editor.current?.topVisibleOffset() ?? 0,
-      length: editor.current?.view?.state.doc.length ?? 0,
-      atEnd: scroller !== undefined && scroller.scrollTop >= max - 1
-    };
-  };
-
-  // A click in the preview puts the caret on its source. In Full the write pane is shown first (synchronously, so
-  // the editor is laid out before it scrolls), since a caret in a hidden editor is no use to anyone.
-  const findSource = (offset: number) => {
-    if (place === 'full') {
-      flushSync(() => { choose({ place: 'side', width }); });
-    }
-    editor.current?.scrollToOffset(offset);
-  };
-
   const upload = (files: File[]) => {
     const queue = [...files];
     const next = async (): Promise<void> => {
@@ -363,11 +316,11 @@ export function EditorSurface(props: Props) {
                            onBold={() => { commandsRef.current['bold']?.(); }}
                            onItalic={() => { commandsRef.current['italic']?.(); }}
                            onLink={() => { commandsRef.current['link']?.(); }}
-                           onUpload={upload} onDocChange={(change) => { preview.current?.docChanged(change); }} />
+                           onUpload={upload} onDocChange={onDocChange} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
                        currentText={() => editor.current?.view === undefined ? props.text : editor.current.getValue()}
-                       editorTop={place === 'side' ? editorPlace : undefined} onSourceClick={findSource} />
+                       editorTop={editorTop} onSourceClick={findSource} />
         </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>
