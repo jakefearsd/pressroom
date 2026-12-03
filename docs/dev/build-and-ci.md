@@ -50,7 +50,10 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
     `AppShellForwardFilter` (order 75) forwards any other GET under
     `/pressroom-ui/app/` to it. `GET /pressroom-ui/app-messages.rol?locale=&v=`
     (`AppMessagesController`) returns the resolved `ApplicationResources`
-    bundle as JSON, cached a year (the URL carries the version).
+    bundle as JSON, cached a year. The URL's `v` is `<version>-<fingerprint>`, the fingerprint being the first 12 hex
+    characters of the SHA-256 of that locale's merged bundle (`AppMessagesController.fingerprint`, built by
+    `AppShellController`); a changed message therefore changes the URL even when the version does not, so a
+    browser never keeps a year-old bundle without the new keys.
     `MessageKeyTest` scans `src/admin/**/*.{ts,tsx}` for `t('key')` literals.
   - Lockfile: regenerate with the Maven-installed node only, from
     `app/frontend`: `PATH=$PWD/node:$PATH node/npm install --no-audit --no-fund`

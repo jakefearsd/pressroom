@@ -76,7 +76,8 @@ class AppShellControllerTest {
         assertEquals("editor", boot.get("user").get("globalPermission").asString());
         assertEquals("en", boot.get("uiLocale").asString());
         String version = boot.get("version").asString();
-        assertEquals("/pressroom/pressroom-ui/app-messages.rol?locale=en&v=" + version,
+        assertEquals("/pressroom/pressroom-ui/app-messages.rol?locale=en&v=" + version + "-"
+                + AppMessagesController.fingerprint(java.util.Locale.ENGLISH),
                 boot.get("messagesUrl").asString());
     }
 
@@ -121,8 +122,8 @@ class AppShellControllerTest {
 
         assertEquals("admin", boot.get("user").get("globalPermission").asString());
         assertEquals("", boot.get("contextPath").asString());
-        assertTrue(boot.get("messagesUrl").asString().startsWith("/pressroom-ui/app-messages.rol?locale=en&v="),
-                boot.get("messagesUrl").asString());
+        assertTrue(boot.get("messagesUrl").asString().endsWith("&v=" + boot.get("version").asString() + "-"
+                + AppMessagesController.fingerprint(java.util.Locale.ENGLISH)), boot.get("messagesUrl").asString());
     }
 
     @Test
@@ -174,7 +175,7 @@ class AppShellControllerTest {
         JsonNode boot = bootstrapFor(requestUnder(null, jake, "tok-1"));
 
         assertEquals("", boot.get("contextPath").asString());
-        assertTrue(boot.get("messagesUrl").asString().startsWith("/pressroom-ui/app-messages.rol?locale=en&v="),
-                boot.get("messagesUrl").asString());
+        assertTrue(boot.get("messagesUrl").asString().endsWith("&v=" + boot.get("version").asString() + "-"
+                + AppMessagesController.fingerprint(java.util.Locale.ENGLISH)), boot.get("messagesUrl").asString());
     }
 }

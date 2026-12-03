@@ -56,7 +56,8 @@ public class AppShellController extends BaseController {
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
         String messagesUrl = contextPath + "/pressroom-ui/app-messages.rol?locale="
                 + URLEncoder.encode(uiLocale, StandardCharsets.UTF_8)
-                + "&v=" + URLEncoder.encode(version, StandardCharsets.UTF_8);
+                + "&v=" + URLEncoder.encode(version + "-"
+                + AppMessagesController.fingerprint(AppMessagesController.parseLocale(uiLocale)), StandardCharsets.UTF_8);
         AppBootstrap bootstrap = new AppBootstrap(contextPath, version,
                 csrf == null ? "" : csrf.getHeaderName(), csrf == null ? "" : csrf.getToken(),
                 sessionTimeoutSeconds(request),
