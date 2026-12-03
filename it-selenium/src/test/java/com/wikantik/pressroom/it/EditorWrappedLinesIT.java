@@ -37,6 +37,7 @@ import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.actions;
+import static com.codeborne.selenide.Selenide.sleep;
 
 /**
  * ArrowDown through a wrapped paragraph, at the CodeMirror version the editor
@@ -90,7 +91,7 @@ class EditorWrappedLinesIT extends PressroomIT {
         double charWidth = ((Number) executeJavaScript(
             "return parseFloat(getComputedStyle(document.querySelector('.pressroom-editor .cm-content')).fontSize) * 0.7;"))
             .doubleValue();
-        double[] start = caret();
+        double[] start = caretAtLineStart(charWidth);
         double previous = start[0];
         for (int i = 1; i < visualLines; i++) {
             actions().sendKeys(Keys.ARROW_DOWN).perform();
@@ -108,8 +109,13 @@ class EditorWrappedLinesIT extends PressroomIT {
             "ArrowDown from the last visual line must land on the blank line");
         actions().sendKeys(Keys.ARROW_DOWN).perform();
         // The blank line is empty, so one more ArrowDown reaches "After.".
-        assertEquals("After.", executeJavaScript(
-            "const s = window.getSelection(); return s.anchorNode ? s.anchorNode.textContent : '';"));
+        String landed = "";
+        for (int i = 0; i < 40 && !"After.".equals(landed); i++) {
+            sleep(50);
+            landed = executeJavaScript(
+                "const s = window.getSelection(); return s.anchorNode ? s.anchorNode.textContent : '';");
+        }
+        assertEquals("After.", landed, "ArrowDown from the blank line must reach the After. line");
     }
 
     /**
@@ -121,9 +127,29 @@ class EditorWrappedLinesIT extends PressroomIT {
     private static double[] caretAfterMoveFrom(double oldTop) {
         double[] c = caret();
         for (int i = 0; i < 40 && c[0] == oldTop; i++) {
-            com.codeborne.selenide.Selenide.sleep(50);
+            sleep(50);
             c = caret();
         }
+        return c;
+    }
+
+    /**
+     * The caret after Home, once it has been drawn at the start of the first
+     * line: its left within {@code charWidth} of that line's left edge. Until
+     * then a read could still return the click position, mid-paragraph, and
+     * make every later sideways check meaningless.
+     */
+    private static double[] caretAtLineStart(double charWidth) {
+        double lineLeft = ((Number) executeJavaScript(
+            "return document.querySelector('.pressroom-editor .cm-content .cm-line').getBoundingClientRect().left;"))
+            .doubleValue();
+        double[] c = caret();
+        for (int i = 0; i < 40 && c[1] - lineLeft > charWidth; i++) {
+            sleep(50);
+            c = caret();
+        }
+        assertTrue(c[1] - lineLeft <= charWidth,
+            "after Home the caret must sit at the start of the paragraph: left " + c[1] + ", line left " + lineLeft);
         return c;
     }
 

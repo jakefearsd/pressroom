@@ -103,7 +103,8 @@ index built before the removal until the entry's document is replaced
   `@codemirror/view` 6.43.15: it did not reproduce**, so the version stays at
   6.43.15 (exact pin, no change) and the IT stays as a guard. Re-run it before
   any `@codemirror/view` bump. The caret layer is measured a frame late, so the
-  test waits for the caret to move before reading it. The same class probes that
+  test waits (bounded) for the caret to reach the paragraph start after Home,
+  to move after each ArrowDown, and for the selection to reach `After.`. The same class probes that
   the IT browser reports a fine pointer (see `browser-its.md`).
 - **Autosave is LOCAL ONLY; there is no server endpoint** (`localStorage`;
   React `useDraftKeeper`/`drafts.ts`, for entries and pages alike). A server endpoint would multiply `weblogentry_revision` rows
