@@ -86,7 +86,8 @@ public class DesignCardsTest {
         // +3 for the agent-accounts cards (tables-users, forms-agent-page,
         // forms-token-reveal; spec 2026-10-13, section 7).
         // +5 for the site theme cards (spec 2026-11-28-sites-from-pages).
-        assertEquals(27, cards().size(),
+        // +1 for editor-rich-cards.html (Rich editor, stage 2).
+        assertEquals(28, cards().size(),
                 "expected the full committed card set; found: " + cards());
     }
 

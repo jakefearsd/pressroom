@@ -180,6 +180,22 @@ as every other card here; this is the companion piece to the editor rail
 card above — that one is the rail's shape, this one is the surface it sits
 next to.
 
+## Card drawn ahead of a build: the Rich write pane (Rich editor, stage 2)
+
+`docs/design/editor/editor-rich-cards.html` draws the editor's Rich mode
+before it is built (spec `2026-12-02-rich-editor-phase1-design.md`, stage 2):
+block cards (caps label, one summary line, at most one thumbnail; Edit, Move
+up, Move down, Duplicate, Delete and an overflow holding "Edit as text"), the
+focused and selected card states, a section as two slim bars with a ruled,
+editable body, a block with no form, an unparsable opener's gutter marker, the
+slash menu and the "Deleted · Undo" notice, in light and dark. Its toolbar
+panel draws, at the real 688px width beside the rail at a 1400px window, the
+ways tried to fit Rich | Source on one row, each measured in the embedded Plex
+Sans. It is the one card here that embeds font subsets, because its job
+includes showing honestly whether a row fits. Built against only once Jake
+has approved it and chosen a toolbar option; his changes are recorded in the
+card itself.
+
 ## Cards drawn ahead of a rebuild (Consistency Pass, 2026-08-10)
 
 Two screens were too far off-spec to fix by restyling, and the repo's rule is
