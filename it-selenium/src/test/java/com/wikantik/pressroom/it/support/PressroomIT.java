@@ -258,7 +258,12 @@ public abstract class PressroomIT {
                         + "IsolateOrigins,site-per-process",
                 // Matches Configuration.browserSize, so the window opens at the right size
                 // instead of being resized over the wire after launch.
-                "--window-size=" + BROWSER_WIDTH + "," + BROWSER_HEIGHT);
+                "--window-size=" + BROWSER_WIDTH + "," + BROWSER_HEIGHT,
+                // Headless Chrome reports no pointer, so (pointer: fine) is false and the
+                // editor's Rich mode would never be offered. 4 is Blink's fine pointer,
+                // 2 is hover-capable (docs/dev/browser-its.md, "The browser reports a fine pointer").
+                "--blink-settings=primaryPointerType=4,availablePointerTypes=4,"
+                        + "primaryHoverType=2,availableHoverTypes=2");
         return extraArguments.length == 0 ? options : options.addArguments(extraArguments);
     }
 

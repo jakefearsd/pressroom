@@ -103,6 +103,15 @@ processes, and a fake `docker` on `PATH` for the container passes),
 to the supervisor, plugin order putting `app-stop` before `pg-stop`),
 `PressroomPostgresContainerTest`.
 
+## The browser reports a fine pointer
+
+Headless Chrome reports no pointer, so `matchMedia('(pointer: fine)')` is false
+and the editor's Rich mode (which needs a fine pointer and a viewport of at
+least 760px) would never be offered. `PressroomIT.chromeOptions` passes
+`--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2`
+(Blink's fine pointer and hover). `EditorWrappedLinesIT.theItBrowserOffersRich`
+guards it. Never loosen the editor's availability check to suit the harness.
+
 ## Permuting global runtime flags
 
 Browser tests permute global runtime properties via `PressroomIT.setGlobalFlag`

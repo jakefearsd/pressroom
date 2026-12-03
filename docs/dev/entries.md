@@ -94,6 +94,17 @@ index built before the removal until the entry's document is replaced
   The live preview has its own bullet below. Paste/drop of an image posts to
   the media upload endpoint (the REST API's `MediaUploads` helper) and inserts
   an `[image]` shortcode.
+- **Wrapped-line ArrowDown check** (spec 2.10): CodeMirror 6.43.15 was suspected
+  of skipping a visual line, or throwing the caret sideways, when ArrowDown
+  crosses a wrapped line. `EditorWrappedLinesIT` types a 120-word paragraph
+  (at least three visual lines at 1366x768), then a blank line and `After.`,
+  and steps ArrowDown through it, asserting each step is 0.5 to 1.5 line heights
+  down with the caret within a character width of its start. **Tested at
+  `@codemirror/view` 6.43.15: it did not reproduce**, so the version stays at
+  6.43.15 (exact pin, no change) and the IT stays as a guard. Re-run it before
+  any `@codemirror/view` bump. The caret layer is measured a frame late, so the
+  test waits for the caret to move before reading it. The same class probes that
+  the IT browser reports a fine pointer (see `browser-its.md`).
 - **Autosave is LOCAL ONLY; there is no server endpoint** (`localStorage`;
   React `useDraftKeeper`/`drafts.ts`, for entries and pages alike). A server endpoint would multiply `weblogentry_revision` rows
   against `entry.revisions.retention`'s default **-1, keep everything** (see
