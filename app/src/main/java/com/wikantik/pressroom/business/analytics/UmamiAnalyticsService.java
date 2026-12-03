@@ -23,12 +23,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -49,7 +47,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import tools.jackson.databind.JsonNode;
 
 /**
- * {@link AnalyticsService} over Umami 3.3.0's HTTP API, as recorded in
+ * {@link AnalyticsService} over Umami's HTTP API (3.5.1; 3.3.0 still read), as recorded in
  * {@code docs/dev/umami-api.md}. Background threads only.
  *
  * <p>Breakdown mapping (keys exactly {@code sources, places, devices, events,
@@ -172,8 +170,11 @@ public final class UmamiAnalyticsService implements AnalyticsService {
             JsonNode returned = created.json().get("id");
             return returned == null ? id : returned.asString();
         }
-        if (created.status() == 500 && lookupPath != null && c.get(lookupPath).ok()) {
-            // Registering an ID that exists is an unhandled key violation (500, no body).
+        if ((created.status() == 400 || created.status() == 500) && lookupPath != null
+                && c.get(lookupPath).ok()) {
+            // Registering an ID that exists: 400 "ID already in use." (3.5.1), or an
+            // unhandled key violation (500, no body; 3.3.0). A 400 is also a refused
+            // domain, so only the website being there now makes it "already registered".
             return id;
         }
         throw new AnalyticsException("Umami answered HTTP " + created.status() + " creating the website");
@@ -233,10 +234,10 @@ public final class UmamiAnalyticsService implements AnalyticsService {
                                             boolean hourly) {
         Map<LocalDateTime, long[]> seen = new HashMap<>();
         for (JsonNode p : pageviews.path("pageviews")) {
-            seen.computeIfAbsent(bucket(p.path("x").asString(), zone), k -> new long[2])[1] = number(p.path("y"));
+            seen.computeIfAbsent(bucket(p.path("x").asString()), k -> new long[2])[1] = number(p.path("y"));
         }
         for (JsonNode p : pageviews.path("sessions")) {
-            seen.computeIfAbsent(bucket(p.path("x").asString(), zone), k -> new long[2])[0] = number(p.path("y"));
+            seen.computeIfAbsent(bucket(p.path("x").asString()), k -> new long[2])[0] = number(p.path("y"));
         }
         List<SeriesPoint> points = new ArrayList<>();
         if (hourly) {
@@ -266,18 +267,16 @@ public final class UmamiAnalyticsService implements AnalyticsService {
     }
 
     /**
-     * A bucket's start as wall time in the site zone. Umami writes it
-     * {@code "2026-11-02 00:00:00"}, already in the requested zone, except
-     * when that zone is exactly {@code UTC}: then it is an instant,
-     * {@code "2026-11-02T00:00:00Z"} (docs/dev/umami-api.md), which is moved
-     * into the zone, a no-op for UTC itself.
+     * A bucket's start as wall time in the requested zone, which is what Umami
+     * writes, in either of two spellings (docs/dev/umami-api.md): 3.5.1 adds a
+     * Z for every zone ({@code "2026-11-02T00:00:00Z"} is local midnight in
+     * Los Angeles, not UTC midnight); 3.3.0 wrote {@code "2026-11-02 00:00:00"}
+     * and used the Z form only for exactly {@code UTC}, where wall time and
+     * instant coincide. So a zone designator is never an offset to apply: it
+     * is dropped, and the date and time are read as they stand.
      */
-    private static LocalDateTime bucket(String x, ZoneId zone) {
-        TemporalAccessor parsed = DateTimeFormatter.ISO_DATE_TIME.parseBest(x.replace(' ', 'T'),
-                OffsetDateTime::from, LocalDateTime::from);
-        return parsed instanceof OffsetDateTime instant
-                ? instant.atZoneSameInstant(zone).toLocalDateTime()
-                : (LocalDateTime) parsed;
+    private static LocalDateTime bucket(String x) {
+        return DateTimeFormatter.ISO_DATE_TIME.parse(x.replace(' ', 'T'), LocalDateTime::from);
     }
 
     private List<KeyCount> metric(UmamiClient c, String base, String window, String type, String prefix)

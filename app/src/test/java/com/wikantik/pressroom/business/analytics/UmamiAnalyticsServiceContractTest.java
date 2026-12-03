@@ -28,6 +28,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.wikantik.pressroom.testing.UmamiContainer;
 import com.wikantik.pressroom.testing.UsesUmami;
@@ -85,15 +87,18 @@ class UmamiAnalyticsServiceContractTest {
     }
 
     /**
-     * A site space in UTC (or a JVM defaulting to it, which the container's
-     * does) is asked for timezone=UTC, and for that zone alone Umami writes
-     * every bucket as an ISO instant, "2026-11-03T12:00:00Z", where every
-     * other zone gets "2026-11-03 12:00:00" (UmamiApiContractTest). The read
-     * threw on the Z: on docker1 each blog with a visit lost its Traffic
-     * reports (2026-11-03).
+     * A view lands in the local hour and day it was seen, in the zone the
+     * site space reads in. Umami writes every bucket as wall time in the
+     * requested zone; 3.3.0 wrote it plain except for exactly "UTC", which got
+     * a Z, and the read threw on the Z: on docker1 each blog with a visit lost
+     * its Traffic reports (2026-11-03). 3.5.1 adds the Z for every zone, and a
+     * read that took it for an instant moved Auckland's and Los Angeles's
+     * buckets by their offset: daily charts read zero, hourly ones shifted
+     * (2026-12-03). UTC, a zone far ahead of it and one behind it.
      */
-    @Test
-    void readsInUtcWhereUmamiWritesInstants() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"UTC", "Pacific/Auckland", "America/Los_Angeles"})
+    void aViewLandsInTheLocalHourAndDayItWasSeen(String zoneId) throws Exception {
         UmamiContainer umami = UmamiContainer.get();
         String username = "svc-" + UUID.randomUUID().toString().substring(0, 8);
         String password = "pw-" + UUID.randomUUID();
@@ -102,21 +107,24 @@ class UmamiAnalyticsServiceContractTest {
         AnalyticsService service = UmamiAnalyticsService.of(
                 new UmamiClient(umami.baseUrl(), username, password), java.time.Clock.systemUTC());
         String id = UUID.randomUUID().toString();
-        service.ensureSite(new SiteSpec(id, "svc-utc", "utc.example.com"));
+        service.ensureSite(new SiteSpec(id, "svc-zone", "zone.example.com"));
         beacon(umami, id);
-        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(ZoneId.of("UTC"));
+        ZoneId zone = ZoneId.of(zoneId);
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(zone);
 
-        AnalyticsReport hourly = service.read(id, Period.of("24h"), ZoneId.of("UTC"));
-        AnalyticsReport daily = service.read(id, Period.of("7d"), ZoneId.of("UTC"));
+        AnalyticsReport hourly = service.read(id, Period.of("24h"), zone);
+        AnalyticsReport daily = service.read(id, Period.of("7d"), zone);
 
+        assertEquals(1, hourly.series().stream().mapToLong(AnalyticsReport.SeriesPoint::views).sum(),
+                hourly.series().toString());
         AnalyticsReport.SeriesPoint hour = hourly.series().stream().filter(p -> p.views() > 0)
                 .findFirst().orElseThrow();
-        assertEquals(1, hourly.series().stream().mapToLong(AnalyticsReport.SeriesPoint::views).sum());
         assertEquals(now.toLocalDate(), hour.day(), "in the hour it was seen: " + hourly.series());
         assertEquals(now.getHour(), hour.hour(), "in the hour it was seen: " + hourly.series());
+        assertEquals(1, daily.series().stream().mapToLong(AnalyticsReport.SeriesPoint::views).sum(),
+                "on the day it was seen, not lost: " + daily.series());
         AnalyticsReport.SeriesPoint day = daily.series().stream().filter(p -> p.views() > 0)
                 .findFirst().orElseThrow();
-        assertEquals(1, daily.series().stream().mapToLong(AnalyticsReport.SeriesPoint::views).sum());
         assertEquals(now.toLocalDate(), day.day(), daily.series().toString());
     }
 

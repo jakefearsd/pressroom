@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins what the digest-pinned Umami 3.3.0 image actually does, before any
+ * Pins what the digest-pinned Umami image (3.5.1) actually does, before any
  * Pressroom code is built against it: the dedicated account made by
  * the back-office suite's account SQL (a copy in test resources), website registration
  * (including whether a supplied ID is honoured), what the account may and may
@@ -242,18 +242,22 @@ class UmamiApiContractTest {
         assertEquals("id.example.com", fetched.body().get("domain").asString());
     }
 
+    /**
+     * 3.3.0 answered a duplicate id with an unhandled primary-key violation
+     * (500, empty body); 3.5.1 checks first and answers 400. Neither is a 409,
+     * and a 400 is also what a bad domain gets, so a reconciler still GETs
+     * {@code /api/websites/{id}} to tell "already there" from "refused".
+     */
     @Test
-    void reRegisteringAnExistingIdIsAServerErrorNotAConflict() throws Exception {
+    void reRegisteringAnExistingIdIsABadRequestNotAConflict() throws Exception {
         String id = UUID.randomUUID().toString();
         Map<String, String> site = Map.of("id", id, "name", "contract-dup", "domain", "dup.example.com");
         assertEquals(200, createWebsite(token, site).status());
 
         Answer again = createWebsite(token, site);
-        assertEquals(500, again.status(),
-                "observed: a duplicate id is an unhandled primary-key violation (500, empty body), "
-                        + "so a reconciler must GET /api/websites/{id} first rather than read a conflict: "
-                        + again.raw());
-        assertTrue(again.raw().isBlank(), "with an empty body: " + again.raw());
+        assertEquals(400, again.status(), "observed: a duplicate id is a 400, not a 409 or a 500: " + again.raw());
+        assertEquals("ID already in use.", again.body().get("error").get("message").asString(), again.raw());
+        assertEquals("bad-request", again.body().get("error").get("code").asString(), again.raw());
         assertEquals(200, get("/api/websites/" + id, token).status(), "the original is untouched");
     }
 
@@ -376,14 +380,16 @@ class UmamiApiContractTest {
     }
 
     /**
-     * Observed on the pinned image: a bucket's x is the wall time in the
-     * requested zone, written "yyyy-MM-dd HH:mm:ss" for every zone except
-     * exactly "UTC", for which it is an ISO instant with a Z, for hour and
-     * day buckets alike ("Etc/UTC" and "GMT" get the plain form). docker1's
-     * site zone is UTC, so its reads met the Z form (2026-11-03).
+     * Observed on the pinned image (3.5.1): a bucket's x is the wall time in
+     * the requested zone with a Z appended, for every zone and for hour and
+     * day buckets alike. The Z is not an offset: 12:30 in Los Angeles is
+     * written "T12:00:00Z". 3.3.0 wrote "yyyy-MM-dd HH:mm:ss" for every zone
+     * but exactly "UTC", which got the Z form; docker1's site zone is UTC, so
+     * its reads met that first (2026-11-03). Either way the value is wall time
+     * in the zone asked for, which is how the service reads it.
      */
     @Test
-    void bucketsAreWallTimeInTheZoneAndAnInstantForUtc() throws Exception {
+    void bucketsAreWallTimeInTheZoneWrittenWithAZ() throws Exception {
         String id = registerFreshWebsite("contract-hourly", "hourly.example.com");
         assertEquals(200, send(BROWSER_UA, "event", Map.of("website", id, "hostname", "hourly.example.com",
                 "url", "/blog/entry/hourly", "title", "Hourly", "screen", "1920x1080", "language", "en-US")));
@@ -399,10 +405,14 @@ class UmamiApiContractTest {
         String window = "startAt=" + at.minus(3, ChronoUnit.HOURS).toEpochMilli()
                 + "&endAt=" + at.plus(3, ChronoUnit.HOURS).toEpochMilli();
 
-        assertEquals("2026-11-02 12:00:00", bucket(id, window, "hour", TIMEZONE));
-        assertEquals("2026-11-02 00:00:00", bucket(id, window, "day", TIMEZONE));
-        assertEquals("2026-11-02 21:00:00", bucket(id, window, "hour", "Europe/Berlin"));
-        assertEquals("2026-11-02 20:00:00", bucket(id, window, "hour", "Etc/UTC"));
+        assertEquals("2026-11-02T12:00:00Z", bucket(id, window, "hour", TIMEZONE));
+        assertEquals("2026-11-02T00:00:00Z", bucket(id, window, "day", TIMEZONE));
+        assertEquals("2026-11-02T21:00:00Z", bucket(id, window, "hour", "Europe/Berlin"));
+        // 20:30 UTC on 2026-11-02 is 09:30 the next day in Auckland (NZDT, +13)
+        assertEquals("2026-11-03T09:00:00Z", bucket(id, window, "hour", "Pacific/Auckland"));
+        assertEquals("2026-11-03T00:00:00Z", bucket(id, window, "day", "Pacific/Auckland"));
+        assertEquals("2026-11-02T20:00:00Z", bucket(id, window, "hour", "Etc/UTC"));
+        assertEquals("2026-11-02T20:00:00Z", bucket(id, window, "hour", "GMT"));
         assertEquals("2026-11-02T20:00:00Z", bucket(id, window, "hour", "UTC"));
         assertEquals("2026-11-02T00:00:00Z", bucket(id, window, "day", "UTC"));
     }
@@ -466,7 +476,8 @@ class UmamiApiContractTest {
         assertTrue(hello.get("visits").isNumber(), hello.toString());
         assertEquals(3, hello.get("visits").asInt());
         assertTrue(hello.get("bounces").isNumber(), hello.toString());
-        assertTrue(hello.get("totaltime").isString(), "observed: totaltime is a JSON string too: " + hello);
+        assertTrue(hello.get("totaltime").isNumber(),
+                "observed: totaltime is a JSON number (3.3.0 sent a string): " + hello);
 
         JsonNode referrers = get(site(id, "metrics", window + "&type=referrer"), token).body();
         assertEquals("google.com", referrers.get(0).get("x").asString(), "referrers are bare domains");
@@ -476,8 +487,8 @@ class UmamiApiContractTest {
         assertEquals("cta-click", eventsMetric.get(0).get("x").asString());
 
         JsonNode daily = get(site(id, "pageviews", window + "&unit=day&timezone=" + TIMEZONE), token).body();
-        assertTrue(Pattern.matches("\\d{4}-\\d{2}-\\d{2} 00:00:00", daily.get("pageviews").get(0).get("x").asString()),
-                "observed: day buckets are local midnights without an offset: " + daily);
+        assertTrue(Pattern.matches("\\d{4}-\\d{2}-\\d{2}T00:00:00Z", daily.get("pageviews").get(0).get("x").asString()),
+                "observed: day buckets are local midnights, with a Z that is not an offset: " + daily);
         Instant now = Instant.now();
         String week = "startAt=" + now.minus(7, ChronoUnit.DAYS).toEpochMilli()
                 + "&endAt=" + now.plus(1, ChronoUnit.MINUTES).toEpochMilli();
@@ -497,7 +508,8 @@ class UmamiApiContractTest {
 
         JsonNode eventSeries = get(site(id, "events/series", window + "&unit=day&timezone=" + TIMEZONE), token).body();
         assertEquals("cta-click", eventSeries.get(0).get("x").asString(), eventSeries.toString());
-        assertTrue(eventSeries.get(0).get("t").asString().endsWith(" 00:00:00"), eventSeries.toString());
+        assertTrue(eventSeries.get(0).get("t").asString().endsWith("T00:00:00Z"),
+                "the same wall-time-with-a-Z form: " + eventSeries);
         assertEquals(1, eventSeries.get(0).get("y").asInt());
 
         JsonNode utm = post("/api/reports/utm", token, report(id, "utm")).body();
@@ -509,8 +521,22 @@ class UmamiApiContractTest {
         assertEquals(2000.0, performance.get("summary").get("lcp").get("p75").asDouble(), 0.001);
         assertEquals("/blog/entry/hello", performance.get("pages").get(0).get("name").asString());
 
-        Instant later = Instant.now().plus(1, ChronoUnit.MINUTES);
-        String nextWindow = "startAt=" + later.toEpochMilli() + "&endAt=" + later.plus(1, ChronoUnit.HOURS).toEpochMilli();
+        // The comparison, read the way Pressroom reads: a window ending now, with
+        // the seeded traffic moved 90 minutes back into the hour before it. (3.5.1
+        // answers a window that starts in the future with zeros throughout,
+        // comparison included; 3.3.0 did not, and this used to read one.)
+        try (Connection con = umami.jdbc();
+             PreparedStatement events = con.prepareStatement("UPDATE website_event "
+                     + "SET created_at = created_at - interval '90 minutes' WHERE website_id = ?::uuid");
+             PreparedStatement sessions = con.prepareStatement("UPDATE session "
+                     + "SET created_at = created_at - interval '90 minutes' WHERE website_id = ?::uuid")) {
+            events.setString(1, id);
+            assertTrue(events.executeUpdate() > 0);
+            sessions.setString(1, id);
+            assertTrue(sessions.executeUpdate() > 0);
+        }
+        Instant later = Instant.now();
+        String nextWindow = "startAt=" + later.minus(1, ChronoUnit.HOURS).toEpochMilli() + "&endAt=" + later.toEpochMilli();
         JsonNode next = get(site(id, "stats", nextWindow), token).body();
         assertEquals(0, next.get("pageviews").asInt());
         assertEquals(3, next.get("comparison").get("pageviews").asInt(),
@@ -580,8 +606,13 @@ class UmamiApiContractTest {
     @Test
     void trackerStoresNothingInTheBrowser() throws Exception {
         String js = trackerScript();
+        // The word "cookie" may appear (3.5.1 has it in a pattern that redacts
+        // event data keys); what must not appear is anything that sets one or stores.
         assertFalse(js.contains("setItem"), "no localStorage/sessionStorage writes");
-        assertFalse(js.contains("cookie"), "no cookies");
+        assertFalse(Pattern.compile("\\.cookie\\b").matcher(js).find(), "no document.cookie, read or written");
+        assertFalse(js.contains("cookieStore"), "no Cookie Store API");
+        assertFalse(js.contains("sessionStorage"), "no sessionStorage");
+        assertFalse(js.contains("indexedDB"), "no IndexedDB");
         assertTrue(js.contains("getItem(\"umami.disabled\")"), "it only reads the opt-out flag");
     }
 

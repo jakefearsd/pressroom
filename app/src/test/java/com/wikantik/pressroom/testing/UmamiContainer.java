@@ -144,7 +144,7 @@ public final class UmamiContainer {
      * against the new image.
      */
     public static final String IMAGE =
-            "docker.umami.is/umami-software/umami@sha256:87312d334d009ee67ee0d2fba8fed01435547cc468e452243aef5133a9984d48";
+            "docker.umami.is/umami-software/umami@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0";
 
     /** Umami's root URL as seen from the test JVM, with no trailing slash. */
     public String baseUrl() {

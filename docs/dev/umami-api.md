@@ -1,8 +1,11 @@
-# Umami 3.3.0 HTTP API, as observed
+# Umami HTTP API (3.5.1), as observed
 
-What the digest-pinned Umami image (3.3.0), the one the back-office suite runs,
-actually does, recorded 2026-11-02 by running it. The sample bodies are copied from real
-responses; later tasks build JSON fixtures from them.
+What the digest-pinned Umami image, the one the back-office suite runs,
+actually does, recorded 2026-11-02 against 3.3.0 by running it and re-checked
+against 3.5.1 on 2026-12-03, when production moved to it (SA-35). The sample
+bodies are copied from real 3.3.0 responses; later tasks build JSON fixtures
+from them. Where 3.5.1 answers differently the text says so; the changes are
+listed together under "What 3.5.1 changed".
 
 **What is pinned and what was only observed.** `UmamiApiContractTest` runs
 against that image via `UmamiContainer` (scratch PostgreSQL 18 on a private
@@ -16,13 +19,43 @@ three rejected types), `metrics/expanded`, `events/stats`, `events/series`,
 `reports/performance`, `reports/utm` (POST only, `filters` required); the
 `limit` on `metrics/expanded` (honoured; 1000 accepted); `/api/me`
 returning a token; and from `script.js`: `data-performance="true"`,
-`data-domains` against the port-less hostname, and no `setItem`/cookie.
+`data-domains` against the port-less hostname, and no `setItem`,
+`sessionStorage`, `indexedDB`, `document.cookie` or `cookieStore`.
 **Observed by hand, not pinned:** the literal sample bodies themselves (values
 like `organicSearch` or `GB-ENG`), the column lists, the 400 error body layout,
 error `code` strings, the rest of the tracker attribute table and the beacon
 format, `/api/me/websites`, `/api/admin/websites?search=`, the `events` listing,
 the `metric` report parameter, and the other report types. If an image bump
 breaks the contract test, re-check this whole file.
+
+## What 3.5.1 changed
+
+Found by moving the pin and running the contract test (four failures, then a
+fifth the first one had hidden):
+
+- **Bucket times carry a Z that is not an offset.** `pageviews` and
+  `events/series` write every bucket as wall time in the requested zone with a
+  Z appended, for every zone: 12:30 in Los Angeles is `"2026-11-02T12:00:00Z"`.
+  3.3.0 wrote `"2026-11-02 12:00:00"` and used the Z form only for exactly
+  `UTC`, where wall time and instant coincide. So the value is wall time in
+  the zone asked for in both versions, and `UmamiAnalyticsService.bucket`
+  reads it so, either spelling, ignoring the Z. Reading the Z as UTC (as the
+  3.3.0-era parser did) put a non-UTC site's day buckets off midnight, so its
+  daily charts read zero, and shifted its hourly ones by the zone's offset; a
+  UTC site was unaffected. Nothing stored needs a re-sync: only the series
+  passes through `bucket`, and it is kept as each snapshot's `series` row,
+  which the next read replaces whole (see "What Pressroom keeps").
+- **A duplicate website ID is a 400**, `{"error":{"message":"ID already in use.","code":"bad-request","status":400}}`,
+  not a 500.
+- **`metrics/expanded` sends `totaltime` as a JSON number**; `pageviews` is
+  still a string.
+- **The tracker** has the word `cookie` in a pattern that redacts event data
+  keys (`/password|secret|token|authorization|cookie|email|api.?key/i`); it
+  still sets nothing in the browser.
+- **A window that starts in the future** gets zeros throughout, `comparison`
+  included; 3.3.0 still filled `comparison` from the period before `startAt`.
+  Pressroom's windows end at the moment of the read, where `comparison` is
+  unchanged (pinned that way now).
 
 Spec: `docs/superpowers/specs/2026-11-01-analytics-without-admin-steps-design.md`.
 
@@ -31,7 +64,7 @@ Spec: `docs/superpowers/specs/2026-11-01-analytics-without-admin-steps-design.md
 | Question | Answer |
 |---|---|
 | Is a supplied website `id` honoured? | **Yes.** `POST /api/websites {"id": "<uuid>", ...}` creates the website with that ID, and `GET /api/websites/{id}` returns it. So **Umami website ID = weblog ID**. |
-| Registering an ID that already exists | **HTTP 500, empty body** (unhandled primary-key violation). Not 409. A reconciler checks with `GET /api/websites/{id}` first. |
+| Registering an ID that already exists | **HTTP 400**, `"ID already in use."` (3.3.0: 500, empty body, an unhandled primary-key violation). Never 409. A 400 is also a refused domain, so a reconciler checks with `GET /api/websites/{id}` first, and after a refused create adopts the ID only if that lookup now finds the website (`UmamiAnalyticsService.create` accepts a 400 or a 500 so). |
 | Website that does not exist | `GET /api/websites/{id}` answers **401**, the same as a website the caller may not see. A 401 to a stale token means nothing (log in again); a 401 to a token from a fresh login does: `UmamiClient` returns a 401 only then, and Pressroom takes it as the website missing (ruling R24; next section). So a Pressroom-registered website must not be moved to another user or a team in Umami's dashboard: Pressroom's reads then answer 401, it treats the website as missing and cannot re-create it, and the blog loses its tracker until the website is handed back to the `pressroom` account. |
 | `localhost` / `localhost:8083` as a domain | **Both accepted** (200). |
 | Other host:port, IP addresses, upper case | **Rejected** (400). See the domain regex below. |
@@ -150,6 +183,8 @@ zeros or empty arrays everywhere (never 404). An unknown `timezone` is a 400
 
 - `comparison` is **always present**: the equal-length period ending at
   `startAt`. No second call is needed for "change against previous period".
+  In 3.5.1 a window that starts in the future is all zeros, `comparison`
+  included; Pressroom never asks for one.
 - `pageviews` counts `event_type = 1` only (custom events and performance
   beacons are not views). `visitors` = distinct sessions, `visits` = distinct
   visits. Bounce rate = `bounces / visits`; average visit time =
@@ -157,21 +192,26 @@ zeros or empty arrays everywhere (never 404). An unknown `timezone` is a 400
 
 ### `pageviews` — the daily series
 
-`pageviews?startAt=&endAt=&unit=day&timezone=America/Los_Angeles`:
+`pageviews?startAt=&endAt=&unit=day&timezone=America/Los_Angeles` (3.5.1):
 
 ```json
-{"pageviews":[{"x":"2026-11-02 00:00:00","y":2}],"sessions":[{"x":"2026-11-02 00:00:00","y":1}]}
+{"pageviews":[{"x":"2026-11-02T00:00:00Z","y":2}],"sessions":[{"x":"2026-11-02T00:00:00Z","y":1}]}
 ```
 
-- `x` is the bucket's **local** midnight in `timezone`, with no offset. Days with
-  no traffic are **absent**, not zero-filled. `sessions.y` = visitors.
-- `unit=hour` buckets are local wall-clock hours, `"2026-11-02 12:00:00"`.
-- **Except for `timezone=UTC`**, spelled exactly so: every bucket, hour or day,
-  is then an ISO instant, `"2026-11-02T20:00:00Z"` (`Etc/UTC` and `GMT` get the
-  plain form). docker1's site zone is UTC, and the parser expected the plain
-  form, so every blog with a visit lost its Traffic reports (2026-11-03;
-  `UmamiAnalyticsService.bucket` takes both now; pinned by
-  `UmamiApiContractTest.bucketsAreWallTimeInTheZoneAndAnInstantForUtc`).
+- `x` is the bucket's **local** midnight in `timezone`. The Z is not an
+  offset: this is midnight in Los Angeles. Days with no traffic are
+  **absent**, not zero-filled. `sessions.y` = visitors.
+- `unit=hour` buckets are local wall-clock hours, `"2026-11-02T12:00:00Z"`.
+- Every zone gets that form in 3.5.1 (`UTC`, `Etc/UTC`, `GMT`, `Europe/Berlin`,
+  `Pacific/Auckland` and Los Angeles pinned, hour and day). 3.3.0 wrote
+  `"2026-11-02 00:00:00"` for every zone except `timezone=UTC`, spelled exactly
+  so, which got the Z form. docker1's site zone is UTC, and the parser then
+  expected the plain form, so every blog with a visit lost its Traffic reports
+  (2026-11-03). `UmamiAnalyticsService.bucket` reads either spelling as wall
+  time in the requested zone (pinned by
+  `UmamiApiContractTest.bucketsAreWallTimeInTheZoneWrittenWithAZ`, and end to
+  end for UTC, Auckland and Los Angeles by
+  `UmamiAnalyticsServiceContractTest.aViewLandsInTheLocalHourAndDayItWasSeen`).
 - `&compare=prev` adds `startDate`, `endDate` and a `compare` object with the
   previous period's series.
 
@@ -202,7 +242,7 @@ with a session that has two visits and three views of one path: `y` = 2).
 | `query` | raw query string | `[{"x":"utm_source=newsletter&utm_medium=email&utm_campaign=nov","y":1}]` |
 | `tag` | `data-tag` value | `[]` |
 
-**Not metric types** in 3.3.0 (400): `url`, `utm_source`, `utm_campaign` (and
+**Not metric types** in 3.3.0 or 3.5.1 (400): `url`, `utm_source`, `utm_campaign` (and
 the other `utm_*`). UTM comes from `reports/utm`.
 
 ### `metrics/expanded` — per-row visitors, visits, views, bounces, time
@@ -214,8 +254,11 @@ the other `utm_*`). UTM comes from `reports/utm`.
 ```
 
 This is the Posts tab's source: **per-path visitors are supported** here.
-Note the types: `pageviews` and `totaltime` are **JSON strings** (bigint
-serialisation), `visitors`/`visits`/`bounces` are numbers. Parse both.
+Note the types: `pageviews` is a **JSON string** (bigint serialisation),
+`visitors`/`visits`/`bounces` are numbers, and `totaltime` is a number in
+3.5.1 (a string in 3.3.0, as in the sample). Parse both: every count goes
+through `UmamiAnalyticsService.number`, which takes either. Pressroom reads
+only `name`, `pageviews` and `visitors` from these rows.
 
 **The page size is `limit`**, most viewed first. It is honoured (`limit=2`
 cuts three paths to two) and `limit=1000` is accepted and returns every path
@@ -237,6 +280,7 @@ Discovery treats an entry outside the snapshot as unread, as before.
 - `events/stats?startAt=&endAt=` →
   `{"data":{"events":1,"visitors":1,"visits":1,"uniqueEvents":1,"comparison":{"events":0,"visitors":0,"visits":0,"uniqueEvents":0}}}`
 - `events/series?startAt=&endAt=&unit=day&timezone=` → `[{"x":"cta-click","t":"2026-11-02 00:00:00","y":1}]`
+  (3.5.1: `"t":"2026-11-02T00:00:00Z"`, wall time with a Z, as in `pageviews`; Pressroom does not read it)
 - `events?startAt=&endAt=` pages raw events (`{"data":[…],"count","page","pageSize","isCapped"}`),
   each row carrying session-level fields (country, city, device, os, browser).
   Not needed for counts; `metrics?type=event` gives the per-name totals.
@@ -339,7 +383,8 @@ Umami drops beacons from bot User-Agents (not separately pinned; the contract te
 
 No IP address column and no cookie: the tracker sets nothing in the browser
 (it only *reads* `localStorage["umami.disabled"]`; `script.js` has no `setItem`
-and no `document.cookie`). Per Umami's design the session ID is a hash of the
+and no `document.cookie`; in 3.5.1 the word `cookie` appears only in the
+pattern that strips such keys from event data). Per Umami's design the session ID is a hash of the
 website, the client IP (`CLIENT_IP_HEADER`, `X-Forwarded-For` in prod), the
 User-Agent and a rotating salt, and the visit ID a hash of the session and a
 time-bucketed salt; observed IDs are deterministic (UUID v5) and the same

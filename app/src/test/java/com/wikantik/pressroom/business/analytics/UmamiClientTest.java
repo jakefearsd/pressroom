@@ -48,6 +48,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.wikantik.pressroom.business.analytics.AnalyticsReport.KeyCount;
 
@@ -305,6 +307,33 @@ class UmamiClientTest {
         AnalyticsException e = assertThrows(AnalyticsException.class,
                 () -> service().ensureSite(new SiteSpec(SITE, "Blog", "blog.example.com")));
         assertTrue(e.getMessage().contains("500"), e.getMessage());
+    }
+
+    private static final String ID_IN_USE = "{\"error\":{\"message\":\"ID already in use.\","
+            + "\"code\":\"bad-request\",\"status\":400}}";
+
+    /**
+     * Umami 3.5.1 answers a duplicate id with 400 "ID already in use." where
+     * 3.3.0 answered 500 (docs/dev/umami-api.md). A 400 whose follow-up
+     * lookup finds the website is the website already there; one whose lookup
+     * does not (a bad domain, say) is a real refusal.
+     */
+    @Test
+    void ensureSiteTreatsIdAlreadyInUseAsSuccess() throws Exception {
+        int[] gets = {0};
+        route = r -> {
+            if (r.method().equals("GET")) {
+                return ++gets[0] <= 1 ? new Resp(401, "{}") : new Resp(200, SITE_JSON);
+            }
+            return new Resp(400, ID_IN_USE);
+        };
+        assertEquals(SITE, service().ensureSite(new SiteSpec(SITE, "Blog", "blog.example.com")));
+        assertEquals(2, count("GET", "/api/websites/" + SITE), "looked up again after the 400");
+
+        route = r -> r.method().equals("GET") ? new Resp(401, "{}") : new Resp(400, ID_IN_USE);
+        AnalyticsException e = assertThrows(AnalyticsException.class,
+                () -> service().ensureSite(new SiteSpec(SITE, "Blog", "blog.example.com")));
+        assertTrue(e.getMessage().contains("400"), e.getMessage());
     }
 
     @Test
@@ -606,6 +635,41 @@ class UmamiClientTest {
         assertEquals(25, series.size(), "12:00 Mar 7 .. 13:00 Mar 8 is 26 labels less the skipped 02:00");
         assertTrue(series.stream().noneMatch(p -> p.day().equals(LocalDate.of(2026, 3, 8)) && p.hour() == 2));
         assertEquals(new AnalyticsReport.SeriesPoint(LocalDate.of(2026, 3, 8), 13, 0, 0), series.get(24));
+    }
+
+    /**
+     * Umami writes a bucket as wall time in the requested zone: 3.3.0 as
+     * {@code "2026-11-02 00:00:00"} (or with a Z for exactly UTC), 3.5.1 with a
+     * Z for every zone. The Z is not an offset, so either form lands on the
+     * local day or hour it names. NOW is 12:00 on 2026-11-02 in Los Angeles,
+     * 09:00 on 2026-11-03 in Auckland, 20:00 in UTC.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "Pacific/Auckland,    7d,  2026-11-03T00:00:00Z, 2026-11-03, -1",
+        "Pacific/Auckland,    7d,  2026-11-03 00:00:00,  2026-11-03, -1",
+        "Pacific/Auckland,    24h, 2026-11-03T08:00:00Z, 2026-11-03, 8",
+        "Pacific/Auckland,    24h, 2026-11-03 08:00:00,  2026-11-03, 8",
+        "America/Los_Angeles, 7d,  2026-11-02T00:00:00Z, 2026-11-02, -1",
+        "America/Los_Angeles, 7d,  2026-11-02 00:00:00,  2026-11-02, -1",
+        "America/Los_Angeles, 24h, 2026-11-02T09:00:00Z, 2026-11-02, 9",
+        "America/Los_Angeles, 24h, 2026-11-02 09:00:00,  2026-11-02, 9",
+        "UTC,                 7d,  2026-11-02T00:00:00Z, 2026-11-02, -1",
+        "UTC,                 7d,  2026-11-02 00:00:00,  2026-11-02, -1",
+        "UTC,                 24h, 2026-11-02T19:00:00Z, 2026-11-02, 19",
+        "UTC,                 24h, 2026-11-02 19:00:00,  2026-11-02, 19",
+    })
+    void aBucketIsWallTimeInTheRequestedZoneWithOrWithoutAZ(String zone, String period, String x,
+                                                            LocalDate day, int hour) throws Exception {
+        route = r -> r.path().endsWith("/pageviews")
+                ? new Resp(200, "{\"pageviews\":[{\"x\":\"" + x + "\",\"y\":5}],"
+                        + "\"sessions\":[{\"x\":\"" + x + "\",\"y\":3}]}")
+                : readRoute(r);
+
+        List<AnalyticsReport.SeriesPoint> series = service().read(SITE, Period.of(period), ZoneId.of(zone)).series();
+
+        assertEquals(List.of(new AnalyticsReport.SeriesPoint(day, hour, 3, 5)),
+                series.stream().filter(p -> p.views() > 0).toList(), series.toString());
     }
 
     @Test

@@ -144,7 +144,7 @@ read-only Grafana contract over two databases. Spec:
   published to memory first, then `lastModified` is bumped), the one hook that
   expires `WeblogPageCache`/`WeblogFeedCache`.
 
-- **Umami's HTTP API, as the pinned 3.3.0 image really behaves, is in
+- **Umami's HTTP API, as the pinned image (3.5.1) really behaves, is in
   [`umami-api.md`](umami-api.md)**: the dedicated `pressroom` account
   (provisioned by the suite: `sql/umami-pressroom-account.sql` in the `backoffice` repo), registration with a
   supplied website ID, the read endpoints with sample bodies, and what a visit
