@@ -29,7 +29,7 @@ describe('CodeMirrorField: the handle', () => {
     expect(handle().getValue()).toBe('Restored draft');
   });
 
-  it('answers harmlessly once the editor is gone: empty text, no stats, nothing to replace', () => {
+  it('answers harmlessly once the editor is gone: empty text, no stats, nothing to replace, and applyChanges on a gone editor is false', () => {
     const { handle, unmount } = mount();
     const gone = handle();
     unmount();
@@ -43,6 +43,7 @@ describe('CodeMirrorField: the handle', () => {
       gone.setValue('x'); gone.insert('x'); gone.focus(); gone.destroy(); gone.wrapSelection('*', '*', 'x'); gone.toggleLinePrefix('> ');
       gone.scrollToOffset(3);
     }).not.toThrow();
+    expect(gone.applyChanges([{ from: 0, to: 1, insert: 'x' }])).toBe(false);
   });
 });
 
@@ -109,5 +110,32 @@ describe('CodeMirrorField: callbacks', () => {
     const content = document.querySelectorAll('.cm-content')[1] as HTMLElement;
     act(() => { content.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true })); });
     expect(onBold).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CodeMirrorField: the write mode', () => {
+  it('writes through applyChanges, and a changed writeMode prop switches the mode', async () => {
+    const { writeModeOf } = await import('../../../src/admin/editor/rich/writeModeField');
+    const rich = vi.fn(() => []);
+    const props = { value: 'Hello world', onChange: vi.fn(), label: 'Entry text', placeholder: 'Write', shortcodes: [] };
+    let handle: EditorHandle | null = null;
+    const ref = (h: EditorHandle | null) => { handle = h ?? handle; };
+    const { rerender } = render(<CodeMirrorField {...props} rich={rich} ref={ref} />);
+    const h = () => handle as unknown as EditorHandle;
+    expect(writeModeOf(h().view.state)).toBe('source');
+    expect(rich).not.toHaveBeenCalled();
+    expect(h().applyChanges([{ from: 0, to: 5, insert: 'Howdy' }])).toBe(true);
+    expect(h().getValue()).toBe('Howdy world');
+    rerender(<CodeMirrorField {...props} rich={rich} writeMode="rich" ref={ref} />);
+    expect(writeModeOf(h().view.state)).toBe('rich');
+    expect(rich).toHaveBeenCalled();
+    rerender(<CodeMirrorField {...props} rich={rich} writeMode="source" ref={ref} />);
+    expect(writeModeOf(h().view.state)).toBe('source');
+  });
+
+  it('starts in Rich when mounted with writeMode rich', async () => {
+    const { writeModeOf } = await import('../../../src/admin/editor/rich/writeModeField');
+    const { handle } = mount({ writeMode: 'rich' });
+    expect(writeModeOf(handle().view.state)).toBe('rich');
   });
 });

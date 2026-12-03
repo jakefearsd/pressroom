@@ -1,7 +1,9 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import type { ChangeDesc } from '@codemirror/state';
+import type { ChangeDesc, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useLatest } from './useLatest';
+import { applyChanges, type ApplyOptions, type TextChange } from './rich/applyChanges';
+import { switchWriteMode, topVisibleOffset, writeModeSetup, type WriteMode } from './rich/writeModeField';
 import { create, type PressroomEditor, type ShortcodeOption } from '../../editor.js';
 
 /** What the surface and the screen may do to the editor: editor.js's own API plus the one in-place replace. */
@@ -12,6 +14,8 @@ export interface EditorHandle extends PressroomEditor {
   scrollToOffset(offset: number): void;
   /** The offset at the top of the editor's visible text (within a wrapped line, in proportion to how far down it is). */
   topVisibleOffset(): number;
+  /** Every Rich write: sorted, clamped, one undo step; false (nothing written) when read-only, composing, empty or overlapping, or with no editor. */
+  applyChanges(changes: readonly TextChange[], options?: ApplyOptions): boolean;
 }
 
 export interface CodeMirrorFieldProps {
@@ -30,6 +34,10 @@ export interface CodeMirrorFieldProps {
   onItalic?: () => void;
   onLink?: () => void;
   onUpload?: (files: File[]) => void;
+  /** Rich or Source; a changed value switches the mode in place (the mode at mount is the first value). Default 'source'. */
+  writeMode?: WriteMode;
+  /** The extensions Rich adds; called each time the mode becomes Rich. Default none. */
+  rich?: () => Extension;
   ref?: Ref<EditorHandle>;
 }
 
@@ -82,14 +90,11 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
     },
     topVisibleOffset() {
       const view = editor.current?.view;
-      if (view === undefined) {
-        return 0;
-      }
-      // documentTop is the first line's top on screen (past the padding); the scroller's top is the visible top.
-      const height = Math.max(0, view.scrollDOM.getBoundingClientRect().top - view.documentTop);
-      const block = view.lineBlockAtHeight(height);
-      const within = block.height > 0 ? Math.min(1, Math.max(0, (height - block.top) / block.height)) : 0;
-      return block.from + Math.round(within * block.length);
+      return view === undefined ? 0 : topVisibleOffset(view);
+    },
+    applyChanges(changes, options) {
+      const view = editor.current?.view;
+      return view === undefined ? false : applyChanges(view, changes, options);
     }
   }), []);
 
@@ -112,6 +117,7 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       label: latest.current.label,
       placeholder: latest.current.placeholder,
       shortcodes: latest.current.shortcodes,
+      extensions: [writeModeSetup(latest.current.writeMode ?? 'source', () => latest.current.rich?.() ?? [])],
       ...via('onSave'), ...via('onPublish'), ...via('onHelp'), ...via('onBold'), ...via('onItalic'), ...via('onLink'),
       ...(latest.current.onUpload === undefined ? {} : { onUpload: (files: File[]) => { latest.current.onUpload?.(files); } }),
       onChange: () => { latest.current.onChange(created.getValue()); },
@@ -138,6 +144,14 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       current.setValue(value);
     }
   }, [value]);
+
+  const { writeMode } = props;
+  useEffect(() => {
+    const view = editor.current?.view;
+    if (view !== undefined) {
+      switchWriteMode(view, writeMode ?? 'source');
+    }
+  }, [writeMode]);
 
   return <div className="editor-write" ref={host} />;
 }

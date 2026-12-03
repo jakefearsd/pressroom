@@ -103,7 +103,9 @@ export function create(options) {
       /* Above defaultKeymap: see keys.js for why each key is here. */
       Prec.highest(keymap.of(hostBindings(options))),
       keymap.of([...markdownKeymap, ...searchKeymap, ...historyKeymap, ...defaultKeymap, indentWithTab]),
-      changeListener
+      changeListener,
+      /* The host's own extensions (the React admin's write mode), after everything above. */
+      ...(options.extensions || [])
     ]
   });
 

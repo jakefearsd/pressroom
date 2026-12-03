@@ -1,5 +1,5 @@
 /** Types for editor.js (the CodeMirror 6 setup the JSP editors and the React admin share); the .js is not forked. */
-import type { ChangeDesc } from '@codemirror/state';
+import type { ChangeDesc, Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 export interface ShortcodeOption {
@@ -23,6 +23,8 @@ export interface EditorOptions {
   onBold?: () => void;
   onItalic?: () => void;
   onLink?: () => void;
+  /** Extra CodeMirror extensions, appended after editor.js's own. */
+  extensions?: readonly Extension[];
 }
 
 export interface PressroomEditor {

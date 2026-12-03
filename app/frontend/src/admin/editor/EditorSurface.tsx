@@ -165,7 +165,7 @@ export function EditorSurface(props: Props) {
       refuse(t('blockForm.textChanged'));
       return;
     }
-    view?.dispatch({ changes: { from: form.from, to: form.to, insert: text } });
+    editor.current?.applyChanges([{ from: form.from, to: form.to, insert: text }]);
   };
 
   // Back to the editor when the form closes (the dialog hands focus back to the button that opened it first).

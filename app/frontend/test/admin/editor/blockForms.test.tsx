@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { undo } from '@codemirror/commands';
 import { http, HttpResponse } from 'msw';
 import { BLOCK_SCHEMAS } from '../../../src/admin/editor/blockSchemas';
 import { API, cm, open, resetState, server, state } from './harness';
@@ -361,6 +362,21 @@ describe('block forms: Edit block', () => {
       await save(form);
       expect(doc()).toBe(`${before}${f.text}\n\nClosing words.`);
     });
+
+  it('a form save is one undo step', async () => {
+    fixtureMedia();
+    const hero = fixtures.find((f) => f.block === 'hero') as Fixture;
+    const original = `Intro paragraph.\n\n${hero.text}\n\nClosing words.`;
+    await openEditor(original, 'Intro paragraph.\n\n'.length + 2);
+    await click('Edit block');
+    const form = await screen.findByRole('dialog', { name: 'Edit Hero banner' });
+    setField(form, 'hero.action', 'Changed button');
+    await save(form);
+    expect(doc()).toContain('Changed button');
+    expect(doc()).not.toBe(original);
+    act(() => { undo(cm()); });
+    expect(doc()).toBe(original);
+  });
 
   const cards = fixtures.find((f) => f.block === 'cards') as Fixture;
 
