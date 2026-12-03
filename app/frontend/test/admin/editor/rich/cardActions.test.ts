@@ -166,6 +166,73 @@ describe('deleteCard', () => {
   });
 });
 
+describe('deleteCard keeps untouched paragraphs apart and focuses where the card was', () => {
+  const del = (doc: string, i = 0) => {
+    const { state, scan, tree } = setup(doc);
+    const edit = deleteCard(state, scan, nth(doc, i), tree);
+    return { text: apply(doc, edit), edit, state };
+  };
+
+  it('a card tight against its paragraph before leaves one blank line between its neighbours', () => {
+    const r = del(`P1\n${A}\n\nP2`);
+    expect(r.text).toBe('P1\n\nP2');
+    expect(r.edit.focusAt).toBe(4);
+    const tight = del(`P1\n${A}\nP2`);
+    expect(tight.text).toBe('P1\n\nP2');
+  });
+
+  it('the mirror case, a card tight against the paragraph after it', () => {
+    const r = del(`P1\n\n${A}\nP2`);
+    expect(r.text).toBe('P1\n\nP2');
+    expect(r.edit.focusAt).toBe(4);
+  });
+
+  it('blank lines on both sides are removed as before', () => {
+    expect(del(`P1\n\n\n${A}\n\n\nP2`).text).toBe('P1\n\n\nP2');
+  });
+
+  it('the inverse restores the text exactly', () => {
+    for (const doc of [`P1\n${A}\n\nP2`, `P1\n\n${A}\nP2`, `P1\n${A}\nP2`]) {
+      const { state, scan, tree } = setup(doc);
+      const edit = deleteCard(state, scan, nth(doc, 0), tree);
+      const c = edit.changes[0] as { from: number; to: number; insert: string };
+      const out = apply(doc, edit);
+      expect(out.slice(0, c.from) + doc.slice(c.from, c.to) + out.slice(c.from + c.insert.length)).toBe(doc);
+    }
+  });
+
+  it('focusAt is where the card was: sole, sole in a section, first, middle, last', () => {
+    expect(del(A).edit.focusAt).toBe(0);
+    expect(del(`[section]\n${A}\n[/section]`, 1).edit.focusAt).toBe('[section]\n'.length);
+    expect(del(`${A}\n\n${B}\n\nP`, 0).edit.focusAt).toBe(0);
+    expect(del(`P\n\n${A}\n\nQ`, 0).edit.focusAt).toBe(3);
+    expect(del(`P\n\n${A}`, 0).edit.focusAt).toBe(0);
+    expect(del(`${B}\n\n${A}`, 1).edit.focusAt).toBe(0);
+  });
+});
+
+describe('moveCard, more neighbours', () => {
+  it('moves past a heading', () => {
+    expect(move(`${A}\n\n# Head\n\nEnd`, 0, 1)?.text).toBe(`# Head\n\n${A}\n\nEnd`);
+  });
+
+  it('moves past a section as one unit', () => {
+    const sec = `[section]\nIn\n\n${B}\n[/section]`;
+    expect(move(`${A}\n\n${sec}`, 0, 1)?.text).toBe(`${sec}\n\n${A}`);
+    expect(move(`${sec}\n\n${A}`, 2, -1)?.text).toBe(`${A}\n\n${sec}`);
+  });
+
+  it('three or more blank lines on both sides collapse to one', () => {
+    expect(move(`P\n\n\n\n${A}\n\n\n\nQ\n\n\n\nR`, 0, 1)?.text).toBe(`P\n\nQ\n\n${A}\n\n\n\nR`.replace('\n\n\n\nR', '\n\nR'));
+  });
+
+  it('a card in a nested section moves within the inner one only', () => {
+    const doc = `[section]\nOuter\n[section]\n${A}\nIn\n[/section]\n[/section]`;
+    expect(move(doc, 2, 1)?.text).toBe(`[section]\nOuter\n[section]\nIn\n\n${A}\n[/section]\n[/section]`);
+    expect(move(doc, 2, -1)).toBeNull();
+  });
+});
+
 describe('blockInsertion', () => {
   const ins = (doc: string, pos: number, block = '[hr]\n') => {
     const { state, scan, tree } = setup(doc);
@@ -212,6 +279,11 @@ describe('blockInsertion', () => {
   it('after the last card in a section the closer line stays below a blank line', () => {
     const r = ins(`[section]\n${A}\n[/section]`, '[section]\n'.length + 2);
     expect(r.text).toBe(`[section]\n${A}\n\n[hr]\n\n[/section]`);
+  });
+
+  it('on a blank line directly under a section opener it goes inside the section', () => {
+    expect(ins('[section]\n\nIn\n[/section]', 10).text).toBe('[section]\n\n[hr]\n\nIn\n[/section]');
+    expect(ins('[section]\n\n[/section]', 10).text).toBe('[section]\n\n[hr]\n\n[/section]');
   });
 
   it('in an empty document', () => {

@@ -54,10 +54,16 @@ export function duplicateCard(state: EditorState, card: CardSpec): CardEdit {
 export function deleteCard(state: EditorState, scan: CardScan, card: CardSpec, tree: Tree): CardEdit {
   const a = unitOf(card);
   const next = neighbourUnit(state, scan, a, 1, tree);
-  if (next !== null) return oneChange(a.from, next.from, '', a.from);
   const prev = neighbourUnit(state, scan, a, -1, tree);
+  if (next !== null && prev !== null) {
+    // Two untouched units must stay apart: when no blank line would be left between them, make one.
+    const kept = state.doc.sliceString(prev.to, a.from);
+    if (kept.split('\n').length - 1 < 2) return oneChange(prev.to, next.from, GAP, prev.to + GAP.length);
+  }
+  if (next !== null) return oneChange(a.from, next.from, '', a.from);
   if (prev !== null) return oneChange(prev.to, a.to, '', prev.from);
-  return oneChange(a.from, Math.min(a.to + 1, state.doc.length), '', 0);
+  const end = Math.min(a.to + 1, state.doc.length);
+  return oneChange(a.from, end, '', Math.min(a.from, state.doc.length - (end - a.from)));
 }
 
 /** Where a block goes in Rich: its own lines at the caret's block boundary (2.8). */
@@ -73,7 +79,8 @@ export function blockInsertion(state: EditorState, scan: CardScan, pos: number, 
     while (n > 1 && doc.line(n).text.trim() === '') n--;
     const above = doc.line(n);
     const u = above.text.trim() === '' ? null : unitAt(state, scan, above.from, tree);
-    if (u !== null && u.to > line.from) holder = u;
+    // A section whose opener is the line above holds this blank line in its body, not as a block.
+    if (u !== null && u.to > line.from && u.card?.kind !== 'section') holder = u;
   }
   if (holder !== null) {
     const insert = GAP + block + (textFollows(state, holder.to) ? '\n' : '');
