@@ -363,21 +363,29 @@ index built before the removal until the entry's document is replaced
     CodeMirror's own keys would glue a typed letter onto the hidden tag (`x[hero]` is no longer a block), delete a bar
     line, or join the line above onto it. **One mechanism makes that state harmless: the edge guard** (`edgeGuard.ts`,
     an `EditorState.transactionFilter`, Rich only). Every author edit (CodeMirror's `input`, `delete` and `move` user
-    events: typing, IME, paste, drop, completion, every delete with any modifier, cut, a drag-move) must leave each
+    events: typing, IME, paste, drop, completion, every delete with any modifier, cut, a drag-move; not find's
+    Replace and Replace all, below) must leave each
     drawn card or bar it touches **whole, on lines of its own**, or remove its whole block (the card, or the whole
     section for a bar) from inside a non-empty selection that covered it, as select-all then Delete does. Otherwise
     text typed, pasted or dropped at an empty caret on the edge is rewritten into **a paragraph after the block** (after
     a top bar: at the top of the body), as typing on a focused card does; anything else (a delete from a caret, a
-    composition, a selection that would orphan a closer or glue text onto a tag) is dropped. `richWrite` (applyChanges),
-    undo and redo, whole-text replacements and blocks shown as text pass untouched. Beside it, for the author's eye
+    composition, a selection that would orphan a closer or glue text onto a tag) is dropped, silently. `richWrite`
+    (applyChanges), **find's Replace and Replace all** (`input.replace`, `input.replace.all`: the author's explicit
+    instruction about text they searched for, which the text under a card still is, so a match inside a drawn card
+    changes with the rest and the card redraws), undo and redo, whole-text replacements and blocks shown as text pass
+    untouched. Beside it, for the author's eye
     (not for safety): when the caret comes to rest on a drawn edge with the editor's text focused by anything other
     than typing or deleting, **the block takes focus** (`cardSelectionFocus`, a microtask; `cardFocusArrival` does the
-    same at the DOM `focus` event, before Chrome moves a Tab-in selection below a leading card). The property test in
+    same at the DOM `focus` event, before Chrome moves a Tab-in selection below a leading card). Only a transaction that
+    really changed the selection or the text (or switched the mode) arms the rule: `focusCard`'s own dispatch puts the
+    caret where it already is, so the rule can never chase itself (a root that would not take focus once looped in
+    microtasks and froze the tab). The property test in
     `cardField.test.ts` walks a mounted editor through random typing, paste, drop, composition, every delete command,
     cut, undo and redo with the caret often on an edge, and asserts after every author transaction that each drawn
     block of the state before survived whole or went whole with a covering selection, and that the field still equals
-    a rebuild. A card not drawn yet (outside the rendered range) is focused once a measure has drawn it (`cardFocus.ts`,
-    up to three measures, never once the caret or focus has moved).
+    a rebuild. When `focusCard` finds no root in the DOM (a block outside the rendered range, after a move past a long
+    paragraph), it asks for up to three measures and focuses the root once one has drawn it, never once the caret or
+    focus has moved (`cardFocus.ts`); the retry is bounded and re-arms nothing.
   - **What each action changes (`cardActions.ts`; spec 2.4).** Text the author did not touch never changes; the blank
     lines between the units an action touches become exactly one blank line (`\n\n`; the document is always LF). A
     unit is a card, a section, or a Markdown block next to one (paragraph, heading, list, fence). Move swaps with the
@@ -406,8 +414,12 @@ index built before the removal until the entry's document is replaced
     block boundary (`blockInsertion`: after the unit holding the caret, or at the line when the caret is between units;
     a blank line inside a fenced block with a gap is inside it), focuses the new card, and normalises only the blank
     lines it touches; Source inserts at the caret as always. **A block that is not a card** (a table, an upload's
-    placeholder, then its image once the placeholder is replaced) **leaves the caret at the start of the line after
-    it**, adding a line when it ends the text, so the author's next words never glue onto it. A refused upload
+    placeholder, then its image once the placeholder is replaced) **leaves the caret on an empty paragraph line of its
+    own**: the block, a blank line, the caret's line, a blank line, then the text that followed (at the end of the
+    text, nothing after the caret's line); line breaks already there count. The author's next words are then a
+    paragraph: not glued onto the tag, not a table row, not inside the image's HTML block (which runs to the next blank
+    line on the page), not joined to the next paragraph. Untouched, the empty line is one more blank line, which
+    Markdown ignores. A refused upload
     placeholder removes exactly what the insert added.
   - **The command registry and the slash menu (spec 2.8).** `commandRegistry.ts` is the one list the toolbar, the
     Insert menu and the slash menu draw from: format commands (the toolbar's tools) and one command per shortcode
@@ -428,8 +440,9 @@ index built before the removal until the entry's document is replaced
     hold the same text and the caret be at its end, else it is an ordinary insert and the stray text stays). Both
     screens disarm it when the media chooser is cancelled or a pick inserts nothing (a captions file), or a later paste
     would take the `/query` with its placeholder. **Escape memory**: after a close that leaves the caret where it was
-    (Escape) with no text change, the menu stays closed for that word, cleared when its `/` goes or a change touches
-    that `/` (a new `/` typed over the selected word) (`slashDismissal`). A close because the caret moved away notes
+    (Escape) with no text change, the menu stays closed for that word, a bare `/` included (letters typed after it keep
+    it closed), cleared when that `/` itself is deleted or replaced (a new `/` typed over the selected word)
+    (`slashDismissal`). A close because the caret moved away notes
     nothing.
     On a focused card `/` starts the new paragraph like any character, then opens the menu in it.
   - **Cost** is tested by counting work, never by timing it (`cardCost.test.ts`): the characters the document hands

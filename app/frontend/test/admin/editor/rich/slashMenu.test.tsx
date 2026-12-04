@@ -260,6 +260,21 @@ describe('the slash menu: more rules', () => {
     await opens(cm());
   });
 
+  it('after Escape on a bare "/", the next letters keep it closed (re-review N-4)', async () => {
+    await openIn('', 'rich');
+    type(cm(), '/');
+    await opens(cm());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => { expect(completionStatus(cm().state)).toBeNull(); });
+    type(cm(), 't');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+    type(cm(), 'i');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+    expect(doc()).toBe('/ti');
+  });
+
   it('a "/" typed over a dismissed, selected "/word" opens the menu again (review minor 3a)', async () => {
     await openIn('', 'rich');
     type(cm(), '/ti');

@@ -5,6 +5,7 @@ import {
   deleteLineBoundaryForward, history, redo, undo
 } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { openSearchPanel, replaceAll, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { applyChanges } from '../../../../src/admin/editor/rich/applyChanges';
 import { scanCards, sectionBars, type CardSpec } from '../../../../src/admin/editor/rich/cardScan';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
@@ -201,5 +202,19 @@ describe('the edge guard: an edit at a drawn block\'s edge never changes its hid
     const after = mount(AROUND, c.to + 1);
     input(after, 'y');
     expect(text(after)).toBe(`Intro.\n\n${CONTACT}\ny\nEnd`);
+  });
+
+  it('find\'s Replace all is the author\'s instruction: a match inside a drawn card changes with the rest, in one undo step (re-review N-1)', () => {
+    const doc = 'A photo here.\n\n[cta href="https://example.com" label="photo"]\n\nAnother photo.';
+    const view = mount(doc, 0);
+    const label = () => view.dom.querySelector('.rich-card[data-block="cta"] .rich-card-summary')?.textContent;
+    expect(label()).toBe('photo');
+    openSearchPanel(view);
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'photo', replace: 'picture' })) });
+    expect(replaceAll(view)).toBe(true);
+    expect(text(view)).toBe('A picture here.\n\n[cta href="https://example.com" label="picture"]\n\nAnother picture.');
+    expect(label()).toBe('picture');
+    undo(view);
+    expect(text(view)).toBe(doc);
   });
 });

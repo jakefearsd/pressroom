@@ -39,8 +39,11 @@ const isCardText = (block: string): boolean => flattenCards(scanCards(block)).so
 
 /**
  * Writes a block insertion and puts the caret where the author goes on: on the new card (focused) when the block is one;
- * otherwise (a table, an upload's placeholder) at the start of the line after it, with a line added when the block ends
- * the text, so the next word never lands in front of the block (review I-2). One write, one undo step; false when refused.
+ * otherwise (a table, an upload's placeholder) on an empty paragraph line of its own after it: the block, a blank line,
+ * the caret's line, a blank line, then the text that followed (at the end of the text, nothing after the caret's line).
+ * Line breaks already there count, none is added twice. So the next words are a paragraph, never glued in front of the
+ * block, tight under it (a table row, part of the image's HTML block) or onto the next paragraph (review I-2, re-review
+ * N-3). One write, one undo step; false when refused.
  */
 function writeBlock(view: EditorView, changes: TextChange[], block: string, focusAt: number): boolean {
   if (isCardText(block)) {
@@ -49,11 +52,18 @@ function writeBlock(view: EditorView, changes: TextChange[], block: string, focu
     return true;
   }
   const end = focusAt + block.length;
-  const last = changes[changes.length - 1];
-  if (last !== undefined && end === ChangeSet.of(changes, view.state.doc.length).newLength) {
-    changes = [...changes.slice(0, -1), { ...last, insert: `${last.insert}\n` }];
+  const set = ChangeSet.of(changes, view.state.doc.length);
+  const after = set.apply(view.state.doc);
+  let breaks = 0;
+  while (end + breaks < after.length && after.sliceString(end + breaks, end + breaks + 1) === '\n') breaks += 1;
+  const wanted = end + breaks === after.length ? 2 : 4;
+  let write = changes;
+  if (breaks < wanted) {
+    const combined = set.compose(ChangeSet.of({ from: end, insert: '\n'.repeat(wanted - breaks) }, set.newLength));
+    write = [];
+    combined.iterChanges((from, to, _fromB, _toB, inserted) => { write.push({ from, to, insert: inserted.toString() }); });
   }
-  if (!applyChanges(view, changes, { selection: { anchor: end + 1 }, scrollIntoView: true })) return false;
+  if (!applyChanges(view, write, { selection: { anchor: end + 2 }, scrollIntoView: true })) return false;
   view.focus();
   return true;
 }

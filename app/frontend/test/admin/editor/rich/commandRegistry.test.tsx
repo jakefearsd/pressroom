@@ -75,20 +75,41 @@ describe('the command registry', () => {
     expect(doc()).toBe('[section tone="soft"]\nBody line.\n\n[contact]\n\n[/section]');
   });
 
-  it('in Rich, the Table tool goes on its own lines too, and the caret goes to the line after it (review I-2)', async () => {
-    await openIn('Intro words here.', 'rich', 3);
+  const TABLE = '| Header | Header |\n| --- | --- |\n|  |  |';
+  const table = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
-    // Last in the text, so a line is added for the caret (as Source leaves it after the table's own line break).
-    expect(doc()).toBe('Intro words here.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n');
-    expect(cm().state.selection.main.head).toBe(doc().length);
+  };
+  const replaceText = (text: string, caret: number) => {
+    act(() => { cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: text }, selection: { anchor: caret } }); });
+  };
+
+  it('in Rich, Table goes on its own lines, and the caret on an empty paragraph line of its own after it (review I-2, re-review N-3)', async () => {
+    // Mid-document: the table, a blank line, the caret's line, a blank line, then the next paragraph.
+    await openIn('One.\n\nTwo.', 'rich', 1);
+    await table();
+    expect(doc()).toBe(`One.\n\n${TABLE}\n\n\n\nTwo.`);
+    expect(cm().state.selection.main.head).toBe(`One.\n\n${TABLE}\n\n`.length);
     expect(cm().hasFocus).toBe(true);
-    // Followed by text: the caret on the line after the table, which already exists.
-    act(() => { cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: 'One.\n\nTwo.' }, selection: { anchor: 1 } }); });
-    await userEvent.click(screen.getByRole('button', { name: 'More' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
-    expect(doc()).toBe('One.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n\nTwo.');
-    expect(cm().state.selection.main.head).toBe('One.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n'.length);
+    // Typed words are a paragraph of their own, not a table row and not joined to "Two.".
+    act(() => { const at = cm().state.selection.main.head; cm().dispatch({ changes: { from: at, insert: 'Typed' }, selection: { anchor: at + 5 }, userEvent: 'input.type' }); });
+    expect(doc()).toBe(`One.\n\n${TABLE}\n\nTyped\n\nTwo.`);
+  });
+
+  it('at the end of the text, Table leaves one blank line and the caret on the last line, nothing after it (re-review N-3)', async () => {
+    await openIn('Intro words here.', 'rich', 3);
+    await table();
+    expect(doc()).toBe(`Intro words here.\n\n${TABLE}\n\n`);
+    expect(cm().state.selection.main.head).toBe(doc().length);
+  });
+
+  it('where the empty paragraph line is already there after the table, none is added (re-review N-3)', async () => {
+    // The caret on the empty line between two blank lines: the table takes that place, then the spacing is made once.
+    await openIn('One.\n\n\n\nTwo.', 'rich', 0);
+    replaceText('One.\n\n\n\nTwo.', 'One.\n\n'.length);
+    await table();
+    expect(doc()).toBe(`One.\n\n${TABLE}\n\n\n\nTwo.`);
+    expect(cm().state.selection.main.head).toBe(`One.\n\n${TABLE}\n\n`.length);
   });
 
   it('the toolbar\'s Image and Table work while the selection touches a card, as Insert > Image does (review I-3)', async () => {
@@ -148,7 +169,9 @@ describe('pressroomUploadImages in Rich', () => {
   it('puts the image on its own lines', async () => {
     await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
     act(() => { seam()([image()]); });
-    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nSecond paragraph.'); });
+    // The image, a blank line, the caret's empty paragraph line, a blank line, the next paragraph (re-review N-3).
+    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\n\n\nSecond paragraph.'); });
+    expect(cm().state.selection.main.head).toBe('Intro words here.\n\n[image id="up1"]\n\n'.length);
   });
 
   it('the author typing on during and after the upload never glues words onto the placeholder or the image (review I-2)', async () => {
@@ -166,10 +189,8 @@ describe('pressroomUploadImages in Rich', () => {
     act(() => { seam()([image()]); });
     await waitFor(() => { expect(doc()).toContain('[image id="up1"]'); });
     act(() => { typeAtCaret(' after'); });
-    const lines = doc().split('\n');
-    expect(lines).toContain('[image id="up1"]');
-    expect(doc()).toContain('during after');
-    expect(doc().startsWith('Intro words here.\n\n[image id="up1"]\n')).toBe(true);
+    // The image, a blank line, the author's words as a paragraph of their own, a blank line, the next paragraph (re-review N-3).
+    expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nduring after\n\nSecond paragraph.');
   });
 
   it('an upload that finishes while an IME is composing waits for the composition to end, then is its own undo step (review minor 16)', async () => {
@@ -185,7 +206,7 @@ describe('pressroomUploadImages in Rich', () => {
     expect(placeholder).not.toContain('[image');
     Reflect.deleteProperty(cm(), 'composing');
     act(() => { cm().contentDOM.dispatchEvent(new Event('compositionend')); });
-    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nSecond paragraph.'); });
+    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\n\n\nSecond paragraph.'); });
     // React renders the replace (it came from a timer, outside act) before the author's undo, as a browser would.
     await act(async () => { await Promise.resolve(); });
     act(() => { undo(cm()); });

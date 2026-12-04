@@ -12,7 +12,7 @@
 import { closeCompletion, completionStatus } from '@codemirror/autocomplete';
 import type { Completion, CompletionContext, CompletionResult, CompletionSection, CompletionSource } from '@codemirror/autocomplete';
 import { ensureSyntaxTree } from '@codemirror/language';
-import type { EditorState, Extension } from '@codemirror/state';
+import { MapMode, type EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { commandsIn, type EditorCommand } from './commandRegistry';
 import { partAt } from './cardScan';
@@ -70,9 +70,11 @@ export const slashDismissal: Extension = EditorView.updateListener.of((update) =
   const { view } = update;
   const noted = dismissed.get(view);
   if (noted !== undefined) {
-    const at = update.changes.mapPos(noted, -1);
-    // A change over the noted "/" itself (a new "/" typed over a selected "/word") starts a new word: forget the note.
-    if (!update.changes.touchesRange(noted, noted + 1) && update.state.sliceDoc(at, at + 1) === '/') dismissed.set(view, at); else dismissed.delete(view);
+    // A change that deletes the noted "/" itself (a new "/" typed over a selected "/word") starts a new word: forget the
+    // note. Letters typed right after a bare "/" do not delete it, so they keep the menu closed (re-review N-4).
+    const kept = update.changes.mapPos(noted, 1, MapMode.TrackAfter);
+    const at = kept === null ? -1 : update.changes.mapPos(noted, -1);
+    if (kept !== null && update.state.sliceDoc(at, at + 1) === '/') dismissed.set(view, at); else dismissed.delete(view);
   }
   // Only a close that leaves the caret where it was (Escape) is noted; noting a close because the caret moved away
   // would mark whatever "/word" the caret landed after.

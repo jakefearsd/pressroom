@@ -582,7 +582,8 @@ describe('typing and pasting on a focused card', () => {
 describe('files dropped or pasted on a card (review I-6)', () => {
   const original = `Intro\n\n${HERO}\n\nEnd`;
   const image = () => new File(['x'], 'p.png', { type: 'image/png' });
-  const withImage = `Intro\n\n${HERO}\n\n[image id="up1"]\n\nEnd`;
+  // The image after the card, then the caret's own empty paragraph line between blank lines (re-review N-3).
+  const withImage = `Intro\n\n${HERO}\n\n[image id="up1"]\n\n\n\nEnd`;
   const uploads = () => state.requests.length;
 
   it('a file dragged over a card may be dropped there, and an image dropped on it is uploaded and goes in after the card', async () => {

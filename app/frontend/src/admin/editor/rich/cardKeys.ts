@@ -115,8 +115,10 @@ function focusEdgeSoon(view: EditorView, head: number): void {
 export const cardSelectionFocus: Extension = EditorView.updateListener.of((update) => {
   const { head, empty } = update.state.selection.main;
   if (!empty || drawnAt(update.state, head) === null) return;
+  // Only a real change arms the rule: focusCard's own dispatch puts the caret where it already is, so it arms nothing
+  // and the rule can never chase itself (re-review N-2: a root that cannot take focus looped in microtasks).
   const moved = update.transactions.some((tr) =>
-    (tr.selection !== undefined || tr.docChanged || tr.effects.some((e) => e.is(setWriteModeEffect))) && !typedOrDeleted(tr));
+    (!tr.startState.selection.eq(tr.newSelection) || tr.docChanged || tr.effects.some((e) => e.is(setWriteModeEffect))) && !typedOrDeleted(tr));
   if (moved) focusEdgeSoon(update.view, head);
 });
 

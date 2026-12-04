@@ -17,8 +17,8 @@
  * - everything else (a delete from a caret, a composition, a selection that would orphan a closer or glue text onto a
  *   tag) is dropped: nothing changes, and the keys' own rules (focus the block first) do the rest.
  *
- * Rich's own writes (applyChanges, marked `richWrite`), undo and redo, whole-text replacements (a restored draft, the
- * seam) and blocks shown as text are not author input at a drawn edge and pass untouched. Installed only in Rich.
+ * Rich's own writes (applyChanges, marked `richWrite`), find's Replace and Replace all, undo and redo, whole-text
+ * replacements (a restored draft, the seam) and blocks shown as text are not author input at a drawn edge and pass untouched. Installed only in Rich.
  */
 import { EditorState, Transaction, type ChangeSet, type Extension, type TransactionSpec } from '@codemirror/state';
 import { richWrite } from './applyChanges';
@@ -28,9 +28,14 @@ import { cardScanField } from './cardScanField';
 import { cardDrawn } from './drawn';
 import { bandDrawn, shownAsTextField } from './shownAsText';
 
-/** The author's own edit: typed, composed, pasted, dropped or completed text, a delete or cut, a drag-move. Never a Rich write. */
+/**
+ * The author's own edit: typed, composed, pasted, dropped or completed text, a delete or cut, a drag-move. Never a Rich
+ * write, and never find's Replace or Replace all (`input.replace`, `input.replace.all`): those are the author's explicit
+ * instruction about the text they searched for, which the text under a card still is (spec 2.5), so they always apply
+ * (re-review N-1: one match inside a card dropped a whole Replace all).
+ */
 export function authoredEdit(tr: Transaction): boolean {
-  return tr.docChanged && tr.annotation(richWrite) !== true
+  return tr.docChanged && tr.annotation(richWrite) !== true && !tr.isUserEvent('input.replace')
     && (tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move'));
 }
 

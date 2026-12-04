@@ -3,6 +3,7 @@ import { buildCardState, cardField } from '../../../../src/admin/editor/rich/car
 import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
 import { scanCards } from '../../../../src/admin/editor/rich/cardScan';
 import { parserWork } from '../../../../src/admin/editor/shortcodeParser';
+import { authoredEdit } from '../../../../src/admin/editor/rich/edgeGuard';
 import { SectionBarWidget } from '../../../../src/admin/editor/rich/sectionBands';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { createTranslate } from '../../../../src/admin/i18n/messages';
@@ -66,11 +67,18 @@ function work(state: EditorState, run: () => void): Work {
 interface Work { chars: number; parse: number; widgets: number; }
 
 function costs(text: string): { build: Work; keystroke: Work } {
-  const state = EditorState.create({ doc: text, extensions: richExtensions(host) });
   const middle = Math.floor(text.length / 2);
+  const state = EditorState.create({ doc: text, extensions: richExtensions(host) });
+  // For the keystroke, the caret where the author types (a caret inside a card shows it as text, as typing there needs).
+  const typing = EditorState.create({ doc: text, selection: { anchor: middle }, extensions: richExtensions(host) });
   return {
     build: work(state, () => { buildCardState(state); }),
-    keystroke: work(state, () => { state.update({ changes: { from: middle, insert: 'x' } }).state.field(cardField); })
+    // Typed, so the edge guard (a transaction filter, run by state.update) checks it as author input (re-review N-7).
+    keystroke: work(typing, () => {
+      const tr = typing.update({ changes: { from: middle, insert: 'x' }, selection: { anchor: middle + 1 }, userEvent: 'input.type' });
+      expect(authoredEdit(tr)).toBe(true); // the guard let it through: it is the author's, and it ran
+      tr.state.field(cardField);
+    })
   };
 }
 

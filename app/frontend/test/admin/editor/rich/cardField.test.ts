@@ -148,13 +148,17 @@ describe('the card field', () => {
         const roll = rnd();
         if (roll < 0.45 && parts.length > 0) {
           const part = pick(parts);
+          const target = rnd() < 0.5 ? part.from : part.to;
+          // Already there, the text focused (the author's own typing left it there): neither a move nor a focus arrival, so the rule does not act.
+          const { main } = view.state.selection;
+          const stays = main.empty && main.head === target && document.activeElement === view.contentDOM;
           view.focus();
-          view.dispatch({ selection: { anchor: rnd() < 0.5 ? part.from : part.to } });
+          view.dispatch({ selection: { anchor: target } });
           edgeSteps += 1;
           // The caret come to rest on a drawn block's edge with the text focused: the block takes focus (when it is drawn in the DOM).
           await Promise.resolve();
           const shown = [...view.contentDOM.querySelectorAll('.rich-card, .rich-band, .rich-band-end')].find((el) => view.posAtDOM(el) === part.from);
-          if (shown !== undefined) {
+          if (shown !== undefined && !stays) {
             expect(document.activeElement, `${where}: focus on the block`).toBe(shown);
             focusChecks += 1;
           }

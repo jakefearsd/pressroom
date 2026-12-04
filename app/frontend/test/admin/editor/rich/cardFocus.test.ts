@@ -72,3 +72,30 @@ describe('focusing a card that is not drawn yet (review I-1, fix 4)', () => {
     input.remove();
   });
 });
+
+describe('the focus rule never chases its own dispatch (re-review N-2)', () => {
+  it('with no root to focus, one selection change looks the root up a small, fixed number of times, and stops', async () => {
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc: DOC, extensions: richExtensions(host) }) });
+    views.push(view);
+    const real = view.contentDOM.querySelectorAll.bind(view.contentDOM);
+    let lookups = 0;
+    // Never a root (as a card not drawn): but after 200 lookups the real one, so a loop ends and the test can report it.
+    vi.spyOn(view.contentDOM, 'querySelectorAll').mockImplementation(((selector: string) => {
+      lookups += 1;
+      return lookups > 200 ? real(selector) : real('.no-such-thing');
+    }) as typeof view.contentDOM.querySelectorAll);
+    vi.spyOn(view, 'requestMeasure').mockImplementation((() => undefined) as typeof view.requestMeasure);
+    view.focus();
+    expect(document.activeElement).toBe(view.contentDOM);
+    view.dispatch({ selection: { anchor: FROM } });
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lookups).toBeGreaterThan(0);
+    expect(lookups).toBeLessThanOrEqual(3);
+    // A dispatch that changes nothing arms nothing.
+    const before = lookups;
+    view.dispatch({ selection: { anchor: FROM } });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(lookups).toBe(before);
+  });
+});
