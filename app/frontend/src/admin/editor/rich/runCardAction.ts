@@ -1,14 +1,16 @@
 /**
  * What a card's buttons do. Every text change is one `applyChanges` write (one undo step, refused while an IME
  * is composing or the editor is read-only) of the edit `cardActions.ts` computes; this file only finds the card,
- * writes, and moves focus. A card is found at click time by its `from`, in the scan, never held in the widget.
+ * writes, and moves focus. A card is found at click time by its `from`, in the scan, never held in the widget. A
+ * section is acted on the same way, by its `from` (where its top bar stands), and every action takes the whole
+ * section, opener through closer.
  */
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { SHORTCODE_CARDS } from '../shortcodeCards';
 import { applyChanges } from './applyChanges';
 import { deleteCard, duplicateCard, moveCard, newParagraphBefore, type CardEdit } from './cardActions';
-import { flattenCards, scanCards, type CardScan, type CardSpec } from './cardScan';
+import { flattenCards, scanCards, sectionBars, type CardScan, type CardSpec } from './cardScan';
 import { cardScanField } from './cardScanField';
 import { focusAfter } from './cardFocus';
 import { richHostFacet } from './richHost';
@@ -57,11 +59,12 @@ function editFor(state: EditorState, scan: CardScan, card: CardSpec, action: 'up
   return action === 'delete' ? deleteCard(state, scan, card, tree) : moveCard(state, scan, card, action === 'up' ? -1 : 1, tree);
 }
 
-/** Shows the card as text, the caret at its start, and focuses the editor. */
+/** Shows the card as text (a section: its opener line, which shows its frame and leaves its body as it is), the caret at its start, and focuses the editor. */
 function editAsText(view: EditorView, card: CardSpec): boolean {
   if (view.composing) return false;
+  const range = sectionBars(view.state.doc, card)?.top ?? { from: card.from, to: card.to };
   // The caret on the card's first position would leave it drawn; the effect is what shows it.
-  view.dispatch({ effects: showAsText.of({ from: card.from, to: card.to }), selection: { anchor: card.from }, scrollIntoView: true });
+  view.dispatch({ effects: showAsText.of(range), selection: { anchor: card.from }, scrollIntoView: true });
   view.focus();
   return true;
 }
@@ -73,7 +76,7 @@ function editAsText(view: EditorView, card: CardSpec): boolean {
 export function runCardAction(view: EditorView, cardFrom: number, action: CardAction): boolean {
   const { state } = view;
   const scan = state.field(cardScanField, false);
-  const card = scan === undefined ? undefined : flattenCards(scan).find((c) => c.kind === 'card' && c.from === cardFrom);
+  const card = scan === undefined ? undefined : flattenCards(scan).find((c) => c.from === cardFrom);
   if (scan === undefined || card === undefined) return false;
   const host = state.facet(richHostFacet);
   if (action === 'text') return editAsText(view, card);

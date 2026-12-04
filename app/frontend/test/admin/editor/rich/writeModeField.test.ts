@@ -74,6 +74,37 @@ describe('the write mode field', () => {
     expect(sizes(view.state)).toEqual(sizes(baseline));
   });
 
+  it('Source draws no section band, card or rule; Rich does, and switching back takes them all away', () => {
+    const text = '[section tone="soft"]\nInside.\n\n[cta label="Go"]\n[/section]\n';
+    const drawnHere = (view: EditorView) => view.dom.querySelectorAll('.rich-band, .rich-band-end, .rich-section-line, .rich-card').length;
+    const view = mount(text);
+    expect(drawnHere(view)).toBe(0);
+    switchWriteMode(view, 'rich');
+    expect(view.dom.querySelectorAll('.rich-band')).toHaveLength(1);
+    expect(view.dom.querySelectorAll('.rich-section-line')).toHaveLength(2);
+    switchWriteMode(view, 'source');
+    expect(drawnHere(view)).toBe(0);
+    expect(view.state.doc.toString()).toBe(text);
+  });
+
+  it('going to Rich with the caret inside a bar line moves it to the bar, so the band is drawn; in the body it stays', () => {
+    const text = 'Intro.\n\n[section tone="soft"]\nInside.\n[/section]\n';
+    const view = mount(text);
+    view.dispatch({ selection: { anchor: text.indexOf('tone') } });
+    switchWriteMode(view, 'rich');
+    expect(view.state.selection.main.head).toBe(text.indexOf('[section'));
+    expect(view.dom.querySelectorAll('.rich-band')).toHaveLength(1);
+    switchWriteMode(view, 'source');
+    view.dispatch({ selection: { anchor: text.indexOf('[/section]') + 3 } });
+    switchWriteMode(view, 'rich');
+    expect(view.state.selection.main.head).toBe(text.indexOf('[/section]'));
+    switchWriteMode(view, 'source');
+    view.dispatch({ selection: { anchor: text.indexOf('side') } });
+    switchWriteMode(view, 'rich');
+    expect(view.state.selection.main.head).toBe(text.indexOf('side'));
+    expect(view.state.doc.toString()).toBe(text);
+  });
+
   it('a switch changes no text and keeps the selection', () => {
     const view = mount('hello world');
     view.dispatch({ selection: { anchor: 2, head: 7 } });

@@ -10,6 +10,7 @@ import { BlockParseError, modelFromTag } from '../blockModel';
 import { schemaOf } from '../blockSchemas';
 import { SHORTCODE_CARDS } from '../shortcodeCards';
 import { parseShortcodes, type Tag } from '../shortcodeParser';
+import type { Text } from '@codemirror/state';
 
 export interface CardSpec {
   /** Lower-case. */
@@ -102,4 +103,48 @@ export function cardAt(scan: CardScan, pos: number): CardSpec | null {
     found = hit;
     level = hit.children;
   }
+}
+
+/** A span of the text: from a line's start to its end, before the line break. */
+export interface LineSpan { from: number; to: number; }
+
+/** A section's opener line and closer line, which Rich draws as its two bars. */
+export interface SectionBars { top: LineSpan; end: LineSpan; }
+
+/**
+ * The bars of a section, or null when it has none: the opener must stand alone on its line and the closer on another
+ * (only spaces or tabs beside either), since a bar hides its whole line and no text but the tag may be hidden.
+ */
+export function sectionBars(doc: Text, section: CardSpec): SectionBars | null {
+  const { tag } = section;
+  if (section.kind !== 'section' || tag.bodyFrom < 0) return null;
+  const top = doc.lineAt(section.from);
+  const end = doc.lineAt(section.to);
+  if (top.number >= end.number || tag.openEnd > top.to || tag.bodyTo < end.from) return null;
+  const blank = (from: number, to: number) => /^[ \t]*$/.test(doc.sliceString(from, to));
+  if (!blank(tag.openEnd, top.to) || !blank(end.from, tag.bodyTo)) return null;
+  return { top: { from: top.from, to: top.to }, end: { from: end.from, to: end.to } };
+}
+
+/** What Rich draws at a position, shown as text or not: a card, or one of a section's bars. */
+export interface CardPart {
+  card: CardSpec;
+  from: number;
+  to: number;
+  /** Which of the section's bars; null for a card. */
+  bar: 'top' | 'end' | null;
+  /** The section's bars; null for a card. */
+  bars: SectionBars | null;
+}
+
+/** The innermost card holding `pos` (within [from, to]), or the bar of the innermost section whose bar line holds it; null on a section's body or off any block. */
+export function partAt(doc: Text, scan: CardScan, pos: number): CardPart | null {
+  const card = cardAt(scan, pos);
+  if (card === null) return null;
+  if (card.kind === 'card') return { card, from: card.from, to: card.to, bar: null, bars: null };
+  const bars = sectionBars(doc, card);
+  if (bars === null) return null;
+  if (pos <= bars.top.to) return { card, ...bars.top, bar: 'top', bars };
+  if (pos >= bars.end.from) return { card, ...bars.end, bar: 'end', bars };
+  return null;
 }

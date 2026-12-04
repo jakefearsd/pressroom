@@ -1,7 +1,7 @@
 import { Compartment, EditorState, Facet, StateEffect, StateField, type Extension, type StateEffectType } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { focusCard } from './cardFocus';
-import { flattenCards, scanCards } from './cardScan';
+import { partAt, scanCards } from './cardScan';
 
 export type WriteMode = 'rich' | 'source';
 
@@ -51,13 +51,13 @@ export function topVisibleOffset(view: EditorView): number {
   return block.from + Math.round(within * block.length);
 }
 
-/** The first position of the block card a caret strictly inside it sits in (Rich would show that card as text), else null. */
+/** The first position of the block card (or section bar) a caret strictly inside it sits in (Rich would show it as text), else null. */
 function cardStartAroundCaret(view: EditorView): number | null {
   const { head, empty } = view.state.selection.main;
   if (!empty) return null;
-  // Every level (a card inside a section is a card too); the innermost is the one with the latest start.
-  const around = flattenCards(scanCards(view.state.doc.toString())).filter((c) => c.kind === 'card' && c.from < head && head < c.to);
-  return around.at(-1)?.from ?? null;
+  // The innermost card, or the bar whose line holds the caret (a section's body is text, and stays where it is).
+  const part = partAt(view.state.doc, scanCards(view.state.doc.toString()), head);
+  return part !== null && part.from < head && head < part.to ? part.from : null;
 }
 
 /**

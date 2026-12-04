@@ -200,6 +200,21 @@ index built before the removal until the entry's document is replaced
     real movement. Switching to Rich with the caret inside a block moves it to the block's start (so it is drawn) and
     focuses the card only if the editor had focus. The gutter's unparsable marker is `aria-hidden`; `announceUnparsed`
     (`unparsedGutter.ts`) announces the same `blockForm.unparsable` wording once per arrival on the opener's line.
+  - **Sections are bands (Rich, spec 2.7; `sectionBands.ts`).** A `[section]` whose opener and closer each stand
+    alone on their own line (`sectionBars` in `cardScan.ts`) is drawn as two atomic block replaces, the top bar
+    `div.rich-band[data-block=section]` (label, tone word from the composed `block.section.tone.*` or the raw value,
+    the card's action row acting on the whole section, found by the section's `from`) and the closing bar
+    `div.rich-band-end` (`editor.card.sectionEnd`, no actions). The body lines stay text with
+    `Decoration.line({class: 'rich-section-line'})` and `--rich-depth` (padding and a background only, so line heights
+    and wrapped-line ArrowDown are untouched); cards and bands inside are indented by the same depth (`.rich-nested`).
+    One whose opener or closer shares its line stays text (a bar hides its whole line), its cards still cards; an
+    unclosed one is unparsed as before. **The caret rule applies per bar**: a caret strictly inside a bar line shows that
+    line as text, and a section with either bar line shown is text as a whole frame (its body and cards unchanged);
+    Edit as text on a section shows its opener line the same way. Keys (`CardPart` in `cardKeys.ts`): both bars are
+    stops for the arrows and the first Backspace/Delete beside them; on the top bar the card keys act on the whole
+    section and a character starts a paragraph at the top of the body; on the closing bar a character starts one after
+    the section and Enter, Backspace, Delete and Alt+arrows do nothing. A preview click in a body puts the caret there
+    (`focusCardHolding` focuses only a card or a bar line).
   - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
     margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
     through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the

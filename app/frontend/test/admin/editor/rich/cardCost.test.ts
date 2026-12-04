@@ -2,6 +2,7 @@ import { EditorState } from '@codemirror/state';
 import { buildCardState, cardField } from '../../../../src/admin/editor/rich/cardField';
 import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
 import { scanCards } from '../../../../src/admin/editor/rich/cardScan';
+import { SectionBarWidget } from '../../../../src/admin/editor/rich/sectionBands';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { createTranslate } from '../../../../src/admin/i18n/messages';
 import { realMessages } from '../../support';
@@ -25,7 +26,7 @@ const timeline = (size: number) => `[timeline]\n${repeatTo(size - 24, EVENT, '\n
 
 /**
  * Work, not time (wall-clock ratios between a 25 KB and a 200 KB document failed about three runs in seven under a
- * parallel build): the characters the document hands out as strings (every `sliceString` of its text tree, which `toString` calls) while `run` does, and the card widgets it builds. A linear field reads each character a bounded number of
+ * parallel build): the characters the document hands out as strings (every `sliceString` of its text tree, which `toString` calls) while `run` does, and the card and bar widgets it builds. A linear field reads each character a bounded number of
  * times; one that rescans or re-slices per card grows with cards x text, which these counts show exactly, whatever
  * else the machine is doing.
  */
@@ -49,13 +50,13 @@ function work(state: EditorState, run: () => void): { chars: number; widgets: nu
       }
     });
   });
-  const before = CardWidget.constructed;
+  const before = CardWidget.constructed + SectionBarWidget.constructed;
   try {
     run();
   } finally {
     spies.forEach((spy) => { spy.mockRestore(); });
   }
-  return { chars, widgets: CardWidget.constructed - before };
+  return { chars, widgets: CardWidget.constructed + SectionBarWidget.constructed - before };
 }
 
 /** The work of a full build, and of the field's update for one keystroke in the middle of the text. */
@@ -75,7 +76,10 @@ describe('the cost of the card field', () => {
       corpus: (size) => repeatTo(size, (i) => corpus[i % corpus.length] ?? '', '\n\n'),
       'one timeline': timeline,
       // Cards in proportion to the text: the shape in which work per card that reads the whole text is quadratic.
-      'many cards': (size) => repeatTo(size, (i) => `A paragraph of prose, number ${String(i)}.\n\n[contact]`, '\n\n')
+      'many cards': (size) => repeatTo(size, (i) => `A paragraph of prose, number ${String(i)}.\n\n[contact]`, '\n\n'),
+      // Bands in proportion to the text, each with prose, a card and a band inside it holding another card.
+      sections: (size) => repeatTo(size, (i) => `[section tone="soft"]\nA paragraph of prose, number ${String(i)}.\n\n[contact]\n\n`
+        + `[section]\nInner prose.\n\n[cta label="Go"]\n[/section]\n[/section]`, '\n\n')
     };
     const report: string[] = [];
     for (const [shape, make] of Object.entries(shapes)) {
@@ -84,6 +88,9 @@ describe('the cost of the card field', () => {
       expect(large.length / small.length).toBeGreaterThan(7);
       if (shape === 'one timeline') {
         expect(scanCards(large).cards.map((c) => c.name)).toEqual(['timeline']);
+      }
+      if (shape === 'sections') {
+        expect(scanCards(small).cards.every((c) => c.name === 'section' && c.children.length === 2)).toBe(true);
       }
       const s = costs(small);
       const l = costs(large);

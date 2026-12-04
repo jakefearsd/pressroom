@@ -5,7 +5,8 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import { buildCardState, cardField, type CardState } from '../../../../src/admin/editor/rich/cardField';
 import { flattenCards, scanCards } from '../../../../src/admin/editor/rich/cardScan';
-import type { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
+import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
+import { SectionBarWidget } from '../../../../src/admin/editor/rich/sectionBands';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { showAsText, shownAsTextField } from '../../../../src/admin/editor/rich/shownAsText';
 import { createTranslate } from '../../../../src/admin/i18n/messages';
@@ -27,12 +28,19 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** What a card state draws: each replaced range, its widget's name, source and selected flag. */
-function drawn(cards: CardState): [number, number, string, string, boolean][] {
-  const out: [number, number, string, string, boolean][] = [];
+type Drawn = [number, number, string, string, boolean, number];
+
+/**
+ * What a card state draws: each replaced range with its widget's name (a bar: `bar:top` or `bar:end`), source (a bar:
+ * its tone), selected flag and depth; each ruled body line as `line` with its attributes.
+ */
+function drawn(cards: CardState): Drawn[] {
+  const out: Drawn[] = [];
   cards.decorations.between(0, Number.MAX_SAFE_INTEGER, (from, to, deco) => {
-    const w = deco.spec.widget as CardWidget;
-    out.push([from, to, w.name, w.source, w.selected]);
+    const w: unknown = deco.spec.widget;
+    if (w instanceof CardWidget) out.push([from, to, w.name, w.source, w.selected, w.depth]);
+    else if (w instanceof SectionBarWidget) out.push([from, to, `bar:${w.bar}`, w.tone ?? '', w.selected, w.depth]);
+    else out.push([from, to, 'line', JSON.stringify(deco.spec.attributes), false, 0]);
   });
   return out;
 }
@@ -43,9 +51,9 @@ function ranges(cards: CardState['atomic']): [number, number][] {
   return out;
 }
 
-const INSERTS = ['[', ']', '\n', '[/hero]', '[hero]\n', 'x'];
+const INSERTS = ['[', ']', '\n', '[/hero]', '[hero]\n', 'x', '[section tone="soft"]\n', '\n[/section]'];
 
-/** One random step: mostly the brief's edits, sometimes a selection or a shown-as-text card (any such set must hold). */
+/** One random step: mostly the brief's edits, sometimes a selection or a shown-as-text card or section bar (any such set must hold). */
 function randomStep(state: EditorState, rnd: () => number): EditorState {
   const len = state.doc.length;
   const at = Math.floor(rnd() * (len + 1));
@@ -61,10 +69,12 @@ function randomStep(state: EditorState, rnd: () => number): EditorState {
   if (roll < 0.93) {
     return state.update({ selection: { anchor: at, head: Math.floor(rnd() * (len + 1)) } }).state;
   }
-  const cards = flattenCards(state.field(cardField).scan).filter((c) => c.kind === 'card');
+  const cards = flattenCards(state.field(cardField).scan);
   const card = cards[Math.floor(rnd() * cards.length)];
-  return card === undefined ? state
-    : state.update({ selection: { anchor: card.from }, effects: showAsText.of({ from: card.from, to: card.to }) }).state;
+  if (card === undefined) return state;
+  // A section is shown as text by its opener line (Edit as text), a card whole.
+  const to = card.kind === 'section' ? state.doc.lineAt(card.from).to : card.to;
+  return state.update({ selection: { anchor: card.from }, effects: showAsText.of({ from: card.from, to }) }).state;
 }
 
 function repeatTo(size: number, texts: readonly string[]): string {
@@ -134,18 +144,24 @@ describe('the card field', () => {
     }
   });
 
-  it('a shown-as-text card and a section stay text; a selection over a card marks it selected', () => {
+  it('a shown-as-text card stays text, a section is a band; a selection over a card or a whole section marks it selected', () => {
     const doc = '[section tone="soft"]\nText\n[/section]\n\n[cta label="a"]\n\n[cta label="b"]\n';
     let state = EditorState.create({ doc, extensions });
-    expect(drawn(state.field(cardField)).map((d) => d[2])).toEqual(['cta', 'cta']);
+    expect(drawn(state.field(cardField)).map((d) => d[2])).toEqual(['bar:top', 'line', 'bar:end', 'cta', 'cta']);
+    expect(drawn(state.field(cardField))[1]).toEqual([22, 22, 'line', JSON.stringify({ style: '--rich-depth:1' }), false, 0]);
+    // Only the bars are atomic: the body line is text.
+    expect(ranges(state.field(cardField).atomic).slice(0, 2)).toEqual([[0, 21], [27, 37]]);
     const second = doc.indexOf('[cta label="b"]');
     state = state.update({ selection: { anchor: second }, effects: showAsText.of({ from: second, to: second + 15 }) }).state;
     expect(state.field(shownAsTextField)).toEqual([{ from: second, to: second + 15 }]);
-    expect(drawn(state.field(cardField)).map((d) => d[0])).toEqual([doc.indexOf('[cta label="a"]')]);
+    expect(drawn(state.field(cardField)).filter((d) => d[2] === 'cta').map((d) => d[0])).toEqual([doc.indexOf('[cta label="a"]')]);
     state = state.update({ selection: { anchor: 0, head: doc.length } }).state;
-    expect(drawn(state.field(cardField)).map((d) => d[4])).toEqual([true, true]);
+    expect(drawn(state.field(cardField)).filter((d) => d[2] !== 'line').map((d) => d[4])).toEqual([true, true, true, true]);
+    state = state.update({ selection: { anchor: 0, head: 37 } }).state;
+    expect(drawn(state.field(cardField)).filter((d) => d[2] !== 'line').map((d) => d[4])).toEqual([true, true, false, false]);
+    // A selection inside the opener's text shows the section's frame as text (the caret rule, per bar).
     state = state.update({ selection: { anchor: 1, head: 2 } }).state;
-    expect(drawn(state.field(cardField)).map((d) => d[4])).toEqual([false, false]);
+    expect(drawn(state.field(cardField)).map((d) => [d[2], d[4]])).toEqual([['cta', false], ['cta', false]]);
   });
 
   it('the caret steps over a card, never into it', () => {

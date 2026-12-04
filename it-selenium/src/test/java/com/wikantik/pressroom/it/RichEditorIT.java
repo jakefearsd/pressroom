@@ -29,6 +29,7 @@ import java.util.stream.IntStream;
 import com.codeborne.selenide.CollectionCondition;
 import com.codeborne.selenide.Condition;
 import com.codeborne.selenide.Selenide;
+import com.codeborne.selenide.SelenideElement;
 import com.codeborne.selenide.WebDriverRunner;
 import com.wikantik.pressroom.it.support.AdminApp;
 import com.wikantik.pressroom.it.support.AdminToken;
@@ -402,6 +403,62 @@ class RichEditorIT extends PressroomIT {
         assertEquals(null, focusedCard(), "ArrowUp from the card goes to the text above it");
         assertTrue(editorHasFocus(), "the editor has focus again");
         assertEquals(text, Editor.getText(), "no key wrote anything");
+    }
+
+    private static final String SECTIONED = "Intro.\n\n[section tone=\"soft\"]\n## Selected work\n\n"
+            + "A few projects I can talk about in detail.\n\n[cta href=\"https://example.com\" label=\"Get in touch\"]\n[/section]\n\nOutro.";
+
+    /**
+     * Spec 2.7 in Chrome: a section is two bars with its lines editable between them, ruled down the side at the height
+     * of any other line, and the block inside it is a card. Typing in the body changes only that line; ArrowDown from
+     * the body steps onto the card, onto the closing bar and past it; the top bar's Delete removes the whole section in
+     * one step and the notice's Undo brings it back.
+     */
+    @Test
+    void aSectionIsABandWithEditableLinesAndACardInside() {
+        Editor.withViewport(1400, 840, () -> {
+            openEntryEditor();
+            Editor.setText(SECTIONED);
+            SelenideElement band = $(".pressroom-editor .rich-band[data-block='section']").shouldBe(visible);
+            band.shouldHave(Condition.text("Section"), Condition.text("Soft"));
+            $(".pressroom-editor .rich-band-end").shouldBe(visible);
+            Editor.card("cta").shouldBe(visible);
+            $$(".pressroom-editor .cm-line.rich-section-line").shouldHave(CollectionCondition.sizeGreaterThanOrEqual(3));
+            screenshot("rich-section-1400.png");
+            List<Number> heights = executeJavaScript("var lines = Array.from(document.querySelectorAll('.pressroom-editor .cm-line'));"
+                    + "var h = function (t) { return lines.find(function (l) { return l.textContent.indexOf(t) === 0; }).getBoundingClientRect().height; };"
+                    + "return [h('A few projects'), h('Outro.')];");
+            assertEquals(heights.get(1).doubleValue(), heights.get(0).doubleValue(), 0.5, "a ruled body line is as tall as any other line");
+
+            $$(".pressroom-editor .cm-line.rich-section-line").findBy(Condition.text("A few projects")).click();
+            actions().sendKeys(Keys.END, " Yes.").perform();
+            String typed = SECTIONED.replace("in detail.", "in detail. Yes.");
+            Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> typed.equals(Editor.getText()));
+
+            int presses = 0;
+            while (!"cta".equals(focusedCard()) && presses < 3) {
+                actions().sendKeys(Keys.ARROW_DOWN).perform();
+                presses++;
+            }
+            assertEquals("cta", focusedCard(), "ArrowDown from the body reaches the card inside the section");
+            actions().sendKeys(Keys.ARROW_DOWN).perform();
+            assertEquals("rich-band-end", focusedClass(), "ArrowDown from the last block of the body lands on the closing bar");
+            actions().sendKeys(Keys.ARROW_DOWN).perform();
+            assertTrue(editorHasFocus(), "ArrowDown from the closing bar goes past it, into the text");
+            assertEquals(typed, Editor.getText(), "no key wrote anything");
+
+            band.$("button[data-action='delete']").click();
+            $("#editorUndoNotice").shouldHave(Condition.text("Deleted"));
+            assertEquals("Intro.\n\nOutro.", Editor.getText(), "the whole section went, its body and card with it");
+            $("#editorUndoNotice button").click();
+            Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> typed.equals(Editor.getText()));
+            $(".pressroom-editor .rich-band[data-block='section']").shouldBe(visible);
+        });
+    }
+
+    /** The class of the focused element, or null when nothing in the page has focus. */
+    private static String focusedClass() {
+        return executeJavaScript("var el = document.activeElement; return el ? el.className : null;");
     }
 
     /** How much text lies before the caret in the editor (line breaks not counted): grows downwards, whatever nodes hold the text. */

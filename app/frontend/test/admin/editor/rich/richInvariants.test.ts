@@ -17,9 +17,14 @@ const host = {
   deleted: () => undefined
 };
 
+/** A drawn card or section bar: each is one position the keys step onto and past. */
+const STOPS = '.rich-card, .rich-band, .rich-band-end';
+const isStop = (el: Element | null) => el !== null && el.matches(STOPS);
+
 describe('the Rich no-op invariant', () => {
-  it('no corpus document changes when Rich is toggled, the caret visits every line start and end, and every card body is clicked', () => {
+  it('no corpus document changes when Rich is toggled, the caret visits every line start and end, and every card body and bar is clicked', () => {
     let clicked = 0;
+    let bars = 0;
     for (const doc of loadCorpus()) {
       let changes = 0;
       const textarea = document.createElement('textarea');
@@ -40,7 +45,7 @@ describe('the Rich no-op invariant', () => {
         view.dispatch({ selection: { anchor: line.from }, userEvent: 'select' });
         view.dispatch({ selection: { anchor: line.to }, userEvent: 'select' });
       }
-      // Every arrow key from every line start and end, on a line and (focused) on each card; none writes.
+      // Every arrow key from every line start and end, on a line and (focused) on each card and bar; none writes.
       const press = (target: HTMLElement, key: string) => {
         target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
       };
@@ -50,12 +55,12 @@ describe('the Rich no-op invariant', () => {
           for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
             view.dispatch({ selection: { anchor: at } });
             press(view.contentDOM, key);
-            // A card focused by the key is stepped past again before the next one starts.
-            if (document.activeElement?.classList.contains('rich-card')) press(document.activeElement as HTMLElement, 'ArrowDown');
+            // A card or bar focused by the key is stepped past again before the next one starts.
+            if (isStop(document.activeElement)) press(document.activeElement as HTMLElement, 'ArrowDown');
           }
         }
       }
-      for (const root of view.dom.querySelectorAll<HTMLElement>('.rich-card')) {
+      for (const root of view.dom.querySelectorAll<HTMLElement>(STOPS)) {
         for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
           root.focus();
           press(root, key);
@@ -65,7 +70,8 @@ describe('the Rich no-op invariant', () => {
       view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'the', caseSensitive: false })) });
       findNext(view);
       view.dispatch({ selection: { anchor: 0 }, userEvent: 'select' });
-      for (const summary of view.dom.querySelectorAll('.rich-card-summary')) {
+      bars += view.dom.querySelectorAll('.rich-band, .rich-band-end').length;
+      for (const summary of view.dom.querySelectorAll('.rich-card-summary, .rich-band > .rich-card-label, .rich-band-end > .rich-card-label')) {
         summary.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
         summary.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
         summary.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
@@ -77,8 +83,9 @@ describe('the Rich no-op invariant', () => {
       editor.destroy();
       textarea.remove();
     }
-    // Not vacuous: the corpus draws cards, and each one was clicked.
+    // Not vacuous: the corpus draws cards and bands, and each one was clicked.
     expect(clicked).toBeGreaterThan(15);
+    expect(bars).toBeGreaterThan(8);
   });
 });
 

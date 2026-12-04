@@ -26,16 +26,18 @@ async function openRich(text: string) {
   expect(doc()).toBe(text);
 }
 
-const card = (name: string) => document.querySelector(`.rich-card[data-block="${name}"]`) as HTMLElement;
+/** The card drawn for the block, or a section's top bar (its actions are a card's). */
+const card = (name: string) => document.querySelector(`.rich-card[data-block="${name}"], .rich-band[data-block="${name}"]`) as HTMLElement;
 const editButton = (name: string) => card(name).querySelector('button[data-action="edit"]') as HTMLButtonElement;
 
-/** The fixtures whose block is drawn as a card in this stage (a section stays text until its bands exist). */
-const drawn = fixtures.filter((f) => scanCards(f.text).cards[0]?.kind === 'card');
+/** The fixtures whose block is drawn: as a card, or as a section's band (the Edit on its top bar). */
+const drawn = fixtures.filter((f) => scanCards(f.text).cards[0] !== undefined);
 
 describe('a form save from a card', () => {
-  it('covers every block but the section, which is not a card yet', () => {
+  it('covers every block, the section through its band', () => {
     const drawnBlocks = new Set(drawn.map((f) => f.block));
-    expect([...new Set(fixtures.map((f) => f.block))].filter((b) => !drawnBlocks.has(b))).toEqual(['section']);
+    expect([...new Set(fixtures.map((f) => f.block))].filter((b) => !drawnBlocks.has(b))).toEqual([]);
+    expect(drawn.filter((f) => f.block === 'section').length).toBeGreaterThan(0);
   });
 
   it.each(drawn.map((f) => [f.block, f.note, f] as const))(

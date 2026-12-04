@@ -39,7 +39,7 @@ function messageText(t: Translate, key: string, args: readonly string[]): string
   return prefix === undefined ? args.join(' ') : key.slice(prefix.length);
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   el.className = className;
   if (text !== undefined) {
@@ -67,18 +67,27 @@ function summaryOf(name: string, source: string): CardSummary {
   return card === undefined ? { labelKey: `shortcode.${name}.label`, parts: [], thumbnailId: null } : summarizeCard(source, card);
 }
 
-/** A block replace widget: equal by name, source text and selected flag, so an unchanged card is not redrawn. */
+/** Marks a card or bar drawn inside `depth` section bands (the theme indents it and rules the bands' sides beside it). */
+export function nestIn(root: HTMLElement, depth: number): void {
+  if (depth > 0) {
+    root.classList.add('rich-nested');
+    root.style.setProperty('--rich-depth', String(depth));
+  }
+}
+
+/** A block replace widget: equal by name, source text, selected flag and depth, so an unchanged card is not redrawn. */
 export class CardWidget extends WidgetType {
   /** How many widgets have been built (the cost test counts work rather than time). */
   static constructed = 0;
 
-  constructor(readonly name: string, readonly source: string, readonly selected: boolean) {
+  /** `depth`: how many section bands the card is drawn inside. */
+  constructor(readonly name: string, readonly source: string, readonly selected: boolean, readonly depth = 0) {
     super();
     CardWidget.constructed += 1;
   }
 
   override eq(other: CardWidget): boolean {
-    return other.name === this.name && other.selected === this.selected && other.source === this.source;
+    return other.name === this.name && other.selected === this.selected && other.source === this.source && other.depth === this.depth;
   }
 
   override get estimatedHeight(): number {
@@ -97,6 +106,7 @@ export class CardWidget extends WidgetType {
     root.setAttribute('aria-label', label);
     // Focus comes from the arrow keys, a click, a preview click or an action (never from Tab, which goes to the buttons).
     root.tabIndex = -1;
+    nestIn(root, this.depth);
     attachCardKeys(view, root);
 
     const head = element('div', 'rich-card-head');
@@ -112,8 +122,7 @@ export class CardWidget extends WidgetType {
     });
     body.append(text);
     root.append(head, body);
-    // Once drawn: the widget does not know where it stands until it is in the document's DOM.
-    queueMicrotask(() => { refreshActions(view, root, cardsByFrom(view.state)); });
+    refreshWhenDrawn(view, root);
 
     // The thumbnail, once its URL is known, goes before the summary text, as the approved mock draws it.
     if (summary.thumbnailId !== null) {
@@ -204,7 +213,7 @@ function actionButton(action: CardAction | 'more', className: string, name: stri
  * (whose items are Edit as text and Add text above). One click listener on the row; the card is looked up at click time by where
  * its widget stands, so a widget that outlives an edit still acts on the right text.
  */
-function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string, name: string): HTMLElement {
+export function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string, name: string): HTMLElement {
   const row = element('span', 'rich-card-actions');
   // A block with a form is edited in it; one without shows "Edit as text" (the button's data-action stays 'edit').
   const form = cardHasForm(name);
@@ -283,15 +292,19 @@ function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: st
 
 const byFrom = new WeakMap<EditorState, Map<number, CardSpec>>();
 
-/** Each card of the document by where it starts, built once per state however many widgets ask. */
+/** Each card and section of the document by where it starts (a section's top bar stands there), built once per state however many widgets ask. */
 function cardsByFrom(state: EditorState): ReadonlyMap<number, CardSpec> {
   let cards = byFrom.get(state);
   if (cards === undefined) {
-    cards = new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString()))
-      .filter((c) => c.kind === 'card').map((c) => [c.from, c]));
+    cards = new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString())).map((c) => [c.from, c]));
     byFrom.set(state, cards);
   }
   return cards;
+}
+
+/** Refreshes the buttons of a card or bar once it is drawn: the widget does not know where it stands until it is in the document's DOM. */
+export function refreshWhenDrawn(view: EditorView, root: HTMLElement): void {
+  queueMicrotask(() => { refreshActions(view, root, cardsByFrom(view.state)); });
 }
 
 /** Enables each of the card's buttons exactly where its action applies (Move up on the first place and Move down on the last do not). */
@@ -331,13 +344,13 @@ function changesEnabledState(update: ViewUpdate): boolean {
 
 /**
  * Keeps the drawn cards' buttons enabled only where they apply. A widget is reused across edits that leave its own
- * text alone while its neighbours come and go, so after such an update every card in the DOM is read again (the cards
- * the editor draws, not the document's). A new widget refreshes itself once it is in the DOM (see toDOM).
+ * text alone while its neighbours come and go, so after such an update every card and section top bar in the DOM is read
+ * again (the ones the editor draws, not the document's). A new widget refreshes itself once it is in the DOM (see toDOM).
  */
 export const cardActionState = EditorView.updateListener.of((update) => {
   if (!changesEnabledState(update)) return;
   const cards = cardsByFrom(update.state);
-  for (const root of update.view.contentDOM.querySelectorAll<HTMLElement>('.rich-card')) {
+  for (const root of update.view.contentDOM.querySelectorAll<HTMLElement>('.rich-card, .rich-band')) {
     refreshActions(update.view, root, cards);
   }
 });

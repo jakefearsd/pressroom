@@ -3,7 +3,8 @@ import { EditorView } from '@codemirror/view';
 /**
  * Rich's look, from the approved mock (docs/design/editor/editor-rich-cards.html): a card on paper with a caps
  * label, one summary line and at most one thumbnail; the selected and focused states; the 16px gutter that holds
- * only the unparsable marker. Installed only in Rich, so the gutter editor.js's theme hides shows in Rich alone.
+ * only the unparsable marker; a section's band (two bars and the rule down its body's side, item 4 of the mock).
+ * Installed only in Rich, so the gutter editor.js's theme hides shows in Rich alone.
  * Every colour is a design token; emphasis is weight, never size.
  */
 export const richTheme = EditorView.theme({
@@ -48,5 +49,29 @@ export const richTheme = EditorView.theme({
   '.rich-card-body': { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px', minWidth: '0' },
   '.rich-card-summary': { minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   '.rich-card-dot': { color: 'var(--ink-soft)' },
-  '.rich-card-thumb': { width: '44px', height: '32px', borderRadius: '4px', flex: 'none', objectFit: 'cover' }
+  '.rich-card-thumb': { width: '44px', height: '32px', borderRadius: '4px', flex: 'none', objectFit: 'cover' },
+  // A section's band: two slim bars, the body lines between ruled down the side. A rule every 16px, as many as the depth.
+  '.rich-band, .rich-band-end': {
+    position: 'relative', display: 'flex', alignItems: 'center', gap: '2px', padding: '1px 6px 1px 10px', backgroundColor: 'var(--paper)',
+    border: '1px solid var(--line)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
+  },
+  '.rich-band': { minHeight: '28px', borderRadius: '6px 6px 0 0', marginTop: '1px' },
+  '.rich-band-end': { minHeight: '22px', borderRadius: '0 0 6px 6px', marginBottom: '1px' },
+  '.rich-band-end .rich-card-label': { fontWeight: '450' },
+  '.rich-band-tone': { fontSize: '12px', fontWeight: '600', color: 'var(--ink-soft)', whiteSpace: 'pre' },
+  '.rich-band:focus, .rich-band-end:focus': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
+  '.rich-band.is-selected, .rich-band-end.is-selected': { backgroundColor: 'var(--accent-quiet)', borderColor: 'var(--accent)' },
+  // Padding and a background only: a ruled line is exactly as tall as any other, so wrapped lines move as anywhere else.
+  '.cm-line.rich-section-line': {
+    paddingLeft: 'calc(6px + var(--rich-depth, 1) * 16px)',
+    backgroundImage: 'repeating-linear-gradient(to right, var(--line) 0 2px, transparent 2px 16px)',
+    backgroundSize: 'calc(var(--rich-depth, 1) * 16px) 100%', backgroundRepeat: 'no-repeat'
+  },
+  // A card or bar inside a band stands in from the side, the bands' rules drawn in the space it leaves.
+  '.rich-nested': { marginLeft: 'calc(var(--rich-depth) * 16px)' },
+  '.rich-nested::before': {
+    content: '""', position: 'absolute', top: '-2px', bottom: '-2px', left: 'calc(-1px - var(--rich-depth) * 16px)',
+    width: 'calc(var(--rich-depth) * 16px)', pointerEvents: 'none',
+    backgroundImage: 'repeating-linear-gradient(to right, var(--line) 0 2px, transparent 2px 16px)', backgroundRepeat: 'no-repeat'
+  }
 });

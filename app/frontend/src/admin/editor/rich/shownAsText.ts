@@ -1,5 +1,5 @@
-import { StateEffect, StateField, type ChangeDesc, type EditorState, type SelectionRange, type StateEffectType } from '@codemirror/state';
-import { cardAt, type CardScan } from './cardScan';
+import { StateEffect, StateField, type ChangeDesc, type EditorState, type SelectionRange, type StateEffectType, type Text } from '@codemirror/state';
+import { partAt, type CardScan, type SectionBars } from './cardScan';
 import { cardScanField } from './cardScanField';
 import { setWriteModeEffect } from './writeModeField';
 
@@ -18,17 +18,29 @@ const holds = (head: number) => (r: TextRange) => r.from <= head && head <= r.to
 const same = (a: TextRange, b: TextRange) => a.from === b.from && a.to === b.to;
 const overlaps = (card: TextRange) => (r: TextRange) => r.from <= card.to && card.from <= r.to;
 
+/** Whether `shown` shows the block over `range` as text: a range of it (an empty one never counts) touches it. */
+export function hides(shown: readonly TextRange[], range: TextRange): boolean {
+  return shown.some((r) => r.from < r.to && r.from <= range.to && range.from <= r.to);
+}
+
+/** Whether a section with these bars is drawn as a band: it has bars, and neither bar's line is shown as text. */
+export function bandDrawn(shown: readonly TextRange[], bars: SectionBars | null): bars is SectionBars {
+  return bars !== null && !hides(shown, bars.top) && !hides(shown, bars.end);
+}
+
 /**
- * The caret rule: a card holding the main selection's head or anchor strictly inside it (not on its first or
- * last position) is shown as text, whatever put the selection there (a click, undo, find, replace, an edit
- * that moved a card's end), so the caret is never hidden inside a drawn card.
+ * The caret rule: a card, or a section's bar, holding the main selection's head or anchor strictly inside it (not on
+ * its first or last position) is shown as text, whatever put the selection there (a click, undo, find, replace, an
+ * edit that moved a card's end), so the caret is never hidden inside a drawn card or bar. For a bar the range shown
+ * is that bar's line, which shows the section's frame (both bar lines) as text and leaves its body and the cards in
+ * it as they were.
  */
-function revealCaret(ranges: readonly TextRange[], scan: CardScan | undefined, selection: SelectionRange): readonly TextRange[] {
+function revealCaret(ranges: readonly TextRange[], scan: CardScan | undefined, doc: Text, selection: SelectionRange): readonly TextRange[] {
   let next = ranges;
   for (const pos of selection.empty ? [selection.head] : [selection.head, selection.anchor]) {
-    const card = scan === undefined ? null : cardAt(scan, pos);
-    if (card !== null && card.kind === 'card' && card.from < pos && pos < card.to && !next.some(overlaps(card))) {
-      next = [...next, { from: card.from, to: card.to }];
+    const part = scan === undefined ? null : partAt(doc, scan, pos);
+    if (part !== null && part.from < pos && pos < part.to && !next.some(overlaps(part))) {
+      next = [...next, { from: part.from, to: part.to }];
     }
   }
   return next;
@@ -42,7 +54,7 @@ function revealCaret(ranges: readonly TextRange[], scan: CardScan | undefined, s
  * only the selection undo restores can show a card again, through the caret rule.
  */
 export const shownAsTextField: StateField<readonly TextRange[]> = StateField.define<readonly TextRange[]>({
-  create: (state: EditorState) => revealCaret([], state.field(cardScanField, false), state.selection.main),
+  create: (state: EditorState) => revealCaret([], state.field(cardScanField, false), state.doc, state.selection.main),
   update(ranges, tr) {
     let next = ranges;
     if (tr.docChanged && next.length > 0) {
@@ -59,6 +71,6 @@ export const shownAsTextField: StateField<readonly TextRange[]> = StateField.def
         next = [...next, effect.value];
       }
     }
-    return revealCaret(next, tr.state.field(cardScanField, false), tr.newSelection.main);
+    return revealCaret(next, tr.state.field(cardScanField, false), tr.state.doc, tr.newSelection.main);
   }
 });

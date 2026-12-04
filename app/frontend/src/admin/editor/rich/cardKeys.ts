@@ -5,6 +5,11 @@
  * state is the editor's caret at the card's first position plus DOM focus on its root; that position is not strictly
  * inside the card, so the standing caret rule (shownAsText.ts) leaves the card drawn.
  *
+ * A section's two bars are positions of the same kind. The top bar's keys act on the whole section as a card's act on
+ * the card (Enter edits its tone, Alt+arrows move it, Backspace or Delete removes it, copy and cut take it all); a
+ * character typed on it starts a paragraph at the top of the body. The closing bar is a stop for the arrows and takes
+ * a character as a paragraph after the section; Enter, Backspace, Delete and Alt+arrows on it do nothing.
+ *
  * Nothing here writes while an IME is composing, and every key it does not use is left alone (no preventDefault),
  * so Ctrl+S, Ctrl+Enter, Ctrl+/, Ctrl+E and the browser's own chords still reach the page.
  */
@@ -14,33 +19,57 @@ import { Direction, EditorView, keymap } from '@codemirror/view';
 import { applyChanges } from './applyChanges';
 import { newParagraphAfter } from './cardActions';
 import { focusAfter, focusCard } from './cardFocus';
-import { cardAt, flattenCards, type CardSpec } from './cardScan';
+import { partAt, sectionBars, type CardPart, type CardSpec } from './cardScan';
 import { cardScanField } from './cardScanField';
 import { runCardAction } from './runCardAction';
-import { shownAsTextField } from './shownAsText';
+import { bandDrawn, hides, shownAsTextField, type TextRange } from './shownAsText';
+
+/** Whether the part is drawn: a card not shown as text, or a bar of a section drawn as a band (cardField's own test). */
+function isDrawn(shown: readonly TextRange[], part: CardPart): boolean {
+  return part.bar === null ? !hides(shown, part) : bandDrawn(shown, part.bars);
+}
 
 /**
- * The card drawn at `pos` (a position within [from, to]), or null: no card there, a section (not drawn), or a card
- * shown as text. The same test cardField draws by; repeated here because cardField imports the widget that imports this.
+ * The card or section bar drawn at `pos` (a position within its [from, to]), or null: nothing there, a section's body,
+ * or something shown as text. Repeated from cardField's rule here because cardField imports the widget that imports this.
  */
-function drawnCardAt(state: EditorState, pos: number): CardSpec | null {
+function drawnAt(state: EditorState, pos: number): CardPart | null {
   const scan = state.field(cardScanField, false);
-  const card = scan === undefined ? null : cardAt(scan, pos);
-  if (card === null || card.kind !== 'card') return null;
+  const part = scan === undefined ? null : partAt(state.doc, scan, pos);
+  return part !== null && isDrawn(state.field(shownAsTextField, false) ?? [], part) ? part : null;
+}
+
+/** Every drawn card and bar in document order (a section's top bar, its contents, its closing bar). */
+function drawnParts(state: EditorState): CardPart[] {
+  const scan = state.field(cardScanField, false);
   const shown = state.field(shownAsTextField, false) ?? [];
-  return shown.some((r) => r.from < r.to && r.from <= card.to && card.from <= r.to) ? null : card;
+  const out: CardPart[] = [];
+  const visit = (level: readonly CardSpec[]): void => {
+    for (const card of level) {
+      if (card.kind === 'card') {
+        if (!hides(shown, card)) out.push({ card, from: card.from, to: card.to, bar: null, bars: null });
+        continue;
+      }
+      const bars = sectionBars(state.doc, card);
+      const drawn = bandDrawn(shown, bars);
+      if (drawn) out.push({ card, ...bars.top, bar: 'top', bars });
+      visit(card.children);
+      if (drawn) out.push({ card, ...bars.end, bar: 'end', bars });
+    }
+  };
+  visit(scan?.cards ?? []);
+  return out;
 }
 
 const ltr = (view: EditorView): boolean => view.textDirectionAt(view.state.selection.main.head) === Direction.LTR;
 
 /**
- * The first drawn card the move from `start` to `target` reaches or passes, nearest `start` first: forward, one that
- * starts at or after `start` and at or before `target`; backward, one that ends at or before `start` and at or after
+ * The first drawn card or bar the move from `start` to `target` reaches or passes, nearest `start` first: forward, one
+ * that starts at or after `start` and at or before `target`; backward, one that ends at or before `start` and at or after
  * `target`. A vertical move can land past a block widget (it has no line to land on), so landing inside is not the test.
  */
-function cardReached(state: EditorState, start: number, target: number): CardSpec | null {
-  const scan = state.field(cardScanField, false);
-  const cards = (scan === undefined ? [] : flattenCards(scan)).filter((c) => drawnCardAt(state, c.from) === c);
+function cardReached(state: EditorState, start: number, target: number): CardPart | null {
+  const cards = drawnParts(state);
   return target >= start
     ? cards.find((c) => c.from >= start && c.from <= target) ?? null
     : cards.filter((c) => c.to <= start && c.to >= target).pop() ?? null;
@@ -63,7 +92,7 @@ function focusNeighbour(view: EditorView, forward: boolean): boolean {
   if (!selection.empty || view.composing) return false;
   const line = state.doc.lineAt(selection.head);
   if (forward ? selection.head !== line.to || line.number === state.doc.lines : selection.head !== line.from || line.number === 1) return false;
-  const card = drawnCardAt(state, forward ? line.to + 1 : line.from - 1);
+  const card = drawnAt(state, forward ? line.to + 1 : line.from - 1);
   if (card === null || (forward ? card.from !== line.to + 1 : card.to !== line.from - 1)) return false;
   focusCard(view, card.from);
   return true;
@@ -90,25 +119,25 @@ export function cardKeymap(): Extension {
  */
 export const cardSelectionFocus: Extension = EditorView.updateListener.of((update) => {
   const { head, empty } = update.state.selection.main;
-  if (!update.selectionSet || !empty || !update.transactions.some((tr) => tr.isUserEvent('select')) || drawnCardAt(update.state, head) === null) return;
+  if (!update.selectionSet || !empty || !update.transactions.some((tr) => tr.isUserEvent('select')) || drawnAt(update.state, head) === null) return;
   const { view } = update;
   queueMicrotask(() => {
-    const card = view.dom.isConnected && !view.composing && view.state.selection.main.head === head ? drawnCardAt(view.state, head) : null;
+    const card = view.dom.isConnected && !view.composing && view.state.selection.main.head === head ? drawnAt(view.state, head) : null;
     if (card !== null) focusCard(view, card.from);
   });
 });
 
-/** Where the caret goes when an arrow leaves the card at `from`..`to` on its way `forward`; null at the document's edge. */
-function caretBeside(view: EditorView, card: CardSpec, forward: boolean): number | null {
+/** Where the caret goes when an arrow leaves the card or bar at `from`..`to` on its way `forward`; null at the document's edge. */
+function caretBeside(view: EditorView, card: CardPart, forward: boolean): number | null {
   const at = forward ? card.to + 1 : card.from - 1;
   return at < 0 || at > view.state.doc.length ? null : at;
 }
 
 /** Past the card: onto the next card when one starts right there, else the caret on the adjacent line; nothing beyond leaves it focused. */
-function stepPast(view: EditorView, card: CardSpec, forward: boolean): void {
+function stepPast(view: EditorView, card: CardPart, forward: boolean): void {
   const at = caretBeside(view, card, forward);
   if (at === null) return;
-  const next = drawnCardAt(view.state, at);
+  const next = drawnAt(view.state, at);
   if (next !== null) {
     focusCard(view, next.from);
     return;
@@ -120,13 +149,13 @@ function stepPast(view: EditorView, card: CardSpec, forward: boolean): void {
 /** After an undo or redo: the card the caret is on, else the editor. */
 function refocus(view: EditorView): void {
   const { head, empty } = view.state.selection.main;
-  const card = empty ? drawnCardAt(view.state, head) : null;
+  const card = empty ? drawnAt(view.state, head) : null;
   if (card !== null && card.from === head) focusCard(view, head); else view.focus();
 }
 
-/** Typing or pasting on a focused card: a paragraph after it holding `typed`, the caret after that. */
-function startParagraph(view: EditorView, card: CardSpec, typed: string): void {
-  const edit = newParagraphAfter(view.state, card, typed);
+/** Typing or pasting on a focused card or bar: a paragraph after it (after a top bar: at the top of the body) holding `typed`, the caret after that. */
+function startParagraph(view: EditorView, part: CardPart, typed: string): void {
+  const edit = newParagraphAfter(view.state, { ...part.card, to: part.to }, typed);
   if (applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
 }
 
@@ -137,8 +166,8 @@ function typedCharacter(event: KeyboardEvent): string | null {
   return (event.ctrlKey || event.metaKey || event.altKey) && !altGraph ? null : event.key;
 }
 
-/** What a key does on a focused card; true when it was used (the caller then prevents the default). */
-function cardKey(view: EditorView, card: CardSpec, event: KeyboardEvent): boolean {
+/** What a key does on a focused card or bar; true when it was used (the caller then prevents the default). */
+function cardKey(view: EditorView, card: CardPart, event: KeyboardEvent): boolean {
   const mod = event.ctrlKey || event.metaKey;
   if (mod && !event.altKey) {
     const key = event.key.toLowerCase();
@@ -147,9 +176,11 @@ function cardKey(view: EditorView, card: CardSpec, event: KeyboardEvent): boolea
     refocus(view);
     return true;
   }
+  // The closing bar has no actions: what would act on the section from it is taken and does nothing.
+  const acts = card.bar !== 'end';
   if (event.altKey && !mod && !event.shiftKey) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
-    runCardAction(view, card.from, event.key === 'ArrowUp' ? 'up' : 'down');
+    if (acts) runCardAction(view, card.card.from, event.key === 'ArrowUp' ? 'up' : 'down');
     return true;
   }
   const typed = typedCharacter(event);
@@ -164,16 +195,20 @@ function cardKey(view: EditorView, card: CardSpec, event: KeyboardEvent): boolea
     case 'ArrowUp': stepPast(view, card, false); return true;
     case 'ArrowRight': stepPast(view, card, ltr(view)); return true;
     case 'ArrowLeft': stepPast(view, card, !ltr(view)); return true;
-    case 'Enter': runCardAction(view, card.from, 'edit'); return true;
+    case 'Enter':
+      if (acts) runCardAction(view, card.card.from, 'edit');
+      return true;
     case 'Backspace':
-    case 'Delete': runCardAction(view, card.from, 'delete'); return true;
+    case 'Delete':
+      if (acts) runCardAction(view, card.card.from, 'delete');
+      return true;
     default: return false;
   }
 }
 
-/** The card whose root this is, when it is drawn: keys act on the card that holds DOM focus, wherever the editor's caret is. */
-function focusedCard(view: EditorView, root: HTMLElement): CardSpec | null {
-  const card = drawnCardAt(view.state, view.posAtDOM(root));
+/** The card or bar whose root this is, when it is drawn: keys act on the one that holds DOM focus, wherever the editor's caret is. */
+function focusedCard(view: EditorView, root: HTMLElement): CardPart | null {
+  const card = drawnAt(view.state, view.posAtDOM(root));
   return card !== null && card.from === view.posAtDOM(root) ? card : null;
 }
 
@@ -199,10 +234,11 @@ export function attachCardKeys(view: EditorView, root: HTMLElement): void {
   for (const kind of ['copy', 'cut'] as const) {
     root.addEventListener(kind, (event) => {
       const card = event.target === root ? focusedCard(view, root) : null;
-      if (card === null) return;
+      // The closing bar holds nothing to copy: the browser's own (empty) copy.
+      if (card === null || card.bar === 'end') return;
       event.preventDefault();
-      event.clipboardData?.setData('text/plain', view.state.doc.sliceString(card.from, card.to));
-      if (kind === 'cut') runCardAction(view, card.from, 'delete');
+      event.clipboardData?.setData('text/plain', view.state.doc.sliceString(card.card.from, card.card.to));
+      if (kind === 'cut') runCardAction(view, card.card.from, 'delete');
     });
   }
   root.addEventListener('mousedown', (event) => {
