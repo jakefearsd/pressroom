@@ -28,7 +28,7 @@ class EditorRichMessagesTranslatedTest {
             "editor.card.items", "editor.card.posts", "editor.card.pins", "editor.card.questions",
             "editor.writeMode", "editor.writeMode.rich", "editor.writeMode.source", "editor.toolbar.more",
             "editor.card.edit", "editor.card.editShort", "editor.card.moveUp", "editor.card.moveDown", "editor.card.duplicate",
-            "editor.card.delete", "editor.card.more", "editor.card.editAsText", "editor.card.deleted", "editor.card.undo",
+            "editor.card.delete", "editor.card.more", "editor.card.editAsText", "editor.card.editAsTextShort", "editor.card.deleted", "editor.card.undo",
             "editor.card.saveRefused");
 
     /** Where the language's own word is the English one. */

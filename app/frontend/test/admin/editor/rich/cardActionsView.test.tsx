@@ -40,7 +40,9 @@ const button = (name: string, action: string) => {
   if (el === null) throw new Error(`no ${action} button on ${name}`);
   return el;
 };
-const notice = () => document.getElementById('editorUndoNotice');
+/** The live region is always in the page; the notice is what it holds. */
+const region = () => document.getElementById('editorUndoNotice');
+const notice = () => (region()?.textContent === '' ? null : region());
 
 /** The edit the pure action says for the card named `name` in the current document. */
 function expectedDoc(action: 'up' | 'down' | 'duplicate' | 'delete', name: string): string {
@@ -67,6 +69,22 @@ describe('the card actions row', () => {
     expect(button('hero', 'edit').textContent).toBe('Edit');
     await userEvent.click(hero.getByRole('button', { name: 'More actions for Hero banner' }));
     expect(hero.getByRole('menuitem', { name: 'Edit as text: Hero banner' })).toHaveAttribute('data-action', 'text');
+  });
+
+  it('the overflow item reads "Edit as text" and is named for the block', async () => {
+    await openRich(`${HERO}`);
+    await userEvent.click(button('hero', 'more'));
+    const item = screen.getByRole('menuitem', { name: 'Edit as text: Hero banner' });
+    expect(item.textContent).toBe('Edit as text');
+  });
+
+  it('a card with no form says "Edit as text" on its main button, which keeps data-action edit', async () => {
+    await openRich(`${CTA}\n\n${HERO}`);
+    const cta = button('cta', 'edit');
+    expect(cta.textContent).toBe('Edit as text');
+    expect(cta.getAttribute('aria-label')).toBe('Edit as text: Call to action');
+    expect(button('hero', 'edit').textContent).toBe('Edit');
+    expect(button('hero', 'edit').getAttribute('aria-label')).toBe('Edit Hero banner');
   });
 
   it('the label of a block with no message is its name, never a key', async () => {
@@ -186,6 +204,35 @@ describe('the card actions row', () => {
     expect(notice()).not.toBeNull();
     act(() => { cm().dispatch({ changes: { from: 0, insert: 'x' } }); });
     expect(notice()).toBeNull();
+  });
+
+  it('the live region is in the page before anything is deleted, and holds the notice', async () => {
+    await openRich(`Intro\n\n${HERO}`);
+    const before = region();
+    expect(before).toHaveAttribute('role', 'status');
+    expect(before?.textContent).toBe('');
+    await userEvent.click(button('hero', 'delete'));
+    expect(region()).toBe(before);
+    expect(before?.textContent).toContain('Deleted');
+  });
+
+  it('the notice is not taken away while keyboard focus is inside it', async () => {
+    await openRich(`Intro\n\n${HERO}`);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(button('hero', 'delete'));
+    const undoButton = within(region() as HTMLElement).getByRole('button', { name: 'Undo' });
+    act(() => { undoButton.focus(); });
+    act(() => { vi.advanceTimersByTime(6000); });
+    expect(notice()).not.toBeNull();
+    act(() => { undoButton.blur(); });
+    expect(notice()).toBeNull();
+  });
+
+  it('typing a line above a card, then Delete, removes that card\'s text and nothing else', async () => {
+    await openRich(`${CONTACT}\n\n${HERO}`);
+    act(() => { cm().dispatch({ changes: { from: 0, insert: 'A new line typed above.\n\n' } }); });
+    await userEvent.click(button('hero', 'delete'));
+    expect(doc()).toBe(`A new line typed above.\n\n${CONTACT}`);
   });
 
   it('after a delete the neighbouring card has focus', async () => {

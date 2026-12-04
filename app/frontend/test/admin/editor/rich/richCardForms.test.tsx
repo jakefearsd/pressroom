@@ -114,10 +114,15 @@ describe('a form save from a card', () => {
     await openRich(original);
     await userEvent.click(editButton('hero'));
     const form = await screen.findByRole('dialog', { name: 'Edit Hero banner' });
-    act(() => { cm().dispatch({ changes: { from: 0, insert: 'X' } }); });
+    // Inside the block's own text, so the card stays where it was and a stale return would still find it.
+    const inside = original.indexOf('\n', original.indexOf('[hero')) + 1;
+    act(() => { cm().dispatch({ changes: { from: inside, insert: ' ' } }); });
     fireEvent.change(field(form, 'hero.action'), { target: { value: 'Late' } });
     await save(form);
-    expect(doc()).toBe(`X${original}`);
+    expect(doc()).toBe(`${original.slice(0, inside)} ${original.slice(inside)}`);
     expect(document.getElementById('editorStatusAlerts')).toHaveTextContent('The text changed while the form was open');
+    // The refused save forgets the card it came from: focus goes to the editor, not to a card that has moved.
+    await waitFor(() => { expect(cm().hasFocus).toBe(true); });
+    expect(document.activeElement?.classList.contains('rich-card')).toBe(false);
   });
 });

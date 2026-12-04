@@ -138,6 +138,8 @@ export function EditorSurface(props: Props) {
   const media = useMediaLookup(props.handle);
   const [deletedNote, setDeletedNote] = useState<{ id: number; restoredAt: number } | null>(null);
   const nextNote = useRef(0);
+  const noticeRegion = useRef<HTMLDivElement>(null);
+  const noticeExpired = useRef(false);
   // Where focus goes when the block form closes: the card it was opened from (null for a form opened from the toolbar).
   const returnTo = useRef<number | null>(null);
   const openCardForm = (view: EditorView, card: CardSpec) => {
@@ -166,7 +168,15 @@ export function EditorSurface(props: Props) {
     if (noteId === undefined) {
       return undefined;
     }
-    const timer = setTimeout(() => { setDeletedNote(null); }, UNDO_NOTICE_MS);
+    // Not while keyboard focus is inside it (Undo is about to be pressed): it goes when focus leaves.
+    const timer = setTimeout(() => {
+      if (noticeRegion.current?.contains(document.activeElement) === true) {
+        noticeExpired.current = true;
+      } else {
+        setDeletedNote(null);
+      }
+    }, UNDO_NOTICE_MS);
+    noticeExpired.current = false;
     return () => { clearTimeout(timer); };
   }, [noteId]);
 
@@ -251,6 +261,7 @@ export function EditorSurface(props: Props) {
     const view = editor.current?.view;
     if (view?.state.sliceDoc(form.from, form.to) !== form.original) {
       setBlockForm(null);
+      returnTo.current = null;
       refuse(t('blockForm.textChanged'));
       return undefined;
     }
@@ -454,12 +465,18 @@ export function EditorSurface(props: Props) {
                        currentText={() => editor.current?.view === undefined ? props.text : editor.current.getValue()}
                        editorTop={editorTop} onSourceClick={findSource} />
         </div>
-        {deletedNote === null ? null : (
-          <div className="editor-undo-notice" id="editorUndoNotice" role="status">
-            {t('editor.card.deleted')}<span className="editor-undo-dot"> · </span>
-            <button type="button" className="editor-undo-button" onClick={undoDelete}>{t('editor.card.undo')}</button>
-          </div>
-        )}
+        {/* Always in the page: a live region inserted together with its text is announced unreliably. */}
+        <div className="editor-undo-notice" id="editorUndoNotice" role="status" ref={noticeRegion}
+             onBlur={(event) => {
+               if (noticeExpired.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) setDeletedNote(null);
+             }}>
+          {deletedNote === null ? null : (
+            <>
+              {t('editor.card.deleted')}<span className="editor-undo-dot"> · </span>
+              <button type="button" className="editor-undo-button" onClick={undoDelete}>{t('editor.card.undo')}</button>
+            </>
+          )}
+        </div>
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>
           <span id="editorStatusSave">{saveLabel}</span>

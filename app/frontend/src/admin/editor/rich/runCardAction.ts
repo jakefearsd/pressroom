@@ -13,9 +13,25 @@ import { cardScanField } from './cardScanField';
 import { focusAfter } from './cardFocus';
 import { richHostFacet } from './richHost';
 import { showAsText } from './shownAsText';
+import type { Tree } from '@lezer/common';
 import { neighbourUnit, unitTree } from './units';
 
+/** Whether the block has a form (Edit opens it); a block without one edits as text. */
+export const cardHasForm = (name: string): boolean => SHORTCODE_CARDS.find((c) => c.name === name)?.hasForm === true;
+
 export type CardAction = 'edit' | 'up' | 'down' | 'duplicate' | 'delete' | 'text';
+
+const trees = new WeakMap<EditorState, Tree>();
+
+/** The tree of the whole text, asked for once per state: a parse can take up to 100 ms, and every drawn card needs it. */
+export function sharedTree(state: EditorState): Tree {
+  let tree = trees.get(state);
+  if (tree === undefined) {
+    tree = unitTree(state, state.doc.length);
+    trees.set(state, tree);
+  }
+  return tree;
+}
 
 const scanOf = (state: EditorState): CardScan => state.field(cardScanField, false) ?? scanCards(state.doc.toString());
 
@@ -25,7 +41,7 @@ export function cardActionEnabled(state: EditorState, card: CardSpec, action: Ca
     case 'up':
     case 'down':
       return !state.readOnly
-        && neighbourUnit(state, scanOf(state), { from: card.from, to: card.to, card }, action === 'up' ? -1 : 1, unitTree(state, state.doc.length)) !== null;
+        && neighbourUnit(state, scanOf(state), { from: card.from, to: card.to, card }, action === 'up' ? -1 : 1, sharedTree(state)) !== null;
     case 'duplicate':
     case 'delete':
       return !state.readOnly;
@@ -36,7 +52,7 @@ export function cardActionEnabled(state: EditorState, card: CardSpec, action: Ca
 
 function editFor(state: EditorState, scan: CardScan, card: CardSpec, action: 'up' | 'down' | 'duplicate' | 'delete'): CardEdit | null {
   if (action === 'duplicate') return duplicateCard(state, card);
-  const tree = unitTree(state, state.doc.length);
+  const tree = sharedTree(state);
   return action === 'delete' ? deleteCard(state, scan, card, tree) : moveCard(state, scan, card, action === 'up' ? -1 : 1, tree);
 }
 
@@ -61,7 +77,7 @@ export function runCardAction(view: EditorView, cardFrom: number, action: CardAc
   const host = state.facet(richHostFacet);
   if (action === 'text') return editAsText(view, card);
   if (action === 'edit') {
-    if (SHORTCODE_CARDS.find((c) => c.name === card.name)?.hasForm !== true) return editAsText(view, card);
+    if (!cardHasForm(card.name)) return editAsText(view, card);
     host.editCard(view, card);
     return true;
   }

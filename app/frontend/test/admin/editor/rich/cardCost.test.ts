@@ -1,5 +1,6 @@
 import { EditorState } from '@codemirror/state';
 import { buildCardState, cardField } from '../../../../src/admin/editor/rich/cardField';
+import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
 import { scanCards } from '../../../../src/admin/editor/rich/cardScan';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { createTranslate } from '../../../../src/admin/i18n/messages';
@@ -22,31 +23,48 @@ function repeatTo(size: number, unit: (i: number) => string, separator: string):
 const EVENT = (i: number) => `[event when="${String(2000 + (i % 25))}" title="Role ${String(i)}" place="Company"]\nWhat was done that year.\n[/event]`;
 const timeline = (size: number) => `[timeline]\n${repeatTo(size - 24, EVENT, '\n')}\n[/timeline]\n`;
 
-function median(samples: number[]): number {
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-}
-
-/** The median of seven timings after two warm-up runs. */
-function time(run: () => void): number {
-  run();
-  run();
-  const samples: number[] = [];
-  for (let i = 0; i < 7; i++) {
-    const start = performance.now();
+/**
+ * Work, not time (wall-clock ratios between a 25 KB and a 200 KB document failed about three runs in seven under a
+ * parallel build): the characters the document hands out as strings (every `sliceString` of its text tree, which `toString` calls) while `run` does, and the card widgets it builds. A linear field reads each character a bounded number of
+ * times; one that rescans or re-slices per card grows with cards x text, which these counts show exactly, whatever
+ * else the machine is doing.
+ */
+function work(state: EditorState, run: () => void): { chars: number; widgets: number } {
+  const leaf = Object.getPrototypeOf(state.doc) as { sliceString: (...a: unknown[]) => string };
+  const big = Object.getPrototypeOf(EditorState.create({ doc: Array.from({ length: 600 }, () => 'x').join('\n') }).doc) as typeof leaf;
+  let chars = 0;
+  let depth = 0;
+  // toString is a sliceString of the whole text in both, so counting sliceString counts every string handed out once.
+  const spies = [...new Set([leaf, big])].map((proto) => {
+    const original = proto.sliceString as (...a: unknown[]) => string;
+    return vi.spyOn(proto, 'sliceString').mockImplementation(function (this: unknown, ...a: unknown[]) {
+      // A node slices through its children: only the outermost call is a string handed out.
+      depth += 1;
+      try {
+        const out = original.apply(this, a);
+        if (depth === 1) chars += out.length;
+        return out;
+      } finally {
+        depth -= 1;
+      }
+    });
+  });
+  const before = CardWidget.constructed;
+  try {
     run();
-    samples.push(performance.now() - start);
+  } finally {
+    spies.forEach((spy) => { spy.mockRestore(); });
   }
-  return median(samples);
+  return { chars, widgets: CardWidget.constructed - before };
 }
 
-/** The cost of a full build, and of the field's update for one keystroke in the middle of the text. */
-function costs(text: string): { build: number; keystroke: number } {
+/** The work of a full build, and of the field's update for one keystroke in the middle of the text. */
+function costs(text: string): { build: { chars: number; widgets: number }; keystroke: { chars: number; widgets: number } } {
   const state = EditorState.create({ doc: text, extensions: richExtensions(host) });
   const middle = Math.floor(text.length / 2);
   return {
-    build: time(() => { buildCardState(state); }),
-    keystroke: time(() => { state.update({ changes: { from: middle, insert: 'x' } }).state.field(cardField); })
+    build: work(state, () => { buildCardState(state); }),
+    keystroke: work(state, () => { state.update({ changes: { from: middle, insert: 'x' } }).state.field(cardField); })
   };
 }
 
@@ -55,23 +73,28 @@ describe('the cost of the card field', () => {
     const corpus = loadCorpus().map((d) => d.text);
     const shapes: Record<string, (size: number) => string> = {
       corpus: (size) => repeatTo(size, (i) => corpus[i % corpus.length] ?? '', '\n\n'),
-      'one timeline': timeline
+      'one timeline': timeline,
+      // Cards in proportion to the text: the shape in which work per card that reads the whole text is quadratic.
+      'many cards': (size) => repeatTo(size, (i) => `A paragraph of prose, number ${String(i)}.\n\n[contact]`, '\n\n')
     };
     const report: string[] = [];
     for (const [shape, make] of Object.entries(shapes)) {
       const small = make(25_000);
       const large = make(200_000);
-      // Eight times the text: linear work costs about 8x, quadratic about 64x; 16 sits between with room for noise.
       expect(large.length / small.length).toBeGreaterThan(7);
       if (shape === 'one timeline') {
         expect(scanCards(large).cards.map((c) => c.name)).toEqual(['timeline']);
       }
       const s = costs(small);
       const l = costs(large);
-      const ratios = { build: l.build / s.build, keystroke: l.keystroke / s.keystroke };
-      report.push(`${shape}: build ${s.build.toFixed(2)} -> ${l.build.toFixed(2)} ms (x${ratios.build.toFixed(2)}), `
-        + `keystroke ${s.keystroke.toFixed(2)} -> ${l.keystroke.toFixed(2)} ms (x${ratios.keystroke.toFixed(2)})`);
-      expect({ shape, build: ratios.build <= 16, keystroke: ratios.keystroke <= 16, report })
+      const ratio = (a: number, b: number) => b / Math.max(1, a);
+      const ratios = { build: ratio(s.build.chars, l.build.chars), keystroke: ratio(s.keystroke.chars, l.keystroke.chars) };
+      report.push(`${shape}: build ${String(s.build.chars)} -> ${String(l.build.chars)} chars (x${ratios.build.toFixed(2)}), `
+        + `keystroke ${String(s.keystroke.chars)} -> ${String(l.keystroke.chars)} chars (x${ratios.keystroke.toFixed(2)}), `
+        + `widgets ${String(s.build.widgets)} -> ${String(l.build.widgets)}`);
+      // Per unit of text growth: linear is about 1 (up to 1.4 with a card's own text), quadratic about 8.
+      const growth = large.length / small.length;
+      expect({ shape, build: ratios.build / growth <= 1.75, keystroke: ratios.keystroke / growth <= 1.75, report })
         .toEqual({ shape, build: true, keystroke: true, report });
     }
     console.info(report.join('\n'));

@@ -7,10 +7,10 @@
  * raw attribute value, so a value with no message is shown as written), `editor.card.items`,
  * `editor.card.posts`, `editor.card.pins`, `editor.card.questions`. The buttons' names are fixed keys: `editor.card.edit`,
  * `editor.card.editShort`, `editor.card.moveUp`, `editor.card.moveDown`, `editor.card.duplicate`, `editor.card.delete`,
- * `editor.card.more`, `editor.card.editAsText`.
+ * `editor.card.more`, `editor.card.editAsText`, `editor.card.editAsTextShort`.
  */
 import type { EditorState } from '@codemirror/state';
-import { EditorView, WidgetType } from '@codemirror/view';
+import { EditorView, WidgetType, type ViewUpdate } from '@codemirror/view';
 import type { Translate } from '../../i18n/messages';
 import { CARD_NAMES, flattenCards, scanCards, type CardSpec } from './cardScan';
 import { summarizeCard, type CardSummary, type SummaryPart } from './cardSummary';
@@ -18,7 +18,7 @@ import type { MediaInfo, MediaLookup } from './mediaLookup';
 import { richHostFacet } from './richHost';
 import { cardScanField } from './cardScanField';
 import { attachCardKeys } from './cardKeys';
-import { cardActionEnabled, runCardAction, type CardAction } from './runCardAction';
+import { cardActionEnabled, cardHasForm, runCardAction, type CardAction } from './runCardAction';
 
 /** Keys built from a raw attribute value: when the bundle has no such key, the value itself is shown. */
 const RAW_VALUE_PREFIXES: readonly string[] = ['block.hero.side.', 'block.section.tone.'];
@@ -69,8 +69,12 @@ function summaryOf(name: string, source: string): CardSummary {
 
 /** A block replace widget: equal by name, source text and selected flag, so an unchanged card is not redrawn. */
 export class CardWidget extends WidgetType {
+  /** How many widgets have been built (the cost test counts work rather than time). */
+  static constructed = 0;
+
   constructor(readonly name: string, readonly source: string, readonly selected: boolean) {
     super();
+    CardWidget.constructed += 1;
   }
 
   override eq(other: CardWidget): boolean {
@@ -96,7 +100,7 @@ export class CardWidget extends WidgetType {
     attachCardKeys(view, root);
 
     const head = element('div', 'rich-card-head');
-    head.append(element('span', 'rich-card-label', label), actionsRow(view, root, t, label));
+    head.append(element('span', 'rich-card-label', label), actionsRow(view, root, t, label, this.name));
 
     const body = element('div', 'rich-card-body');
     const text = element('span', 'rich-card-summary');
@@ -200,10 +204,12 @@ function actionButton(action: CardAction | 'more', className: string, name: stri
  * (whose one item is Edit as text). One click listener on the row; the card is looked up at click time by where
  * its widget stands, so a widget that outlives an edit still acts on the right text.
  */
-function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string): HTMLElement {
+function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string, name: string): HTMLElement {
   const row = element('span', 'rich-card-actions');
-  const edit = actionButton('edit', 'rich-card-edit', t('editor.card.edit', label));
-  edit.textContent = t('editor.card.editShort');
+  // A block with a form is edited in it; one without shows "Edit as text" (the button's data-action stays 'edit').
+  const form = cardHasForm(name);
+  const edit = actionButton('edit', 'rich-card-edit', t(form ? 'editor.card.edit' : 'editor.card.editAsText', label));
+  edit.textContent = t(form ? 'editor.card.editShort' : 'editor.card.editAsTextShort');
   const icons: ReadonlyArray<readonly [CardAction, 'up' | 'down' | 'duplicate' | 'delete', string]> = [
     ['up', 'up', 'editor.card.moveUp'], ['down', 'down', 'editor.card.moveDown'],
     ['duplicate', 'duplicate', 'editor.card.duplicate'], ['delete', 'delete', 'editor.card.delete']
@@ -225,7 +231,7 @@ function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: st
   menu.hidden = true;
   const asText = actionButton('text', 'rich-card-menuitem', t('editor.card.editAsText', label));
   asText.setAttribute('role', 'menuitem');
-  asText.textContent = t('editor.card.editAsText', label);
+  asText.textContent = t('editor.card.editAsTextShort');
   menu.append(asText);
   more.append(toggle, menu);
   row.append(more);
@@ -272,10 +278,17 @@ function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: st
   return row;
 }
 
-/** Each card of the document by where it starts. */
-function cardsByFrom(state: EditorState): Map<number, CardSpec> {
-  return new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString()))
-    .filter((c) => c.kind === 'card').map((c) => [c.from, c]));
+const byFrom = new WeakMap<EditorState, Map<number, CardSpec>>();
+
+/** Each card of the document by where it starts, built once per state however many widgets ask. */
+function cardsByFrom(state: EditorState): ReadonlyMap<number, CardSpec> {
+  let cards = byFrom.get(state);
+  if (cards === undefined) {
+    cards = new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString()))
+      .filter((c) => c.kind === 'card').map((c) => [c.from, c]));
+    byFrom.set(state, cards);
+  }
+  return cards;
 }
 
 /** Enables each of the card's buttons exactly where its action applies (Move up on the first place and Move down on the last do not). */
@@ -291,12 +304,35 @@ function refreshActions(view: EditorView, root: HTMLElement, cards: ReadonlyMap<
 }
 
 /**
+ * Whether an update can change which buttons apply: the lines changed (their number, or a change
+ * that touches a blank line or spans lines), or a card moved or resized. Typing inside a paragraph or a card's own
+ * line changes none of that, and costs nothing here.
+ */
+function changesEnabledState(update: ViewUpdate): boolean {
+  // Not the viewport: a card that scrolls into view is a new widget, which refreshes itself.
+  if (!update.docChanged) return false;
+  if (update.startState.doc.lines !== update.state.doc.lines) return true;
+  let structural = false;
+  update.changes.iterChangedRanges((fromA, toA, fromB) => {
+    const before = update.startState.doc;
+    const after = update.state.doc;
+    if (before.lineAt(fromA).number !== before.lineAt(toA).number || before.lineAt(fromA).text.trim() === ''
+      || after.lineAt(fromB).text.trim() === '') structural = true;
+  });
+  if (structural) return true;
+  const was = flattenCards(update.startState.field(cardScanField, false) ?? scanCards(update.startState.doc.toString()));
+  const now = flattenCards(update.state.field(cardScanField, false) ?? scanCards(update.state.doc.toString()));
+  return was.length !== now.length
+    || was.some((c, i) => update.changes.mapPos(c.from, -1) !== now[i]?.from || update.changes.mapPos(c.to, 1) !== now[i]?.to);
+}
+
+/**
  * Keeps the drawn cards' buttons enabled only where they apply. A widget is reused across edits that leave its own
  * text alone while its neighbours come and go, so after such an update every card in the DOM is read again (the cards
  * the editor draws, not the document's). A new widget refreshes itself once it is in the DOM (see toDOM).
  */
 export const cardActionState = EditorView.updateListener.of((update) => {
-  if (!update.docChanged && !update.viewportChanged) return;
+  if (!changesEnabledState(update)) return;
   const cards = cardsByFrom(update.state);
   for (const root of update.view.contentDOM.querySelectorAll<HTMLElement>('.rich-card')) {
     refreshActions(update.view, root, cards);
