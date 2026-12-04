@@ -160,26 +160,29 @@ public final class Editor {
     }
 
     /**
-     * Replaces the whole text. The JSP editors expose {@code pressroomSetEntryText}; the React admin's editor
-     * has no global, so there the contenteditable is selected and replaced as one insertion (a single
-     * multi-character input, which CodeMirror takes verbatim: no bracket pairing, no auto-indent).
+     * Replaces the whole text through the editor's seam, {@code pressroomSetEntryText} (CodeMirrorField sets it with the
+     * editor): one write, taken verbatim (no bracket pairing, no auto-indent), in Source and Rich alike. A page without
+     * the seam fails here rather than being typed into some other way.
      */
     public static void setText(String markdown) {
         root();
+        $(CONTENT).shouldBe(visible);
         executeJavaScript(
-                "if (typeof pressroomSetEntryText === 'function') { pressroomSetEntryText(arguments[1]); return; }"
-                        + "var el = arguments[0]; el.focus(); document.execCommand('selectAll');"
-                        + "if (arguments[1] === '') { document.execCommand('delete'); }"
-                        + "else { document.execCommand('insertText', false, arguments[1]); }",
-                $(CONTENT).shouldBe(visible).toWebElement(), markdown);
+                "if (typeof pressroomSetEntryText !== 'function') { throw new Error('pressroomSetEntryText is not defined'); }"
+                        + "pressroomSetEntryText(arguments[0]);",
+                markdown);
     }
 
+    /**
+     * The whole text, through the editor's seam, {@code pressroomGetEntryText}. Never read from the DOM: in Rich a
+     * card's lines are not drawn as {@code .cm-line}s, and CodeMirror draws only the lines near the viewport.
+     */
     public static String getText() {
         root();
+        $(CONTENT).shouldBe(visible);
         return executeJavaScript(
-                "if (typeof pressroomGetEntryText === 'function') { return pressroomGetEntryText(); }"
-                        + "return Array.from(arguments[0].querySelectorAll('.cm-line')).map(function (l) { return l.textContent; }).join('\\n');",
-                $(CONTENT).toWebElement());
+                "if (typeof pressroomGetEntryText !== 'function') { throw new Error('pressroomGetEntryText is not defined'); }"
+                        + "return pressroomGetEntryText();");
     }
 
     /** Types through the keyboard, for tests that need real input events. */

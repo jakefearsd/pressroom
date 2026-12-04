@@ -19,8 +19,9 @@ import type { Translate } from '../../i18n/messages';
 import { attachCardKeys } from './cardKeys';
 import { sectionBars, type CardSpec } from './cardScan';
 import { actionsRow, cardLabel, element, nestIn, refreshWhenDrawn } from './cardWidget';
+import { cardDrawn, sectionDrawn } from './drawn';
 import { richHostFacet } from './richHost';
-import { bandDrawn, hides, type TextRange } from './shownAsText';
+import { bandDrawn, type TextRange } from './shownAsText';
 
 /** The tone's word, or the tone as written when the bundle has none. */
 function toneWord(t: Translate, tone: string): string {
@@ -93,8 +94,8 @@ function rule(depth: number): Decoration {
 function drawnWithin(state: EditorState, level: readonly CardSpec[], shown: readonly TextRange[], out: TextRange[]): TextRange[] {
   for (const c of level) {
     if (c.kind === 'card') {
-      if (!hides(shown, c)) out.push(c);
-    } else if (bandDrawn(shown, sectionBars(state.doc, c))) {
+      if (cardDrawn(shown, c)) out.push(c);
+    } else if (sectionDrawn(state.doc, shown, c)) {
       out.push(c);
     } else {
       drawnWithin(state, c.children, shown, out);

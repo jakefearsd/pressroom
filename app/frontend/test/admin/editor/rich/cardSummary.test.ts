@@ -32,6 +32,13 @@ describe('summarizeCard', () => {
     expect(summary(`[hero]\n${'b'.repeat(80)}\n[/hero]`).parts[0]).toEqual(t('b'.repeat(80)));
   });
 
+  it('the cut counts characters, never splitting an emoji or other astral character (review minor 14)', () => {
+    const photos = '📷'.repeat(100);
+    expect(summary(`[hero]\n${photos}\n[/hero]`).parts[0]).toEqual(t(`${'📷'.repeat(80)}…`));
+    expect(summary(`[hero]\n${'📷'.repeat(80)}\n[/hero]`).parts[0]).toEqual(t('📷'.repeat(80)));
+    expect(summary(`[hero]\n${'a'.repeat(79)}📷x\n[/hero]`).parts[0]).toEqual(t(`${'a'.repeat(79)}📷…`));
+  });
+
   it('timeline with five events: the count and the first three titles', () => {
     const events = ['a', 'b', 'c', 'd', 'e'].map((n) => `[event title="${n}"]x[/event]`).join('\n');
     const s = summary(`[timeline]\n${events}\n[/timeline]`);
@@ -90,11 +97,6 @@ describe('summarizeCard', () => {
       expect(s.labelKey).toBe(`shortcode.${tag}.label`);
       expect(s.parts).toEqual([]);
     }
-  });
-
-  it('section: the tone when set', () => {
-    expect(summary('[section tone="soft"]\nx\n[/section]').parts).toEqual([msg('block.section.tone.soft')]);
-    expect(summary('[section]\nx\n[/section]').parts).toEqual([]);
   });
 
   it('a value holding markup is a text part as written', () => {

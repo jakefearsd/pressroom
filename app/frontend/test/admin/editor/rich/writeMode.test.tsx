@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { undo } from '@codemirror/commands';
 import {
@@ -159,6 +159,28 @@ describe('the Rich | Source control on the surface', () => {
     expect(mode()).toBe('rich');
     fireEvent.keyDown(titleField(), { key: 'E', metaKey: true });
     expect(mode()).toBe('source');
+  });
+
+  it('Ctrl+E does nothing inside an open dialog, and on a Mac only Cmd+E toggles (Ctrl+E is line end there) (review minor 9)', async () => {
+    offerRich();
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(mode()).toBe('rich');
+    await userEvent.click(screen.getByRole('button', { name: 'Insert' }));
+    await userEvent.click(within(document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement).getByRole('menuitem', { name: 'Hero banner' }));
+    const form = await screen.findByRole('dialog', { name: /Hero banner/ });
+    fireEvent.keyDown(within(form).getAllByRole('textbox')[0] as HTMLElement, { key: 'e', ctrlKey: true });
+    expect(mode()).toBe('rich');
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    try {
+      fireEvent.keyDown(titleField(), { key: 'e', ctrlKey: true });
+      expect(mode()).toBe('rich');
+      fireEvent.keyDown(titleField(), { key: 'e', metaKey: true });
+      expect(mode()).toBe('source');
+    } finally {
+      platform.mockRestore();
+    }
   });
 
   it('a toggle changes no text and keeps the caret', async () => {

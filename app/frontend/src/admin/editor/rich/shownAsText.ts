@@ -35,11 +35,19 @@ export function bandDrawn(shown: readonly TextRange[], bars: SectionBars | null)
  * is that bar's line, which shows the section's frame (both bar lines) as text and leaves its body and the cards in
  * it as they were.
  */
-function revealCaret(ranges: readonly TextRange[], scan: CardScan | undefined, doc: Text, selection: SelectionRange): readonly TextRange[] {
+function revealCaret(ranges: readonly TextRange[], scan: CardScan | undefined, doc: Text, selection: SelectionRange, found = false): readonly TextRange[] {
   let next = ranges;
   for (const pos of selection.empty ? [selection.head] : [selection.head, selection.anchor]) {
     const part = scan === undefined ? null : partAt(doc, scan, pos);
     if (part !== null && part.from < pos && pos < part.to && !next.some(overlaps(part))) {
+      next = [...next, { from: part.from, to: part.to }];
+    }
+  }
+  // A find match that is a whole card or bar (its ends on the part's edges) shows it as text too: the match is never
+  // hidden under a drawn card (spec 2.5; review minor 12). Only for find: a drag or Shift+arrows over a card selects it.
+  if (found && !selection.empty && scan !== undefined) {
+    const part = partAt(doc, scan, selection.from);
+    if (part !== null && part.from <= selection.from && selection.to <= part.to && !next.some(overlaps(part))) {
       next = [...next, { from: part.from, to: part.to }];
     }
   }
@@ -71,6 +79,6 @@ export const shownAsTextField: StateField<readonly TextRange[]> = StateField.def
         next = [...next, effect.value];
       }
     }
-    return revealCaret(next, tr.state.field(cardScanField, false), tr.state.doc, tr.newSelection.main);
+    return revealCaret(next, tr.state.field(cardScanField, false), tr.state.doc, tr.newSelection.main, tr.isUserEvent('select.search'));
   }
 });

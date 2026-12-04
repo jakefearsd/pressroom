@@ -3,10 +3,8 @@ import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from '@
 import type { CardScan } from './cardScan';
 import { cardField } from './cardField';
 import { cardScanField } from './cardScanField';
-import { cardLabel } from './cardWidget';
+import { cardLabel, svgIcon } from './cardWidget';
 import { richHostFacet } from './richHost';
-
-const SVG = 'http://www.w3.org/2000/svg';
 
 /** The warning triangle of the approved mock (Bootstrap Icons' exclamation-triangle). */
 const WARN_PATHS = [
@@ -30,16 +28,7 @@ class UnparsedMarker extends GutterMarker {
     span.setAttribute('role', 'img');
     span.setAttribute('title', this.wording);
     span.setAttribute('aria-label', this.wording);
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('aria-hidden', 'true');
-    for (const d of WARN_PATHS) {
-      const path = document.createElementNS(SVG, 'path');
-      path.setAttribute('d', d);
-      path.setAttribute('fill', 'currentColor');
-      svg.append(path);
-    }
-    span.append(svg);
+    span.append(svgIcon(WARN_PATHS));
     return span;
   }
 }

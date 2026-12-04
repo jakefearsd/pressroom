@@ -71,9 +71,13 @@ export const slashDismissal: Extension = EditorView.updateListener.of((update) =
   const noted = dismissed.get(view);
   if (noted !== undefined) {
     const at = update.changes.mapPos(noted, -1);
-    if (update.state.sliceDoc(at, at + 1) === '/') dismissed.set(view, at); else dismissed.delete(view);
+    // A change over the noted "/" itself (a new "/" typed over a selected "/word") starts a new word: forget the note.
+    if (!update.changes.touchesRange(noted, noted + 1) && update.state.sliceDoc(at, at + 1) === '/') dismissed.set(view, at); else dismissed.delete(view);
   }
-  if (!update.docChanged && completionStatus(update.startState) === 'active' && completionStatus(update.state) === null) {
+  // Only a close that leaves the caret where it was (Escape) is noted; noting a close because the caret moved away
+  // would mark whatever "/word" the caret landed after.
+  const moved = update.startState.selection.main.head !== update.state.selection.main.head;
+  if (!update.docChanged && !moved && completionStatus(update.startState) === 'active' && completionStatus(update.state) === null) {
     const head = update.state.selection.main.head;
     const line = update.state.doc.lineAt(head);
     const typed = TYPED.exec(update.state.sliceDoc(line.from, head));

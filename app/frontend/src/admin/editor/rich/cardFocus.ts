@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view';
-import { flattenCards, partAt } from './cardScan';
-import { cardScanField } from './cardScanField';
+import { partAt } from './cardScan';
+import { cardScanField, cardsByFrom } from './cardScanField';
 
 /** The drawn card or section bar whose widget starts at `from`, or null (not drawn: shown as text, or outside what the editor renders). */
 function cardRoot(view: EditorView, from: number): HTMLElement | null {
@@ -55,7 +55,7 @@ export function focusCard(view: EditorView, from: number): boolean {
 /** Where focus goes after an edit: the card (or a section's top bar) at `at` if there is one, else the caret at `at`. */
 export function focusAfter(view: EditorView, at: number): void {
   const scan = view.state.field(cardScanField, false);
-  const isCard = scan !== undefined && flattenCards(scan).some((c) => c.from === at);
+  const isCard = scan !== undefined && cardsByFrom(view.state).has(at);
   if (isCard && focusCard(view, at)) return;
   if (view.composing) return;
   const caret = Math.min(Math.max(0, at), view.state.doc.length);

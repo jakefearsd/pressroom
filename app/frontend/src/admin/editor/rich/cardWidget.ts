@@ -3,25 +3,24 @@
  * attribute setter, never as markup: a value is shown exactly as written.
  *
  * Message keys composed here and in cardSummary.ts (MessageKeyTest cannot see a composed key):
- * `shortcode.*.label` (the card's label), `block.hero.side.*` and `block.section.tone.*` (built from the
- * raw attribute value, so a value with no message is shown as written), `editor.card.items`,
+ * `shortcode.*.label` (the card's label), `block.hero.side.*` (built from the raw attribute value, so a
+ * value with no message is shown as written; a section's tone is its band's, in sectionBands.ts), `editor.card.items`,
  * `editor.card.posts`, `editor.card.pins`, `editor.card.questions`. The buttons' names are fixed keys: `editor.card.edit`,
  * `editor.card.editShort`, `editor.card.moveUp`, `editor.card.moveDown`, `editor.card.duplicate`, `editor.card.delete`,
  * `editor.card.more`, `editor.card.editAsText`, `editor.card.editAsTextShort`, `editor.card.addAbove`, `editor.card.addAboveShort`.
  */
-import type { EditorState } from '@codemirror/state';
 import { EditorView, WidgetType, type ViewUpdate } from '@codemirror/view';
 import type { Translate } from '../../i18n/messages';
 import { CARD_NAMES, flattenCards, scanCards, type CardSpec } from './cardScan';
 import { summarizeCard, type CardSummary, type SummaryPart } from './cardSummary';
 import type { MediaInfo, MediaLookup } from './mediaLookup';
 import { richHostFacet } from './richHost';
-import { cardScanField } from './cardScanField';
+import { cardsByFrom, scanOf } from './cardScanField';
 import { attachCardKeys } from './cardKeys';
 import { cardActionEnabled, cardHasForm, runCardAction, type CardAction } from './runCardAction';
 
 /** Keys built from a raw attribute value: when the bundle has no such key, the value itself is shown. */
-const RAW_VALUE_PREFIXES: readonly string[] = ['block.hero.side.', 'block.section.tone.'];
+const RAW_VALUE_PREFIXES: readonly string[] = ['block.hero.side.'];
 
 /** The block's label, or its name when the bundle has none: never the key. */
 export function cardLabel(t: Translate, name: string): string {
@@ -47,6 +46,9 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className
   }
   return el;
 }
+
+/** Numbers the summaries' ids (each drawn card's own, for aria-describedby). */
+let summaryIds = 0;
 
 /** One load per id per card, however many parts name it. */
 function loader(media: MediaLookup): (id: string) => Promise<MediaInfo | null> {
@@ -114,6 +116,9 @@ export class CardWidget extends WidgetType {
 
     const body = element('div', 'rich-card-body');
     const text = element('span', 'rich-card-summary');
+    // A screen reader says the summary after the card's name (review minor 13).
+    text.id = `rich-card-summary-${String(++summaryIds)}`;
+    root.setAttribute('aria-describedby', text.id);
     summary.parts.forEach((part, i) => {
       if (i > 0) {
         text.append(element('span', 'rich-card-dot', ' · '));
@@ -185,11 +190,12 @@ const ICONS: Record<'up' | 'down' | 'duplicate' | 'delete' | 'more', readonly st
   more: ['M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3']
 };
 
-function icon(name: keyof typeof ICONS): SVGElement {
+/** A 16x16 icon from path data, hidden from assistive technology (its button or marker carries the name). */
+export function svgIcon(paths: readonly string[]): SVGElement {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
-  for (const d of ICONS[name]) {
+  for (const d of paths) {
     const path = document.createElementNS(SVG, 'path');
     path.setAttribute('d', d);
     path.setAttribute('fill', 'currentColor');
@@ -197,6 +203,8 @@ function icon(name: keyof typeof ICONS): SVGElement {
   }
   return svg;
 }
+
+const icon = (name: keyof typeof ICONS): SVGElement => svgIcon(ICONS[name]);
 
 /** A button named for the block: the name is both its accessible name and its tooltip. */
 function actionButton(action: CardAction | 'more', className: string, name: string): HTMLButtonElement {
@@ -277,29 +285,37 @@ export function actionsRow(view: EditorView, root: HTMLElement, t: Translate, la
     closeMenu(false);
     runCardAction(view, view.posAtDOM(root), action);
   });
+  const items = [asText, above];
   row.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !menu.hidden) {
       event.preventDefault();
       event.stopPropagation();
       closeMenu(true);
+      return;
+    }
+    // The overflow is a menu: the arrow keys (wrapping), Home and End move between its items (review minor 6).
+    const at = items.indexOf(event.target as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 }[event.key];
+    if (at >= 0 && to !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      items[to % items.length]?.focus();
     }
   });
   row.addEventListener('focusout', (event) => {
     if (!menu.hidden && !more.contains(event.relatedTarget as Node | null)) closeMenu(false);
   });
+  // Out of the page's Tab order (six buttons per drawn card) until the card or one of its buttons has focus, so Tab
+  // from a focused card still reaches them (review minor 5). The menu's items are reached through the overflow.
+  const buttons = [edit, ...row.querySelectorAll<HTMLButtonElement>(':scope > button.rich-card-icon'), toggle];
+  const tabbable = (on: boolean) => { buttons.forEach((b) => { b.tabIndex = on ? 0 : -1; }); };
+  tabbable(false);
+  items.forEach((b) => { b.tabIndex = -1; });
+  root.addEventListener('focusin', () => { tabbable(true); });
+  root.addEventListener('focusout', (event) => {
+    if (!root.contains(event.relatedTarget as Node | null)) tabbable(false);
+  });
   return row;
-}
-
-const byFrom = new WeakMap<EditorState, Map<number, CardSpec>>();
-
-/** Each card and section of the document by where it starts (a section's top bar stands there), built once per state however many widgets ask. */
-function cardsByFrom(state: EditorState): ReadonlyMap<number, CardSpec> {
-  let cards = byFrom.get(state);
-  if (cards === undefined) {
-    cards = new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString())).map((c) => [c.from, c]));
-    byFrom.set(state, cards);
-  }
-  return cards;
 }
 
 /** Refreshes the buttons of a card or bar once it is drawn: the widget does not know where it stands until it is in the document's DOM. */
@@ -336,8 +352,8 @@ function changesEnabledState(update: ViewUpdate): boolean {
       || after.lineAt(fromB).text.trim() === '') structural = true;
   });
   if (structural) return true;
-  const was = flattenCards(update.startState.field(cardScanField, false) ?? scanCards(update.startState.doc.toString()));
-  const now = flattenCards(update.state.field(cardScanField, false) ?? scanCards(update.state.doc.toString()));
+  const was = flattenCards(scanOf(update.startState));
+  const now = flattenCards(scanOf(update.state));
   return was.length !== now.length
     || was.some((c, i) => update.changes.mapPos(c.from, -1) !== now[i]?.from || update.changes.mapPos(c.to, 1) !== now[i]?.to);
 }

@@ -174,4 +174,23 @@ describe('shown as text', () => {
     expect(shown(view)).toEqual([]);
     expect(view.state.doc.toString()).toBe(DOC);
   });
+
+  it('a find match that is exactly a whole card shows the card as text while it holds the match (review minor 12)', () => {
+    const doc = 'Intro\n\n[contact]\n\nEnd\n';
+    const view = mount(doc);
+    const contact = () => view.dom.querySelector('.rich-card[data-block=contact]');
+    expect(contact()).not.toBeNull();
+    openSearchPanel(view);
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: '[contact]' })) });
+    findNext(view);
+    expect(view.state.selection.main.from).toBe(doc.indexOf('[contact]'));
+    expect(view.state.selection.main.to).toBe(doc.indexOf('[contact]') + 9);
+    expect(contact()).toBeNull();
+    // A selection over the whole card made any other way (a drag, Shift+arrows) leaves it drawn, selected.
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(contact()).not.toBeNull();
+    view.dispatch({ selection: { anchor: doc.indexOf('[contact]'), head: doc.indexOf('[contact]') + 9 }, userEvent: 'select' });
+    expect(contact()).not.toBeNull();
+    expect(view.state.doc.toString()).toBe(doc);
+  });
 });

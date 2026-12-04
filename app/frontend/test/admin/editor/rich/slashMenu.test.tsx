@@ -260,6 +260,28 @@ describe('the slash menu: more rules', () => {
     await opens(cm());
   });
 
+  it('a "/" typed over a dismissed, selected "/word" opens the menu again (review minor 3a)', async () => {
+    await openIn('', 'rich');
+    type(cm(), '/ti');
+    await opens(cm());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => { expect(completionStatus(cm().state)).toBeNull(); });
+    act(() => { cm().dispatch({ selection: { anchor: 0, head: 3 } }); });
+    act(() => { cm().dispatch({ changes: { from: 0, to: 3, insert: '/' }, selection: { anchor: 1 }, userEvent: 'input.type' }); });
+    await opens(cm());
+  });
+
+  it('a menu closed because the caret moved away marks no word: the "/word" it landed after still opens it (review minor 3b)', async () => {
+    await openIn('/ti\n\n', 'rich');
+    act(() => { cm().dispatch({ selection: { anchor: 5 } }); });
+    type(cm(), '/ca');
+    await opens(cm());
+    act(() => { cm().dispatch({ selection: { anchor: 3 }, userEvent: 'select.pointer' }); });
+    await waitFor(() => { expect(completionStatus(cm().state)).toBeNull(); });
+    type(cm(), 'm');
+    await waitFor(() => { expect(labels(cm())).toEqual(['Timeline']); });
+  });
+
   it('puts a block inside a section after the paragraph holding the caret, never inside a tag', async () => {
     const text = '[section tone="soft"]\nBody line.\n[/section]';
     await openIn(text, 'rich');

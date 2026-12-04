@@ -4,8 +4,8 @@
  * rendered, and the view puts every text part in with `textContent`.
  *
  * Message keys composed here (MessageKeyTest cannot see a composed key; cardWidget.ts translates them):
- * `shortcode.*.label`, `block.hero.side.*`, `block.section.tone.*` (from the raw attribute value, so the view
- * shows the value when the bundle has no such key), `editor.card.items`, `editor.card.posts`,
+ * `shortcode.*.label`, `block.hero.side.*` (from the raw attribute value, so the view shows the value when the
+ * bundle has no such key), `editor.card.items`, `editor.card.posts`,
  * `editor.card.pins`, `editor.card.questions`.
  */
 import { schemaOf } from '../blockSchemas';
@@ -46,7 +46,9 @@ function firstLine(body: string | null): string {
   const line = (body ?? '').split('\n').map((l) => l.trim()).find((l) => l !== '');
   if (line === undefined) return '';
   const bare = line.replace(/^(?:(?:#{1,6}|[-*+]|\d+[.)])[ \t]+|>[ \t]*)*/, '');
-  return bare.length > FIRST_LINE_LIMIT ? `${bare.slice(0, FIRST_LINE_LIMIT)}…` : bare;
+  // By character, not UTF-16 unit, so an emoji is never cut in half (review minor 14).
+  const chars = [...bare];
+  return chars.length > FIRST_LINE_LIMIT ? `${chars.slice(0, FIRST_LINE_LIMIT).join('')}…` : bare;
 }
 
 /** The container's children, read as the block form reads them: its child name only, in its own body. */
@@ -97,10 +99,6 @@ function summaryOf(source: string, tag: Tag): { parts: SummaryPart[]; thumbnail:
       return { parts: texts(attr(tag, 'label')), thumbnail: '' };
     case 'faq':
       return { parts: [message('editor.card.questions', String(countOf(source, tag, 'q')))], thumbnail: '' };
-    case 'section': {
-      const tone = attr(tag, 'tone');
-      return { parts: tone === '' ? [] : [message(`block.section.tone.${tone}`)], thumbnail: '' };
-    }
     default:
       return { parts: [], thumbnail: '' };
   }

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { ChangeSet } from '@codemirror/state';
@@ -247,6 +248,19 @@ describe('the writing surface: modes and preview', () => {
     expect(within(menu).getAllByRole('radiogroup').map((g) => g.id)).toEqual(['editorPreviewPlace', 'editorPreviewWidth']);
     await userEvent.click(screen.getByRole('radio', { name: 'Desktop' }));
     expect(button).toHaveTextContent('Side · Desktop');
+  });
+
+  it('a keyboard pick in the Preview menu leaves focus on its button, not on the page (review minor 8)', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const button = document.getElementById('editorPreviewButton') as HTMLElement;
+    act(() => { button.focus(); });
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Side' }));
+    await userEvent.keyboard('{Enter}');
+    expect(document.getElementById('editorPreviewButtonMenu')).not.toHaveClass('show');
+    expect(document.activeElement).toBe(button);
   });
 
   it('in Full the write pane is hidden and the editing tools are disabled', async () => {
@@ -815,5 +829,15 @@ describe('the writing guide and Rich', () => {
     await ready();
     await click('Writing guide');
     expect(within(document.getElementById('editorGuide') as HTMLElement).queryByText('Editing')).toBeNull();
+  });
+});
+
+describe('the writing surface: the "Deleted · Undo" live region', () => {
+  it('stays in the accessibility tree while empty: hidden by size and clipping, never by display or visibility (review minor 7)', () => {
+    const css = readFileSync(`${process.cwd()}/../src/main/webapp/pressroom-ui/styles/pressroom-editor.css`, 'utf8');
+    const empty = /\.editor-undo-notice:empty\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(empty).toMatch(/clip-path:\s*inset\(50%\)/);
+    expect(empty).toMatch(/width:\s*1px/);
+    expect(empty).not.toMatch(/display:\s*none|visibility:\s*hidden/);
   });
 });

@@ -169,3 +169,15 @@ describe('a card', () => {
     expect(a.ignoreEvent()).toBe(true);
   });
 });
+
+describe('the theme', () => {
+  it('gives no drawn card or bar a vertical margin, which CodeMirror\'s height map would not see (review minor 11)', () => {
+    const view = mount('Intro\n\n[contact]\n\n[section tone="soft"]\nBody\n[/section]\n');
+    for (const selector of ['.rich-card', '.rich-band', '.rich-band-end']) {
+      const el = view.dom.querySelector<HTMLElement>(selector);
+      if (el === null) throw new Error(`no ${selector}`);
+      const style = getComputedStyle(el);
+      expect([selector, style.marginTop || '0px', style.marginBottom || '0px']).toEqual([selector, '0px', '0px']);
+    }
+  });
+});

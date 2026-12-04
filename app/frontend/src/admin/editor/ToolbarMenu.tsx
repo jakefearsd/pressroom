@@ -66,6 +66,14 @@ export function ToolbarMenu({ id, label, labelledBy, buttonClassName, disabled =
     }
   };
 
+  // A pick closes the panel; focus goes back to the menu's button unless the pick moved it elsewhere (More's tools
+  // put it in the editor), so a keyboard pick never leaves focus on a hidden item (review minor 8).
+  const closeAfterPick = () => {
+    setOpen(false);
+    const active = document.activeElement;
+    if (active === null || active === document.body || root.current?.contains(active) === true) button.current?.focus();
+  };
+
   const onBlur = (event: FocusEvent) => {
     const to = event.relatedTarget as Node | null;
     if (to !== null && !root.current?.contains(to)) setOpen(false);
@@ -81,7 +89,7 @@ export function ToolbarMenu({ id, label, labelledBy, buttonClassName, disabled =
       </button>
       <div className={`dropdown-menu toolbar-menu${alignEnd ? ' toolbar-menu-end' : ''}${open ? ' show' : ''}`} id={`${id}Menu`}
            ref={panel} {...(role === undefined ? {} : { role, 'aria-labelledby': id })}
-           onClick={(event) => { if ((event.target as HTMLElement).closest('button') !== null) setOpen(false); }}>
+           onClick={(event) => { if ((event.target as HTMLElement).closest('button') !== null) closeAfterPick(); }}>
         {children}
       </div>
     </div>

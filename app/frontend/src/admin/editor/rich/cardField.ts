@@ -2,9 +2,10 @@ import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { scanCards, type CardScan, type CardSpec } from './cardScan';
 import { CardWidget } from './cardWidget';
-import { cardScanField } from './cardScanField';
+import { scanOf } from './cardScanField';
 import { SectionBarWidget, sectionDecorations } from './sectionBands';
-import { hides, shownAsTextField } from './shownAsText';
+import { cardDrawn } from './drawn';
+import { shownAsTextField } from './shownAsText';
 
 /** The document's cards, the decorations that draw them (and the sections' bands) and the drawn blocks as atomic ranges. */
 export interface CardState { scan: CardScan; decorations: DecorationSet; atomic: DecorationSet; }
@@ -49,7 +50,7 @@ function decorate(state: EditorState, scan: CardScan, previous: CardState | unde
         visit(card.children, band.length > 0 ? depth + 1 : depth);
         continue;
       }
-      if (hides(shown, card)) continue;
+      if (!cardDrawn(shown, card)) continue;
       const source = state.doc.sliceString(card.from, card.to);
       const selected = !selection.empty && selection.from <= card.from && card.to <= selection.to;
       const widget = lend.get(keyOf(source, selected, depth))?.pop() ?? new CardWidget(card.name, source, selected, depth);
@@ -59,11 +60,6 @@ function decorate(state: EditorState, scan: CardScan, previous: CardState | unde
   };
   visit(scan.cards, 0);
   return { scan, decorations: Decoration.set(decorations, true), atomic: Decoration.set(atomic, true) };
-}
-
-/** The scan field's scan (Rich installs it), else a scan of the text. */
-function scanOf(state: EditorState): CardScan {
-  return state.field(cardScanField, false) ?? scanCards(state.doc.toString());
 }
 
 /** A pure function of the state's text, its shown-as-text ranges and its selection; `previous` only lends widget instances back. */

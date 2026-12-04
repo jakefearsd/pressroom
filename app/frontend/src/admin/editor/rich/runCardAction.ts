@@ -10,8 +10,8 @@ import type { EditorView } from '@codemirror/view';
 import { SHORTCODE_CARDS } from '../shortcodeCards';
 import { applyChanges } from './applyChanges';
 import { deleteCard, duplicateCard, moveCard, newParagraphBefore, type CardEdit } from './cardActions';
-import { flattenCards, scanCards, sectionBars, type CardScan, type CardSpec } from './cardScan';
-import { cardScanField } from './cardScanField';
+import { sectionBars, type CardScan, type CardSpec } from './cardScan';
+import { cardScanField, cardsByFrom, scanOf } from './cardScanField';
 import { focusAfter } from './cardFocus';
 import { richHostFacet } from './richHost';
 import { showAsText } from './shownAsText';
@@ -35,7 +35,6 @@ export function sharedTree(state: EditorState): Tree {
   return tree;
 }
 
-const scanOf = (state: EditorState): CardScan => state.field(cardScanField, false) ?? scanCards(state.doc.toString());
 
 /** Whether the action applies (up at the first place and down at the last are not; nothing writes while read-only). */
 export function cardActionEnabled(state: EditorState, card: CardSpec, action: CardAction): boolean {
@@ -75,9 +74,8 @@ function editAsText(view: EditorView, card: CardSpec): boolean {
  */
 export function runCardAction(view: EditorView, cardFrom: number, action: CardAction): boolean {
   const { state } = view;
-  const scan = state.field(cardScanField, false);
-  const card = scan === undefined ? undefined : flattenCards(scan).find((c) => c.from === cardFrom);
-  if (scan === undefined || card === undefined) return false;
+  const card = state.field(cardScanField, false) === undefined ? undefined : cardsByFrom(state).get(cardFrom);
+  if (card === undefined) return false;
   const host = state.facet(richHostFacet);
   if (action === 'text') return editAsText(view, card);
   if (action === 'above') {
@@ -91,7 +89,7 @@ export function runCardAction(view: EditorView, cardFrom: number, action: CardAc
     host.editCard(view, card);
     return true;
   }
-  const edit = editFor(state, scan, card, action);
+  const edit = editFor(state, scanOf(state), card, action);
   if (edit === null || !applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) return false;
   if (action === 'delete') host.deleted(view, card.from);
   focusAfter(view, edit.focusAt);

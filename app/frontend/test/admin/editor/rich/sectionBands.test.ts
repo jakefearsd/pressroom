@@ -353,6 +353,23 @@ describe('the shapes a section comes in', () => {
     expect(button(card('cta'), 'up').disabled).toBe(false);
   });
 
+  it('an inner section shown as text leaves the outer band drawn, its rule on the inner lines, and the card inside a card', async () => {
+    const text = '[section tone="soft"]\nOuter.\n\n[section tone="strong"]\nInner.\n\n[cta label="Deep"]\n[/section]\n\nAfter inner.\n[/section]';
+    await openRich(text);
+    const inner = sectionAt(text, 1);
+    act(() => { cm().dispatch({ selection: { anchor: inner.from + 3 } }); });
+    expect(bands()).toHaveLength(1);
+    expect(ends()).toHaveLength(1);
+    expect(band(0).getAttribute('data-block')).toBe('section');
+    // The inner frame is text: its lines are the outer band's body, ruled at depth 1, and the card is drawn one deep.
+    const depthOf = (t: string) => [...document.querySelectorAll<HTMLElement>('.cm-line.rich-section-line')]
+      .find((l) => l.textContent === t)?.style.getPropertyValue('--rich-depth');
+    expect(depthOf('Inner.')).toBe('1');
+    expect(ruled()).toContain('[section tone="strong"]');
+    expect(card('cta').style.getPropertyValue('--rich-depth')).toBe('1');
+    expect(doc()).toBe(text);
+  });
+
   it('an empty body, a section at the very start and end of the text: the bars are stops the arrows pass between', async () => {
     const text = '[section]\n[/section]';
     await openRich(text);

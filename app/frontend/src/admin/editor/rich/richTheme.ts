@@ -14,12 +14,16 @@ export const richTheme = EditorView.theme({
   '.rich-gutter .cm-gutterElement': { display: 'flex', justifyContent: 'flex-end', paddingTop: '4px' },
   '.rich-unparsed': { display: 'inline-flex', color: 'var(--bad)' },
   '.rich-unparsed svg': { width: '13px', height: '13px' },
+  // No vertical margin on a block widget: CodeMirror's height map does not see one, and clicks and scroll estimates
+  // drift by it per card (review minor 11). The 1px gap between stacked cards is a transparent border inside the
+  // measured box instead, the visible line an inset shadow, and the padding one more to keep the content where it was.
   '.rich-card': {
-    position: 'relative', border: '1px solid var(--line)', borderRadius: '6px', backgroundColor: 'var(--paper)',
-    padding: '5px 6px 8px 10px', margin: '1px 0', color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
+    position: 'relative', borderStyle: 'solid', borderColor: 'transparent', borderWidth: '1px 0', backgroundClip: 'padding-box',
+    boxShadow: 'inset 0 0 0 1px var(--line)', borderRadius: '6px', backgroundColor: 'var(--paper)',
+    padding: '6px 7px 9px 11px', color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
   },
   '.rich-card:focus': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
-  '.rich-card.is-selected': { backgroundColor: 'var(--accent-quiet)', borderColor: 'var(--accent)' },
+  '.rich-card.is-selected': { backgroundColor: 'var(--accent-quiet)', boxShadow: 'inset 0 0 0 1px var(--accent)' },
   '.rich-card-head': { display: 'flex', alignItems: 'center', gap: '8px', minHeight: '24px' },
   '.rich-card-label': {
     fontSize: '12px', letterSpacing: '.08em', textTransform: 'uppercase', fontWeight: '600', color: 'var(--ink-soft)',
@@ -51,16 +55,18 @@ export const richTheme = EditorView.theme({
   '.rich-card-dot': { color: 'var(--ink-soft)' },
   '.rich-card-thumb': { width: '44px', height: '32px', borderRadius: '4px', flex: 'none', objectFit: 'cover' },
   // A section's band: two slim bars, the body lines between ruled down the side. A rule every 16px, as many as the depth.
+  // As a card: the gap outside a bar is a transparent border (above the top bar, below the closing one), the line an inset shadow.
   '.rich-band, .rich-band-end': {
-    position: 'relative', display: 'flex', alignItems: 'center', gap: '2px', padding: '1px 6px 1px 10px', backgroundColor: 'var(--paper)',
-    border: '1px solid var(--line)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
+    position: 'relative', display: 'flex', alignItems: 'center', gap: '2px', padding: '2px 7px 2px 11px', backgroundColor: 'var(--paper)',
+    borderStyle: 'solid', borderColor: 'transparent', borderWidth: '0', backgroundClip: 'padding-box', boxShadow: 'inset 0 0 0 1px var(--line)',
+    color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
   },
-  '.rich-band': { minHeight: '28px', borderRadius: '6px 6px 0 0', marginTop: '1px' },
-  '.rich-band-end': { minHeight: '22px', borderRadius: '0 0 6px 6px', marginBottom: '1px' },
+  '.rich-band': { minHeight: '29px', borderRadius: '6px 6px 0 0', borderTopWidth: '1px' },
+  '.rich-band-end': { minHeight: '23px', borderRadius: '0 0 6px 6px', borderBottomWidth: '1px' },
   '.rich-band-end .rich-card-label': { fontWeight: '450' },
   '.rich-band-tone': { fontSize: '12px', fontWeight: '600', color: 'var(--ink-soft)', whiteSpace: 'pre' },
   '.rich-band:focus, .rich-band-end:focus': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
-  '.rich-band.is-selected, .rich-band-end.is-selected': { backgroundColor: 'var(--accent-quiet)', borderColor: 'var(--accent)' },
+  '.rich-band.is-selected, .rich-band-end.is-selected': { backgroundColor: 'var(--accent-quiet)', boxShadow: 'inset 0 0 0 1px var(--accent)' },
   // Padding and a background only: a ruled line is exactly as tall as any other, so wrapped lines move as anywhere else.
   '.cm-line.rich-section-line': {
     paddingLeft: 'calc(6px + var(--rich-depth, 1) * 16px)',

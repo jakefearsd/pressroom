@@ -294,7 +294,9 @@ export function EditorSurface(props: Props) {
       } else if (event.key === '/') {
         event.preventDefault();
         setGuideOpen(true);
-      } else if ((event.key === 'e' || event.key === 'E') && richOffered) {
+      } else if ((event.key === 'e' || event.key === 'E') && richOffered && (isMac() ? event.metaKey : true)
+        && !(event.target instanceof Element && event.target.closest('[role="dialog"]') !== null)) {
+        // Not under an open dialog (a block form), and on a Mac only Cmd+E: Ctrl+E is line end in a text field there (review minor 9).
         event.preventDefault();
         toggleModeRef.current();
       }

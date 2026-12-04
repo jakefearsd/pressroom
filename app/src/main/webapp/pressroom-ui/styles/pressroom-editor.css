@@ -83,7 +83,9 @@
 .editor-status .is-error { color: var(--bad); }
 /* "Deleted · Undo" over the foot of the write pane, above the status line (the approved mock's toast). */
 .editor-undo-notice { position: absolute; left: 30px; bottom: 44px; z-index: 3; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-family: var(--font-ui); font-size: 14.5px; color: var(--ink); }
-.editor-undo-notice:empty { display: none; }
+/* Empty, the live region stays in the accessibility tree (a screen reader must hear the notice arrive), so it is hidden
+   by size and clipping, never by display or visibility. */
+.editor-undo-notice:empty { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .editor-undo-dot { color: var(--ink-soft); }
 .editor-undo-button { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .editor-undo-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

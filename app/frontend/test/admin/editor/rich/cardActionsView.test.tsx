@@ -110,6 +110,51 @@ describe('the card actions row', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('a card\'s buttons are out of the page\'s Tab order until the card (or one of them) has focus (review minor 5)', async () => {
+    await openRich(`Intro\n\n${CONTACT}\n\n${HERO}`);
+    const tabbable = (name: string) => [...card(name).querySelectorAll<HTMLButtonElement>('.rich-card-actions button')]
+      .filter((b) => b.tabIndex >= 0).map((b) => b.getAttribute('data-action'));
+    expect(tabbable('contact')).toEqual([]);
+    expect(tabbable('hero')).toEqual([]);
+    act(() => { card('contact').focus(); });
+    expect(tabbable('contact')).toEqual(['edit', 'up', 'down', 'duplicate', 'delete', 'more']);
+    expect(tabbable('hero')).toEqual([]);
+    act(() => { button('contact', 'delete').focus(); });
+    expect(tabbable('contact')).toEqual(['edit', 'up', 'down', 'duplicate', 'delete', 'more']);
+    act(() => { screen.getByDisplayValue('Rome trip').focus(); });
+    expect(tabbable('contact')).toEqual([]);
+  });
+
+  it('the overflow\'s items move with the arrow keys, Home and End (review minor 6)', async () => {
+    await openRich(`${CONTACT}\n\n${HERO}`);
+    await userEvent.click(button('contact', 'more'));
+    const asText = button('contact', 'text');
+    const above = button('contact', 'above');
+    expect(document.activeElement).toBe(asText);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(above);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(asText);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(above);
+    await userEvent.keyboard('{Home}');
+    expect(document.activeElement).toBe(asText);
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement).toBe(above);
+    expect(doc()).toBe(`${CONTACT}\n\n${HERO}`);
+  });
+
+  it('a focused card is described by its summary for a screen reader (review minor 13)', async () => {
+    await openRich(`${CTA}\n\n${HERO}`);
+    const described = (name: string) => {
+      const id = card(name).getAttribute('aria-describedby') ?? '';
+      return document.getElementById(id);
+    };
+    expect(described('cta')).toBe(card('cta').querySelector('.rich-card-summary'));
+    expect(described('hero')).toBe(card('hero').querySelector('.rich-card-summary'));
+    expect(described('hero')?.textContent).toContain('Welcome');
+  });
+
   it('Tab away from an open overflow closes it', async () => {
     await openRich(`${CONTACT}\n\n${HERO}`);
     await userEvent.click(button('contact', 'more'));
