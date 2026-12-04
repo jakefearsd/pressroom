@@ -294,6 +294,65 @@ class RichEditorIT extends PressroomIT {
         });
     }
 
+    /**
+     * Spec criterion 8, with no mouse in the editor: from the title, Tab reaches the editor; ArrowDown steps onto the
+     * hero card; Enter opens its form and Escape returns to the card; Alt+Up moves it above the cta; Delete removes it
+     * and the cta card has focus; Ctrl+Z puts the moved text back exactly.
+     */
+    @Test
+    void keyboardOnlyReachOpenMoveDeleteUndo() {
+        openEntryEditor();
+        String text = "Intro.\n\n[cta href=\"https://example.com\" label=\"Go\"]\n\n[hero side=\"right\"]\nHello.\n[/hero]\n\nOutro.";
+        Editor.setText(text);
+        $$(Editor.CARD).shouldHave(CollectionCondition.size(2));
+        AdminApp.titleField().click();
+        // From the title, Tab goes on through the toolbar to the editor; nothing in the editor is clicked.
+        for (int i = 0; i < 60 && !editorHasFocus(); i++) {
+            actions().sendKeys(Keys.TAB).perform();
+        }
+        assertTrue(editorHasFocus(), "Tab reached the editor from the title");
+        actions().keyDown(Keys.CONTROL).sendKeys(Keys.HOME).keyUp(Keys.CONTROL).perform();
+        int presses = 0;
+        StringBuilder trail = new StringBuilder();
+        while (!"hero".equals(focusedCard()) && presses < 6) {
+            actions().sendKeys(Keys.ARROW_DOWN).perform();
+            presses++;
+            trail.append((String) executeJavaScript("var a = document.activeElement; var s = window.getSelection();"
+                    + "return (a.className || a.tagName) + '/' + (a.getAttribute('data-block') || '') + ' sel=' + s.anchorNode.nodeName + ':'"
+                    + " + (s.anchorNode.textContent || '').slice(0, 12) + '@' + s.anchorOffset;")).append(" | ");
+        }
+        assertEquals("hero", focusedCard(), "ArrowDown reached the hero card within six presses (took " + presses + "): " + trail);
+
+        actions().sendKeys(Keys.ENTER).perform();
+        $("[role='dialog']").shouldBe(visible, Duration.ofSeconds(5)).shouldHave(Condition.text("Edit Hero banner"));
+        actions().sendKeys(Keys.ESCAPE).perform();
+        $("[role='dialog']").shouldNot(exist, Duration.ofSeconds(5));
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "hero".equals(focusedCard()));
+
+        actions().keyDown(Keys.ALT).sendKeys(Keys.ARROW_UP).keyUp(Keys.ALT).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> {
+            String now = Editor.getText();
+            return now.indexOf("[hero") >= 0 && now.indexOf("[hero") < now.indexOf("[cta");
+        });
+        String moved = Editor.getText();
+        assertEquals("hero", focusedCard(), "the moved card keeps focus");
+
+        actions().sendKeys(Keys.DELETE).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> !Editor.getText().contains("[hero"));
+        assertTrue(!Editor.getText().contains("Hello."), "the hero's text is gone: " + Editor.getText());
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "cta".equals(focusedCard()));
+
+        actions().keyDown(Keys.CONTROL).sendKeys("z").keyUp(Keys.CONTROL).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> moved.equals(Editor.getText()));
+        assertEquals(moved, Editor.getText(), "Ctrl+Z restored the moved text exactly");
+    }
+
+    /** True when the editor's own contenteditable has focus. */
+    private static boolean editorHasFocus() {
+        Boolean focused = executeJavaScript("return document.activeElement === document.querySelector('.pressroom-editor .cm-content');");
+        return Boolean.TRUE.equals(focused);
+    }
+
     /** The block name of the focused card, or null when focus is not on one. */
     private static String focusedCard() {
         return executeJavaScript("var el = document.activeElement;"

@@ -185,6 +185,21 @@ index built before the removal until the entry's document is replaced
     listener) and each new widget (a microtask after `toDOM`) refresh `disabled` from `cardActionEnabled`. A preview
     click calls `focusCardAt` first (the card as a unit: its first position takes the caret, so it stays drawn) and
     falls back to the caret in Source or off a card.
+  - **Card keys (Rich, spec 2.6; `cardKeys.ts`).** A focused card is the caret at the card's first position plus DOM
+    focus on its root, a state the caret rule leaves drawn. **CodeMirror ignores every event that starts inside a
+    widget** (`ignoreEvent` is true), so the card root carries its own keydown, paste and mousedown (`attachCardKeys`,
+    acting only on events aimed at the root, so a key on a button is the button's): arrows step past (onto the next card
+    when one starts on the next line, else the caret on the adjacent line; nothing beyond stays focused), Enter edits,
+    Alt+Up/Down move, Backspace/Delete delete (all `runCardAction`, the buttons' own path), Mod+Z/Mod+Shift+Z/Mod+Y
+    undo and redo and refocus, a character starts a paragraph after the card (`newParagraphAfter`), a paste puts its
+    text there. Anything else, Mod+S/Enter/E and `/` included, is not prevented, so the page's handlers still see it.
+    From text, `cardKeymap` (Prec.high, Rich only) focuses a card when an arrow's target (`moveVertically`,
+    `moveByChar`) falls in it, and on the first Backspace/Delete beside one; `cardSelectionFocus` does the same for a
+    pointer selection that ends as a caret in a card (a microtask, never a dispatch in the update). jsdom has no layout:
+    `moveVertically` jumps to the document's ends there, so unit tests stub it by document line and the IT holds the
+    real movement. Switching to Rich with the caret inside a block moves it to the block's start (so it is drawn) and
+    focuses the card only if the editor had focus. The gutter's unparsable marker is `aria-hidden`; `announceUnparsed`
+    (`unparsedGutter.ts`) announces the same `blockForm.unparsable` wording once per arrival on the opener's line.
   - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
     margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
     through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the

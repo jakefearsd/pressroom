@@ -1,7 +1,8 @@
-import { RangeSet, type Extension } from '@codemirror/state';
-import { GutterMarker, gutter, type EditorView } from '@codemirror/view';
+import { RangeSet, type EditorState, type Extension } from '@codemirror/state';
+import { EditorView, GutterMarker, ViewPlugin, gutter, type ViewUpdate } from '@codemirror/view';
 import type { CardScan } from './cardScan';
 import { cardField } from './cardField';
+import { cardScanField } from './cardScanField';
 import { cardLabel } from './cardWidget';
 import { richHostFacet } from './richHost';
 
@@ -58,7 +59,43 @@ function markers(view: EditorView): RangeSet<GutterMarker> {
   return set;
 }
 
-/** Rich's gutter: it holds only the unparsable-block marker. */
+/** The unparsed opener whose line holds the main caret, as that line's start and the words to say; null when none does. */
+function unparsedUnderCaret(state: EditorState): { line: number; wording: string } | null {
+  const scan = state.field(cardScanField, false);
+  const { t } = state.facet(richHostFacet);
+  const { head } = state.selection.main;
+  for (const u of scan?.unparsed ?? []) {
+    const line = state.doc.lineAt(u.from);
+    if (line.from <= head && head <= line.to) return { line: line.from, wording: t('blockForm.unparsable', cardLabel(t, u.name)) };
+  }
+  return null;
+}
+
+/**
+ * The gutter marker is aria-hidden (CodeMirror hides its gutters), so a screen reader never meets it: when the caret
+ * arrives on an unparsed opener's line the same wording is announced, once per arrival (typing along the line, which
+ * keeps the caret on it, says nothing more). Deferred a microtask (no dispatch inside an update); nothing while composing.
+ */
+const announceUnparsed = ViewPlugin.fromClass(class {
+  line = -1;
+
+  constructor(readonly view: EditorView) {}
+
+  update(update: ViewUpdate): void {
+    if (!update.selectionSet && !update.docChanged) return;
+    const here = unparsedUnderCaret(update.state);
+    const line = here?.line ?? -1;
+    if (line === this.line) return;
+    this.line = line;
+    if (here === null || update.view.composing) return;
+    const { wording } = here;
+    queueMicrotask(() => {
+      if (this.view.dom.isConnected && !this.view.composing) this.view.dispatch({ effects: EditorView.announce.of(wording) });
+    });
+  }
+});
+
+/** Rich's gutter: it holds only the unparsable-block marker; the announcer says the same to a screen reader. */
 export function unparsedGutter(): Extension {
-  return gutter({ class: 'rich-gutter', markers });
+  return [gutter({ class: 'rich-gutter', markers }), announceUnparsed];
 }

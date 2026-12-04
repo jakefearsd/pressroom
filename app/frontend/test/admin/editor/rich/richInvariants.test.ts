@@ -40,6 +40,27 @@ describe('the Rich no-op invariant', () => {
         view.dispatch({ selection: { anchor: line.from }, userEvent: 'select' });
         view.dispatch({ selection: { anchor: line.to }, userEvent: 'select' });
       }
+      // Every arrow key from every line start and end, on a line and (focused) on each card; none writes.
+      const press = (target: HTMLElement, key: string) => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      };
+      for (let n = 1; n <= view.state.doc.lines; n++) {
+        const line = view.state.doc.line(n);
+        for (const at of [line.from, line.to]) {
+          for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
+            view.dispatch({ selection: { anchor: at } });
+            press(view.contentDOM, key);
+            // A card focused by the key is stepped past again before the next one starts.
+            if (document.activeElement?.classList.contains('rich-card')) press(document.activeElement as HTMLElement, 'ArrowDown');
+          }
+        }
+      }
+      for (const root of view.dom.querySelectorAll<HTMLElement>('.rich-card')) {
+        for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
+          root.focus();
+          press(root, key);
+        }
+      }
       view.dispatch({ selection: { anchor: 0, head: view.state.doc.length }, userEvent: 'select' });
       view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'the', caseSensitive: false })) });
       findNext(view);

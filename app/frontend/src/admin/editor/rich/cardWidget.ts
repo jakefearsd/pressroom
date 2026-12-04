@@ -17,6 +17,7 @@ import { summarizeCard, type CardSummary, type SummaryPart } from './cardSummary
 import type { MediaInfo, MediaLookup } from './mediaLookup';
 import { richHostFacet } from './richHost';
 import { cardScanField } from './cardScanField';
+import { attachCardKeys } from './cardKeys';
 import { cardActionEnabled, runCardAction, type CardAction } from './runCardAction';
 
 /** Keys built from a raw attribute value: when the bundle has no such key, the value itself is shown. */
@@ -90,8 +91,9 @@ export class CardWidget extends WidgetType {
     root.setAttribute('data-block', this.name);
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', label);
-    // Programmatic focus only (a click, a preview click, focus after an action); the keyboard's way onto a card is a later task.
+    // Focus comes from the arrow keys, a click, a preview click or an action (never from Tab, which goes to the buttons).
     root.tabIndex = -1;
+    attachCardKeys(view, root);
 
     const head = element('div', 'rich-card-head');
     head.append(element('span', 'rich-card-label', label), actionsRow(view, root, t, label));

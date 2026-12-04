@@ -1,5 +1,7 @@
 import { Compartment, EditorState, Facet, StateEffect, StateField, type Extension, type StateEffectType } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { focusCard } from './cardFocus';
+import { scanCards } from './cardScan';
 
 export type WriteMode = 'rich' | 'source';
 
@@ -49,16 +51,29 @@ export function topVisibleOffset(view: EditorView): number {
   return block.from + Math.round(within * block.length);
 }
 
+/** The first position of the block card a caret strictly inside it sits in (Rich would show that card as text), else null. */
+function cardStartAroundCaret(view: EditorView): number | null {
+  const { head, empty } = view.state.selection.main;
+  if (!empty) return null;
+  const card = scanCards(view.state.doc.toString()).cards.find((c) => c.kind === 'card' && c.from < head && head < c.to);
+  return card?.from ?? null;
+}
+
 /**
  * Switches mode in one transaction (the effect plus the reconfigure) and keeps the top visible line at the
- * top. False when already in `mode` or while an IME is composing.
+ * top. A caret inside a block's text, going to Rich, moves to the block's first position so the block is drawn as a
+ * card; the card takes focus when the editor had it (a Rich switch from the keyboard), and not when the control
+ * itself has it. False when already in `mode` or while an IME is composing.
  */
 export function switchWriteMode(view: EditorView, mode: WriteMode): boolean {
   if (view.composing || writeModeOf(view.state) === mode) {
     return false;
   }
   const top = topVisibleOffset(view);
+  const cardStart = mode === 'rich' ? cardStartAroundCaret(view) : null;
+  const hadFocus = view.hasFocus;
   view.dispatch({
+    ...(cardStart === null ? {} : { selection: { anchor: cardStart } }),
     effects: [
       setWriteModeEffect.of(mode),
       richCompartment.reconfigure(mode === 'rich' ? view.state.facet(richFactory)() : []),
@@ -66,5 +81,6 @@ export function switchWriteMode(view: EditorView, mode: WriteMode): boolean {
       EditorView.scrollIntoView(top, { y: 'start', yMargin: 0 })
     ]
   });
+  if (cardStart !== null && hadFocus) focusCard(view, cardStart);
   return true;
 }

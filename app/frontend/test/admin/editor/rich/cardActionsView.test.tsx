@@ -252,14 +252,14 @@ describe('the card actions row', () => {
     expect(doc()).toBe(original);
   });
 
-  it('clicking a card body changes nothing', async () => {
+  it('clicking a card body changes no text: it focuses the card (cardKeys.test.tsx holds the keys)', async () => {
     const original = `Intro\n\n${HERO}\n\nEnd`;
     await openRich(original);
-    const before = cm().state.selection.main.head;
     await userEvent.click(card('hero').querySelector('.rich-card-body') as HTMLElement);
     await userEvent.click(card('hero').querySelector('.rich-card-label') as HTMLElement);
     expect(doc()).toBe(original);
-    expect(cm().state.selection.main.head).toBe(before);
+    expect(cm().state.selection.main.head).toBe(original.indexOf('[hero'));
+    expect(document.activeElement).toBe(card('hero'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(notice()).toBeNull();
     expect(card('hero')).toBeInTheDocument();

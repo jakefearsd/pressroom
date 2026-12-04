@@ -1,6 +1,7 @@
 import type { Extension, StateField } from '@codemirror/state';
 import { cardScanField } from './cardScanField';
 import { cardField } from './cardField';
+import { cardKeymap, cardSelectionFocus } from './cardKeys';
 import { cardActionState } from './cardWidget';
 import { richHostFacet, type RichHost } from './richHost';
 import { richTheme } from './richTheme';
@@ -13,7 +14,7 @@ import { unparsedGutter } from './unparsedGutter';
  * holding the current match.
  */
 export function richExtensions(host: RichHost): Extension {
-  return [richHostFacet.of(host), cardScanField, shownAsTextField, cardField, cardActionState, unparsedGutter(), richTheme];
+  return [richHostFacet.of(host), cardScanField, shownAsTextField, cardField, cardActionState, cardKeymap(), cardSelectionFocus, unparsedGutter(), richTheme];
 }
 
 /** The state fields Rich installs (the Source-purity test checks none is present in Source). */
