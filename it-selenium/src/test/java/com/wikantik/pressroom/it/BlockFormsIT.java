@@ -35,6 +35,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
 
 import static com.codeborne.selenide.CollectionCondition.size;
+import static com.codeborne.selenide.Condition.attribute;
 import static com.codeborne.selenide.Condition.exist;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
@@ -154,7 +155,7 @@ class BlockFormsIT extends PressroomIT {
             openPath(PagesMediaApp.pages(handle) + "/" + pageId);
             PagesMediaApp.awaitPageEditor();
             Editor.choosePreview(Editor.PREVIEW_OFF);
-            Editor.useRich();
+            $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich")); // the default
             $(Editor.ROOT).shouldBe(visible);
 
             insert("hero");

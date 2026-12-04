@@ -74,14 +74,31 @@ class SiteFixtureIT extends PressroomIT {
     private static final String FIXTURE = "/site-fixture/";
 
     /**
-     * The cards Rich draws for each fixture file, by what the file holds: a card for each top-level block, a band
-     * for each section (a band is not a card). Pinned here because the browser can only count what it has drawn.
+     * The cards Rich draws for each fixture file, worked out from {@code scanCards}' rules: a tag is a card when it
+     * parses as its block, starts at column 0 and has only spaces or tabs after it on its line (so a block tight
+     * under a paragraph, on the line after another block, or last in the text with no newline still is one, and an
+     * indented one is not). A section is a band, not a card, and only a section's children are scanned inside it;
+     * the entries of a features, timeline or cards block are part of that one card. Pinned here because the
+     * browser can only count what it has drawn.
+     * <ul>
+     * <li>home.md: hero, features and timeline: 3.</li>
+     * <li>portfolio.md: the one cards block inside the section (the band is not a card): 1.</li>
+     * <li>about.md, notes.md: 0. A tag in prose is not at the start of a line; {@code [hero]} in about.md's fence has
+     *     text after it on its line, so it is neither a whole-line tag nor a block; {@code [[hero]]} is an escape.</li>
+     * <li>intl.md: the cta (non-ASCII label and href) and the hero (non-ASCII body and action): 2.</li>
+     * <li>tight.md: {@code [contact]} (no form, tight under its paragraph) and the two ctas on adjacent lines: 3.
+     *     The cta on a list item's indented continuation line is not at column 0, so it is text and no card.</li>
+     * <li>closing.md: the hero that ends the text with no newline after its closer: 1.</li>
+     * </ul>
      */
     private static final Map<String, Integer> CARDS = Map.of(
             "home.md", 3,
             "portfolio.md", 1,
             "about.md", 0,
-            "notes.md", 0);
+            "notes.md", 0,
+            "intl.md", 2,
+            "tight.md", 3,
+            "closing.md", 1);
 
     @BeforeEach
     void logIn() {

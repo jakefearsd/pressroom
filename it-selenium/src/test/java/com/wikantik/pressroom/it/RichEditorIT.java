@@ -83,7 +83,7 @@ class RichEditorIT extends PressroomIT {
         AdminApp.awaitEditor();
         $(Editor.ROOT).should(exist);
         Editor.choosePreview(Editor.PREVIEW_OFF);
-        Editor.useRich();
+        $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich")); // the default
         $(Editor.ROOT).shouldBe(visible);
     }
 
@@ -91,7 +91,7 @@ class RichEditorIT extends PressroomIT {
         openPath(PagesMediaApp.newPage(WEBLOG_HANDLE));
         PagesMediaApp.awaitPageEditor();
         Editor.choosePreview(Editor.PREVIEW_OFF);
-        Editor.useRich();
+        $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich")); // the default
         $(Editor.ROOT).shouldBe(visible);
     }
 
@@ -495,7 +495,7 @@ class RichEditorIT extends PressroomIT {
         openPath(PagesMediaApp.pages(handle) + "/" + pageId);
         PagesMediaApp.awaitPageEditor();
         Editor.choosePreview(Editor.PREVIEW_OFF);
-        Editor.useRich();
+        $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich")); // the default
         $(Editor.ROOT).shouldBe(visible);
     }
 
