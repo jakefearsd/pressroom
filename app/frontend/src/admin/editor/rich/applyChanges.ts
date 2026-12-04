@@ -1,5 +1,9 @@
 import { isolateHistory } from '@codemirror/commands';
+import { Annotation, type AnnotationType } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+
+/** Marks a transaction as a Rich write (applyChanges), which the edge guard leaves alone: it is a card action, not typing. */
+export const richWrite: AnnotationType<boolean> = Annotation.define<boolean>();
 
 export interface TextChange { from: number; to: number; insert: string; }
 export interface ApplyOptions {
@@ -35,7 +39,7 @@ export function applyChanges(view: EditorView, changes: readonly TextChange[], o
     ...(options.selection === undefined ? {} : { selection: options.selection }),
     userEvent: options.userEvent ?? 'input.rich',
     scrollIntoView: options.scrollIntoView === true,
-    annotations: isolateHistory.of('full')
+    annotations: [isolateHistory.of('full'), richWrite.of(true)]
   });
   return true;
 }

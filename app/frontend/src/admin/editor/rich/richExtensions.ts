@@ -1,8 +1,9 @@
 import { EditorState, type Extension, type StateField } from '@codemirror/state';
 import { cardScanField } from './cardScanField';
 import { cardField } from './cardField';
-import { cardKeymap, cardSelectionFocus } from './cardKeys';
+import { cardFocusArrival, cardKeymap, cardSelectionFocus } from './cardKeys';
 import { cardActionState } from './cardWidget';
+import { edgeGuard } from './edgeGuard';
 import type { EditorCommand } from './commandRegistry';
 import { richHostFacet, type RichHost } from './richHost';
 import { richTheme } from './richTheme';
@@ -20,7 +21,7 @@ import { unparsedGutter } from './unparsedGutter';
 export function richExtensions(host: RichHost, runCommand: (command: EditorCommand, range: SlashRange) => void = () => undefined): Extension {
   const slash = slashCompletion(runCommand);
   return [
-    richHostFacet.of(host), cardScanField, shownAsTextField, cardField, cardActionState, cardKeymap(), cardSelectionFocus,
+    richHostFacet.of(host), cardScanField, shownAsTextField, cardField, cardActionState, cardKeymap(), cardSelectionFocus, cardFocusArrival, edgeGuard,
     unparsedGutter(), richTheme, slashTheme, slashDismissal, EditorState.languageData.of(() => [{ autocomplete: slash }])
   ];
 }

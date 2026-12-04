@@ -109,7 +109,22 @@ class RichEditorIT extends PressroomIT {
             assertTrue(Math.abs(centre - first) <= 2, where + ": " + child.get(0) + " is centred at " + centre
                     + "px, the first control at " + first + "px; all: " + tops);
         }
+        // One row is also one row's height, and nothing sticks out sideways (a clipped control has the same centre).
+        List<Number> box = executeJavaScript(TOOLBAR_BOX);
+        double scrollWidth = box.get(0).doubleValue();
+        double clientWidth = box.get(1).doubleValue();
+        double height = box.get(2).doubleValue();
+        double tallest = box.get(3).doubleValue();
+        assertTrue(scrollWidth <= clientWidth, where + ": the toolbar overflows sideways, " + scrollWidth + "px in " + clientWidth + "px");
+        assertTrue(height < 2 * tallest, where + ": the toolbar is " + height + "px tall, its tallest control " + tallest + "px");
     }
+
+    /** The toolbar's scroll width, client width and height, and the height of its tallest visible child. */
+    private static final String TOOLBAR_BOX =
+            "var tb = document.querySelector('#editorToolbar');"
+                    + "var tallest = Array.from(tb.children).filter(function (e) { return e.getClientRects().length > 0; })"
+                    + ".reduce(function (m, e) { return Math.max(m, e.getBoundingClientRect().height); }, 0);"
+                    + "return [tb.scrollWidth, tb.clientWidth, tb.getBoundingClientRect().height, tallest];";
 
     /** Spec 2.2: with the preview Side-by-side at 1400px the whole toolbar, Rich | Source included, is one row. */
     @Test
@@ -364,6 +379,110 @@ class RichEditorIT extends PressroomIT {
         Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> Editor.getText().startsWith("Word"));
         assertEquals("Word\n\n" + card + "\n\nOutro.", Editor.getText());
         Editor.card("cta").shouldBe(visible);
+    }
+
+    /**
+     * Review I-1, in Chrome: on a page that starts with a card the editor's caret is at the card's first position, so
+     * Tab from the title into the editor puts it on the card. Typing there starts a paragraph after the card; the tag
+     * is never glued to the typed word (it was: {@code Word[cta ...]}, and the card dissolved into text).
+     */
+    @Test
+    void typingOnACardFirstPageReachedByTab() {
+        openEntryEditor();
+        String card = "[cta href=\"https://example.com\" label=\"Go\"]";
+        Editor.setText(card + "\n\nOutro.");
+        Editor.card("cta").shouldBe(visible);
+        AdminApp.titleField().click();
+        for (int i = 0; i < 60 && !focusInEditor(); i++) {
+            actions().sendKeys(Keys.TAB).perform();
+        }
+        assertTrue(focusInEditor(), "Tab reached the editor from the title");
+        actions().sendKeys("Word").perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> Editor.getText().contains("Word"));
+        assertEquals(card + "\n\nWord\n\nOutro.", Editor.getText());
+        Editor.card("cta").shouldBe(visible);
+    }
+
+    /**
+     * Review I-1 and I-4, in Chrome, at the start of a section's first body line: Ctrl+Backspace and Backspace each
+     * focus the top bar and change nothing (Ctrl+Backspace glued the body line onto the opener); a held Backspace's
+     * repeats on the focused bar do nothing (the next repeat deleted the whole section); a fresh press deletes it, and
+     * Ctrl+Z brings it back. The key repeat is dispatched to the bar as Chrome sends it ({@code repeat: true}): WebDriver
+     * cannot hold a key down long enough for the operating system to repeat it.
+     */
+    @Test
+    void backspaceAtTheTopOfASectionBodyTakesAFreshPress() {
+        openEntryEditor();
+        String text = "Intro.\n\n[section tone=\"soft\"]\nBody line.\n[/section]\n\nEnd.";
+        Editor.setText(text);
+        $(".pressroom-editor .rich-band[data-block='section']").shouldBe(visible);
+        $$(".pressroom-editor .cm-line.rich-section-line").findBy(Condition.text("Body line.")).click();
+        actions().sendKeys(Keys.HOME).perform();
+
+        actions().keyDown(Keys.CONTROL).sendKeys(Keys.BACK_SPACE).keyUp(Keys.CONTROL).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "rich-band".equals(focusedClass()));
+        assertEquals(text, Editor.getText(), "Ctrl+Backspace at the body's start changed nothing");
+
+        // Back to the start of the body line, then one Backspace: the bar again, nothing changed.
+        actions().sendKeys(Keys.ARROW_DOWN).perform();
+        assertTrue(editorHasFocus(), "ArrowDown from the top bar goes into the body");
+        actions().sendKeys(Keys.BACK_SPACE).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "rich-band".equals(focusedClass()));
+        assertEquals(text, Editor.getText(), "the first Backspace only focuses the bar");
+
+        for (int i = 0; i < 3; i++) {
+            executeJavaScript("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',"
+                    + " { key: 'Backspace', code: 'Backspace', repeat: true, bubbles: true, cancelable: true }));");
+        }
+        assertEquals(text, Editor.getText(), "a held Backspace's repeats on the bar delete nothing");
+        assertEquals("rich-band", focusedClass(), "the bar keeps focus");
+
+        actions().sendKeys(Keys.BACK_SPACE).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "Intro.\n\nEnd.".equals(Editor.getText()));
+        actions().keyDown(Keys.CONTROL).sendKeys("z").keyUp(Keys.CONTROL).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> text.equals(Editor.getText()));
+    }
+
+    /**
+     * Ctrl+C and Ctrl+X on a focused card, in Chrome. Characterisation test: copy and cut on a card shipped with the
+     * keys task (unit tests dispatch the events), and the review settled on a minimal page that Chrome aims both at the
+     * focused card; this holds it in the real editor. A listener on the document, after the card's own, records what
+     * each event carried.
+     */
+    @Test
+    void copyAndCutOnAFocusedCard() {
+        openEntryEditor();
+        String card = "[cta href=\"https://example.com\" label=\"Go\"]";
+        String text = "Intro.\n\n" + card + "\n\nOutro.";
+        Editor.setText(text);
+        executeJavaScript("window.richClipboard = [];"
+                + "['copy', 'cut'].forEach(function (kind) { document.addEventListener(kind, function (e) {"
+                + " window.richClipboard.push([kind, e.defaultPrevented, e.clipboardData.getData('text/plain')]); }); });");
+        Editor.card("cta").$(".rich-card-label").click();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "cta".equals(focusedCard()));
+
+        actions().keyDown(Keys.CONTROL).sendKeys("c").keyUp(Keys.CONTROL).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> clipboardEvents().size() == 1);
+        assertEquals(List.of("copy", true, card), clipboardEvents().get(0), "copy carried the card's text");
+        assertEquals(text, Editor.getText(), "copy changed nothing");
+        assertEquals("cta", focusedCard(), "the card keeps focus after a copy");
+
+        actions().keyDown(Keys.CONTROL).sendKeys("x").keyUp(Keys.CONTROL).perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> clipboardEvents().size() == 2);
+        assertEquals(List.of("cut", true, card), clipboardEvents().get(1), "cut carried the card's text");
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "Intro.\n\nOutro.".equals(Editor.getText()));
+        $("#editorUndoNotice").shouldHave(Condition.text("Deleted"));
+    }
+
+    private static List<List<Object>> clipboardEvents() {
+        return executeJavaScript("return window.richClipboard;");
+    }
+
+    /** True when focus is anywhere in the editor's content: its own contenteditable, or a card or bar inside it. */
+    private static boolean focusInEditor() {
+        Boolean focused = executeJavaScript("var c = document.querySelector('.pressroom-editor .cm-content');"
+                + "return c !== null && c.contains(document.activeElement);");
+        return Boolean.TRUE.equals(focused);
     }
 
     /**

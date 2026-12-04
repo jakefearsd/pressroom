@@ -73,6 +73,8 @@ export function switchWriteMode(view: EditorView, mode: WriteMode): boolean {
   const top = topVisibleOffset(view);
   const cardStart = mode === 'rich' ? cardStartAroundCaret(view) : null;
   const hadFocus = view.hasFocus;
+  // A focused card or bar is inside the editor but not its text: its DOM goes with the switch to Source (review I-5).
+  const inside = view.dom.contains(view.root.activeElement);
   view.dispatch({
     ...(cardStart === null ? {} : { selection: { anchor: cardStart } }),
     effects: [
@@ -82,6 +84,10 @@ export function switchWriteMode(view: EditorView, mode: WriteMode): boolean {
       EditorView.scrollIntoView(top, { y: 'start', yMargin: 0 })
     ]
   });
-  if (cardStart !== null && hadFocus) focusCard(view, cardStart);
+  if (cardStart !== null && hadFocus) {
+    focusCard(view, cardStart);
+  } else if (inside && !view.dom.contains(view.root.activeElement)) {
+    view.focus();
+  }
   return true;
 }

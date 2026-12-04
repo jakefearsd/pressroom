@@ -1,11 +1,15 @@
-import { EditorState, type Extension } from '@codemirror/state';
+import { EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { cursorCharRight } from '@codemirror/commands';
+import {
+  cursorCharRight, deleteCharBackward, deleteCharForward, deleteGroupBackward, deleteGroupForward, deleteLineBoundaryBackward,
+  deleteLineBoundaryForward, history, redo, undo
+} from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxTree } from '@codemirror/language';
 import { buildCardState, cardField, type CardState } from '../../../../src/admin/editor/rich/cardField';
 import { flattenCards, scanCards } from '../../../../src/admin/editor/rich/cardScan';
 import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
+import { drawnParts } from '../../../../src/admin/editor/rich/drawn';
 import { SectionBarWidget } from '../../../../src/admin/editor/rich/sectionBands';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { showAsText, shownAsTextField } from '../../../../src/admin/editor/rich/shownAsText';
@@ -123,6 +127,89 @@ describe('the card field', () => {
         }
       }
     }
+  }, 120_000);
+
+  it('random author input in a mounted editor never changes a drawn block\'s text, and the field still equals a rebuild (review I-1)', async () => {
+    const seed = Number(process.env['CARD_SEED'] ?? Date.now() % 1_000_000);
+    console.info(`edge property test: CARD_SEED=${String(seed)}`);
+    const transactions: Transaction[] = [];
+    const recorder = EditorView.updateListener.of((u) => { transactions.push(...u.transactions); });
+    const deletes = [deleteCharBackward, deleteCharForward, deleteGroupBackward, deleteGroupForward, deleteLineBoundaryBackward, deleteLineBoundaryForward];
+    let edgeSteps = 0;
+    let focusChecks = 0;
+    for (const [index, doc] of loadCorpus().entries()) {
+      const rnd = mulberry32(seed + 7919 * (index + 1));
+      const view = new EditorView({ parent: document.body, state: EditorState.create({ doc: doc.text, extensions: [history(), extensions, recorder] }) });
+      const pick = <T,>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)] as T;
+      for (let step = 0; step < 120; step++) {
+        const where = `CARD_SEED=${String(seed)}, ${doc.name}, step ${String(step)}`;
+        const parts = drawnParts(view.state);
+        // Mostly on a drawn block's edge, where the hazard is; sometimes anywhere, or a range.
+        const roll = rnd();
+        if (roll < 0.45 && parts.length > 0) {
+          const part = pick(parts);
+          view.focus();
+          view.dispatch({ selection: { anchor: rnd() < 0.5 ? part.from : part.to } });
+          edgeSteps += 1;
+          // The caret come to rest on a drawn block's edge with the text focused: the block takes focus (when it is drawn in the DOM).
+          await Promise.resolve();
+          const shown = [...view.contentDOM.querySelectorAll('.rich-card, .rich-band, .rich-band-end')].find((el) => view.posAtDOM(el) === part.from);
+          if (shown !== undefined) {
+            expect(document.activeElement, `${where}: focus on the block`).toBe(shown);
+            focusChecks += 1;
+          }
+        } else if (roll < 0.6) {
+          view.focus();
+          view.dispatch({ selection: { anchor: Math.floor(rnd() * (view.state.doc.length + 1)) } });
+        } else if (roll < 0.65) {
+          const a = Math.floor(rnd() * (view.state.doc.length + 1));
+          view.dispatch({ selection: { anchor: a, head: Math.floor(rnd() * (view.state.doc.length + 1)) } });
+        }
+        transactions.length = 0;
+        const action = rnd();
+        const { from, to } = view.state.selection.main;
+        if (action < 0.35) {
+          const kind = pick(['input.type', 'input.type', 'input.paste', 'input.drop', 'input.complete', 'input.type.compose']);
+          const insert = pick(['x', '[', ' ', '\n', 'é', 'word', '[contact]', 'two\nlines', '\n[/section]']);
+          view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: kind });
+        } else if (action < 0.8) {
+          pick(deletes)(view);
+        } else if (action < 0.88) {
+          view.dispatch({ changes: { from, to }, userEvent: 'delete.cut' });
+        } else if (action < 0.94) {
+          undo(view);
+        } else {
+          redo(view);
+        }
+        await Promise.resolve();
+        try {
+          for (const tr of transactions) {
+            if (!tr.docChanged || tr.annotation(Transaction.userEvent) === undefined || tr.isUserEvent('undo') || tr.isUserEvent('redo')) continue;
+            for (const part of drawnParts(tr.startState)) {
+              const text = tr.startState.doc.sliceString(part.from, part.to);
+              const a = tr.changes.mapPos(part.from, 1);
+              const b = tr.changes.mapPos(part.to, -1);
+              const whole = tr.newDoc.sliceString(a, b) === text && tr.newDoc.lineAt(a).from === a && tr.newDoc.lineAt(b).to === b;
+              const block = part.bar === null ? part : part.card;
+              const goneWithSelection = tr.changes.mapPos(block.from, 1) >= tr.changes.mapPos(block.to, -1)
+                && tr.startState.selection.ranges.some((r) => !r.empty && r.from <= block.from && block.to <= r.to);
+              expect({ where, part: text, ok: whole || goneWithSelection }).toEqual({ where, part: text, ok: true });
+            }
+          }
+          const field = view.state.field(cardField);
+          expect(field.scan, where).toEqual(scanCards(view.state.doc.toString()));
+          expect(drawn(field), where).toEqual(drawn(buildCardState(view.state)));
+          const { head, anchor } = view.state.selection.main;
+          expect(drawn(field).filter(([f, t]) => (f < head && head < t) || (f < anchor && anchor < t)), where).toEqual([]);
+        } catch (e) {
+          if (e instanceof Error && !e.message.includes(where)) e.message = `${where}: ${e.message}`;
+          throw e;
+        }
+      }
+      view.destroy();
+    }
+    expect(edgeSteps).toBeGreaterThan(100);
+    expect(focusChecks).toBeGreaterThan(50);
   }, 120_000);
 
   it('a pasted block on its own lines becomes a card; mid-paragraph it stays text', () => {

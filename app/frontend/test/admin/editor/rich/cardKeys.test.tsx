@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { deleteCharBackward } from '@codemirror/commands';
 import { EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { cardAt, scanCards } from '../../../../src/admin/editor/rich/cardScan';
@@ -135,8 +136,9 @@ describe('the arrow keys step onto a card and past it', () => {
     const two = `${CONTACT}\n${SUBPAGES}`;
     await openRich(two);
     verticalByLine();
+    // The caret on the first card's first position, the editor focused: the card takes focus (review I-1).
     caretAt(0);
-    await userEvent.keyboard('{ArrowDown}');
+    await act(async () => { await Promise.resolve(); });
     expect(focusedBlock()).toBe('contact');
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedBlock()).toBe('subpages');
@@ -243,23 +245,37 @@ describe('on a focused card', () => {
     expect(doc()).toBe(original);
   });
 
-  it('Ctrl+S, Ctrl+Enter, Ctrl+/ and Ctrl+E are left to the page, Ctrl+C and Ctrl+A change nothing', async () => {
+  it('Ctrl+S, Ctrl+Enter, Ctrl+/ and Ctrl+E are left to the page, Ctrl+C changes nothing', async () => {
     await focusHero();
     await userEvent.keyboard('{Control>}s{/Control}');
     await screen.findByText('Draft saved');
     expect(state.requests.filter((r) => r.method === 'PATCH')).toHaveLength(1);
     expect(lastRequest('PATCH')).toBeDefined();
-    for (const chord of ['{Control>}c{/Control}', '{Control>}a{/Control}', '{Meta>}x{/Meta}', '{Alt>}q{/Alt}']) {
+    for (const chord of ['{Control>}c{/Control}', '{Meta>}x{/Meta}', '{Alt>}q{/Alt}']) {
       await userEvent.keyboard(chord);
     }
     expect(doc()).toBe(original);
     expect(focusedBlock()).toBe('hero');
   });
 
-  it('Ctrl+E toggles the mode from a card', async () => {
-    await focusHero();
+  it('Ctrl+E toggles the mode from a card and keyboard focus stays in the editor, the caret where the card was (review I-5)', async () => {
+    await openRich(original);
+    // Focused as the keys and the mouse focus a card: the caret on its first position, DOM focus on its root.
+    fireEvent.mouseDown(card('hero').querySelector('.rich-card-summary') as HTMLElement, { button: 0 });
+    expect(focusedBlock()).toBe('hero');
     await userEvent.keyboard('{Control>}e{/Control}');
     expect(document.querySelector('.rich-card')).toBeNull();
+    expect(doc()).toBe(original);
+    expect(document.activeElement).toBe(cm().contentDOM);
+    expect(head()).toBe(original.indexOf('[hero'));
+  });
+
+  it('Ctrl+A selects the whole text in the editor, as from text (review minor 4)', async () => {
+    await focusHero();
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(cm().state.selection.main.from).toBe(0);
+    expect(cm().state.selection.main.to).toBe(original.length);
+    expect(document.activeElement).toBe(cm().contentDOM);
     expect(doc()).toBe(original);
   });
 });
@@ -307,6 +323,149 @@ describe('Backspace and Delete next to a card', () => {
     await userEvent.keyboard('{Backspace}');
     expect(document.querySelector('.rich-card[data-block="hero"]')).not.toBeNull();
     expect(doc()).toContain('[/hero]');
+  });
+});
+
+describe('the caret on a drawn block\'s edge with the editor focused (review I-1)', () => {
+  const settle = () => act(async () => { await Promise.resolve(); });
+  const SECTION_TEXT = 'Intro.\n\n[section tone="soft"]\nBody\n[/section]\n\nEnd';
+  const topBar = () => document.querySelector<HTMLElement>('.rich-band') as HTMLElement;
+
+  it('focus arriving in the editor on a page that starts with a card focuses the card; a letter then starts a paragraph after it', async () => {
+    const original = `${HERO}\n\nPara`;
+    await openRich(original);
+    expect(head()).toBe(0);
+    act(() => { cm().contentDOM.focus(); });
+    await settle();
+    expect(focusedBlock()).toBe('hero');
+    await userEvent.keyboard('x');
+    expect(doc()).toBe(`${HERO}\n\nx\n\nPara`);
+  });
+
+  it('undo from text that puts the caret back on a card focuses the card, and the next letter does not dissolve it', async () => {
+    const original = `Intro.\n\n${CONTACT}\n\nEnd`;
+    await openRich(original);
+    fireEvent.mouseDown(card('contact').querySelector('.rich-card-summary') as HTMLElement, { button: 0 });
+    await userEvent.keyboard('y');
+    expect(inText()).toBe(true);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    await settle();
+    expect(doc()).toBe(original);
+    expect(focusedBlock()).toBe('contact');
+    await userEvent.keyboard('z');
+    expect(doc()).toBe(`Intro.\n\n${CONTACT}\n\nz\n\nEnd`);
+  });
+
+  it('a caret left on a top bar\'s end (as undo leaves it) focuses the bar, and no Backspace there orphans the closer', async () => {
+    await openRich(SECTION_TEXT);
+    const barEnd = SECTION_TEXT.indexOf('\nBody');
+    // Before the focus move lands, CodeMirror's own Backspace would delete the opener line alone: the guard refuses it.
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: barEnd } }); deleteCharBackward(cm()); });
+    expect(doc()).toBe(SECTION_TEXT);
+    await settle();
+    expect(document.activeElement).toBe(topBar());
+  });
+
+  it('a whole-text replacement (the seam, a restored draft) that leaves the caret on a card with the editor focused focuses it', async () => {
+    await openRich('Plain text.');
+    caretAt(0);
+    act(() => { cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: `${CONTACT}\n\nAfter` } }); });
+    await settle();
+    expect(focusedBlock()).toBe('contact');
+  });
+
+  it('a programmatic caret move while focus is elsewhere (the title) leaves focus where it is', async () => {
+    await openRich(`Intro.\n\n${CONTACT}`);
+    const title = screen.getByDisplayValue('Rome trip');
+    act(() => { title.focus(); cm().dispatch({ selection: { anchor: doc().indexOf('[') } }); });
+    await settle();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('switching to Rich with the caret on a block\'s first position (not inside) focuses the card when the editor had focus', async () => {
+    const original = `Intro\n\n${HERO}\n\nEnd`;
+    await openIn(original, 'source');
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: original.indexOf('[hero') } }); });
+    await userEvent.keyboard('{Control>}e{/Control}');
+    await settle();
+    expect(document.activeElement).toBe(card('hero'));
+  });
+
+  it('Backspace at a card\'s last position, and Delete at its first, focus it (the first press selects)', async () => {
+    const original = `Intro\n\n${HERO}\n\nEnd`;
+    const c = cardRange(original, 'hero');
+    await openRich(original);
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: c.to }, userEvent: 'input.type' }); });
+    await userEvent.keyboard('{Backspace}');
+    expect(document.activeElement).toBe(card('hero'));
+    expect(doc()).toBe(original);
+    // Back in the text first (focus arriving on the card's edge would focus the card by itself).
+    caretAt(0);
+    await settle();
+    act(() => { cm().dispatch({ selection: { anchor: c.from }, userEvent: 'input.type' }); });
+    await userEvent.keyboard('{Delete}');
+    expect(document.activeElement).toBe(card('hero'));
+    expect(doc()).toBe(original);
+  });
+
+  for (const chord of ['{Control>}{Backspace}{/Control}', '{Shift>}{Backspace}{/Shift}', '{Alt>}{Backspace}{/Alt}']) {
+    it(`${chord} at the start of the line after a card focuses it and changes nothing`, async () => {
+      const original = `Intro\n\n${HERO}\nEnd`;
+      await openRich(original);
+      caretAt(cardRange(original, 'hero').to + 1);
+      await userEvent.keyboard(chord);
+      expect(document.activeElement).toBe(card('hero'));
+      expect(doc()).toBe(original);
+    });
+  }
+
+  for (const chord of ['{Control>}{Delete}{/Control}', '{Alt>}{Delete}{/Alt}', '{Shift>}{Delete}{/Shift}']) {
+    it(`${chord} at the end of the line before a card focuses it and changes nothing`, async () => {
+      const original = `Intro\n${HERO}\n\nEnd`;
+      await openRich(original);
+      caretAt(cardRange(original, 'hero').from - 1);
+      await userEvent.keyboard(chord);
+      expect(document.activeElement).toBe(card('hero'));
+      expect(doc()).toBe(original);
+    });
+  }
+
+  it('Ctrl+Backspace at the start of a section\'s first body line focuses the top bar and changes nothing', async () => {
+    await openRich(SECTION_TEXT);
+    caretAt(SECTION_TEXT.indexOf('Body'));
+    await userEvent.keyboard('{Control>}{Backspace}{/Control}');
+    expect(document.activeElement).toBe(topBar());
+    expect(doc()).toBe(SECTION_TEXT);
+  });
+});
+
+describe('a held key on a focused card or bar (review I-4)', () => {
+  const repeat = (target: Element, key: string) => fireEvent.keyDown(target, { key, repeat: true });
+
+  it('a repeated Backspace, Delete or Enter does nothing: only a fresh press acts', async () => {
+    const original = `Intro\n\n${HERO}\n\nEnd`;
+    await openRich(original);
+    act(() => { card('hero').focus(); });
+    for (const key of ['Backspace', 'Delete', 'Enter']) {
+      expect(repeat(card('hero'), key)).toBe(false);
+    }
+    expect(doc()).toBe(original);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(focusedBlock()).toBe('hero');
+    await userEvent.keyboard('{Backspace}');
+    expect(doc()).not.toContain('[hero');
+  });
+
+  it('on a section\'s top bar, a repeated Backspace leaves the section', async () => {
+    const original = 'Intro.\n\n[section tone="soft"]\nBody\n[/section]\n\nEnd';
+    await openRich(original);
+    caretAt(original.indexOf('Body'));
+    await userEvent.keyboard('{Backspace}');
+    const bar = document.activeElement as HTMLElement;
+    expect(bar.classList.contains('rich-band')).toBe(true);
+    repeat(bar, 'Backspace');
+    repeat(bar, 'Backspace');
+    expect(doc()).toBe(original);
   });
 });
 
@@ -623,7 +782,6 @@ describe('copy and cut on a focused card', () => {
     await openRich(original);
     act(() => { card('hero').focus(); });
     const { data, clipboardData } = clip();
-    await userEvent.keyboard('{Control>}a{/Control}x');
     fireEvent.keyDown(card('hero'), { key: 'c', ctrlKey: true });
     fireEvent.keyDown(card('hero'), { key: 'x', ctrlKey: true });
     expect(data).toEqual({});

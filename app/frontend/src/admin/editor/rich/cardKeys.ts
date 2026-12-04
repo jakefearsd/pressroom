@@ -14,53 +14,16 @@
  * so Ctrl+S, Ctrl+Enter, Ctrl+/, Ctrl+E and the browser's own chords still reach the page.
  */
 import { startCompletion } from '@codemirror/autocomplete';
-import { redo, undo } from '@codemirror/commands';
-import { Prec, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
+import { redo, selectAll, undo } from '@codemirror/commands';
+import { Prec, type EditorState, type Extension, type SelectionRange, type Transaction } from '@codemirror/state';
 import { Direction, EditorView, keymap } from '@codemirror/view';
 import { applyChanges } from './applyChanges';
 import { newParagraphAfter } from './cardActions';
 import { focusAfter, focusCard } from './cardFocus';
-import { partAt, sectionBars, type CardPart, type CardSpec } from './cardScan';
-import { cardScanField } from './cardScanField';
+import type { CardPart } from './cardScan';
+import { drawnAt, drawnParts } from './drawn';
 import { runCardAction } from './runCardAction';
-import { bandDrawn, hides, shownAsTextField, type TextRange } from './shownAsText';
-
-/** Whether the part is drawn: a card not shown as text, or a bar of a section drawn as a band (cardField's own test). */
-function isDrawn(shown: readonly TextRange[], part: CardPart): boolean {
-  return part.bar === null ? !hides(shown, part) : bandDrawn(shown, part.bars);
-}
-
-/**
- * The card or section bar drawn at `pos` (a position within its [from, to]), or null: nothing there, a section's body,
- * or something shown as text. Repeated from cardField's rule here because cardField imports the widget that imports this.
- */
-function drawnAt(state: EditorState, pos: number): CardPart | null {
-  const scan = state.field(cardScanField, false);
-  const part = scan === undefined ? null : partAt(state.doc, scan, pos);
-  return part !== null && isDrawn(state.field(shownAsTextField, false) ?? [], part) ? part : null;
-}
-
-/** Every drawn card and bar in document order (a section's top bar, its contents, its closing bar). */
-function drawnParts(state: EditorState): CardPart[] {
-  const scan = state.field(cardScanField, false);
-  const shown = state.field(shownAsTextField, false) ?? [];
-  const out: CardPart[] = [];
-  const visit = (level: readonly CardSpec[]): void => {
-    for (const card of level) {
-      if (card.kind === 'card') {
-        if (!hides(shown, card)) out.push({ card, from: card.from, to: card.to, bar: null, bars: null });
-        continue;
-      }
-      const bars = sectionBars(state.doc, card);
-      const drawn = bandDrawn(shown, bars);
-      if (drawn) out.push({ card, ...bars.top, bar: 'top', bars });
-      visit(card.children);
-      if (drawn) out.push({ card, ...bars.end, bar: 'end', bars });
-    }
-  };
-  visit(scan?.cards ?? []);
-  return out;
-}
+import { setWriteModeEffect } from './writeModeField';
 
 const ltr = (view: EditorView): boolean => view.textDirectionAt(view.state.selection.main.head) === Direction.LTR;
 
@@ -86,11 +49,21 @@ function stepOnto(view: EditorView, target: (from: SelectionRange) => SelectionR
   return true;
 }
 
-/** The first Backspace after a card (at the start of the line below it) or Delete before one focuses it. */
+/**
+ * The first Backspace after a card (at the start of the line below it), or Delete before one (at the end of the line
+ * above it), focuses it; so does Backspace with the caret on a drawn card's or bar's last position, or Delete on its
+ * first (spec 2.6: the first press selects). With any modifier too: CodeMirror's word and line deletes would otherwise
+ * delete the atomic range or join the line onto the block.
+ */
 function focusNeighbour(view: EditorView, forward: boolean): boolean {
   const { state } = view;
   const selection = state.selection.main;
   if (!selection.empty || view.composing) return false;
+  const on = drawnAt(state, selection.head);
+  if (on !== null && selection.head === (forward ? on.from : on.to)) {
+    focusCard(view, on.from);
+    return true;
+  }
   const line = state.doc.lineAt(selection.head);
   if (forward ? selection.head !== line.to || line.number === state.doc.lines : selection.head !== line.from || line.number === 1) return false;
   const card = drawnAt(state, forward ? line.to + 1 : line.from - 1);
@@ -109,23 +82,55 @@ export function cardKeymap(): Extension {
     { key: 'ArrowUp', run: (view) => stepOnto(view, (r) => view.moveVertically(r, false)) },
     { key: 'ArrowRight', run: (view) => stepOnto(view, (r) => view.moveByChar(r, ltr(view))) },
     { key: 'ArrowLeft', run: (view) => stepOnto(view, (r) => view.moveByChar(r, !ltr(view))) },
-    { key: 'Backspace', run: (view) => focusNeighbour(view, false) },
-    { key: 'Delete', run: (view) => focusNeighbour(view, true) }
+    ...['Backspace', 'Shift-Backspace', 'Mod-Backspace', 'Alt-Backspace'].map((key) => ({ key, run: (view: EditorView) => focusNeighbour(view, false) })),
+    ...['Delete', 'Shift-Delete', 'Mod-Delete', 'Alt-Delete'].map((key) => ({ key, run: (view: EditorView) => focusNeighbour(view, true) }))
   ]));
 }
 
+/** The author's own typing or deleting: the one kind of edit after which a caret on a block's edge stays in the text. */
+const typedOrDeleted = (tr: Transaction): boolean => tr.isUserEvent('input') || tr.isUserEvent('delete');
+
 /**
- * A selection the user made (a click, an arrow key) that ends as a caret within a drawn card focuses the card.
- * Deferred a microtask: a dispatch from inside an update is forbidden, and the pointer handler is still running.
+ * Focuses the drawn card or bar whose edge holds `head` once the current event is done (a microtask: a dispatch from
+ * inside an update is forbidden, and a pointer handler may still be running), if by then the caret is still that
+ * empty caret and the editor's text still has focus (so a move made while the title or a dialog has focus leaves it there).
+ */
+function focusEdgeSoon(view: EditorView, head: number): void {
+  queueMicrotask(() => {
+    const selection = view.state.selection.main;
+    if (!view.dom.isConnected || view.composing || !selection.empty || selection.head !== head || view.root.activeElement !== view.contentDOM) return;
+    const part = drawnAt(view.state, head);
+    if (part !== null) focusCard(view, part.from);
+  });
+}
+
+/**
+ * The second half of "a focused card is the caret at its first position plus DOM focus on its root" (review I-1): when
+ * the caret comes to rest on a drawn card's or bar's edge with the editor's text focused, by anything but the author's
+ * own typing and deleting (a click, an arrow, undo or redo, a whole-text replacement, a mode switch), the block takes
+ * focus, so the next key is the card's. Typing is left alone so that a hand-typed tag followed by Enter still makes a
+ * new line. The edge guard (edgeGuard.ts) keeps any edit made before focus lands from touching the hidden text.
  */
 export const cardSelectionFocus: Extension = EditorView.updateListener.of((update) => {
   const { head, empty } = update.state.selection.main;
-  if (!update.selectionSet || !empty || !update.transactions.some((tr) => tr.isUserEvent('select')) || drawnAt(update.state, head) === null) return;
-  const { view } = update;
-  queueMicrotask(() => {
-    const card = view.dom.isConnected && !view.composing && view.state.selection.main.head === head ? drawnAt(view.state, head) : null;
-    if (card !== null) focusCard(view, card.from);
-  });
+  if (!empty || drawnAt(update.state, head) === null) return;
+  const moved = update.transactions.some((tr) =>
+    (tr.selection !== undefined || tr.docChanged || tr.effects.some((e) => e.is(setWriteModeEffect))) && !typedOrDeleted(tr));
+  if (moved) focusEdgeSoon(update.view, head);
+});
+
+/**
+ * Focus arriving in the editor's text (Tab from the title, a focus() call) with the caret on a block's edge focuses the
+ * block. Read at the DOM focus event, before the browser's own placement of the selection reaches the editor: Chrome puts
+ * it after a leading block widget, on the line below, so on a page that starts with a card the author's first letters
+ * landed there instead of on the card the caret was on. A pointer press has already moved the caret before focus.
+ */
+export const cardFocusArrival: Extension = EditorView.domEventHandlers({
+  focus(event, view) {
+    const { head, empty } = view.state.selection.main;
+    if (event.target === view.contentDOM && empty && drawnAt(view.state, head) !== null) focusEdgeSoon(view, head);
+    return false;
+  }
 });
 
 /** Where the caret goes when an arrow leaves the card or bar at `from`..`to` on its way `forward`; null at the document's edge. */
@@ -172,6 +177,12 @@ function cardKey(view: EditorView, card: CardPart, event: KeyboardEvent): boolea
   const mod = event.ctrlKey || event.metaKey;
   if (mod && !event.altKey) {
     const key = event.key.toLowerCase();
+    if (key === 'a') {
+      // The whole text, as from text: the browser's own would select the card's DOM and leave the editor's caret on the card.
+      selectAll(view);
+      view.focus();
+      return true;
+    }
     if (key !== 'z' && key !== 'y') return false;
     (key === 'y' || event.shiftKey ? redo : undo)(view);
     refocus(view);
@@ -200,12 +211,14 @@ function cardKey(view: EditorView, card: CardPart, event: KeyboardEvent): boolea
     case 'ArrowUp': stepPast(view, card, false); return true;
     case 'ArrowRight': stepPast(view, card, ltr(view)); return true;
     case 'ArrowLeft': stepPast(view, card, !ltr(view)); return true;
+    // A held key's repeats are taken and do nothing (review I-4): only a fresh press edits or deletes, so a Backspace held
+    // to rub out a line, which focuses the block when it reaches it, never goes on to delete it.
     case 'Enter':
-      if (acts) runCardAction(view, card.card.from, 'edit');
+      if (acts && !event.repeat) runCardAction(view, card.card.from, 'edit');
       return true;
     case 'Backspace':
     case 'Delete':
-      if (acts) runCardAction(view, card.card.from, 'delete');
+      if (acts && !event.repeat) runCardAction(view, card.card.from, 'delete');
       return true;
     default: return false;
   }
