@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { parseShortcodes, tagsAt, walkOrder, type Attr, type Tag } from '../../../src/admin/editor/shortcodeParser';
+import { parserWork, parseShortcodes, tagsAt, walkOrder, type Attr, type Tag } from '../../../src/admin/editor/shortcodeParser';
 
 interface Fixture {
   name: string;
@@ -120,5 +120,30 @@ describe('shortcodeParser', () => {
     const tag = only(parseShortcodes(text, ['a']));
     expect(tag.attrs).toHaveLength(20001);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('the parser\'s cost (review minor 10)', () => {
+  /** How many opening tags the parser tries to read for `text`: work, not time. */
+  const work = (text: string, names: string[]) => {
+    const before = parserWork.matchOpen;
+    parseShortcodes(text, names);
+    return parserWork.matchOpen - before;
+  };
+  const page = (n: number) => Array.from({ length: n }, (_, i) => `[image id="m${String(i)}"]\n\nSee [the map](https://example.com/${String(i)}).`).join('\n\n');
+  const names = ['image', 'hero', 'section', 'contact'];
+
+  it('tags with no closer anywhere after them cost the same per tag however many there are', () => {
+    const small = work(page(200), names);
+    const large = work(page(1600), names);
+    expect(small).toBeGreaterThan(200);
+    // Linear: eight times the tags, about eight times the work (quadratic would be about 64).
+    expect(large / small).toBeLessThan(10);
+  });
+
+  it('the answer is unchanged by the shortcut: a closer after the tag is still found, and one before it never is', () => {
+    const text = '[/hero] [hero]a [image id="x"] b[/hero] [hero]tail';
+    const tags = parseShortcodes(text, names);
+    expect(tags.map((t) => [t.name, t.body])).toEqual([['hero', 'a [image id="x"] b'], ['hero', null]]);
   });
 });

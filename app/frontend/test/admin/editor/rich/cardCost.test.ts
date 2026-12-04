@@ -2,6 +2,7 @@ import { EditorState } from '@codemirror/state';
 import { buildCardState, cardField } from '../../../../src/admin/editor/rich/cardField';
 import { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
 import { scanCards } from '../../../../src/admin/editor/rich/cardScan';
+import { parserWork } from '../../../../src/admin/editor/shortcodeParser';
 import { SectionBarWidget } from '../../../../src/admin/editor/rich/sectionBands';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { createTranslate } from '../../../../src/admin/i18n/messages';
@@ -26,11 +27,12 @@ const timeline = (size: number) => `[timeline]\n${repeatTo(size - 24, EVENT, '\n
 
 /**
  * Work, not time (wall-clock ratios between a 25 KB and a 200 KB document failed about three runs in seven under a
- * parallel build): the characters the document hands out as strings (every `sliceString` of its text tree, which `toString` calls) while `run` does, and the card and bar widgets it builds. A linear field reads each character a bounded number of
+ * parallel build): the characters the document hands out as strings (every `sliceString` of its text tree, which `toString` calls) while `run` does, the
+ * opening tags the shortcode parser tries to read (its scan runs on every keystroke in Rich), and the card and bar widgets it builds. A linear field reads each character a bounded number of
  * times; one that rescans or re-slices per card grows with cards x text, which these counts show exactly, whatever
  * else the machine is doing.
  */
-function work(state: EditorState, run: () => void): { chars: number; widgets: number } {
+function work(state: EditorState, run: () => void): Work {
   const leaf = Object.getPrototypeOf(state.doc) as { sliceString: (...a: unknown[]) => string };
   const big = Object.getPrototypeOf(EditorState.create({ doc: Array.from({ length: 600 }, () => 'x').join('\n') }).doc) as typeof leaf;
   let chars = 0;
@@ -51,16 +53,19 @@ function work(state: EditorState, run: () => void): { chars: number; widgets: nu
     });
   });
   const before = CardWidget.constructed + SectionBarWidget.constructed;
+  const parsedBefore = parserWork.matchOpen;
   try {
     run();
   } finally {
     spies.forEach((spy) => { spy.mockRestore(); });
   }
-  return { chars, widgets: CardWidget.constructed + SectionBarWidget.constructed - before };
+  return { chars, parse: parserWork.matchOpen - parsedBefore, widgets: CardWidget.constructed + SectionBarWidget.constructed - before };
 }
 
 /** The work of a full build, and of the field's update for one keystroke in the middle of the text. */
-function costs(text: string): { build: { chars: number; widgets: number }; keystroke: { chars: number; widgets: number } } {
+interface Work { chars: number; parse: number; widgets: number; }
+
+function costs(text: string): { build: Work; keystroke: Work } {
   const state = EditorState.create({ doc: text, extensions: richExtensions(host) });
   const middle = Math.floor(text.length / 2);
   return {
@@ -95,14 +100,26 @@ describe('the cost of the card field', () => {
       const s = costs(small);
       const l = costs(large);
       const ratio = (a: number, b: number) => b / Math.max(1, a);
-      const ratios = { build: ratio(s.build.chars, l.build.chars), keystroke: ratio(s.keystroke.chars, l.keystroke.chars) };
+      const ratios = {
+        build: ratio(s.build.chars, l.build.chars), keystroke: ratio(s.keystroke.chars, l.keystroke.chars),
+        parse: ratio(s.keystroke.parse, l.keystroke.parse), widgets: ratio(s.build.widgets, l.build.widgets)
+      };
       report.push(`${shape}: build ${String(s.build.chars)} -> ${String(l.build.chars)} chars (x${ratios.build.toFixed(2)}), `
         + `keystroke ${String(s.keystroke.chars)} -> ${String(l.keystroke.chars)} chars (x${ratios.keystroke.toFixed(2)}), `
+        + `parse ${String(s.keystroke.parse)} -> ${String(l.keystroke.parse)} tags tried (x${ratios.parse.toFixed(2)}), `
         + `widgets ${String(s.build.widgets)} -> ${String(l.build.widgets)}`);
       // Per unit of text growth: linear is about 1 (up to 1.4 with a card's own text), quadratic about 8.
       const growth = large.length / small.length;
-      expect({ shape, build: ratios.build / growth <= 1.75, keystroke: ratios.keystroke / growth <= 1.75, report })
-        .toEqual({ shape, build: true, keystroke: true, report });
+      // The parser's work and the widgets built grow with the text too (one timeline: one widget at both sizes). Not for
+      // the repeated corpus: its texts' heroes do not balance once repeated, and the parser (as the Java one does) pairs
+      // the first with the last closer of the whole text, so at 200 KB one hero holds 189 KB: its structure, and the
+      // parse of it, is not in proportion to the text.
+      const proportional = shape !== 'corpus';
+      expect(l.keystroke.parse).toBeGreaterThan(0);
+      expect({
+        shape, build: ratios.build / growth <= 1.75, keystroke: ratios.keystroke / growth <= 1.75,
+        parse: !proportional || ratios.parse / growth <= 1.75, widgets: ratios.widgets / growth <= 1.75, report
+      }).toEqual({ shape, build: true, keystroke: true, parse: true, widgets: true, report });
     }
     console.info(report.join('\n'));
   }, 60_000);

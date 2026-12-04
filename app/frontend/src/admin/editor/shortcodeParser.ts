@@ -84,8 +84,12 @@ function plainRunEnd(text: string, at: number): number {
   return p;
 }
 
+/** How many times the parser has tried to read an opening tag (the cost tests count work, not time). */
+export const parserWork = { matchOpen: 0 };
+
 /** OPEN_TAG, anchored at `at` (which holds a '['): the opening tag there, or null. */
 function matchOpen(text: string, at: number): Open | null {
+  parserWork.matchOpen += 1;
   let p = at + 1;
   const doubled = text.charAt(p) === '[';
   if (doubled) p++;
@@ -161,13 +165,38 @@ class CloserScan {
   }
 }
 
-/** The start of the `[/name]` closing the tag whose body begins at `from`, or -1 (port of findMatchingCloser). */
-function findMatchingCloser(text: string, name: string, from: number): number {
+/** Whether `text` holds the closer `[/name]` (any case) at `idx`: the scan's own test. */
+const closerHere = (text: string, idx: number, closer: string): boolean => text.substr(idx, closer.length).toLowerCase() === closer;
+
+/** The last position of `text` holding the closer, or -1: found once per level text and name (`lastClosers` is that level's). */
+function lastCloser(text: string, closer: string, lastClosers: Map<string, number>): number {
+  let last = lastClosers.get(closer);
+  if (last === undefined) {
+    last = -1;
+    for (let idx = text.lastIndexOf('['); idx >= 0; idx = idx === 0 ? -1 : text.lastIndexOf('[', idx - 1)) {
+      if (closerHere(text, idx, closer)) {
+        last = idx;
+        break;
+      }
+    }
+    lastClosers.set(closer, last);
+  }
+  return last;
+}
+
+/**
+ * The start of the `[/name]` closing the tag whose body begins at `from`, or -1 (port of findMatchingCloser). With no
+ * closer text at or after `from` the scan below can only answer -1 (only a closer moves its depth or its answers), so
+ * that case returns at once: a page of closerless tags (`[image]`) is linear, not a walk to the end per tag (review
+ * minor 10). The answer is the Java parser's in every case; the shared fixtures hold it.
+ */
+function findMatchingCloser(text: string, name: string, from: number, lastClosers: Map<string, number>): number {
   const closer = `[/${name}]`;
+  if (lastCloser(text, closer, lastClosers) < from) return -1;
   const scan = new CloserScan();
   let pos = from;
   for (let idx = text.indexOf('[', pos); idx >= 0; idx = text.indexOf('[', pos)) {
-    if (text.substr(idx, closer.length).toLowerCase() === closer) {
+    if (closerHere(text, idx, closer)) {
       pos = scan.closerAt(text, idx, closer.length);
       continue;
     }
@@ -190,6 +219,7 @@ function findMatchingCloser(text: string, name: string, from: number): number {
 function parseLevel(text: string, base: number, names: ReadonlySet<string>, depth: number): Tag[] {
   const tags: Tag[] = [];
   if (depth > MAX_NESTING_DEPTH) return tags;
+  const lastClosers = new Map<string, number>();
   let last = 0;
   while (last < text.length) {
     const open = nextOpen(text, last);
@@ -203,7 +233,7 @@ function parseLevel(text: string, base: number, names: ReadonlySet<string>, dept
       last = open.end + 1; // [[name ...]] is the escape: literal text
       continue;
     }
-    const tag = buildTag(text, base, names, depth, open, name);
+    const tag = buildTag(text, base, names, depth, open, name, lastClosers);
     tags.push(tag);
     last = tag.to - base;
   }
@@ -219,14 +249,14 @@ function nextOpen(text: string, from: number): Open | null {
   return null;
 }
 
-function buildTag(text: string, base: number, names: ReadonlySet<string>, depth: number, open: Open, name: string): Tag {
+function buildTag(text: string, base: number, names: ReadonlySet<string>, depth: number, open: Open, name: string, lastClosers: Map<string, number>): Tag {
   const selfClosing = isSelfClosing(open);
   let attrText = open.attrText;
   if (selfClosing) {
     const stripped = stripTrailing(attrText);
     if (stripped.endsWith('/')) attrText = stripped.slice(0, -1);
   }
-  const closerAt = selfClosing ? -1 : findMatchingCloser(text, name, open.end);
+  const closerAt = selfClosing ? -1 : findMatchingCloser(text, name, open.end, lastClosers);
   const tagStart = open.start + (open.doubled ? 1 : 0); // "[[name]" with no closing pair: the first bracket is text
   const tag: Tag = {
     name, from: base + tagStart, to: base + open.end, openEnd: base + open.end,
