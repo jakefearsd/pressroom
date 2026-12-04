@@ -314,7 +314,7 @@ class PageIT extends PressroomIT {
         openPageEditorInWriteMode();
         Editor.setText("## Field notes\n\nSome *emphasis*.");
 
-        $(Editor.PREVIEW_SIDE).should(visible).click();
+        Editor.choosePreview(Editor.PREVIEW_SIDE);
         switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
         $("link[rel='stylesheet'][href*='journal']").should(exist);
         $(PREVIEW_ARTICLE + " h2").shouldHave(text("Field notes"), RENDER);
@@ -329,7 +329,7 @@ class PageIT extends PressroomIT {
         // The mode is remembered in localStorage for the whole install, so a
         // test that left preview mode on would hide .editor-write from every
         // later test in this browser.
-        $(Editor.PREVIEW_OFF).click();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
     }
 
     /**
@@ -415,13 +415,13 @@ class PageIT extends PressroomIT {
         openSitePageEditor("Some words.", false);
         try {
             $("#page_bean_title").setValue("<b>A & B</b>");
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> {
                 $("#previewTitle").shouldHave(exactText("<b>A & B</b>"), RENDER);
                 $$("#previewTitle b").shouldHave(CollectionCondition.size(0));
             });
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -434,7 +434,7 @@ class PageIT extends PressroomIT {
     void aLinkClickDoesNotNavigateTheFrame() throws Exception {
         openSitePageEditor("[Elsewhere](" + baseUrl() + "/" + WEBLOG_HANDLE + "/)", false);
         try {
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             String before = fromPreview(() -> {
                 $("#previewArticle a").should(exist, RENDER);
                 executeJavaScript("window.pressroomStayed = true;");
@@ -444,7 +444,7 @@ class PageIT extends PressroomIT {
             });
             assertTheShellStayed(before, "after a link click");
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -458,7 +458,7 @@ class PageIT extends PressroomIT {
     void aFormSubmitInThePreviewIsPrevented() throws Exception {
         openSitePageEditor("Some words.", false);
         try {
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             String before = fromPreview(() -> {
                 $(".st-footer form.site-search").should(exist, RENDER);
                 executeJavaScript("window.pressroomStayed = true;"
@@ -488,7 +488,7 @@ class PageIT extends PressroomIT {
                         "the shell leaves a button outside a form alone");
             });
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -498,7 +498,7 @@ class PageIT extends PressroomIT {
         openSitePageEditor("Some words.", false);
         try {
             $("#page_bean_title").setValue("First title");
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> {
                 $("article.st-page.st-wrap h1#previewTitle").shouldHave(exactText("First title"), RENDER);
                 executeJavaScript("window.pressroomStayed = true;");
@@ -510,7 +510,7 @@ class PageIT extends PressroomIT {
                         "the title changed without reloading the shell");
             });
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -523,8 +523,8 @@ class PageIT extends PressroomIT {
         openSitePageEditor("[hero side=\"left\" image=\"{IMG}\"]\n## Side by side\n"
                 + "The picture is on the left and these words are beside it.\n[/hero]", true);
         try {
-            $(Editor.PREVIEW_SIDE).click();
-            $(Editor.WIDTH_DESKTOP).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
+            Editor.choosePreview(Editor.WIDTH_DESKTOP);
             inPreview(() -> {
                 $("article.st-page.st-wrap #previewArticle .pb-hero-left .pb-hero-media img").should(exist, RENDER);
                 awaitImages();
@@ -536,7 +536,7 @@ class PageIT extends PressroomIT {
                         && number(desk, "bodyTop") < number(desk, "mediaBottom"),
                         "at Desktop the picture and the text are side by side: " + desk);
             });
-            $(Editor.WIDTH_PHONE).click();
+            Editor.choosePreview(Editor.WIDTH_PHONE);
             inPreview(() -> {
                 assertEquals(390L, ((Number) executeJavaScript("return window.innerWidth;")).longValue());
                 Map<String, Object> phone = heroBoxes();
@@ -545,7 +545,7 @@ class PageIT extends PressroomIT {
                         "at Phone the picture and the text are stacked: " + phone);
             });
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -560,7 +560,7 @@ class PageIT extends PressroomIT {
                 + "[cta href=\"https://example.com/book\" label=\"The second block\"]\n\n"
                 + "[section tone=\"soft\"]\nThe third block.\n[/section]", false);
         try {
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> {
                 $("#previewArticle").shouldHave(text("The third block."), RENDER);
                 executeJavaScript("Array.from(document.querySelectorAll('#previewArticle p'))"
@@ -569,7 +569,7 @@ class PageIT extends PressroomIT {
             com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
                     .until(driver -> "[section tone=\"soft\"]".equals(caretLine()));
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -592,7 +592,7 @@ class PageIT extends PressroomIT {
         }
         openSitePageEditor(body.toString(), false);
         try {
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> $("#previewArticle").shouldHave(text("word79"), RENDER));
             com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> Boolean.TRUE.equals(executeJavaScript(
                     "var want = arguments[0]; var s = document.querySelector('.pressroom-editor .cm-scroller');"
@@ -617,7 +617,7 @@ class PageIT extends PressroomIT {
                 });
             });
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -637,8 +637,8 @@ class PageIT extends PressroomIT {
                 throw new IllegalStateException(e);
             }
             try {
-                $(Editor.PREVIEW_SIDE).click();
-                $(Editor.WIDTH_PHONE).click();
+                Editor.choosePreview(Editor.PREVIEW_SIDE);
+                Editor.choosePreview(Editor.WIDTH_PHONE);
                 inPreview(() -> $("#previewArticle").shouldHave(text("The end."), RENDER));
                 Map<String, Object> editor = executeJavaScript("var s = document.querySelector('.pressroom-editor .cm-scroller');"
                         + "return {height: s.scrollHeight, client: s.clientHeight};");
@@ -663,8 +663,8 @@ class PageIT extends PressroomIT {
                             "the preview stayed where it was scrolled: " + before + "px before typing, " + after + "px after");
                 });
             } finally {
-                $(Editor.WIDTH_DESKTOP).click();
-                $(Editor.PREVIEW_OFF).click();
+                Editor.choosePreview(Editor.WIDTH_DESKTOP);
+                Editor.choosePreview(Editor.PREVIEW_OFF);
             }
         });
     }
@@ -679,7 +679,7 @@ class PageIT extends PressroomIT {
         openSitePageEditor("A paragraph to find.\n\n[section tone=\"soft\"]\n<audio controls></audio>\n[/section]\n\n"
                 + "Last line.", false);
         try {
-            $(Editor.PREVIEW_SIDE).click();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> $("#previewArticle audio").should(exist, RENDER));
             $(Editor.CONTENT).click();
             $(Editor.CONTENT).sendKeys(Keys.chord(Keys.CONTROL, Keys.END));
@@ -699,7 +699,7 @@ class PageIT extends PressroomIT {
             com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER)
                     .until(driver -> "A paragraph to find.".equals(caretLine()));
         } finally {
-            $(Editor.PREVIEW_OFF).click();
+            Editor.choosePreview(Editor.PREVIEW_OFF);
         }
     }
 
@@ -751,7 +751,7 @@ class PageIT extends PressroomIT {
         }
         openPath(PagesMediaApp.pages(handle) + "/" + pageId);
         PagesMediaApp.awaitPageEditor();
-        $(Editor.PREVIEW_OFF).click();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
         $(Editor.ROOT).shouldBe(visible);
     }
 
@@ -829,7 +829,7 @@ class PageIT extends PressroomIT {
     private void openPageEditorInWriteMode() {
         openPath(PAGE_EDIT_ON_SHARED);
         PagesMediaApp.awaitPageEditor();
-        $(Editor.PREVIEW_OFF).click();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
         $(Editor.ROOT).shouldBe(visible);
     }
 

@@ -62,7 +62,8 @@ export function switchWriteMode(view: EditorView, mode: WriteMode): boolean {
     effects: [
       setWriteModeEffect.of(mode),
       richCompartment.reconfigure(mode === 'rich' ? view.state.facet(richFactory)() : []),
-      EditorView.scrollIntoView(top, { y: 'start' })
+      // No margin: the default 5px puts the line 5px down, and the next switch would then read the line above as the top.
+      EditorView.scrollIntoView(top, { y: 'start', yMargin: 0 })
     ]
   });
   return true;

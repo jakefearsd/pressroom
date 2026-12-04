@@ -25,6 +25,7 @@ import com.codeborne.selenide.WebDriverRunner;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.TimeoutException;
 
+import static com.codeborne.selenide.Condition.attribute;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
@@ -47,13 +48,26 @@ public final class Editor {
     public static final String ROOT = ".pressroom-editor .cm-editor";
     public static final String CONTENT = ".pressroom-editor .cm-content";
     public static final String TOOLBAR = "#editorToolbar";
-    /** The preview control's three places (off, side by side, full width) and the device-width control. */
+    /**
+     * The Preview menu: its button, and inside it the control's three places (off, side by side, full width) and the
+     * device-width control. The panel is closed until the button is clicked, so a click goes through
+     * {@link #choosePreview(String)}, never straight at one of these buttons.
+     */
+    public static final String PREVIEW_MENU_BUTTON = "#editorPreviewButton";
     public static final String PREVIEW_OFF = "#editorPreviewPlace button[data-value='off']";
     public static final String PREVIEW_SIDE = "#editorPreviewPlace button[data-value='side']";
     public static final String PREVIEW_FULL = "#editorPreviewPlace button[data-value='full']";
     public static final String WIDTH_FIT = "#editorPreviewWidth button[data-value='fit']";
     public static final String WIDTH_PHONE = "#editorPreviewWidth button[data-value='phone']";
     public static final String WIDTH_DESKTOP = "#editorPreviewWidth button[data-value='desktop']";
+    /** The Rich | Source control and its two buttons (offered on a desktop browser). */
+    public static final String WRITE_MODE = "#editorWriteMode";
+    public static final String WRITE_RICH = "#editorWriteMode button[data-value='rich']";
+    public static final String WRITE_SOURCE = "#editorWriteMode button[data-value='source']";
+    /** A block shortcode drawn as a card (Rich only). */
+    public static final String CARD = ".pressroom-editor .rich-card";
+    /** The More tools menu: its button, and the menu that holds the lesser formatting tools. */
+    public static final String MORE_MENU_BUTTON = "#editorMoreButton";
     public static final String SURFACE = "#editorSurface";
     public static final String PREVIEW_PANE = "#editorPreviewPane";
     public static final String PREVIEW_FRAME = "#editorPreviewPane iframe";
@@ -98,6 +112,48 @@ public final class Editor {
     }
 
     private Editor() { }
+
+    /**
+     * Clicks one of the Preview menu's controls ({@link #PREVIEW_OFF} ... {@link #WIDTH_DESKTOP}), opening the menu
+     * first when the control is not showing. Picking closes the menu, so a following pick opens it again.
+     */
+    public static void choosePreview(String control) {
+        if (!$(control).is(visible)) {
+            $(PREVIEW_MENU_BUTTON).shouldBe(visible).click();
+        }
+        $(control).shouldBe(visible).click();
+    }
+
+    /** The first card drawn for the block shortcode {@code block} (its name, e.g. "hero"). */
+    public static SelenideElement card(String block) {
+        return $(CARD + "[data-block='" + block + "']");
+    }
+
+    /** Chooses Rich on the surface (and waits for the editor to be in it). */
+    public static void useRich() {
+        $(WRITE_RICH).shouldBe(visible).click();
+        $(SURFACE).shouldHave(attribute("data-write-mode", "rich"));
+    }
+
+    /** Chooses Source on the surface (and waits for the editor to be in it). */
+    public static void useSource() {
+        $(WRITE_SOURCE).shouldBe(visible).click();
+        $(SURFACE).shouldHave(attribute("data-write-mode", "source"));
+    }
+
+    /**
+     * Forgets the remembered Rich | Source choice (every {@code pressroom.editor.writeMode.v1:} key), so one test's
+     * choice never reaches the next in a shared browser. A page with no storage (a blank tab) is ignored.
+     */
+    public static void forgetWriteMode() {
+        if (!WebDriverRunner.hasWebDriverStarted()) {
+            return;
+        }
+        executeJavaScript(
+                "try { Object.keys(window.localStorage)"
+                        + ".filter(function (k) { return k.indexOf('pressroom.editor.writeMode.v1:') === 0; })"
+                        + ".forEach(function (k) { window.localStorage.removeItem(k); }); } catch (e) { /* no storage here */ }");
+    }
 
     public static SelenideElement root() {
         return $(ROOT).shouldBe(visible);

@@ -93,7 +93,7 @@ class MarkdownPreviewIT extends PressroomIT {
         openPath(AdminApp.newEntry(WEBLOG_HANDLE));
         AdminApp.awaitEditor();
         $(Editor.ROOT).should(exist);
-        $(Editor.PREVIEW_OFF).click();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
         $(Editor.ROOT).shouldBe(visible);
     }
 
@@ -105,7 +105,7 @@ class MarkdownPreviewIT extends PressroomIT {
         AdminApp.titleField().setValue("IT Preview " + suffix);
         Editor.setText("## Heading " + suffix + "\n\nA **bold** word.\n");
 
-        $(PREVIEW_BUTTON).should(visible).click();
+        Editor.choosePreview(PREVIEW_BUTTON);
 
         switchTo().frame($(PREVIEW_FRAME).shouldBe(visible));
         // Markdown became HTML, which only the server does.
@@ -125,7 +125,7 @@ class MarkdownPreviewIT extends PressroomIT {
         openEditorInWriteMode();
         Editor.setText("## Field notes\n\nSome *emphasis*.");
 
-        $(Editor.PREVIEW_SIDE).should(visible).click();
+        Editor.choosePreview(Editor.PREVIEW_SIDE);
         SelenideElement frame = $(PREVIEW_FRAME).shouldBe(visible);
         switchTo().frame(frame);
         $("link[rel='stylesheet'][href*='journal']").should(exist);
@@ -149,7 +149,7 @@ class MarkdownPreviewIT extends PressroomIT {
         Editor.withViewport(1400, 840, () -> {
             try {
                 openEditorInWriteMode();
-                $(Editor.PREVIEW_FULL).should(visible).click();
+                Editor.choosePreview(Editor.PREVIEW_FULL);
                 $(PREVIEW_FRAME).shouldBe(visible);
                 Editor.assertSurfaceReachesViewportFoot();
                 double pane = rect("#editorPreviewPane", "height");
@@ -161,7 +161,7 @@ class MarkdownPreviewIT extends PressroomIT {
                         "the pane (" + pane + ") fills the surface (" + surface + ") less toolbar (" + toolbar
                                 + ") and status (" + status + ")");
             } finally {
-                $(Editor.PREVIEW_OFF).click();
+                Editor.choosePreview(Editor.PREVIEW_OFF);
             }
         });
     }
@@ -176,14 +176,14 @@ class MarkdownPreviewIT extends PressroomIT {
             Editor.withViewport(window, 840, () -> {
                 try {
                     openEditorInWriteMode();
-                    $(Editor.PREVIEW_SIDE).should(visible).click();
+                    Editor.choosePreview(Editor.PREVIEW_SIDE);
                     $(PREVIEW_FRAME).shouldBe(visible);
-                    $(Editor.WIDTH_DESKTOP).click();
+                    Editor.choosePreview(Editor.WIDTH_DESKTOP);
                     assertEquals(1280L, frameInnerWidth(), "Desktop at window " + window);
-                    $(Editor.WIDTH_PHONE).click();
+                    Editor.choosePreview(Editor.WIDTH_PHONE);
                     assertEquals(390L, frameInnerWidth(), "Phone at window " + window);
                 } finally {
-                    $(Editor.PREVIEW_OFF).click();
+                    Editor.choosePreview(Editor.PREVIEW_OFF);
                 }
             });
         }
@@ -198,7 +198,7 @@ class MarkdownPreviewIT extends PressroomIT {
         Editor.withViewport(1400, 840, () -> {
             try {
                 openEditorInWriteMode();
-                $(Editor.PREVIEW_SIDE).should(visible).click();
+                Editor.choosePreview(Editor.PREVIEW_SIDE);
                 $(PREVIEW_FRAME).shouldBe(visible);
                 $(Editor.WIDTH_FIT).shouldHave(com.codeborne.selenide.Condition.attribute("aria-checked", "true"));
                 com.codeborne.selenide.Selenide.Wait().withTimeout(RENDER).until(driver -> Math.abs(
@@ -208,7 +208,7 @@ class MarkdownPreviewIT extends PressroomIT {
                 assertTrue(Math.abs(rect(PREVIEW_FRAME, "width") - pane) <= 2,
                         "the frame is drawn as wide as the pane (scale 1): " + rect(PREVIEW_FRAME, "width") + " vs " + pane);
             } finally {
-                $(Editor.PREVIEW_OFF).click();
+                Editor.choosePreview(Editor.PREVIEW_OFF);
             }
         });
     }

@@ -317,7 +317,10 @@ editor's status to read "Saved": a save is an XHR, not a navigation, and a banne
 last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` fall
 back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry).
 The editor's preview is driven through `Editor`'s selectors: `PREVIEW_OFF`/`PREVIEW_SIDE`/`PREVIEW_FULL`
-(`#editorPreviewPlace button[data-value=...]`) and `WIDTH_PHONE`/`WIDTH_DESKTOP` (`#editorPreviewWidth`); the old
+(`#editorPreviewPlace button[data-value=...]`) and `WIDTH_PHONE`/`WIDTH_DESKTOP` (`#editorPreviewWidth`), which sit in
+the toolbar's Preview menu: click them through `Editor.choosePreview(selector)`, never `$(selector).click()` (the menu
+is closed until opened). `Editor.useRich()`/`useSource()` drive the Rich | Source control and `PressroomIT` forgets the
+choice after each test; the old
 `#editorMode` write/split/preview buttons are gone. The setting persists in the browser's `localStorage`, so a class
 sets the place it needs rather than assuming Off. `Editor.withViewport` runs a body at an exact viewport size and
 restores the window; `Editor.assertSurfaceReachesViewportFoot` checks the surface fills the window. Since CodeMirror

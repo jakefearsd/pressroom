@@ -35,6 +35,7 @@ export function hostBindings(options) {
     { key: 'Mod-/', run: bind(options.onHelp) },
     { key: 'Mod-b', run: bind(options.onBold) },
     { key: 'Mod-i', run: bind(options.onItalic) },
-    { key: 'Mod-k', run: bind(options.onLink) }
+    { key: 'Mod-k', run: bind(options.onLink) },
+    { key: 'Mod-e', run: bind(options.onToggleMode) }
   ];
 }

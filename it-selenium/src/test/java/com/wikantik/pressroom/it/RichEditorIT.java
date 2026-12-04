@@ -1,0 +1,264 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  The ASF licenses this file to You
+ * under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.  For additional information regarding
+ * copyright in this work, please see the NOTICE file in the top level
+ * directory of this distribution.
+ */
+package com.wikantik.pressroom.it;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import com.codeborne.selenide.Selenide;
+import com.codeborne.selenide.WebDriverRunner;
+import com.wikantik.pressroom.it.support.AdminApp;
+import com.wikantik.pressroom.it.support.Editor;
+import com.wikantik.pressroom.it.support.PagesMediaApp;
+import com.wikantik.pressroom.it.support.PressroomIT;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.TimeoutException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import static com.codeborne.selenide.Condition.attribute;
+import static com.codeborne.selenide.Condition.exist;
+import static com.codeborne.selenide.Condition.visible;
+import static com.codeborne.selenide.Selenide.$;
+import static com.codeborne.selenide.Selenide.$$;
+import static com.codeborne.selenide.Selenide.actions;
+import static com.codeborne.selenide.Selenide.executeJavaScript;
+import static com.codeborne.selenide.Selenide.refresh;
+
+/**
+ * The Rich | Source switch on the editing surface, in a real browser (rich editor, stage 2, task 7): the toolbar
+ * stays on one row, the choice is remembered and bound to Ctrl+E, and a toggle keeps the caret and the top line.
+ * Each test opens a new entry editor, chooses Rich through the control, and leaves the preview Off.
+ */
+class RichEditorIT extends PressroomIT {
+
+    private static final Path SHOTS = Path.of("target", "rich-editor");
+
+    /** Every child of the toolbar that is showing, as {@code [tag, id-or-class, vertical centre]}. */
+    private static final String TOOLBAR_TOPS =
+            "return Array.from(document.querySelector('#editorToolbar').children)"
+                    + ".filter(function (e) { return e.getClientRects().length > 0; })"
+                    + ".map(function (e) { return [e.tagName + '.' + (e.id || e.className),"
+                    + " e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2]; });";
+
+    @BeforeEach
+    void logIn() {
+        loginAsAdmin();
+    }
+
+    private void openEntryEditor() {
+        openPath(AdminApp.newEntry(WEBLOG_HANDLE));
+        AdminApp.awaitEditor();
+        $(Editor.ROOT).should(exist);
+        Editor.choosePreview(Editor.PREVIEW_OFF);
+        Editor.useRich();
+        $(Editor.ROOT).shouldBe(visible);
+    }
+
+    private void openPageEditor() {
+        openPath(PagesMediaApp.newPage(WEBLOG_HANDLE));
+        PagesMediaApp.awaitPageEditor();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
+        Editor.useRich();
+        $(Editor.ROOT).shouldBe(visible);
+    }
+
+    /**
+     * Fails when one of the toolbar's visible children is not on the first row. The children differ in height (a
+     * divider, a button, the Rich | Source control) and are centred on the row, so their centres, not their tops, agree:
+     * within 2px on one row, a whole control's height apart on a wrapped one.
+     */
+    private static void assertOneRow(String where) {
+        List<List<Object>> tops = executeJavaScript(TOOLBAR_TOPS);
+        assertTrue(tops != null && tops.size() > 8, where + ": the toolbar shows " + tops);
+        double first = ((Number) tops.get(0).get(1)).doubleValue();
+        for (List<Object> child : tops) {
+            double centre = ((Number) child.get(1)).doubleValue();
+            assertTrue(Math.abs(centre - first) <= 2, where + ": " + child.get(0) + " is centred at " + centre
+                    + "px, the first control at " + first + "px; all: " + tops);
+        }
+    }
+
+    /** Spec 2.2: with the preview Side-by-side at 1400px the whole toolbar, Rich | Source included, is one row. */
+    @Test
+    void theToolbarIsOneRowAt1400() {
+        Editor.withViewport(1400, 840, () -> {
+            openEntryEditor();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
+            try {
+                assertOneRow("entry editor");
+            } finally {
+                Editor.choosePreview(Editor.PREVIEW_OFF);
+            }
+            openPageEditor();
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
+            try {
+                assertOneRow("page editor");
+            } finally {
+                Editor.choosePreview(Editor.PREVIEW_OFF);
+            }
+        });
+    }
+
+    private static final String PARAGRAPH_30 = "Paragraph 30";
+
+    /** The first line the author can see: the first {@code .cm-line} of which more than half is below the scroller's top. */
+    private static String firstVisibleLine() {
+        return executeJavaScript(
+                "var top = document.querySelector('.pressroom-editor .cm-scroller').getBoundingClientRect().top;"
+                        + "var lines = document.querySelectorAll('.pressroom-editor .cm-content .cm-line');"
+                        + "for (var i = 0; i < lines.length; i++) {"
+                        + "  var r = lines[i].getBoundingClientRect();"
+                        + "  if (r.bottom - top > r.height / 2) { return lines[i].textContent; } }"
+                        + "return '';");
+    }
+
+    /**
+     * Paragraph 30 is the top line and holds the caret. The editor measures and scrolls a frame after the switch, so
+     * this waits (up to 5s) for it; the last values seen are the failure's.
+     */
+    private static void awaitParagraph30(String mode) {
+        String[] last = new String[2];
+        try {
+            Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> {
+                last[0] = firstVisibleLine();
+                last[1] = caretLine();
+                return last[0].startsWith(PARAGRAPH_30 + " of") && last[1].startsWith(PARAGRAPH_30 + " of");
+            });
+        } catch (TimeoutException e) {
+            fail("in " + mode + " the top line is '" + last[0] + "' and the caret is in '" + last[1] + "'; lines " + linesNearTop(), e);
+        }
+    }
+
+    /** The first few lines' text, top relative to the scroller's, and height: what a failure message shows. */
+    private static String linesNearTop() {
+        String lines = executeJavaScript(
+                "var sc = document.querySelector('.pressroom-editor .cm-scroller'); var top = sc.getBoundingClientRect().top;"
+                        + "var cs = getComputedStyle(document.querySelector('.pressroom-editor .cm-content'));"
+                        + "var gut = document.querySelector('.pressroom-editor .cm-gutters');"
+                        + "return 'scrollTop=' + sc.scrollTop + ' sh=' + sc.scrollHeight + ' ch=' + sc.clientHeight + ' pad=' + cs.paddingTop + ' gutters=' + (gut ? gut.getBoundingClientRect().top - top + '/' + gut.getBoundingClientRect().height + '/' + getComputedStyle(gut).display : 'none') + ' ' + Array.from(document.querySelectorAll('.pressroom-editor .cm-content .cm-line'))"
+                        + ".map(function (l) { var r = l.getBoundingClientRect();"
+                        + " return [l.textContent.slice(0, 12), Math.round(r.top - top), Math.round(r.height)]; })"
+                        + ".filter(function (x) { return x[1] > -60 && x[1] < 120; })"
+                        + ".map(function (x) { return x[0] + '@' + x[1] + '+' + x[2]; }).join(' | ');");
+        return lines;
+    }
+
+    private static String caretLine() {
+        return executeJavaScript("var n = window.getSelection().anchorNode;"
+                + "var el = n && (n.nodeType === 3 ? n.parentElement : n);"
+                + "var line = el && el.closest('.cm-line');"
+                + "return line ? line.textContent : '';");
+    }
+
+    /**
+     * A switch keeps the text exactly, the caret in its paragraph and the same line at the top, in Chrome, with a text
+     * long enough to scroll (jsdom proves the offsets; only a browser lays lines out).
+     */
+    @Test
+    void aToggleKeepsTheCaretAndTheTopLine() {
+        Editor.withViewport(1400, 840, () -> {
+            openEntryEditor();
+            String text = IntStream.rangeClosed(1, 60)
+                    .mapToObj(i -> "Paragraph " + i + " of sixty, a line to scroll past.")
+                    .collect(Collectors.joining("\n\n"));
+            Editor.setText(text);
+            $(".pressroom-editor .cm-content .cm-line").should(exist);
+            // CodeMirror draws only the lines near the viewport: scroll to where paragraph 30 is (58 lines down), click it
+            // for the caret, then put it exactly at the top of the editor.
+            executeJavaScript(
+                    "var scroller = document.querySelector('.pressroom-editor .cm-scroller');"
+                            + "var line = document.querySelector('.pressroom-editor .cm-content .cm-line');"
+                            + "scroller.scrollTop = 58 * line.getBoundingClientRect().height;");
+            $$(".pressroom-editor .cm-content .cm-line").findBy(com.codeborne.selenide.Condition.text(PARAGRAPH_30 + " of")).click();
+            executeJavaScript(
+                    "var needle = arguments[0];"
+                            + "var scroller = document.querySelector('.pressroom-editor .cm-scroller');"
+                            + "var line = Array.from(document.querySelectorAll('.pressroom-editor .cm-content .cm-line'))"
+                            + ".find(function (l) { return l.textContent.indexOf(needle) === 0; });"
+                            + "scroller.scrollTop += line.getBoundingClientRect().top - scroller.getBoundingClientRect().top;",
+                    PARAGRAPH_30 + " of");
+            long scrolled = ((Number) executeJavaScript(
+                    "return document.querySelector('.pressroom-editor .cm-scroller').scrollTop")).longValue();
+            assertTrue(scrolled > 500, "the text must scroll, scrollTop is " + scrolled);
+            assertTrue(firstVisibleLine().startsWith(PARAGRAPH_30 + " of"), "before: " + firstVisibleLine());
+            assertTrue(caretLine().startsWith(PARAGRAPH_30 + " of"), "caret before: " + caretLine());
+
+            Editor.useSource();
+            assertEquals(text, Editor.getText());
+            awaitParagraph30("Source");
+
+            Editor.useRich();
+            assertEquals(text, Editor.getText());
+            awaitParagraph30("Rich");
+        });
+    }
+
+    private static final String WITH_BLOCKS = "## Rome in a weekend\n\nIntro to the trip.\n\n"
+            + "[cta href=\"https://example.com/book\" label=\"Book this stay\" note=\"Free cancellation\"]\n\n"
+            + "[faq]\n[q]How do I get there?[/q]\n[a]By train.[/a]\n[q]When should I visit?[/q]\n[a]Spring.[/a]\n[/faq]\n\n"
+            + "[map zoom=\"12\"]\n[pin lat=\"48.8584\" lng=\"2.2945\" label=\"Eiffel Tower\"]\n[/map]\n\n"
+            + "[contact]\n\nThe end.";
+
+    /** The choice sticks across a reload, Ctrl+E flips it from the keyboard, and Rich draws the blocks as cards. */
+    @Test
+    void theChoiceIsRememberedAndCtrlEToggles() {
+        Editor.withViewport(1400, 840, () -> {
+            openEntryEditor();
+            Editor.setText(WITH_BLOCKS);
+            $$(Editor.CARD).shouldHave(com.codeborne.selenide.CollectionCondition.size(4));
+            Editor.card("faq").shouldBe(visible);
+            screenshot("rich-cards-1400.png");
+
+            refresh();
+            AdminApp.awaitEditor();
+            $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich"));
+            Editor.choosePreview(Editor.PREVIEW_OFF);
+
+            $(Editor.CONTENT).click();
+            actions().keyDown(Keys.CONTROL).sendKeys("e").keyUp(Keys.CONTROL).perform();
+            $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "source"));
+            $$(Editor.CARD).shouldHave(com.codeborne.selenide.CollectionCondition.size(0));
+            refresh();
+            AdminApp.awaitEditor();
+            $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "source"));
+            actions().keyDown(Keys.CONTROL).sendKeys("e").keyUp(Keys.CONTROL).perform();
+            $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich"));
+        });
+    }
+
+    private static void screenshot(String name) {
+        try {
+            Files.createDirectories(SHOTS);
+            Files.write(SHOTS.resolve(name), ((TakesScreenshot) WebDriverRunner.getWebDriver()).getScreenshotAs(OutputType.BYTES));
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot save " + name, e);
+        }
+    }
+}

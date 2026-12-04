@@ -89,7 +89,8 @@ describe('the write mode field', () => {
     const scroll = vi.spyOn(EditorView, 'scrollIntoView');
     expect(topVisibleOffset(view)).toBe(0);
     switchWriteMode(view, 'rich');
-    expect(scroll).toHaveBeenCalledWith(0, { y: 'start' });
+    // No yMargin: the default 5px would drift the line down on every switch (seen in Chrome, RichEditorIT).
+    expect(scroll).toHaveBeenCalledWith(0, { y: 'start', yMargin: 0 });
   });
 
   it('switching while composing does nothing', () => {

@@ -4,14 +4,19 @@ import { http, HttpResponse } from 'msw';
 import { ChangeSet } from '@codemirror/state';
 import { PreviewPane, type PreviewHandle } from '../../../src/admin/editor/PreviewPane';
 import { renderInApp } from '../support';
-import { API, cm, lastRequest, open, problem, resetState, server, state, typeInEditor } from './harness';
+import { API, cm, lastRequest, offerRich, open, problem, resetState, restoreWindow, server, state, typeInEditor } from './harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
-afterEach(() => { server.resetHandlers(); });
+afterEach(() => { server.resetHandlers(); restoreWindow(); });
 afterAll(() => { server.close(); });
 beforeEach(() => { resetState(); window.localStorage.clear(); });
 
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
+/** A tool under the More menu: the menu is opened, then the item picked (which closes the menu). */
+const clickMore = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'More' }));
+  await userEvent.click(screen.getByRole('menuitem', { name }));
+};
 const doc = () => cm().state.doc.toString();
 /** Replaces the document and puts the caret at its end (CodeMirror's own selection after typing). */
 const setDoc = (text: string) => act(async () => {
@@ -42,13 +47,8 @@ describe('the writing surface: toolbar', () => {
   it.each([
     ['Bold', '', '**bold text**'],
     ['Italic', '', '*italic text*'],
-    ['Code', '', '`code`'],
     ['Link', '', '[link text](https://)'],
-    ['Heading', 'Line', '## Line'],
-    ['Quote', 'Line', '> Line'],
-    ['Bulleted list', 'Line', '- Line'],
-    ['Numbered list', 'Line', '1. Line'],
-    ['Table', '', '\n| Header | Header |\n| --- | --- |\n|  |  |\n']
+    ['Heading', 'Line', '## Line']
   ])('formats with the %s tool', async (tool, start, expected) => {
     state.entry['text'] = start;
     open('/weblogs/alpha/entries/e1');
@@ -56,6 +56,50 @@ describe('the writing surface: toolbar', () => {
     await setDoc(start);
     await click(tool);
     expect(doc()).toBe(expected);
+  });
+
+  it.each([
+    ['Code', '', '`code`'],
+    ['Quote', 'Line', '> Line'],
+    ['Bulleted list', 'Line', '- Line'],
+    ['Numbered list', 'Line', '1. Line'],
+    ['Table', '', '\n| Header | Header |\n| --- | --- |\n|  |  |\n']
+  ])('formats with the %s tool under More', async (tool, start, expected) => {
+    state.entry['text'] = start;
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await setDoc(start);
+    await clickMore(tool);
+    expect(doc()).toBe(expected);
+    expect(document.getElementById('editorMoreButtonMenu')).not.toHaveClass('show');
+  });
+
+  it('opens the More menu on a click, moves through it with the arrow keys, and closes on Escape, outside and on a pick', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const menu = () => document.getElementById('editorMoreButtonMenu') as HTMLElement;
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(menu()).not.toHaveClass('show');
+    await userEvent.click(more);
+    expect(menu()).toHaveClass('show');
+    expect(within(menu()).getAllByRole('menuitem').map((b) => b.textContent))
+      .toEqual(['Quote', 'Bulleted list', 'Numbered list', 'Code', 'Table']);
+    expect(screen.getByRole('menuitem', { name: 'Quote' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Bulleted list' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Table' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(menu()).not.toHaveClass('show');
+    expect(more).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(menu()).toHaveClass('show');
+    await userEvent.click(document.body);
+    expect(menu()).not.toHaveClass('show');
+    await userEvent.click(more);
+    fireEvent.blur(window);
+    expect(menu()).not.toHaveClass('show');
   });
 
   it('takes a line prefix off again on a second click', async () => {
@@ -186,16 +230,36 @@ describe('the writing surface: modes and preview', () => {
     expect(document.getElementById('editorPreviewWidth')).toBeNull();
   });
 
+  it('the Preview menu button shows both settings, and the menu holds the two groups and closes on a pick', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    const button = document.getElementById('editorPreviewButton') as HTMLElement;
+    const menu = document.getElementById('editorPreviewButtonMenu') as HTMLElement;
+    expect(button).toHaveTextContent(/^Off$/);
+    expect(button).toHaveAccessibleName('Preview Off');
+    await userEvent.click(button);
+    expect(menu).toHaveClass('show');
+    expect(within(menu).getAllByRole('radiogroup').map((g) => g.id)).toEqual(['editorPreviewPlace']);
+    await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
+    expect(menu).not.toHaveClass('show');
+    expect(button).toHaveTextContent('Side · Fit');
+    await userEvent.click(button);
+    expect(within(menu).getAllByRole('radiogroup').map((g) => g.id)).toEqual(['editorPreviewPlace', 'editorPreviewWidth']);
+    await userEvent.click(screen.getByRole('radio', { name: 'Desktop' }));
+    expect(button).toHaveTextContent('Side · Desktop');
+  });
+
   it('in Full the write pane is hidden and the editing tools are disabled', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();
-    const tools = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.editor-tool[data-cmd]'))
+    const tools = () => Array.from(document.querySelectorAll<HTMLButtonElement>('#editorToolbar button[data-cmd]'))
       .filter((b) => b.dataset['cmd'] !== 'help');
-    expect(tools().length).toBeGreaterThan(5);
+    expect(tools().length).toBeGreaterThan(10);
     expect(tools().every((b) => !b.disabled)).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: 'Full' }));
     expect(document.getElementById('editorSurface')).toHaveAttribute('data-preview', 'full');
     expect(tools().every((b) => b.disabled)).toBe(true);
+    expect(screen.getByRole('button', { name: 'More' })).toBeDisabled();
     expect((document.querySelector('.editor-tool[data-cmd="help"]') as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(screen.getByRole('radio', { name: 'Side' }));
     expect(tools().every((b) => !b.disabled)).toBe(true);
@@ -733,5 +797,23 @@ describe('the writing surface: paste and drop upload', () => {
     paste([new File(['x'], 'a.txt', { type: 'text/plain' })]);
     expect(doc()).not.toContain('uploading');
     expect(state.requests).toHaveLength(0);
+  });
+});
+
+describe('the writing guide and Rich', () => {
+  it('lists Mod+E (Editing) when Rich is offered, and not otherwise', async () => {
+    offerRich();
+    const { unmount } = open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click('Writing guide');
+    const row = within(document.getElementById('editorGuide') as HTMLElement).getByText('Editing').closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent(/Ctrl\+E/);
+    unmount();
+
+    restoreWindow();
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click('Writing guide');
+    expect(within(document.getElementById('editorGuide') as HTMLElement).queryByText('Editing')).toBeNull();
   });
 });

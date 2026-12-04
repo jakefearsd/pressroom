@@ -22,6 +22,7 @@ import com.codeborne.selenide.Configuration;
 import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.SelenideElement;
 import com.codeborne.selenide.WebDriverRunner;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.openqa.selenium.StaleElementReferenceException;
@@ -763,6 +764,12 @@ public abstract class PressroomIT {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** Classes share a browser: one test's Rich | Source choice must not reach the next. */
+    @AfterEach
+    void forgetWriteMode() {
+        Editor.forgetWriteMode();
     }
 
     /**

@@ -23,6 +23,8 @@ export interface EditorOptions {
   onBold?: () => void;
   onItalic?: () => void;
   onLink?: () => void;
+  /** Rich | Source (Mod-E); left unbound when absent, so Mod-E keeps the editor's own meaning. */
+  onToggleMode?: () => void;
   /** Extra CodeMirror extensions, appended after editor.js's own. */
   extensions?: readonly Extension[];
 }

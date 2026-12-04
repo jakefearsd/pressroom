@@ -45,6 +45,20 @@
 .insert-menu ul { list-style: none; margin: 0; padding: 0; }
 .insert-menu .insert-section + .insert-section { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
 .insert-menu .insert-group { display: block; padding: 4px 16px 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--ink-soft); }
+/* The toolbar's two menus (More, and Preview with its width): one dropdown panel each, caps-label groups over items. The
+   current choice in a radio group is weight and accent, as in the Insert menu, never size. */
+.editor-segbtn { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.editor-segbtn:hover, .editor-segbtn[aria-expanded="true"] { background: var(--accent-quiet); }
+.editor-segbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.editor-segbtn:disabled { opacity: .4; cursor: default; }
+.toolbar-menu { padding: 6px 0; min-width: 9rem; }
+.toolbar-menu.toolbar-menu-end { right: 0; left: auto; }
+.toolbar-menu .menu-group { display: block; margin: 0; padding: 4px 16px 2px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: var(--ink-soft); }
+.toolbar-menu .menu-rule { margin: 6px 0; border: 0; border-top: 1px solid var(--line); opacity: 1; }
+.toolbar-menu .dropdown-item { display: block; width: 100%; text-align: left; white-space: nowrap; }
+.toolbar-menu .dropdown-item .bi { color: var(--ink-soft); margin-right: 8px; }
+.toolbar-menu .dropdown-item[aria-checked="true"] { font-weight: 600; color: var(--accent); }
+.toolbar-menu .dropdown-item:disabled { opacity: .4; }
 .editor-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px; gap: 2px; }
 .editor-seg button { border: 0; background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 4px; cursor: pointer; }
 .editor-seg button[aria-checked="true"] { background: var(--accent-quiet); color: var(--accent); }

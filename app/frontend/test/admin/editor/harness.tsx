@@ -166,3 +166,25 @@ export async function typeInEditor(text: string) {
 
 export const titleField = () => screen.getByRole('textbox', { name: 'Title' }) as HTMLTextAreaElement;
 export const lastRequest = (method: string) => [...state.requests].reverse().find((r) => r.method === method);
+
+/**
+ * Makes the editor offer Rich: a fine pointer and a 1024px window (jsdom has no matchMedia, so by default it does
+ * not). `pointer: 'coarse'` gives a touch screen instead. Undone by `restoreWindow()`, which afterEach calls.
+ */
+export function offerRich(options: { pointer?: 'fine' | 'coarse'; width?: number } = {}): void {
+  const pointer = options.pointer ?? 'fine';
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true, writable: true,
+    value: (query: string) => ({
+      matches: query.includes(`(pointer: ${pointer})`), media: query,
+      // CodeMirror listens on its print query (old and new API).
+      addListener: () => undefined, removeListener: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined
+    })
+  });
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: options.width ?? 1024 });
+}
+
+export function restoreWindow(): void {
+  Reflect.deleteProperty(window, 'matchMedia');
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
+}

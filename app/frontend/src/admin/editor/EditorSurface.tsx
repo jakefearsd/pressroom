@@ -3,17 +3,22 @@
    toolbar click, a key, a scroll); the lint cannot see that through the closures built each render. */
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApi } from '../context';
-import { useT } from '../i18n/messages';
+import { useT, type Translate } from '../i18n/messages';
 import { BlockFormDialog, blockLabel, insertModel } from './BlockFormDialog';
 import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { InsertMenu } from './InsertMenu';
+import { richExtensions } from './rich/richExtensions';
+import { useMediaLookup } from './rich/mediaLookup';
+import { readWriteMode, richAvailable, writeWriteMode } from './rich/writeModeSetting';
+import type { WriteMode } from './rich/writeModeField';
 import { PreviewPane } from './PreviewPane';
 import {
   readPreviewSettings, writePreviewSettings, type PreviewPlace, type PreviewSettings, type PreviewWidth
 } from './previewSettings';
 import { SHORTCODE_CARDS } from './shortcodeCards';
+import { ToolbarMenu } from './ToolbarMenu';
 import { uploadImage } from './upload';
 import { useLatest } from './useLatest';
 import { usePreviewWiring } from './usePreviewWiring';
@@ -27,26 +32,34 @@ type BlockFormState =
   | { mode: 'insert'; model: BlockModel }
   | { mode: 'edit'; model: BlockModel; from: number; to: number; original: string };
 
-const TOOLS: ReadonlyArray<{ cmd: string; icon: string; labelKey: string; shortcut?: string } | 'sep'> = [
+interface Tool { cmd: string; icon: string; labelKey: string; shortcut?: string }
+
+/** The toolbar's own row (option C of the approved mock): the tools writing reaches for most. */
+const BEFORE_MORE: readonly Tool[] = [
   { cmd: 'bold', icon: 'bi-type-bold', labelKey: 'editor.bold', shortcut: 'Ctrl+B' },
   { cmd: 'italic', icon: 'bi-type-italic', labelKey: 'editor.italic', shortcut: 'Ctrl+I' },
-  { cmd: 'heading', icon: 'bi-type-h2', labelKey: 'editor.heading' },
-  'sep',
+  { cmd: 'heading', icon: 'bi-type-h2', labelKey: 'editor.heading' }
+];
+const AFTER_SEP: readonly Tool[] = [
+  { cmd: 'link', icon: 'bi-link-45deg', labelKey: 'editor.link', shortcut: 'Ctrl+K' },
+  { cmd: 'image', icon: 'bi-image', labelKey: 'weblogEdit.insertMediaFile' }
+];
+/** Under the More menu. */
+const MORE: readonly Tool[] = [
   { cmd: 'quote', icon: 'bi-blockquote-left', labelKey: 'editor.quote' },
   { cmd: 'ul', icon: 'bi-list-ul', labelKey: 'editor.bulletList' },
   { cmd: 'ol', icon: 'bi-list-ol', labelKey: 'editor.numberedList' },
-  'sep',
-  { cmd: 'link', icon: 'bi-link-45deg', labelKey: 'editor.link', shortcut: 'Ctrl+K' },
   { cmd: 'code', icon: 'bi-code', labelKey: 'editor.code' },
-  { cmd: 'table', icon: 'bi-table', labelKey: 'editor.table' },
-  { cmd: 'image', icon: 'bi-image', labelKey: 'weblogEdit.insertMediaFile' }
+  { cmd: 'table', icon: 'bi-table', labelKey: 'editor.table' }
 ];
 
 /**
  * The preview controls' labels are composed (`editor.preview.${p}`, `editor.preview.width.${w}`), which
  * MessageKeyTest cannot see; the keys are listed here: editor.preview.off editor.preview.side
  * editor.preview.full editor.preview.width.fit editor.preview.width.phone editor.preview.width.desktop
+ * The write-mode labels are composed too (`editor.writeMode.${mode}`): editor.writeMode.rich editor.writeMode.source
  */
+const MODES: readonly WriteMode[] = ['rich', 'source'];
 const PLACES: readonly PreviewPlace[] = ['off', 'side', 'full'];
 const WIDTHS: readonly PreviewWidth[] = ['fit', 'phone', 'desktop'];
 const isMac = () => /Mac|iP(hone|[oa]d)/.test(navigator.platform);
@@ -85,6 +98,10 @@ export function EditorSurface(props: Props) {
   const api = useApi();
   const [settings, setSettings] = useState<PreviewSettings>(() => readPreviewSettings(window.localStorage, props.contextPath));
   const { place, width } = settings;
+  // Rich is offered (or not) once, at mount: a resize or a rotated tablet never flips the mode under the author's hands.
+  const [richOffered] = useState(() => richAvailable(window));
+  const [stored, setStored] = useState<WriteMode>(() => readWriteMode(window.localStorage, props.contextPath));
+  const writeMode: WriteMode = richOffered ? stored : 'source';
   const [guideOpen, setGuideOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, minutes: 0 });
   const [refusals, setRefusals] = useState<Array<{ id: number; message: string }>>([]);
@@ -99,6 +116,25 @@ export function EditorSurface(props: Props) {
     setSettings(next);
     writePreviewSettings(window.localStorage, props.contextPath, next);
   };
+  // Only a click or Mod-E writes the setting. While an IME is composing the editor refuses a switch, so the choice is
+  // refused with it: the control must never show Rich while the editor is still Source.
+  const chooseMode = (next: WriteMode) => {
+    if (!richOffered || next === writeMode || editor.current?.view?.composing === true) {
+      return;
+    }
+    setStored(next);
+    writeWriteMode(window.localStorage, props.contextPath, next);
+  };
+  const toggleMode = () => { chooseMode(writeMode === 'rich' ? 'source' : 'rich'); };
+  const toggleModeRef = useLatest(toggleMode);
+  // What Rich asks of this screen, built once and read through a ref so the editor never holds a stale translator.
+  const media = useMediaLookup(props.handle);
+  const hostRef = useLatest({ t, media });
+  const [richHost] = useState(() => ({
+    t: ((key, ...args) => hostRef.current.t(key, ...args)) as Translate,
+    media: { peek: (id: string) => hostRef.current.media.peek(id), load: (id: string) => hostRef.current.media.load(id) }
+  }));
+
   const { preview, editorTop, findSource, onDocChange } = usePreviewWiring({ editor, settings, choose });
   useEffect(() => {
     if (editor.current !== null) {
@@ -178,7 +214,7 @@ export function EditorSurface(props: Props) {
     formWasOpen.current = formOpen;
   }, [formOpen, editor]);
 
-  // Ctrl+S / Ctrl+Enter / Ctrl+/ with focus outside the editor (the title, the rail).
+  // Ctrl+S / Ctrl+Enter / Ctrl+/ (and Ctrl+E where Rich is offered) with focus outside the editor (the title, the rail).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !(event.ctrlKey || event.metaKey)) {
@@ -193,11 +229,14 @@ export function EditorSurface(props: Props) {
       } else if (event.key === '/') {
         event.preventDefault();
         setGuideOpen(true);
+      } else if ((event.key === 'e' || event.key === 'E') && richOffered) {
+        event.preventDefault();
+        toggleModeRef.current();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); };
-  }, [onSave, onPublish]);
+  }, [onSave, onPublish, richOffered, toggleModeRef]);
 
   useEffect(() => {
     if (!guideOpen) {
@@ -252,20 +291,31 @@ export function EditorSurface(props: Props) {
   const mod = modifier();
   const tip = (label: string, shortcut?: string) => (shortcut === undefined ? label : `${label} (${shortcut.replace('Ctrl+', mod === 'Ctrl' ? 'Ctrl+' : mod)})`);
 
+  const toolButton = (tool: Tool) => (
+    <button key={tool.cmd} type="button" className="editor-tool" data-cmd={tool.cmd}
+            title={tip(t(tool.labelKey), tool.shortcut)} disabled={place === 'full'} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
+            onClick={() => { commands[tool.cmd]?.(); }}>
+      <span className={`bi ${tool.icon}`} aria-hidden="true" />
+      <span className="visually-hidden">{t(tool.labelKey)}</span>
+    </button>
+  );
+
   return (
     <>
-      <div className="editor-surface" id="editorSurface" ref={surface} data-preview={place}>
+      <div className="editor-surface" id="editorSurface" ref={surface} data-preview={place} data-write-mode={writeMode}>
         <div className="editor-toolbar" id="editorToolbar" role="toolbar" aria-label={t('editor.toolbar')}>
-          {TOOLS.map((tool, index) => tool === 'sep'
-            ? <span key={`sep${String(index)}`} className="editor-tool-sep" aria-hidden="true" />
-            : (
-              <button key={tool.cmd} type="button" className="editor-tool" data-cmd={tool.cmd}
-                      title={tip(t(tool.labelKey), tool.shortcut)} disabled={place === 'full'} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
-                      onClick={() => { commands[tool.cmd]?.(); }}>
-                <span className={`bi ${tool.icon}`} aria-hidden="true" />
-                <span className="visually-hidden">{t(tool.labelKey)}</span>
+          {BEFORE_MORE.map(toolButton)}
+          <span className="editor-tool-sep" aria-hidden="true" />
+          {AFTER_SEP.map(toolButton)}
+          <ToolbarMenu id="editorMoreButton" label={t('editor.toolbar.more')} buttonClassName="editor-tool" role="menu" disabled={place === 'full'}>
+            {MORE.map((tool) => (
+              <button key={tool.cmd} type="button" role="menuitem" className="dropdown-item" data-cmd={tool.cmd}
+                      disabled={place === 'full'} onClick={() => { commands[tool.cmd]?.(); }}>
+                <span className={`bi ${tool.icon}`} aria-hidden="true" />{t(tool.labelKey)}
               </button>
             ))}
+          </ToolbarMenu>
+          <span className="editor-tool-sep" aria-hidden="true" />
           <InsertMenu cards={SHORTCODE_CARDS} disabled={place === 'full'} onPick={(card) => {
             if (card.usesMediaChooser) {
               onChooseMedia();
@@ -281,27 +331,46 @@ export function EditorSurface(props: Props) {
             <span className="visually-hidden">{t('editor.editBlock')}</span>
           </button>
           <div className="editor-toolctl">
+            {richOffered ? (
+              <div className="editor-seg" id="editorWriteMode" role="radiogroup" aria-label={t('editor.writeMode')}
+                   title={`${t('editor.writeMode')} (${mod}+E)`}>
+                {MODES.map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={writeMode === m} data-value={m}
+                          onClick={() => { chooseMode(m); }}>
+                    {t(`editor.writeMode.${m}`)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="editor-ctl">
-              <span className="editor-ctllabel" aria-hidden="true">{t('editor.preview')}</span>
-              <div className="editor-seg" id="editorPreviewPlace" role="radiogroup" aria-label={t('editor.preview')}>
-                {PLACES.map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={place === p} data-value={p}
-                          onClick={() => { choose({ place: p, width }); }}>
-                    {t(`editor.preview.${p}`)}
-                  </button>
-                ))}
-              </div>
+              <span className="editor-ctllabel" id="editorPreviewLabel">{t('editor.preview')}</span>
+              <ToolbarMenu id="editorPreviewButton" labelledBy="editorPreviewLabel editorPreviewButton" buttonClassName="editor-segbtn" alignEnd
+                           label={place === 'off' ? t('editor.preview.off') : `${t(`editor.preview.${place}`)} · ${t(`editor.preview.width.${width}`)}`}>
+                <p className="menu-group" id="editorPreviewPlaceLabel">{t('editor.preview')}</p>
+                <div id="editorPreviewPlace" role="radiogroup" aria-labelledby="editorPreviewPlaceLabel">
+                  {PLACES.map((p) => (
+                    <button key={p} type="button" role="radio" aria-checked={place === p} data-value={p} className="dropdown-item"
+                            onClick={() => { choose({ place: p, width }); }}>
+                      {t(`editor.preview.${p}`)}
+                    </button>
+                  ))}
+                </div>
+                {place === 'off' ? null : (
+                  <>
+                    <hr className="menu-rule" />
+                    <p className="menu-group" id="editorPreviewWidthLabel">{t('editor.preview.width')}</p>
+                    <div id="editorPreviewWidth" role="radiogroup" aria-labelledby="editorPreviewWidthLabel">
+                      {WIDTHS.map((w) => (
+                        <button key={w} type="button" role="radio" aria-checked={width === w} data-value={w} className="dropdown-item"
+                                onClick={() => { choose({ place, width: w }); }}>
+                          {t(`editor.preview.width.${w}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </ToolbarMenu>
             </div>
-            {place === 'off' ? null : (
-              <div className="editor-seg" id="editorPreviewWidth" role="radiogroup" aria-label={t('editor.preview.width')}>
-                {WIDTHS.map((w) => (
-                  <button key={w} type="button" role="radio" aria-checked={width === w} data-value={w}
-                          onClick={() => { choose({ place, width: w }); }}>
-                    {t(`editor.preview.width.${w}`)}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
           <button type="button" className="editor-tool editor-help" data-cmd="help" data-shortcut
                   title={tip(t('editor.guide'), 'Ctrl+/')} onClick={commands['help']}>
@@ -316,7 +385,9 @@ export function EditorSurface(props: Props) {
                            onBold={() => { commandsRef.current['bold']?.(); }}
                            onItalic={() => { commandsRef.current['italic']?.(); }}
                            onLink={() => { commandsRef.current['link']?.(); }}
-                           onUpload={upload} onDocChange={onDocChange} />
+                           onUpload={upload} onDocChange={onDocChange}
+                           writeMode={writeMode} rich={() => richExtensions(richHost)}
+                           {...(richOffered ? { onToggleMode: () => { toggleModeRef.current(); } } : {})} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
                        currentText={() => editor.current?.view === undefined ? props.text : editor.current.getValue()}
@@ -335,15 +406,15 @@ export function EditorSurface(props: Props) {
                          onSubmit={(text) => { submitBlock(blockForm, text); }}
                          onCancel={() => { setBlockForm(null); }} />
       )}
-      {guideOpen ? <Guide modifier={mod} saveActionKey={props.saveActionKey} primaryActionKey={props.primaryActionKey}
+      {guideOpen ? <Guide modifier={mod} richOffered={richOffered} saveActionKey={props.saveActionKey} primaryActionKey={props.primaryActionKey}
                           onClose={() => { setGuideOpen(false); }} /> : null}
     </>
   );
 }
 
 /** The writing guide: an offcanvas beside the editor rather than a modal over it. */
-function Guide({ modifier: mod, saveActionKey, primaryActionKey, onClose }: {
-  modifier: string; saveActionKey: string; primaryActionKey: string; onClose: () => void;
+function Guide({ modifier: mod, richOffered, saveActionKey, primaryActionKey, onClose }: {
+  modifier: string; richOffered: boolean; saveActionKey: string; primaryActionKey: string; onClose: () => void;
 }) {
   const t = useT();
   const key = (rest: ReactNode) => <><kbd className="editor-mod">{mod}</kbd>+{rest}</>;
@@ -391,6 +462,7 @@ function Guide({ modifier: mod, saveActionKey, primaryActionKey, onClose }: {
             <tr><td>{key(<><kbd>B</kbd> / <kbd>I</kbd></>)}</td><td>{t('editor.bold')} / {t('editor.italic')}</td></tr>
             <tr><td>{key(<kbd>K</kbd>)}</td><td>{t('editor.link')}</td></tr>
             <tr><td>{key(<kbd>F</kbd>)}</td><td>{t('editor.find')}</td></tr>
+            {richOffered ? <tr><td>{key(<kbd>E</kbd>)}</td><td>{t('editor.writeMode')}</td></tr> : null}
             <tr><td>{key(<kbd>/</kbd>)}</td><td>{t('editor.guide')}</td></tr>
             <tr><td><kbd>Esc</kbd> <kbd>Tab</kbd></td><td>{t('editor.guide.leaveEditor')}</td></tr>
           </tbody>

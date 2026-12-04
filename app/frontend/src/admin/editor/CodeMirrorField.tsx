@@ -33,6 +33,8 @@ export interface CodeMirrorFieldProps {
   onBold?: () => void;
   onItalic?: () => void;
   onLink?: () => void;
+  /** Mod-E; offer it only where Rich is offered, since a key with no callback is left to the editor. */
+  onToggleMode?: () => void;
   onUpload?: (files: File[]) => void;
   /** Rich or Source; a changed value switches the mode in place (the mode at mount is the first value). Default 'source'. */
   writeMode?: WriteMode;
@@ -110,7 +112,7 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
     element.append(textarea);
     // Each callback is looked up when it fires, but only offered to editor.js when this screen
     // supplied one: a key with no callback is left to CodeMirror (see keys.js).
-    const via = (name: 'onSave' | 'onPublish' | 'onHelp' | 'onBold' | 'onItalic' | 'onLink') =>
+    const via = (name: 'onSave' | 'onPublish' | 'onHelp' | 'onBold' | 'onItalic' | 'onLink' | 'onToggleMode') =>
       latest.current[name] === undefined ? {} : { [name]: () => { latest.current[name]?.(); } };
     const created = create({
       textarea,
@@ -118,7 +120,7 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       placeholder: latest.current.placeholder,
       shortcodes: latest.current.shortcodes,
       extensions: [writeModeSetup(latest.current.writeMode ?? 'source', () => latest.current.rich?.() ?? [])],
-      ...via('onSave'), ...via('onPublish'), ...via('onHelp'), ...via('onBold'), ...via('onItalic'), ...via('onLink'),
+      ...via('onSave'), ...via('onPublish'), ...via('onHelp'), ...via('onBold'), ...via('onItalic'), ...via('onLink'), ...via('onToggleMode'),
       ...(latest.current.onUpload === undefined ? {} : { onUpload: (files: File[]) => { latest.current.onUpload?.(files); } }),
       onChange: () => { latest.current.onChange(created.getValue()); },
       onChanges: (changes: ChangeDesc) => { latest.current.onDocChange?.(changes); }

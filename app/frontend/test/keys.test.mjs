@@ -30,6 +30,13 @@ test('the formatting shortcuts run the host commands and consume the key', () =>
   assert.deepEqual(calls, ['bold', 'italic', 'link']);
 });
 
+test('Mod-e runs the mode toggle when given one and is left alone when not', () => {
+  const calls = [];
+  assert.equal(bound({ onToggleMode: () => calls.push('toggle') }).get('Mod-e')(), true);
+  assert.deepEqual(calls, ['toggle']);
+  assert.equal(bound({}).get('Mod-e')(), false);
+});
+
 test('a key the host supplied no command for is left to CodeMirror', () => {
   const keys = bound({});
   for (const run of keys.values()) {

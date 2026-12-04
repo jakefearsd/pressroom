@@ -159,6 +159,17 @@ index built before the removal until the entry's document is replaced
     surface carries `data-preview="<place>"`, which the CSS keys on (Side is two columns, stacked under
     760px). In Full the formatting tools, the Insert menu and Edit block are disabled, and an open Insert
     menu closes.
+  - **Toolbar shape (option C of `docs/design/editor/editor-rich-cards.html`).** One row at 1400px with the preview
+    Side. Bold, Italic, Heading, Link, Image, **More** (quote, lists, code, table: `ToolbarMenu`, items keep their
+    `data-cmd`), Insert, Edit block; at the right Rich | Source (`#editorWriteMode`, only where Rich is offered), the
+    Preview label and one **Preview menu** button reading "Side · Fit" (or "Off") whose panel holds both groups. The
+    panel stays in the document while closed, so `#editorPreviewPlace`/`#editorPreviewWidth` and their
+    `data-value` buttons keep existing; an IT clicks them through `Editor.choosePreview`, which opens the menu first.
+  - **Rich | Source.** `richAvailable` (fine pointer and `innerWidth` >= 760) is read once at mount; otherwise the
+    editor is Source and the stored choice (`pressroom.editor.writeMode.v1:<context path>`) is left alone. Only a
+    click or Ctrl/Cmd+E writes it, and both are refused while an IME composes, so the control never shows a mode the
+    editor is not in. `switchWriteMode` scrolls with `yMargin: 0`: the default 5px drifted the top line a little on
+    each switch and the next switch then read the blank line above it as the top.
   - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
     margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
     through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the

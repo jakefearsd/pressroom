@@ -56,7 +56,7 @@ class EditorWrappedLinesIT extends PressroomIT {
         openPath(AdminApp.newEntry(WEBLOG_HANDLE));
         AdminApp.awaitEditor();
         $(Editor.ROOT).should(exist);
-        $(Editor.PREVIEW_OFF).click();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
         $(Editor.ROOT).shouldBe(visible);
     }
 
