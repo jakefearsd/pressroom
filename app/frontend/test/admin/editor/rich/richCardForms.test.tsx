@@ -111,6 +111,26 @@ describe('a form save from a card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('a new block\'s save refused while an IME is composing keeps the form open and says so (review minor 1)', async () => {
+    fixtureMedia();
+    await openRich('Intro paragraph.');
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: 3 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'Insert' }));
+    await userEvent.click(within(document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement).getByRole('menuitem', { name: 'Hero banner' }));
+    const form = await screen.findByRole('dialog', { name: /Hero banner/ });
+    setField(form, 'hero.action', 'Kept button');
+    setField(form, 'hero.body', 'Welcome.');
+    Object.defineProperty(cm(), 'composing', { configurable: true, get: () => true });
+    await save(form);
+    expect(doc()).toBe('Intro paragraph.');
+    expect(screen.getByRole('dialog', { name: /Hero banner/ })).toBeInTheDocument();
+    expect(within(form).getByRole('alert')).toHaveTextContent('could not be saved');
+    Reflect.deleteProperty(cm(), 'composing');
+    await save(form);
+    expect(doc()).toContain('Kept button');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a save while the text changed under the form writes nothing and says so', async () => {
     fixtureMedia();
     await openRich(original);

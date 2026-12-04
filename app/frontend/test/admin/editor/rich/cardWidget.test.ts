@@ -26,7 +26,7 @@ afterEach(() => { views.forEach((v) => { v.destroy(); }); views = []; });
 function mount(doc: string, media: MediaLookup = lookup({}).media): EditorView {
   const view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: writeModeSetup('rich', () => richExtensions({ t, media, editCard: () => undefined, deleted: () => undefined })) })
+    state: EditorState.create({ doc, extensions: writeModeSetup('rich', () => richExtensions({ t, media, editCard: () => undefined, deleted: () => undefined, upload: () => undefined })) })
   });
   views.push(view);
   return view;
@@ -137,7 +137,7 @@ describe('a card', () => {
   });
 
   it('a bundle without the card\'s keys shows the block name and the values, never a key', () => {
-    const bare = { t: createTranslate({}), media: lookup({ m1: { name: 'doc.pdf', thumbnailUrl: null } }).media, editCard: () => undefined, deleted: () => undefined };
+    const bare = { t: createTranslate({}), media: lookup({ m1: { name: 'doc.pdf', thumbnailUrl: null } }).media, editCard: () => undefined, deleted: () => undefined, upload: () => undefined };
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const view = new EditorView({
       parent: document.body,

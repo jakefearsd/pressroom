@@ -12,11 +12,14 @@ export interface RichHost {
   editCard(view: EditorView, card: CardSpec): void;
   /** A card was deleted: shows "Deleted · Undo". `restoredAt` is where undo brings the card back (its old `from`). */
   deleted(view: EditorView, restoredAt?: number): void;
+  /** Uploads image files dropped or pasted on a card; each goes in at the caret, which the card has put on itself. */
+  upload(files: File[]): void;
 }
 
 /** Read only when Rich is installed without a host, which richExtensions never does: every message is '' (never a key) and no file is known. */
 const NO_HOST: RichHost = {
-  t: () => '', media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined
+  t: () => '', media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined,
+  upload: () => undefined
 };
 
 /** The host richExtensions installs; the first one wins. */

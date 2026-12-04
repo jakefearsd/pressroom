@@ -4,6 +4,7 @@ import { useLatest } from './useLatest';
 import { applyChanges, type ApplyOptions, type TextChange } from './rich/applyChanges';
 import { ChangeSet, type ChangeDesc, type Extension } from '@codemirror/state';
 import { blockInsertion } from './rich/cardActions';
+import { flattenCards, scanCards } from './rich/cardScan';
 import type { SlashRange } from './rich/slashMenu';
 import { focusAfter, focusCardHolding } from './rich/cardFocus';
 import { cardScanField } from './rich/cardScanField';
@@ -13,6 +14,8 @@ import { create, type PressroomEditor, type ShortcodeOption } from '../../editor
 
 /** What the surface and the screen may do to the editor: editor.js's own API plus the one in-place replace. */
 export interface EditorHandle extends PressroomEditor {
+  /** Inserts `text` (Rich: as a block on its own lines); false when Rich refused the write (read-only, an IME composing). */
+  insert(text: string): boolean;
   /** Replaces the first occurrence of `needle`, leaving the caret where it is; false when it is gone. */
   replaceInEditor(needle: string, replacement: string): boolean;
   /** Puts the caret at `offset`, scrolled to the editor's top, and focuses the editor; nothing while an IME is composing. */
@@ -31,19 +34,43 @@ export interface EditorHandle extends PressroomEditor {
   focusCardAt(offset: number): boolean;
 }
 
+/** Whether `block` (a block's own text, from column 0) is drawn as a card where it lands: a real block, not a table or an upload placeholder. */
+const isCardText = (block: string): boolean => flattenCards(scanCards(block)).some((card) => card.from === 0);
+
+/**
+ * Writes a block insertion and puts the caret where the author goes on: on the new card (focused) when the block is one;
+ * otherwise (a table, an upload's placeholder) at the start of the line after it, with a line added when the block ends
+ * the text, so the next word never lands in front of the block (review I-2). One write, one undo step; false when refused.
+ */
+function writeBlock(view: EditorView, changes: TextChange[], block: string, focusAt: number): boolean {
+  if (isCardText(block)) {
+    if (!applyChanges(view, changes, { selection: { anchor: focusAt } })) return false;
+    focusAfter(view, focusAt);
+    return true;
+  }
+  const end = focusAt + block.length;
+  const last = changes[changes.length - 1];
+  if (last !== undefined && end === ChangeSet.of(changes, view.state.doc.length).newLength) {
+    changes = [...changes.slice(0, -1), { ...last, insert: `${last.insert}\n` }];
+  }
+  if (!applyChanges(view, changes, { selection: { anchor: end + 1 }, scrollIntoView: true })) return false;
+  view.focus();
+  return true;
+}
+
 /**
  * Rich's insert: `text` as a block on its own lines at the caret's block boundary (after the paragraph or unit holding the
- * caret, never inside one), then focus on it. Leading line breaks are the block's own spacing, which Rich supplies. With a
- * still-valid `replace` (a slash-menu "/query"), the block is placed as if the "/query" were not there and both are one change.
+ * caret, never inside one), then the caret on it (see writeBlock). Leading line breaks are the block's own spacing, which
+ * Rich supplies. With a still-valid `replace` (a slash-menu "/query"), the block is placed as if the "/query" were not
+ * there and both are one change. False when the write was refused (read-only, or an IME composing): nothing changed.
  */
-function insertBlock(view: EditorView, text: string, replace: SlashRange | null): void {
-  const block = text.replace(/^\n+/, '');
+function insertBlock(view: EditorView, text: string, replace: SlashRange | null): boolean {
+  const block = text.replace(/^\n+/, '').replace(/\n$/, '');
   const { state } = view;
   const holds = replace !== null && state.selection.main.head === replace.to && state.sliceDoc(replace.from, replace.to) === replace.text;
   if (!holds) {
     const edit = blockInsertion(state, state.field(cardScanField), state.selection.main.head, block, sharedTree(state));
-    if (applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
-    return;
+    return writeBlock(view, edit.changes, block, edit.focusAt);
   }
   const removal = ChangeSet.of({ from: replace.from, to: replace.to, insert: '' }, state.doc.length);
   const without = state.update({ changes: removal }).state;
@@ -51,7 +78,7 @@ function insertBlock(view: EditorView, text: string, replace: SlashRange | null)
   const combined = removal.compose(ChangeSet.of(edit.changes, without.doc.length));
   const changes: TextChange[] = [];
   combined.iterChanges((from, to, _fromB, _toB, inserted) => { changes.push({ from, to, insert: inserted.toString() }); });
-  if (applyChanges(view, changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
+  return writeBlock(view, changes, block, edit.focusAt);
 }
 
 export interface CodeMirrorFieldProps {
@@ -102,7 +129,9 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       const replace = armed.current;
       armed.current = null;
       // Rich puts a block on its own lines; Source inserts at the caret, as it always has.
-      if (view !== undefined && writeModeOf(view.state) === 'rich') insertBlock(view, text, replace); else editor.current?.insert(text);
+      if (view !== undefined && writeModeOf(view.state) === 'rich') return insertBlock(view, text, replace);
+      editor.current?.insert(text);
+      return true;
     },
     replaceOnInsert: (range) => { armed.current = range; },
     focus: () => { editor.current?.focus(); },
@@ -120,8 +149,19 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       if (at < 0) {
         return false;
       }
-      view.dispatch({ changes: { from: at, to: at + needle.length, insert: replacement } });
-      return true;
+      if (writeModeOf(view.state) !== 'rich') {
+        view.dispatch({ changes: { from: at, to: at + needle.length, insert: replacement } });
+        return true;
+      }
+      // Rich writes through applyChanges (its own undo step). An IME composing refuses it: the replace waits for the
+      // composition to end and tries once more (the needle found again, wherever the author's typing has moved it).
+      if (view.composing) {
+        view.contentDOM.addEventListener('compositionend', () => {
+          setTimeout(() => { this.replaceInEditor(needle, replacement); }, 0);
+        }, { once: true });
+        return true;
+      }
+      return applyChanges(view, [{ from: at, to: at + needle.length, insert: replacement }]);
     },
     scrollToOffset(offset) {
       const view = editor.current?.view;

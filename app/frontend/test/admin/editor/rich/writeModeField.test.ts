@@ -6,7 +6,7 @@ import { richCompartment, setWriteModeEffect, switchWriteMode, topVisibleOffset,
 import { RICH_FIELDS, richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
 import { richHostFacet } from '../../../../src/admin/editor/rich/richHost';
 
-const fakeHost = { t: (key: string) => key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
+const fakeHost = { t: (key: string) => key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined, upload: () => undefined };
 const rich = (): Extension => richExtensions(fakeHost);
 const base: Extension = [history()];
 /** Every facet Rich could add to (Task 6 installs fields, decorations, atomic ranges, an extender, a gutter, a theme). */

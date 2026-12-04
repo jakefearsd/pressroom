@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { currentCompletions } from '@codemirror/autocomplete';
+import { undo } from '@codemirror/commands';
 import { commandsIn, editorCommands, type EditorCommand } from '../../../../src/admin/editor/rich/commandRegistry';
 import { WRITE_MODE_KEY_PREFIX } from '../../../../src/admin/editor/rich/writeModeSetting';
 import { realMessages } from '../../support';
@@ -74,11 +75,38 @@ describe('the command registry', () => {
     expect(doc()).toBe('[section tone="soft"]\nBody line.\n\n[contact]\n\n[/section]');
   });
 
-  it('in Rich, the Table tool goes on its own lines too', async () => {
+  it('in Rich, the Table tool goes on its own lines too, and the caret goes to the line after it (review I-2)', async () => {
     await openIn('Intro words here.', 'rich', 3);
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
-    expect(doc()).toBe('Intro words here.\n\n| Header | Header |\n| --- | --- |\n|  |  |');
+    // Last in the text, so a line is added for the caret (as Source leaves it after the table's own line break).
+    expect(doc()).toBe('Intro words here.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n');
+    expect(cm().state.selection.main.head).toBe(doc().length);
+    expect(cm().hasFocus).toBe(true);
+    // Followed by text: the caret on the line after the table, which already exists.
+    act(() => { cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: 'One.\n\nTwo.' }, selection: { anchor: 1 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
+    expect(doc()).toBe('One.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n\nTwo.');
+    expect(cm().state.selection.main.head).toBe('One.\n\n| Header | Header |\n| --- | --- |\n|  |  |\n'.length);
+  });
+
+  it('the toolbar\'s Image and Table work while the selection touches a card, as Insert > Image does (review I-3)', async () => {
+    const text = '[hero side="right"]\nWelcome\n[/hero]\n\nPara';
+    window.localStorage.setItem(KEY, 'rich');
+    offerRich();
+    state.entry['text'] = text;
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    // Freshly opened: the caret at 0, on the hero card, nothing clicked in the editor.
+    expect(cm().state.selection.main.head).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Insert media file' }));
+    await userEvent.click(await screen.findByLabelText('a.jpg', { selector: '.mediaObject' }));
+    await waitFor(() => { expect(doc()).toBe('[hero side="right"]\nWelcome\n[/hero]\n\n[image id="img1"]\n\nPara'); });
+    act(() => { cm().dispatch({ selection: { anchor: 0 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
+    expect(doc()).toContain('[/hero]\n\n| Header | Header |');
   });
 
   it('in Source, Insert is today\'s insert at the caret', async () => {
@@ -121,6 +149,47 @@ describe('pressroomUploadImages in Rich', () => {
     await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
     act(() => { seam()([image()]); });
     await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nSecond paragraph.'); });
+  });
+
+  it('the author typing on during and after the upload never glues words onto the placeholder or the image (review I-2)', async () => {
+    const typeAtCaret = (insert: string) => {
+      const view = cm();
+      const { head } = view.state.selection.main;
+      view.dispatch({ changes: { from: head, insert }, selection: { anchor: head + insert.length }, userEvent: 'input.type' });
+    };
+    server.use(http.post(`${API}/weblogs/:handle/media`, () => {
+      // The request is out: the author carries on writing where the caret is.
+      typeAtCaret('during');
+      return HttpResponse.json({ results: [{ fileName: 'p.png', status: 'CREATED', file: { id: 'up1' } }], created: 1, failed: 0 }, { status: 201 });
+    }));
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    act(() => { seam()([image()]); });
+    await waitFor(() => { expect(doc()).toContain('[image id="up1"]'); });
+    act(() => { typeAtCaret(' after'); });
+    const lines = doc().split('\n');
+    expect(lines).toContain('[image id="up1"]');
+    expect(doc()).toContain('during after');
+    expect(doc().startsWith('Intro words here.\n\n[image id="up1"]\n')).toBe(true);
+  });
+
+  it('an upload that finishes while an IME is composing waits for the composition to end, then is its own undo step (review minor 16)', async () => {
+    server.use(http.post(`${API}/weblogs/:handle/media`, () => {
+      Object.defineProperty(cm(), 'composing', { configurable: true, get: () => true });
+      return HttpResponse.json({ results: [{ fileName: 'p.png', status: 'CREATED', file: { id: 'up1' } }], created: 1, failed: 0 }, { status: 201 });
+    }));
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    act(() => { seam()([image()]); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
+    const placeholder = doc();
+    expect(placeholder).toContain('p.png');
+    expect(placeholder).not.toContain('[image');
+    Reflect.deleteProperty(cm(), 'composing');
+    act(() => { cm().contentDOM.dispatchEvent(new Event('compositionend')); });
+    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nSecond paragraph.'); });
+    // React renders the replace (it came from a timer, outside act) before the author's undo, as a browser would.
+    await act(async () => { await Promise.resolve(); });
+    act(() => { undo(cm()); });
+    expect(doc()).toBe(placeholder);
   });
 
   it('a refused upload leaves the text as it was', async () => {

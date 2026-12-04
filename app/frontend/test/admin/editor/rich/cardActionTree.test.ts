@@ -10,7 +10,7 @@ vi.mock('@codemirror/language', async (original) => {
   return { ...actual, ensureSyntaxTree: (...args: Parameters<typeof actual.ensureSyntaxTree>) => { requests.n += 1; return actual.ensureSyntaxTree(...args); } };
 });
 
-const host = { t: (key: string) => key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
+const host = { t: (key: string) => key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined, upload: () => undefined };
 const doc = (cards: number) => Array.from({ length: cards }, (_, i) => `Paragraph ${String(i)}.\n\n[contact]`).join('\n\n');
 
 let view: EditorView | null = null;

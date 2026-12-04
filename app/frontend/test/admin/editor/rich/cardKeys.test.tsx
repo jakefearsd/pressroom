@@ -579,6 +579,38 @@ describe('typing and pasting on a focused card', () => {
   });
 });
 
+describe('files dropped or pasted on a card (review I-6)', () => {
+  const original = `Intro\n\n${HERO}\n\nEnd`;
+  const image = () => new File(['x'], 'p.png', { type: 'image/png' });
+  const withImage = `Intro\n\n${HERO}\n\n[image id="up1"]\n\nEnd`;
+  const uploads = () => state.requests.length;
+
+  it('a file dragged over a card may be dropped there, and an image dropped on it is uploaded and goes in after the card', async () => {
+    await openRich(original);
+    expect(fireEvent.dragOver(card('hero'), { dataTransfer: { types: ['Files'], files: [] } })).toBe(false);
+    // Text dragged from elsewhere is not the card's: the browser's own (no drop target there).
+    expect(fireEvent.dragOver(card('hero'), { dataTransfer: { types: ['text/plain'], files: [] } })).toBe(true);
+    expect(fireEvent.drop(card('hero'), { dataTransfer: { types: ['Files'], files: [image()] } })).toBe(false);
+    await waitFor(() => { expect(doc()).toBe(withImage); });
+  });
+
+  it('a dropped file that is not an image is taken (the browser would open it in the tab) and uploads nothing', async () => {
+    await openRich(original);
+    const before = uploads();
+    expect(fireEvent.drop(card('hero'), { dataTransfer: { types: ['Files'], files: [new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })] } })).toBe(false);
+    await act(async () => { await Promise.resolve(); });
+    expect(doc()).toBe(original);
+    expect(uploads()).toBe(before);
+  });
+
+  it('an image pasted on a focused card is uploaded and goes in after the card, not swallowed', async () => {
+    await openRich(original);
+    fireEvent.mouseDown(card('hero').querySelector('.rich-card-summary') as HTMLElement, { button: 0 });
+    expect(fireEvent.paste(card('hero'), { clipboardData: { getData: () => '', files: [image()] } })).toBe(false);
+    await waitFor(() => { expect(doc()).toBe(withImage); });
+  });
+});
+
 describe('a composition next to a card', () => {
   it('on the line after a card leaves the card alone', async () => {
     const original = `${HERO}\n\nEnd`;

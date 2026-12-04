@@ -14,7 +14,7 @@ const host = {
   t: createTranslate(realMessages),
   media: { peek: (id: string) => ({ name: `${id}.jpg`, thumbnailUrl: `/${id}.jpg?t=true` }), load: () => Promise.resolve(null) },
   editCard: () => undefined,
-  deleted: () => undefined
+  deleted: () => undefined, upload: () => undefined
 };
 
 /** A drawn card or section bar: each is one position the keys step onto and past. */

@@ -502,10 +502,13 @@ function PageForm({ handle, page, onSaved }: {
                           const text = mediaInsertText(media);
                           if (text !== null) {
                             editor.current?.insert(text);
+                          } else {
+                            // Nothing to insert: a slash-menu "/query" armed for this pick must not wait for the next insert.
+                            editor.current?.replaceOnInsert(null);
                           }
                         }
                       }}
-                      onCancel={() => { setChooser(null); }} />
+                      onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
       )}
     </>
   );

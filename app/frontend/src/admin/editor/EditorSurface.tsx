@@ -145,13 +145,6 @@ export function EditorSurface(props: Props) {
       refuse(t('blockForm.unparsable', blockLabel(t, card.name)));
     }
   };
-  const hostRef = useLatest({ t, media, openCardForm });
-  const [richHost] = useState(() => ({
-    t: ((key, ...args) => hostRef.current.t(key, ...args)) as Translate,
-    media: { peek: (id: string) => hostRef.current.media.peek(id), load: (id: string) => hostRef.current.media.load(id) },
-    editCard: (view: EditorView, card: CardSpec) => { hostRef.current.openCardForm(view, card); },
-    deleted: (_view: EditorView, restoredAt = 0) => { setDeletedNote({ id: nextNote.current++, restoredAt }); }
-  }));
   // "Deleted · Undo" goes after UNDO_NOTICE_MS.
   const noteId = deletedNote?.id;
   useEffect(() => {
@@ -248,8 +241,11 @@ export function EditorSurface(props: Props) {
   // or in a read-only editor, writes nothing and must never be lost).
   const submitBlock = (form: BlockFormState, text: string): string | undefined => {
     if (form.mode === 'insert') {
+      // Rich refuses a write while read-only or composing: the form stays open with the author's values (review minor 1).
+      if (editor.current?.insert(text) === false) {
+        return t('editor.card.saveRefused');
+      }
       setBlockForm(null);
-      editor.current?.insert(text);
       // Rich leaves the new block's card focused (the caret at its start); the form's close puts focus back there.
       const view = editor.current?.view;
       returnTo.current = view === undefined ? null : view.state.selection.main.head;
@@ -354,8 +350,17 @@ export function EditorSurface(props: Props) {
     editor.current?.replaceInEditor(placeholder, '');
   };
 
-  // The browser suite's seam (it/support, EditorUploadIT): the name the JSP editors' page script gave it.
+  // Read by the browser suite's seam and by cards (a file dropped or pasted on one).
   const uploadRef = useLatest(upload);
+  const hostRef = useLatest({ t, media, openCardForm });
+  const [richHost] = useState(() => ({
+    t: ((key, ...args) => hostRef.current.t(key, ...args)) as Translate,
+    media: { peek: (id: string) => hostRef.current.media.peek(id), load: (id: string) => hostRef.current.media.load(id) },
+    editCard: (view: EditorView, card: CardSpec) => { hostRef.current.openCardForm(view, card); },
+    deleted: (_view: EditorView, restoredAt = 0) => { setDeletedNote({ id: nextNote.current++, restoredAt }); },
+    upload: (files: File[]) => { uploadRef.current(files); }
+  }));
+  // The browser suite's seam (it/support, EditorUploadIT): the name the JSP editors' page script gave it.
   useEffect(() => {
     const seam = window as unknown as Record<string, unknown>;
     seam['pressroomUploadImages'] = (files: File[]) => { uploadRef.current(files); };

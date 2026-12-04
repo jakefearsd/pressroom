@@ -9,7 +9,8 @@ import { markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { create } from '../../../../src/editor.js';
 import { WRITE_MODE_KEY_PREFIX } from '../../../../src/admin/editor/rich/writeModeSetting';
-import { cm, offerRich, open, resetState, restoreWindow, server, state } from '../harness';
+import { http, HttpResponse } from 'msw';
+import { API, cm, offerRich, open, resetState, restoreWindow, server, state } from '../harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
 afterEach(() => { server.resetHandlers(); restoreWindow(); });
@@ -125,6 +126,21 @@ describe('the slash menu', () => {
     await settle();
     expect(completionStatus(cm().state)).toBeNull();
     expect(doc()).toBe('A\n\n/tim\n\nB');
+  });
+
+  it('cancelling the media chooser forgets the slash text: a later upload\'s refused placeholder never takes it (review minor 2)', async () => {
+    server.use(http.post(`${API}/weblogs/:handle/media`, () => HttpResponse.json(
+      { results: [{ fileName: 'p.png', status: 'REFUSED', detail: 'p.png is too large.' }], created: 0, failed: 1 }, { status: 207 })));
+    await typedBetween('/imag', 'Image…');
+    await accept();
+    const chooser = await screen.findByRole('dialog');
+    await userEvent.click(within(chooser).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+    expect(doc()).toBe('A\n\n/imag\n\nB');
+    // The caret is still at the end of "/imag": a pasted picture goes in as a placeholder, then the upload is refused.
+    act(() => { (window as unknown as { pressroomUploadImages: (f: File[]) => void }).pressroomUploadImages([new File(['x'], 'p.png', { type: 'image/png' })]); });
+    await waitFor(() => { expect(document.getElementById('editorStatusAlerts')).toHaveTextContent('p.png is too large.'); });
+    expect(doc()).toBe('A\n\n/imag\n\nB');
   });
 
   it('when the text changed under the form, the save is an ordinary Insert at the caret and the stray text stays', async () => {
@@ -260,7 +276,7 @@ describe('the slash menu: any script', () => {
     'shortcode.timeline.label': 'Línea de tiempo', 'shortcode.features.label': '功能列表', 'editor.insert.group.blocks': 'Bloques',
     'editor.insert.group.content': 'Contenido'
   };
-  const host = { t: (key: string) => TITLES[key] ?? key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
+  const host = { t: (key: string) => TITLES[key] ?? key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined, upload: () => undefined };
   const picked: Array<[string, string]> = [];
   const run = (command: { id: string }, range: { text: string }) => { picked.push([command.id, range.text]); };
   function mount() {

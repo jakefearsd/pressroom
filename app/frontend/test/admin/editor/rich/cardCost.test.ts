@@ -8,7 +8,7 @@ import { createTranslate } from '../../../../src/admin/i18n/messages';
 import { realMessages } from '../../support';
 import { loadCorpus } from './corpusLoader';
 
-const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
+const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined, upload: () => undefined };
 
 function repeatTo(size: number, unit: (i: number) => string, separator: string): string {
   const parts: string[] = [];

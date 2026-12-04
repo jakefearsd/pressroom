@@ -366,6 +366,9 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       const text = mediaInsertText(media);
       if (text !== null) {
         editor.current?.insert(text);
+      } else {
+        // Nothing to insert: a slash-menu "/query" armed for this pick must not wait for the next insert.
+        editor.current?.replaceOnInsert(null);
       }
     }
   };
@@ -485,7 +488,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
         </ConfirmDialog>
       ) : null}
       {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} hideCaptions onSelect={choose} onCancel={() => { setChooser(null); }} />
+        <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} hideCaptions onSelect={choose} onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
       )}
     </>
   );

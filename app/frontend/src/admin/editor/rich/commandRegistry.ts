@@ -50,11 +50,15 @@ function touchesCard(view: EditorView): boolean {
   });
 }
 
-function format(id: string, titleKey: string, icon: string, act: (ctx: CommandContext) => void, shortcut?: string): EditorCommand {
+/**
+ * A toolbar tool. One that formats the selection does nothing while the selection touches a card (formatting a card's
+ * own lines would break the block); one that inserts (Image, Table) always runs, since Rich puts what it inserts on its
+ * own lines after the card, as Insert does (review I-3).
+ */
+function format(id: string, titleKey: string, icon: string, act: (ctx: CommandContext) => void, shortcut?: string, inserts = false): EditorCommand {
   return {
     id, titleKey, group: 'format', keywords: [id], icon, ...(shortcut === undefined ? {} : { shortcut }),
-    // Formatting a card's own lines would break the block: nothing happens while the selection touches one.
-    run: (ctx) => { if (!touchesCard(ctx.editor.view)) act(ctx); }
+    run: (ctx) => { if (inserts || !touchesCard(ctx.editor.view)) act(ctx); }
   };
 }
 
@@ -68,7 +72,7 @@ const FORMAT: readonly EditorCommand[] = [
   format('italic', 'editor.italic', 'bi-type-italic', ({ editor, t }) => { editor.wrapSelection('*', '*', t('editor.italicPlaceholder')); }, 'Ctrl+I'),
   format('heading', 'editor.heading', 'bi-type-h2', ({ editor }) => { editor.toggleLinePrefix('## '); }),
   format('link', 'editor.link', 'bi-link-45deg', ({ editor, t }) => { editor.wrapSelection('[', '](https://)', t('editor.linkPlaceholder')); }, 'Ctrl+K'),
-  format('image', 'weblogEdit.insertMediaFile', 'bi-image', ({ chooseMedia }) => { chooseMedia(); }),
+  format('image', 'weblogEdit.insertMediaFile', 'bi-image', ({ chooseMedia }) => { chooseMedia(); }, undefined, true),
   format('quote', 'editor.quote', 'bi-blockquote-left', ({ editor }) => { editor.toggleLinePrefix('> '); }),
   format('ul', 'editor.bulletList', 'bi-list-ul', ({ editor }) => { editor.toggleLinePrefix('- '); }),
   format('ol', 'editor.numberedList', 'bi-list-ol', ({ editor }) => { editor.toggleLinePrefix('1. '); }),
@@ -76,7 +80,7 @@ const FORMAT: readonly EditorCommand[] = [
   format('table', 'editor.table', 'bi-table', ({ editor, t }) => {
     const header = t('editor.tableHeader');
     editor.insert(`\n| ${header} | ${header} |\n| --- | --- |\n|  |  |\n`);
-  })
+  }, undefined, true)
 ];
 
 function ofCard(card: ShortcodeCard): EditorCommand {

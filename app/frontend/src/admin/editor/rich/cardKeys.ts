@@ -22,6 +22,7 @@ import { newParagraphAfter } from './cardActions';
 import { focusAfter, focusCard } from './cardFocus';
 import type { CardPart } from './cardScan';
 import { drawnAt, drawnParts } from './drawn';
+import { richHostFacet } from './richHost';
 import { runCardAction } from './runCardAction';
 import { setWriteModeEffect } from './writeModeField';
 
@@ -224,6 +225,12 @@ function cardKey(view: EditorView, card: CardPart, event: KeyboardEvent): boolea
   }
 }
 
+/** Whether a drag carries files (from the desktop), not text or a link. */
+const carriesFiles = (data: DataTransfer | null | undefined): boolean => Array.from(data?.types ?? []).includes('Files');
+
+/** The image files of a drop or a paste. */
+const images = (files: FileList | readonly File[] | null | undefined): File[] => Array.from(files ?? []).filter((f) => f.type.startsWith('image/'));
+
 /** The card or bar whose root this is, when it is drawn: keys act on the one that holds DOM focus, wherever the editor's caret is. */
 function focusedCard(view: EditorView, root: HTMLElement): CardPart | null {
   const card = drawnAt(view.state, view.posAtDOM(root));
@@ -231,7 +238,7 @@ function focusedCard(view: EditorView, root: HTMLElement): CardPart | null {
 }
 
 /**
- * The card root's own handlers: keys, paste and mouse. Only events aimed at the root itself count (a key on one of its
+ * The card root's own handlers: keys, paste, copy and cut, file drops and mouse. Only events aimed at the root itself count (a key on one of its
  * buttons is the button's), and none acts while an IME is composing.
  */
 export function attachCardKeys(view: EditorView, root: HTMLElement): void {
@@ -240,10 +247,29 @@ export function attachCardKeys(view: EditorView, root: HTMLElement): void {
     const card = focusedCard(view, root);
     if (card !== null && cardKey(view, card, event)) event.preventDefault();
   });
+  // CodeMirror's own file paste and drop never see an event inside a widget (review I-6), so the card takes files itself:
+  // a file dragged over it may be dropped (else the browser opens the file in the tab), and images upload after it.
+  root.addEventListener('dragover', (event) => {
+    if (carriesFiles(event.dataTransfer)) event.preventDefault();
+  });
+  root.addEventListener('drop', (event) => {
+    if (!carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    const files = images(event.dataTransfer?.files);
+    if (files.length === 0 || view.composing) return;
+    // The caret on this card, so each upload's insert goes in after it.
+    focusCard(view, view.posAtDOM(root));
+    view.state.facet(richHostFacet).upload(files);
+  });
   root.addEventListener('paste', (event) => {
     if (event.target !== root) return;
     // Whatever the clipboard holds (an image, HTML only), nothing lands in the content around the card.
     event.preventDefault();
+    const files = images(event.clipboardData?.files);
+    if (files.length > 0) {
+      if (!view.composing && focusedCard(view, root) !== null) view.state.facet(richHostFacet).upload(files);
+      return;
+    }
     const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
     const card = text === '' || view.composing ? null : focusedCard(view, root);
     if (card !== null) startParagraph(view, card, text);
