@@ -3,8 +3,11 @@ import type { ChangeDesc, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useLatest } from './useLatest';
 import { applyChanges, type ApplyOptions, type TextChange } from './rich/applyChanges';
-import { focusCardHolding } from './rich/cardFocus';
-import { switchWriteMode, topVisibleOffset, writeModeSetup, type WriteMode } from './rich/writeModeField';
+import { blockInsertion } from './rich/cardActions';
+import { focusAfter, focusCardHolding } from './rich/cardFocus';
+import { cardScanField } from './rich/cardScanField';
+import { sharedTree } from './rich/runCardAction';
+import { switchWriteMode, topVisibleOffset, writeModeOf, writeModeSetup, type WriteMode } from './rich/writeModeField';
 import { create, type PressroomEditor, type ShortcodeOption } from '../../editor.js';
 
 /** What the surface and the screen may do to the editor: editor.js's own API plus the one in-place replace. */
@@ -19,6 +22,16 @@ export interface EditorHandle extends PressroomEditor {
   applyChanges(changes: readonly TextChange[], options?: ApplyOptions): boolean;
   /** Rich: focuses the innermost card holding `offset` as a unit (the card stays drawn); false in Source, when no card holds it, or while composing. */
   focusCardAt(offset: number): boolean;
+}
+
+/**
+ * Rich's insert: `text` as a block on its own lines at the caret's block boundary (after the paragraph or unit holding the
+ * caret, never inside one), then focus on it. Leading line breaks are the block's own spacing, which Rich supplies.
+ */
+function insertBlock(view: EditorView, text: string): void {
+  const { state } = view;
+  const edit = blockInsertion(state, state.field(cardScanField), state.selection.main.head, text.replace(/^\n+/, ''), sharedTree(state));
+  if (applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
 }
 
 export interface CodeMirrorFieldProps {
@@ -63,7 +76,11 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
     get view() { return editor.current?.view as EditorHandle['view']; },
     getValue: () => editor.current?.getValue() ?? '',
     setValue: (text) => { editor.current?.setValue(text); },
-    insert: (text) => { editor.current?.insert(text); },
+    insert: (text) => {
+      const view = editor.current?.view;
+      // Rich puts a block on its own lines; Source inserts at the caret, as it always has.
+      if (view !== undefined && writeModeOf(view.state) === 'rich') insertBlock(view, text); else editor.current?.insert(text);
+    },
     focus: () => { editor.current?.focus(); },
     destroy: () => { editor.current?.destroy(); },
     wrapSelection: (before, after, fallback) => { editor.current?.wrapSelection(before, after, fallback); },

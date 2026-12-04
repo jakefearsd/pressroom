@@ -13,6 +13,7 @@
  * Nothing here writes while an IME is composing, and every key it does not use is left alone (no preventDefault),
  * so Ctrl+S, Ctrl+Enter, Ctrl+/, Ctrl+E and the browser's own chords still reach the page.
  */
+import { startCompletion } from '@codemirror/autocomplete';
 import { redo, undo } from '@codemirror/commands';
 import { Prec, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import { Direction, EditorView, keymap } from '@codemirror/view';
@@ -186,7 +187,11 @@ function cardKey(view: EditorView, card: CardPart, event: KeyboardEvent): boolea
   const typed = typedCharacter(event);
   if (typed !== null) {
     // A space would scroll the page; nothing writes a paragraph of blanks.
-    if (typed.trim() !== '') startParagraph(view, card, typed);
+    if (typed.trim() !== '') {
+      startParagraph(view, card, typed);
+      // A "/" starts the paragraph like any character, and opens the slash menu in it (the menu's own rule for "/").
+      if (typed === '/') startCompletion(view);
+    }
     return true;
   }
   if (mod || event.altKey || event.shiftKey) return false;

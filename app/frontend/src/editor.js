@@ -30,16 +30,18 @@ function shortcodePlugin(names) {
   }, { decorations: (v) => v.decorations });
 }
 
+/* The `[` completion, as markdown language data: the editor's completion sources are the language data's, so a host
+   extension (Rich's slash menu) adds its own source beside this one instead of replacing it. */
 function shortcodeCompletion(shortcodes) {
-  return autocompletion({
-    override: [(context) => {
+  return markdownLanguage.data.of({
+    autocomplete: (context) => {
       const word = context.matchBefore(/\[\w*/);
       if (!word || (word.from === word.to && !context.explicit)) return null;
       return {
         from: word.from,
         options: shortcodes.map((s) => ({ label: '[' + s.name, detail: s.label, apply: s.snippet }))
       };
-    }]
+    }
   });
 }
 
@@ -91,13 +93,14 @@ export function create(options) {
       bracketMatching(),
       closeBrackets(),
       search({ top: true }),
-      markdown({ base: markdownLanguage, addKeymap: false }),
+      markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false }),
       pressroomHighlighting,
       pressroomTheme,
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': label }),
       placeholderExt(options.placeholder || ''),
       shortcodePlugin(names),
+      autocompletion(),
       shortcodeCompletion(shortcodes),
       fileHandler(options.onUpload),
       /* Above defaultKeymap: see keys.js for why each key is here. */

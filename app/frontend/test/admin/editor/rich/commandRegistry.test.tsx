@@ -1,0 +1,129 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { currentCompletions } from '@codemirror/autocomplete';
+import { commandsIn, editorCommands, type EditorCommand } from '../../../../src/admin/editor/rich/commandRegistry';
+import { WRITE_MODE_KEY_PREFIX } from '../../../../src/admin/editor/rich/writeModeSetting';
+import { realMessages } from '../../support';
+import { API, cm, offerRich, open, resetState, restoreWindow, server, state } from '../harness';
+
+beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
+afterEach(() => { server.resetHandlers(); restoreWindow(); });
+afterAll(() => { server.close(); });
+beforeEach(() => { resetState(); window.localStorage.clear(); });
+
+const KEY = `${WRITE_MODE_KEY_PREFIX}http://pressroom.test/pressroom`;
+const ready = () => screen.findByDisplayValue('Rome trip');
+const doc = () => cm().state.doc.toString();
+
+async function openIn(text: string, mode: 'rich' | 'source', caret: number) {
+  window.localStorage.setItem(KEY, mode);
+  offerRich();
+  state.entry['text'] = text;
+  open('/weblogs/alpha/entries/e1');
+  await ready();
+  act(() => { cm().focus(); cm().dispatch({ selection: { anchor: caret } }); });
+}
+const insertItem = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Insert' }));
+  await userEvent.click(within(document.querySelector('#shortcodeInsertMenu .dropdown-menu') as HTMLElement).getByRole('menuitem', { name }));
+};
+const ids = (list: readonly EditorCommand[]) => list.map((c) => c.id);
+
+describe('the command registry', () => {
+  it('the toolbar, the Insert menu and the slash menu list the same commands from one registry', async () => {
+    await openIn('', 'rich', 0);
+    const toolbar = [...document.querySelectorAll('#editorToolbar [data-cmd]')]
+      .map((el) => el.getAttribute('data-cmd')).filter((c) => c !== 'editBlock' && c !== 'help');
+    expect(toolbar).toEqual(ids(commandsIn('format')));
+    const wanted = [...commandsIn('blocks'), ...commandsIn('content')];
+    const menu = [...document.querySelectorAll('#shortcodeInsertMenu .shortcode-card')].map((el) => el.getAttribute('data-shortcode'));
+    expect(menu).toEqual(ids(wanted));
+    act(() => { cm().dispatch({ changes: { from: 0, insert: '/' }, selection: { anchor: 1 }, userEvent: 'input.type' }); });
+    await waitFor(() => { expect(currentCompletions(cm().state).length).toBeGreaterThan(0); });
+    const options = currentCompletions(cm().state);
+    expect(options.map((o) => o.label)).toEqual(wanted.map((c) => realMessages[c.titleKey]));
+    const headings = options.map((o) => (o.section as { name: string }).name);
+    expect(headings).toEqual(wanted.map((c) => realMessages[`editor.insert.group.${c.group}`]));
+  });
+
+  it('every command has a title in every bundle', () => {
+    expect(editorCommands().length).toBeGreaterThan(20);
+    editorCommands().forEach((c) => { expect(realMessages[c.titleKey], c.titleKey).toBeTruthy(); });
+    expect(ids(commandsIn('format'))).toEqual(['bold', 'italic', 'heading', 'link', 'image', 'quote', 'ul', 'ol', 'code', 'table']);
+    expect(ids(commandsIn('blocks'))).toEqual(['hero', 'features', 'cards', 'timeline', 'posts', 'subpages', 'section']);
+  });
+
+  it('in Rich, Insert puts a block on its own lines after the paragraph holding the caret', async () => {
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    await insertItem('Contact form');
+    expect(doc()).toBe('Intro words here.\n\n[contact]\n\nSecond paragraph.');
+    await waitFor(() => { expect((document.activeElement as HTMLElement).getAttribute('data-block')).toBe('contact'); });
+  });
+
+  it('in Rich, a media pick mid-paragraph lands after the paragraph', async () => {
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    await userEvent.click(screen.getByRole('button', { name: 'Insert media file' }));
+    await userEvent.click(await screen.findByLabelText('a.jpg', { selector: '.mediaObject' }));
+    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="img1"]\n\nSecond paragraph.'); });
+  });
+
+  it('in Rich, the Table tool goes on its own lines too', async () => {
+    await openIn('Intro words here.', 'rich', 3);
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Table' }));
+    expect(doc()).toBe('Intro words here.\n\n| Header | Header |\n| --- | --- |\n|  |  |');
+  });
+
+  it('in Source, Insert is today\'s insert at the caret', async () => {
+    await openIn('Intro words here.\n\nSecond paragraph.', 'source', 6);
+    await insertItem('Contact form');
+    expect(doc()).toBe('Intro [contact]words here.\n\nSecond paragraph.');
+  });
+
+  it('format commands do nothing on a focused card, and work beside it', async () => {
+    const text = 'Intro.\n\n[contact]\n\nAfter.';
+    await openIn(text, 'rich', 0);
+    act(() => { cm().dispatch({ selection: { anchor: 8 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(doc()).toBe(text);
+    act(() => { cm().dispatch({ selection: { anchor: 0, head: 12 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'Italic' }));
+    expect(doc()).toBe(text);
+    act(() => { cm().dispatch({ selection: { anchor: 2 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(doc()).toBe(`## ${text}`);
+  });
+
+  it('format commands work inside a section\'s body, and not on its bars', async () => {
+    const text = '[section tone="soft"]\nBody line.\n[/section]';
+    await openIn(text, 'rich', 24);
+    await userEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(doc()).toBe('[section tone="soft"]\n## Body line.\n[/section]');
+    act(() => { cm().dispatch({ selection: { anchor: 3 } }); });
+    await userEvent.click(screen.getByRole('button', { name: 'Heading' }));
+    expect(doc()).toBe('[section tone="soft"]\n## Body line.\n[/section]');
+  });
+});
+
+describe('pressroomUploadImages in Rich', () => {
+  const image = (name = 'p.png') => new File(['x'], name, { type: 'image/png' });
+  const seam = () => (window as unknown as { pressroomUploadImages: (files: File[]) => void }).pressroomUploadImages;
+
+  it('puts the image on its own lines', async () => {
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    act(() => { seam()([image()]); });
+    await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="up1"]\n\nSecond paragraph.'); });
+  });
+
+  it('a refused upload leaves the text as it was', async () => {
+    const text = 'Intro words here.\n\nSecond paragraph.';
+    server.use(http.post(`${API}/weblogs/:handle/media`, () => HttpResponse.json(
+      { results: [{ fileName: 'p.png', status: 'REFUSED', detail: 'p.png is too large.' }], created: 0, failed: 1 }, { status: 207 })));
+    await openIn(text, 'rich', 6);
+    act(() => { seam()([image()]); });
+    await waitFor(() => { expect(document.getElementById('editorStatusAlerts')).toHaveTextContent('p.png is too large.'); });
+    expect(doc()).toBe(text);
+  });
+});

@@ -1,12 +1,12 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InsertMenu } from '../../../src/admin/editor/InsertMenu';
-import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
+import { editorCommands, type CommandGroup } from '../../../src/admin/editor/rich/commandRegistry';
 import { renderInApp } from '../support';
 
 function setup() {
   const onPick = vi.fn();
-  renderInApp(<><InsertMenu cards={SHORTCODE_CARDS} onPick={onPick} /><button type="button">Elsewhere</button></>);
+  renderInApp(<><InsertMenu commands={editorCommands()} onPick={onPick} /><button type="button">Elsewhere</button></>);
   return { onPick };
 }
 const toggle = () => screen.getByRole('button', { name: 'Insert' });
@@ -25,9 +25,9 @@ describe('the Insert menu', () => {
   });
 
   it('lists a card the order does not name at the end of its own group, rather than dropping it', async () => {
-    const extra = (name: string, group: 'blocks' | 'content') =>
-      ({ name, group, labelKey: `shortcode.${name}.label`, snippet: `[${name}]`, usesMediaChooser: false });
-    renderInApp(<InsertMenu cards={[extra('newblock', 'blocks'), ...SHORTCODE_CARDS, extra('newcontent', 'content')]} onPick={vi.fn()} />);
+    const extra = (id: string, group: CommandGroup) =>
+      ({ id, group, titleKey: `shortcode.${id}.label`, keywords: [id], run: vi.fn() });
+    renderInApp(<InsertMenu commands={[extra('newblock', 'blocks'), ...editorCommands(), extra('newcontent', 'content')]} onPick={vi.fn()} />);
     await userEvent.click(toggle());
     const names = items().map((i) => i.getAttribute('data-shortcode'));
     expect(names).toEqual(['hero', 'features', 'cards', 'timeline', 'posts', 'subpages', 'section', 'newblock',
@@ -89,7 +89,7 @@ describe('the Insert menu', () => {
     await userEvent.click(toggle());
     await userEvent.click(screen.getByRole('menuitem', { name: 'Contact form' }));
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ name: 'contact' });
+    expect(onPick.mock.calls[0]?.[0]).toMatchObject({ id: 'contact', group: 'content' });
     expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
   });
 
@@ -102,10 +102,10 @@ describe('the Insert menu', () => {
   });
 
   it('closes an open menu when it becomes disabled', async () => {
-    const { rerender } = renderInApp(<InsertMenu cards={SHORTCODE_CARDS} onPick={vi.fn()} />);
+    const { rerender } = renderInApp(<InsertMenu commands={editorCommands()} onPick={vi.fn()} />);
     await userEvent.click(toggle());
     expect(screen.getByRole('menu')).toHaveClass('show');
-    rerender(<InsertMenu cards={SHORTCODE_CARDS} onPick={vi.fn()} disabled />);
+    rerender(<InsertMenu commands={editorCommands()} onPick={vi.fn()} disabled />);
     expect(screen.getByRole('menu', { hidden: true })).not.toHaveClass('show');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
   });

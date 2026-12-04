@@ -10,6 +10,7 @@ import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { InsertMenu } from './InsertMenu';
+import { commandsIn, editorCommands, type EditorCommand } from './rich/commandRegistry';
 import type { CardSpec } from './rich/cardScan';
 import { richExtensions } from './rich/richExtensions';
 import { undo } from '@codemirror/commands';
@@ -39,26 +40,15 @@ type BlockFormState =
   | { mode: 'insert'; model: BlockModel }
   | { mode: 'edit'; model: BlockModel; from: number; to: number; original: string };
 
-interface Tool { cmd: string; icon: string; labelKey: string; shortcut?: string }
-
-/** The toolbar's own row (option C of the approved mock): the tools writing reaches for most. */
-const BEFORE_MORE: readonly Tool[] = [
-  { cmd: 'bold', icon: 'bi-type-bold', labelKey: 'editor.bold', shortcut: 'Ctrl+B' },
-  { cmd: 'italic', icon: 'bi-type-italic', labelKey: 'editor.italic', shortcut: 'Ctrl+I' },
-  { cmd: 'heading', icon: 'bi-type-h2', labelKey: 'editor.heading' }
-];
-const AFTER_SEP: readonly Tool[] = [
-  { cmd: 'link', icon: 'bi-link-45deg', labelKey: 'editor.link', shortcut: 'Ctrl+K' },
-  { cmd: 'image', icon: 'bi-image', labelKey: 'weblogEdit.insertMediaFile' }
-];
-/** Under the More menu. */
-const MORE: readonly Tool[] = [
-  { cmd: 'quote', icon: 'bi-blockquote-left', labelKey: 'editor.quote' },
-  { cmd: 'ul', icon: 'bi-list-ul', labelKey: 'editor.bulletList' },
-  { cmd: 'ol', icon: 'bi-list-ol', labelKey: 'editor.numberedList' },
-  { cmd: 'code', icon: 'bi-code', labelKey: 'editor.code' },
-  { cmd: 'table', icon: 'bi-table', labelKey: 'editor.table' }
-];
+/**
+ * The toolbar draws the registry's format commands in its option-C layout: these three before the divider, these two
+ * after it, and the rest (the registry's order) under More.
+ */
+const BEFORE_MORE: readonly string[] = ['bold', 'italic', 'heading'];
+const AFTER_SEP: readonly string[] = ['link', 'image'];
+const FORMAT = commandsIn('format');
+const inRow = (ids: readonly string[]) => FORMAT.filter((c) => ids.includes(c.id));
+const UNDER_MORE = FORMAT.filter((c) => !BEFORE_MORE.includes(c.id) && !AFTER_SEP.includes(c.id));
 
 /**
  * The preview controls' labels are composed (`editor.preview.${p}`, `editor.preview.width.${w}`), which
@@ -208,23 +198,27 @@ export function EditorSurface(props: Props) {
     setTimeout(() => { setRefusals((all) => all.filter((r) => r.id !== id)); }, ERROR_MS);
   };
 
-  const commands: Record<string, () => void> = {
-    bold: () => { editor.current?.wrapSelection('**', '**', t('editor.boldPlaceholder')); },
-    italic: () => { editor.current?.wrapSelection('*', '*', t('editor.italicPlaceholder')); },
-    heading: () => { editor.current?.toggleLinePrefix('## '); },
-    quote: () => { editor.current?.toggleLinePrefix('> '); },
-    ul: () => { editor.current?.toggleLinePrefix('- '); },
-    ol: () => { editor.current?.toggleLinePrefix('1. '); },
-    link: () => { editor.current?.wrapSelection('[', '](https://)', t('editor.linkPlaceholder')); },
-    code: () => { editor.current?.wrapSelection('`', '`', t('editor.codePlaceholder')); },
-    table: () => {
-      const header = t('editor.tableHeader');
-      editor.current?.insert(`\n| ${header} | ${header} |\n| --- | --- |\n|  |  |\n`);
-    },
-    image: onChooseMedia,
-    help: () => { setGuideOpen(true); }
+  // Every command (a toolbar tool, an Insert item, a slash-menu choice) runs through the registry with this screen's context.
+  const run = (command: EditorCommand) => {
+    const handle = editor.current;
+    if (handle === null) {
+      return;
+    }
+    command.run({
+      editor: handle, t,
+      openForm: (name) => { setBlockForm({ mode: 'insert', model: insertModel(name) }); },
+      chooseMedia: onChooseMedia,
+      openGuide: () => { setGuideOpen(true); }
+    });
   };
-  const commandsRef = useLatest(commands);
+  const runRef = useLatest(run);
+  const runFormat = (id: string) => {
+    const command = FORMAT.find((c) => c.id === id);
+    if (command !== undefined) {
+      runRef.current(command);
+    }
+  };
+  const openGuide = () => { setGuideOpen(true); };
 
   // Edit block: the innermost block (or container child) around the caret. Text that is no block, or a
   // block that does not read (no closer), is left exactly as it is, with a notice saying why.
@@ -256,6 +250,9 @@ export function EditorSurface(props: Props) {
     if (form.mode === 'insert') {
       setBlockForm(null);
       editor.current?.insert(text);
+      // Rich leaves the new block's card focused (the caret at its start); the form's close puts focus back there.
+      const view = editor.current?.view;
+      returnTo.current = view === undefined ? null : view.state.selection.main.head;
       return undefined;
     }
     const view = editor.current?.view;
@@ -331,13 +328,15 @@ export function EditorSurface(props: Props) {
         return;
       }
       const placeholder = `[${t('editor.uploadingPlaceholder')} ${file.name.replace(/[[\]]/g, '')}…]`;
+      const before = editor.current?.getValue() ?? '';
       editor.current?.insert(`${placeholder}\n`);
+      const inserted = insertedAround(before, editor.current?.getValue() ?? '', placeholder);
       const result = await uploadImage(api, handle, file);
       if (result.id !== undefined) {
         editor.current?.replaceInEditor(placeholder, `[image id="${result.id}"]`);
       } else {
-        // Take the trailing newline the placeholder was inserted with; fall back to the bare text.
-        if (editor.current?.replaceInEditor(`${placeholder}\n`, '') !== true) {
+        // Take out what the insert added (the line break after it, or in Rich the blank line before it); fall back to the bare text.
+        if (editor.current?.replaceInEditor(inserted, '') !== true) {
           editor.current?.replaceInEditor(placeholder, '');
         }
         refuse(result.detail ?? t('editor.uploadFailed'));
@@ -363,12 +362,12 @@ export function EditorSurface(props: Props) {
   const mod = modifier();
   const tip = (label: string, shortcut?: string) => (shortcut === undefined ? label : `${label} (${shortcut.replace('Ctrl+', mod === 'Ctrl' ? 'Ctrl+' : mod)})`);
 
-  const toolButton = (tool: Tool) => (
-    <button key={tool.cmd} type="button" className="editor-tool" data-cmd={tool.cmd}
-            title={tip(t(tool.labelKey), tool.shortcut)} disabled={place === 'full'} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
-            onClick={() => { commands[tool.cmd]?.(); }}>
-      <span className={`bi ${tool.icon}`} aria-hidden="true" />
-      <span className="visually-hidden">{t(tool.labelKey)}</span>
+  const toolButton = (tool: EditorCommand) => (
+    <button key={tool.id} type="button" className="editor-tool" data-cmd={tool.id}
+            title={tip(t(tool.titleKey), tool.shortcut)} disabled={place === 'full'} {...(tool.shortcut ? { 'data-shortcut': true } : {})}
+            onClick={() => { run(tool); }}>
+      <span className={`bi ${tool.icon ?? ''}`} aria-hidden="true" />
+      <span className="visually-hidden">{t(tool.titleKey)}</span>
     </button>
   );
 
@@ -376,28 +375,19 @@ export function EditorSurface(props: Props) {
     <>
       <div className="editor-surface" id="editorSurface" ref={surface} data-preview={place} data-write-mode={writeMode}>
         <div className="editor-toolbar" id="editorToolbar" role="toolbar" aria-label={t('editor.toolbar')}>
-          {BEFORE_MORE.map(toolButton)}
+          {inRow(BEFORE_MORE).map(toolButton)}
           <span className="editor-tool-sep" aria-hidden="true" />
-          {AFTER_SEP.map(toolButton)}
+          {inRow(AFTER_SEP).map(toolButton)}
           <ToolbarMenu id="editorMoreButton" label={t('editor.toolbar.more')} buttonClassName="editor-tool" role="menu" disabled={place === 'full'}>
-            {MORE.map((tool) => (
-              <button key={tool.cmd} type="button" role="menuitem" className="dropdown-item" data-cmd={tool.cmd}
-                      disabled={place === 'full'} onClick={() => { commands[tool.cmd]?.(); }}>
-                <span className={`bi ${tool.icon}`} aria-hidden="true" />{t(tool.labelKey)}
+            {UNDER_MORE.map((tool) => (
+              <button key={tool.id} type="button" role="menuitem" className="dropdown-item" data-cmd={tool.id}
+                      disabled={place === 'full'} onClick={() => { run(tool); }}>
+                <span className={`bi ${tool.icon ?? ''}`} aria-hidden="true" />{t(tool.titleKey)}
               </button>
             ))}
           </ToolbarMenu>
           <span className="editor-tool-sep" aria-hidden="true" />
-          <InsertMenu cards={SHORTCODE_CARDS} disabled={place === 'full'} onPick={(card) => {
-            if (card.usesMediaChooser) {
-              onChooseMedia();
-            } else if (card.hasForm === true) {
-              setBlockForm({ mode: 'insert', model: insertModel(card.name) });
-            } else {
-              editor.current?.insert(card.snippet);
-              editor.current?.focus();
-            }
-          }} />
+          <InsertMenu commands={editorCommands()} disabled={place === 'full'} onPick={run} />
           <button type="button" className="editor-tool" data-cmd="editBlock" title={t('editor.editBlock')} disabled={place === 'full'} onClick={editBlock}>
             <span className="bi bi-pencil-square" aria-hidden="true" />
             <span className="visually-hidden">{t('editor.editBlock')}</span>
@@ -445,7 +435,7 @@ export function EditorSurface(props: Props) {
             </div>
           </div>
           <button type="button" className="editor-tool editor-help" data-cmd="help" data-shortcut
-                  title={tip(t('editor.guide'), 'Ctrl+/')} onClick={commands['help']}>
+                  title={tip(t('editor.guide'), 'Ctrl+/')} onClick={openGuide}>
             <span className="bi bi-question-circle" aria-hidden="true" />
             <span className="visually-hidden">{t('editor.guide')}</span>
           </button>
@@ -453,12 +443,12 @@ export function EditorSurface(props: Props) {
         <div className="editor-panes">
           <CodeMirrorField ref={editor} value={props.text} onChange={onTextChange} label={t('editor.textLabel')}
                            placeholder={t('editor.placeholder')} shortcodes={shortcodes}
-                           onSave={onSave} onPublish={onPublish} onHelp={commands['help']}
-                           onBold={() => { commandsRef.current['bold']?.(); }}
-                           onItalic={() => { commandsRef.current['italic']?.(); }}
-                           onLink={() => { commandsRef.current['link']?.(); }}
+                           onSave={onSave} onPublish={onPublish} onHelp={openGuide}
+                           onBold={() => { runFormat('bold'); }}
+                           onItalic={() => { runFormat('italic'); }}
+                           onLink={() => { runFormat('link'); }}
                            onUpload={upload} onDocChange={onDocChange}
-                           writeMode={writeMode} rich={() => richExtensions(richHost)}
+                           writeMode={writeMode} rich={() => richExtensions(richHost, (command) => { runRef.current(command); })}
                            {...(richOffered ? { onToggleMode: () => { toggleModeRef.current(); } } : {})} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
@@ -494,6 +484,20 @@ export function EditorSurface(props: Props) {
                           onClose={() => { setGuideOpen(false); }} /> : null}
     </>
   );
+}
+
+/**
+ * What an insert added to the text: the span of `after` holding `marker` whose removal gives `before` back. The insert
+ * may have put line breaks around it (Rich gives a block its own lines), and equal characters can slide the span, so the
+ * windows that hold the marker are tried; the marker alone when none restores `before`.
+ */
+function insertedAround(before: string, after: string, marker: string): string {
+  const length = after.length - before.length;
+  const at = after.indexOf(marker);
+  for (let from = Math.max(0, at + marker.length - length); at >= 0 && from <= at; from += 1) {
+    if (after.slice(0, from) + after.slice(from + length) === before) return after.slice(from, from + length);
+  }
+  return marker;
 }
 
 /** The writing guide: an offcanvas beside the editor rather than a modal over it. */
