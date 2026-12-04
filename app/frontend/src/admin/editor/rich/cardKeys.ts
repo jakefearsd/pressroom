@@ -171,7 +171,7 @@ function cardKey(view: EditorView, card: CardSpec, event: KeyboardEvent): boolea
   }
 }
 
-/** The card the root draws, when it is drawn and the caret is at its first position (a focused card). */
+/** The card whose root this is, when it is drawn: keys act on the card that holds DOM focus, wherever the editor's caret is. */
 function focusedCard(view: EditorView, root: HTMLElement): CardSpec | null {
   const card = drawnCardAt(view.state, view.posAtDOM(root));
   return card !== null && card.from === view.posAtDOM(root) ? card : null;
@@ -188,13 +188,23 @@ export function attachCardKeys(view: EditorView, root: HTMLElement): void {
     if (card !== null && cardKey(view, card, event)) event.preventDefault();
   });
   root.addEventListener('paste', (event) => {
-    if (event.target !== root || view.composing) return;
-    const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-    const card = text === '' ? null : focusedCard(view, root);
-    if (card === null) return;
+    if (event.target !== root) return;
+    // Whatever the clipboard holds (an image, HTML only), nothing lands in the content around the card.
     event.preventDefault();
-    startParagraph(view, card, text);
+    const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    const card = text === '' || view.composing ? null : focusedCard(view, root);
+    if (card !== null) startParagraph(view, card, text);
   });
+  // Copy and cut are the only writes to the clipboard: the card's own text, as the chord asks.
+  for (const kind of ['copy', 'cut'] as const) {
+    root.addEventListener(kind, (event) => {
+      const card = event.target === root ? focusedCard(view, root) : null;
+      if (card === null) return;
+      event.preventDefault();
+      event.clipboardData?.setData('text/plain', view.state.doc.sliceString(card.from, card.to));
+      if (kind === 'cut') runCardAction(view, card.from, 'delete');
+    });
+  }
   root.addEventListener('mousedown', (event) => {
     // A button keeps its own click; any other press on the card focuses it (and no caret is left on its lines).
     if (event.button !== 0 || (event.target as Element).closest('button') !== null) return;

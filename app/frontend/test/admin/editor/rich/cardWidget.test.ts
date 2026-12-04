@@ -55,7 +55,7 @@ describe('a card', () => {
     // The mock puts the thumbnail before the summary text.
     expect(hero.querySelector('.rich-card-body')?.firstElementChild).toBe(thumb);
     expect([...hero.querySelectorAll('.rich-card-actions button')].map((b) => b.getAttribute('data-action')))
-      .toEqual(['edit', 'up', 'down', 'duplicate', 'delete', 'more', 'text']);
+      .toEqual(['edit', 'up', 'down', 'duplicate', 'delete', 'more', 'text', 'above']);
     expect(view.state.doc.toString()).toContain('[hero image="m1"');
     expect(hero.classList.contains('is-selected')).toBe(false);
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });

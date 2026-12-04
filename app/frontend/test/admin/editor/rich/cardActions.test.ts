@@ -1,7 +1,7 @@
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
 import {
-  blockInsertion, deleteCard, duplicateCard, moveCard, newParagraphAfter, type CardEdit
+  blockInsertion, deleteCard, duplicateCard, moveCard, newParagraphAfter, newParagraphBefore, type CardEdit
 } from '../../../../src/admin/editor/rich/cardActions';
 import { scanCards, flattenCards, type CardSpec } from '../../../../src/admin/editor/rich/cardScan';
 import { unitTree } from '../../../../src/admin/editor/rich/units';
@@ -314,5 +314,45 @@ describe('newParagraphAfter', () => {
     const edit = newParagraphAfter(state, nth(A, 0), 'hi');
     expect(apply(A, edit)).toBe(`${A}\n\nhi`);
     expect(edit.focusAt).toBe(A.length + 4);
+  });
+});
+
+describe('newParagraphBefore', () => {
+  const before = (doc: string, i = 0) => {
+    const edit = newParagraphBefore(setup(doc).state, nth(doc, i));
+    expect(edit.changes).toHaveLength(1);
+    return { edit, text: apply(doc, edit) };
+  };
+
+  it('a card at offset 0 gets an empty line above it and one blank line between', () => {
+    const { edit, text } = before(`${A}\n\nEnd`);
+    expect(text).toBe(`\n\n${A}\n\nEnd`);
+    expect(edit.focusAt).toBe(0);
+  });
+
+  it('a card after a paragraph, with or without a blank line between', () => {
+    const spaced = before(`Intro\n\n${A}`);
+    expect(spaced.text).toBe(`Intro\n\n\n\n${A}`);
+    expect(spaced.text.slice(spaced.edit.focusAt - 1, spaced.edit.focusAt + 1)).toBe('\n\n');
+    expect(spaced.text.split('\n')[2]).toBe('');
+    expect(spaced.edit.focusAt).toBe('Intro\n\n'.length);
+    // No blank line between: the new line is still apart from the paragraph, so typing there starts a paragraph.
+    const tight = before(`Intro\n${A}`);
+    expect(tight.text).toBe(`Intro\n\n\n\n${A}`);
+    expect(tight.text.slice(0, tight.edit.focusAt)).toBe('Intro\n\n');
+  });
+
+  it('the first card inside a section stays inside it', () => {
+    const doc = `[section tone="soft"]\n${A}\n[/section]`;
+    const { edit, text } = before(doc, 1);
+    expect(text).toBe(`[section tone="soft"]\n\n\n\n${A}\n[/section]`);
+    expect(edit.focusAt).toBe('[section tone="soft"]\n\n'.length);
+    expect(text.indexOf('[/section]')).toBeGreaterThan(edit.focusAt);
+  });
+
+  it('typing on the new line leaves exactly one blank line before the card', () => {
+    const { edit, text } = before(`Intro\n\n${A}`);
+    const typed = text.slice(0, edit.focusAt) + 'Word' + text.slice(edit.focusAt);
+    expect(typed).toBe(`Intro\n\nWord\n\n${A}`);
   });
 });

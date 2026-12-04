@@ -399,7 +399,8 @@ describe('typing and pasting on a focused card', () => {
     await openRich(original);
     act(() => { card('hero').focus(); });
     const paste = (text: string) => fireEvent.paste(document.activeElement as HTMLElement, { clipboardData: { getData: (type: string) => (type === 'text/plain' ? text : ''), files: [] } });
-    expect(paste('')).toBe(true);
+    // Nothing as plain text (an image, HTML only): nothing lands in the surrounding content either.
+    expect(paste('')).toBe(false);
     expect(doc()).toBe(original);
     expect(paste('Line one\r\nLine two')).toBe(false);
     expect(doc()).toBe(`Intro\n\n${HERO}\n\nLine one\nLine two\n\nOutro`);
@@ -586,5 +587,90 @@ describe('a block that cannot be read is announced', () => {
     await settle();
     expect(announcements(spy)).toEqual([]);
     expect(cardAt(scanCards(original), 3)).toBeNull();
+  });
+});
+
+describe('copy and cut on a focused card', () => {
+  const original = `Intro\n\n${HERO}\n\nOutro`;
+  const clip = () => {
+    const data: Record<string, string> = {};
+    return { data, clipboardData: { setData: (type: string, value: string) => { data[type] = value; }, getData: (type: string) => data[type] ?? '' } };
+  };
+
+  it('copy puts the shortcode text on the clipboard and changes nothing', async () => {
+    await openRich(original);
+    act(() => { card('hero').focus(); });
+    const { data, clipboardData } = clip();
+    expect(fireEvent.copy(card('hero'), { clipboardData })).toBe(false);
+    expect(data['text/plain']).toBe(HERO);
+    expect(doc()).toBe(original);
+    expect(focusedBlock()).toBe('hero');
+  });
+
+  it('cut copies it and removes the card as Delete does: one undo step, the notice, an exact restore', async () => {
+    await openRich(original);
+    act(() => { card('hero').focus(); });
+    const { data, clipboardData } = clip();
+    expect(fireEvent.cut(card('hero'), { clipboardData })).toBe(false);
+    expect(data['text/plain']).toBe(HERO);
+    expect(doc()).not.toContain('[hero');
+    expect(document.getElementById('editorUndoNotice')?.textContent).toContain('Deleted');
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe(original);
+  });
+
+  it('no other key writes the clipboard, and a copy aimed at a button is the browser\'s', async () => {
+    await openRich(original);
+    act(() => { card('hero').focus(); });
+    const { data, clipboardData } = clip();
+    await userEvent.keyboard('{Control>}a{/Control}x');
+    fireEvent.keyDown(card('hero'), { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(card('hero'), { key: 'x', ctrlKey: true });
+    expect(data).toEqual({});
+    const button = card('hero').querySelector('button[data-action="down"]') as HTMLElement;
+    expect(fireEvent.copy(button, { clipboardData })).toBe(true);
+    expect(data).toEqual({});
+  });
+});
+
+describe('Add text above', () => {
+  const item = () => screen.getByRole('menuitem', { name: 'Add text above: Hero banner' });
+
+  it('the overflow item puts the caret on a new empty line above the first card, one undo step', async () => {
+    const original = `${HERO}\n\nEnd`;
+    await openRich(original);
+    await userEvent.click(card('hero').querySelector('button[data-action="more"]') as HTMLElement);
+    expect(item()).toHaveAttribute('data-action', 'above');
+    expect(item().textContent).toBe('Add text above');
+    await userEvent.click(item());
+    expect(doc()).toBe(`\n\n${original}`);
+    expect(head()).toBe(0);
+    expect(inText()).toBe(true);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(doc()).toBe(original);
+  });
+});
+
+describe('switching to Rich with the caret inside a card nested in a section', () => {
+  const original = `[section tone="soft"]\nText\n\n${HERO}\n[/section]\n\nEnd`;
+  const at = original.indexOf('Welcome') + 2;
+  const from = original.indexOf('[hero');
+
+  it('Ctrl+E focuses that card', async () => {
+    await openIn(original, 'source');
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: at } }); });
+    await userEvent.keyboard('{Control>}e{/Control}');
+    expect(document.activeElement).toBe(card('hero'));
+    expect(head()).toBe(from);
+    expect(doc()).toBe(original);
+  });
+
+  it('the radio draws it and leaves focus on the control', async () => {
+    await openIn(original, 'source');
+    act(() => { cm().focus(); cm().dispatch({ selection: { anchor: at } }); });
+    await userEvent.click(screen.getByRole('radio', { name: 'Rich' }));
+    expect(card('hero')).toBeInTheDocument();
+    expect(head()).toBe(from);
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Rich' }));
   });
 });

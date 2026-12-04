@@ -347,6 +347,71 @@ class RichEditorIT extends PressroomIT {
         assertEquals(moved, Editor.getText(), "Ctrl+Z restored the moved text exactly");
     }
 
+    /**
+     * A page whose first block is a card has no text above it; "Add text above" in the card's overflow menu makes a
+     * line there. Typing a word on it saves the word, a blank line, then the card.
+     */
+    @Test
+    void addTextAboveAFirstCard() {
+        openEntryEditor();
+        String card = "[cta href=\"https://example.com\" label=\"Go\"]";
+        Editor.setText(card + "\n\nOutro.");
+        Editor.card("cta").shouldBe(visible);
+        Editor.card("cta").$("button[data-action='more']").click();
+        Editor.card("cta").$("[data-action='above']").shouldBe(visible).click();
+        actions().sendKeys("Word").perform();
+        Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> Editor.getText().startsWith("Word"));
+        assertEquals("Word\n\n" + card + "\n\nOutro.", Editor.getText());
+        Editor.card("cta").shouldBe(visible);
+    }
+
+    /**
+     * ArrowUp, in Chrome. Characterisation test: the behaviour was written with the keys task and is covered here for the
+     * first time. From a paragraph below a card ArrowUp lands on the card; from the card it goes to the text above; and in
+     * a paragraph wrapped to several visual lines, ArrowUp from the last visual line moves one visual line, not onto the card.
+     */
+    @Test
+    void arrowUpStepsOntoTheCardAndOneVisualLineAtATime() {
+        openEntryEditor();
+        String words = "wrapping words fill the line ".repeat(40).trim();
+        String text = "Top.\n\n[cta href=\"https://example.com\" label=\"Go\"]\n\n" + words + "\n\nEnd.";
+        Editor.setText(text);
+        $$(Editor.CARD).shouldHave(CollectionCondition.size(1));
+        AdminApp.titleField().click();
+        for (int i = 0; i < 60 && !editorHasFocus(); i++) {
+            actions().sendKeys(Keys.TAB).perform();
+        }
+        assertTrue(editorHasFocus(), "Tab reached the editor from the title");
+        actions().keyDown(Keys.CONTROL).sendKeys(Keys.END).keyUp(Keys.CONTROL).perform();
+        // End. -> blank line -> the paragraph's last visual line.
+        actions().sendKeys(Keys.ARROW_UP, Keys.ARROW_UP).perform();
+        assertEquals(null, focusedCard(), "the paragraph's last visual line is text");
+        long last = caretOffset();
+        actions().sendKeys(Keys.ARROW_UP).perform();
+        assertEquals(null, focusedCard(), "one ArrowUp from the last visual line stays in the paragraph");
+        long above = caretOffset();
+        assertTrue(above > 0 && above < last, "the caret moved up one visual line: " + above + " from " + last);
+        int presses = 0;
+        while (focusedCard() == null && presses < 12) {
+            actions().sendKeys(Keys.ARROW_UP).perform();
+            presses++;
+        }
+        assertEquals("cta", focusedCard(), "ArrowUp from the paragraph's first visual line reaches the card (via the blank line)");
+        assertTrue(presses >= 2, "more than the one press that would be needed from a single line: " + presses);
+        actions().sendKeys(Keys.ARROW_UP).perform();
+        assertEquals(null, focusedCard(), "ArrowUp from the card goes to the text above it");
+        assertTrue(editorHasFocus(), "the editor has focus again");
+        assertEquals(text, Editor.getText(), "no key wrote anything");
+    }
+
+    /** How much text lies before the caret in the editor (line breaks not counted): grows downwards, whatever nodes hold the text. */
+    private static long caretOffset() {
+        Number offset = executeJavaScript("var s = window.getSelection(); var r = document.createRange();"
+                + "r.setStart(document.querySelector('.pressroom-editor .cm-content'), 0); r.setEnd(s.anchorNode, s.anchorOffset);"
+                + "return r.toString().length;");
+        return offset.longValue();
+    }
+
     /** True when the editor's own contenteditable has focus. */
     private static boolean editorHasFocus() {
         Boolean focused = executeJavaScript("return document.activeElement === document.querySelector('.pressroom-editor .cm-content');");

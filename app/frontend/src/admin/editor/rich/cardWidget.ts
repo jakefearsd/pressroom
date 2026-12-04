@@ -7,7 +7,7 @@
  * raw attribute value, so a value with no message is shown as written), `editor.card.items`,
  * `editor.card.posts`, `editor.card.pins`, `editor.card.questions`. The buttons' names are fixed keys: `editor.card.edit`,
  * `editor.card.editShort`, `editor.card.moveUp`, `editor.card.moveDown`, `editor.card.duplicate`, `editor.card.delete`,
- * `editor.card.more`, `editor.card.editAsText`, `editor.card.editAsTextShort`.
+ * `editor.card.more`, `editor.card.editAsText`, `editor.card.editAsTextShort`, `editor.card.addAbove`, `editor.card.addAboveShort`.
  */
 import type { EditorState } from '@codemirror/state';
 import { EditorView, WidgetType, type ViewUpdate } from '@codemirror/view';
@@ -201,7 +201,7 @@ function actionButton(action: CardAction | 'more', className: string, name: stri
 
 /**
  * The card's buttons, in the approved mock's order: Edit, Move up, Move down, Duplicate, Delete and the overflow
- * (whose one item is Edit as text). One click listener on the row; the card is looked up at click time by where
+ * (whose items are Edit as text and Add text above). One click listener on the row; the card is looked up at click time by where
  * its widget stands, so a widget that outlives an edit still acts on the right text.
  */
 function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string, name: string): HTMLElement {
@@ -232,7 +232,10 @@ function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: st
   const asText = actionButton('text', 'rich-card-menuitem', t('editor.card.editAsText', label));
   asText.setAttribute('role', 'menuitem');
   asText.textContent = t('editor.card.editAsTextShort');
-  menu.append(asText);
+  const above = actionButton('above', 'rich-card-menuitem', t('editor.card.addAbove', label));
+  above.setAttribute('role', 'menuitem');
+  above.textContent = t('editor.card.addAboveShort');
+  menu.append(asText, above);
   more.append(toggle, menu);
   row.append(more);
 

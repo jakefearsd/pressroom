@@ -7,7 +7,7 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { SHORTCODE_CARDS } from '../shortcodeCards';
 import { applyChanges } from './applyChanges';
-import { deleteCard, duplicateCard, moveCard, type CardEdit } from './cardActions';
+import { deleteCard, duplicateCard, moveCard, newParagraphBefore, type CardEdit } from './cardActions';
 import { flattenCards, scanCards, type CardScan, type CardSpec } from './cardScan';
 import { cardScanField } from './cardScanField';
 import { focusAfter } from './cardFocus';
@@ -19,7 +19,7 @@ import { neighbourUnit, unitTree } from './units';
 /** Whether the block has a form (Edit opens it); a block without one edits as text. */
 export const cardHasForm = (name: string): boolean => SHORTCODE_CARDS.find((c) => c.name === name)?.hasForm === true;
 
-export type CardAction = 'edit' | 'up' | 'down' | 'duplicate' | 'delete' | 'text';
+export type CardAction = 'edit' | 'up' | 'down' | 'duplicate' | 'delete' | 'text' | 'above';
 
 const trees = new WeakMap<EditorState, Tree>();
 
@@ -44,6 +44,7 @@ export function cardActionEnabled(state: EditorState, card: CardSpec, action: Ca
         && neighbourUnit(state, scanOf(state), { from: card.from, to: card.to, card }, action === 'up' ? -1 : 1, sharedTree(state)) !== null;
     case 'duplicate':
     case 'delete':
+    case 'above':
       return !state.readOnly;
     default:
       return true;
@@ -76,6 +77,12 @@ export function runCardAction(view: EditorView, cardFrom: number, action: CardAc
   if (scan === undefined || card === undefined) return false;
   const host = state.facet(richHostFacet);
   if (action === 'text') return editAsText(view, card);
+  if (action === 'above') {
+    const above = newParagraphBefore(state, card);
+    if (!applyChanges(view, above.changes, { selection: { anchor: above.focusAt } })) return false;
+    focusAfter(view, above.focusAt);
+    return true;
+  }
   if (action === 'edit') {
     if (!cardHasForm(card.name)) return editAsText(view, card);
     host.editCard(view, card);

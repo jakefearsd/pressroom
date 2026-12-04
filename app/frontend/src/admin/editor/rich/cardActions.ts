@@ -96,3 +96,13 @@ export function newParagraphAfter(state: EditorState, card: CardSpec, typed: str
   const insert = GAP + typed + (textFollows(state, card.to) ? '\n' : '');
   return oneChange(card.to, card.to, insert, card.to + GAP.length + typed.length);
 }
+
+/**
+ * Add text above (a card with nothing above it to click into): an empty line above the card, one blank line between,
+ * and a blank line between it and what precedes it. Inserted at the card's start, so a section's first card keeps it inside the section.
+ */
+export function newParagraphBefore(state: EditorState, card: CardSpec): CardEdit {
+  const line = state.doc.lineAt(card.from);
+  const lead = line.number > 1 && state.doc.line(line.number - 1).text.trim() !== '' ? '\n' : '';
+  return oneChange(card.from, card.from, `${lead}\n\n`, card.from + lead.length);
+}
