@@ -110,7 +110,9 @@ and the editor's Rich mode (which needs a fine pointer and a viewport of at
 least 760px) would never be offered. `PressroomIT.chromeOptions` passes
 `--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2`
 (Blink's fine pointer and hover). `EditorWrappedLinesIT.theItBrowserOffersRich`
-guards it. Never loosen the editor's availability check to suit the harness.
+guards it. Never loosen the editor's availability check to suit the harness. The default for a test is therefore Rich
+at 1366px; `SiteFixtureIT` (open and save change nothing, `entries.md`, "Rich write mode") and `RichEditorIT` are the
+classes about it.
 
 ## Permuting global runtime flags
 
@@ -319,8 +321,11 @@ back to a single `insertText` on the contenteditable where the JSP editors' glob
 The editor's preview is driven through `Editor`'s selectors: `PREVIEW_OFF`/`PREVIEW_SIDE`/`PREVIEW_FULL`
 (`#editorPreviewPlace button[data-value=...]`) and `WIDTH_PHONE`/`WIDTH_DESKTOP` (`#editorPreviewWidth`), which sit in
 the toolbar's Preview menu: click them through `Editor.choosePreview(selector)`, never `$(selector).click()` (the menu
-is closed until opened). `Editor.useRich()`/`useSource()` drive the Rich | Source control and `PressroomIT` forgets the
-choice after each test; the old
+is closed until opened). **The editor opens in Rich** (the default where it is offered): a test about the text of a
+Source line calls `Editor.useSource()` first, and a test reads the text through `Editor.getText()` (the global seam),
+never from `.cm-line` DOM, because Rich draws a block as a card with no tag in the DOM. `Editor.useRich()`/`useSource()`
+drive the Rich | Source control, `Editor.card(block)` and `Editor.CARD` find cards, and `PressroomIT` forgets the
+stored choice after each test (`Editor.forgetWriteMode`, every `pressroom.editor.writeMode.v1:` key); the old
 `#editorMode` write/split/preview buttons are gone. The setting persists in the browser's `localStorage`, so a class
 sets the place it needs rather than assuming Off. `Editor.withViewport` runs a body at an exact viewport size and
 restores the window; `Editor.assertSurfaceReachesViewportFoot` checks the surface fills the window. Since CodeMirror

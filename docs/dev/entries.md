@@ -165,56 +165,6 @@ index built before the removal until the entry's document is replaced
     Preview label and one **Preview menu** button reading "Side · Fit" (or "Off") whose panel holds both groups. The
     panel stays in the document while closed, so `#editorPreviewPlace`/`#editorPreviewWidth` and their
     `data-value` buttons keep existing; an IT clicks them through `Editor.choosePreview`, which opens the menu first.
-  - **Rich | Source.** `richAvailable` (fine pointer and `innerWidth` >= 760) is read once at mount; otherwise the
-    editor is Source and the stored choice (`pressroom.editor.writeMode.v1:<context path>`) is left alone. Only a
-    click or Ctrl/Cmd+E writes it, and both are refused while an IME composes, so the control never shows a mode the
-    editor is not in. `switchWriteMode` scrolls with `yMargin: 0`: the default 5px drifted the top line a little on
-    each switch and the next switch then read the blank line above it as the top.
-  - **Card actions (Rich).** The `.rich-card-actions` row (`cardWidget.ts`) holds `button[data-action=edit|up|down|duplicate|delete|more]`
-    and, in the overflow menu, `[data-action=text]` (Edit as text). Every name carries the block's label ("Move Hero
-    banner up"; `cardLabel` falls back to the block name, never a key). A click calls `runCardAction(view, from, action)`:
-    the card is found at click time by `from` (`view.posAtDOM`), the edit is `cardActions.ts`' pure result, written by
-    one `applyChanges` (so one undo step; refused while composing or read-only), then `focusAfter` (the moved card, the
-    copy, or after a delete the card that took its place, else the caret). Edit opens the block form through
-    `RichHost.editCard` for a card whose `SHORTCODE_CARDS` entry `hasForm`, else it is Edit as text (`showAsText` plus
-    the caret at the card's start). The form saves through `applyChanges`; **a refused save (IME, read-only) keeps the
-    form open with `editor.card.saveRefused`**, never closing it on a lost edit, and focus returns to the card
-    (`EditorHandle.focusCardAt`). Delete calls `RichHost.deleted`, which shows `#editorUndoNotice` for
-    `UNDO_NOTICE_MS` (5 s) or until the next document change; its Undo is `undo(view)` plus focus on the restored card.
-    Move up/down disabled state is not in the widget (widgets are reused across edits): `cardActionState` (an update
-    listener) and each new widget (a microtask after `toDOM`) refresh `disabled` from `cardActionEnabled`. A preview
-    click calls `focusCardAt` first (the card as a unit: its first position takes the caret, so it stays drawn) and
-    falls back to the caret in Source or off a card.
-  - **Card keys (Rich, spec 2.6; `cardKeys.ts`).** A focused card is the caret at the card's first position plus DOM
-    focus on its root, a state the caret rule leaves drawn. **CodeMirror ignores every event that starts inside a
-    widget** (`ignoreEvent` is true), so the card root carries its own keydown, paste and mousedown (`attachCardKeys`,
-    acting only on events aimed at the root, so a key on a button is the button's): arrows step past (onto the next card
-    when one starts on the next line, else the caret on the adjacent line; nothing beyond stays focused), Enter edits,
-    Alt+Up/Down move, Backspace/Delete delete (all `runCardAction`, the buttons' own path), Mod+Z/Mod+Shift+Z/Mod+Y
-    undo and redo and refocus, a character starts a paragraph after the card (`newParagraphAfter`), a paste puts its
-    text there. Anything else, Mod+S/Enter/E and `/` included, is not prevented, so the page's handlers still see it.
-    From text, `cardKeymap` (Prec.high, Rich only) focuses a card when an arrow's target (`moveVertically`,
-    `moveByChar`) falls in it, and on the first Backspace/Delete beside one; `cardSelectionFocus` does the same for a
-    pointer selection that ends as a caret in a card (a microtask, never a dispatch in the update). jsdom has no layout:
-    `moveVertically` jumps to the document's ends there, so unit tests stub it by document line and the IT holds the
-    real movement. Switching to Rich with the caret inside a block moves it to the block's start (so it is drawn) and
-    focuses the card only if the editor had focus. The gutter's unparsable marker is `aria-hidden`; `announceUnparsed`
-    (`unparsedGutter.ts`) announces the same `blockForm.unparsable` wording once per arrival on the opener's line.
-  - **Sections are bands (Rich, spec 2.7; `sectionBands.ts`).** A `[section]` whose opener and closer each stand
-    alone on their own line (`sectionBars` in `cardScan.ts`) is drawn as two atomic block replaces, the top bar
-    `div.rich-band[data-block=section]` (label, tone word from the composed `block.section.tone.*` or the raw value,
-    the card's action row acting on the whole section, found by the section's `from`) and the closing bar
-    `div.rich-band-end` (`editor.card.sectionEnd`, no actions). The body lines stay text with
-    `Decoration.line({class: 'rich-section-line'})` and `--rich-depth` (padding and a background only, so line heights
-    and wrapped-line ArrowDown are untouched); cards and bands inside are indented by the same depth (`.rich-nested`).
-    One whose opener or closer shares its line stays text (a bar hides its whole line), its cards still cards; an
-    unclosed one is unparsed as before. **The caret rule applies per bar**: a caret strictly inside a bar line shows that
-    line as text, and a section with either bar line shown is text as a whole frame (its body and cards unchanged);
-    Edit as text on a section shows its opener line the same way. Keys (`CardPart` in `cardKeys.ts`): both bars are
-    stops for the arrows and the first Backspace/Delete beside them; on the top bar the card keys act on the whole
-    section and a character starts a paragraph at the top of the body; on the closing bar a character starts one after
-    the section and Enter, Backspace, Delete and Alt+arrows do nothing. A preview click in a body puts the caret there
-    (`focusCardHolding` focuses only a card or a bar line).
   - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
     margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
     through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the
@@ -300,6 +250,161 @@ index built before the removal until the entry's document is replaced
     control is operated, so it finds nothing), so a click never
     replaces the shell with a live page that no longer follows the editor. The shells also leave out the
     audience assets, so a `[contact]` or `[subscribe]` form there is not a live, posting form.
+- **Rich write mode** (spec `docs/superpowers/specs/2026-12-02-rich-editor-phase1-design.md`, stage 2;
+  `app/frontend/src/admin/editor/rich/`, mock `docs/design/editor/editor-rich-cards.html`). The text is still the
+  only thing stored: Markdown with shortcodes. Rich draws each whole-line block shortcode as a card over its own text;
+  Source is the plain text editor. **Opening a page or post and saving it changes nothing** (criterion 10, below).
+  - **Two modes, one switch.** `#editorWriteMode` (Rich | Source) and Ctrl/Cmd+E (`Mod-e`, `keys.js`; the guide row
+    appears only where Rich is offered). `writeModeSetting.ts`: the stored choice is
+    `pressroom.editor.writeMode.v1:<context path>`, **the default is Rich** (`DEFAULT_WRITE_MODE`), and a stored
+    explicit Source still wins. **Rich is offered only with a fine pointer at `innerWidth` >= 760**
+    (`richAvailable`), decided **once, at mount** (`richOffered` in `EditorSurface`; a window resized later does not
+    change it). Where it is not offered the editor is Source, **nothing is stored** (the forced fallback never
+    overwrites the author's choice, so the same account on a desktop still gets Rich) and the control and the Ctrl+E
+    row are absent. Only a click or Ctrl/Cmd+E writes the key, and both are refused while an IME composes, so the
+    control never shows a mode the editor is not in. A switch keeps the caret and the top visible line
+    (`switchWriteMode`, `topVisibleOffset`); it scrolls with `yMargin: 0`, because CodeMirror's default 5px drifted the
+    top line a little on each switch and the next switch then read the blank line above it as the top. Switching to
+    Rich with the caret strictly inside a block (or a section bar) moves it to the block's start so the card is
+    drawn, and focuses the card only when the editor had focus (the Rich radio keeps its own focus).
+  - **Source installs nothing of Rich's.** `writeModeSetup` puts `richExtensions(host)` in a compartment that is empty in
+    Source. `writeModeField.test.ts` proves it: the size of each of 30 facets (decorations, atomic ranges, keymaps,
+    transaction filters and extenders, language data, gutters, theme) must equal a state with no write-mode setup at
+    all, none of `RICH_FIELDS` may exist, the host facet is unset, a mounted Source view has no gutter, band, rule or
+    card, and all of it holds again after Rich and back. A new Rich extension that adds to a facet not in that list must add the facet to it.
+  - **Layout of `rich/`.** The **spec layer is pure**: `cardScan.ts`, `cardSummary.ts`, `units.ts` and
+    `cardActions.ts` import nothing from `@codemirror/view`, directly or through another module (their tests need no
+    DOM). They answer which text is a card, what it says, what a unit is, and what each action changes. The rest is
+    CodeMirror: `cardScanField.ts` (the one scan, read by the others), `cardField.ts` (the decorations),
+    `cardWidget.ts` and `sectionBands.ts` (the DOM), `shownAsText.ts`, `cardKeys.ts`, `cardFocus.ts`,
+    `runCardAction.ts`, `unparsedGutter.ts`, `richTheme.ts`, `commandRegistry.ts`, `slashMenu.ts`,
+    `writeModeField.ts`, `richExtensions.ts` and `applyChanges.ts`. Card text reaches the admin document only through
+    `textContent` or attribute setters, never `innerHTML`; rendered HTML never enters it.
+  - **`applyChanges` is the one writer.** Every document change Rich makes goes through it: changes sorted and clamped,
+    **refused while the editor is read-only or `view.composing`** (a dispatch would cut an IME's text short) or when two
+    changes overlap, one transaction, one isolated undo step (`isolateHistory`). It returns false and dispatches
+    nothing when refused, and callers say so (a form stays open). No Rich code dispatches a document change another way.
+  - **Which text is a card (`cardScan.ts`).** The grammar is `shortcodeParser.ts` (checked against the Java expander by
+    `parser-fixtures.json`); `scanCards` only decides which tags it finds are cards. A card is a tag of a known
+    block that **starts at column 0, has only spaces or tabs after it on its line, and parses as its block** (a block
+    tight under a paragraph, or last in the text with no newline, still is one; an indented one is text). A tag that
+    stands on its own line but cannot be drawn (an unclosed container, `map`/`faq` with no closer, a malformed block)
+    is an **unparsed opener**: it stays text and gets a warning mark in the gutter (`unparsedGutter.ts`, announced
+    once on arrival). **Tags inside code fences and code spans ARE cards**, because the server's expander runs before
+    Markdown and expands them (their HTML then shows as code): `parser-fixtures.json` and
+    `ShortcodeInCodeRenderingTest` pin it, so Rich must agree with the page, never with how the Markdown looks.
+    Code follows the expander; do not "fix" this in the editor.
+  - **A card's text model.** The card is a block replace decoration over the card's lines plus the same range in
+    `atomicRanges`, so the caret steps over it and the text underneath is untouched. A section's children are scanned
+    only inside the section. **The standing caret rule**: after every transaction, a card whose range holds the main
+    selection's head **or anchor strictly inside it** (`from < pos < to`) is added to `shownAsTextField` and drawn as
+    plain text; a caret **at** the edges does not (that is where "a card is focused" and select-all live). The rule is
+    one place for everything that puts a caret inside a card without asking: find and replace (a match inside a card),
+    undo (the restored caret), a preview click, a drag that started inside. Edit as text adds the range on purpose. Shown
+    ranges map through edits, are dropped when the caret leaves, are cleared on a mode switch and are not in the undo
+    history. The property test in `cardField.test.ts` asserts as an invariant that neither end of the selection is
+    strictly inside a drawn card.
+  - **Sections are bands (`sectionBands.ts`).** A `[section]` whose opener and closer each stand alone on their own
+    line (`sectionBars`) is **two bars and editable body lines**: the top bar `div.rich-band[data-block=section]`
+    (label, tone word from the composed `block.section.tone.*` or the raw value, the card's action row acting on the
+    whole section) and the closing bar `div.rich-band-end` (`editor.card.sectionEnd`, no actions), each an atomic
+    block replace. The body lines stay text with `Decoration.line({class: 'rich-section-line'})` and `--rich-depth`
+    (padding and a background only, so line heights and wrapped-line ArrowDown are untouched); cards and bands inside
+    are indented by the same depth. **The caret rule applies per bar**: a caret strictly inside a bar line shows that
+    line as text, and a section with either bar line shown is drawn as text as a **whole frame** (both bars; its body
+    and the cards inside stay as they were; showing the whole section range would turn every card inside into text for
+    as long as the caret stays in it). **A card cannot leave its section**: move, duplicate and Insert stay inside its
+    body. One whose opener or closer shares its line with other text stays text (a bar hides its whole line), its cards
+    still cards. Keys on the top bar act on the whole section; a character typed there starts a paragraph at the top of
+    the body; on the closing bar a character starts one after the section and Enter, Backspace, Delete and Alt+arrows
+    do nothing.
+  - **The keys (`cardKeys.ts`).** A focused card is the caret at its first position plus DOM focus on its root.
+    **CodeMirror ignores every event that starts inside a widget** (`ignoreEvent` is true), so the root carries its
+    own keydown, paste, copy, cut and mousedown (`attachCardKeys`, acting only on events aimed at the root; a key on
+    a button is the button's). On a card: arrows step past (onto the next card when one starts on the next line, else
+    the caret on the adjacent line; at the document's edge the card stays focused), Enter edits, Alt+Up/Down move,
+    Backspace/Delete delete (all through `runCardAction`, the buttons' path), Mod+Z, Mod+Shift+Z and Mod+Y undo and
+    redo and refocus, one printable character (not with Ctrl/Meta/Alt unless AltGr; never Dead/Process; not while
+    composing) starts a paragraph after the card with the caret in it, and a paste puts its text there. Space writes
+    nothing (it would scroll the page); Mod+S, Mod+Enter, Mod+E and Tab are not prevented. **Copy and cut** on a focused
+    card put its text on the clipboard (cut is then Delete, with the notice); unit tests dispatch the events, and
+    whether Chrome fires `copy` at a focused non-editable card with an empty selection is not browser-tested. **From
+    text** (`cardKeymap`, Prec.high, Rich only): **an arrow focuses a card when the move reaches or passes a drawn
+    card** (`cardReached`: forward, the nearest card starting in [start, target]; backward, the nearest ending in
+    [target, start]). The simpler rule, "the target falls inside the card", **failed in real Chrome**: `moveVertically`
+    from the blank line above a block widget lands past it (a widget has no line to land on), so the caret hopped
+    over both cards while every jsdom test passed. jsdom has no layout (`moveVertically` jumps to the document's
+    ends), so unit tests stub it by document line and `RichEditorIT` holds the real movement (down and up). The first
+    Backspace at the start of the line below a card, and the first Delete at the end of the line above one, focus it
+    (CodeMirror would otherwise delete the atomic range); `cardSelectionFocus` focuses a card for a pointer
+    selection that ends as a caret in one (a microtask, never a dispatch inside an update).
+  - **What each action changes (`cardActions.ts`; spec 2.4).** Text the author did not touch never changes; the blank
+    lines between the units an action touches become exactly one blank line (`\n\n`; the document is always LF). A
+    unit is a card, a section, or a Markdown block next to one (paragraph, heading, list, fence). Move swaps with the
+    neighbour unit (disabled at the first or last one in its level); Duplicate inserts `\n\n` and a copy after the
+    card; **Delete leaves exactly one blank line between its neighbours** (two glued paragraphs are never produced,
+    even from tight text; the inverse restores the text exactly); a delete with no neighbour removes the line. Each is
+    one `applyChanges`, so **one undo step**; the caret lands on the moved card, the copy, or the card that took the
+    deleted one's place. **A form save is its own undo step** (the old dispatch merged with the load and one undo
+    emptied the document). **Delete shows `#editorUndoNotice` ("Deleted · Undo")**, always rendered (empty, hidden by
+    `:empty`, role=status), filled for `UNDO_NOTICE_MS` (5 s; the expiry waits while focus is inside it) until the
+    next document change; its Undo is `undo(view)` plus focus on the restored card or bar. **Add text above** (the
+    card's More menu, `newParagraphBefore`) is for a card with no line above to click into; it keeps a section's first
+    card inside its section. Edit opens the block form through `RichHost.editCard` for a card whose
+    `SHORTCODE_CARDS` entry has a form, else it is Edit as text; **a refused save (IME, read-only) keeps the form open
+    with `editor.card.saveRefused`**, never closing it on a lost edit.
+  - **Card buttons.** `.rich-card-actions` holds `button[data-action=edit|up|down|duplicate|delete|more]`; the More
+    menu holds `[data-action=above]` and `[data-action=text]` (Edit as text). Every name carries the block's label
+    (`cardLabel` falls back to the block name, never a key). Disabled state is not in the widget (widgets are reused
+    across edits): `cardActionState` and a microtask after each `toDOM` set it. A click finds its card at click time
+    by `from` (`view.posAtDOM`).
+  - **Insert at the block boundary.** In Rich `EditorHandle.insert` places a block on its own lines at the caret's
+    block boundary (`blockInsertion`: after the unit holding the caret, or at the line when the caret is between units;
+    a blank line inside a fenced block with a gap is inside it), focuses the new card, and normalises only the blank
+    lines it touches; Source inserts at the caret as always. A refused upload placeholder removes exactly what the
+    insert added.
+  - **The command registry and the slash menu (spec 2.8).** `commandRegistry.ts` is the one list the toolbar, the
+    Insert menu and the slash menu draw from: format commands (the toolbar's tools) and one command per shortcode
+    card, each with `id`, `titleKey`, `group`, `keywords` and `run(ctx)`. A format command does nothing while the
+    selection touches a card (a section is its two bars; its body is text the tools may change). A new block appears
+    in all three by being a `SHORTCODE_CARDS` entry. **The slash menu is Rich only** (a completion source in
+    `EditorState.languageData`, so Source has none; `editor.js`'s `[` completion moved to `markdownLanguage.data`).
+    It **opens** on `/` at a line start or after whitespace, grouped as Insert is. It **does not open** after a letter
+    or digit (a/b, https://x, 1/2), in Markdown code, in a card, a section bar or a shown-as-text range, or inside a
+    tag still being written (`[name ...` with no `]`). **Queries are Unicode** (`/[\p{L}\p{N}\p{M}_-]*$/u`, matching
+    folds case and accents), and nothing matching leaves the `/` an ordinary character. **Choosing does not delete the
+    `/query`**: it hands the command the range (`SlashRange`), and the command's write replaces it with the block in
+    one change (one undo gives the typed text back). **A form or a chooser leaves the `/query` in the text until it
+    saves**; a form cancel leaves the document byte-identical. `EditorHandle.replaceOnInsert(range)` arms the next Rich
+    `insert`; it is **one-shot** (any insert, Source's too, forgets it) and **checked at use** (the range must still
+    hold the same text and the caret be at its end, else it is an ordinary insert and the stray text stays); a media
+    chooser's cancel cannot disarm it, which the check at use covers. **Escape memory**: after Escape (or any author
+    close with no text change) the menu stays closed for that word, cleared when its `/` goes (`slashDismissal`).
+    On a focused card `/` starts the new paragraph like any character, then opens the menu in it.
+  - **Cost** is tested by counting work, never by timing it (`cardCost.test.ts`): the characters the document hands
+    out through `sliceString` and the card and bar widgets built, per unit of text growth, bound 1.75; wall-clock
+    ratios failed about three runs in seven under a parallel build. A deliberate quadratic step in `cardField.decorate`
+    fails it (many cards x62). **It does not measure the shortcode parser**, whose `findMatchingCloser` is quadratic
+    in closerless tags (a document of thousands of `[contact]` tags takes tens of seconds): a known, pre-existing
+    limit, outside this stage. One scan per state (`sharedTree`: one `ensureSyntaxTree` per update however many cards).
+  - **Open and save change nothing (criterion 10).** `it-selenium/src/test/resources/site-fixture/` holds invented
+    pages in the shapes of two real sites (home with hero, features and a long timeline; a portfolio of cards in a
+    section; prose pages; and awkward cases: non-ASCII, no final newline, tight and adjacent blocks, an indented
+    block, a fence); `pages.json` lists them (title, slug, parent, file; `{IMG}` becomes the uploaded image's id).
+    `SiteFixtureIT` creates each through the API, opens it in the page editor (Rich is the default, so no `useRich`),
+    asserts the `.rich-card` count pinned in its `CARDS` map (derived from `scanCards`' rules, explained per file in
+    the javadoc), saves with Ctrl+S, waits for the "Page saved" banner (so the save landed), and then compares the
+    `contentHash`, the API text and `Editor.getText()` with the original byte for byte. The Vitest corpus loader reads
+    the same `pages.json`, so `richInvariants`, `cardField` and `cardCost` run over the same pages. **To add a case:**
+    add the `.md` file and a `pages.json` row, add its expected card count to `CARDS` (the IT fails until it does),
+    and the Vitest suites pick it up.
+  - **Hazard for browser tests: the editor opens in Rich.** A test about Source text calls `Editor.useSource()`;
+    text is read through `Editor.getText()` (the global seam), never the `.cm-line` DOM of `.cm-editor`, because Rich
+    draws a block as a card and its tag is not in the DOM. `PressroomIT` forgets the stored mode after each test
+    (`Editor.forgetWriteMode`), and the IT browser is told it has a fine pointer by a Chrome flag in
+    `PressroomIT.chromeOptions` (`browser-its.md`, "The browser reports a fine pointer").
+  - **Preview click** calls `focusCardAt` first (a card as a unit, its first position takes the caret so it stays drawn)
+    and falls back to the caret in Source or on a section's body or a paragraph.
 - **List actions**: bulk actions loop per id through the ownership lookup;
   delete goes through `trashEntry` so the Lucene index cannot be orphaned.
   **Delete moves an entry to the trash** (see Trash), and the flash copy says so.

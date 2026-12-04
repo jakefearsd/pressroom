@@ -15,9 +15,9 @@ the left and a rail of controls on the right.
 - The **Formatting** toolbar offers bold, italic, heading, quote, bulleted and
   numbered lists, link, code and table, an **Insert** menu for shortcodes, and
   **Insert media file** to pick from your uploads.
-- The mode switch has three settings: **Write**, **Split** (text beside a live
-  preview) and **Preview**. The preview uses your blog's real theme.
-  **Full preview** shows the whole page as readers will see it.
+- **Preview** shows your text beside a live preview, or alone as the whole
+  page, in your blog's real theme. Open the **Preview** menu in the toolbar to
+  choose where it appears and how wide.
 - **Writing guide** (or `Ctrl+/`, `Cmd+/` on a Mac) opens a cheat sheet of
   Markdown, shortcodes and keyboard shortcuts. `Ctrl+B`, `Ctrl+I` and `Ctrl+K`
   make bold, italic and links; `Ctrl+S` saves; `Esc` then `Tab` leaves the
@@ -26,6 +26,40 @@ the left and a rail of controls on the right.
   is **Unsaved changes**, **Draft saved locally** or **Saved**.
 - Paste or drop an image into the text to upload it and insert an `[image]`
   shortcode.
+
+### Rich and Source
+
+On a wide screen with a mouse or trackpad the editor opens in **Rich**, where
+page blocks such as a hero banner, a features list or a timeline appear as
+**cards** instead of bracketed text. Next to the preview toggle there is a
+**Rich | Source** switch (or press `Ctrl+E`, `Cmd+E` on a Mac); **Source** shows
+the plain text. Both show the same text, and switching keeps your place. The
+editor remembers your choice in this browser. On a phone, a tablet or a narrow
+window you always get Source, and your choice is not changed by that. Opening
+a page and saving it without changes leaves the text exactly as it was.
+
+Each **card** shows what the block holds (for example its title and how many
+items it has). Its buttons are **Edit** (opens the block's form), **Move up**,
+**Move down**, **Duplicate** and **Delete**; **More** has **Add text above**
+(for a card at the very top, where there is no line to click) and **Edit as
+text**, which shows that block as plain text so you can change it by hand. To
+use the keyboard, arrow onto a card; then Enter edits, Alt+Up and Alt+Down
+move it, and Delete or Backspace deletes it. Typing a letter on a card starts a
+new paragraph below it. Click a block in the preview and its card is selected.
+
+A **section** appears as two slim bars, "Section" at the top and "End of
+section" at the bottom, with your text and cards between them. You type in the
+lines between the bars as usual, and cards stay inside their section.
+
+Type `/` at the start of a line, or after a space, to open the **slash menu**: a
+list of everything the Insert menu offers. Keep typing to narrow it (in any
+language), use the arrow keys and Enter to choose, and Escape to close it.
+Blocks that need a form open it first; until you save, the `/` and what you
+typed stay as they were, and Cancel leaves the text unchanged.
+
+After **Delete** a notice "Deleted · Undo" appears for a few seconds; choose
+**Undo** or press `Ctrl+Z` to get the block back exactly where it was. Each
+card action, and each saved form, is one step for Undo.
 
 ### If you lose your place
 

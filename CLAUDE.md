@@ -217,6 +217,9 @@ done.
 - **`window.pressroomGetEntryText` / `pressroomSetEntryText` /
   `pressroomUploadImages` are production test seams** the ITs call; do not
   remove or rename them.
+- **The editor opens in Rich, which draws block tags as cards**: a browser test
+  about Source text calls `Editor.useSource()` and reads text through
+  `Editor.getText()`, never `.cm-line` DOM (`docs/dev/entries.md`, "Rich write mode").
 - **Vitest times out under heavy build load** (a parallel `mvn` or IT run):
   re-run the file alone before treating a timeout as a bug.
 

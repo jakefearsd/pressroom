@@ -78,15 +78,20 @@ server-rendered is listed under "What stays JSP, and why".
   the editor and the frame: entries.md, Entry editing, "Live preview". A page has one save, so Ctrl+S and
   Ctrl+Enter both save.
 - **`editor/InsertMenu`**: the toolbar's Insert menu (`#shortcodeInsertMenu`, button `#shortcodeInsertButton`),
-  `<InsertMenu cards onPick disabled? />`. Two labelled groups, page blocks then content (`editor.insert.group.*`),
-  each card in the group its own `group` names, in the order `INSERT_ORDER` (`shortcodeCards.ts`) gives (a card's
-  `group` is derived from it). A card not named in `INSERT_ORDER` goes at the end of its group, never dropped, and
+  `<InsertMenu commands onPick disabled? />`: `commands` are `EditorCommand`s from `editor/rich/commandRegistry`, and it only
+  reports the picked command (the host calls its `run`). Two labelled groups, page blocks then content (`editor.insert.group.*`),
+  each command in the group its own `group` names, in the order `INSERT_ORDER` (`shortcodeCards.ts`) gives (`inInsertOrder`; a card's
+  `group` is derived from it). A command not named in `INSERT_ORDER` goes at the end of its group, never dropped, and
   `shortcodeCards.test.ts` fails until the order names it. It closes like a menu: on Escape (focus back on the button), a mousedown outside,
   focus leaving it, the window losing focus (a click into the preview frame sends no mousedown here), a pick, or the toolbar being disabled (Full preview); arrow keys move between items and open it
   from the button. It only reports the pick: the host inserts the snippet or opens the block form. `CodeMirrorField` wraps `src/editor.js`, which also builds the highlighter; there is no
   separate editor bundle any more. **Test seams** the browser suite names (`it/support/Editor.java`):
   `window.pressroomGetEntryText`, `window.pressroomSetEntryText` (`CodeMirrorField`) and
   `window.pressroomUploadImages` (`EditorSurface`). They are production code; do not remove or rename them.
+- **`editor/rich/commandRegistry`**: the one list of editor commands (`editorCommands()`, `commandsIn(group)`; groups
+  `format`, `blocks`, `content`). The toolbar's tools, `InsertMenu` and the Rich slash menu are all drawn from it, so a
+  new block is one `SHORTCODE_CARDS` entry and shows up in all three. `ToolbarMenu` (More and Preview) is the toolbar's
+  small menu; the Preview menu panel stays in the document while closed. Details: entries.md, "Rich write mode".
 - **`api/upload`**: one multipart XHR per file (fetch has no upload progress), two at a time, each with its own
   progress bar and its own refusal.
 
@@ -368,6 +373,13 @@ around the caret. Save writes only that block's text.
   holding a quote or bracket throws: ids are server-generated.
 - **A new block** needs: schema JSON and TS mirror, card, labels in the bundle,
   a fixture, and a handler (content-features.md).
+- **In Rich the card is the way in.** A block drawn as a card opens the same form: its Edit button, Enter on the
+  focused card, or a preview click's focus all call `RichHost.editCard` (`EditorSurface.openCardForm`), and the form
+  saves through `applyChanges` as its own undo step. Insert from the toolbar, the Insert menu or the slash menu opens
+  the form via the registry's `openForm`; a slash choice leaves the typed `/query` in the text until the form saves
+  and a cancel leaves the document unchanged. A refused save (IME, read-only) keeps the form open and says so
+  (`editor.card.saveRefused`; `BlockFormDialog.onSubmit` may return a message). A card with no form is Edit as text.
+  `richCardForms.test.tsx` opens every fixture block through its card, the section ones through the band's Edit.
 
 ## Agent accounts and API tokens
 
