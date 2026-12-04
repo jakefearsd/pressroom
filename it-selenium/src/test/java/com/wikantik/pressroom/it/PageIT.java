@@ -559,6 +559,8 @@ class PageIT extends PressroomIT {
         openSitePageEditor("[hero side=\"right\"]\nThe first block.\n[/hero]\n\n"
                 + "[cta href=\"https://example.com/book\" label=\"The second block\"]\n\n"
                 + "[section tone=\"soft\"]\nThe third block.\n[/section]", false);
+        // About the caret on a line of Source text; in Rich the blocks are cards and the caret steps past them.
+        Editor.useSource();
         try {
             Editor.choosePreview(Editor.PREVIEW_SIDE);
             inPreview(() -> {

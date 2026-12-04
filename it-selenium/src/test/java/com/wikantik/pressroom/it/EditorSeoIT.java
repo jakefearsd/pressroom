@@ -255,8 +255,10 @@ class EditorSeoIT extends PressroomIT {
         $("#mediaFileChooserForm").shouldBe(visible);
         chooserTile(imageName).should(exist).click();
 
-        // the editor now holds the shortcode, not raw img markup
-        Editor.root().shouldHave(Condition.text("[image id="));
+        // the editor now holds the shortcode, not raw img markup. In Rich the line is drawn as a card, whose
+        // text is not in the DOM, so the text is read through the editor's seam.
+        Wait().until(driver -> Editor.getText().contains("[image id="));
+        assertFalse(Editor.getText().contains("<img"), "the editor holds no raw img markup: " + Editor.getText());
 
         AdminApp.publishButton().click();
         $(PERMALINK).should(exist);

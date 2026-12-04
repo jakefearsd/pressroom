@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Home",
+    "slug": "resume",
+    "parent": null,
+    "file": "home.md"
+  },
+  {
+    "title": "Portfolio",
+    "slug": "portfolio",
+    "parent": null,
+    "file": "portfolio.md"
+  },
+  {
+    "title": "About",
+    "slug": "about",
+    "parent": "portfolio",
+    "file": "about.md"
+  },
+  {
+    "title": "Notes",
+    "slug": "notes",
+    "parent": "portfolio",
+    "file": "notes.md"
+  }
+]

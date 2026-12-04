@@ -25,7 +25,7 @@ const setDoc = (text: string, anchor = text.length) => act(async () => {
 describe('the stored write mode', () => {
   it('reads what was stored under the install key and gives the default for anything else', () => {
     const storage = window.localStorage;
-    expect(DEFAULT_WRITE_MODE).toBe('source');
+    expect(DEFAULT_WRITE_MODE).toBe('rich');
     expect(readWriteMode(storage, CONTEXT)).toBe(DEFAULT_WRITE_MODE);
     storage.setItem(KEY, 'rich');
     expect(readWriteMode(storage, CONTEXT)).toBe('rich');
@@ -96,13 +96,31 @@ describe('the Rich | Source control on the surface', () => {
     expect(window.localStorage.getItem(KEY)).toBe('rich');
   });
 
+  it('the default is Rich', async () => {
+    offerRich();
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(mode()).toBe('rich');
+    expect(screen.getByRole('radio', { name: 'Rich' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('an explicit stored Source keeps winning over the Rich default', async () => {
+    window.localStorage.setItem(KEY, 'source');
+    state.entry['text'] = 'Intro\n\n[contact]\n';
+    offerRich();
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(mode()).toBe('source');
+    expect(document.querySelectorAll('.rich-card')).toHaveLength(0);
+  });
+
   it('starts in the default mode when nothing is stored, and does not write the default back', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     offerRich();
     open('/weblogs/alpha/entries/e1');
     await ready();
     expect(mode()).toBe(DEFAULT_WRITE_MODE);
-    expect(screen.getByRole('radio', { name: 'Source' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Rich' })).toHaveAttribute('aria-checked', 'true');
     expect(setItem.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
   });
 
@@ -132,15 +150,15 @@ describe('the Rich | Source control on the surface', () => {
     offerRich();
     open('/weblogs/alpha/entries/e1');
     await ready();
-    expect(mode()).toBe('source');
+    expect(mode()).toBe('rich');
     await userEvent.click(cm().contentDOM);
     await userEvent.keyboard('{Control>}e{/Control}');
-    expect(mode()).toBe('rich');
-    expect(window.localStorage.getItem(KEY)).toBe('rich');
-    fireEvent.keyDown(titleField(), { key: 'e', ctrlKey: true });
     expect(mode()).toBe('source');
-    fireEvent.keyDown(titleField(), { key: 'E', metaKey: true });
+    expect(window.localStorage.getItem(KEY)).toBe('source');
+    fireEvent.keyDown(titleField(), { key: 'e', ctrlKey: true });
     expect(mode()).toBe('rich');
+    fireEvent.keyDown(titleField(), { key: 'E', metaKey: true });
+    expect(mode()).toBe('source');
   });
 
   it('a toggle changes no text and keeps the caret', async () => {
@@ -192,14 +210,14 @@ describe('the Rich | Source control on the surface', () => {
     await ready();
     const view = cm();
     Object.defineProperty(view, 'composing', { configurable: true, get: () => true });
-    await choose('Rich');
-    expect(mode()).toBe('source');
-    expect(screen.getByRole('radio', { name: 'Source' })).toHaveAttribute('aria-checked', 'true');
+    await choose('Source');
+    expect(mode()).toBe('rich');
+    expect(screen.getByRole('radio', { name: 'Rich' })).toHaveAttribute('aria-checked', 'true');
     expect(window.localStorage.getItem(KEY)).toBeNull();
     fireEvent.keyDown(titleField(), { key: 'e', ctrlKey: true });
-    expect(mode()).toBe('source');
-    Reflect.deleteProperty(view, 'composing');
-    await choose('Rich');
     expect(mode()).toBe('rich');
+    Reflect.deleteProperty(view, 'composing');
+    await choose('Source');
+    expect(mode()).toBe('source');
   });
 });

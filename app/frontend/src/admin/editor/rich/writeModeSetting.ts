@@ -3,8 +3,8 @@ import type { WriteMode } from './writeModeField';
 /** The install's choice, per context path like the preview settings: `pressroom.editor.writeMode.v1:<contextPath>`. */
 export const WRITE_MODE_KEY_PREFIX = 'pressroom.editor.writeMode.v1:';
 
-/** What an author who never chose gets (Task 12 makes it Rich). */
-export const DEFAULT_WRITE_MODE: WriteMode = 'source';
+/** What an author who never chose gets; a stored explicit choice of Source still wins. */
+export const DEFAULT_WRITE_MODE: WriteMode = 'rich';
 
 /** Narrower than this, Rich is not offered: the cards need the room. */
 export const RICH_MIN_WIDTH = 760;

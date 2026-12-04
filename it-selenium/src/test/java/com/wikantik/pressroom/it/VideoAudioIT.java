@@ -354,6 +354,9 @@ class VideoAudioIT extends PressroomIT {
             openPath(PagesMediaApp.newPage(site));
             PagesMediaApp.awaitPageEditor();
             Editor.choosePreview(Editor.PREVIEW_OFF);
+            // This test is about the preview's video on a custom domain that does not resolve here. Rich would draw
+            // the video card's thumbnail from that same unresolvable host, which BrowserHealth rightly reports.
+            Editor.useSource();
             Editor.setText("[video id=\"" + video + "\" poster=\"" + poster + "\" captions=\"" + captions
                     + "\"]The harbour at dawn[/video]");
             Editor.choosePreview(Editor.PREVIEW_FULL);

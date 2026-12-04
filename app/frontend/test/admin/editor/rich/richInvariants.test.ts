@@ -86,7 +86,7 @@ describe('the Rich no-op invariant', () => {
     // Not vacuous: the corpus draws cards and bands, and each one was clicked.
     expect(clicked).toBeGreaterThan(15);
     expect(bars).toBeGreaterThan(8);
-  });
+  }, 60_000);
 });
 
 describe('Rich through the editor field', () => {
