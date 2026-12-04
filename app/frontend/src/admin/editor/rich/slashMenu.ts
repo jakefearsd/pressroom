@@ -1,17 +1,27 @@
 /**
  * The slash menu (spec 2.8): "/" at a line start or after whitespace opens the Insert list as a CodeMirror completion,
- * grouped as the Insert menu groups it and filtered by what the author types after the slash. Choosing a command removes
- * the typed "/query" (one change) and runs the command; dismissing the menu, or typing what matches nothing, leaves the
- * "/" as the ordinary character it is. A "/" after a letter or digit, in an address, a path or a date (a/b, https://x,
- * 1/2), or inside code, never opens it. Installed through the language data in Rich only, so Source has no slash menu.
+ * grouped as the Insert menu groups it and filtered by what the author types after the slash (any script, ignoring case
+ * and accents). Choosing a command does not touch the text itself: it hands the command the "/query" range, and the
+ * command's own write replaces that range with the block in ONE change (so one undo gives the typed text back); a command
+ * that opens a form or a chooser leaves the "/query" in the text until it saves, and a cancel leaves it exactly as typed.
+ * Dismissing the menu, or typing what matches nothing, leaves the "/" as the ordinary character it is, and after Escape the
+ * menu stays closed for that word. A "/" after a letter or digit, in an address, a path or a date (a/b, https://x, 1/2),
+ * inside code, or inside a card, a section bar or a block's tag text never opens it. Installed through the language data
+ * in Rich only, so Source has no slash menu.
  */
+import { closeCompletion, completionStatus } from '@codemirror/autocomplete';
 import type { Completion, CompletionContext, CompletionResult, CompletionSection, CompletionSource } from '@codemirror/autocomplete';
 import { ensureSyntaxTree } from '@codemirror/language';
-import type { EditorState } from '@codemirror/state';
+import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { applyChanges } from './applyChanges';
 import { commandsIn, type EditorCommand } from './commandRegistry';
+import { partAt } from './cardScan';
+import { cardScanField } from './cardScanField';
 import { richHostFacet } from './richHost';
+import { shownAsTextField } from './shownAsText';
+
+/** The typed "/query" a chosen command replaces: its range and the text it held when chosen. */
+export interface SlashRange { from: number; to: number; text: string; }
 
 const CODE: ReadonlySet<string> = new Set(['FencedCode', 'CodeBlock', 'InlineCode']);
 
@@ -24,45 +34,102 @@ function inCode(state: EditorState, pos: number): boolean {
   return false;
 }
 
+/** The slash and the letters, digits and marks of any script (and _ and -) after it, ending at `pos`. */
+const TYPED = /\/[\p{L}\p{N}\p{M}_-]*$/u;
+/** A shortcode tag begun and not closed earlier on the line: the "/" is inside its text. */
+const OPEN_TAG = /\[\/?[A-Za-z][^\]]*$/;
+
+/** Whether `pos` is in text Rich draws as a card or bar, shows as text, or a tag still being written. */
+function inBlockText(state: EditorState, pos: number): boolean {
+  const scan = state.field(cardScanField, false);
+  if (scan !== undefined && partAt(state.doc, scan, pos) !== null) return true;
+  if ((state.field(shownAsTextField, false) ?? []).some((range) => range.from <= pos && pos <= range.to)) return true;
+  const line = state.doc.lineAt(pos);
+  return OPEN_TAG.test(state.sliceDoc(line.from, pos));
+}
+
+/** Lower case without accents, each folded unit mapped to the index of the character it came from (for the highlight). */
+function fold(text: string): { folded: string; origin: number[] } {
+  let folded = '';
+  const origin: number[] = [];
+  let index = 0;
+  for (const char of text) {
+    const plain = char.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    for (let i = 0; i < plain.length; i += 1) origin.push(index);
+    folded += plain;
+    index += char.length;
+  }
+  return { folded, origin };
+}
+
+/** Where each view's menu was dismissed: the position of the "/" of the word it was dismissed on. */
+const dismissed = new WeakMap<EditorView, number>();
+
+/** Notes a menu closed by the author (no text changed) so the same word does not reopen it; keeps the note on its "/" as text changes. */
+export const slashDismissal: Extension = EditorView.updateListener.of((update) => {
+  const { view } = update;
+  const noted = dismissed.get(view);
+  if (noted !== undefined) {
+    const at = update.changes.mapPos(noted, -1);
+    if (update.state.sliceDoc(at, at + 1) === '/') dismissed.set(view, at); else dismissed.delete(view);
+  }
+  if (!update.docChanged && completionStatus(update.startState) === 'active' && completionStatus(update.state) === null) {
+    const head = update.state.selection.main.head;
+    const line = update.state.doc.lineAt(head);
+    const typed = TYPED.exec(update.state.sliceDoc(line.from, head));
+    if (typed !== null) dismissed.set(view, line.from + typed.index);
+  }
+});
+
 /**
  * A completion source: "/" at a line start or after whitespace, filtered by what follows; the options are the blocks and
- * content commands, grouped (CompletionSection) as the Insert menu groups them. `run` is what a chosen command does.
+ * content commands, grouped (CompletionSection) as the Insert menu groups them. `run` is what a chosen command does, given
+ * the "/query" range it replaces.
  * Group headings: editor.insert.group.blocks editor.insert.group.content
  */
-export function slashCompletion(run: (command: EditorCommand) => void): CompletionSource {
+export function slashCompletion(run: (command: EditorCommand, range: SlashRange) => void): CompletionSource {
   const groups = [
     { group: 'blocks' as const, commands: commandsIn('blocks') },
     { group: 'content' as const, commands: commandsIn('content') }
   ];
   return (context: CompletionContext): CompletionResult | null => {
-    const typed = context.matchBefore(/\/[\w-]*/);
-    if (typed === null) return null;
     const { state } = context;
-    if (typed.from > 0 && !/\s/.test(state.sliceDoc(typed.from - 1, typed.from))) return null;
-    if (inCode(state, typed.from)) return null;
+    const line = state.doc.lineAt(context.pos);
+    const typed = TYPED.exec(state.sliceDoc(line.from, context.pos));
+    if (typed === null) return null;
+    const slash = line.from + typed.index;
+    if (slash > line.from && !/\s/.test(state.sliceDoc(slash - 1, slash))) return null;
+    if (context.view !== undefined && dismissed.get(context.view) === slash) return null;
+    if (inCode(state, slash) || inBlockText(state, slash)) return null;
     const { t } = state.facet(richHostFacet);
-    const query = typed.text.slice(1).toLowerCase();
+    const query = fold(typed[0].slice(1)).folded;
     const options: Completion[] = [];
     const matched = new Map<Completion, [number, number]>();
     groups.forEach(({ group, commands }, rank) => {
       const section: CompletionSection = { name: t(`editor.insert.group.${group}`), rank };
       for (const command of commands) {
         const label = t(command.titleKey);
-        const at = label.toLowerCase().indexOf(query);
-        if (at < 0 && !command.keywords.some((word) => word.includes(query))) continue;
+        const { folded, origin } = fold(label);
+        const at = folded.indexOf(query);
+        if (at < 0 && !command.keywords.some((word) => fold(word).folded.includes(query))) continue;
         const option: Completion = {
           label, section,
-          // Past the slash: the replaced range is "query", and the slash goes with it when the choice is made.
+          // Past the slash: the "/query" is [from - 1, to]; the command's own write replaces it, so nothing is deleted here.
           apply: (view: EditorView, _option: Completion, from: number, to: number) => {
-            if (applyChanges(view, [{ from: from - 1, to, insert: '' }], { userEvent: 'input.complete' })) run(command);
+            if (view.composing) return;
+            closeCompletion(view);
+            run(command, { from: from - 1, to, text: view.state.sliceDoc(from - 1, to) });
           }
         };
-        if (at >= 0 && query !== '') matched.set(option, [at, at + query.length]);
+        if (at >= 0 && query !== '') {
+          const last = origin[at + query.length - 1] ?? 0;
+          matched.set(option, [origin[at] ?? 0, last + (String.fromCodePoint(label.codePointAt(last) ?? 32)).length]);
+        }
         options.push(option);
       }
     });
     if (options.length === 0) return null;
-    return { from: typed.from + 1, options, filter: false, getMatch: (option) => matched.get(option) ?? [] };
+    return { from: slash + 1, options, filter: false, getMatch: (option) => matched.get(option) ?? [] };
   };
 }
 

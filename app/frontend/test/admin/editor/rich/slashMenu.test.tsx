@@ -1,6 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { acceptCompletion, completionStatus, currentCompletions } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, completionStatus, currentCompletions } from '@codemirror/autocomplete';
+import { undo, history } from '@codemirror/commands';
+import { EditorState } from '@codemirror/state';
+import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
+import { writeModeSetup } from '../../../../src/admin/editor/rich/writeModeField';
 import { markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { create } from '../../../../src/editor.js';
@@ -88,17 +92,57 @@ describe('the slash menu', () => {
     expect(doc()).toBe('/zzzz');
   });
 
-  it('choosing removes the slash text and opens the form, which inserts on its own lines', async () => {
-    await openIn('Intro.\n\n', 'rich');
-    act(() => { cm().dispatch({ selection: { anchor: 8 } }); });
-    type(cm(), '/sect');
-    await waitFor(() => { expect(labels(cm())).toEqual(['Section']); });
+  /** Opens Rich on 'A\n\n\n\nB' and types `query` on the blank line between the paragraphs: "A\n\n<query>\n\nB". */
+  async function typedBetween(query: string, label: string) {
+    await openIn('A\n\n\n\nB', 'rich');
+    act(() => { cm().dispatch({ selection: { anchor: 3 } }); });
+    type(cm(), query);
+    await waitFor(() => { expect(labels(cm())).toEqual([label]); });
+  }
+
+  it('choosing a command with a form keeps the slash text while the form is open, and the save replaces it in one change', async () => {
+    await typedBetween('/sect', 'Section');
     await accept();
-    expect(doc()).toBe('Intro.\n\n');
+    expect(doc()).toBe('A\n\n/sect\n\nB');
+    expect(completionStatus(cm().state)).toBeNull();
     const form = await screen.findByRole('dialog', { name: 'Insert Section' });
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => { expect(doc()).toMatch(/^Intro\.\n\n\[section/); });
+    await waitFor(() => { expect(doc()).toMatch(/^A\n\n\[section/); });
+    expect(doc()).toMatch(/\[\/section\]\n\nB$/);
     expect(doc()).not.toMatch(/(^|\s)\/sect/);
+    act(() => { undo(cm()); });
+    expect(doc()).toBe('A\n\n/sect\n\nB');
+  });
+
+  it('cancelling the form leaves the document exactly as typed, the caret at the end of it, and the menu closed', async () => {
+    await typedBetween('/tim', 'Timeline');
+    await accept();
+    const form = await screen.findByRole('dialog', { name: 'Insert Timeline' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+    expect(doc()).toBe('A\n\n/tim\n\nB');
+    expect(cm().state.selection.main.head).toBe(7);
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+    expect(doc()).toBe('A\n\n/tim\n\nB');
+  });
+
+  it('when the text changed under the form, the save is an ordinary Insert at the caret and the stray text stays', async () => {
+    await typedBetween('/sect', 'Section');
+    await accept();
+    const form = await screen.findByRole('dialog', { name: 'Insert Section' });
+    act(() => { cm().dispatch({ changes: { from: 0, insert: 'Z' } }); });
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(doc()).toContain('[section'); });
+    expect(doc()).toMatch(/^ZA\n\n\/sect\n\n\[section/);
+  });
+
+  it('an immediate command is one change: the slash text goes and the block comes, and one undo gives the typed text back', async () => {
+    await typedBetween('/contact', 'Contact form');
+    await accept();
+    expect(doc()).toBe('A\n\n[contact]\n\nB');
+    act(() => { undo(cm()); });
+    expect(doc()).toBe('A\n\n/contact\n\nB');
   });
 
   it('choosing a command with no form inserts its snippet in place of the slash text', async () => {
@@ -163,5 +207,77 @@ describe('Source completion as today', () => {
     expect(completionStatus(html.view.state)).toBeNull();
     html.destroy();
     expect(markdownLanguage.name).toBe('markdown');
+  });
+});
+
+describe('the slash menu: more rules', () => {
+  it('does not open inside a card, or in the text of a block still being written', async () => {
+    await openIn('[cta label="Go "]', 'rich');
+    act(() => { cm().dispatch({ selection: { anchor: 14 } }); });
+    type(cm(), '/');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+    act(() => { cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: '[hero text="Open ' }, selection: { anchor: 17 } }); });
+    type(cm(), '/');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+  });
+
+  it('does not open inside text shown as text', async () => {
+    await openIn('[contact]', 'rich');
+    act(() => { cm().dispatch({ selection: { anchor: 4 } }); });
+    type(cm(), ' /');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+  });
+
+  it('after Escape it stays closed for that word, and a new slash opens it', async () => {
+    await openIn('', 'rich');
+    type(cm(), '/ti');
+    await opens(cm());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => { expect(completionStatus(cm().state)).toBeNull(); });
+    type(cm(), 'm');
+    await settle();
+    expect(completionStatus(cm().state)).toBeNull();
+    type(cm(), ' /');
+    await opens(cm());
+  });
+
+  it('puts a block inside a section after the paragraph holding the caret, never inside a tag', async () => {
+    const text = '[section tone="soft"]\nBody line.\n[/section]';
+    await openIn(text, 'rich');
+    act(() => { cm().dispatch({ selection: { anchor: 32 } }); });
+    type(cm(), ' /contact');
+    await waitFor(() => { expect(labels(cm())).toEqual(['Contact form']); });
+    await accept();
+    expect(doc()).toBe('[section tone="soft"]\nBody line. \n\n[contact]\n\n[/section]');
+  });
+});
+
+describe('the slash menu: any script', () => {
+  const TITLES: Record<string, string> = {
+    'shortcode.timeline.label': 'Línea de tiempo', 'shortcode.features.label': '功能列表', 'editor.insert.group.blocks': 'Bloques',
+    'editor.insert.group.content': 'Contenido'
+  };
+  const host = { t: (key: string) => TITLES[key] ?? key, media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
+  const picked: Array<[string, string]> = [];
+  const run = (command: { id: string }, range: { text: string }) => { picked.push([command.id, range.text]); };
+  function mount() {
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: '', extensions: [history(), autocompletion(), writeModeSetup('rich', () => richExtensions(host, run))] })
+    });
+    return view;
+  }
+
+  it.each([['/lí', 'Línea de tiempo'], ['/LINEA', 'Línea de tiempo'], ['/功能', '功能列表']])('%s filters to %s and inserts it', async (query, title) => {
+    picked.length = 0;
+    const view = mount();
+    type(view, query);
+    await waitFor(() => { expect(labels(view)).toEqual([title]); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 120)); acceptCompletion(view); });
+    expect(picked).toEqual([[title === '功能列表' ? 'features' : 'timeline', query]]);
+    view.destroy();
   });
 });

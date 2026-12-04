@@ -335,15 +335,23 @@ export function EditorSurface(props: Props) {
       if (result.id !== undefined) {
         editor.current?.replaceInEditor(placeholder, `[image id="${result.id}"]`);
       } else {
-        // Take out what the insert added (the line break after it, or in Rich the blank line before it); fall back to the bare text.
-        if (editor.current?.replaceInEditor(inserted, '') !== true) {
-          editor.current?.replaceInEditor(placeholder, '');
-        }
+        // Take out what the insert added; when its neighbours were edited meanwhile, as much of it as is still there.
+        withdraw(inserted, placeholder);
         refuse(result.detail ?? t('editor.uploadFailed'));
       }
       await next();
     };
     void next();
+  };
+
+  // Removes `inserted` (the placeholder and the line breaks the insert put around it); if the author edited next to it, the longest
+  // tail of its leading part that is still there, then the placeholder alone.
+  const withdraw = (inserted: string, placeholder: string) => {
+    const at = inserted.indexOf(placeholder);
+    for (let start = 0; start <= at; start += 1) {
+      if (editor.current?.replaceInEditor(inserted.slice(start), '') === true) return;
+    }
+    editor.current?.replaceInEditor(placeholder, '');
   };
 
   // The browser suite's seam (it/support, EditorUploadIT): the name the JSP editors' page script gave it.
@@ -448,7 +456,11 @@ export function EditorSurface(props: Props) {
                            onItalic={() => { runFormat('italic'); }}
                            onLink={() => { runFormat('link'); }}
                            onUpload={upload} onDocChange={onDocChange}
-                           writeMode={writeMode} rich={() => richExtensions(richHost, (command) => { runRef.current(command); })}
+                           writeMode={writeMode} rich={() => richExtensions(richHost, (command, range) => {
+                             // The command's own write replaces the "/query"; a form or chooser keeps it in the text until then.
+                             editor.current?.replaceOnInsert(range);
+                             runRef.current(command);
+                           })}
                            {...(richOffered ? { onToggleMode: () => { toggleModeRef.current(); } } : {})} />
           <PreviewPane ref={preview} handle={props.handle} entryId={props.entryId} kind={props.kind ?? 'entry'} title={props.title} text={props.text}
                        visible={place !== 'off'} width={width} scrollFraction={() => editor.current?.scrollFraction() ?? 0}
@@ -478,7 +490,7 @@ export function EditorSurface(props: Props) {
       {blockForm === null ? null : (
         <BlockFormDialog handle={handle} model={blockForm.model} mode={blockForm.mode}
                          onSubmit={(text) => submitBlock(blockForm, text)}
-                         onCancel={() => { setBlockForm(null); }} />
+                         onCancel={() => { setBlockForm(null); editor.current?.replaceOnInsert(null); }} />
       )}
       {guideOpen ? <Guide modifier={mod} richOffered={richOffered} saveActionKey={props.saveActionKey} primaryActionKey={props.primaryActionKey}
                           onClose={() => { setGuideOpen(false); }} /> : null}

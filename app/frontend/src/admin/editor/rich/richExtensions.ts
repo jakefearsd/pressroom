@@ -7,7 +7,7 @@ import type { EditorCommand } from './commandRegistry';
 import { richHostFacet, type RichHost } from './richHost';
 import { richTheme } from './richTheme';
 import { shownAsTextField } from './shownAsText';
-import { slashCompletion, slashTheme } from './slashMenu';
+import { slashCompletion, slashDismissal, slashTheme, type SlashRange } from './slashMenu';
 import { unparsedGutter } from './unparsedGutter';
 
 /**
@@ -17,11 +17,11 @@ import { unparsedGutter } from './unparsedGutter';
  * knows the editor, the block form and the media chooser); the menu is a completion source in the language data, so
  * it is Rich's alone.
  */
-export function richExtensions(host: RichHost, runCommand: (command: EditorCommand) => void = () => undefined): Extension {
+export function richExtensions(host: RichHost, runCommand: (command: EditorCommand, range: SlashRange) => void = () => undefined): Extension {
   const slash = slashCompletion(runCommand);
   return [
     richHostFacet.of(host), cardScanField, shownAsTextField, cardField, cardActionState, cardKeymap(), cardSelectionFocus,
-    unparsedGutter(), richTheme, slashTheme, EditorState.languageData.of(() => [{ autocomplete: slash }])
+    unparsedGutter(), richTheme, slashTheme, slashDismissal, EditorState.languageData.of(() => [{ autocomplete: slash }])
   ];
 }
 

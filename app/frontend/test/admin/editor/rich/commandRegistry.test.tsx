@@ -68,6 +68,12 @@ describe('the command registry', () => {
     await waitFor(() => { expect(doc()).toBe('Intro words here.\n\n[image id="img1"]\n\nSecond paragraph.'); });
   });
 
+  it('in Rich, Insert with the caret in a section\'s body puts the block inside the section after that paragraph', async () => {
+    await openIn('[section tone="soft"]\nBody line.\n[/section]', 'rich', 26);
+    await insertItem('Contact form');
+    expect(doc()).toBe('[section tone="soft"]\nBody line.\n\n[contact]\n\n[/section]');
+  });
+
   it('in Rich, the Table tool goes on its own lines too', async () => {
     await openIn('Intro words here.', 'rich', 3);
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
@@ -125,5 +131,18 @@ describe('pressroomUploadImages in Rich', () => {
     act(() => { seam()([image()]); });
     await waitFor(() => { expect(document.getElementById('editorStatusAlerts')).toHaveTextContent('p.png is too large.'); });
     expect(doc()).toBe(text);
+  });
+
+  it('a refused upload takes out only what is still recognisably the insert when its neighbours were edited meanwhile', async () => {
+    // The author types between the paragraph and the placeholder while the upload is out (the handler is where the request is "out").
+    server.use(http.post(`${API}/weblogs/:handle/media`, () => {
+      cm().dispatch({ changes: { from: 'Intro words here.\n'.length, insert: 'Z' } });
+      return HttpResponse.json({ results: [{ fileName: 'p.png', status: 'REFUSED', detail: 'p.png is too large.' }], created: 0, failed: 1 }, { status: 207 });
+    }));
+    await openIn('Intro words here.\n\nSecond paragraph.', 'rich', 6);
+    act(() => { seam()([image()]); });
+    await waitFor(() => { expect(document.getElementById('editorStatusAlerts')).toHaveTextContent('p.png is too large.'); });
+    // The placeholder and the one blank line that came with it are gone; the author's "Z" and both paragraphs are untouched.
+    expect(doc()).toBe('Intro words here.\nZ\n\nSecond paragraph.');
   });
 });

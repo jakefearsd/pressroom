@@ -1,9 +1,10 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import type { ChangeDesc, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useLatest } from './useLatest';
 import { applyChanges, type ApplyOptions, type TextChange } from './rich/applyChanges';
+import { ChangeSet, type ChangeDesc, type Extension } from '@codemirror/state';
 import { blockInsertion } from './rich/cardActions';
+import type { SlashRange } from './rich/slashMenu';
 import { focusAfter, focusCardHolding } from './rich/cardFocus';
 import { cardScanField } from './rich/cardScanField';
 import { sharedTree } from './rich/runCardAction';
@@ -20,18 +21,37 @@ export interface EditorHandle extends PressroomEditor {
   topVisibleOffset(): number;
   /** Every Rich write: sorted, clamped, one undo step; false (nothing written) when read-only, composing, empty or overlapping, or with no editor. */
   applyChanges(changes: readonly TextChange[], options?: ApplyOptions): boolean;
+  /**
+   * Rich: the next `insert` replaces `range` (the "/query" a slash-menu choice typed) with the block, in one change, when that range still
+   * holds the same text and the caret is at its end; otherwise it is an ordinary insert and the text stays. `null` forgets it (a cancel).
+   * One use only: any insert, Source's too, forgets it.
+   */
+  replaceOnInsert(range: SlashRange | null): void;
   /** Rich: focuses the innermost card holding `offset` as a unit (the card stays drawn); false in Source, when no card holds it, or while composing. */
   focusCardAt(offset: number): boolean;
 }
 
 /**
  * Rich's insert: `text` as a block on its own lines at the caret's block boundary (after the paragraph or unit holding the
- * caret, never inside one), then focus on it. Leading line breaks are the block's own spacing, which Rich supplies.
+ * caret, never inside one), then focus on it. Leading line breaks are the block's own spacing, which Rich supplies. With a
+ * still-valid `replace` (a slash-menu "/query"), the block is placed as if the "/query" were not there and both are one change.
  */
-function insertBlock(view: EditorView, text: string): void {
+function insertBlock(view: EditorView, text: string, replace: SlashRange | null): void {
+  const block = text.replace(/^\n+/, '');
   const { state } = view;
-  const edit = blockInsertion(state, state.field(cardScanField), state.selection.main.head, text.replace(/^\n+/, ''), sharedTree(state));
-  if (applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
+  const holds = replace !== null && state.selection.main.head === replace.to && state.sliceDoc(replace.from, replace.to) === replace.text;
+  if (!holds) {
+    const edit = blockInsertion(state, state.field(cardScanField), state.selection.main.head, block, sharedTree(state));
+    if (applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
+    return;
+  }
+  const removal = ChangeSet.of({ from: replace.from, to: replace.to, insert: '' }, state.doc.length);
+  const without = state.update({ changes: removal }).state;
+  const edit = blockInsertion(without, without.field(cardScanField), replace.from, block, sharedTree(without));
+  const combined = removal.compose(ChangeSet.of(edit.changes, without.doc.length));
+  const changes: TextChange[] = [];
+  combined.iterChanges((from, to, _fromB, _toB, inserted) => { changes.push({ from, to, insert: inserted.toString() }); });
+  if (applyChanges(view, changes, { selection: { anchor: edit.focusAt } })) focusAfter(view, edit.focusAt);
 }
 
 export interface CodeMirrorFieldProps {
@@ -69,6 +89,7 @@ export interface CodeMirrorFieldProps {
 export function CodeMirrorField(props: CodeMirrorFieldProps) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorHandle | null>(null);
+  const armed = useRef<SlashRange | null>(null);
   const { ref: handleRef, value } = props;
   const latest = useLatest(props);
 
@@ -78,9 +99,12 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
     setValue: (text) => { editor.current?.setValue(text); },
     insert: (text) => {
       const view = editor.current?.view;
+      const replace = armed.current;
+      armed.current = null;
       // Rich puts a block on its own lines; Source inserts at the caret, as it always has.
-      if (view !== undefined && writeModeOf(view.state) === 'rich') insertBlock(view, text); else editor.current?.insert(text);
+      if (view !== undefined && writeModeOf(view.state) === 'rich') insertBlock(view, text, replace); else editor.current?.insert(text);
     },
+    replaceOnInsert: (range) => { armed.current = range; },
     focus: () => { editor.current?.focus(); },
     destroy: () => { editor.current?.destroy(); },
     wrapSelection: (before, after, fallback) => { editor.current?.wrapSelection(before, after, fallback); },
