@@ -2,6 +2,11 @@
  * What a card says about its block: a label key and a few parts the card draws from the tag's own
  * attributes. Pure: no DOM. Values are the parsed attributes as written; nothing is unescaped or
  * rendered, and the view puts every text part in with `textContent`.
+ *
+ * Message keys composed here (MessageKeyTest cannot see a composed key; cardWidget.ts translates them):
+ * `shortcode.*.label`, `block.hero.side.*`, `block.section.tone.*` (from the raw attribute value, so the view
+ * shows the value when the bundle has no such key), `editor.card.items`, `editor.card.posts`,
+ * `editor.card.pins`, `editor.card.questions`.
  */
 import { schemaOf } from '../blockSchemas';
 import { parseShortcodesIn, type Tag } from '../shortcodeParser';

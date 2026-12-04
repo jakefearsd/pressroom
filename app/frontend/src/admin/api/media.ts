@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../context';
-import { call } from './client';
+import { call, type ApiClient } from './client';
 import type { components, paths } from './schema';
 
 export type MediaView = components['schemas']['MediaView'];
@@ -46,14 +46,18 @@ export function useMediaList(handle: string, filter: MediaFilter, enabled = true
   });
 }
 
+/** The query for one file: its cache key and its read (useMediaFile, and the Rich editor's media lookup). */
+export function mediaFileQuery(api: ApiClient, handle: string, id: string) {
+  return {
+    queryKey: [...mediaKey(handle), 'file', id],
+    queryFn: () => call(api.GET('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } } }))
+  };
+}
+
 /** One file, for the edit screen. */
 export function useMediaFile(handle: string, id: string, enabled = true) {
   const api = useApi();
-  return useQuery({
-    enabled,
-    queryKey: [...mediaKey(handle), 'file', id],
-    queryFn: () => call(api.GET('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } } }))
-  });
+  return useQuery({ enabled, ...mediaFileQuery(api, handle, id) });
 }
 
 /**

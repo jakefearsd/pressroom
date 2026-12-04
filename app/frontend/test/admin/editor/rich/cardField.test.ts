@@ -1,0 +1,192 @@
+import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { cursorCharRight } from '@codemirror/commands';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { syntaxTree } from '@codemirror/language';
+import { buildCardState, cardField, type CardState } from '../../../../src/admin/editor/rich/cardField';
+import { flattenCards, scanCards } from '../../../../src/admin/editor/rich/cardScan';
+import type { CardWidget } from '../../../../src/admin/editor/rich/cardWidget';
+import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
+import { showAsText, shownAsTextField } from '../../../../src/admin/editor/rich/shownAsText';
+import { createTranslate } from '../../../../src/admin/i18n/messages';
+import { realMessages } from '../../support';
+import { loadCorpus } from './corpusLoader';
+
+const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) } };
+const extensions: Extension = [markdown({ base: markdownLanguage }), richExtensions(host)];
+
+/** A small seeded generator (mulberry32), so a failing run reproduces from its printed seed. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** What a card state draws: each replaced range, its widget's name, source and selected flag. */
+function drawn(cards: CardState): [number, number, string, string, boolean][] {
+  const out: [number, number, string, string, boolean][] = [];
+  cards.decorations.between(0, Number.MAX_SAFE_INTEGER, (from, to, deco) => {
+    const w = deco.spec.widget as CardWidget;
+    out.push([from, to, w.name, w.source, w.selected]);
+  });
+  return out;
+}
+
+function ranges(cards: CardState['atomic']): [number, number][] {
+  const out: [number, number][] = [];
+  cards.between(0, Number.MAX_SAFE_INTEGER, (from, to) => { out.push([from, to]); });
+  return out;
+}
+
+const INSERTS = ['[', ']', '\n', '[/hero]', '[hero]\n', 'x'];
+
+/** One random step: mostly the brief's edits, sometimes a selection or a shown-as-text card (any such set must hold). */
+function randomStep(state: EditorState, rnd: () => number): EditorState {
+  const len = state.doc.length;
+  const at = Math.floor(rnd() * (len + 1));
+  const roll = rnd();
+  if (roll < 0.6) {
+    const insert = INSERTS[Math.floor(rnd() * INSERTS.length)] ?? 'x';
+    return state.update({ changes: { from: at, insert } }).state;
+  }
+  if (roll < 0.85) {
+    const to = Math.min(len, at + Math.floor(rnd() * 40));
+    return state.update({ changes: { from: at, to } }).state;
+  }
+  if (roll < 0.93) {
+    return state.update({ selection: { anchor: at, head: Math.floor(rnd() * (len + 1)) } }).state;
+  }
+  const cards = flattenCards(state.field(cardField).scan).filter((c) => c.kind === 'card');
+  const card = cards[Math.floor(rnd() * cards.length)];
+  return card === undefined ? state
+    : state.update({ selection: { anchor: card.from }, effects: showAsText.of({ from: card.from, to: card.to }) }).state;
+}
+
+function repeatTo(size: number, texts: readonly string[]): string {
+  const parts: string[] = [];
+  let total = 0;
+  for (let i = 0; total < size; i++) {
+    const text = texts[i % texts.length] ?? '';
+    parts.push(text);
+    total += text.length + 2;
+  }
+  return parts.join('\n\n');
+}
+
+describe('the card field', () => {
+  it('after random edits the card field equals a rebuild, under a partial parse', () => {
+    const corpus = loadCorpus();
+    const big = { name: '400 KB', text: repeatTo(400_000, corpus.map((d) => d.text)) };
+    const seed = Number(process.env['CARD_SEED'] ?? Date.now() % 1_000_000);
+    const docs = [...corpus, big];
+    for (const [index, doc] of docs.entries()) {
+      const rnd = mulberry32(seed + index);
+      let state = EditorState.create({ doc: doc.text, extensions });
+      if (doc === big) {
+        expect(syntaxTree(state).length).toBeLessThan(state.doc.length);
+      }
+      for (let step = 0; step < 300; step++) {
+        state = randomStep(state, rnd);
+        const text = state.doc.toString();
+        const field = state.field(cardField);
+        const where = `seed ${String(seed)} (CARD_SEED=${String(seed)}), ${doc.name}, step ${String(step)}`;
+        expect(field.scan, where).toEqual(scanCards(text));
+        const fresh = buildCardState(state);
+        expect(drawn(field), where).toEqual(drawn(fresh));
+        expect(ranges(field.atomic), where).toEqual(ranges(fresh.atomic));
+      }
+    }
+  }, 120_000);
+
+  it('a pasted block on its own lines becomes a card; mid-paragraph it stays text', () => {
+    const cases: { doc: string; at: number; paste: string; cards: number }[] = [
+      { doc: 'One.\n\n\nTwo.', at: 5, paste: '[cta label="Go" href="/go"]', cards: 1 },
+      { doc: 'One.\n\n\nTwo.', at: 5, paste: '[hero]\nWelcome\n[/hero]', cards: 1 },
+      { doc: 'One.\n\nTwo.', at: 4, paste: '\n\n[file id="m1"]\n\n[posts]', cards: 2 },
+      { doc: 'Hello world.', at: 6, paste: '[cta label="Go"] ', cards: 0 },
+      { doc: 'Hello world.', at: 6, paste: '[hero]\nWelcome\n[/hero]', cards: 0 }
+    ];
+    for (const c of cases) {
+      const view = new EditorView({ parent: document.body, state: EditorState.create({ doc: c.doc, extensions }) });
+      view.dispatch({ changes: { from: c.at, insert: c.paste }, userEvent: 'input.paste' });
+      const expected = c.doc.slice(0, c.at) + c.paste + c.doc.slice(c.at);
+      expect(view.state.doc.toString()).toBe(expected);
+      expect({ paste: c.paste, cards: drawn(view.state.field(cardField)).length }).toEqual({ paste: c.paste, cards: c.cards });
+      expect(view.dom.querySelectorAll('.rich-card')).toHaveLength(c.cards);
+      view.destroy();
+    }
+  });
+
+  it('a shown-as-text card and a section stay text; a selection over a card marks it selected', () => {
+    const doc = '[section tone="soft"]\nText\n[/section]\n\n[cta label="a"]\n\n[cta label="b"]\n';
+    let state = EditorState.create({ doc, extensions });
+    expect(drawn(state.field(cardField)).map((d) => d[2])).toEqual(['cta', 'cta']);
+    const second = doc.indexOf('[cta label="b"]');
+    state = state.update({ selection: { anchor: second }, effects: showAsText.of({ from: second, to: second + 15 }) }).state;
+    expect(state.field(shownAsTextField)).toEqual([{ from: second, to: second + 15 }]);
+    expect(drawn(state.field(cardField)).map((d) => d[0])).toEqual([doc.indexOf('[cta label="a"]')]);
+    state = state.update({ selection: { anchor: 0, head: doc.length } }).state;
+    expect(drawn(state.field(cardField)).map((d) => d[4])).toEqual([true, true]);
+    state = state.update({ selection: { anchor: 1, head: 2 } }).state;
+    expect(drawn(state.field(cardField)).map((d) => d[4])).toEqual([false, false]);
+  });
+
+  it('the caret steps over a card, never into it', () => {
+    const doc = 'A\n[cta label="a"]\nB';
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc, selection: { anchor: 1 }, extensions }) });
+    const card = { from: 2, to: 2 + '[cta label="a"]'.length };
+    for (let i = 0; i < 4; i++) {
+      cursorCharRight(view);
+      const head = view.state.selection.main.head;
+      expect(head <= card.from || head >= card.to).toBe(true);
+    }
+    expect(view.state.selection.main.head).toBeGreaterThan(card.to);
+    view.destroy();
+  });
+
+  it('lends unchanged widgets back and keeps the state when nothing it reads changed', () => {
+    const doc = '[cta label="a"]\n\nText\n';
+    const state = EditorState.create({ doc, extensions });
+    const before = state.field(cardField);
+    const rebuilt = buildCardState(state, before);
+    expect(drawnWidgets(rebuilt)[0]).toBe(drawnWidgets(before)[0]);
+    const typed = state.update({ changes: { from: doc.length, insert: 'more' } }).state;
+    expect(drawnWidgets(typed.field(cardField))[0]).toBe(drawnWidgets(before)[0]);
+    const unrelated = typed.update({ effects: [] }).state;
+    expect(unrelated.field(cardField)).toBe(typed.field(cardField));
+    expect(buildCardState(EditorState.create({ doc: '' })).scan).toEqual({ cards: [], unparsed: [] });
+    const twins = EditorState.create({ doc: '[cta label="a"]\n\n[cta label="a"]\n', extensions });
+    const pair = drawnWidgets(twins.field(cardField));
+    const again = drawnWidgets(buildCardState(twins, twins.field(cardField)));
+    expect(pair[0]).not.toBe(pair[1]);
+    expect(new Set(again)).toEqual(new Set(pair));
+  });
+
+  it('the stray carriage return, nested same-name tags and an unparsed opener in a section do not throw', () => {
+    const texts = [
+      '[cta label="a"]\r\n\r[hero]\rx\r\n[/hero]\n',
+      '[hero]\n[hero]\ninner\n[/hero]\n[/hero]\n',
+      '[section tone="soft"]\n[timeline]\n[event title="a"]x[/event]\n[/section]\n'
+    ];
+    for (const text of texts) {
+      const state = EditorState.create({ doc: text, extensions });
+      // The editor's document is always LF: a stray \r is a line break by the time the field reads it.
+      expect(state.doc.toString()).not.toContain('\r');
+      expect(state.field(cardField).scan).toEqual(scanCards(state.doc.toString()));
+      expect(() => scanCards(text)).not.toThrow();
+    }
+    const inSection = EditorState.create({ doc: texts[2] ?? '', extensions }).field(cardField).scan;
+    expect(inSection.unparsed.map((u) => u.name)).toEqual(['timeline']);
+  });
+});
+
+function drawnWidgets(cards: CardState): CardWidget[] {
+  const out: CardWidget[] = [];
+  cards.decorations.between(0, Number.MAX_SAFE_INTEGER, (_f, _t, deco) => { out.push(deco.spec.widget as CardWidget); });
+  return out;
+}

@@ -1,34 +1,36 @@
-import { EditorState, StateField, type Extension, type Facet } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, gutterLineClass, keymap, type DecorationSet } from '@codemirror/view';
+import { EditorState, type Extension, type Facet } from '@codemirror/state';
+import { EditorView, gutterLineClass, gutterWidgetClass, keymap, showPanel, showTooltip } from '@codemirror/view';
 import { history } from '@codemirror/commands';
 import { richCompartment, setWriteModeEffect, switchWriteMode, topVisibleOffset, writeModeField, writeModeOf, writeModeSetup }
   from '../../../../src/admin/editor/rich/writeModeField';
+import { RICH_FIELDS, richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
+import { richHostFacet } from '../../../../src/admin/editor/rich/richHost';
 
-/** Stands in for rich/richExtensions.ts until Task 6: a plugin and a field, enough to see them come and go. */
-const stubField = StateField.define<number>({ create: () => 1, update: (v) => v });
-const stubRich = (): Extension => [
-  stubField,
-  ViewPlugin.fromClass(class { decorations: DecorationSet = Decoration.none; }, { decorations: (v) => v.decorations }),
-  EditorView.atomicRanges.of(() => Decoration.none),
-  EditorState.transactionFilter.of((tr) => tr),
-  EditorView.inputHandler.of(() => false),
-  EditorView.updateListener.of(() => undefined),
-  keymap.of([{ key: 'Mod-Alt-r', run: () => true }])
-];
-const RICH_FIELDS = [stubField];
+const fakeHost = { t: (key: string) => key, media: { peek: () => undefined, load: () => Promise.resolve(null) } };
+const rich = (): Extension => richExtensions(fakeHost);
 const base: Extension = [history()];
+/** Every facet Rich could add to (Task 6 installs fields, decorations, atomic ranges, an extender, a gutter, a theme). */
 const FACETS: Facet<unknown, unknown>[] = [
-  EditorView.decorations, EditorView.atomicRanges, keymap, EditorState.transactionFilter, EditorState.transactionExtender,
-  EditorView.inputHandler, EditorView.updateListener, EditorState.languageData, gutterLineClass
+  EditorView.decorations, EditorView.outerDecorations, EditorView.blockWrappers, EditorView.atomicRanges,
+  EditorView.bidiIsolatedRanges, keymap, EditorState.transactionFilter, EditorState.transactionExtender,
+  EditorState.changeFilter, EditorView.inputHandler, EditorView.updateListener, EditorState.languageData,
+  gutterLineClass, gutterWidgetClass, EditorView.styleModule, EditorView.editorAttributes, EditorView.contentAttributes,
+  EditorView.clipboardInputFilter, EditorView.clipboardOutputFilter, EditorView.scrollHandler, EditorView.focusChangeEffect,
+  EditorView.exceptionSink, EditorView.mouseSelectionStyle, EditorView.dragMovesSelection,
+  EditorView.clickAddsSelectionRange, EditorView.scrollMargins, EditorView.editable, EditorView.darkTheme,
+  showTooltip, showPanel
 ] as unknown as Facet<unknown, unknown>[];
-const sizes = (state: EditorState) => FACETS.map((f) => (state.facet(f) as readonly unknown[]).length);
+const sizes = (state: EditorState) => FACETS.map((f) => {
+  const value = state.facet(f);
+  return Array.isArray(value) ? value.length : value;
+});
 
 let views: EditorView[] = [];
 afterEach(() => { views.forEach((v) => { v.destroy(); }); views = []; vi.restoreAllMocks(); });
 const mount = (doc: string, mode: 'rich' | 'source' = 'source') => {
   const view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: [base, writeModeSetup(mode, stubRich)] })
+    state: EditorState.create({ doc, extensions: [base, writeModeSetup(mode, rich)] })
   });
   views.push(view);
   return view;
@@ -37,14 +39,16 @@ const mount = (doc: string, mode: 'rich' | 'source' = 'source') => {
 describe('the write mode field', () => {
   it('Source installs none of Rich\'s extensions', () => {
     const baseline = EditorState.create({ doc: 'a', extensions: base });
-    const source = EditorState.create({ doc: 'a', extensions: [base, writeModeSetup('source', stubRich)] });
-    const rich = EditorState.create({ doc: 'a', extensions: [base, writeModeSetup('rich', stubRich)] });
+    const source = EditorState.create({ doc: 'a', extensions: [base, writeModeSetup('source', rich)] });
+    const richState = EditorState.create({ doc: 'a', extensions: [base, writeModeSetup('rich', rich)] });
     expect(sizes(source)).toEqual(sizes(baseline));
     expect(richCompartment.get(source)).toEqual([]);
-    RICH_FIELDS.forEach((f) => { expect(source.field(f, false)).toBeUndefined(); expect(rich.field(f, false)).toBe(1); });
-    expect(sizes(rich)).not.toEqual(sizes(baseline));
+    RICH_FIELDS.forEach((f) => { expect(source.field(f, false)).toBeUndefined(); expect(richState.field(f, false)).toBeDefined(); });
+    expect(source.facet(richHostFacet)).not.toBe(fakeHost);
+    expect(richState.facet(richHostFacet)).toBe(fakeHost);
+    expect(sizes(richState)).not.toEqual(sizes(baseline));
     expect(writeModeOf(source)).toBe('source');
-    expect(writeModeOf(rich)).toBe('rich');
+    expect(writeModeOf(richState)).toBe('rich');
   });
 
   it('reads source when the field is absent', () => {
@@ -59,11 +63,14 @@ describe('the write mode field', () => {
     expect(switchWriteMode(view, 'rich')).toBe(true);
     expect(writeModeOf(view.state)).toBe('rich');
     expect(richCompartment.get(view.state)).not.toEqual([]);
-    expect(view.state.field(stubField, false)).toBe(1);
+    RICH_FIELDS.forEach((f) => { expect(view.state.field(f, false)).toBeDefined(); });
+    expect(view.dom.querySelector('.cm-gutters')).not.toBeNull();
     expect(switchWriteMode(view, 'rich')).toBe(false);
     expect(switchWriteMode(view, 'source')).toBe(true);
     expect(richCompartment.get(view.state)).toEqual([]);
-    expect(view.state.field(stubField, false)).toBeUndefined();
+    RICH_FIELDS.forEach((f) => { expect(view.state.field(f, false)).toBeUndefined(); });
+    expect(view.dom.querySelector('.cm-gutters')).toBeNull();
+    expect(view.state.facet(richHostFacet)).not.toBe(fakeHost);
     expect(sizes(view.state)).toEqual(sizes(baseline));
   });
 
