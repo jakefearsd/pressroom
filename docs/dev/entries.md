@@ -170,6 +170,21 @@ index built before the removal until the entry's document is replaced
     click or Ctrl/Cmd+E writes it, and both are refused while an IME composes, so the control never shows a mode the
     editor is not in. `switchWriteMode` scrolls with `yMargin: 0`: the default 5px drifted the top line a little on
     each switch and the next switch then read the blank line above it as the top.
+  - **Card actions (Rich).** The `.rich-card-actions` row (`cardWidget.ts`) holds `button[data-action=edit|up|down|duplicate|delete|more]`
+    and, in the overflow menu, `[data-action=text]` (Edit as text). Every name carries the block's label ("Move Hero
+    banner up"; `cardLabel` falls back to the block name, never a key). A click calls `runCardAction(view, from, action)`:
+    the card is found at click time by `from` (`view.posAtDOM`), the edit is `cardActions.ts`' pure result, written by
+    one `applyChanges` (so one undo step; refused while composing or read-only), then `focusAfter` (the moved card, the
+    copy, or after a delete the card that took its place, else the caret). Edit opens the block form through
+    `RichHost.editCard` for a card whose `SHORTCODE_CARDS` entry `hasForm`, else it is Edit as text (`showAsText` plus
+    the caret at the card's start). The form saves through `applyChanges`; **a refused save (IME, read-only) keeps the
+    form open with `editor.card.saveRefused`**, never closing it on a lost edit, and focus returns to the card
+    (`EditorHandle.focusCardAt`). Delete calls `RichHost.deleted`, which shows `#editorUndoNotice` for
+    `UNDO_NOTICE_MS` (5 s) or until the next document change; its Undo is `undo(view)` plus focus on the restored card.
+    Move up/down disabled state is not in the widget (widgets are reused across edits): `cardActionState` (an update
+    listener) and each new widget (a microtask after `toDOM`) refresh `disabled` from `cardActionEnabled`. A preview
+    click calls `focusCardAt` first (the card as a unit: its first position takes the caret, so it stays drawn) and
+    falls back to the caret in Source or off a card.
   - **Real widths.** The default, `fit`, lays the frame out at the pane's own width, 1:1 (`fitBox`: scale 1, no
     margin, frame height = pane height; a pane not yet measured gives width 0, never NaN); it follows the pane
     through the `ResizeObserver`. Desktop at half a window is drawn at about half size, which is why Fit is the

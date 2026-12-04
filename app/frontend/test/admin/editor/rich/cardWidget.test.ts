@@ -26,7 +26,7 @@ afterEach(() => { views.forEach((v) => { v.destroy(); }); views = []; });
 function mount(doc: string, media: MediaLookup = lookup({}).media): EditorView {
   const view = new EditorView({
     parent: document.body,
-    state: EditorState.create({ doc, extensions: writeModeSetup('rich', () => richExtensions({ t, media })) })
+    state: EditorState.create({ doc, extensions: writeModeSetup('rich', () => richExtensions({ t, media, editCard: () => undefined, deleted: () => undefined })) })
   });
   views.push(view);
   return view;
@@ -54,7 +54,8 @@ describe('a card', () => {
     expect(thumb?.getAttribute('alt')).toBe('');
     // The mock puts the thumbnail before the summary text.
     expect(hero.querySelector('.rich-card-body')?.firstElementChild).toBe(thumb);
-    expect(hero.querySelector('.rich-card-actions')?.childNodes).toHaveLength(0);
+    expect([...hero.querySelectorAll('.rich-card-actions button')].map((b) => b.getAttribute('data-action')))
+      .toEqual(['edit', 'up', 'down', 'duplicate', 'delete', 'more', 'text']);
     expect(view.state.doc.toString()).toContain('[hero image="m1"');
     expect(hero.classList.contains('is-selected')).toBe(false);
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
@@ -136,7 +137,7 @@ describe('a card', () => {
   });
 
   it('a bundle without the card\'s keys shows the block name and the values, never a key', () => {
-    const bare = { t: createTranslate({}), media: lookup({ m1: { name: 'doc.pdf', thumbnailUrl: null } }).media };
+    const bare = { t: createTranslate({}), media: lookup({ m1: { name: 'doc.pdf', thumbnailUrl: null } }).media, editCard: () => undefined, deleted: () => undefined };
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const view = new EditorView({
       parent: document.body,

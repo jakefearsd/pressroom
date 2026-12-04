@@ -27,7 +27,7 @@
    strip. useSurfaceTop sets --editor-above-surface from the surface's measured document top plus a bottom
    margin; the 310px fallback is only the first paint (the entry editor's top at 1400px wide). The surface is
    never shorter than 420px. */
-.editor-surface { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: flex; flex-direction: column; height: max(420px, calc(100vh - var(--editor-above-surface, 310px))); }
+.editor-surface { position: relative; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: flex; flex-direction: column; height: max(420px, calc(100vh - var(--editor-above-surface, 310px))); }
 /* Wraps rather than scrolls. `overflow-x: auto` computes overflow-y to
    `auto` as well, which makes the toolbar a clipping container on BOTH
    axes -- and the shortcode Insert dropdown is a child of it, so at a
@@ -81,6 +81,11 @@
 .editor-preview-pane iframe { display: block; border: 0; background: var(--surface); }
 .editor-status { display: flex; gap: 16px; padding: 6px 12px; border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
 .editor-status .is-error { color: var(--bad); }
+/* "Deleted · Undo" over the foot of the write pane, above the status line (the approved mock's toast). */
+.editor-undo-notice { position: absolute; left: 30px; bottom: 44px; z-index: 3; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-family: var(--font-ui); font-size: 14.5px; color: var(--ink); }
+.editor-undo-dot { color: var(--ink-soft); }
+.editor-undo-button { border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.editor-undo-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* The writing guide (Task A8): a Bootstrap offcanvas, themed through the same
    --bs-offcanvas-* custom-property seam the buttons above use --bs-btn-*

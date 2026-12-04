@@ -22,12 +22,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import com.codeborne.selenide.CollectionCondition;
+import com.codeborne.selenide.Condition;
 import com.codeborne.selenide.Selenide;
 import com.codeborne.selenide.WebDriverRunner;
 import com.wikantik.pressroom.it.support.AdminApp;
+import com.wikantik.pressroom.it.support.AdminToken;
 import com.wikantik.pressroom.it.support.Editor;
 import com.wikantik.pressroom.it.support.PagesMediaApp;
 import com.wikantik.pressroom.it.support.PressroomIT;
@@ -50,6 +54,7 @@ import static com.codeborne.selenide.Selenide.$$;
 import static com.codeborne.selenide.Selenide.actions;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.refresh;
+import static com.codeborne.selenide.Selenide.switchTo;
 
 /**
  * The Rich | Source switch on the editing surface, in a real browser (rich editor, stage 2, task 7): the toolbar
@@ -251,6 +256,89 @@ class RichEditorIT extends PressroomIT {
             actions().keyDown(Keys.CONTROL).sendKeys("e").keyUp(Keys.CONTROL).perform();
             $(Editor.SURFACE).shouldHave(attribute("data-write-mode", "rich"));
         });
+    }
+
+    /** What a card's buttons do in Chrome, with the overflow of one card open at the width the screenshot is taken. */
+    @Test
+    void theCardButtonsMoveDeleteAndUndo() {
+        Editor.withViewport(1400, 840, () -> {
+            openEntryEditor();
+            // Cards only, so the first cannot move up and the last cannot move down.
+            Editor.setText(WITH_BLOCKS.substring(WITH_BLOCKS.indexOf("[cta"), WITH_BLOCKS.indexOf("[contact]") + "[contact]".length()));
+            $$(Editor.CARD).shouldHave(CollectionCondition.size(4));
+            // The first card cannot move up, the last cannot move down.
+            Editor.card("cta").$("button[data-action='up']").shouldBe(Condition.disabled);
+            Editor.card("cta").$("button[data-action='down']").shouldBe(Condition.enabled);
+            Editor.card("contact").$("button[data-action='down']").shouldBe(Condition.disabled);
+
+            Editor.card("cta").$("button[data-action='down']").click();
+            String moved = Editor.getText();
+            assertTrue(moved.indexOf("[faq]") < moved.indexOf("[cta "), "the cta moved below the faq: " + moved);
+            assertEquals("cta", focusedCard(), "the moved card has focus");
+
+            Editor.card("faq").$("button[data-action='delete']").click();
+            $("#editorUndoNotice").shouldHave(Condition.text("Deleted"));
+            assertTrue(!Editor.getText().contains("[faq]"), "the faq is gone");
+            Editor.card("faq").shouldNot(exist);
+            assertEquals("cta", focusedCard(), "the neighbour has focus after a delete");
+            // One card is focused and another's overflow is open: the approved look, saved for a reviewer.
+            Editor.card("map").$("button[data-action='more']").click();
+            Editor.card("map").$("[role='menu']").shouldBe(visible);
+            screenshot("rich-cards-actions-1400.png");
+            Editor.card("map").$("button[data-action='more']").click();
+
+            $("#editorUndoNotice button").click();
+            Editor.card("faq").shouldBe(visible);
+            assertEquals(moved, Editor.getText());
+            assertEquals("faq", focusedCard(), "the restored card has focus");
+        });
+    }
+
+    /** The block name of the focused card, or null when focus is not on one. */
+    private static String focusedCard() {
+        return executeJavaScript("var el = document.activeElement;"
+                + "return el && el.classList.contains('rich-card') ? el.getAttribute('data-block') : null;");
+    }
+
+    /** A site page of hero, cta and section, opened in Rich (as PageIT's preview tests build theirs). */
+    private void openSitePageInRich(String text) throws Exception {
+        String handle = "richsite" + Long.toString(System.nanoTime(), 36);
+        String pageId;
+        try (AdminToken token = AdminToken.mint("RichEditorIT", "ADMIN", null)) {
+            BlockScreensIT.send(token.raw(), "POST", "/api/v1/weblogs",
+                    Map.of("handle", handle, "name", "Site " + handle, "theme", "site"), 201);
+            pageId = BlockScreensIT.send(token.raw(), "POST", "/api/v1/weblogs/" + handle + "/pages",
+                    Map.of("title", "Preview page", "slug", "preview-page", "text", text), 201)
+                    .path("id").asString(null);
+        }
+        openPath(PagesMediaApp.pages(handle) + "/" + pageId);
+        PagesMediaApp.awaitPageEditor();
+        Editor.choosePreview(Editor.PREVIEW_OFF);
+        Editor.useRich();
+        $(Editor.ROOT).shouldBe(visible);
+    }
+
+    /** Spec 2.9: in Rich a click on a block in the preview focuses its card (and does not show it as text). */
+    @Test
+    void aPreviewClickFocusesTheCard() throws Exception {
+        openSitePageInRich("[hero side=\"right\"]\nThe first block.\n[/hero]\n\n"
+                + "[cta href=\"https://example.com/book\" label=\"The second block\"]\n\n"
+                + "[section tone=\"soft\"]\nThe third block.\n[/section]");
+        try {
+            Editor.choosePreview(Editor.PREVIEW_SIDE);
+            switchTo().frame($(Editor.PREVIEW_FRAME).shouldBe(visible));
+            try {
+                $("#previewArticle").shouldHave(Condition.text("The first block."), Duration.ofSeconds(5));
+                executeJavaScript("Array.from(document.querySelectorAll('#previewArticle p'))"
+                        + ".find(function (p) { return p.textContent.indexOf('The first block.') >= 0; }).click();");
+            } finally {
+                switchTo().defaultContent();
+            }
+            Selenide.Wait().withTimeout(Duration.ofSeconds(5)).until(driver -> "hero".equals(focusedCard()));
+            Editor.card("hero").shouldBe(visible);
+        } finally {
+            Editor.choosePreview(Editor.PREVIEW_OFF);
+        }
     }
 
     private static void screenshot(String name) {

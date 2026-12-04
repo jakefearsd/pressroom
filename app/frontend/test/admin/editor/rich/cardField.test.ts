@@ -12,7 +12,7 @@ import { createTranslate } from '../../../../src/admin/i18n/messages';
 import { realMessages } from '../../support';
 import { loadCorpus } from './corpusLoader';
 
-const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) } };
+const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
 const extensions: Extension = [markdown({ base: markdownLanguage }), richExtensions(host)];
 
 /** A small seeded generator (mulberry32), so a failing run reproduces from its printed seed. */

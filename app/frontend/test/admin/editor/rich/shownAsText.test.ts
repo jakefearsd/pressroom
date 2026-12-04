@@ -9,7 +9,7 @@ import { setWriteModeEffect, switchWriteMode, writeModeSetup } from '../../../..
 import { createTranslate } from '../../../../src/admin/i18n/messages';
 import { realMessages } from '../../support';
 
-const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) } };
+const host = { t: createTranslate(realMessages), media: { peek: () => undefined, load: () => Promise.resolve(null) }, editCard: () => undefined, deleted: () => undefined };
 const DOC = 'Intro line\n\n[hero]\nThe harbour at dawn\n[/hero]\n\nThe harbour in prose\n';
 const HERO = { from: DOC.indexOf('[hero]'), to: DOC.indexOf('[/hero]') + 7 };
 

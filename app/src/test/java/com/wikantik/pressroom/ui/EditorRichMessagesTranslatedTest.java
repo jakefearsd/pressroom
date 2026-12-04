@@ -26,7 +26,10 @@ class EditorRichMessagesTranslatedTest {
 
     private static final List<String> KEYS = List.of(
             "editor.card.items", "editor.card.posts", "editor.card.pins", "editor.card.questions",
-            "editor.writeMode", "editor.writeMode.rich", "editor.writeMode.source", "editor.toolbar.more");
+            "editor.writeMode", "editor.writeMode.rich", "editor.writeMode.source", "editor.toolbar.more",
+            "editor.card.edit", "editor.card.editShort", "editor.card.moveUp", "editor.card.moveDown", "editor.card.duplicate",
+            "editor.card.delete", "editor.card.more", "editor.card.editAsText", "editor.card.deleted", "editor.card.undo",
+            "editor.card.saveRefused");
 
     /** Where the language's own word is the English one. */
     private static final Map<String, Set<String>> SAME_WORD = Map.of();

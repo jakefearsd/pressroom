@@ -12,7 +12,9 @@ import { loadCorpus } from './corpusLoader';
 
 const host = {
   t: createTranslate(realMessages),
-  media: { peek: (id: string) => ({ name: `${id}.jpg`, thumbnailUrl: `/${id}.jpg?t=true` }), load: () => Promise.resolve(null) }
+  media: { peek: (id: string) => ({ name: `${id}.jpg`, thumbnailUrl: `/${id}.jpg?t=true` }), load: () => Promise.resolve(null) },
+  editCard: () => undefined,
+  deleted: () => undefined
 };
 
 describe('the Rich no-op invariant', () => {

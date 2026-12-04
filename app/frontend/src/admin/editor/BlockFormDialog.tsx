@@ -114,7 +114,8 @@ interface Props {
   mode?: 'insert' | 'edit';
   /** Overrides the title (a container's new child: "Add Card"). */
   title?: string;
-  onSubmit: (text: string) => void;
+  /** Returns a refusal (shown on the form, which stays open and keeps its values) or undefined when the text was written. */
+  onSubmit: (text: string) => string | undefined;
   onCancel: () => void;
 }
 
@@ -130,7 +131,8 @@ export function BlockFormDialog(props: Props) {
 }
 
 function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCancel }: Omit<Props, 'onSubmit'> & {
-  onSave: (model: BlockModel) => void;
+  /** A string refuses the save: it is shown on the form, which stays open. */
+  onSave: (model: BlockModel) => string | undefined;
 }) {
   const t = useT();
   const id = useId();
@@ -181,7 +183,8 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
       setUnwritable(`${e.field}: ${t('blockForm.error.bothQuotes')}`);
       return;
     }
-    onSave(model);
+    const refused = onSave(model);
+    if (refused !== undefined) setUnwritable(refused);
   };
 
   const move = (from: number, to: number) => {
@@ -326,7 +329,7 @@ function BlockForm({ handle, model: initial, mode = 'edit', title, onSave, onCan
       {child === null ? null : (
         <BlockForm handle={handle} model={child.model}
                    title={child.index < model.items.length ? undefined : t('blockForm.addChild', childLabel)}
-                   onSave={(saved) => { saveChild(child.index, saved); }} onCancel={() => { setChild(null); }} />
+                   onSave={(saved) => { saveChild(child.index, saved); return undefined; }} onCancel={() => { setChild(null); }} />
       )}
     </>
   );

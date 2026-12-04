@@ -17,7 +17,7 @@ export const richTheme = EditorView.theme({
     position: 'relative', border: '1px solid var(--line)', borderRadius: '6px', backgroundColor: 'var(--paper)',
     padding: '5px 6px 8px 10px', margin: '1px 0', color: 'var(--ink)', fontFamily: 'var(--font-ui)', cursor: 'default'
   },
-  '.rich-card:focus-visible': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
+  '.rich-card:focus': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
   '.rich-card.is-selected': { backgroundColor: 'var(--accent-quiet)', borderColor: 'var(--accent)' },
   '.rich-card-head': { display: 'flex', alignItems: 'center', gap: '8px', minHeight: '24px' },
   '.rich-card-label': {
@@ -25,6 +25,26 @@ export const richTheme = EditorView.theme({
     whiteSpace: 'nowrap', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis'
   },
   '.rich-card-actions': { marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '2px', flex: 'none' },
+  '.rich-card-actions button': {
+    border: 'none', background: 'transparent', color: 'var(--ink-soft)', font: 'inherit', cursor: 'pointer', borderRadius: '4px', padding: '0'
+  },
+  '.rich-card-actions button:hover:not(:disabled), .rich-card-actions button[aria-expanded="true"]': {
+    backgroundColor: 'var(--accent-quiet)', color: 'var(--accent)'
+  },
+  '.rich-card-actions button:focus-visible': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
+  '.rich-card-actions button:disabled': { opacity: '.4', cursor: 'default' },
+  '.rich-card-actions .rich-card-edit': { fontSize: '12px', fontWeight: '600', color: 'var(--accent)', padding: '3px 8px', whiteSpace: 'nowrap' },
+  '.rich-card-actions .rich-card-icon': { width: '24px', height: '22px', display: 'inline-grid', placeItems: 'center' },
+  '.rich-card-actions .rich-card-icon svg': { width: '13px', height: '13px' },
+  '.rich-card-more': { position: 'relative', display: 'inline-flex' },
+  '.rich-card-menu': {
+    position: 'absolute', right: '-6px', top: '26px', width: '190px', zIndex: '3', backgroundColor: 'var(--surface)',
+    border: '1px solid var(--line)', borderRadius: '6px', padding: '6px 0', fontSize: '14.5px', lineHeight: '1.6', color: 'var(--ink)', textAlign: 'left'
+  },
+  '.rich-card-menu[hidden]': { display: 'none' },
+  '.rich-card-actions .rich-card-menuitem': {
+    display: 'block', width: '100%', textAlign: 'left', padding: '2px 14px', borderRadius: '0', whiteSpace: 'nowrap', color: 'var(--ink)'
+  },
   '.rich-card-body': { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px', minWidth: '0' },
   '.rich-card-summary': { minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   '.rich-card-dot': { color: 'var(--ink-soft)' },

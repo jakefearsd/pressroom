@@ -3,6 +3,7 @@ import type { ChangeDesc, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useLatest } from './useLatest';
 import { applyChanges, type ApplyOptions, type TextChange } from './rich/applyChanges';
+import { focusCardHolding } from './rich/cardFocus';
 import { switchWriteMode, topVisibleOffset, writeModeSetup, type WriteMode } from './rich/writeModeField';
 import { create, type PressroomEditor, type ShortcodeOption } from '../../editor.js';
 
@@ -16,6 +17,8 @@ export interface EditorHandle extends PressroomEditor {
   topVisibleOffset(): number;
   /** Every Rich write: sorted, clamped, one undo step; false (nothing written) when read-only, composing, empty or overlapping, or with no editor. */
   applyChanges(changes: readonly TextChange[], options?: ApplyOptions): boolean;
+  /** Rich: focuses the innermost card holding `offset` as a unit (the card stays drawn); false in Source, when no card holds it, or while composing. */
+  focusCardAt(offset: number): boolean;
 }
 
 export interface CodeMirrorFieldProps {
@@ -97,6 +100,10 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
     applyChanges(changes, options) {
       const view = editor.current?.view;
       return view === undefined ? false : applyChanges(view, changes, options);
+    },
+    focusCardAt(offset) {
+      const view = editor.current?.view;
+      return view === undefined ? false : focusCardHolding(view, offset);
     }
   }), []);
 

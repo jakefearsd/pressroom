@@ -61,13 +61,16 @@ export function usePreviewWiring({ editor, settings, choose }: {
     };
   };
 
-  // A click in the preview puts the caret on its source. In Full the write pane is shown first (synchronously, so
+  // A click in the preview focuses the card holding its source (Rich), or puts the caret on it. In Full the write pane is shown first (synchronously, so
   // the editor is laid out before it scrolls), since a caret in a hidden editor is no use to anyone.
   const findSource = (offset: number) => {
     if (place === 'full') {
       flushSync(() => { choose({ place: 'side', width }); });
     }
-    editor.current?.scrollToOffset(offset);
+    // In Rich a card holding the offset takes focus as a unit; anywhere else the caret goes to the source, as in Source.
+    if (editor.current?.focusCardAt(offset) !== true) {
+      editor.current?.scrollToOffset(offset);
+    }
   };
 
   return {

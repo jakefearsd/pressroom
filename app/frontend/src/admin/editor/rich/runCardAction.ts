@@ -1,0 +1,73 @@
+/**
+ * What a card's buttons do. Every text change is one `applyChanges` write (one undo step, refused while an IME
+ * is composing or the editor is read-only) of the edit `cardActions.ts` computes; this file only finds the card,
+ * writes, and moves focus. A card is found at click time by its `from`, in the scan, never held in the widget.
+ */
+import type { EditorState } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
+import { SHORTCODE_CARDS } from '../shortcodeCards';
+import { applyChanges } from './applyChanges';
+import { deleteCard, duplicateCard, moveCard, type CardEdit } from './cardActions';
+import { flattenCards, scanCards, type CardScan, type CardSpec } from './cardScan';
+import { cardScanField } from './cardScanField';
+import { focusAfter } from './cardFocus';
+import { richHostFacet } from './richHost';
+import { showAsText } from './shownAsText';
+import { neighbourUnit, unitTree } from './units';
+
+export type CardAction = 'edit' | 'up' | 'down' | 'duplicate' | 'delete' | 'text';
+
+const scanOf = (state: EditorState): CardScan => state.field(cardScanField, false) ?? scanCards(state.doc.toString());
+
+/** Whether the action applies (up at the first place and down at the last are not; nothing writes while read-only). */
+export function cardActionEnabled(state: EditorState, card: CardSpec, action: CardAction): boolean {
+  switch (action) {
+    case 'up':
+    case 'down':
+      return !state.readOnly
+        && neighbourUnit(state, scanOf(state), { from: card.from, to: card.to, card }, action === 'up' ? -1 : 1, unitTree(state, state.doc.length)) !== null;
+    case 'duplicate':
+    case 'delete':
+      return !state.readOnly;
+    default:
+      return true;
+  }
+}
+
+function editFor(state: EditorState, scan: CardScan, card: CardSpec, action: 'up' | 'down' | 'duplicate' | 'delete'): CardEdit | null {
+  if (action === 'duplicate') return duplicateCard(state, card);
+  const tree = unitTree(state, state.doc.length);
+  return action === 'delete' ? deleteCard(state, scan, card, tree) : moveCard(state, scan, card, action === 'up' ? -1 : 1, tree);
+}
+
+/** Shows the card as text, the caret at its start, and focuses the editor. */
+function editAsText(view: EditorView, card: CardSpec): boolean {
+  if (view.composing) return false;
+  // The caret on the card's first position would leave it drawn; the effect is what shows it.
+  view.dispatch({ effects: showAsText.of({ from: card.from, to: card.to }), selection: { anchor: card.from }, scrollIntoView: true });
+  view.focus();
+  return true;
+}
+
+/**
+ * Looks the card up in the field at click time by its `from`; writes through applyChanges; moves focus. False
+ * when there is no such card, the action does not apply, or the write was refused (nothing changed then).
+ */
+export function runCardAction(view: EditorView, cardFrom: number, action: CardAction): boolean {
+  const { state } = view;
+  const scan = state.field(cardScanField, false);
+  const card = scan === undefined ? undefined : flattenCards(scan).find((c) => c.kind === 'card' && c.from === cardFrom);
+  if (scan === undefined || card === undefined) return false;
+  const host = state.facet(richHostFacet);
+  if (action === 'text') return editAsText(view, card);
+  if (action === 'edit') {
+    if (SHORTCODE_CARDS.find((c) => c.name === card.name)?.hasForm !== true) return editAsText(view, card);
+    host.editCard(view, card);
+    return true;
+  }
+  const edit = editFor(state, scan, card, action);
+  if (edit === null || !applyChanges(view, edit.changes, { selection: { anchor: edit.focusAt } })) return false;
+  if (action === 'delete') host.deleted(view, card.from);
+  focusAfter(view, edit.focusAt);
+  return true;
+}

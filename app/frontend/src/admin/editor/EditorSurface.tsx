@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/refs --
    The editor handle and the latest-commands ref are read only inside event handlers and effects (a
    toolbar click, a key, a scroll); the lint cannot see that through the closures built each render. */
+import type { ChangeDesc } from '@codemirror/state';
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApi } from '../context';
 import { useT, type Translate } from '../i18n/messages';
@@ -9,7 +10,11 @@ import { locateBlock } from './blockLocate';
 import { BlockParseError, modelFromTag, type BlockModel } from './blockModel';
 import { CodeMirrorField, type EditorHandle } from './CodeMirrorField';
 import { InsertMenu } from './InsertMenu';
+import type { CardSpec } from './rich/cardScan';
 import { richExtensions } from './rich/richExtensions';
+import { undo } from '@codemirror/commands';
+import type { EditorView } from '@codemirror/view';
+import { focusAfter } from './rich/cardFocus';
 import { useMediaLookup } from './rich/mediaLookup';
 import { readWriteMode, richAvailable, writeWriteMode } from './rich/writeModeSetting';
 import type { WriteMode } from './rich/writeModeField';
@@ -26,6 +31,8 @@ import { useSurfaceTop } from './useSurfaceTop';
 
 export type SaveState = 'notSaved' | 'unsaved' | 'savedLocally' | 'saved';
 export const ERROR_MS = 8000;
+/** How long "Deleted · Undo" stays (it also goes with the next document change). */
+export const UNDO_NOTICE_MS = 5000;
 
 /** The open block form: a new block goes in at the caret, an edited one replaces exactly the text it was read from. */
 type BlockFormState =
@@ -129,13 +136,56 @@ export function EditorSurface(props: Props) {
   const toggleModeRef = useLatest(toggleMode);
   // What Rich asks of this screen, built once and read through a ref so the editor never holds a stale translator.
   const media = useMediaLookup(props.handle);
-  const hostRef = useLatest({ t, media });
+  const [deletedNote, setDeletedNote] = useState<{ id: number; restoredAt: number } | null>(null);
+  const nextNote = useRef(0);
+  // Where focus goes when the block form closes: the card it was opened from (null for a form opened from the toolbar).
+  const returnTo = useRef<number | null>(null);
+  const openCardForm = (view: EditorView, card: CardSpec) => {
+    const text = view.state.doc.toString();
+    try {
+      const model = modelFromTag(text, card.tag, card.name);
+      returnTo.current = card.from;
+      setBlockForm({ mode: 'edit', model, from: card.tag.from, to: card.tag.to, original: text.slice(card.tag.from, card.tag.to) });
+    } catch (e) {
+      if (!(e instanceof BlockParseError)) {
+        throw e;
+      }
+      refuse(t('blockForm.unparsable', blockLabel(t, card.name)));
+    }
+  };
+  const hostRef = useLatest({ t, media, openCardForm });
   const [richHost] = useState(() => ({
     t: ((key, ...args) => hostRef.current.t(key, ...args)) as Translate,
-    media: { peek: (id: string) => hostRef.current.media.peek(id), load: (id: string) => hostRef.current.media.load(id) }
+    media: { peek: (id: string) => hostRef.current.media.peek(id), load: (id: string) => hostRef.current.media.load(id) },
+    editCard: (view: EditorView, card: CardSpec) => { hostRef.current.openCardForm(view, card); },
+    deleted: (_view: EditorView, restoredAt = 0) => { setDeletedNote({ id: nextNote.current++, restoredAt }); }
   }));
+  // "Deleted · Undo" goes after UNDO_NOTICE_MS.
+  const noteId = deletedNote?.id;
+  useEffect(() => {
+    if (noteId === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => { setDeletedNote(null); }, UNDO_NOTICE_MS);
+    return () => { clearTimeout(timer); };
+  }, [noteId]);
 
-  const { preview, editorTop, findSource, onDocChange } = usePreviewWiring({ editor, settings, choose });
+  const wiring = usePreviewWiring({ editor, settings, choose });
+  const { preview, editorTop, findSource } = wiring;
+  // The notice also goes with the next change to the text (its own Undo included).
+  const onDocChange = (change: ChangeDesc) => {
+    setDeletedNote(null);
+    wiring.onDocChange(change);
+  };
+  const undoDelete = () => {
+    const view = editor.current?.view;
+    const at = deletedNote?.restoredAt ?? 0;
+    if (view === undefined || view.composing) {
+      return;
+    }
+    undo(view);
+    focusAfter(view, at);
+  };
   useEffect(() => {
     if (editor.current !== null) {
       setStats(editor.current.stats());
@@ -190,18 +240,25 @@ export function EditorSurface(props: Props) {
     }
   };
 
-  const submitBlock = (form: BlockFormState, text: string) => {
-    setBlockForm(null);
+  // A string is a refusal: the form stays open with the author's values, and says why (a save during IME composition,
+  // or in a read-only editor, writes nothing and must never be lost).
+  const submitBlock = (form: BlockFormState, text: string): string | undefined => {
     if (form.mode === 'insert') {
+      setBlockForm(null);
       editor.current?.insert(text);
-      return;
+      return undefined;
     }
     const view = editor.current?.view;
     if (view?.state.sliceDoc(form.from, form.to) !== form.original) {
+      setBlockForm(null);
       refuse(t('blockForm.textChanged'));
-      return;
+      return undefined;
     }
-    editor.current?.applyChanges([{ from: form.from, to: form.to, insert: text }]);
+    if (editor.current?.applyChanges([{ from: form.from, to: form.to, insert: text }]) !== true) {
+      return t('editor.card.saveRefused');
+    }
+    setBlockForm(null);
+    return undefined;
   };
 
   // Back to the editor when the form closes (the dialog hands focus back to the button that opened it first).
@@ -209,7 +266,11 @@ export function EditorSurface(props: Props) {
   const formWasOpen = useRef(false);
   useEffect(() => {
     if (formWasOpen.current && !formOpen) {
-      editor.current?.focus();
+      const card = returnTo.current;
+      returnTo.current = null;
+      if (card === null || editor.current?.focusCardAt(card) !== true) {
+        editor.current?.focus();
+      }
     }
     formWasOpen.current = formOpen;
   }, [formOpen, editor]);
@@ -393,6 +454,12 @@ export function EditorSurface(props: Props) {
                        currentText={() => editor.current?.view === undefined ? props.text : editor.current.getValue()}
                        editorTop={editorTop} onSourceClick={findSource} />
         </div>
+        {deletedNote === null ? null : (
+          <div className="editor-undo-notice" id="editorUndoNotice" role="status">
+            {t('editor.card.deleted')}<span className="editor-undo-dot"> · </span>
+            <button type="button" className="editor-undo-button" onClick={undoDelete}>{t('editor.card.undo')}</button>
+          </div>
+        )}
         <div className="editor-status" id="editorStatus">
           <span id="editorStatusWords">{t('editor.status.words', stats.words, stats.minutes)}</span>
           <span id="editorStatusSave">{saveLabel}</span>
@@ -403,7 +470,7 @@ export function EditorSurface(props: Props) {
       </div>
       {blockForm === null ? null : (
         <BlockFormDialog handle={handle} model={blockForm.model} mode={blockForm.mode}
-                         onSubmit={(text) => { submitBlock(blockForm, text); }}
+                         onSubmit={(text) => submitBlock(blockForm, text)}
                          onCancel={() => { setBlockForm(null); }} />
       )}
       {guideOpen ? <Guide modifier={mod} richOffered={richOffered} saveActionKey={props.saveActionKey} primaryActionKey={props.primaryActionKey}

@@ -5,14 +5,19 @@
  * Message keys composed here and in cardSummary.ts (MessageKeyTest cannot see a composed key):
  * `shortcode.*.label` (the card's label), `block.hero.side.*` and `block.section.tone.*` (built from the
  * raw attribute value, so a value with no message is shown as written), `editor.card.items`,
- * `editor.card.posts`, `editor.card.pins`, `editor.card.questions`.
+ * `editor.card.posts`, `editor.card.pins`, `editor.card.questions`. The buttons' names are fixed keys: `editor.card.edit`,
+ * `editor.card.editShort`, `editor.card.moveUp`, `editor.card.moveDown`, `editor.card.duplicate`, `editor.card.delete`,
+ * `editor.card.more`, `editor.card.editAsText`.
  */
-import { WidgetType, type EditorView } from '@codemirror/view';
+import type { EditorState } from '@codemirror/state';
+import { EditorView, WidgetType } from '@codemirror/view';
 import type { Translate } from '../../i18n/messages';
-import { CARD_NAMES, scanCards } from './cardScan';
+import { CARD_NAMES, flattenCards, scanCards, type CardSpec } from './cardScan';
 import { summarizeCard, type CardSummary, type SummaryPart } from './cardSummary';
 import type { MediaInfo, MediaLookup } from './mediaLookup';
 import { richHostFacet } from './richHost';
+import { cardScanField } from './cardScanField';
+import { cardActionEnabled, runCardAction, type CardAction } from './runCardAction';
 
 /** Keys built from a raw attribute value: when the bundle has no such key, the value itself is shown. */
 const RAW_VALUE_PREFIXES: readonly string[] = ['block.hero.side.', 'block.section.tone.'];
@@ -85,9 +90,11 @@ export class CardWidget extends WidgetType {
     root.setAttribute('data-block', this.name);
     root.setAttribute('role', 'group');
     root.setAttribute('aria-label', label);
+    // Programmatic focus only (a click, a preview click, focus after an action); the keyboard's way onto a card is a later task.
+    root.tabIndex = -1;
 
     const head = element('div', 'rich-card-head');
-    head.append(element('span', 'rich-card-label', label), element('span', 'rich-card-actions'));
+    head.append(element('span', 'rich-card-label', label), actionsRow(view, root, t, label));
 
     const body = element('div', 'rich-card-body');
     const text = element('span', 'rich-card-summary');
@@ -99,6 +106,8 @@ export class CardWidget extends WidgetType {
     });
     body.append(text);
     root.append(head, body);
+    // Once drawn: the widget does not know where it stands until it is in the document's DOM.
+    queueMicrotask(() => { refreshActions(view, root, cardsByFrom(view.state)); });
 
     // The thumbnail, once its URL is known, goes before the summary text, as the approved mock draws it.
     if (summary.thumbnailId !== null) {
@@ -146,3 +155,148 @@ function thumbnail(url: string): HTMLImageElement {
   img.src = url;
   return img;
 }
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** The approved mock's icons (Bootstrap Icons): the path data of each, in a 16px box. */
+const ICONS: Record<'up' | 'down' | 'duplicate' | 'delete' | 'more', readonly string[]> = {
+  up: ['M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5'],
+  down: ['M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1'],
+  duplicate: ['M4 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1v1z'],
+  delete: [
+    'M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z',
+    'M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z'
+  ],
+  more: ['M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3']
+};
+
+function icon(name: keyof typeof ICONS): SVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ICONS[name]) {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'currentColor');
+    svg.append(path);
+  }
+  return svg;
+}
+
+/** A button named for the block: the name is both its accessible name and its tooltip. */
+function actionButton(action: CardAction | 'more', className: string, name: string): HTMLButtonElement {
+  const b = element('button', className);
+  b.type = 'button';
+  b.setAttribute('data-action', action);
+  b.setAttribute('aria-label', name);
+  b.title = name;
+  return b;
+}
+
+/**
+ * The card's buttons, in the approved mock's order: Edit, Move up, Move down, Duplicate, Delete and the overflow
+ * (whose one item is Edit as text). One click listener on the row; the card is looked up at click time by where
+ * its widget stands, so a widget that outlives an edit still acts on the right text.
+ */
+function actionsRow(view: EditorView, root: HTMLElement, t: Translate, label: string): HTMLElement {
+  const row = element('span', 'rich-card-actions');
+  const edit = actionButton('edit', 'rich-card-edit', t('editor.card.edit', label));
+  edit.textContent = t('editor.card.editShort');
+  const icons: ReadonlyArray<readonly [CardAction, 'up' | 'down' | 'duplicate' | 'delete', string]> = [
+    ['up', 'up', 'editor.card.moveUp'], ['down', 'down', 'editor.card.moveDown'],
+    ['duplicate', 'duplicate', 'editor.card.duplicate'], ['delete', 'delete', 'editor.card.delete']
+  ];
+  row.append(edit);
+  for (const [action, art, key] of icons) {
+    const b = actionButton(action, 'rich-card-icon', t(key, label));
+    b.append(icon(art));
+    row.append(b);
+  }
+
+  const more = element('span', 'rich-card-more');
+  const toggle = actionButton('more', 'rich-card-icon', t('editor.card.more', label));
+  toggle.append(icon('more'));
+  toggle.setAttribute('aria-haspopup', 'menu');
+  toggle.setAttribute('aria-expanded', 'false');
+  const menu = element('div', 'rich-card-menu');
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  const asText = actionButton('text', 'rich-card-menuitem', t('editor.card.editAsText', label));
+  asText.setAttribute('role', 'menuitem');
+  asText.textContent = t('editor.card.editAsText', label);
+  menu.append(asText);
+  more.append(toggle, menu);
+  row.append(more);
+
+  const outside = (event: Event) => {
+    if (!root.isConnected || !more.contains(event.target as Node)) closeMenu(false);
+  };
+  function closeMenu(refocus: boolean): void {
+    menu.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', outside);
+    if (refocus) toggle.focus();
+  }
+  function openMenu(): void {
+    menu.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', outside);
+    asText.focus();
+  }
+
+  row.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
+    if (button === null || button.disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const action = button.getAttribute('data-action') as CardAction | 'more';
+    if (action === 'more') {
+      if (menu.hidden) openMenu(); else closeMenu(true);
+      return;
+    }
+    closeMenu(false);
+    runCardAction(view, view.posAtDOM(root), action);
+  });
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+    }
+  });
+  row.addEventListener('focusout', (event) => {
+    if (!menu.hidden && !more.contains(event.relatedTarget as Node | null)) closeMenu(false);
+  });
+  return row;
+}
+
+/** Each card of the document by where it starts. */
+function cardsByFrom(state: EditorState): Map<number, CardSpec> {
+  return new Map(flattenCards(state.field(cardScanField, false) ?? scanCards(state.doc.toString()))
+    .filter((c) => c.kind === 'card').map((c) => [c.from, c]));
+}
+
+/** Enables each of the card's buttons exactly where its action applies (Move up on the first place and Move down on the last do not). */
+function refreshActions(view: EditorView, root: HTMLElement, cards: ReadonlyMap<number, CardSpec>): void {
+  if (!root.isConnected) return;
+  const card = cards.get(view.posAtDOM(root));
+  if (card === undefined) return;
+  for (const button of root.querySelectorAll<HTMLButtonElement>('.rich-card-actions button[data-action]')) {
+    const action = button.getAttribute('data-action') as CardAction | 'more';
+    const enabled = action === 'more' || cardActionEnabled(view.state, card, action);
+    if (button.disabled === enabled) button.disabled = !enabled;
+  }
+}
+
+/**
+ * Keeps the drawn cards' buttons enabled only where they apply. A widget is reused across edits that leave its own
+ * text alone while its neighbours come and go, so after such an update every card in the DOM is read again (the cards
+ * the editor draws, not the document's). A new widget refreshes itself once it is in the DOM (see toDOM).
+ */
+export const cardActionState = EditorView.updateListener.of((update) => {
+  if (!update.docChanged && !update.viewportChanged) return;
+  const cards = cardsByFrom(update.state);
+  for (const root of update.view.contentDOM.querySelectorAll<HTMLElement>('.rich-card')) {
+    refreshActions(update.view, root, cards);
+  }
+});
