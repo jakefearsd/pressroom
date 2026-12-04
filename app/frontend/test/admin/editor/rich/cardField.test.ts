@@ -84,6 +84,7 @@ describe('the card field', () => {
     const big = { name: '400 KB', text: repeatTo(400_000, corpus.map((d) => d.text)) };
     const seed = Number(process.env['CARD_SEED'] ?? Date.now() % 1_000_000);
     const docs = [...corpus, big];
+    console.info(`card field property test: CARD_SEED=${String(seed)}`);
     for (const [index, doc] of docs.entries()) {
       const rnd = mulberry32(seed + index);
       let state = EditorState.create({ doc: doc.text, extensions });
@@ -91,14 +92,25 @@ describe('the card field', () => {
         expect(syntaxTree(state).length).toBeLessThan(state.doc.length);
       }
       for (let step = 0; step < 300; step++) {
-        state = randomStep(state, rnd);
-        const text = state.doc.toString();
-        const field = state.field(cardField);
         const where = `seed ${String(seed)} (CARD_SEED=${String(seed)}), ${doc.name}, step ${String(step)}`;
-        expect(field.scan, where).toEqual(scanCards(text));
-        const fresh = buildCardState(state);
-        expect(drawn(field), where).toEqual(drawn(fresh));
-        expect(ranges(field.atomic), where).toEqual(ranges(fresh.atomic));
+        try {
+          state = randomStep(state, rnd);
+          const text = state.doc.toString();
+          const field = state.field(cardField);
+          expect(field.scan, where).toEqual(scanCards(text));
+          const fresh = buildCardState(state);
+          expect(drawn(field), where).toEqual(drawn(fresh));
+          expect(ranges(field.atomic), where).toEqual(ranges(fresh.atomic));
+          // The caret rule: neither end of the main selection is ever hidden strictly inside a drawn card.
+          const { head, anchor } = state.selection.main;
+          expect(drawn(field).filter(([from, to]) => (from < head && head < to) || (from < anchor && anchor < to)), where).toEqual([]);
+        } catch (e) {
+          // An exception (not only a failed expect) still names the seed that reproduces it.
+          if (e instanceof Error && !e.message.includes(where)) {
+            e.message = `${where}: ${e.message}`;
+          }
+          throw e;
+        }
       }
     }
   }, 120_000);

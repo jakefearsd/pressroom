@@ -100,16 +100,17 @@ export class CardWidget extends WidgetType {
     body.append(text);
     root.append(head, body);
 
+    // The thumbnail, once its URL is known, goes before the summary text, as the approved mock draws it.
     if (summary.thumbnailId !== null) {
       const known = media.peek(summary.thumbnailId);
       if (known === undefined) {
         void load(summary.thumbnailId).then((info) => {
           if (info?.thumbnailUrl != null && root.isConnected) {
-            body.append(thumbnail(info.thumbnailUrl));
+            body.prepend(thumbnail(info.thumbnailUrl));
           }
         });
       } else if (known?.thumbnailUrl != null) {
-        body.append(thumbnail(known.thumbnailUrl));
+        body.prepend(thumbnail(known.thumbnailUrl));
       }
     }
     return root;

@@ -41,6 +41,19 @@ describe('the media lookup', () => {
     await waitFor(() => { expect(result.current.file.data?.name).toBe('cv.pdf'); });
     expect(await media.load('m3')).toEqual({ name: 'm3', thumbnailUrl: null });
     expect(await media.load('gone')).toBeNull();
-    expect(media.peek('gone')).toBeUndefined();
+    expect(media.peek('gone')).toBeNull();
+    const asked = net.seen.length;
+    expect(await media.load('gone')).toBeNull();
+    expect(net.seen).toHaveLength(asked);
+  });
+
+  it('never asks the server for an id that is not media-id-shaped', async () => {
+    const net = network();
+    const { result } = renderHook(() => useMediaLookup('alpha'), { wrapper: net.wrapper });
+    for (const id of ['.', '..', 'a/b', '', 'x?y', 'a'.repeat(65)]) {
+      expect(result.current.peek(id)).toBeNull();
+      expect(await result.current.load(id)).toBeNull();
+    }
+    expect(net.seen).toEqual([]);
   });
 });

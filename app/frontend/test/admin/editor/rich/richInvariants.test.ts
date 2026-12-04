@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { render } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
+import { findNext, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { CodeMirrorField } from '../../../../src/admin/editor/CodeMirrorField';
 import { create } from '../../../../src/editor.js';
 import { richExtensions } from '../../../../src/admin/editor/rich/richExtensions';
@@ -37,6 +38,9 @@ describe('the Rich no-op invariant', () => {
         view.dispatch({ selection: { anchor: line.from }, userEvent: 'select' });
         view.dispatch({ selection: { anchor: line.to }, userEvent: 'select' });
       }
+      view.dispatch({ selection: { anchor: 0, head: view.state.doc.length }, userEvent: 'select' });
+      view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'the', caseSensitive: false })) });
+      findNext(view);
       view.dispatch({ selection: { anchor: 0 }, userEvent: 'select' });
       for (const summary of view.dom.querySelectorAll('.rich-card-summary')) {
         summary.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));

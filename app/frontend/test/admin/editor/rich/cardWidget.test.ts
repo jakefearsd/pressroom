@@ -52,6 +52,8 @@ describe('a card', () => {
     const thumb = hero.querySelector<HTMLImageElement>('img.rich-card-thumb');
     expect(thumb?.getAttribute('src')).toBe('/media/harbour.jpg?t=true');
     expect(thumb?.getAttribute('alt')).toBe('');
+    // The mock puts the thumbnail before the summary text.
+    expect(hero.querySelector('.rich-card-body')?.firstElementChild).toBe(thumb);
     expect(hero.querySelector('.rich-card-actions')?.childNodes).toHaveLength(0);
     expect(view.state.doc.toString()).toContain('[hero image="m1"');
     expect(hero.classList.contains('is-selected')).toBe(false);
@@ -108,6 +110,7 @@ describe('a card', () => {
     expect(view.dom.querySelector('img.rich-card-thumb')).toBeNull();
     await flush();
     expect(view.dom.querySelector('img.rich-card-thumb')?.getAttribute('src')).toBe('/a.jpg?t=true');
+    expect(view.dom.querySelector('.rich-card-body')?.firstElementChild?.className).toBe('rich-card-thumb');
     expect(summary(card(view, 'image'))).toBe('a.jpg');
     const gone = mount('[video id="m4" poster="m3"]\n', media);
     const old = card(gone, 'video');

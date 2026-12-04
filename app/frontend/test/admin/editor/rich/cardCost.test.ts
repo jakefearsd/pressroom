@@ -59,9 +59,10 @@ describe('the cost of the card field', () => {
     };
     const report: string[] = [];
     for (const [shape, make] of Object.entries(shapes)) {
-      const small = make(50_000);
+      const small = make(25_000);
       const large = make(200_000);
-      expect(large.length / small.length).toBeGreaterThan(3.5);
+      // Eight times the text: linear work costs about 8x, quadratic about 64x; 16 sits between with room for noise.
+      expect(large.length / small.length).toBeGreaterThan(7);
       if (shape === 'one timeline') {
         expect(scanCards(large).cards.map((c) => c.name)).toEqual(['timeline']);
       }
@@ -70,7 +71,7 @@ describe('the cost of the card field', () => {
       const ratios = { build: l.build / s.build, keystroke: l.keystroke / s.keystroke };
       report.push(`${shape}: build ${s.build.toFixed(2)} -> ${l.build.toFixed(2)} ms (x${ratios.build.toFixed(2)}), `
         + `keystroke ${s.keystroke.toFixed(2)} -> ${l.keystroke.toFixed(2)} ms (x${ratios.keystroke.toFixed(2)})`);
-      expect({ shape, build: ratios.build <= 8, keystroke: ratios.keystroke <= 8, report })
+      expect({ shape, build: ratios.build <= 16, keystroke: ratios.keystroke <= 16, report })
         .toEqual({ shape, build: true, keystroke: true, report });
     }
     console.info(report.join('\n'));
