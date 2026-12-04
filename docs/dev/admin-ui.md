@@ -373,12 +373,14 @@ around the caret. Save writes only that block's text.
   holding a quote or bracket throws: ids are server-generated.
 - **A new block** needs: schema JSON and TS mirror, card, labels in the bundle,
   a fixture, and a handler (content-features.md).
-- **In Rich the card is the way in.** A block drawn as a card opens the same form: its Edit button, Enter on the
-  focused card, or a preview click's focus all call `RichHost.editCard` (`EditorSurface.openCardForm`), and the form
-  saves through `applyChanges` as its own undo step. Insert from the toolbar, the Insert menu or the slash menu opens
+- **In Rich the card is the way in.** A block drawn as a card opens the same form: its Edit button and Enter on the
+  focused card call `RichHost.editCard` (`EditorSurface.openCardForm`), and the form saves through `applyChanges` as
+  its own undo step. A preview click only focuses the card (`usePreviewWiring.findSource`, then `focusCardAt`); it
+  opens nothing. Insert from the toolbar, the Insert menu or the slash menu opens
   the form via the registry's `openForm`; a slash choice leaves the typed `/query` in the text until the form saves
   and a cancel leaves the document unchanged. A refused save (IME, read-only) keeps the form open and says so
-  (`editor.card.saveRefused`; `BlockFormDialog.onSubmit` may return a message). A card with no form is Edit as text.
+  (`editor.card.saveRefused`; `BlockFormDialog.onSubmit` may return a message), for a new block's form as for an
+  edit. A card with no form is Edit as text.
   `richCardForms.test.tsx` opens every fixture block through its card, the section ones through the band's Edit.
 
 ## Agent accounts and API tokens

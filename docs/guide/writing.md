@@ -45,7 +45,13 @@ items it has). Its buttons are **Edit** (opens the block's form), **Move up**,
 text**, which shows that block as plain text so you can change it by hand. To
 use the keyboard, arrow onto a card; then Enter edits, Alt+Up and Alt+Down
 move it, and Delete or Backspace deletes it. Typing a letter on a card starts a
-new paragraph below it. Click a block in the preview and its card is selected.
+new paragraph below it, and so does typing with the cursor just before or after
+one: a card's hidden text is never changed by typing. Holding Backspace selects
+a card and stops; press it again to delete the card. Drop or paste a picture on
+a card and it is uploaded and placed after the card. The formatting buttons
+work in text, not on a card; **Insert media file** and the table button always
+work, and put what they add after the card. Click a block in the preview and
+its card is selected.
 
 A **section** appears as two slim bars, "Section" at the top and "End of
 section" at the bottom, with your text and cards between them. You type in the

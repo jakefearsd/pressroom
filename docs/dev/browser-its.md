@@ -316,8 +316,9 @@ the root pass cannot (`SeoController.robots()`'s test had hardcoded the buggy ur
 `support/PagesMediaApp` names the routes and the few shared controls: `awaitPageEditor`, `awaitPagesList` (the table
 or the empty invitation: `#pages-list-marker` exists while the query is still loading), `savePage` (waits for the
 editor's status to read "Saved": a save is an XHR, not a navigation, and a banner alone cannot tell this save from the
-last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` fall
-back to a single `insertText` on the contenteditable where the JSP editors' globals are absent. The edit screen is a page (no iframe re-entry).
+last), and `confirmDialog` (the React screens' modal replaces `Selenide.confirm()`). `Editor.setText`/`getText` go
+only through `CodeMirrorField`'s seams (`pressroomSetEntryText`, `pressroomGetEntryText`) and fail when they are absent:
+in Rich a card's lines are not `.cm-line`s, so the DOM is never read for the text. The edit screen is a page (no iframe re-entry).
 The editor's preview is driven through `Editor`'s selectors: `PREVIEW_OFF`/`PREVIEW_SIDE`/`PREVIEW_FULL`
 (`#editorPreviewPlace button[data-value=...]`) and `WIDTH_PHONE`/`WIDTH_DESKTOP` (`#editorPreviewWidth`), which sit in
 the toolbar's Preview menu: click them through `Editor.choosePreview(selector)`, never `$(selector).click()` (the menu
