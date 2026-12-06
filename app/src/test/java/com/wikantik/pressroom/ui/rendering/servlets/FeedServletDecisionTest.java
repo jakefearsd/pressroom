@@ -168,4 +168,26 @@ class FeedServletDecisionTest {
                         + "first one rendered");
         assertTrue(first.contains("cached-entry"), "and it is the real feed, not an empty one");
     }
+
+    /**
+     * Characterisation test: written before the refactor, passes against the old code.
+     * The feed's Last-Modified and Atom content type are set before the cache is
+     * read, so a hit carries them; a 404 sent afterwards resets them.
+     */
+    @Test
+    void aCacheHitCarriesLastModifiedAndTheAtomTypeAndAnUnservableFeedIsNotFound() throws Exception {
+        TestUtils.setupWeblogEntry("headers-entry", weblog, user);
+        TestUtils.endSession(true);
+
+        MockHttpServletResponse first = execute(atomRequest());
+        MockHttpServletResponse hit = execute(atomRequest());
+        assertEquals(first.getHeader("Last-Modified"), hit.getHeader("Last-Modified"));
+        assertTrue(hit.getContentType().startsWith("application/atom+xml"));
+        assertEquals(first.getContentAsByteArray().length, hit.getContentLength());
+
+        MockHttpServletRequest missing = atomRequest();
+        missing.setParameter("cat", "NoSuchCategory");
+        MockHttpServletResponse notFound = execute(missing);
+        assertEquals(404, notFound.getStatus());
+    }
 }

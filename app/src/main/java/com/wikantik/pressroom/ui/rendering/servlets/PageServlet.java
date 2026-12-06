@@ -29,7 +29,6 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.themes.ThemeManager;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.config.WebloggerConfig;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.ThemeTemplate;
 import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -39,7 +38,6 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.rendering.FrontDoor;
 import com.wikantik.pressroom.ui.rendering.RedirectResponder;
-import com.wikantik.pressroom.ui.rendering.util.ModDateHeaderUtil;
 import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCache;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCaches;
@@ -60,7 +58,7 @@ import java.util.Map;
 /**
  * Provides access to weblog pages.
  */
-public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
+public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
 
     private static final long serialVersionUID = 1L;
 
@@ -132,7 +130,7 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
                 .getBooleanProperty("cache.excludeOwnerEditPages");
 
         // one RenderCache per side of the site-wide question; which one a
-        // request uses is decided once, in doGet
+        // request uses is decided once, in serve
         this.siteWideRenderCache = RenderCaches.forPage(true);
         this.weblogRenderCache = RenderCaches.forPage(false);
 
@@ -145,64 +143,56 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
         return new WeblogPageRequest(weblogger, request);
     }
 
-    /**
-     * Handle GET requests for weblog pages.
-     */
-    // The CachedContent returned by RenderingServletUtils.renderAndFlush() is
-    // already flushed and closed internally before it comes back -- nothing
-    // left for this method to close. (The cache-hit object has its own
-    // justification, on servedFromCache below.)
-    @SuppressWarnings("PMD.CloseResource")
     @Override
-    void serve(HttpServletRequest request, HttpServletResponse response,
-            WeblogPageRequest pageRequest, Weblog weblog) throws ServletException, IOException {
+    RenderCache<WeblogPageRequest> renderCacheFor(boolean siteWide) {
+        return siteWide ? siteWideRenderCache : weblogRenderCache;
+    }
 
-        log.debug("Entering");
+    /**
+     * 304 handling is skipped for logged in users, to avoid the scenario where
+     * a user views their weblog, logs in, then gets a 304 without the 'edit'
+     * links; they get no Last-Modified header either.
+     */
+    @Override
+    boolean conditionalGetApplies(WeblogPageRequest pageRequest) {
+        return !pageRequest.isLoggedIn();
+    }
 
-        // is this the site-wide weblog?
-        boolean isSiteWide = WebloggerRuntimeConfig.isSiteWideWeblog(pageRequest.getWeblogHandle());
-
-        // the site-wide question is asked once, here, and answered by holding
-        // the cache it selects for the rest of the request
-        RenderCache<WeblogPageRequest> renderCache =
-                isSiteWide ? siteWideRenderCache : weblogRenderCache;
-
-        // determine the lastModified date for this content
-        long lastModified = renderCache.lastModified(weblog);
-        // what this render is built from, read before it reads anything: a
-        // rendering is cached against this, never against when it finished
-        RenderCache.Basis basis = renderCache.basis(weblog);
-
-        // 304 Not Modified handling.
-        // We skip this for logged in users to avoid the scenerio where a user
-        // views their weblog, logs in, then gets a 304 without the 'edit' links
-        if (!pageRequest.isLoggedIn()) {
-            if (ModDateHeaderUtil.respondIfNotModified(request, response,
-                    lastModified)) {
-                return;
-            }
-            ModDateHeaderUtil.setLastModifiedHeader(response, lastModified);
-        }
-
-        // A blog with a front door shows its front page at the plain root.
-        // Resolved before the key, so the root is cached as /<handle>/<slug>
-        // (the same page, the same bytes) and selectTemplate takes the page
-        // branch; anything that does not resolve leaves a listing, never a 404.
+    /**
+     * A blog with a front door shows its front page at the plain root.
+     * Resolved before the key, so the root is cached as /&lt;handle&gt;/&lt;slug&gt;
+     * (the same page, the same bytes) and selectTemplate takes the page
+     * branch; anything that does not resolve leaves a listing, never a 404.
+     */
+    @Override
+    void beforeKey(HttpServletResponse response, WeblogPageRequest pageRequest) {
         pageRequest.resolveFrontDoor();
+    }
 
-        // generate cache key
-        String cacheKey = renderCache.generateKey(pageRequest);
-
-        // Development only. Reload if theme has been modified
+    /** Development only. Reload if theme has been modified. */
+    @Override
+    void afterKey(Weblog weblog, WeblogPageRequest pageRequest,
+            RenderCache<WeblogPageRequest> renderCache) {
         if (reloadsTheme(weblog, pageRequest.getPathInfo())) {
             RenderingServletUtils.reloadThemeFromDisk(weblog, renderCache,
                     weblogger.getThemeManager());
         }
+    }
 
-        if (servedFromCache(request, response, pageRequest, renderCache,
-                cacheKey, basis)) {
-            return;
-        }
+    @Override
+    void writeHitHeaders(HttpServletResponse response, CachedContent cached) {
+        // hit counting used to gate on isWebsitePageHit()/isOtherPageHit()
+        // here; Umami owns traffic counting now (see WeblogPageRequest).
+        response.setContentType(cached.getContentType());
+    }
+
+    // The CachedContent returned by RenderingServletUtils.renderAndFlush() is
+    // already flushed and closed internally before it comes back -- nothing
+    // left for this method to close.
+    @Override
+    CachedContent renderMiss(HttpServletRequest request, HttpServletResponse response,
+            WeblogPageRequest pageRequest, Weblog weblog, boolean isSiteWide)
+            throws ServletException, IOException {
 
         log.debug("Looking for template to use for rendering");
 
@@ -219,7 +209,7 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
                     && !answeredAsMovedPage(pageRequest, weblog, request, response)) {
                 sendNotFoundInWeblog(request, response, weblog);
             }
-            return;
+            return null;
         }
 
         log.debug("page found, dealing with it");
@@ -230,7 +220,7 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
         if (rejection != null) {
             log.debug("page failed validation, bailing out: {}", rejection);
             redirectOrNotFound(pageRequest, weblog, request, response);
-            return;
+            return null;
         }
 
         // Multi-locale weblogs are gone (see Weblog.isEnableMultiLang's
@@ -251,20 +241,13 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
             model = buildModel(request, response, pageRequest, isSiteWide);
         } catch (WebloggerException ex) {
             RenderingServletUtils.sendServerError(response, "Error building the rendering model for page", ex);
-            return;
+            return null;
         }
 
-        CachedContent rendererOutput = RenderingServletUtils.renderAndFlush(page, model,
+        return RenderingServletUtils.renderAndFlush(page, model,
                 PressroomConstants.TWENTYFOUR_KB_IN_BYTES, contentType,
                 "page " + page.getId(),
                 "Couldn't find renderer for page " + page.getId(), response);
-        if (rendererOutput == null) {
-            return;
-        }
-
-        cacheRendered(request, pageRequest, renderCache, cacheKey, rendererOutput, basis);
-
-        log.debug("Exiting");
     }
 
 
@@ -367,49 +350,7 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
 
 
     /**
-     * Writes the cached rendering of this request, if there is one to write.
-     *
-     * <p>The three conditions guarding the read are the caching policy, not an
-     * optimisation: an owner viewing their own weblog must not be served a copy
-     * rendered for anonymous readers (it would be missing their edit links),
-     * and either "skipCache" is an explicit request for freshly rendered
-     * output -- the parameter only from an author of the weblog.
-     *
-     * @return true when the response has been completed from cache and the
-     *         caller must return; false when the request has to be rendered
-     */
-    // False positive for CloseResource: the object read here is owned by the
-    // render cache and may still be serving other concurrent requests. Closing
-    // it would pull the content out from under them.
-    @SuppressWarnings("PMD.CloseResource")
-    private boolean servedFromCache(HttpServletRequest request, HttpServletResponse response,
-                                    WeblogPageRequest pageRequest,
-                                    RenderCache<WeblogPageRequest> renderCache,
-                                    String cacheKey, RenderCache.Basis basis) throws IOException {
-
-        if (!cacheReadable(request, pageRequest)) {
-            return false;
-        }
-
-        CachedContent cachedContent = renderCache.get(cacheKey, basis);
-        if (cachedContent == null) {
-            log.debug("MISS {}", cacheKey);
-            return false;
-        }
-
-        log.debug("HIT {}", cacheKey);
-
-        // hit counting used to gate on isWebsitePageHit()/isOtherPageHit()
-        // here; Umami owns traffic counting now (see WeblogPageRequest).
-
-        response.setContentLength(cachedContent.length());
-        response.setContentType(cachedContent.getContentType());
-        cachedContent.writeTo(response.getOutputStream());
-        return true;
-    }
-
-    /**
-     * Stores this rendering, unless the caching policy says not to.
+     * Whether a rendering is stored, unless the caching policy says not to.
      *
      * <p>Note the asymmetry with the read side: a "skipCache" query PARAMETER
      * suppresses the read but not the write, so an author can force a fresh
@@ -417,27 +358,24 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
      * Only the request ATTRIBUTE -- set internally, for content that must never
      * be cached -- suppresses both.
      */
-    private void cacheRendered(HttpServletRequest request, WeblogPageRequest pageRequest,
-                               RenderCache<WeblogPageRequest> renderCache,
-                               String cacheKey, CachedContent rendererOutput,
-                               RenderCache.Basis basis) {
-
-        if ((!this.excludeOwnerPages || !pageRequest.isLoggedIn())
-                && request.getAttribute("skipCache") == null) {
-            log.debug("PUT {}", cacheKey);
-            renderCache.put(cacheKey, rendererOutput, basis);
-        } else {
-            log.debug("SKIPPED {}", cacheKey);
-        }
+    @Override
+    boolean cacheWritable(HttpServletRequest request, WeblogPageRequest pageRequest) {
+        return (!this.excludeOwnerPages || !pageRequest.isLoggedIn())
+                && request.getAttribute("skipCache") == null;
     }
 
-
     /**
-     * Whether this request may be answered from cache. The write side asks the
+     * Whether this request may be answered from cache, the caching policy and
+     * not an optimisation: an owner viewing their own weblog must not be served
+     * a copy rendered for anonymous readers (it would be missing their edit
+     * links), and either "skipCache" is an explicit request for freshly
+     * rendered output -- the parameter only from an author of the weblog. The
+     * write side asks the
      * same question minus the "skipCache" query parameter, which suppresses a
      * read without suppressing the write that repopulates it.
      */
-    private boolean cacheReadable(HttpServletRequest request, WeblogPageRequest pageRequest) {
+    @Override
+    boolean cacheReadable(HttpServletRequest request, WeblogPageRequest pageRequest) {
         return (!this.excludeOwnerPages || !pageRequest.isLoggedIn())
                 && request.getAttribute("skipCache") == null
                 && !forcesFreshRender(request, pageRequest);
@@ -488,6 +426,20 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
     }
 
     /**
+     * The template for a named page asked of the site space: its discovery
+     * front page, else the requested page when it is the theme stylesheet, and
+     * {@code null} (a 404) for any other name.
+     */
+    private static ThemeTemplate siteSpaceNamedTemplate(WeblogPageRequest pageRequest,
+            Weblog weblog, ThemeManager themes) {
+        if (FrontDoor.DISCOVERY_TEMPLATE.equals(pageRequest.getWeblogPageName())) {
+            return discoveryTemplate(weblog, themes);
+        }
+        return isStylesheetLink(pageRequest.getWeblogPageName(), weblog, themes)
+                ? pageRequest.getWeblogPage() : null;
+    }
+
+    /**
      * The template that renders this request, or {@code null} when nothing
      * does and the answer is a 404.
      *
@@ -518,15 +470,9 @@ public class PageServlet extends WeblogRequestServlet<WeblogPageRequest> {
         // the site space's discovery front page, which / forwards to whatever
         // theme the site runs.
         if ("page".equals(pageRequest.getContext())) {
-            if (weblog.isSiteSpace()) {
-                if (FrontDoor.DISCOVERY_TEMPLATE.equals(pageRequest.getWeblogPageName())) {
-                    return discoveryTemplate(weblog, themes);
-                }
-                if (!isStylesheetLink(pageRequest.getWeblogPageName(), weblog, themes)) {
-                    return null;
-                }
-            }
-            return pageRequest.getWeblogPage();
+            return weblog.isSiteSpace()
+                    ? siteSpaceNamedTemplate(pageRequest, weblog, themes)
+                    : pageRequest.getWeblogPage();
         }
 
         ThemeTemplate page = null;

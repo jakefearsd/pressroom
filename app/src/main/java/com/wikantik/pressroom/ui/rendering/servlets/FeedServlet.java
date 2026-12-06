@@ -40,13 +40,12 @@ import com.wikantik.pressroom.ui.rendering.util.WeblogFeedRequest;
 import com.wikantik.pressroom.util.cache.CachedContent;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCache;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCaches;
-import com.wikantik.pressroom.ui.rendering.util.ModDateHeaderUtil;
 
 
 /**
  * Responsible for rendering weblog feeds.
  */
-public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
+public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
 
     private static final long serialVersionUID = 1L;
 
@@ -79,7 +78,7 @@ public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
         log.info("Initializing FeedServlet");
 
         // one RenderCache per side of the site-wide question; which one a
-        // request uses is decided once, in doGet
+        // request uses is decided once, in serve
         this.siteWideRenderCache = RenderCaches.forFeed(true);
         this.weblogRenderCache = RenderCaches.forFeed(false);
     }
@@ -95,59 +94,30 @@ public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
         return false;
     }
 
-    /**
-     * Handle GET requests for weblog feeds.
-     */
-    // Two CachedContent sites here are false positives for CloseResource:
-    // the cache-hit object (siteWideCache/weblogFeedCache.get(...)) is owned
-    // by the render cache and may still be serving other concurrent
-    // requests -- this method must not close it. The cache-miss object
-    // (RenderingServletUtils.renderAndFlush(...)) is already flushed and closed
-    // internally before it is returned; there is nothing left to close here.
-    @SuppressWarnings("PMD.CloseResource")
     @Override
-    void serve(HttpServletRequest request, HttpServletResponse response,
-            WeblogFeedRequest feedRequest, Weblog weblog) throws ServletException, IOException {
+    RenderCache<WeblogFeedRequest> renderCacheFor(boolean siteWide) {
+        return siteWide ? siteWideRenderCache : weblogRenderCache;
+    }
 
-        log.debug("Entering");
-
-        // is this the site-wide weblog?
-        boolean isSiteWide = WebloggerRuntimeConfig.isSiteWideWeblog(feedRequest.getWeblogHandle());
-
-        // the site-wide question is asked once, here, and answered by holding
-        // the cache it selects for the rest of the request
-        RenderCache<WeblogFeedRequest> renderCache =
-                isSiteWide ? siteWideRenderCache : weblogRenderCache;
-
-        // determine the lastModified date for this content
-        long lastModified = renderCache.lastModified(weblog);
-        // what this render is built from, read before it reads anything
-        RenderCache.Basis basis = renderCache.basis(weblog);
-
-        // Respond with 304 Not Modified if it is not modified.
-        if (ModDateHeaderUtil.respondIfNotModified(request, response,
-                lastModified)) {
-            return;
-        }
-
-        // set last-modified date
-        ModDateHeaderUtil.setLastModifiedHeader(response, lastModified);
-
+    @Override
+    void beforeKey(HttpServletResponse response, WeblogFeedRequest feedRequest) {
         String contentType = negotiateContentType(feedRequest);
         if (contentType != null) {
             response.setContentType(contentType);
         }
+    }
 
-        // generate cache key
-        String cacheKey = renderCache.generateKey(feedRequest);
-
-        if (servedFromCache(response, renderCache, cacheKey, basis)) {
-            return;
-        }
+    // The CachedContent from RenderingServletUtils.renderAndFlush(...) is
+    // already flushed and closed internally before it is returned; there is
+    // nothing left to close here.
+    @Override
+    CachedContent renderMiss(HttpServletRequest request, HttpServletResponse response,
+            WeblogFeedRequest feedRequest, Weblog weblog, boolean isSiteWide)
+            throws ServletException, IOException {
 
         if (!isServable(feedRequest, weblog, isSiteWide, weblogger.getWeblogEntryManager())) {
             RenderingServletUtils.sendNotFound(response);
-            return;
+            return null;
         }
 
         // Multi-locale weblogs are gone: a weblog's feed always shows every
@@ -168,7 +138,7 @@ public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
             model = buildModel(feedRequest, siteWide);
         } catch (WebloggerException ex) {
             RenderingServletUtils.sendServerError(response, "ERROR building the rendering model for feed", ex);
-            return;
+            return null;
         }
 
         // The missing-renderer log is deliberately suppressed here (null below).
@@ -176,19 +146,10 @@ public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
         // bunk, so this fires for ordinary bad input rather than for anything
         // an operator can act on. Better input validation would let it come
         // back; until then it would only fill the logs.
-        CachedContent rendererOutput = RenderingServletUtils.renderAndFlush(
+        return RenderingServletUtils.renderAndFlush(
                 new StaticTemplate(pageId, TemplateLanguage.VELOCITY), model,
                 PressroomConstants.TWENTYFOUR_KB_IN_BYTES, null,
                 "feed " + pageId, null, response);
-        if (rendererOutput == null) {
-            return;
-        }
-
-        // cache rendered content. only cache if user is not logged in?
-        log.debug("PUT {}", cacheKey);
-        renderCache.put(cacheKey, rendererOutput, basis);
-
-        log.debug("Exiting");
     }
 
     /**
@@ -217,32 +178,6 @@ public class FeedServlet extends WeblogRequestServlet<WeblogFeedRequest> {
                 weblogger);
         return model;
 
-    }
-
-    /**
-     * Writes the cached feed if there is one. Unlike the page cache there is no
-     * owner-versus-reader distinction here: a feed renders the same for
-     * everybody, so anything cached is servable to anybody.
-     *
-     * @return true when the response has been completed from cache
-     */
-    // False positive for CloseResource: the object read here is owned by the
-    // render cache and may still be serving other concurrent requests.
-    @SuppressWarnings("PMD.CloseResource")
-    private boolean servedFromCache(HttpServletResponse response,
-                                    RenderCache<WeblogFeedRequest> renderCache,
-                                    String cacheKey, RenderCache.Basis basis) throws IOException {
-
-        CachedContent cachedContent = renderCache.get(cacheKey, basis);
-        if (cachedContent == null) {
-            log.debug("MISS {}", cacheKey);
-            return false;
-        }
-
-        log.debug("HIT {}", cacheKey);
-        response.setContentLength(cachedContent.length());
-        cachedContent.writeTo(response.getOutputStream());
-        return true;
     }
 
     /**

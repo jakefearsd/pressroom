@@ -321,6 +321,15 @@ space (`GET /v1/admin/site-theme`).
   pass as fresh, and a site-wide render outlive the eager clear it straddled.)
   `RenderCacheTest` drives each interleaving. `CacheManager.clear()` empties
   the backing caches without moving the site-wide version.
+- **One skeleton serves the page and the feed.** `CachedRenderServlet` fixes
+  the order: pick the cache by the site-wide flag; read `lastModified` and the
+  basis; 304 plus `Last-Modified` where `conditionalGetApplies` (a signed-in
+  page reader gets neither); `beforeKey` (the feed's Atom content type, the
+  page's `resolveFrontDoor`); key; `afterKey` (the page's dev theme reload);
+  the cache read where `cacheReadable`; `renderMiss` (null means the response
+  is already answered, nothing is stored); the put where `cacheWritable`. The
+  order is behaviour: a hook that needs a different place in it belongs in the
+  subclass, not behind a flag.
 - **A cache key holds every input the render reads.** Keys are built by hand
   from the parsed request, so a parameter that changes the output and is
   missing from the key lets an anonymous request cache one render over

@@ -169,6 +169,34 @@ class PageServletCachingTest {
                         + "anonymous copy's 304");
     }
 
+    /**
+     * Characterisation test: written before the refactor, passes against the old code.
+     * A cache hit repeats the headers of the render it replays: the content type
+     * and length come from the cached copy and Last-Modified is set before the read.
+     */
+    @Test
+    void aCacheHitCarriesTheContentTypeLengthAndLastModifiedOfTheRender() throws Exception {
+        MockHttpServletResponse first = get(null);
+        MockHttpServletResponse second = get(null);
+
+        assertEquals(first.getContentType(), second.getContentType());
+        assertEquals(first.getContentLength(), second.getContentLength());
+        assertEquals(first.getHeader("Last-Modified"), second.getHeader("Last-Modified"));
+        assertTrue(second.getHeader("Last-Modified") != null);
+    }
+
+    /**
+     * Characterisation test: written before the refactor, passes against the old code.
+     * Last-Modified is set only for an anonymous reader; a signed-in render has none.
+     */
+    @Test
+    void aSignedInResponseCarriesNoLastModified() throws Exception {
+        MockHttpServletResponse signedIn = get(null, user.getUserName());
+
+        assertEquals(200, signedIn.getStatus());
+        assertEquals(null, signedIn.getHeader("Last-Modified"));
+    }
+
     // ----------------------------------------------------------- page caching
 
     /**
