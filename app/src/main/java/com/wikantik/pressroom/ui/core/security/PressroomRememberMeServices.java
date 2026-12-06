@@ -30,6 +30,16 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 
+/**
+ * Spring's token-based remember-me, signing the cookie with SHA-512 over
+ * {@code username:expiry:password:key}. The password hash is in the signed
+ * data, so changing a password invalidates that user's remember-me cookies.
+ *
+ * <p>A bean built in {@code SecurityConfig} from {@code rememberme.key}.
+ * Construction throws {@link IllegalStateException} when
+ * {@code rememberme.enabled} is true but the key is still the {@code springRocks}
+ * default: the key must be a secret, never the shipped value.
+ */
 public class PressroomRememberMeServices extends TokenBasedRememberMeServices {
 
     private static final Logger log = LoggerFactory.getLogger(PressroomRememberMeServices.class);

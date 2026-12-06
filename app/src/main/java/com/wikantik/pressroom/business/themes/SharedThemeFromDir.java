@@ -44,9 +44,18 @@ import com.wikantik.pressroom.pojos.ThemeTemplate;
 import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 
 /**
- * The Theme object encapsulates all elements of a single weblog theme. It is
- * used mostly to contain all the templates for a theme, but does contain other
- * theme related attributes such as name, last modified date, etc.
+ * A {@link SharedTheme} read from one theme directory ({@code theme.xml}, its
+ * template files and static resources) and held fully in memory once built.
+ *
+ * <p>Loading fails differently on purpose: a descriptor that is missing or
+ * will not parse, or a missing template file, throws
+ * {@link ThemeInitializationException} (nothing could render); a missing
+ * preview image, stylesheet or static resource is logged and skipped. Its
+ * resources are listed sorted by path.
+ *
+ * <p>Built by {@code ThemeManagerImpl} for each directory under the themes
+ * directory, never from request data; the one reload path is gated by
+ * {@code themes.reload.mode}.
  */
 @SuppressFBWarnings(
         value = "PATH_TRAVERSAL_IN",

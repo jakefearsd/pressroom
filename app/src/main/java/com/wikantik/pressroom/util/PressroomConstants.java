@@ -17,6 +17,11 @@
 */
 package com.wikantik.pressroom.util;
 
+/**
+ * Named numeric constants shared across the code: byte sizes, time spans in
+ * milliseconds, the 255-character column width and the graceful-shutdown wait.
+ * Never instantiated.
+ */
 public final class PressroomConstants {
 
     public static final int PERCENT_100 = 100;

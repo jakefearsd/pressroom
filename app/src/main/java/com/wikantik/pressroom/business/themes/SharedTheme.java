@@ -28,8 +28,13 @@ import java.util.List;
 
 
 /**
- * A SharedTheme is a theme implementation which is designed to be shared by
- * multiple weblogs using a common set of resources.
+ * A theme installed on the server and shared, read-only, by every weblog
+ * that selects it: identity (id, name, description, author), its templates
+ * and static resources.
+ *
+ * <p>Instances are built once at startup by {@code ThemeManagerImpl} and kept
+ * in its map by theme id; they are ordered by name only, with no
+ * {@code equals}. {@link SharedThemeFromDir} is the one implementation.
  */
 // compareTo is used only to Collections.sort(List<SharedTheme>)
 // (ThemeManagerImpl.getEnabledThemesList) -- List.sort/Collections.sort call

@@ -17,6 +17,12 @@
  */
 package com.wikantik.pressroom.config;
 
+/**
+ * The values {@code authentication.method} may take, read by
+ * {@code WebloggerConfig.getAuthMethod()}. Only the database method exists;
+ * any other configured value throws {@link IllegalArgumentException} rather
+ * than falling back.
+ */
 public enum AuthMethod {
     /**
      * Database-backed authentication, the only method Pressroom supports. The

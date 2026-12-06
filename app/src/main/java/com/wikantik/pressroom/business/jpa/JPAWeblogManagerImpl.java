@@ -59,9 +59,19 @@ import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.pojos.WeblogTemplate;
 
 
-/*
- * JPAWeblogManagerImpl.java
- * Created on May 31, 2006, 4:08 PM
+/**
+ * JPA implementation of {@link WeblogManager}: weblogs, their custom
+ * templates, the site space and the handle, custom-domain and newsletter
+ * lookups.
+ *
+ * <p>Every save stamps {@code lastModified}, the only thing that expires a
+ * rendered page, and invalidates the virtual-host map twice: now, and again
+ * after the commit, so a concurrent reader cannot cache the pre-commit row.
+ * {@link WeblogChangeListener}s are told only once a write has committed.
+ * Handle and site-space lookups are remembered; a rename of a handle would
+ * have to evict the old one.
+ *
+ * <p>A bean built by {@code WebloggerBeanConfig}.
  */
 public class JPAWeblogManagerImpl implements WeblogManager {
     

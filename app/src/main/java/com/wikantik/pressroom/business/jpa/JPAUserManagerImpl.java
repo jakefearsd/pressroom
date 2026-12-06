@@ -47,6 +47,20 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPermission;
 
 
+/**
+ * JPA implementation of {@link UserManager}: accounts (authors, readers and
+ * agents), their roles and their per-weblog permissions.
+ *
+ * <p>Roles and permissions are rows keyed by user name, with no foreign key
+ * to the account, so {@link #removeUser} must delete them itself or the next
+ * account given that name inherits the authority. Grants are
+ * {@code INSERT ... ON CONFLICT DO NOTHING}, safe to repeat. Only
+ * {@link #addUser} grants the author roles; {@link #addReader} grants just
+ * {@code reader}, and {@link #addAgent} refuses an account with a password.
+ *
+ * <p>A bean built by {@code WebloggerBeanConfig}; it reaches the comment
+ * manager through the {@code Weblogger} it is handed.
+ */
 public class JPAUserManagerImpl implements UserManager {
     private static final Logger log = LoggerFactory.getLogger(JPAUserManagerImpl.class);
 

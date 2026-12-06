@@ -67,7 +67,19 @@ import com.wikantik.pressroom.business.DatabaseProvider;
 
 
 /**
- * Responsible for the lowest-level interaction with the JPA API.
+ * Responsible for the lowest-level interaction with the JPA API: it builds
+ * the EclipseLink {@code EntityManagerFactory} for the one "PressroomPU" unit
+ * and owns the thread-local unit of work every JPA manager shares.
+ *
+ * <p>One unit of work per thread: the first accessor opens an EntityManager
+ * and a transaction, {@link #flush()} commits (then runs the
+ * {@link #runAfterCommit} actions, only on success), and {@link #release()}
+ * rolls back whatever is left and closes it. A caller that never calls
+ * {@code release()} leaks the thread's EntityManager into the next request on
+ * a pooled thread.
+ *
+ * <p>Built once, as the {@code WebloggerBeanConfig} bean, from the
+ * {@code DatabaseProvider}; the managers take it in their constructors.
  */
 // Every EntityManager handed out by getEntityManager()/getThreadLocalEntityManager()
 // is the one thread-local instance held in the threadLocalEntityManager field --

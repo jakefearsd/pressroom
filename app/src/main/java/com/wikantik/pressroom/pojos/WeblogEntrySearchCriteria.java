@@ -21,6 +21,18 @@ import java.util.Date;
 import java.util.List;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 
+/**
+ * The query spec for finding weblog entries: weblog, author, date range,
+ * category, tags, status, text, ordering and paging, where an unset field
+ * means "any". It carries no behaviour beyond building and reading itself;
+ * {@code WeblogEntryManager} turns it into a query.
+ *
+ * <p>A query that names no status excludes trashed entries unless
+ * {@code includeTrashed} is set (default false), so a caller that thinks
+ * about nothing cannot put deleted entries on a public page; ask for status
+ * {@code TRASHED} to list the trash itself. {@code maxResults} of -1 is no
+ * limit.
+ */
 public class WeblogEntrySearchCriteria {
 
     /**

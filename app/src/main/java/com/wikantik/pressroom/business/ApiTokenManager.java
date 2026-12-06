@@ -66,6 +66,7 @@ public interface ApiTokenManager {
     /** The token behind this secret, or null if unknown, expired or revoked. */
     ApiToken authenticate(String rawToken) throws WebloggerException;
 
+    /** Every token {@code user} owns, revoked and expired ones included, newest first; empty if none. */
     List<ApiToken> getTokens(User user) throws WebloggerException;
 
     /** Revokes {@code tokenId} if {@code user} owns it. False otherwise. */

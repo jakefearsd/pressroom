@@ -22,6 +22,12 @@ package com.wikantik.pressroom.business.themes;
 import com.wikantik.pressroom.pojos.TemplateRendition.RenditionType;
 import com.wikantik.pressroom.pojos.TemplateRendition.TemplateLanguage;
 
+/**
+ * One rendition of a template as {@code theme.xml} declares it: the template
+ * language, the file holding its contents (relative to the theme directory)
+ * and the rendition type. A plain holder filled by {@code ThemeMetadataParser}
+ * and read by {@link SharedThemeFromDir}.
+ */
 public class ThemeMetadataTemplateRendition {
     private TemplateLanguage templateLang;
     private String contentsFile;

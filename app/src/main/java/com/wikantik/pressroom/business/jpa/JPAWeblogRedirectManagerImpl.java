@@ -32,7 +32,16 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogRedirect;
 
 /**
- * JPA implementation of {@link WeblogRedirectManager}.
+ * JPA implementation of {@link WeblogRedirectManager}: a weblog's redirect
+ * rules, each a source path sent to a target path.
+ *
+ * <p>A rule is validated on save and refused with a
+ * {@link RedirectRefusedException} when its table would stop being one hop:
+ * an existing source, a rule that begins where another ends, or one that ends
+ * where another begins, so a chain or loop cannot be stored. Every mutation
+ * is also written to the shared redirect audit log.
+ *
+ * <p>A bean built by {@code WebloggerBeanConfig}.
  */
 // Two loggers on purpose: the second is the shared redirect audit log, named for grepping.
 @SuppressWarnings("PMD.MoreThanOneLogger")

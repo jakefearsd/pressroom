@@ -33,7 +33,13 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
 
 
 /**
- * A WeblogTheme custom defined by the weblog owner.
+ * The theme of a weblog whose editor theme is {@code custom}: every template
+ * is the weblog's own, read through the {@link WeblogManager}, and its
+ * last-modified time is the weblog's.
+ *
+ * <p>Its id and name are the constant {@code custom} for every weblog, so
+ * they say nothing about which weblog it is. Built per lookup by
+ * {@code ThemeManagerImpl.getWeblogTheme}.
  */
 // compareTo exists only to satisfy the Theme interface's Comparable contract
 // and is dead code in practice: ThemeManagerImpl.getWeblogTheme(weblog)

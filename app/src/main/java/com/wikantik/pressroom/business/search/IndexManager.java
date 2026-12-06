@@ -53,14 +53,19 @@ public interface IndexManager {
     /** Re-index entry, returns immediately and operates in background */
     void addEntryReIndexOperation(WeblogEntry entry) throws WebloggerException;
 
+    /** Rebuilds one weblog's entries in the index; returns at once, the work runs in the background. */
     void rebuildWeblogIndex(Weblog weblog) throws WebloggerException;
 
+    /** Rebuilds the index for every weblog; returns at once, the work runs in the background. */
     void rebuildWeblogIndex() throws WebloggerException;
 
     /** Remove weblog from index, returns immediately and operates in background */
     void removeWeblogIndex(Weblog weblog) throws WebloggerException;
 
-    /** Remove entry from index, returns immediately and operates in background */
+    /**
+     * Removes the entry from the index in the calling thread: it is gone from
+     * the index when this returns. Does nothing when search is disabled.
+     */
     void removeEntryIndexOperation(WeblogEntry entry) throws WebloggerException;
 
     /**

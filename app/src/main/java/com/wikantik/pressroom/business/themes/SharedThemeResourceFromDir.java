@@ -27,14 +27,12 @@ import com.wikantik.pressroom.pojos.ThemeResource;
 
 
 /**
- * A FileManagerImpl specific implementation of a ThemeResource.
+ * A {@link ThemeResource} backed by a file in a theme directory, identified
+ * by its path relative to that theme and ordered by it.
  *
- * ThemeResources from the FileManagerImpl are backed by a java.io.File
- * object which represents the resource on a filesystem.
- *
- * This class is internal to the FileManagerImpl class because there should
- * not be any external classes which need to construct their own instances
- * of this class.
+ * <p>Created only by {@link SharedThemeFromDir} while it loads a theme. Its
+ * stream is opened on each call and the caller closes it; the file existed
+ * when the theme loaded, so a failure to open it is unchecked.
  */
 // compareTo is used only by SharedThemeFromDir.getResources()'s
 // Collections.sort(List<ThemeResource>) -- List sort calls compareTo

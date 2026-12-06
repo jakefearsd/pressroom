@@ -38,11 +38,17 @@ import com.wikantik.pressroom.config.runtime.RuntimeConfigDefs;
 import com.wikantik.pressroom.pojos.RuntimeConfigProperty;
 
 
-/*
- * JPAPropertiesManagerImpl.java
+/**
+ * JPA implementation of {@link PropertiesManager}: the runtime configuration
+ * rows an administrator edits, as opposed to the file and environment
+ * properties read by {@code WebloggerConfig}.
  *
- * Created on May 29, 2006, 2:06 PM
+ * <p>{@link #initialize} adds a row for every property the definitions
+ * declare and the table lacks, and seeds the generated secrets. Reads go
+ * through a committed-values snapshot that any committed write of a row, saved
+ * here or by an entity edited in place, invalidates.
  *
+ * <p>A bean built by {@code WebloggerBeanConfig}.
  */
 public class JPAPropertiesManagerImpl implements PropertiesManager {
     

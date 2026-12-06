@@ -24,6 +24,16 @@ import com.wikantik.pressroom.config.WebloggerConfig;
 import org.springframework.security.authentication.RememberMeAuthenticationProvider;
 
 
+/**
+ * Spring's remember-me authentication provider, keyed with
+ * {@code rememberme.key} so it accepts only tokens {@link PressroomRememberMeServices}
+ * signed with the same key.
+ *
+ * <p>Built by {@code SecurityConfig.authenticationManager}, and only when
+ * {@code rememberme.enabled} is true. Like the services, its constructor
+ * throws {@link IllegalStateException} while the key is the {@code springRocks}
+ * default.
+ */
 public class PressroomRememberMeAuthenticationProvider extends RememberMeAuthenticationProvider {
     private static final Logger log = LoggerFactory.getLogger(PressroomRememberMeAuthenticationProvider.class);
 

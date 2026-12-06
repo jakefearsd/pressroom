@@ -38,7 +38,15 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
 
 
 /**
- * A WeblogTheme shared by many weblogs and backed by a SharedTheme.
+ * One weblog's view of a {@link SharedTheme} that many weblogs share: the
+ * theme's identity and templates, with the weblog's own database templates
+ * filling only the names the theme does not define.
+ *
+ * <p>Templates by action never come from the weblog, so an old custom
+ * template cannot take effect under a chosen theme; the stylesheet is the
+ * exception, where a weblog's own stylesheet template overrides the theme's
+ * (and only if the theme has one). Built per lookup by
+ * {@code ThemeManagerImpl.getWeblogTheme}.
  */
 // compareTo exists only to satisfy the Theme interface's Comparable contract
 // and is dead code in practice: ThemeManagerImpl.getWeblogTheme(weblog)

@@ -10,6 +10,18 @@ import com.wikantik.pressroom.util.cache.CacheManager;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * A process-wide cache of the {@link PressroomSession} each signed-in user
+ * name last registered (1000 entries, one-hour timeout), through which
+ * {@link PressroomSession#getPressroomSession} decides a session's login has lapsed:
+ * a session whose user is no longer here starts over unauthenticated.
+ *
+ * <p>Reached through {@link #getInstance()}; the package-private constructor
+ * is for tests. Dropping an entry ({@link #invalidate}) is only a cache drop,
+ * not a session kill: a password change ends other sessions through
+ * {@code CredentialStampFilter}, and a cache-wide user invalidation reaches
+ * it through the registered {@code CacheHandler}.
+ */
 public class PressroomLoginSessionManager {
    private static final Logger log = LoggerFactory.getLogger(PressroomLoginSessionManager.class);
    private static final String CACHE_ID = "pressroom.session.cache";

@@ -60,6 +60,22 @@ import java.util.HashSet;
 import java.util.Locale;
 import com.wikantik.pressroom.util.Utilities;
 
+/**
+ * JPA implementation of {@link MediaFileManager}: the media rows (files,
+ * directories, tags) and the bytes behind them, which live in the
+ * {@code FileContentManager}, with the derived images (admin thumbnail,
+ * rendition ladder, EXIF, blurhash) built on upload and rebuilt on replace,
+ * crop and {@link #regenerateRenditions}.
+ *
+ * <p>The row and the disk must describe the same bytes: a new file's bytes
+ * are written before its row commits and removed again if the commit fails;
+ * a removed row's files are deleted only after its removal commits
+ * ({@code runAfterCommit}). Every change moves the weblog's
+ * {@code lastModified}, which is what expires rendered pages.
+ *
+ * <p>A bean built by {@code WebloggerBeanConfig}; it reaches the file store
+ * and the weblog manager through the {@code Weblogger} it is handed.
+ */
 public class JPAMediaFileManagerImpl implements MediaFileManager {
 
     private final Weblogger pressroom;
@@ -67,7 +83,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
     private static final Logger log = LoggerFactory.getLogger(JPAMediaFileManagerImpl.class);
 
     /**
-     * Creates a new instance of MediaFileManagerImpl
+     * Creates a new instance of JPAMediaFileManagerImpl
      */
     public JPAMediaFileManagerImpl(Weblogger pressroom,
             JPAPersistenceStrategy persistenceStrategy) {
