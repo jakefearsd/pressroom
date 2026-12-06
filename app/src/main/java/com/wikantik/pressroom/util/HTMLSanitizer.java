@@ -332,7 +332,7 @@ public final class HTMLSanitizer {
             // Nothing that could open a tag, so there is nothing to strip --
             // and returning the value untouched is what makes this safe for
             // both families of field. Some are stored already-escaped (entry
-            // titles: EntryBean.copyTo escapes on save and themes emit them
+            // titles: EntryFieldRules.escapeTitle escapes on save and themes emit them
             // raw), and re-encoding or decoding those would corrupt them in
             // opposite directions. Others are stored raw (emails, screen
             // names, EXIF strings) and must survive byte for byte.

@@ -446,8 +446,9 @@ public final class EntryDtos {
     private static void applyText(WeblogEntry entry, EntryWrite write, Weblog weblog, FieldErrors errors) {
         if (write.title() != null) {
             errors.check("title", () -> {
-                // The one place raw author input becomes escaped markup, shared
-                // with the JSP editor so the two cannot drift. Checked AFTER
+                // The one place raw author input becomes escaped markup
+                // (EntryFieldRules.escapeTitle, kept in one class so every
+                // writer escapes alike). Checked AFTER
                 // escaping, not before: escapeHtml4 can grow a title up to 5x
                 // (every '&' becomes "&amp;"), so a raw value under the column
                 // limit can still overflow it once stored -- a guard on the raw
