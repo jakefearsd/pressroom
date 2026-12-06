@@ -32,7 +32,7 @@ import org.apache.commons.validator.routines.UrlValidator;
 /**
  * The rules that turn an author's raw entry input into stored values.
  *
- * <p>Shared by {@code EntryBean} (the JSP editor) and the automation API so
+ * <p>Shared by the admin editor's save path and the automation API so
  * the two cannot drift. Two rules matter more than the rest:
  *
  * <ul>
@@ -108,7 +108,7 @@ public final class EntryFieldRules {
 
     /**
      * An entry title as plain text, the exact inverse of {@link #escapeTitle}
-     * (and of what the JSP editor does in {@code EntryBean.copyFrom}). The
+     * (and of what the admin editor shows when it loads an entry). The
      * one place every API output that carries an entry title goes through, so
      * the surfaces cannot drift. Null-safe.
      */

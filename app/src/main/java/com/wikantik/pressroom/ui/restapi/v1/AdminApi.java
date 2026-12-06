@@ -68,8 +68,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Site-wide user administration and runtime configuration -- {@code
  * UISecurityEnforced} declares {@code GlobalPermission.ADMIN}, the same
- * requirement {@code UserAdminController}/{@code UserEditController}/{@code
- * GlobalConfigController} enforce for the JSP admin screens; {@code
+ * requirement the user and configuration screens have; {@code
  * PressroomHandlerInterceptor} is what actually enforces it, and this
  * controller adds no permission checking of its own. Never weblog-scoped
  * ({@code isWeblogRequired() == false}) -- these actions have no per-weblog
@@ -78,11 +77,11 @@ import org.springframework.web.bind.annotation.RestController;
  * <p><b>{@code POST /users} never accepts a password.</b> The account is
  * created disabled with a random, never-disclosed password, and a {@code
  * PASSWORD_SET} token is issued and emailed through the same {@link
- * PasswordLinkMailer#sendLink} path {@code UserEditController}'s "send
- * set-password link" admin action uses -- no plaintext password ever
+ * PasswordLinkMailer#sendLink} path the admin's "send
+ * set-password link" action uses -- no plaintext password ever
  * crosses this API. Mail must already be configured
  * ({@link PasswordLinkMailer#isReady()}) or the request is refused before
- * any account is created, matching {@code UserEditController}'s own rule
+ * any account is created, matching the rule
  * that a blank password is only safe to accept when a link can actually be
  * delivered.
  */
@@ -617,7 +616,7 @@ public class AdminApi extends BaseApiController implements UISecurityEnforced {
         // bare `new RuntimeConfigProperty(name, value)` for a name that
         // already has a row throws a raw, unguarded duplicate-key
         // DatabaseException. Loading the existing managed row and mutating it
-        // in place is the same pattern GlobalConfigController's save uses for
+        // in place is the same pattern the configuration screen's save used on
         // the JSP admin screen. The front door's two rows are read too: the
         // rules judge them as a pair.
         Map<String, RuntimeConfigProperty> rows = new LinkedHashMap<>();

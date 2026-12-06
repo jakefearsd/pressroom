@@ -35,8 +35,9 @@ import com.wikantik.pressroom.pojos.WeblogPermission;
 
 /**
  * The rules both membership screens share: a weblog's Members page
- * ({@code MembersController}) and the Weblogs section of a person's or an
- * agent's page ({@code UserWeblogsController}). One level per member, from
+ * and the Weblogs section of a person's or an
+ * agent's page ({@link com.wikantik.pressroom.ui.restapi.v1.MembersApi} and
+ * {@link com.wikantik.pressroom.ui.restapi.v1.UserWeblogsApi}). One level per member, from
  * {@link #LEVELS} only, and every change recorded with
  * {@link AdminLog#record} in the same words.
  *

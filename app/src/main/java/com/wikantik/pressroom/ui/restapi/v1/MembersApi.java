@@ -45,8 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code EDIT_DRAFT}; only a reader-free, enabled account; nobody new while group blogging is off; nobody
  * lowers or removes their own role; and a weblog keeps at least one admin.
  *
- * <p>The page's permission, {@code WeblogPermission.ADMIN} ({@code MembersController}'s, inherited from
- * {@code BaseController}), enforced by {@code PressroomHandlerInterceptor}; it is the permission
+ * <p>The page's permission, {@code WeblogPermission.ADMIN} (the Members page's), enforced by {@code PressroomHandlerInterceptor}; it is the permission
  * {@link TrafficApi} declares, so a {@code READ} token held by the weblog's admin may read it. The
  * site space is never offered.
  */

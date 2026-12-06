@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Admin, API tokens, for the admin app (SA-18, session only): every user's tokens, and revoking any of them
- * ({@code AdminTokensController}). It shows who holds access and lets one token revoke everyone else's, so a
+ * (the Admin, API tokens screen). It shows who holds access and lets one token revoke everyone else's, so a
  * token never reaches it; a person's own tokens stay on {@code /v1/tokens} under a password.
  */
 @Tag(name = "Site tokens", description = "Every token on the site (session only: the admin app, never a token).")

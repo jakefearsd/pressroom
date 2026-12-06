@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What the Maintenance screen shows about front-page discovery and analytics, and the two buttons beside it:
- * the same managers {@code MaintenanceController} calls, so the screen and the API cannot drift. Site admins
+ * the same managers the Maintenance screen calls, so the screen and the API cannot drift. Site admins
  * only ({@code UISecurityEnforced} declares the permission, {@code AdminScoped} the token scope). Neither
  * status makes a call to the analytics service; both read the manager's memory.
  */

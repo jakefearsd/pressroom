@@ -24,8 +24,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The one rule for a password a person chooses, applied by every path that
- * sets one: creating a person and editing one ({@code UserEditController}),
- * the profile page ({@code ProfileController}) and the emailed reset link
+ * sets one: creating a person and editing one, the profile page and the emailed reset link
  * ({@code PasswordResetController}). Each path once carried its own copy of
  * the floor, and the profile and edit paths carried none, so a one-character
  * password went through there.

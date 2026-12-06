@@ -75,7 +75,7 @@ public class MediaResourceServlet extends WeblogRequestServlet<WeblogMediaResour
     public void init(ServletConfig config) throws ServletException {
 
         super.init(config);
-        log.info("Initializing ResourceServlet");
+        log.info("Initializing MediaResourceServlet");
 
     }
 

@@ -8,7 +8,7 @@ import com.wikantik.pressroom.pojos.UserToken;
 
 /**
  * The admin's "email this person a set-password link" action, in one place for
- * the screen ({@code UserEditController}) and the API ({@code AdminApi}): who
+ * the admin screen and the API ({@code AdminApi}): who
  * may be sent one, and issuing the token and mailing it. The caller words a
  * refusal and decides how a failed send reads; nothing here touches a model or
  * a response.

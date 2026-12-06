@@ -33,8 +33,8 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 /**
  * The rules for an account's identity, in one place for every surface that
  * creates or changes one (spec 2026-11-20-jsp-rules-and-view-models-design,
- * Task 2): the new-person and edit-person screens ({@code UserEditController}),
- * the new-agent screen ({@code AgentController}) and {@code POST/PATCH
+ * Task 2): the new-person and edit-person screens and the new-agent screen (the admin
+ * app's, once JSP controllers) and {@code POST/PATCH
  * /api/v1/admin/users} ({@code AdminApi}). Each rule takes the value as its
  * surface has already shaped it (the API trims and defaults; the screens pass
  * what was typed) and answers a {@link RuleViolation}, or null when the value

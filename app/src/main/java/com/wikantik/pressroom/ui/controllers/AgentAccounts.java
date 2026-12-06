@@ -15,7 +15,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
 
 /**
- * An agent account's rules and audited writes, in one place for the agent screens ({@code AgentController})
+ * An agent account's rules and audited writes, in one place for the agent screens
  * and the session-only {@code /v1/admin/agents} routes (SA-18). An agent is a {@code pressroom_user} of kind
  * AGENT that never signs in; its Site administrator switch is the admin role. Every change writes the
  * {@code pressroom.admin} line the screens always wrote, so one grep finds every grant.

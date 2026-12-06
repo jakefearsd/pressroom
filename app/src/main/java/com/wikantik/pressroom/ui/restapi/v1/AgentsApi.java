@@ -49,7 +49,7 @@ import org.springframework.web.bind.annotation.RestController;
  * administrator switch, enabled) and mint and revoke their tokens. An agent is an account of kind AGENT that
  * never signs in; creating one creates a new identity with its own credentials, so a stolen token could
  * outlive its own revocation. Every rule and write is {@code AgentAccounts}' and {@code TokenOps}', the ones
- * {@code AgentController} applies, and each change writes the {@code pressroom.admin} line the screen does.
+ * the agent screens apply, and each change writes the {@code pressroom.admin} line the screen does.
  * Visibility comes first (a caller that is not a site admin never gets here), then the session-only guard.
  */
 @Tag(name = "Agents", description = "Agent accounts and the tokens minted for them (session only: the admin app, "

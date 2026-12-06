@@ -452,7 +452,7 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
     // the getters/copy methods that move values between them are that list
     // written out twice. Removing the duplication means introducing a mapper,
     // which is a design change rather than a cleanup: the copy methods are also
-    // where per-field rules live (EntryBean escapes the title on the way in and
+    // where per-field rules live (EntryFieldRules escapes the title on the way in and
     // unescapes it on the way out -- see CLAUDE.md, Templates), and a generic
     // mapper is exactly where such a rule gets lost.
     }
@@ -909,9 +909,9 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
         // a brand-new entry has no update time until saveWeblogEntry stamps one,
         // which happens AFTER the caller has applied its tags. Reading it
         // unguarded made every tagged POST to the entries API fail with a
-        // constraint violation. The JSP editor only escaped that by ordering --
-        // EntryEditController sets an update time on the line before
-        // EntryBean.copyTo applies the tags -- which is an invariant nothing
+        // constraint violation. The former JSP editor only escaped that by ordering --
+        // its controller set an update time on the line before it applied the
+        // tags -- which is an invariant nothing
         // stated and nothing enforced. Falling back to now keeps the tag and its
         // entry agreeing on a timestamp whenever there is one to agree with, and
         // removes the ordering trap when there is not.

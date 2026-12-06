@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * An account's memberships, written from its person or agent page (the Weblogs section): grant, change level,
  * remove. All {@code @SessionOnly} (SA-18): a role granted to another account is lasting access that revoking
- * a token does not remove. The rules are {@link Memberships}', the ones {@code UserWeblogsController} applies.
+ * a token does not remove. The rules are {@link Memberships}', the ones the Members page applies.
  * The weblog travels as {@code weblogHandle}, never {@code handle}: {@code PressroomHandlerInterceptor} reads
  * {@code {handle}} as the action weblog. The list is {@code AdminApi}'s, token-safe.
  */

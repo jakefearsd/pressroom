@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
  * shaping the response.
  *
  * <p>{@code UISecurityEnforced} declares {@code GlobalPermission.ADMIN}, the
- * same requirement {@code MaintenanceController} enforces for the JSP
- * screen, and {@code PressroomHandlerInterceptor} is what actually enforces it;
+ * same requirement the Maintenance screen has, and {@code
+ * PressroomHandlerInterceptor} is what actually enforces it;
  * this controller adds no permission checking of its own. {@code
  * @AdminScoped} is the separate, token-scope half of the same story --
  * {@code ApiScopeInterceptor} reads it off this class to refuse a

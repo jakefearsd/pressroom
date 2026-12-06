@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Task 5). What the Businesses admin screen does, over the API.
  *
  * <p>The screen's permission, {@code GlobalPermission.ADMIN} with no weblog
- * ({@code BusinessesController}'s), enforced by {@code PressroomHandlerInterceptor}; an
+ * (the Businesses screen's), enforced by {@code PressroomHandlerInterceptor}; an
  * {@code ADMIN}-role token ({@code @AdminScoped}). A write is judged and stored by the screen's
  * own {@link BusinessRules}, so the two cannot store a value differently, and a save drops the
  * site-wide cache of the blogs using the business, as the screen's does.

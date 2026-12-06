@@ -28,14 +28,13 @@ import com.wikantik.pressroom.util.MailUtil;
  * Mails a {@code UserToken}-bearing "set/reset your password" link.
  *
  * <p>Shared by {@link PasswordResetController}'s forgot-password flow and
- * {@code UserEditController}'s admin "send set-password link" action (Stage 2
+ * the admin's "send set-password link" action (Stage 2
  * Wave B, Task 12): both hand a freshly issued {@code UserToken} raw value to
  * the exact same URL shape (see {@code PasswordResetController#resetForm}),
  * so extracting that URL construction plus the plain-text send into one place
  * means the two flows cannot drift apart. Deliberately {@code public} rather
- * than package-private: {@code UserEditController} lives in
- * {@code ui.controllers.admin}, a different package from this class's home in
- * {@code ui.controllers.core}, and calls it too.
+ * than package-private: its second caller is not in
+ * {@code ui.controllers.core}, this class's home, but in another package.
  */
 public final class PasswordLinkMailer {
 

@@ -52,7 +52,7 @@ import static com.wikantik.pressroom.business.jsonld.JsonLdWriter.put;
  * it -- consumers accept several per page, and the two are associated by both
  * carrying the same canonical {@code url}/{@code mainEntityOfPage}. Null means
  * "no second block". Null and {@link JsonLdType#BLOG_POSTING} are treated
- * identically on purpose: {@code EntryBean.copyTo} normalizes a blank selection
+ * identically on purpose: the entry save path normalizes a blank selection
  * to {@code BLOG_POSTING}, so entries written before this field existed and
  * entries re-saved through the editor must both keep rendering exactly as
  * before.
