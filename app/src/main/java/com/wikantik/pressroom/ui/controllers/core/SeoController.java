@@ -97,7 +97,7 @@ public class SeoController extends BaseController {
 
     @Override
     public SecurityRequirements securityRequirements() {
-        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
+        return SecurityRequirements.PUBLIC;
     }
 
     /**

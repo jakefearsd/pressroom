@@ -58,7 +58,7 @@ public class LoginController extends BaseController {
 
     @Override
     public SecurityRequirements securityRequirements() {
-        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN_LOGIN;
+        return SecurityRequirements.PUBLIC;
     }
 
     @Override

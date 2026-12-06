@@ -109,6 +109,7 @@ repetition or a flag argument, not for its own sake.
 | Builder | fluent `WeblogEntrySearchCriteria.forWeblog(w).status(..).category(..).newestFirst().max(n)`; `ClearPolicy.builder()` | The void setters stay for JPA code and tests; new call sites read as the query. |
 | Parameter Object | `EntriesPagerArgs.of(urls, weblogger, weblog, pageRequest, cat, tags)` | A constructor that would take ten loose arguments takes the record. |
 | Factory Method | `FormThrottle.fromConfig(prefix, defaults...)`; `PressroomEvent.of(weblog, type)` | `FormThrottle` builds nothing until first use (`WebloggerConfig` is not loaded when Spring creates controllers) and reads `<prefix>.enabled` on every call. |
+| Policy object (shared immutable sets) | `SecurityRequirements` constants returned from `UISecurityEnforced.securityRequirements()` | What an endpoint grants reads as a name; see "Security Architecture". |
 | Null Object | `NoOpCache` for a disabled render cache; a disabled `FormThrottle` | Chosen once at construction instead of a guard on every call. `NoOpCache` is never registered with `CacheManager`, so the cache statistics are unchanged. |
 
 Small shared helpers that are not GoF patterns but serve the same purpose:
@@ -122,6 +123,16 @@ recording inside a transaction stays hand-written).
   rather than silently behaving like `db`.
 - **Authorization**: `GlobalPermission`, `WeblogPermission`, `ObjectPermission`
 - **Custom Interceptor**: `PressroomHandlerInterceptor` enforces access controls
+- **Declaring what a controller demands**: override `securityRequirements()`
+  (`UISecurityEnforced`) with a named `SecurityRequirements` set (`PUBLIC`,
+  `SIGNED_IN`, `GLOBAL_ADMIN`, `WEBLOG_ADMIN`, `WEBLOG_ADMIN_LOGIN`,
+  `WEBLOG_POST`, `WEBLOG_EDIT_DRAFT`, or `.withSiteSpace()` of one). The
+  interface's four answers and `allowsSiteSpace()` come from it; its default is
+  `WEBLOG_ADMIN_LOGIN`, so a controller that declares nothing fails closed. The
+  record refuses a permission the interceptor would never read (any list on a
+  set with no user, weblog actions on a set with no weblog).
+  `SecurityDeclarationSnapshotTest` pins every controller's answers, so a new
+  controller adds a row there.
 - **CSRF Protection**: Spring Security built-in, automatic on all POST forms
 
 ### Database Schema

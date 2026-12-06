@@ -34,8 +34,8 @@ import com.wikantik.pressroom.pojos.WeblogPermission;
  * <p>The interceptor reads the four lists and flags through the {@code UISecurityEnforced} methods,
  * which answer from this record unless a controller (a test fixture, say) overrides them to compute an
  * answer. The weblog list is read only when a user and a weblog are required, and the global list only
- * when a user is required; the {@code PUBLIC_*} sets that still carry a list keep an answer that the
- * interceptor never reads, so that moving a controller onto them changed nothing it could observe.
+ * when a user is required, so the record refuses a set that names a permission the interceptor would
+ * never ask for: such a set reads as a demand it does not make.
  *
  * @param userRequired    whether the request needs an authenticated user
  * @param weblogRequired  whether a weblog must resolve (only meaningful when a user is required)
@@ -51,14 +51,9 @@ public record SecurityRequirements(boolean userRequired, boolean weblogRequired,
     public static final SecurityRequirements PUBLIC =
             new SecurityRequirements(false, false, List.of(), List.of(), false);
 
-    /** A public page that inherits the weblog-admin list from the base controller; the list is never read. */
-    public static final SecurityRequirements PUBLIC_INHERITED_WEBLOG_ADMIN =
-            new SecurityRequirements(false, false, List.of(WeblogPermission.ADMIN), List.of(), false);
-
-    /** A public page that inherits the weblog-admin and login lists from the base controller; neither is read. */
-    public static final SecurityRequirements PUBLIC_INHERITED_WEBLOG_ADMIN_LOGIN =
-            new SecurityRequirements(false, false, List.of(WeblogPermission.ADMIN),
-                    List.of(GlobalPermission.LOGIN), false);
+    /** Any signed-in user who holds the global {@code login} action, with no weblog involved. */
+    public static final SecurityRequirements SIGNED_IN =
+            new SecurityRequirements(true, false, List.of(), List.of(GlobalPermission.LOGIN), false);
 
     /** A signed-in site administrator, with no weblog involved. */
     public static final SecurityRequirements GLOBAL_ADMIN =
@@ -84,8 +79,20 @@ public record SecurityRequirements(boolean userRequired, boolean weblogRequired,
     public static final SecurityRequirements WEBLOG_EDIT_DRAFT =
             new SecurityRequirements(true, true, List.of(WeblogPermission.EDIT_DRAFT), List.of(), false);
 
-    /** Copies the lists so a set cannot be changed through the list a caller passed or received. */
+    /**
+     * Copies the lists so a set cannot be changed through the list a caller passed or received, and
+     * refuses a permission the interceptor would never read.
+     *
+     * @throws IllegalArgumentException when a set with no user names a weblog or a permission, or a set
+     *         with no weblog names a weblog action
+     */
     public SecurityRequirements {
+        if (!userRequired && (weblogRequired || !weblogActions.isEmpty() || !globalActions.isEmpty())) {
+            throw new IllegalArgumentException("a set that requires no user can demand nothing else");
+        }
+        if (!weblogRequired && !weblogActions.isEmpty()) {
+            throw new IllegalArgumentException("a set that requires no weblog can name no weblog action");
+        }
         weblogActions = List.copyOf(weblogActions);
         globalActions = List.copyOf(globalActions);
     }

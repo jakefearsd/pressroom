@@ -10,7 +10,6 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
@@ -75,7 +74,7 @@ public class WeblogCreateApi extends BaseApiController implements UISecurityEnfo
 
     @Override
     public SecurityRequirements securityRequirements() {
-        return new SecurityRequirements(true, false, List.of(), List.of(GlobalPermission.LOGIN), false);
+        return SecurityRequirements.SIGNED_IN;
     }
 
 }

@@ -1,18 +1,15 @@
 package com.wikantik.pressroom.ui.controllers.admin;
 
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import java.net.URLEncoder;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 import com.wikantik.pressroom.business.Colophon;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.controllers.BaseController;
@@ -35,8 +32,7 @@ public class AppShellController extends BaseController {
 
     @Override
     public SecurityRequirements securityRequirements() {
-        return new SecurityRequirements(true, false, List.of(WeblogPermission.ADMIN),
-                List.of(GlobalPermission.LOGIN), false);
+        return SecurityRequirements.SIGNED_IN;
     }
 
     /** A site setting as the tiles layouts print it; the product name when it is not set. */

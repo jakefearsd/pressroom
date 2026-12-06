@@ -89,4 +89,22 @@ class SecurityRequirementsTest {
         List<String> actions = r.weblogActions();
         assertThrows(UnsupportedOperationException.class, () -> actions.add("admin"));
     }
+
+    /**
+     * PressroomHandlerInterceptor reads nothing past an answer of "no user
+     * required", and reads the weblog actions only when a weblog is required.
+     * A set that names permissions it can never be asked for reads as a
+     * demand it does not make, so the record refuses one.
+     */
+    @Test
+    void aSetNamesNoPermissionTheInterceptorWouldNeverRead() {
+        assertThrows(IllegalArgumentException.class, () -> new SecurityRequirements(
+                false, false, List.of("admin"), List.of(), false));
+        assertThrows(IllegalArgumentException.class, () -> new SecurityRequirements(
+                false, false, List.of(), List.of("login"), false));
+        assertThrows(IllegalArgumentException.class, () -> new SecurityRequirements(
+                false, true, List.of(), List.of(), false));
+        assertThrows(IllegalArgumentException.class, () -> new SecurityRequirements(
+                true, false, List.of("admin"), List.of("login"), false));
+    }
 }

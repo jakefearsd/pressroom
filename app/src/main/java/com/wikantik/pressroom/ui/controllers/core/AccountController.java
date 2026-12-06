@@ -17,7 +17,6 @@
  */
 package com.wikantik.pressroom.ui.controllers.core;
 
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import java.util.ArrayList;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.EnumSet;
@@ -120,7 +119,7 @@ public class AccountController extends BaseController {
     /** The reader's own action: readers have no {@code login}. */
     @Override
     public SecurityRequirements securityRequirements() {
-        return new SecurityRequirements(true, false, List.of(WeblogPermission.ADMIN),
+        return new SecurityRequirements(true, false, List.of(),
                 List.of(GlobalPermission.COMMENT), false);
     }
 
