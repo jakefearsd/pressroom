@@ -149,8 +149,8 @@ sign-in, backup and restore, upgrades and troubleshooting.
 
 | Path | Contents |
 |---|---|
-| `app/` | The web application: Spring MVC controllers, JSP admin UI, Velocity themes, business tier, `/api/v1` and MCP, and its tests |
-| `app/frontend/` | Editor and reader JavaScript bundles (esbuild, built by Maven) |
+| `app/` | The web application: Spring MVC controllers, the JSP shell and remaining JSP pages, Velocity themes, business tier, `/api/v1` and MCP, and its tests |
+| `app/frontend/` | The React admin app (TypeScript) and the reader and theme JavaScript bundles (esbuild, built by Maven) |
 | `bin/db/migrations/` | Schema migrations `V<NNN>__*.sql`, the only way the schema changes |
 | `bin/` | `release.sh`, `deploy-host.sh`, `pressroom-api`, coverage and quality-report scripts |
 | `deploy/` | Production deploy/upgrade scripts, Caddy, backup config |
@@ -160,9 +160,9 @@ sign-in, backup and restore, upgrades and troubleshooting.
 
 ## Technology
 
-Spring Boot 4.1 (executable WAR, embedded Tomcat 11) · Java 25 LTS · Spring
+Spring Boot 4.2 (executable WAR, embedded Tomcat 11) · Java 25 LTS · Spring
 MVC and Spring Security 7 · JPA with EclipseLink 5 · PostgreSQL 18 · Apache
-Velocity for blog pages, JSP/JSTL for the admin UI · Apache Lucene 10 ·
+Velocity for blog pages, a React admin UI (a few JSP pages remain) · Apache Lucene 10 ·
 commonmark-java with the OWASP HTML sanitizer · CodeMirror 6.
 
 ## Quality

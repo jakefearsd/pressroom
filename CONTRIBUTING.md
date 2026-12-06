@@ -43,13 +43,14 @@ app/src/main/java/com/wikantik/pressroom/
 ├── business/        managers behind the Weblogger facade; jpa/, search/ (Lucene), themes/, plugins/
 ├── pojos/           JPA entities; data and invariants only, no business-tier imports
 ├── config/          static and runtime configuration
-├── ui/controllers/  Spring MVC controllers for the admin UI (*.rol)
+├── ui/controllers/  Spring MVC controllers for the remaining *.rol pages, plus the rules the API shares
 ├── ui/core/         filters, security (incl. Google sign-in), session
 ├── ui/rendering/    blog rendering: servlets, Velocity models, caches
 ├── ui/restapi/      /api/v1 and the MCP endpoint
 └── util/
+app/frontend/src/admin/  the React admin app (screens, routes, shared components)
 app/src/main/webapp/
-├── WEB-INF/jsps/    admin UI (JSP/JSTL, homegrown tiles)
+├── WEB-INF/jsps/    the admin's JSP shell and the few remaining JSP pages (homegrown tiles)
 ├── WEB-INF/velocity/ shared Velocity macros and feed templates
 └── themes/          journal, portfolio, site, travel, frontpage
 bin/db/migrations/   V<NNN>__*.sql schema migrations
@@ -61,8 +62,8 @@ Four ideas explain most of the code:
    `WeblogEntryManager`, `UserManager`, `MediaFileManager`, `IndexManager`, ...).
    Container-managed classes take `@Lazy Weblogger` in their constructor, and the
    `@Lazy` matters. There is no static service locator.
-2. **One authorization path.** `PressroomHandlerInterceptor` serves both the JSP
-   UI and `/api/v1`, and it checks only the action weblog. Every by-id lookup
+2. **One authorization path.** `PressroomHandlerInterceptor` serves both the remaining JSP
+   controllers and `/api/v1`, and it checks only the action weblog. Every by-id lookup
    therefore goes through `WeblogOwnership` / `BaseController.lookup*`. The API
    answers 404, never 403, for anything the caller may not see.
 3. **One content boundary.** Entry text goes through shortcodes, then
@@ -107,7 +108,7 @@ ships (git history keeps it), so it stops turning up in code searches.
 | To... | Do this | Read |
 |---|---|---|
 | Change the schema | Add the next `bin/db/migrations/V<NNN>__name.sql`. It must be idempotent. Never edit a migration that has run outside local dev; fix it with a follow-up migration. | [database.md](docs/dev/database.md), `bin/db/migrations/README.md` |
-| Add an admin page | Controller in `ui/controllers/`, JSP in `WEB-INF/jsps/`, a route with its CSS marker in the browser suite's `it-selenium/.../support/Routes.java`, and message keys in `ApplicationResources.properties` | [admin-ui.md](docs/dev/admin-ui.md), [design-system.md](docs/design/design-system.md) |
+| Add an admin page | A screen under `app/frontend/src/admin/screens/` and its route, the API operation it calls under `ui/restapi/`, a route with its CSS marker in the browser suite's `it-selenium/.../support/Routes.java`, and message keys in `ApplicationResources.properties` | [admin-ui.md](docs/dev/admin-ui.md), [design-system.md](docs/design/design-system.md) |
 | Change a theme | Edit `app/src/main/webapp/themes/<theme>/`. Velocity prints a reference to a deleted member as literal text, without an error. | [themes-and-templates.md](docs/dev/themes-and-templates.md) |
 | Add an API operation | `ui/restapi/`, plus the OpenAPI document and the public reference in `docs/api/README.md`. Form/API parity is tested. | [api.md](docs/dev/api.md) |
 | Add a runtime setting | `runtimeConfigDefs.xml` (a bare `--` in an XML comment breaks it silently) | [configuration.md](docs/dev/configuration.md) |

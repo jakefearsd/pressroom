@@ -76,7 +76,7 @@ already allows the fetch.
   `EntityManager` leaks a connection). Found and not-found paths share one
   timing shape and message.
 - **"Send as newsletter" is manual, synchronous, and stamped-on-success** — no
-  queue; the human who clicked IS the retry. `EntryEditController` calls
+  queue; the human who clicked IS the retry. `EntryNewsletter` calls
   `ListmonkClient.sendCampaign` in-request and stamps
   `weblogentry.newsletter_sent_at` only after it returns. A send whose
   stamp-save fails shows `newsletter.sentButNotRecorded`, so the editor is not

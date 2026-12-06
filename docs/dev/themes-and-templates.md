@@ -38,7 +38,7 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   design, same `font-src` addition and self-hosted Plex as `journal`;
   directory cards link to the weblog.
 - **Entry titles are stored HTML-escaped; page titles raw** (CLAUDE.md, Escaping).
-  `EntryBean.copyTo` escapes once at save, so emit `$entry.title` bare
+  `EntryFieldRules` escapes the title once at save, so emit `$entry.title` bare
   (`$utils.escapeHTML` double-encodes to `&amp;amp;`); `WeblogPage.getTitle()` is
   raw, so every page template calls `$utils.escapeHTML($model.page.title)` (or
   `#showPageTitle`), as all three themes' `page.vm` do — skipping it is stored
@@ -46,7 +46,7 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   EL expression, `entry.title` included, goes through `fn:escapeXml`.
 - **The `bean.*` form expressions are the dangerous twins of the display
   expressions** (`value="${bean.name}"`, `<textarea>${bean.text}</...>`,
-  inline-JS `'${bean.link}'`: stored/reflected XSS). `EntryBean.copyFrom`
+  inline-JS `'${bean.link}'`: stored/reflected XSS). The admin editor
   unescapes the title (the author edits what they typed), so `bean.title` is
   raw though `entry.title` is stored escaped; and a wrapper that escapes does
   not make the pojo safe — `Weblog.getName()` is raw, `WeblogWrapper.getName()`

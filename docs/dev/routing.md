@@ -266,7 +266,7 @@ screen).
   renames), then mint; A→B→A converges to one rule. The old slug is
   `WeblogPage.loadedSlug`, a JPA post-load snapshot.
 - **Entry anchors are immutable after create, so there is no entry-side hook** —
-  `EntryBean` has no anchor field; `createAnchor` fires only when unset. The API's
+  The entry editor has no anchor field; `createAnchor` fires only when unset. The API's
   `anchor` sets one at create only (`EntryFieldRules.isValidAnchor`).
   Migrated permalinks are manual rules. An anchor is unique per weblog
   (V035's index plus a lock at create; `database.md`, "Entry anchors").

@@ -138,9 +138,7 @@ for a yes/no answer); plus `CognitiveComplexity` and
   for numeric or abbreviated patterns.
 - `ExhaustiveSwitchHasDefault`: an enum switch covering every constant is a
   switch expression with no `default`, so a new constant is a compile error (a
-  switch statement is not checked; hence `EntryEditController.addStatusMessage`
-  is an expression whose arms are lambdas, which also keeps each `addMessage`
-  call scannable by `MessageArgumentEscapingTest`).
+  switch statement is not checked, so write the switch as an expression).
 - `UnnecessaryWarningSuppression`: a `@SuppressWarnings("PMD.X")` that no
   longer suppresses anything fails the build.
 - `AvoidFileStream`: open files with `Files.newInputStream(path)` /

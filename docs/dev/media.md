@@ -45,9 +45,8 @@ resolves through the index at the end of `CLAUDE.md`.
     back from its new bytes. The focal point is author-set and kept. The
     edit form's content type falls back to the file name's for a missing or
     `octet-stream` type, as uploads do (`MediaUploads.effectiveContentType`).
-    The edit form's **Replace file** input (`uploadedFile`, restored after
-    the Struts-era rework dropped it; `MediaJspStructureTest` pins it) is
-    the only way in: the API has no replace operation.
+    The API's replace operation (`PUT /v1/weblogs/{handle}/media/{id}/content`)
+    and the media screen's replace-file input are the way in.
   - Deriving (`updateThumbnail`): an image that cannot be read or decoded
     gets a WARN naming the file and no derived data; a store or commit
     failure propagates to the caller rather than passing as a thumbnail
@@ -56,9 +55,9 @@ resolves through the index at the end of `CLAUDE.md`.
     as `ImageDecoding.read` does (`FileContent.getInputStream()` opens a new
     file descriptor on every call).
 - **`MediaFile.originalPath`** is how a custom theme's `/resource/...` URLs
-  find the files theme import stored (`ResourceServlet`). The edit form shows
-  it, and `MediaFileBean.copyTo` copies it, only under
-  `mediafile.originalPathEdit.enabled` (default off).
+  find the files theme import stored (`ResourceServlet`). The React media
+  screen does not edit it; the `mediafile.originalPathEdit.enabled` setting
+  (default off) survives in `pressroom.properties` but no code reads it.
 - Crop (Stage 2 Wave 2): `MediaFileManager.cropMediaFile` destructively
   re-encodes the original (orientation composed first, atomic temp+move
   write) and regenerates the whole ladder + thumbnail + blurhash; stored
@@ -76,8 +75,8 @@ resolves through the index at the end of `CLAUDE.md`.
   the id is global, so it also refuses another weblog's file, the rule the
   API applies to `featuredImageId`. A pure
   visibility flag with no bypass of any kind. The share-link feature that
-  once punched a tokened hole through it (`ShareController`,
-  `roller_share_link`) is gone and not coming back. <!-- rebrand:keep -->
+  once punched a tokened hole through it (a `ShareController` and the
+  `roller_share_link` table) is gone and not coming back. <!-- rebrand:keep -->
 - **Alt text (W4): `MediaFile.altText`.** Before W4 every alt fell back to
   `MediaFile.getName()`, the filename. The chain:
   - `ImageShortcode`: an `alt` attribute **present** on the shortcode wins
@@ -98,32 +97,28 @@ resolves through the index at the end of `CLAUDE.md`.
   - **The filename stays the last fallback rather than `alt=""`**: empty alt
     asserts "decorative", wrong for a photograph, and would hide undescribed
     images from the marker.
-- **The media library (React; `MediaFileView.jsp` before wave 2) renders the "no alt text" marker from TWO `c:forEach`
-  loops**: `childFiles` (primary — the unpaged folder-browse view an author
-  sees on every visit) and `pager.items` (`MediaFileViewController` sets
-  `pager` only in `mediaFileView!search.rol`, so only after a search). Its
-  gate uses `fn:trim` so whitespace-only alt text counts as missing,
-  matching the renderer's `isNotBlank`, not EL's `empty`.
+- **The media library (React; it was `MediaFileView.jsp`) renders the "no alt text" marker** for both the
+  unpaged folder-browse view and search results. Its
+  gate trims, so whitespace-only alt text counts as missing,
+  matching the renderer's `isNotBlank`.
 - **Alt text is deliberately absent from the upload form**: it is per-image;
   one shared box across a thirty-file batch writes thirty wrong descriptions
   the marker then reports as done.
 - **`#showResponsiveImage`'s `$alt` stays caller-supplied.** Theme callers
   pass `$entry.title` for a featured image — right in a card context, not
   the file's own description. Do not "unify" it.
-- **Bulk upload (W4) was a form change only.** `MediaFileAddController.save`
+- **Bulk upload (W4) was a form change only.** The upload endpoint
   always bound `MultipartFile[]` and looped; the five-file ceiling was five
   `<input type="file">` elements. Now one `multiple` input plus a drop zone;
   `spring.servlet.multipart.max-request-size` is 1,000,000,000 B (parsed lazily since phase 5: see
   "Video, audio and captions"). The add form's inert
-  Name field went too (overwritten by the uploaded filename right after
-  `bean.copyTo`).
+  Name field went too (overwritten by the uploaded filename).
   **A batch is not a transaction**: `createMediaFile` reports quota and
   forbidden-extension refusals per file *without throwing*, so the
-  controller snapshots `PressroomMessages.getErrorCount()` around each call,
+  `MediaUploads` snapshots `PressroomMessages.getErrorCount()` around each call,
   and a partly-failed batch shows both what landed and what did not.
 - **`MediaFile.sharedForGallery` / `pressroom_mediafile.is_public` are gone** (`V024`).
-- "New entry from media" (`useMediaPrefill` in `EntryEditor.tsx`, once
-  `EntryAddWithMediaFileController`) seeds the draft with what the chooser
+- "New entry from media" (`useMediaPrefill` in `EntryEditor.tsx`) seeds the draft with what the chooser
   inserts (`mediaInsertText`): `[image id=".."]` for an image, `[file id=".."]`
   for anything else, never hand-built `<img>` or `<a>` markup, so alt text, the
   rendition ladder and the download card arrive through the normal path.

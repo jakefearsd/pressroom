@@ -1475,7 +1475,7 @@ name), and run `docker compose up -d caddy`. See [Analytics](#analytics).
 **App health check never turns green**
 
 The app needs a reachable, migrated Postgres to bootstrap
-(`WebloggerFactory.bootstrap()`), and it won't even start until the
+(`SpringWebloggerProvider.bootstrap()`), and it won't even start until the
 `provision` service has exited successfully — check
 `docker compose logs provision` first. If
 provisioning succeeded, confirm `.env`'s
