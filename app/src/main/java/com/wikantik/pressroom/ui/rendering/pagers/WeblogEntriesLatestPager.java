@@ -80,28 +80,30 @@ public class WeblogEntriesLatestPager extends QueriedEntriesPager {
      */
     @Override
     public List<WeblogEntryWrapper> getPinnedEntries() {
-        if (pinned == null) {
-            pinned = new ArrayList<>();
-            if (isHomeListing() && page == 0) {
-                try {
-                    WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(weblog)
-                            .status(WeblogEntry.PubStatus.PUBLISHED)
-                            .locale(locale)
-                            .until(new Date())
-                            .pinned(Boolean.TRUE)
-                            .max(MAX_PINNED);
-                    if (weblog.entryOrder() == EntryOrder.OLDEST) {
-                        wesc.oldestFirst();
-                    } else {
-                        wesc.newestFirst();
-                    }
-                    for (WeblogEntry entry : weblogger.getWeblogEntryManager().getWeblogEntries(wesc)) {
-                        pinned.add(WeblogEntryWrapper.wrap(entry, urlStrategy, weblogger));
-                    }
-                } catch (Exception e) {
-                    log.error("ERROR: getting pinned entries", e);
-                }
+        if (pinned != null) {
+            return pinned;
+        }
+        pinned = new ArrayList<>();
+        if (!isHomeListing() || page != 0) {
+            return pinned;
+        }
+        try {
+            WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(weblog)
+                    .status(WeblogEntry.PubStatus.PUBLISHED)
+                    .locale(locale)
+                    .until(new Date())
+                    .pinned(Boolean.TRUE)
+                    .max(MAX_PINNED);
+            if (weblog.entryOrder() == EntryOrder.OLDEST) {
+                wesc.oldestFirst();
+            } else {
+                wesc.newestFirst();
             }
+            for (WeblogEntry entry : weblogger.getWeblogEntryManager().getWeblogEntries(wesc)) {
+                pinned.add(WeblogEntryWrapper.wrap(entry, urlStrategy, weblogger));
+            }
+        } catch (Exception e) {
+            log.error("ERROR: getting pinned entries", e);
         }
         return pinned;
     }
