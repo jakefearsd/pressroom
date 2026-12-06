@@ -24,11 +24,9 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.pojos.WeblogEntry;
-import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 
 
@@ -44,19 +42,9 @@ public class WeblogEntriesPreviewPager extends WeblogEntriesPermalinkPager {
     private static final Logger log = LoggerFactory.getLogger(WeblogEntriesPreviewPager.class);
     
     
-    public WeblogEntriesPreviewPager(
-            URLStrategy        strat,
-            Weblogger          weblogger,
-            Weblog             weblog,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags,
-            int                page) {
+    public WeblogEntriesPreviewPager(EntriesPagerArgs args) {
         
-        super(strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+        super(args);
     }
     
     
@@ -64,26 +52,30 @@ public class WeblogEntriesPreviewPager extends WeblogEntriesPermalinkPager {
     public Map<Date, List<WeblogEntryWrapper>> getEntries() {
         if (entries == null) {
             try {
-                WeblogEntryManager wmgr = weblogger.getWeblogEntryManager();
-                currEntry = wmgr.getWeblogEntryByAnchor(weblog, entryAnchor);
-                if (currEntry != null) {
-
-                    // clone the entry since we don't want to work with the real pojo
-                    WeblogEntry tmpEntry = currEntry.copy();
-
-                    // set the pubtime to the current time if it is unset
-                    if(tmpEntry.getPubTime() == null) {
-                        tmpEntry.setPubTime(new Timestamp(System.currentTimeMillis()));
-                    }
-
-                    // store the entry in the collection
-                    entries = Map.of(tmpEntry.getPubTime(), List.of(WeblogEntryWrapper.wrap(tmpEntry, urlStrategy, weblogger)));
-                }
+                loadPreviewEntry();
             } catch (Exception e) {
                 log.error("ERROR: fetching entry", e);
             }
         }
         return entries;
     }
-    
+
+    /** Loads the entry named by the anchor as a copy keyed by its publication time; leaves the entries unset when it does not exist. */
+    private void loadPreviewEntry() throws WebloggerException {
+        WeblogEntryManager wmgr = weblogger.getWeblogEntryManager();
+        currEntry = wmgr.getWeblogEntryByAnchor(weblog, entryAnchor);
+        if (currEntry == null) {
+            return;
+        }
+        // clone the entry since we don't want to work with the real pojo
+        WeblogEntry tmpEntry = currEntry.copy();
+
+        // set the pubtime to the current time if it is unset
+        if (tmpEntry.getPubTime() == null) {
+            tmpEntry.setPubTime(new Timestamp(System.currentTimeMillis()));
+        }
+
+        // store the entry in the collection
+        entries = Map.of(tmpEntry.getPubTime(), List.of(WeblogEntryWrapper.wrap(tmpEntry, urlStrategy, weblogger)));
+    }
 }

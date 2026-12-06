@@ -155,9 +155,7 @@ public class RebuildWebsiteIndexOperation extends WriteToIndexOperation {
      */
     private void replaceDocuments(IndexWriter writer) throws WebloggerException, IOException {
         WeblogEntryManager weblogManager = pressroom.getWeblogEntryManager();
-        WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-        wesc.setWeblog(website);
-        wesc.setStatus(PubStatus.PUBLISHED);
+        WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(website).status(PubStatus.PUBLISHED);
         List<WeblogEntry> entries = weblogManager.getWeblogEntries(wesc);
         // read before the delete as the entries are: a failure rolls back the delete too
         List<WeblogPage> pages = indexablePages();

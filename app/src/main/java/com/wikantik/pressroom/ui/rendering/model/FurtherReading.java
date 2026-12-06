@@ -88,11 +88,10 @@ public final class FurtherReading {
     static FurtherReading of(WeblogEntry entry, URLStrategy urls, Weblogger weblogger)
             throws WebloggerException {
         WeblogEntryManager entries = weblogger.getWeblogEntryManager();
-        WeblogEntrySearchCriteria newest = new WeblogEntrySearchCriteria();
-        newest.setWeblog(entry.getWebsite());
-        newest.setStatus(PubStatus.PUBLISHED);
-        newest.setEndDate(new Date());
-        newest.setMaxResults(CANDIDATES);
+        WeblogEntrySearchCriteria newest = WeblogEntrySearchCriteria.forWeblog(entry.getWebsite())
+                .status(PubStatus.PUBLISHED)
+                .until(new Date())
+                .max(CANDIDATES);
         List<WeblogEntry> candidates = entries.getWeblogEntries(newest);
 
         boolean miles = MILE_COUNTRIES.contains(entry.getWebsite().getLocaleInstance().getCountry());

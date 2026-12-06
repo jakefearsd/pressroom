@@ -69,8 +69,8 @@ class WeblogEntriesPagerCharacterisationTest {
 
     @Test
     void dayPagerReportsItsOwnNavigationUrlsAndTitle() {
-        WeblogEntriesDayPager pager = new WeblogEntriesDayPager(
-                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, "20260818", null, null, 0);
+        WeblogEntriesDayPager pager = new WeblogEntriesDayPager(new EntriesPagerArgs(
+                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, "20260818", null, null, 0));
 
         assertNotNull(pager.getHomeLink(), "home link");
         assertNotNull(pager.getEntries(), "entries map");
@@ -79,8 +79,8 @@ class WeblogEntriesPagerCharacterisationTest {
 
     @Test
     void monthPagerReportsItsOwnNavigationUrlsAndTitle() {
-        WeblogEntriesMonthPager pager = new WeblogEntriesMonthPager(
-                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, "202608", null, null, 0);
+        WeblogEntriesMonthPager pager = new WeblogEntriesMonthPager(new EntriesPagerArgs(
+                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, "202608", null, null, 0));
 
         assertNotNull(pager.getHomeLink(), "home link");
         assertEquals(0, pager.getEntries().size(), "empty weblog has no entries");
@@ -93,8 +93,8 @@ class WeblogEntriesPagerCharacterisationTest {
         java.util.Locale original = java.util.Locale.getDefault();
         try {
             java.util.Locale.setDefault(java.util.Locale.US);
-            WeblogEntriesMonthPager pager = new WeblogEntriesMonthPager(
-                    urlStrategy, TestUtils.weblogger(), testWeblog, "fr", null, null, "202006", null, null, 0);
+            WeblogEntriesMonthPager pager = new WeblogEntriesMonthPager(new EntriesPagerArgs(
+                    urlStrategy, TestUtils.weblogger(), testWeblog, "fr", null, null, "202006", null, null, 0));
 
             String name = pager.getNextCollectionName();
             assertNotNull(name, "a past month has a following month");
@@ -106,8 +106,8 @@ class WeblogEntriesPagerCharacterisationTest {
 
     @Test
     void latestPagerReportsItsOwnNavigationUrlsAndTitle() {
-        WeblogEntriesLatestPager pager = new WeblogEntriesLatestPager(
-                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, null, null, null, 0);
+        WeblogEntriesLatestPager pager = new WeblogEntriesLatestPager(new EntriesPagerArgs(
+                urlStrategy, TestUtils.weblogger(), testWeblog, null, null, null, null, null, null, 0));
 
         assertNotNull(pager.getHomeLink(), "home link");
         assertEquals(0, pager.getEntries().size(), "empty weblog has no entries");

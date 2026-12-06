@@ -24,10 +24,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.business.EntryPins;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.pojos.EntryOrder;
-import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
@@ -50,19 +47,9 @@ public class WeblogEntriesLatestPager extends QueriedEntriesPager {
     private static final int MAX_PINNED = EntryPins.MAX_PER_WEBLOG;
 
     
-    public WeblogEntriesLatestPager(
-            URLStrategy        strat,
-            Weblogger          weblogger,
-            Weblog             weblog,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags,
-            int                page) {
+    public WeblogEntriesLatestPager(EntriesPagerArgs args) {
         
-        super(strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+        super(args);
         
         // initialize the pager collection
         getEntries();
@@ -97,16 +84,17 @@ public class WeblogEntriesLatestPager extends QueriedEntriesPager {
             pinned = new ArrayList<>();
             if (isHomeListing() && page == 0) {
                 try {
-                    WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-                    wesc.setWeblog(weblog);
-                    wesc.setStatus(WeblogEntry.PubStatus.PUBLISHED);
-                    wesc.setLocale(locale);
-                    wesc.setEndDate(new Date());
-                    wesc.setPinned(Boolean.TRUE);
-                    wesc.setMaxResults(MAX_PINNED);
-                    wesc.setSortOrder(weblog.entryOrder() == EntryOrder.OLDEST
-                            ? WeblogEntrySearchCriteria.SortOrder.ASCENDING
-                            : WeblogEntrySearchCriteria.SortOrder.DESCENDING);
+                    WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(weblog)
+                            .status(WeblogEntry.PubStatus.PUBLISHED)
+                            .locale(locale)
+                            .until(new Date())
+                            .pinned(Boolean.TRUE)
+                            .max(MAX_PINNED);
+                    if (weblog.entryOrder() == EntryOrder.OLDEST) {
+                        wesc.oldestFirst();
+                    } else {
+                        wesc.newestFirst();
+                    }
                     for (WeblogEntry entry : weblogger.getWeblogEntryManager().getWeblogEntries(wesc)) {
                         pinned.add(WeblogEntryWrapper.wrap(entry, urlStrategy, weblogger));
                     }

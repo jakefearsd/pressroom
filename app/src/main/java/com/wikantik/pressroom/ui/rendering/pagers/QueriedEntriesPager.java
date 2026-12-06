@@ -24,9 +24,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 
@@ -45,10 +42,8 @@ abstract class QueriedEntriesPager extends AbstractWeblogEntriesPager {
     /** Are there more pages? */
     private boolean more;
 
-    QueriedEntriesPager(URLStrategy strat, Weblogger weblogger, Weblog weblog, String locale,
-            String pageLink, String entryAnchor, String dateString, String catName,
-            List<String> tags, int page) {
-        super(strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+    QueriedEntriesPager(EntriesPagerArgs args) {
+        super(args);
     }
 
     /** Sets whatever range or filter is particular to this pager on the search. */

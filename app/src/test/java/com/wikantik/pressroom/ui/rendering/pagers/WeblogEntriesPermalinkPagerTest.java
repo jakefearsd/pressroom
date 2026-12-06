@@ -61,8 +61,8 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
     }
 
     private WeblogEntriesPermalinkPager pager(String anchor) {
-        return new WeblogEntriesPermalinkPager(urlStrategy, weblogger, weblog(), "en_US", null, anchor,
-                null, null, null, 0);
+        return new WeblogEntriesPermalinkPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog(), "en_US", null, anchor,
+                null, null, null, 0));
     }
 
     private static int entryCount(Map<Date, ? extends Collection<WeblogEntryWrapper>> entries) {
@@ -323,8 +323,8 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
                 .thenThrow(new WebloggerException("database is down"));
 
         withRuntimeConfig(() -> {
-            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(urlStrategy, weblogger,
-                    weblog(), "en_US", null, "draft", null, null, null, 0);
+            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(new EntriesPagerArgs(urlStrategy, weblogger,
+                    weblog(), "en_US", null, "draft", null, null, null, 0));
 
             assertNull(pager.getEntries(),
                     "A failed preview lookup must not propagate out of the pager");
@@ -369,8 +369,8 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
                         WeblogEntry.PubStatus.DRAFT));
 
         withRuntimeConfig(() -> {
-            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(urlStrategy, weblogger,
-                    weblog(), "en_US", null, "secret", null, null, null, 0);
+            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(new EntriesPagerArgs(urlStrategy, weblogger,
+                    weblog(), "en_US", null, "secret", null, null, null, 0));
 
             assertNotNull(pager.getEntries(), "A preview must render a draft");
             assertEquals(1, entryCount(pager.getEntries()));
@@ -399,8 +399,8 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
 
         withRuntimeConfig(() -> {
             Date before = new Date();
-            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(urlStrategy, weblogger,
-                    weblog(), "en_US", null, "draft", null, null, null, 0);
+            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(new EntriesPagerArgs(urlStrategy, weblogger,
+                    weblog(), "en_US", null, "draft", null, null, null, 0));
 
             Map<Date, ?> entries = pager.getEntries();
             assertNotNull(entries, "An unscheduled draft must still preview");
@@ -416,8 +416,8 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
         when(entryManager.getWeblogEntryByAnchor(any(), anyString())).thenReturn(null);
 
         withRuntimeConfig(() -> {
-            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(urlStrategy, weblogger,
-                    weblog(), "en_US", null, "does-not-exist", null, null, null, 0);
+            WeblogEntriesPreviewPager pager = new WeblogEntriesPreviewPager(new EntriesPagerArgs(urlStrategy, weblogger,
+                    weblog(), "en_US", null, "does-not-exist", null, null, null, 0));
 
             assertNull(pager.getEntries());
         });

@@ -73,36 +73,26 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     final List<String> tags;
     
     
-    public AbstractWeblogEntriesPager(
-            URLStrategy        strat,
-            Weblogger          weblogger,
-            Weblog             weblog,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags,
-            int                page) {
-        
-        this.urlStrategy = strat;
-        this.weblogger = weblogger;
-        
-        this.weblog = weblog;
-        this.locale = locale;
-        this.pageLink = pageLink;
-        this.entryAnchor = entryAnchor;
-        this.dateString = dateString;
-        this.catName = catName;
-        
-        this.tags = tags != null ? tags : Collections.emptyList();
+    public AbstractWeblogEntriesPager(EntriesPagerArgs args) {
+
+        this.urlStrategy = args.urlStrategy();
+        this.weblogger = args.weblogger();
+
+        this.weblog = args.weblog();
+        this.locale = args.locale();
+        this.pageLink = args.pageLink();
+        this.entryAnchor = args.entryAnchor();
+        this.dateString = args.dateString();
+        this.catName = args.catName();
+
+        this.tags = args.tags() != null ? args.tags() : Collections.emptyList();
         
         // make sure offset, length, and page are valid
         // an unreadable or non-positive limit takes the stock 30, never -1 (which made every page empty)
         int maxLength = ConfigSource.runtimeThenStatic().intOr("site.pages.maxEntries", 30, v -> v > 0);
         this.length = Math.min(weblog.getEntryDisplayCount(), maxLength);
         
-        this.page = Math.max(0, page);
+        this.page = Math.max(0, args.page());
         // NOTE: must multiply by the clamped field, not the raw parameter. The
         // page number arrives straight off the query string and is not clamped
         // by WeblogPageRequest, so ?page=-1 used to produce a negative offset.

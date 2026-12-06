@@ -22,11 +22,7 @@ package com.wikantik.pressroom.ui.rendering.pagers;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 import java.util.TimeZone;
-import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.util.DateUtil;
 
@@ -146,10 +142,8 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
     private Date nextPeriod;
     private Date prevPeriod;
 
-    protected WeblogEntriesPeriodPager(Period period, URLStrategy strat, Weblogger weblogger,
-            Weblog weblog, String locale, String pageLink, String entryAnchor, String dateString,
-            String catName, List<String> tags, int page) {
-        super(strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+    protected WeblogEntriesPeriodPager(Period period, EntriesPagerArgs args) {
+        super(args);
         this.period = period;
 
         TimeZone tz = weblog.getTimeZoneInstance();

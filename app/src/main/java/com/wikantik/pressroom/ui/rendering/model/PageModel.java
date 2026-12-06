@@ -30,6 +30,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -55,6 +56,7 @@ import com.wikantik.pressroom.pojos.wrapper.WeblogPageWrapper;
 import com.wikantik.pressroom.pojos.wrapper.WeblogWrapper;
 import com.wikantik.pressroom.ui.controllers.WeblogOwnership;
 import com.wikantik.pressroom.ui.rendering.FrontDoor;
+import com.wikantik.pressroom.ui.rendering.pagers.EntriesPagerArgs;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesDayPager;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesLatestPager;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesMonthPager;
@@ -200,18 +202,9 @@ public class PageModel implements Model {
             return urlStrategy.getWeblogEntryURL(weblog,
                     pageRequest.getLocale(), pageRequest.getWeblogAnchor(), true);
         }
-        if (pageRequest.getPageSlug() != null) {
-            WeblogPage page = pageRequest.getWeblogPageContent();
-            if (page != null) {
-                if (isHttpOrHttps(page.getCanonicalUrl())) {
-                    return page.getCanonicalUrl();
-                }
-                // The one page-URL rule, absolute like every other branch
-                // here (URLModel#staticPage asks for the relative form): the
-                // blog root while this is its front page, at the root and at
-                // the page's own slug alike.
-                return urlStrategy.getWeblogStaticPageURL(weblog, page, true);
-            }
+        String staticPageUrl = staticPageCanonicalUrl();
+        if (staticPageUrl != null) {
+            return staticPageUrl;
         }
         if (weblog.isSiteSpace() && FrontDoor.DISCOVERY_TEMPLATE.equals(pageRequest.getWeblogPageName())) {
             // the discovery front page's one address is /, the site root
@@ -226,6 +219,25 @@ public class PageModel implements Model {
         return urlStrategy.getWeblogCollectionURL(weblog, pageRequest.getLocale(),
                 pageRequest.getWeblogCategoryName(), pageRequest.getWeblogDate(),
                 pageRequest.getTags(), pageRequest.getPageNum(), true);
+    }
+
+    /** The canonical URL of the static page this request names, or null when it names none that exists. */
+    private String staticPageCanonicalUrl() {
+        if (pageRequest.getPageSlug() == null) {
+            return null;
+        }
+        WeblogPage page = pageRequest.getWeblogPageContent();
+        if (page == null) {
+            return null;
+        }
+        if (isHttpOrHttps(page.getCanonicalUrl())) {
+            return page.getCanonicalUrl();
+        }
+        // The one page-URL rule, absolute like every other branch
+        // of getCanonicalUrl (URLModel#staticPage asks for the relative form):
+        // the blog root while this is its front page, at the root and at the
+        // page's own slug alike.
+        return urlStrategy.getWeblogStaticPageURL(weblog, page, true);
     }
 
     /**
@@ -744,7 +756,7 @@ public class PageModel implements Model {
         String dateString = pageRequest.getWeblogDate();
 
         // determine which mode to use
-        PagerConstructor mode;
+        Function<EntriesPagerArgs, WeblogEntriesPager> mode;
         if (pageRequest.getWeblogAnchor() != null) {
             mode = WeblogEntriesPermalinkPager::new;
         } else if (dateString != null && dateString.length() == 8) {
@@ -754,24 +766,8 @@ public class PageModel implements Model {
         } else {
             mode = WeblogEntriesLatestPager::new;
         }
-        return mode.create(
-                urlStrategy, weblogger,
-                weblog,
-                pageRequest.getLocale(),
-                pageRequest.getWeblogPageName(),
-                pageRequest.getWeblogAnchor(),
-                pageRequest.getWeblogDate(),
-                query.category(),
-                query.tags(),
-                pageRequest.getPageNum());
-    }
-
-    /** The constructor all the entries pagers share. */
-    @FunctionalInterface
-    protected interface PagerConstructor {
-        WeblogEntriesPager create(URLStrategy strat, Weblogger weblogger, Weblog weblog,
-                String locale, String pageLink, String entryAnchor, String dateString,
-                String catName, List<String> tags, int page);
+        return mode.apply(EntriesPagerArgs.of(urlStrategy, weblogger, weblog, pageRequest,
+                query.category(), query.tags()));
     }
 
     /**

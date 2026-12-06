@@ -440,9 +440,7 @@ public final class WeblogWrapper {
      * @param length Max entries to return (1-100)
      */
     public List<WeblogEntryWrapper> getRecentWeblogEntries(String cat, int length) {
-        WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-        wesc.setCatName("nil".equals(cat) ? null : cat);
-        return recentEntries(wesc, length);
+        return recentEntries(new WeblogEntrySearchCriteria().category("nil".equals(cat) ? null : cat), length);
     }
     
     
@@ -452,9 +450,8 @@ public final class WeblogWrapper {
      * @param length Max entries to return (1-100)
      */
     public List<WeblogEntryWrapper> getRecentWeblogEntriesByTag(String tag, int length) {
-        WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-        wesc.setTags(tag != null && !"nil".equals(tag) ? List.of(tag) : Collections.emptyList());
-        return recentEntries(wesc, length);
+        return recentEntries(new WeblogEntrySearchCriteria()
+                .tagged(tag != null && !"nil".equals(tag) ? List.of(tag) : Collections.emptyList()), length);
     }
 
     /**

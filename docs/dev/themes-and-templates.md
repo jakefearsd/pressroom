@@ -913,6 +913,10 @@ showSiteMasthead and showSiteFooter macros.
 - The empty and error lines stay in each theme; the empty line shows only
   when neither this blog nor another has a match.
 - `SearchResultsPager.getEntries()` is an empty map (interface only).
+- The entries pagers (latest, permalink, preview, day, month, list) are built
+  from one `EntriesPagerArgs` record (`EntriesPagerArgs.of(..., request, cat,
+  tags)` takes the page request's own fields); templates reach pagers through
+  their getters, never a constructor.
 
 ### The search boxes
 

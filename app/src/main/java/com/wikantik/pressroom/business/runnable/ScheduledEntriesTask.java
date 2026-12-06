@@ -74,9 +74,9 @@ public class ScheduledEntriesTask extends PressroomTaskWithLeasing {
             log.debug("looking up scheduled entries older than {}", now);
 
             // get all published entries older than current time
-            WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-            wesc.setEndDate(now);
-            wesc.setStatus(PubStatus.SCHEDULED);
+            WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria()
+                    .until(now)
+                    .status(PubStatus.SCHEDULED);
             List<String> dueIds = new ArrayList<>();
             for (WeblogEntry entry : wMgr.getWeblogEntries(wesc)) {
                 dueIds.add(entry.getId());

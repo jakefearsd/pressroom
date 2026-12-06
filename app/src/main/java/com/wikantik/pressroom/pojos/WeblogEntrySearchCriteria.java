@@ -222,4 +222,107 @@ public class WeblogEntrySearchCriteria {
         this.maxResults = maxResults;
     }
 
+    // Fluent forms: each sets what the setter of the same field sets and
+    // returns this, so a query reads as one expression.
+
+    /** A query scoped to one weblog (or, for null, to all of them). */
+    public static WeblogEntrySearchCriteria forWeblog(Weblog weblog) {
+        return new WeblogEntrySearchCriteria().weblog(weblog);
+    }
+
+    /** Restricts to a weblog; fluent {@link #setWeblog}. */
+    public WeblogEntrySearchCriteria weblog(Weblog value) {
+        this.weblog = value;
+        return this;
+    }
+
+    /** Restricts to an author; fluent {@link #setUser}. */
+    public WeblogEntrySearchCriteria byUser(User value) {
+        this.user = value;
+        return this;
+    }
+
+    /** Entries from this date on; fluent {@link #setStartDate}. */
+    public WeblogEntrySearchCriteria from(Date value) {
+        this.startDate = value;
+        return this;
+    }
+
+    /** Entries up to this date; fluent {@link #setEndDate}. */
+    public WeblogEntrySearchCriteria until(Date value) {
+        this.endDate = value;
+        return this;
+    }
+
+    /** Restricts to a category name (null for all); fluent {@link #setCatName}. */
+    public WeblogEntrySearchCriteria category(String name) {
+        this.catName = name;
+        return this;
+    }
+
+    /** Entries carrying any of these tags; fluent {@link #setTags}. */
+    public WeblogEntrySearchCriteria tagged(List<String> value) {
+        this.tags = value;
+        return this;
+    }
+
+    /** Restricts to a publication status; fluent {@link #setStatus}. */
+    public WeblogEntrySearchCriteria status(PubStatus value) {
+        this.status = value;
+        return this;
+    }
+
+    /** Whether a query naming no status still sees trash; fluent {@link #setIncludeTrashed}. */
+    public WeblogEntrySearchCriteria includingTrash(boolean value) {
+        this.includeTrashed = value;
+        return this;
+    }
+
+    /** Text appearing in the entry text or summary; fluent {@link #setText}. */
+    public WeblogEntrySearchCriteria containing(String value) {
+        this.text = value;
+        return this;
+    }
+
+    /** The date field to sort by; fluent {@link #setSortBy}. */
+    public WeblogEntrySearchCriteria sortedBy(SortBy value) {
+        this.sortBy = value;
+        return this;
+    }
+
+    /** Sorts newest first (the default, stated); fluent {@link #setSortOrder}. */
+    public WeblogEntrySearchCriteria newestFirst() {
+        this.sortOrder = SortOrder.DESCENDING;
+        return this;
+    }
+
+    /** Sorts oldest first; fluent {@link #setSortOrder}. */
+    public WeblogEntrySearchCriteria oldestFirst() {
+        this.sortOrder = SortOrder.ASCENDING;
+        return this;
+    }
+
+    /** TRUE for only pinned entries, FALSE for only unpinned, null for any; fluent {@link #setPinned}. */
+    public WeblogEntrySearchCriteria pinned(Boolean value) {
+        this.pinned = value;
+        return this;
+    }
+
+    /** Restricts to a locale; fluent {@link #setLocale}. */
+    public WeblogEntrySearchCriteria locale(String value) {
+        this.locale = value;
+        return this;
+    }
+
+    /** Skips this many results (paging); fluent {@link #setOffset}. */
+    public WeblogEntrySearchCriteria offset(int value) {
+        this.offset = value;
+        return this;
+    }
+
+    /** Returns at most this many results; fluent {@link #setMaxResults}. */
+    public WeblogEntrySearchCriteria max(int value) {
+        this.maxResults = value;
+        return this;
+    }
 }

@@ -99,13 +99,13 @@ class WeblogEntriesArchivePagerTest extends EntriesPagerTestSupport {
     }
 
     private WeblogEntriesMonthPager monthPager(Weblog weblog, String dateString, int page) {
-        return new WeblogEntriesMonthPager(urlStrategy, weblogger, weblog, "en_US", null, null,
-                dateString, null, null, page);
+        return new WeblogEntriesMonthPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog, "en_US", null, null,
+                dateString, null, null, page));
     }
 
     private WeblogEntriesDayPager dayPager(Weblog weblog, String dateString, int page) {
-        return new WeblogEntriesDayPager(urlStrategy, weblogger, weblog, "en_US", null, null, dateString,
-                null, null, page);
+        return new WeblogEntriesDayPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog, "en_US", null, null, dateString,
+                null, null, page));
     }
 
     // ------------------------------------------------------------ month pager
@@ -168,8 +168,8 @@ class WeblogEntriesArchivePagerTest extends EntriesPagerTestSupport {
         Weblog weblog = weblog();
         when(entryManager.getWeblogEntryObjectMap(any())).thenReturn(Map.of());
 
-        withRuntimeConfig(() -> new WeblogEntriesMonthPager(urlStrategy, weblogger, weblog, "en_US", null,
-                null, PAST_MONTH, "Java", List.of("testing"), 1));
+        withRuntimeConfig(() -> new WeblogEntriesMonthPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog, "en_US", null,
+                null, PAST_MONTH, "Java", List.of("testing"), 1)));
 
         ArgumentCaptor<WeblogEntrySearchCriteria> criteria =
                 ArgumentCaptor.forClass(WeblogEntrySearchCriteria.class);
@@ -359,8 +359,8 @@ class WeblogEntriesArchivePagerTest extends EntriesPagerTestSupport {
         Weblog weblog = weblog();
         when(entryManager.getWeblogEntryObjectMap(any())).thenReturn(Map.of());
 
-        withRuntimeConfig(() -> new WeblogEntriesDayPager(urlStrategy, weblogger, weblog, "en_US", null,
-                null, PAST_DAY, "Java", List.of("testing"), 1));
+        withRuntimeConfig(() -> new WeblogEntriesDayPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog, "en_US", null,
+                null, PAST_DAY, "Java", List.of("testing"), 1)));
 
         ArgumentCaptor<WeblogEntrySearchCriteria> criteria =
                 ArgumentCaptor.forClass(WeblogEntrySearchCriteria.class);

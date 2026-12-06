@@ -19,26 +19,11 @@
 
 package com.wikantik.pressroom.ui.rendering.pagers;
 
-import java.util.List;
-import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.Weblog;
 
 /** A pager over one month of entries. */
 public class WeblogEntriesMonthPager extends WeblogEntriesPeriodPager {
 
-    public WeblogEntriesMonthPager(
-            URLStrategy        strat,
-            Weblogger          weblogger,
-            Weblog             weblog,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags,
-            int                page) {
-        super(Period.MONTH, strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString,
-                catName, tags, page);
+    public WeblogEntriesMonthPager(EntriesPagerArgs args) {
+        super(Period.MONTH, args);
     }
 }

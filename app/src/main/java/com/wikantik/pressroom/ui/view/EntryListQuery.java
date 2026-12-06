@@ -106,25 +106,24 @@ public final class EntryListQuery {
      */
     public static EntryListPage run(WeblogEntryManager manager, Weblog weblog, Filters filters, int offset,
                                     int limit) throws WebloggerException {
-        WeblogEntrySearchCriteria criteria = new WeblogEntrySearchCriteria();
-        criteria.setWeblog(weblog);
-        criteria.setStatus(filters.status());
-        // The only way to see the trash, and only when asked for by name --
-        // WeblogEntrySearchCriteria.includeTrashed defaults to false, which is
-        // the safety property: a caller naming no status gets it untouched.
-        criteria.setIncludeTrashed(includesTrash(filters.status()));
-        criteria.setCatName(filters.category());
-        criteria.setTags(filters.tags());
-        criteria.setText(filters.text());
-        criteria.setLocale(filters.locale());
-        criteria.setStartDate(filters.startDate());
-        criteria.setEndDate(filters.endDate());
+        WeblogEntrySearchCriteria criteria = WeblogEntrySearchCriteria.forWeblog(weblog)
+                .status(filters.status())
+                // The only way to see the trash, and only when asked for by name --
+                // WeblogEntrySearchCriteria.includeTrashed defaults to false, which is
+                // the safety property: a caller naming no status gets it untouched.
+                .includingTrash(includesTrash(filters.status()))
+                .category(filters.category())
+                .tagged(filters.tags())
+                .containing(filters.text())
+                .locale(filters.locale())
+                .from(filters.startDate())
+                .until(filters.endDate())
+                .offset(offset)
+                // One extra row decides hasMore without a second count query.
+                .max(limit + 1);
         if (filters.sortBy() != null) {
-            criteria.setSortBy(filters.sortBy());
+            criteria.sortedBy(filters.sortBy());
         }
-        criteria.setOffset(offset);
-        // One extra row decides hasMore without a second count query.
-        criteria.setMaxResults(limit + 1);
 
         List<WeblogEntry> found = manager.getWeblogEntries(criteria);
         boolean hasMore = found.size() > limit;

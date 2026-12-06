@@ -23,6 +23,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BlogStanding;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
+import com.wikantik.pressroom.ui.rendering.pagers.EntriesPagerArgs;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesLatestPager;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesPager;
 import com.wikantik.pressroom.ui.rendering.pagers.WeblogEntriesPreviewPager;
@@ -96,29 +97,12 @@ public class PreviewPageModel extends PageModel {
             anchor = previewRequest.getWeblogAnchor();
         }
 
+        EntriesPagerArgs args = EntriesPagerArgs.of(urlStrategy, weblogger, previewRequest.getWeblog(),
+                previewRequest, null, query.tags());
         if (anchor != null) {
-            return new WeblogEntriesPreviewPager(
-                    urlStrategy, weblogger,
-                    previewRequest.getWeblog(),
-                    previewRequest.getLocale(),
-                    previewRequest.getWeblogPageName(),
-                    anchor,
-                    previewRequest.getWeblogDate(),
-                    null,
-                    query.tags(),
-                    previewRequest.getPageNum());
-        } else {
-            return new WeblogEntriesLatestPager(
-                    urlStrategy, weblogger,
-                    previewRequest.getWeblog(),
-                    previewRequest.getLocale(),
-                    previewRequest.getWeblogPageName(),
-                    previewRequest.getWeblogAnchor(),
-                    previewRequest.getWeblogDate(),
-                    null,
-                    query.tags(),
-                    previewRequest.getPageNum());
+            return new WeblogEntriesPreviewPager(args.withEntryAnchor(anchor));
         }
+        return new WeblogEntriesLatestPager(args);
     }
 
 }

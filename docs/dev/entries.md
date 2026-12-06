@@ -532,7 +532,11 @@ at runtime while unit tests (which call the method directly) pass;
 `GET /v1/weblogs/{handle}/entries` (the React list's source) builds its query
 through `EntryListQuery` (`ui.view`): filters in, `WeblogEntrySearchCriteria`
 and the trash rule (trash only when `TRASHED` is asked for by name) inside, one
-extra row fetched to answer "more?", an `EntryListPage` out. The API parses
+extra row fetched to answer "more?", an `EntryListPage` out.
+A query is built fluently, `WeblogEntrySearchCriteria.forWeblog(w).status(..)
+.category(..).newestFirst().max(n)`; each fluent method sets what the
+same-named-field setter sets (the void setters stay for the JPA code and the
+tests), and the trash rule is unchanged. The API parses
 its own parameters strictly: an unknown `status` is 400
 (`EntryDtos.parseFilterStatus`), and `Paging.requireRange` rejects a negative
 `offset` or a `limit` below 1 (it was a 500 from `setFirstResult`; `limit=-2`

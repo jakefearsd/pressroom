@@ -98,16 +98,15 @@ public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
             startDate = cal.getTime();
         }
 
-        WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-        wesc.setWeblog(queryWeblog);
-        wesc.setUser(queryUser);
-        wesc.setStartDate(startDate);
-        wesc.setCatName(queryCat);
-        wesc.setTags(queryTags);
-        wesc.setStatus(WeblogEntry.PubStatus.PUBLISHED);
-        wesc.setLocale(locale);
-        wesc.setOffset(offset);
-        wesc.setMaxResults(limit);
+        WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(queryWeblog)
+                .byUser(queryUser)
+                .from(startDate)
+                .category(queryCat)
+                .tagged(queryTags)
+                .status(WeblogEntry.PubStatus.PUBLISHED)
+                .locale(locale)
+                .offset(offset)
+                .max(limit);
 
         return weblogger.getWeblogEntryManager()
                 .getWeblogEntries(wesc).stream()
@@ -130,26 +129,29 @@ public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
             // getItems() can never return null -- it always returns the
             // cached `entries` list or a freshly built (possibly empty) one
             // -- so only emptiness needs checking here.
-            List<WeblogEntryWrapper> items = getItems();
-            if (!items.isEmpty()) {
-                Timestamp newest = items.get(0).getUpdateTime();
-                for (WeblogEntryWrapper e : items) {
-                    if (e.getUpdateTime().after(newest)) {
-                        // NOTE: must store the update time we just compared. Storing
-                        // the publication time instead dragged the running maximum
-                        // back to a much older instant for any entry published long
-                        // ago and edited recently, so the site-wide feed advertised
-                        // an <updated> older than its own entries and aggregators
-                        // holding a newer If-Modified-Since never saw the change.
-                        newest = e.getUpdateTime();
-                    }
-                }
-                lastUpdated = new Date(newest.getTime());
-            } else {
-                // no update so we assume it's brand new
-                lastUpdated = new Date();
-            }
+            lastUpdated = newestUpdate(getItems());
         }
         return lastUpdated;
+    }
+
+    /** The latest update time among the items, or now when there are none (brand new). */
+    private static Date newestUpdate(List<WeblogEntryWrapper> items) {
+        if (items.isEmpty()) {
+            // no update so we assume it's brand new
+            return new Date();
+        }
+        Timestamp newest = items.get(0).getUpdateTime();
+        for (WeblogEntryWrapper e : items) {
+            if (e.getUpdateTime().after(newest)) {
+                // NOTE: must store the update time we just compared. Storing
+                // the publication time instead dragged the running maximum
+                // back to a much older instant for any entry published long
+                // ago and edited recently, so the site-wide feed advertised
+                // an <updated> older than its own entries and aggregators
+                // holding a newer If-Modified-Since never saw the change.
+                newest = e.getUpdateTime();
+            }
+        }
+        return new Date(newest.getTime());
     }
 }

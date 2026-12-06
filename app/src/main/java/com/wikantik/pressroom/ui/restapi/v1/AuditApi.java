@@ -103,14 +103,13 @@ public class AuditApi extends BaseApiController implements UISecurityEnforced {
             throw ApiException.problemOnField("status", ProblemCode.AUDIT_TRASHED_NOT_COVERED);
         }
 
-        WeblogEntrySearchCriteria criteria = new WeblogEntrySearchCriteria();
-        criteria.setWeblog(weblog);
-        criteria.setStatus(filterStatus);
-        // Unreachable false: filterStatus can never be TRASHED past the
-        // guard above, but this stays explicit (rather than omitted) so a
-        // future change to the guard cannot silently flip the default this
-        // relies on -- includeTrashed's own default is false regardless.
-        criteria.setIncludeTrashed(false);
+        // includingTrash(false) is unreachable-true: filterStatus can never be
+        // TRASHED past the guard above, but it stays explicit (rather than
+        // omitted) so a future change to the guard cannot silently flip the
+        // default this relies on -- includeTrashed's own default is false regardless.
+        WeblogEntrySearchCriteria criteria = WeblogEntrySearchCriteria.forWeblog(weblog)
+                .status(filterStatus)
+                .includingTrash(false);
 
         List<WeblogEntry> found = weblogger.getWeblogEntryManager().getWeblogEntries(criteria);
         // Duplicates are among the PUBLISHED entries whatever status is
@@ -171,10 +170,9 @@ public class AuditApi extends BaseApiController implements UISecurityEnforced {
 
     /** Every published entry of the weblog: what a title or description must differ from. */
     private List<WeblogEntry> publishedEntries(Weblog weblog) throws WebloggerException {
-        WeblogEntrySearchCriteria criteria = new WeblogEntrySearchCriteria();
-        criteria.setWeblog(weblog);
-        criteria.setStatus(WeblogEntry.PubStatus.PUBLISHED);
-        criteria.setIncludeTrashed(false);
+        WeblogEntrySearchCriteria criteria = WeblogEntrySearchCriteria.forWeblog(weblog)
+                .status(WeblogEntry.PubStatus.PUBLISHED)
+                .includingTrash(false);
         return weblogger.getWeblogEntryManager().getWeblogEntries(criteria);
     }
 

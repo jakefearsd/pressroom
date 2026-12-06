@@ -52,8 +52,8 @@ import static org.mockito.Mockito.when;
 class WeblogEntriesLatestPagerTest extends EntriesPagerTestSupport {
 
     private WeblogEntriesLatestPager pager(int page) {
-        return new WeblogEntriesLatestPager(urlStrategy, weblogger, weblog(), "en_US", null, null, null,
-                null, null, page);
+        return new WeblogEntriesLatestPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog(), "en_US", null, null, null,
+                null, null, page));
     }
 
     /** Entries grouped into days, as getWeblogEntryObjectMap returns them. */
@@ -188,8 +188,8 @@ class WeblogEntriesLatestPagerTest extends EntriesPagerTestSupport {
         com.wikantik.pressroom.pojos.Weblog weblog = weblog();
         when(entryManager.getWeblogEntryObjectMap(any())).thenReturn(Map.of());
 
-        withRuntimeConfig(() -> new WeblogEntriesLatestPager(urlStrategy, weblogger, weblog, "en_US", null,
-                null, null, "Java", List.of("testing"), 0));
+        withRuntimeConfig(() -> new WeblogEntriesLatestPager(new EntriesPagerArgs(urlStrategy, weblogger, weblog, "en_US", null,
+                null, null, "Java", List.of("testing"), 0)));
 
         ArgumentCaptor<WeblogEntrySearchCriteria> criteria =
                 ArgumentCaptor.forClass(WeblogEntrySearchCriteria.class);
@@ -253,8 +253,8 @@ class WeblogEntriesLatestPagerTest extends EntriesPagerTestSupport {
 
     private WeblogEntriesLatestPager pagerFor(com.wikantik.pressroom.pojos.Weblog blog, String cat,
             List<String> tags, int page) {
-        return new WeblogEntriesLatestPager(urlStrategy, weblogger, blog, "en_US", null, null, null,
-                cat, tags, page);
+        return new WeblogEntriesLatestPager(new EntriesPagerArgs(urlStrategy, weblogger, blog, "en_US", null, null, null,
+                cat, tags, page));
     }
 
     private static com.wikantik.pressroom.pojos.Weblog oldestFirstBlog() {

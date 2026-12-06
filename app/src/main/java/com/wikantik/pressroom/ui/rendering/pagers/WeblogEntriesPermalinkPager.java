@@ -24,12 +24,9 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
-import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.business.StrandPlace;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
@@ -54,19 +51,9 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
     Map<Date, List<WeblogEntryWrapper>> entries;
     
     
-    public WeblogEntriesPermalinkPager(
-            URLStrategy        strat,
-            Weblogger          weblogger,
-            Weblog             weblog,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags,
-            int                page) {
+    public WeblogEntriesPermalinkPager(EntriesPagerArgs args) {
         
-        super(strat, weblogger, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+        super(args);
         
         getEntries();
     }

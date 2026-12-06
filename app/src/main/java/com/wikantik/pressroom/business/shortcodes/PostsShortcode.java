@@ -106,13 +106,12 @@ public class PostsShortcode implements ShortcodeHandler {
     }
 
     private List<WeblogEntry> newest(Weblog weblog, int count, String category) throws WebloggerException {
-        WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();
-        wesc.setWeblog(weblog);
-        wesc.setStatus(WeblogEntry.PubStatus.PUBLISHED);
-        wesc.setSortBy(WeblogEntrySearchCriteria.SortBy.PUBLICATION_TIME);
-        wesc.setSortOrder(WeblogEntrySearchCriteria.SortOrder.DESCENDING);
-        wesc.setMaxResults(count);
-        wesc.setCatName(category);
+        WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(weblog)
+                .status(WeblogEntry.PubStatus.PUBLISHED)
+                .sortedBy(WeblogEntrySearchCriteria.SortBy.PUBLICATION_TIME)
+                .newestFirst()
+                .max(count)
+                .category(category);
         return weblogger.getWeblogEntryManager().getWeblogEntries(wesc);
     }
 

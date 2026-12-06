@@ -77,7 +77,7 @@ class AbstractWeblogEntriesPagerTest {
         FixedEntriesPager(URLStrategy strat, Weblog weblog, String locale, String pageLink,
                 String entryAnchor, String dateString, String catName, List<String> tags,
                 int page, boolean more) {
-            super(strat, NO_TIER, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page);
+            super(new EntriesPagerArgs(strat, NO_TIER, weblog, locale, pageLink, entryAnchor, dateString, catName, tags, page));
             this.more = more;
         }
 
@@ -111,7 +111,7 @@ class AbstractWeblogEntriesPagerTest {
     private static final class DefaultEntriesPager extends AbstractWeblogEntriesPager {
 
         DefaultEntriesPager(URLStrategy strat, Weblog weblog) {
-            super(strat, NO_TIER, weblog, "en_US", null, null, null, null, null, 0);
+            super(new EntriesPagerArgs(strat, NO_TIER, weblog, "en_US", null, null, null, null, null, 0));
         }
 
         @Override
