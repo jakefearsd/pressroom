@@ -40,6 +40,7 @@ import com.wikantik.pressroom.util.cache.Cache;
 import com.wikantik.pressroom.util.cache.CacheHandler;
 import com.wikantik.pressroom.util.cache.CacheManager;
 import com.wikantik.pressroom.util.cache.ExpiringCacheEntry;
+import com.wikantik.pressroom.util.cache.NoOpCache;
 import com.wikantik.pressroom.util.cache.LazyExpiringCacheEntry;
 
 
@@ -55,8 +56,8 @@ public final class SiteWideCache implements CacheHandler {
     public static final String CACHE_ID = "cache.sitewide";
     
     // keep cached content
-    private boolean cacheEnabled = true;
-    private Cache contentCache;
+    private final boolean cacheEnabled;
+    private final Cache contentCache;
     
     // keep a cached version of last expired time
     private ExpiringCacheEntry lastUpdateTime;
@@ -122,6 +123,7 @@ public final class SiteWideCache implements CacheHandler {
         if(cacheEnabled) {
             contentCache = CacheManager.constructCache(this, cacheProps);
         } else {
+            contentCache = NoOpCache.INSTANCE;
             log.warn("Caching has been DISABLED");
         }
     }
@@ -146,10 +148,6 @@ public final class SiteWideCache implements CacheHandler {
     
     public Object get(String key) {
         
-        if (!cacheEnabled) {
-            return null;
-        }
-        
         LazyExpiringCacheEntry stored = (LazyExpiringCacheEntry) contentCache.get(key);
         Object entry = stored == null ? null : stored.getValue(invalidations.get());
         
@@ -170,20 +168,12 @@ public final class SiteWideCache implements CacheHandler {
      */
     public void put(String key, Object value, long renderedFrom) {
         
-        if (!cacheEnabled) {
-            return;
-        }
-        
         contentCache.put(key, new LazyExpiringCacheEntry(value, renderedFrom));
         log.debug("PUT {}", key);
     }
 
     
     public void remove(String key) {
-        
-        if (!cacheEnabled) {
-            return;
-        }
         
         contentCache.remove(key);
         log.debug("REMOVE {}", key);
@@ -192,14 +182,9 @@ public final class SiteWideCache implements CacheHandler {
     
     public void clear() {
         
-        if (!cacheEnabled) {
-            return;
+        if (expireAll()) {
+            log.debug("CLEAR");
         }
-        
-        invalidations.incrementAndGet();
-        contentCache.clear();
-        this.lastUpdateTime = null;
-        log.debug("CLEAR");
     }
     
     
@@ -313,14 +298,7 @@ public final class SiteWideCache implements CacheHandler {
      */
     @Override
     public void invalidate(WeblogEntry entry) {
-        
-        if (!cacheEnabled) {
-            return;
-        }
-        
-        invalidations.incrementAndGet();
-        this.contentCache.clear();
-        this.lastUpdateTime = null;
+        expireAll();
     }
     
     
@@ -329,17 +307,27 @@ public final class SiteWideCache implements CacheHandler {
      */
     @Override
     public void invalidate(Weblog website) {
-        
-        if (!cacheEnabled) {
-            return;
-        }
-        
-        invalidations.incrementAndGet();
-        this.contentCache.clear();
-        this.lastUpdateTime = null;
+        expireAll();
     }
     
     
+    /**
+     * Drops everything cached and moves the invalidation version. A disabled
+     * cache has nothing to drop and its version stays put.
+     *
+     * @return whether anything was expired, i.e. the cache is enabled
+     */
+    private boolean expireAll() {
+        if (!cacheEnabled) {
+            return false;
+        }
+        invalidations.incrementAndGet();
+        contentCache.clear();
+        this.lastUpdateTime = null;
+        return true;
+    }
+
+
     /**
      * A user profile has changed.
      */

@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.util.cache.Cache;
 import com.wikantik.pressroom.util.cache.CacheManager;
+import com.wikantik.pressroom.util.cache.NoOpCache;
 import com.wikantik.pressroom.util.cache.LazyExpiringCacheEntry;
 
 /**
@@ -57,7 +58,6 @@ import com.wikantik.pressroom.util.cache.LazyExpiringCacheEntry;
 abstract class LazyExpiringRenderCache {
 
     private final Logger log;
-    private final boolean cacheEnabled;
     private final Cache contentCache;
 
     /**
@@ -65,15 +65,13 @@ abstract class LazyExpiringRenderCache {
      *                     {@code <cacheId>.*} property is passed to the cache
      *                     factory, so reading the wrong prefix here would
      *                     silently resize the cache
-     * @param cacheEnabled false makes every operation a no-op, and leaves no
-     *                     backing Cache to touch -- which is why each method
-     *                     checks it before dereferencing anything
+     * @param cacheEnabled false makes every operation a no-op: the cache then
+     *                     holds a {@link NoOpCache} instead of a real store
      * @param log          the concrete cache's logger
      */
     protected LazyExpiringRenderCache(String cacheId, boolean cacheEnabled, Logger log) {
 
         this.log = log;
-        this.cacheEnabled = cacheEnabled;
 
         Map<String, String> cacheProps = new HashMap<>();
         cacheProps.put("id", cacheId);
@@ -96,7 +94,7 @@ abstract class LazyExpiringRenderCache {
             // lazy expiry their only eviction path
             this.contentCache = CacheManager.constructCache(null, cacheProps);
         } else {
-            this.contentCache = null;
+            this.contentCache = NoOpCache.INSTANCE;
             log.warn("Caching has been DISABLED");
         }
     }
@@ -107,10 +105,6 @@ abstract class LazyExpiringRenderCache {
      * rendered from an older {@code lastModified} than the one current now.
      */
     public Object get(String key, long lastModified) {
-
-        if (!cacheEnabled) {
-            return null;
-        }
 
         Object entry = null;
 
@@ -137,29 +131,17 @@ abstract class LazyExpiringRenderCache {
      */
     public void put(String key, Object value, long basis) {
 
-        if (!cacheEnabled) {
-            return;
-        }
-
         contentCache.put(key, new LazyExpiringCacheEntry(value, basis));
         log.debug("PUT {}", key);
     }
 
     public void remove(String key) {
 
-        if (!cacheEnabled) {
-            return;
-        }
-
         contentCache.remove(key);
         log.debug("REMOVE {}", key);
     }
 
     public void clear() {
-
-        if (!cacheEnabled) {
-            return;
-        }
 
         contentCache.clear();
         log.debug("CLEAR");

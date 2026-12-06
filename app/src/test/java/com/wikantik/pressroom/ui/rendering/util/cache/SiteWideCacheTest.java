@@ -498,6 +498,23 @@ public class SiteWideCacheTest {
                 "while the configured instance, which is enabled, still caches");
     }
 
+    /**
+     * Characterisation test: written before the refactor, passes against the old code.
+     * A disabled cache's invalidation version never moves.
+     */
+    @Test
+    public void aDisabledCacheNeverAdvancesItsVersion() {
+        SiteWideCache disabled = SiteWideCache.newForTest(false);
+        long before = disabled.version();
+
+        disabled.invalidate(new WeblogEntry());
+        disabled.invalidate(new Weblog());
+        disabled.clear();
+
+        assertEquals(before, disabled.version(),
+                "a disabled cache has nothing to invalidate, so its version stays put");
+    }
+
     private static Weblog weblog(String handle) {
         Weblog weblog = new Weblog();
         weblog.setHandle(handle);

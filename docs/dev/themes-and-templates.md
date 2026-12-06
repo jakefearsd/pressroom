@@ -306,7 +306,11 @@ space (`GET /v1/admin/site-theme`).
   caches share `LazyExpiringRenderCache` (config read, backing `Cache`,
   `get`/`put`/`remove`/`clear`); each subclass keeps its `CACHE_ID`, singleton
   and `generateKey`. `SiteWideCache` is deliberately outside that hierarchy —
-  its `get` takes no timestamp, having no per-weblog expiry.
+  its `get` takes no timestamp, having no per-weblog expiry. A disabled
+  render cache holds `util.cache.NoOpCache` (never registered with
+  `CacheManager`, so absent from the stats page) in place of its store, so the
+  per-call "enabled?" guards are gone; `SiteWideCache` keeps one guard, so a
+  disabled cache's invalidation version never moves.
 - **A rendering is cached against what it read, never when it was stored.**
   The servlets take `RenderCache.basis(weblog)` before rendering (the
   weblog's `lastModified` as read, floored at the server start, and the
