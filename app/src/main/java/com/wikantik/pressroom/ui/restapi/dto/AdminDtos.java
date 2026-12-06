@@ -379,7 +379,7 @@ public final class AdminDtos {
      * The body of a weblog PATCH. A null field leaves the corresponding
      * property unchanged; removing a value is the {@code clear} list. An
      * explicit blank {@code customDomain} still clears the domain (the
-     * JSP editor's convention), but {@code clear} is the way to say it.
+     * retired JSP editor's convention, kept), but {@code clear} is the way to say it.
      */
     public record WeblogPatch(@Schema(description = "The weblog's name.") String name,
                                @Schema(description = "A line under the weblog's name. Remove with clear.")

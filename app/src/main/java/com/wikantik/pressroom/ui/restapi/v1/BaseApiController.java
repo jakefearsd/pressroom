@@ -76,7 +76,7 @@ public abstract class BaseApiController {
      * An image id field (an entry's featuredImageId and ogImageId, a page's
      * ogImageId) must name an image readers can load: a media file of this
      * weblog, an image, outside every private directory
-     * ({@link WeblogOwnership#publicImage}, the JSP editors' rule too).
+     * ({@link WeblogOwnership#publicImage}).
      * They were only length-checked, so a typo or a foreign id was stored and
      * the post silently had no featured image. A value equal to the stored
      * one is not re-checked, so a resource sent back exactly as it was read

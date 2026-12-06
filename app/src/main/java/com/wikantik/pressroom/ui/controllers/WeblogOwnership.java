@@ -319,8 +319,8 @@ public final class WeblogOwnership {
      * The media file with this id, but only when it is an image readers can
      * load: a file of {@code weblog} (by {@link #mediaFile}'s rule), an image,
      * and outside every private directory. This is the rule for an id a
-     * writer picks as a featured or social (Open Graph) image, shared by the
-     * JSP editors and {@code /api/v1}: the renderers resolve those ids with a
+     * writer picks as a featured or social (Open Graph) image, applied by
+     * {@code /api/v1}: the renderers resolve those ids with a
      * global lookup, so a foreign or private id stored on an entry or page
      * would publish that file's metadata on this weblog's pages.
      */

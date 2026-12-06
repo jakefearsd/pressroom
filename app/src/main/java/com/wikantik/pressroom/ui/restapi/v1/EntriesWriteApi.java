@@ -477,9 +477,8 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
      * "Publish this now" -- an entry going to PUBLISHED with no pubTime
      * supplied -- must mean now, not a null that reaches
      * {@code JPAWeblogEntryManagerImpl.saveWeblogEntry}'s unconditional
-     * {@code entry.getPubTime().after(...)} and NPEs. The JSP editor already
-     * carries this exact guard, unconditionally, immediately before every
-     * save ({@code EntryEditController.doSave}); this ports it rather than
+     * {@code entry.getPubTime().after(...)} and NPEs. The retired JSP editor
+     * carried this exact guard before every save; this kept it rather than
      * inventing a new rule. Applied to both create and update, after
      * {@code applyWrite} has had its chance to set an explicit pubTime and
      * before the manager is ever called.

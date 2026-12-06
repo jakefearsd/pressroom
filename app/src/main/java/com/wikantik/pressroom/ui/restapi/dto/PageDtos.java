@@ -222,9 +222,8 @@ public final class PageDtos {
      * then removes the {@code cleared} ones (already validated by {@code
      * ClearFields}). Every field's problem is collected; the one 400 thrown at
      * the end names them all, as an entry write's does. The title is copied
-     * through with NO escaping -- see this class's header comment for why;
-     * {@code PageBean.copyTo} (the JSP editor's own form-to-entity mapper)
-     * does the exact same unescaped copy.
+     * through with NO escaping -- see this class's header comment for why
+     * (page titles are stored raw; templates escape them).
      *
      * <p>{@code slug} is copied through verbatim too, not trimmed or
      * validated here -- the controller calls {@link #requireUsableSlug}
