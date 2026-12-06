@@ -56,8 +56,7 @@ resolves through the index at the end of `CLAUDE.md`.
     file descriptor on every call).
 - **`MediaFile.originalPath`** is how a custom theme's `/resource/...` URLs
   find the files theme import stored (`ResourceServlet`). The React media
-  screen does not edit it; the `mediafile.originalPathEdit.enabled` setting
-  (default off) survives in `pressroom.properties` but no code reads it.
+  screen does not edit it, and no setting enables editing it.
 - Crop (Stage 2 Wave 2): `MediaFileManager.cropMediaFile` destructively
   re-encodes the original (orientation composed first, atomic temp+move
   write) and regenerates the whole ladder + thumbnail + blurhash; stored
