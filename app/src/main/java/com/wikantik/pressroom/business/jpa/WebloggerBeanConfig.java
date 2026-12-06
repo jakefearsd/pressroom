@@ -38,7 +38,10 @@ import com.wikantik.pressroom.business.UserTokenManager;
 import com.wikantik.pressroom.business.EntryCacheInvalidator;
 import com.wikantik.pressroom.business.EntryChangeListener;
 import com.wikantik.pressroom.business.EntryIndexer;
+import com.wikantik.pressroom.business.WeblogAnalyticsNotifier;
+import com.wikantik.pressroom.business.WeblogChangeListener;
 import com.wikantik.pressroom.business.WeblogEntryManager;
+import com.wikantik.pressroom.business.WeblogIndexer;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.WeblogMenuManager;
@@ -66,6 +69,7 @@ import com.wikantik.pressroom.business.themes.ThemeManagerImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.annotation.Order;
 
 /**
  * Wires the JPA-backed business tier as Spring beans: one {@code @Bean}
@@ -124,8 +128,23 @@ public class WebloggerBeanConfig {
 
     @Bean
     public WeblogManager weblogManager(@Lazy Weblogger weblogger, JPAPersistenceStrategy strategy,
-                                       VirtualHostRegistry virtualHostRegistry) {
-        return new JPAWeblogManagerImpl(weblogger, strategy, virtualHostRegistry);
+                                       VirtualHostRegistry virtualHostRegistry,
+                                       List<WeblogChangeListener> weblogChangeListeners) {
+        return new JPAWeblogManagerImpl(weblogger, strategy, virtualHostRegistry, weblogChangeListeners);
+    }
+
+    /** Registers an added or saved weblog with analytics; told before search, as it always was. */
+    @Bean
+    @Order(1)
+    public WeblogChangeListener weblogAnalyticsNotifier(@Lazy Weblogger weblogger) {
+        return new WeblogAnalyticsNotifier(weblogger);
+    }
+
+    /** Keeps the search index in step with a saved or removed weblog. */
+    @Bean
+    @Order(2)
+    public WeblogChangeListener weblogIndexer(@Lazy Weblogger weblogger) {
+        return new WeblogIndexer(weblogger);
     }
 
     /**

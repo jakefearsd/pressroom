@@ -19,6 +19,8 @@ package com.wikantik.pressroom.business.analytics;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.WeblogManager;
+import com.wikantik.pressroom.business.WeblogAnalyticsNotifier;
+import com.wikantik.pressroom.business.WeblogIndexer;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
 import com.wikantik.pressroom.business.jpa.JPAWeblogManagerImpl;
@@ -68,7 +70,8 @@ final class AnalyticsTier {
         Weblogger real = TestUtils.weblogger();
         strategy = strategyOf(real.getWeblogManager());
         Weblogger wrapped = mock(Weblogger.class, delegatesTo(real));
-        weblogs = new JPAWeblogManagerImpl(wrapped, strategy, real.getVirtualHostRegistry());
+        weblogs = new JPAWeblogManagerImpl(wrapped, strategy, real.getVirtualHostRegistry(),
+                List.of(new WeblogAnalyticsNotifier(wrapped), new WeblogIndexer(wrapped)));
         manager = new JPAAnalyticsManagerImpl(wrapped, strategy, service, background, Clock.systemUTC(),
                 () -> siteUrl, () -> windowDays);
         doReturn(weblogs).when(wrapped).getWeblogManager();

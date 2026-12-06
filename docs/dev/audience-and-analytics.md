@@ -95,7 +95,10 @@ read-only Grafana contract over two databases. Spec:
   every weblog (inactive and the site space too) through `ensureSite`, website
   ID = weblog ID. It runs at startup (backfill) and after a blog save only when
   the blog is unregistered or its name or domain changed; deleting a blog never
-  touches Umami. (2) *Browser collection*: the tracker tag
+  touches Umami. The save hook is `WeblogAnalyticsNotifier`, a `WeblogChangeListener`
+  the weblog manager tells once the write has committed (ADDED and SAVED, before
+  the search listener, `WeblogIndexer`); a listener that throws is logged and the
+  next still runs. (2) *Browser collection*: the tracker tag
   (`#showAnalyticsTrackingCode`) posts to Umami through Caddy's two allowed
   `/analytics/` paths; Pressroom is not in that path. (3) *The batch read*:
   `AnalyticsSyncTask` (`tasks.AnalyticsSyncTask.interval`, 15 min; also

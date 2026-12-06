@@ -42,9 +42,10 @@ import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.VirtualHostRegistry;
+import com.wikantik.pressroom.business.WeblogChangeListener;
+import com.wikantik.pressroom.business.WeblogChanged;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
-import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.CustomTemplateRendition;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -96,9 +97,18 @@ public class JPAWeblogManagerImpl implements WeblogManager {
      */
     private final WeblogStampedCache<Map<ComponentType, String>> templateIdsByAction;
 
+    private final List<WeblogChangeListener> listeners;
+
     public JPAWeblogManagerImpl(Weblogger pressroom, JPAPersistenceStrategy strat,
                                 VirtualHostRegistry virtualHosts) {
+        this(pressroom, strat, virtualHosts, List.of());
+    }
+
+    /** @param listeners told of every committed weblog write; see {@link WeblogChangeListener} */
+    public JPAWeblogManagerImpl(Weblogger pressroom, JPAPersistenceStrategy strat,
+                                VirtualHostRegistry virtualHosts, List<WeblogChangeListener> listeners) {
         this.virtualHosts = virtualHosts;
+        this.listeners = List.copyOf(listeners);
         log.debug("Instantiating JPA Weblog Manager");
         this.pressroom = pressroom;
         this.strategy = strat;
@@ -141,32 +151,32 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         virtualHosts.invalidate();
         strategy.runAfterCommit(virtualHosts::invalidate);
 
-        // A changed name or domain re-registers the blog with analytics. Only
-        // once committed: the sync runs on another thread with its own
-        // EntityManager, so asked any earlier it could read the old row.
-        strategy.runAfterCommit(() -> analyticsSaw(weblog));
-
-        // The blog's name and tagline are searchable on its posts, so a
-        // rename reindexes them. Once committed, for the same reason: the
-        // rebuild runs on another thread and must read the new row.
-        strategy.runAfterCommit(() -> searchSaw(weblog));
-    }
-
-    /** Cheap, and never fails the save: the index manager compares in memory and logs its own trouble. */
-    private void searchSaw(Weblog weblog) {
-        try {
-            pressroom.getIndexManager().noteWeblog(weblog);
-        } catch (RuntimeException e) {
-            log.warn("Could not note saved weblog {} for the search index", weblog.getHandle(), e);
-        }
+        // Analytics then search, once committed: both run on another thread
+        // that must read the new row.
+        announce(weblog, WeblogChanged.Kind.SAVED);
     }
 
     /**
-     * Never waits, never queries: the analytics manager asks for a background
-     * sync only if this blog is unregistered or its name or domain moved.
+     * Tells every {@link WeblogChangeListener} once this unit of work has
+     * committed, in order. A write that is rolled back, or never flushed,
+     * tells no one. A listener that fails is logged and the rest still run:
+     * the write is already durable.
      */
-    private void analyticsSaw(Weblog weblog) {
-        pressroom.getAnalyticsManager().weblogSaved(weblog);
+    private void announce(Weblog weblog, WeblogChanged.Kind kind) {
+        if (listeners.isEmpty()) {
+            return;
+        }
+        WeblogChanged change = new WeblogChanged(weblog, kind);
+        strategy.runAfterCommit(() -> {
+            for (WeblogChangeListener listener : listeners) {
+                try {
+                    listener.weblogChanged(change);
+                } catch (WebloggerException | RuntimeException e) {
+                    log.error("{} failed for weblog {}", listener.getClass().getSimpleName(),
+                            weblog.getHandle(), e);
+                }
+            }
+        });
     }
 
     // Deleting a blog deliberately asks analytics for nothing: its website and
@@ -194,17 +204,9 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         strategy.runAfterCommit(() -> templateIdsByAction.forget(weblogId));
 
         // Its search documents go too, once the delete is durable (a rolled
-        // back delete keeps a weblog whose index is intact). Nothing removed
-        // them before: search dropped them from the page, their entries being
-        // gone, but they still counted towards every total.
-        IndexManager index = pressroom.getIndexManager();
-        strategy.runAfterCommit(() -> {
-            try {
-                index.removeWeblogIndex(weblog);
-            } catch (WebloggerException e) {
-                log.warn("Could not remove deleted weblog {} from the search index", weblog.getHandle(), e);
-            }
-        });
+        // back delete keeps a weblog whose index is intact). Analytics is told
+        // nothing: the blog's website and events stay in Umami (spec AC 5).
+        announce(weblog, WeblogChanged.Kind.REMOVED);
     }
     
     /**
@@ -381,7 +383,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         this.strategy.store(newWeblog);
         // the new blog registers with analytics once it is committed, so the
         // sync (another thread, another EntityManager) can see it
-        this.strategy.runAfterCommit(() -> analyticsSaw(newWeblog));
+        announce(newWeblog, WeblogChanged.Kind.ADDED);
         this.addWeblogContents(newWeblog, true);
     }
 
@@ -468,7 +470,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         // the contents, as addWeblog does.
         this.strategy.runAfterCommit(this::siteSpaceExists);
         // registers with analytics like any blog, after the commit
-        this.strategy.runAfterCommit(() -> analyticsSaw(site));
+        announce(site, WeblogChanged.Kind.ADDED);
         // system-owned: no permission row for the creator
         this.addWeblogContents(site, false);
         return site;
