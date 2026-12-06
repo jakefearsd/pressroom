@@ -95,6 +95,27 @@ getUserManager() / getWeblogManager() / getWeblogEntryManager() / getThemeManage
 **Manager Pattern**: business logic lives in `UserManager`, `WeblogManager`,
 `WeblogEntryManager`, `ThemeManager`, `IndexManager`, `MediaFileManager`.
 
+### Design patterns in use
+
+Name the pattern when you extend one of these, and reach for the existing
+shape before inventing a new one. A pattern is here because it removed
+repetition or a flag argument, not for its own sake.
+
+| Pattern | Where | The rule it carries |
+|---|---|---|
+| Observer | `EntryChangeListener` (`EntryIndexer`, `EntryCacheInvalidator`); `WeblogChangeListener` (`WeblogAnalyticsNotifier`, `WeblogIndexer`) | The manager is the only publisher and announces after commit; each listener is isolated, so one failing never stops the next or fails the write. Keep a manager's own caches (host map, template ids) inline, and never make `CacheManager.invalidate` a weblog listener: `saveWeblog` runs on every entry save. |
+| Template Method | `WeblogRequestServlet` → `CachedRenderServlet` → `PageServlet` / `FeedServlet`; `AbstractWeblogEntriesPager` | `CachedRenderServlet.serve` is final and fixes the order (basis, 304, key, theme reload, cache read, render, put); subclasses fill narrow hooks. A step that would need a boolean flag stays in the subclass. |
+| Strategy / registry | `ShortcodeHandler` beans keyed by name in `ShortcodeExpander`; `IndexOperation` commands run by `LuceneIndexManager` | Add a behaviour by adding a bean or a class, never a branch in the dispatcher. |
+| Builder | fluent `WeblogEntrySearchCriteria.forWeblog(w).status(..).category(..).newestFirst().max(n)`; `ClearPolicy.builder()` | The void setters stay for JPA code and tests; new call sites read as the query. |
+| Parameter Object | `EntriesPagerArgs.of(urls, weblogger, weblog, pageRequest, cat, tags)` | A constructor that would take ten loose arguments takes the record. |
+| Factory Method | `FormThrottle.fromConfig(prefix, defaults...)`; `PressroomEvent.of(weblog, type)` | `FormThrottle` builds nothing until first use (`WebloggerConfig` is not loaded when Spring creates controllers) and reads `<prefix>.enabled` on every call. |
+| Null Object | `NoOpCache` for a disabled render cache; a disabled `FormThrottle` | Chosen once at construction instead of a guard on every call. `NoOpCache` is never registered with `CacheManager`, so the cache statistics are unchanged. |
+
+Small shared helpers that are not GoF patterns but serve the same purpose:
+`JpqlParameters`, `ServableResource`, `CacheKeys.appendPageSegments`,
+`EventRecording.recordQuietly` (best-effort recording from form handlers;
+recording inside a transaction stays hand-written).
+
 ### Security Architecture
 - **Authentication**: database only (`AuthMethod`; LDAP/OpenID/container-managed
   removed); an unsupported `authentication.method` fails loudly at startup
