@@ -31,12 +31,14 @@ import static com.codeborne.selenide.Condition.exactText;
 import static com.codeborne.selenide.Condition.value;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.$$;
+import static com.codeborne.selenide.Selenide.executeAsyncJavaScript;
 import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The show/hide button on password fields (theme/scripts/pressroom-password.js,
+ * The show/hide eye button on password fields (theme/scripts/pressroom-password.js,
  * docs/dev/admin-ui.md "Password fields"): it lets someone see what
  * a password manager actually filled in.
  *
@@ -59,25 +61,81 @@ class PasswordFieldsIT extends PressroomIT {
         return $("button[aria-controls='" + id + "']");
     }
 
+    /**
+     * The button is an eye icon: its name, for a screen reader and as the
+     * tooltip, says what a press will do. The name changes with the state, so
+     * there is no aria-pressed as well.
+     */
     @Test
     void revealShowsWhatTheFieldHolds() {
         openPath(LOGIN_PATH);
         $("#j_password").setValue("not-the-real-one");
         SelenideElement button = revealFor("j_password");
-        button.shouldHave(exactText(SHOW), attribute("aria-pressed", "false"));
+        shouldOffer(button, SHOW, "eye");
         $("#j_password").shouldHave(attribute("type", "password"));
 
         button.click();
         $("#j_password").shouldHave(attribute("type", "text"), value("not-the-real-one"));
-        button.shouldHave(exactText(HIDE), attribute("aria-pressed", "true"));
+        shouldOffer(button, HIDE, "eye-slash");
 
         button.click();
         $("#j_password").shouldHave(attribute("type", "password"));
-        button.shouldHave(exactText(SHOW), attribute("aria-pressed", "false"));
+        shouldOffer(button, SHOW, "eye");
 
         BrowserHealth.current().settle();
         BrowserHealth.current().assertNoBrokenResources();
         BrowserHealth.current().assertNoFailedRequests();
+    }
+
+    /** No visible words, the name in aria-label and title, the given Bootstrap icon, and no aria-pressed. */
+    private static void shouldOffer(SelenideElement button, String name, String icon) {
+        button.shouldHave(exactText(""), attribute("aria-label", name), attribute("title", name));
+        button.shouldNotHave(attribute("aria-pressed"));
+        button.$$("*").shouldHave(size(1));
+        button.$("span").shouldHave(attribute("class", "bi bi-" + icon), attribute("aria-hidden", "true"));
+    }
+
+    /**
+     * The point of the icon: the old labelled button took a fixed 11em beside
+     * every password field. An icon button is about as wide as it is tall, and
+     * the glyph is drawn: the Bootstrap Icons font is applied and loaded (an
+     * unloaded icon font passes the markup checks and shows an empty box).
+     * Checked on the sign-in page and in the React admin, which build the
+     * button separately and load the font from different heads.
+     */
+    @Test
+    void theButtonIsAnIconNotAWideLabel() {
+        openPath(LOGIN_PATH);
+        assertCompactIcon("j_password");
+
+        loginAsAdmin();
+        openPath("/pressroom-ui/app/profile");
+        assertCompactIcon("passwordText");
+    }
+
+    private static void assertCompactIcon(String id) {
+        String reveal = "button[aria-controls='" + id + "']";
+        revealFor(id);
+        List<Double> button = extent(reveal);
+        List<Double> icon = extent(reveal + " .bi");
+        List<Double> field = extent("#" + id);
+        assertTrue(button.get(0) <= button.get(1) * 1.25,
+                id + ": the button is " + button.get(0) + "px wide for " + button.get(1) + "px tall");
+        assertTrue(button.get(0) < field.get(0) / 4, id + ": the button takes a quarter of the field's row or more");
+        assertTrue(icon.get(0) >= 12 && icon.get(1) >= 12, id + ": the icon is not drawn at a visible size: " + icon);
+        String glyphFont = executeJavaScript("return getComputedStyle(document.querySelector(arguments[0]),"
+                + " '::before').fontFamily", reveal + " .bi");
+        assertTrue(glyphFont.contains("bootstrap-icons"), id + ": the glyph is set in " + glyphFont);
+        Boolean loaded = executeAsyncJavaScript("var done = arguments[arguments.length - 1];"
+                + " document.fonts.load('1em bootstrap-icons').then(function (f) { done(f.length > 0); });");
+        assertTrue(Boolean.TRUE.equals(loaded), id + ": the bootstrap-icons font did not load");
+    }
+
+    /** An element's rendered [width, height] in CSS pixels. */
+    private static List<Double> extent(String selector) {
+        List<Object> raw = executeJavaScript("var r = document.querySelector(arguments[0]).getBoundingClientRect();"
+                + " return [r.width, r.height];", selector);
+        return raw.stream().map(n -> ((Number) n).doubleValue()).toList();
     }
 
     /**
@@ -99,7 +157,7 @@ class PasswordFieldsIT extends PressroomIT {
         $("#j_password").sendKeys(Keys.ENTER);
 
         $("body").shouldHave(attribute("data-type-at-submit", "password"));
-        revealFor("j_password").shouldHave(exactText(SHOW), attribute("aria-pressed", "false"));
+        shouldOffer(revealFor("j_password"), SHOW, "eye");
     }
 
     /**
@@ -116,7 +174,7 @@ class PasswordFieldsIT extends PressroomIT {
         executeJavaScript("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}))");
 
         $("#j_password").shouldHave(attribute("type", "password"));
-        revealFor("j_password").shouldHave(exactText(SHOW), attribute("aria-pressed", "false"));
+        shouldOffer(revealFor("j_password"), SHOW, "eye");
     }
 
     /** The field's box and the button's, as [top, bottom, left, width] in CSS pixels. */
@@ -130,7 +188,7 @@ class PasswordFieldsIT extends PressroomIT {
      * The sign-in form's old styling gave input[type=password] a bottom margin
      * and square top corners, so inside the input group the button hung below
      * the field and the field jumped when it became type=text. The button's
-     * width must not change with its label either, or the field resizes.
+     * width must not change when its icon swaps either, or the field resizes.
      */
     @Test
     void revealNeitherMovesNorResizesTheField() {
@@ -145,7 +203,7 @@ class PasswordFieldsIT extends PressroomIT {
         button.click();
         $("#j_password").shouldHave(attribute("type", "text"));
         assertEquals(field, box("#j_password"), "the field moved or resized when revealed");
-        assertEquals(beside, box(reveal), "the button moved or resized when its label changed");
+        assertEquals(beside, box(reveal), "the button moved or resized when its icon changed");
     }
 
     /**

@@ -151,7 +151,7 @@ describe('PasswordFields', () => {
     const [reveal] = screen.getAllByRole('button', { name: 'Show password' });
     await userEvent.click(reveal as HTMLElement);
     expect(field).toHaveAttribute('type', 'text');
-    expect(screen.getAllByRole('button', { name: 'Hide password' })[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('button', { name: 'Hide password' })[0]).toBe(reveal);
     expect(reveal).toHaveAttribute('aria-controls', 'pwNew');
 
     fireEvent.submit(screen.getByTestId('form'));
@@ -160,6 +160,29 @@ describe('PasswordFields', () => {
     await userEvent.click(reveal as HTMLElement);
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     expect(field).toHaveAttribute('type', 'password');
+  });
+
+  /*
+   * The button is an eye, not a word: a labelled button took a fixed 11em beside every field. Its name lives in
+   * aria-label and, for a mouse, in the tooltip, and says what a press will do. The name changes with the state, so
+   * the button carries no aria-pressed as well (a pressed "Hide password" reads as a double negative).
+   */
+  it('is an eye icon whose name and tooltip say what a press does', async () => {
+    renderInApp(<PasswordField id="p" value="" onChange={() => undefined} />);
+    const reveal = screen.getByRole('button', { name: 'Show password' });
+    expect(reveal).toHaveTextContent(/^$/);
+    expect(reveal).toHaveAttribute('title', 'Show password');
+    expect(reveal).not.toHaveAttribute('aria-pressed');
+    expect(reveal.children).toHaveLength(1);
+    expect(reveal.firstElementChild).toHaveAttribute('class', 'bi bi-eye');
+    expect(reveal.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+
+    await userEvent.click(reveal);
+    expect(reveal).toHaveAccessibleName('Hide password');
+    expect(reveal).toHaveAttribute('title', 'Hide password');
+    expect(reveal).not.toHaveAttribute('aria-pressed');
+    expect(reveal.children).toHaveLength(1);
+    expect(reveal.firstElementChild).toHaveAttribute('class', 'bi bi-eye-slash');
   });
 
   it('shows the live match line only under the confirm field', async () => {

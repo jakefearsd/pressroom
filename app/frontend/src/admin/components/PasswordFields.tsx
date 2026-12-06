@@ -25,7 +25,9 @@ interface FieldProps {
 
 /**
  * One password field with the show/hide button and, on a confirm field, the live match
- * line: the markup pressroom-password.js built. Every field starts hidden and goes back to
+ * line: the markup pressroom-password.js builds. The button is an eye icon (bi-eye, and
+ * bi-eye-slash while showing) whose name (aria-label, and the tooltip) says what a press
+ * does; as the name changes with the state it carries no aria-pressed as well. Every field starts hidden and goes back to
  * type=password when its form submits or the page is left, so password managers still see
  * a password field.
  */
@@ -46,6 +48,7 @@ export function PasswordField({ id, name, value, onChange, autoComplete, matchWi
   }, []);
 
   const state = matchWith === undefined ? 'empty' : passwordMatchState(matchWith, value);
+  const action = shown ? t('passwordField.hide') : t('passwordField.show');
   return (
     <>
       <div className="input-group">
@@ -54,9 +57,9 @@ export function PasswordField({ id, name, value, onChange, autoComplete, matchWi
                autoComplete={autoComplete} {...(invalid === true ? { 'aria-invalid': true as const } : {})}
                onChange={(event) => { onChange(event.target.value); }} />
         <button type="button" className="btn btn-outline-secondary password-reveal"
-                aria-controls={id} aria-pressed={shown}
+                aria-controls={id} aria-label={action} title={action}
                 onClick={() => { setShown((on) => !on); }}>
-          {shown ? t('passwordField.hide') : t('passwordField.show')}
+          <span className={shown ? 'bi bi-eye-slash' : 'bi bi-eye'} aria-hidden="true" />
         </button>
       </div>
       {matchWith === undefined ? null : (

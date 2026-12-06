@@ -17,7 +17,7 @@
  */
 
 /*
- * Password fields: a show/hide button, so a person can see what a password
+ * Password fields: a show/hide eye button, so a person can see what a password
  * manager actually filled in (a stale saved password once cost an hour that
  * one glance would have saved), and a live match line under a confirm field.
  * Developer notes: docs/dev/admin-ui.md, "Password fields".
@@ -66,10 +66,22 @@ function passwordMatchState(password, confirm) {
     /** Each enhanced input with its button, for the submit-time reset. */
     var revealed = [];
 
+    /*
+     * The button is an eye icon (Bootstrap Icons, loaded by every layout's
+     * head.jsp): bi-eye to show, bi-eye-slash while showing. Its name
+     * (aria-label, and the tooltip) says what a press will do. The name
+     * changes with the state, so the button carries no aria-pressed as well:
+     * a pressed "Hide password" reads as a double negative.
+     */
     function setRevealed(pair, on) {
+        var action = on ? HIDE : SHOW;
+        var icon = document.createElement("span");
+        icon.className = on ? "bi bi-eye-slash" : "bi bi-eye";
+        icon.setAttribute("aria-hidden", "true");
         pair.input.type = on ? "text" : "password";
-        pair.button.textContent = on ? HIDE : SHOW;
-        pair.button.setAttribute("aria-pressed", on ? "true" : "false");
+        pair.button.setAttribute("aria-label", action);
+        pair.button.setAttribute("title", action);
+        pair.button.replaceChildren(icon);
     }
 
     function enhanceReveal(input) {

@@ -167,8 +167,11 @@ opts in by markup, `data-reveal` on the input (it needs an `id`; on `<form:passw
 `data-match="<id of the new-password field>"`, and the page includes `tiles/passwordFields.jsp`, the one place
 `theme/scripts/pressroom-password.js` and its four `passwordField.*` labels are written. Wrap the input in
 `<div class="input-group">`; the script never moves it (moving it drops focus). A revealed field goes back to
-`type="password"` on submit. Tests: `AdminJspHygieneTest`, `frontend/test/password-fields.test.mjs`,
-`PasswordFieldsIT`.
+`type="password"` on submit. The button is a Bootstrap Icons eye (`bi-eye`, `bi-eye-slash` while the password
+shows), about as wide as the field is tall: its name, in `aria-label` and `title`, says what a press does, and
+because the name changes it carries no `aria-pressed`. Tests: `AdminJspHygieneTest`,
+`frontend/test/password-fields.test.mjs`, `components.test.tsx`, `PasswordFieldsIT` (which also measures the
+button and checks the icon font loaded).
 
 ### Rules that outlived the JSPs
 

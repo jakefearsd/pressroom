@@ -1968,10 +1968,17 @@ a.status-pill:hover { color: var(--ink); border-color: var(--accent); }
     margin-bottom: 10px;
 }
 
-/* Show/hide button beside a password field (theme/scripts/pressroom-password.js).
-   Wide enough for either label, so the field does not resize on a toggle. */
+/* Show/hide button beside a password field (theme/scripts/pressroom-password.js
+   on the sign-in and reset pages, PasswordField in the React admin): a
+   Bootstrap Icons eye, about as wide as the field is tall. Both glyphs are
+   1em wide, so the field does not resize on a toggle. Its name is in
+   aria-label and title. */
 .password-reveal {
-    min-width: 11em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
 }
 
 /* The live line under a confirm field: the two states look different, not
