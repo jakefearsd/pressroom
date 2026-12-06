@@ -122,7 +122,10 @@ design `CollapsibleIfStatements`, `MutableStaticState`,
 `AvoidReassigningParameters`, `AvoidThrowingRawExceptionTypes`,
 `SignatureDeclareThrowsException`, `AvoidUncheckedExceptionsInSignatures`,
 `ExceptionAsFlowControl`, `ArrayIsStoredDirectly`, `MethodReturnsInternalArray`,
-`ImplicitFunctionalInterface`; plus `CognitiveComplexity` and
+`ImplicitFunctionalInterface`, `AvoidRethrowingException`; performance
+`InefficientEmptyStringCheck` (both added 2026-12 at zero: a catch that only
+rethrows hides what the method lets through, and `trim().isEmpty()` allocates
+for a yes/no answer); plus `CognitiveComplexity` and
 `AvoidDeeplyNestedIfStmts` (see "Complexity"). What they enforce:
 
 - `UnusedAssignment` is the one that can find bugs (a value meant to be used
@@ -314,7 +317,8 @@ Cost: PMD+CPD+SpotBugs add ~10 seconds to a warm `verify`. Proof the gate bites
 ## Complexity
 
 PMD `CognitiveComplexity` at `reportLevel` 20 (a method at 20 or more fails)
-and `AvoidDeeplyNestedIfStmts` at `problemDepth` 4.
+and `AvoidDeeplyNestedIfStmts` at `problemDepth` 3 (4 until the 2026-12
+refactoring pass cleared the last twelve ifs nested three deep).
 `QualityGatePomTest.complexityThresholdsArePinned` pins both numbers: lowering
 one is welcome, raising one is a decision for this section.
 
@@ -342,13 +346,10 @@ their scope. When a method trips the gate, refactor it; a suppression is for a
 method genuinely clearer as one piece (a parser or a state machine), with that
 reason.
 
-Left at depth 3 (not gated): the cache-hit blocks of
-`JPAUserManagerImpl.getUserByUserName` and
-`JPAWeblogManagerImpl.getWeblogByHandle`, `CategoryRemoveController`,
-`MediaFileAddController.resolveDirectory`, `PageModel.getCanonicalUrl`,
-`WeblogEntriesListPager.getLastUpdated`, `WeblogEntriesPreviewPager`,
-`PageServlet.selectTemplate` (2) and `CategoriesApi`. Most are a two-line
-guard-clause fix; doing them would let the gate move to depth 3.
+An if nested three deep now fails the build. The usual fix is the one above:
+an early return for the refusal or the not-found case, or the inner block
+extracted as a method named for what it decides (`credentialProperties`,
+`siteSpaceNamedTemplate`, `staticPageCanonicalUrl`, `loginSessionExpired`).
 
 ## Log-only catches
 

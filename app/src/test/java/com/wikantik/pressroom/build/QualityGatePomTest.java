@@ -386,7 +386,9 @@ class QualityGatePomTest {
                 "category/java/bestpractices.xml/MethodReturnsInternalArray",
                 "category/java/bestpractices.xml/ImplicitFunctionalInterface",
                 "category/java/design.xml/CognitiveComplexity",
-                "category/java/design.xml/AvoidDeeplyNestedIfStmts"), refs,
+                "category/java/design.xml/AvoidDeeplyNestedIfStmts",
+                "category/java/design.xml/AvoidRethrowingException",
+                "category/java/performance.xml/InefficientEmptyStringCheck"), refs,
                 "config/pmd/ruleset.xml's <rule ref> set IS the gate's scope, not merely its exclusions. "
                 + "Deleting the security category, or swapping quickstart.xml for a narrower ruleset, "
                 + "silently shrinks the gate with no other test failing. Changing this set is a spec "
@@ -404,7 +406,9 @@ class QualityGatePomTest {
      * no method reaches, so loosening one must fail here rather than pass as
      * a one-line edit to the ruleset. They were set by the 2026-11
      * maintenance pass at the lowest levels the tree holds (largest method
-     * cognitive complexity 19; one if nested four deep, refactored away).
+     * cognitive complexity 19; one if nested four deep, refactored away). The
+     * 2026-12 refactoring pass cleared the twelve ifs nested three deep and
+     * moved the nesting gate from 4 to 3.
      * Lowering them is welcome; raising them is a decision for
      * docs/dev/quality-gates.md, "Complexity".
      */
@@ -416,8 +420,8 @@ class QualityGatePomTest {
                         + "<property name=\"reportLevel\" value=\"20\"/>").matcher(ruleset).find(),
                 "CognitiveComplexity is gated at reportLevel 20 (a method at 20 or above fails)");
         assertTrue(Pattern.compile("AvoidDeeplyNestedIfStmts\">\\s*<properties>\\s*"
-                        + "<property name=\"problemDepth\" value=\"4\"/>").matcher(ruleset).find(),
-                "AvoidDeeplyNestedIfStmts is gated at problemDepth 4");
+                        + "<property name=\"problemDepth\" value=\"3\"/>").matcher(ruleset).find(),
+                "AvoidDeeplyNestedIfStmts is gated at problemDepth 3");
     }
 
     /**

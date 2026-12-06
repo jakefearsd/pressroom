@@ -541,3 +541,12 @@ deliberately: this is a behavioural change to a hot serving path at the tail
 end of an already-large wave, and it deserves its own test (asserting the
 stream is closed on the 304 branch, not just the 200 branch) and its own
 review rather than riding along inside a documentation-accuracy pass.
+
+## Amendment, 2026-12: two rules added, nesting gate at depth 3
+
+The PMD scope gained `design.xml/AvoidRethrowingException` and
+`performance.xml/InefficientEmptyStringCheck`, both at zero (two sites and one
+site were fixed first), and `AvoidDeeplyNestedIfStmts` moved from
+`problemDepth` 4 to 3 after the twelve ifs nested three deep were flattened.
+`QualityGatePomTest` pins the new set and threshold; the living account is
+`docs/dev/quality-gates.md`, "Static-analysis gates" and "Complexity".

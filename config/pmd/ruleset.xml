@@ -201,7 +201,20 @@
     </rule>
     <rule ref="category/java/design.xml/AvoidDeeplyNestedIfStmts">
         <properties>
-            <property name="problemDepth" value="4"/>
+            <property name="problemDepth" value="3"/>
         </properties>
     </rule>
+
+    <!-- Added 2026-12, refactoring pass. The nesting depth above moved from 4
+         to 3 once the twelve ifs nested three deep had guard clauses or an
+         extracted method named for what it decides. The two rules below were
+         at two sites and one site; each was a real (if small) defect, and
+         holding zero is free. AvoidRethrowingException: a catch that only
+         rethrows reads as handling and hides which exception the method
+         really lets through. InefficientEmptyStringCheck: trim() allocates
+         to answer a yes/no question (where Unicode spaces must still count
+         as content, compare the chars with ' ' rather than reach for
+         isBlank()). -->
+    <rule ref="category/java/design.xml/AvoidRethrowingException"/>
+    <rule ref="category/java/performance.xml/InefficientEmptyStringCheck"/>
 </ruleset>
