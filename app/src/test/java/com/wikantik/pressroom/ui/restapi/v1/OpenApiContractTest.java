@@ -745,6 +745,9 @@ class OpenApiContractTest {
                 if (binaryName.matches(".*\\$\\d+.*")) {
                     continue; // an anonymous or local class: never a schema
                 }
+                if (binaryName.endsWith(".package-info")) {
+                    continue; // a package's documentation, not a type: never a schema
+                }
                 Class<?> type = Class.forName(binaryName, false, getClass().getClassLoader());
                 if (type.getProtectionDomain().getCodeSource().equals(mainClasses)) {
                     byName.computeIfAbsent(schemaName(type), k -> new TreeSet<>()).add(type.getName());
