@@ -35,11 +35,23 @@ import java.util.List;
 public interface UISecurityEnforced {
 
     /**
+     * What this action demands, as one of the named {@link SecurityRequirements} sets. The four
+     * methods below and {@link #allowsSiteSpace()} answer from it, so a controller whose answer is
+     * fixed overrides only this one. A controller that declares nothing gets
+     * {@link SecurityRequirements#WEBLOG_ADMIN_LOGIN}: it fails closed.
+     */
+    default SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_ADMIN_LOGIN;
+    }
+
+    /**
      * Does the action require an authenticated user?
      *
      * @return boolean True if authenticated user is required, false otherwise.
      */
-    boolean isUserRequired();
+    default boolean isUserRequired() {
+        return securityRequirements().userRequired();
+    }
 
 
     /**
@@ -49,19 +61,25 @@ public interface UISecurityEnforced {
      *
      * @return boolean True if action weblog is required, false otherwise.
      */
-    boolean isWeblogRequired();
+    default boolean isWeblogRequired() {
+        return securityRequirements().weblogRequired();
+    }
+
+
+    /**
+     * List of weblog permission actions required to access action if applicable.
+     */
+    default List<String> requiredWeblogPermissionActions() {
+        return securityRequirements().weblogActions();
+    }
 
 
     /**
      * List of global permission actions required to access resource.
      */
-    List<String> requiredWeblogPermissionActions();
-
-
-    /**
-     * List of weblog permissions required to access action if applicable.
-     */
-    List<String> requiredGlobalPermissionActions();
+    default List<String> requiredGlobalPermissionActions() {
+        return securityRequirements().globalActions();
+    }
 
 
     /**
@@ -74,6 +92,6 @@ public interface UISecurityEnforced {
      * every caller who is not a global admin whatever this answers.
      */
     default boolean allowsSiteSpace() {
-        return false;
+        return securityRequirements().siteSpace();
     }
 }

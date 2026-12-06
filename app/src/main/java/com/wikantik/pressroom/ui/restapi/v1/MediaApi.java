@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -429,27 +430,8 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
 
     /** The React admin's site Pages and Media screens read and write through the API, as a session only. */
     @Override
-    public boolean allowsSiteSpace() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_POST_SITE_SPACE;
     }
 
-    @Override
-    public boolean isUserRequired() {
-        return true;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.POST);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of();
-    }
 }

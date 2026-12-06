@@ -18,6 +18,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.util.Comparator;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -49,13 +50,8 @@ public class SiteDirectoryController extends BaseController {
     private static final Logger log = LoggerFactory.getLogger(SiteDirectoryController.class);
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN_LOGIN;
     }
 
     @Override

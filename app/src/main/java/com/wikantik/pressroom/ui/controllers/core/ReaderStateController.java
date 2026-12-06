@@ -18,7 +18,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -128,18 +128,8 @@ public class ReaderStateController extends BaseController {
     // them to the login page; each handler checks the account itself.
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     // ------------------------------------------------------------- endpoints

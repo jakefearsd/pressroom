@@ -17,8 +17,7 @@
  */
 package com.wikantik.pressroom.ui.controllers.core;
 
-import java.util.Collections;
-import java.util.List;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.Locale;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -90,23 +89,8 @@ public class PasswordResetController extends BaseController {
     // interceptor must not send them to the login page.
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return Collections.emptyList();
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC;
     }
 
     // ---------------------------------------------------------- forgot form

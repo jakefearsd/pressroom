@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,7 +11,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.WeblogEntry;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.controllers.EntryDeletion;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.ApiException;
@@ -98,22 +98,8 @@ public class EntriesTrashApi extends BaseApiController implements UISecurityEnfo
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_POST;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.POST);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of();
-    }
 }

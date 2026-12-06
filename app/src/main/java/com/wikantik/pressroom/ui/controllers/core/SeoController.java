@@ -18,9 +18,9 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.net.URI;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.net.URISyntaxException;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
@@ -96,18 +96,8 @@ public class SeoController extends BaseController {
     private final SitemapCache sitemapCache = SitemapCache.fromConfig();
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     /**

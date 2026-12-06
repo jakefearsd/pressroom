@@ -18,6 +18,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,7 +36,6 @@ import com.wikantik.pressroom.pojos.ReaderComment.Status;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.controllers.WeblogOwnership;
 import com.wikantik.pressroom.ui.restapi.ApiException;
@@ -197,22 +197,8 @@ public class CommentsApi extends BaseApiController implements UISecurityEnforced
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_POST;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.POST);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of();
-    }
 }

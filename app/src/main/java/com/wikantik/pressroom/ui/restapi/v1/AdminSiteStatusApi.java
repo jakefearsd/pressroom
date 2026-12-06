@@ -1,10 +1,9 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
 import com.wikantik.pressroom.ui.restapi.dto.AdminDtos;
@@ -68,22 +67,8 @@ public class AdminSiteStatusApi extends BaseApiController implements UISecurityE
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.GLOBAL_ADMIN;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of();
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.ADMIN);
-    }
 }

@@ -18,9 +18,9 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.net.URLEncoder;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -111,18 +111,8 @@ public class CommentsController extends BaseController {
     // not send them to the login page. Each handler does its own sign-in check.
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     // ------------------------------------------------------------- endpoints

@@ -1,12 +1,12 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.themes.SharedTheme;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.SharedThemeRules;
@@ -74,22 +74,8 @@ public class AdminSiteThemeApi extends BaseApiController implements UISecurityEn
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.GLOBAL_ADMIN;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of();
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.ADMIN);
-    }
 }

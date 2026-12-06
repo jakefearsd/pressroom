@@ -1,10 +1,10 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.DuplicateCategoryNameException;
@@ -176,22 +176,8 @@ public class CategoriesApi extends BaseApiController implements UISecurityEnforc
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_POST;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.POST);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of();
-    }
 }

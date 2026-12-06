@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -664,22 +665,8 @@ public class AdminApi extends BaseApiController implements UISecurityEnforced {
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.GLOBAL_ADMIN;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of();
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.ADMIN);
-    }
 }

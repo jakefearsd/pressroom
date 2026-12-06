@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -64,22 +65,9 @@ public class WeblogReadApi extends BaseApiController implements UISecurityEnforc
     }
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return new SecurityRequirements(true, true, List.of(WeblogPermission.EDIT_DRAFT),
+                List.of(GlobalPermission.LOGIN), false);
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.EDIT_DRAFT);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.LOGIN);
-    }
 }

@@ -102,9 +102,11 @@ unstable while Pressroom is 0.x.
   `PressroomHandlerInterceptor`).
 - **The API and the JSP admin UI share exactly one authorization path:
   `PressroomHandlerInterceptor`.** Every `*Api` controller implements
-  `UISecurityEnforced` and declares `GlobalPermission`/`WeblogPermission` like
-  `CategoryEditController`, `MediaFileEditController` and the rest; no API-side
-  permission system exists. `ApiScopeInterceptor` is registered *after* it in
+  `UISecurityEnforced` and declares `GlobalPermission`/`WeblogPermission` by
+  returning a named `SecurityRequirements` set (`WEBLOG_POST`, `GLOBAL_ADMIN`, ...)
+  from `securityRequirements()`; no API-side permission system exists.
+  `SecurityDeclarationSnapshotTest` pins every controller's answers, so a new one
+  needs a row there. `ApiScopeInterceptor` is registered *after* it in
   `WebMvcConfig` (order is load-bearing, see its javadoc) and only narrows by
   token scope. Declarations are per controller class, so a route needing a
   different permission needs its own controller.

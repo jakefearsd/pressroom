@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.sql.SQLException;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.sql.Connection;
 import java.util.List;
 
@@ -56,13 +57,8 @@ public class InstallController extends BaseController {
     }
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN_LOGIN;
     }
 
     @GetMapping("/install.rol")

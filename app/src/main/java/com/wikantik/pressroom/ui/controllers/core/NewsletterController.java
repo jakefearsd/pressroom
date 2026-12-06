@@ -18,7 +18,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.io.IOException;
-import java.util.Collections;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -107,18 +107,8 @@ public class NewsletterController extends BaseController {
     // send them to the login page.
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     // ------------------------------------------------------------ the form

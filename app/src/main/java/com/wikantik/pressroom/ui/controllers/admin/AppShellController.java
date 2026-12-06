@@ -1,6 +1,8 @@
 package com.wikantik.pressroom.ui.controllers.admin;
 
+import com.wikantik.pressroom.pojos.WeblogPermission;
 import java.net.URLEncoder;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
@@ -32,13 +34,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 public class AppShellController extends BaseController {
 
     @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.LOGIN);
+    public SecurityRequirements securityRequirements() {
+        return new SecurityRequirements(true, false, List.of(WeblogPermission.ADMIN),
+                List.of(GlobalPermission.LOGIN), false);
     }
 
     /** A site setting as the tiles layouts print it; the product name when it is not set. */

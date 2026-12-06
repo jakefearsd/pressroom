@@ -84,26 +84,6 @@ public abstract class BaseController implements UISecurityEnforced, UIActionPrep
 
     // --- UISecurityEnforced defaults (safe: require login + weblog admin) ---
 
-    @Override
-    public boolean isUserRequired() {
-        return true;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.ADMIN);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.LOGIN);
-    }
-
     // --- Request attribute accessors ---
 
     /**

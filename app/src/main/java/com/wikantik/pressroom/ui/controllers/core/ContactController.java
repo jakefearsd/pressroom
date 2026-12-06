@@ -18,8 +18,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import jakarta.mail.MessagingException;
-import java.util.Collections;
-import java.util.List;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -85,18 +84,8 @@ public class ContactController extends BaseController {
     // overridden too, belt and braces.
 
     @Override
-    public boolean isUserRequired() {
-        return false;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return false;
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     // ------------------------------------------------------------ the form

@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import io.swagger.v3.oas.annotations.Operation;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,7 +30,6 @@ import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntryRevision;
 import com.wikantik.pressroom.pojos.WeblogPage;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.controllers.ContributorRules;
 import com.wikantik.pressroom.ui.controllers.EntryDeletion;
 import com.wikantik.pressroom.ui.controllers.EntryFieldRules;
@@ -770,24 +770,10 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
                 .getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
     }
 
-    @Override
-    public boolean isUserRequired() {
-        return true;
-    }
-
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
     /** The entry editor's level; a contributor's limits are applied in the handler (see the class comment). */
     @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.EDIT_DRAFT);
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_EDIT_DRAFT;
     }
 
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of();
-    }
 }

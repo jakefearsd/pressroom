@@ -1,8 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
-import java.util.List;
-import com.wikantik.pressroom.pojos.GlobalPermission;
-import com.wikantik.pressroom.pojos.WeblogPermission;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 
 /**
@@ -15,22 +13,8 @@ import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 abstract class WeblogAdminApi extends BaseApiController implements UISecurityEnforced {
 
     @Override
-    public boolean isUserRequired() {
-        return true;
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.WEBLOG_ADMIN_LOGIN;
     }
 
-    @Override
-    public boolean isWeblogRequired() {
-        return true;
-    }
-
-    @Override
-    public List<String> requiredWeblogPermissionActions() {
-        return List.of(WeblogPermission.ADMIN);
-    }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return List.of(GlobalPermission.LOGIN);
-    }
 }

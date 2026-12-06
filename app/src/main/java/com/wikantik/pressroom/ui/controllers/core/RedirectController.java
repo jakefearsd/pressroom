@@ -1,13 +1,12 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import com.wikantik.pressroom.ui.controllers.BaseController;
+import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
-import java.util.Collections;
-import java.util.List;
 
 /**
  * Handles simple redirect actions that had no Struts action class —
@@ -18,14 +17,8 @@ import java.util.List;
 public class RedirectController extends BaseController {
 
     @Override
-    public boolean isUserRequired() { return false; }
-
-    @Override
-    public boolean isWeblogRequired() { return false; }
-
-    @Override
-    public List<String> requiredGlobalPermissionActions() {
-        return Collections.emptyList();
+    public SecurityRequirements securityRequirements() {
+        return SecurityRequirements.PUBLIC_INHERITED_WEBLOG_ADMIN;
     }
 
     @GetMapping("/login-redirect.rol")
