@@ -31,10 +31,8 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.FormSubmissionManager;
 import com.wikantik.pressroom.business.ListmonkClient;
 import com.wikantik.pressroom.business.NewsletterEvents;
-import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.BaseController;
-import com.wikantik.pressroom.util.GenericThrottle;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -100,11 +98,8 @@ public class NewsletterController extends BaseController {
      */
     private volatile ListmonkClient listmonkClient;
 
-    /**
-     * Throttle for subscribe submissions, keyed by client address. Built
-     * lazily on first use, exactly as {@code ContactController.throttle} is.
-     */
-    private volatile GenericThrottle throttle;
+    /** Throttle for this form, keyed by client address; sized lazily on first use. */
+    private final FormThrottle throttle = FormThrottle.fromConfig("newsletter.subscribe.throttle", 10, 60, 250, "Newsletter subscribe throttle", "submissions");
 
     // ------------------------------------------------------------- security
     //
@@ -132,7 +127,7 @@ public class NewsletterController extends BaseController {
     public ResponseEntity<Void> subscribe(
             @RequestBody SubscribePayload payload, HttpServletRequest request) {
 
-        if (throttlingEnabled() && throttle().isAbusive(request.getRemoteAddr())) {
+        if (throttle.isAbusive(request.getRemoteAddr())) {
             return ResponseEntity.status(TOO_MANY_REQUESTS).build();
         }
 
@@ -146,9 +141,7 @@ public class NewsletterController extends BaseController {
         // cannot tell it was detected. Nothing is forwarded.
         if (StringUtils.isNotBlank(payload.website())
                 || payload.elapsedMs() < MIN_ELAPSED_MS) {
-            if (throttlingEnabled()) {
-                throttle().processHit(request.getRemoteAddr());
-            }
+            throttle.processHit(request.getRemoteAddr());
             return ResponseEntity.ok().build();
         }
 
@@ -166,9 +159,7 @@ public class NewsletterController extends BaseController {
         // attempt -- 200, 409, or a 502 from a Listmonk-side failure --
         // counts toward the budget alike; only requests refused before this
         // point (404/400/503/honeypot) are free.
-        if (throttlingEnabled()) {
-            throttle().processHit(request.getRemoteAddr());
-        }
+        throttle.processHit(request.getRemoteAddr());
 
         int status;
         try {
@@ -231,52 +222,6 @@ public class NewsletterController extends BaseController {
             }
         }
         return client;
-    }
-
-    // ------------------------------------------------------------ throttle
-
-    /**
-     * Whether the throttle applies. A startup property, like the contact
-     * throttle: sizing and the on/off switch both need a restart to change.
-     */
-    private static boolean throttlingEnabled() {
-        return WebloggerConfig.getBooleanProperty("newsletter.subscribe.throttle.enabled", true);
-    }
-
-    /**
-     * The throttle itself, built on first use and cached -- its
-     * threshold/interval/maxentries size a fixed tracking cache and are read
-     * once, so the object is built once and never rebuilt.
-     */
-    private GenericThrottle throttle() {
-        GenericThrottle t = throttle;
-        if (t == null) {
-            synchronized (this) {
-                t = throttle;
-                if (t == null) {
-                    t = buildThrottle();
-                    throttle = t;
-                }
-            }
-        }
-        return t;
-    }
-
-    private GenericThrottle buildThrottle() {
-        int threshold = intProperty("newsletter.subscribe.throttle.threshold", 10);
-        int interval = intProperty("newsletter.subscribe.throttle.interval", 60);
-        int maxEntries = intProperty("newsletter.subscribe.throttle.maxentries", 250);
-        log.info("Newsletter subscribe throttle sized at {} submissions per {}s", threshold, interval);
-        return new GenericThrottle(threshold, interval * PressroomConstants.SEC_IN_MS, maxEntries);
-    }
-
-    private static int intProperty(String name, int fallback) {
-        try {
-            return Integer.parseInt(WebloggerConfig.getProperty(name));
-        } catch (NumberFormatException e) {
-            log.warn("bad input for config property {}; using {}", name, fallback, e);
-            return fallback;
-        }
     }
 
     // -------------------------------------------------------------- payload

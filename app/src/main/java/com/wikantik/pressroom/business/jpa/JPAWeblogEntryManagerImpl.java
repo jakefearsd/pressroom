@@ -453,9 +453,8 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         if (entry.getStatus() == PubStatus.PUBLISHED
                 && entry.getLoadedStatus() != PubStatus.PUBLISHED) {
             try {
-                PressroomEvent event = new PressroomEvent();
-                event.setWeblog(entry.getWebsite());
-                event.setEventType(PressroomEvent.EventType.ENTRY_PUBLISHED);
+                PressroomEvent event = PressroomEvent.of(entry.getWebsite(),
+                        PressroomEvent.EventType.ENTRY_PUBLISHED);
                 event.setEntryAnchor(entry.getAnchor());
                 event.setOccurredAt(new Timestamp(System.currentTimeMillis()));
                 pressroom.getEventManager().record(event);

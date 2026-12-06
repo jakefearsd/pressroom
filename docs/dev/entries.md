@@ -12,8 +12,8 @@ moderation, API, hazards). The removed subsystem (V022) is not restored.
 A sweep for "comment" must leave alone:
 - **`pressroom_audit_log.comment_text`** — the audit log's own change note; a
   name collision only.
-- **`util/GenericThrottle`** — it throttles `ContactController`
-  (`contact.throttle.*`), `NewsletterController`
+- **`util/GenericThrottle`** — through `FormThrottle` it throttles
+  `ContactController` (`contact.throttle.*`), `NewsletterController`
   (`newsletter.subscribe.throttle.*`) and `PasswordResetController`
   (`passwordreset.throttle.*`).
 

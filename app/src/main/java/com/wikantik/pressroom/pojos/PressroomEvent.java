@@ -52,6 +52,17 @@ public class PressroomEvent implements Serializable {
     }
 
     /**
+     * A new event of {@code type} for {@code weblog}. The anchor, slug and
+     * time are left for the caller to set when the event has them.
+     */
+    public static PressroomEvent of(Weblog weblog, EventType type) {
+        PressroomEvent event = new PressroomEvent();
+        event.setWeblog(weblog);
+        event.setEventType(type);
+        return event;
+    }
+
+    /**
      * Database surrogate key.
      */
     public String getId() {

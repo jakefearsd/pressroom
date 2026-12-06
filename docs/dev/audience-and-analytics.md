@@ -55,7 +55,10 @@ already allows the fetch.
   on `entry.getLoadedStatus() != PubStatus.PUBLISHED`, the revisions' post-load
   snapshot, see Entry editing; unpublish then republish records a **second**
   `ENTRY_PUBLISHED` because the reload resets `loadedStatus` away from
-  `PUBLISHED`). Writes are best-effort and never fail the request. `metadata`
+  `PUBLISHED`). Writes are best-effort and never fail the request: build them
+  with `PressroomEvent.of(weblog, type)`; the form handlers record through
+  `business/EventRecording.recordQuietly` (record, flush, log), the entry save
+  keeps its own in-transaction catch. `metadata`
   (jsonb) stays unmapped in JPA until something writes it.
 - **`pressroom_user_token`** (V015) stores a SHA-256 digest only, never the raw
   token — a database read must not yield working reset links. `consume` is an

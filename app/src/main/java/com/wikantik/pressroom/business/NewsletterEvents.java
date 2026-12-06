@@ -41,14 +41,8 @@ public final class NewsletterEvents {
      * swallowed.
      */
     public static void recordSubscribed(Weblogger weblogger, Weblog weblog) {
-        try {
-            PressroomEvent event = new PressroomEvent();
-            event.setWeblog(weblog);
-            event.setEventType(PressroomEvent.EventType.NEWSLETTER_SUBSCRIBED);
-            weblogger.getEventManager().record(event);
-            weblogger.flush();
-        } catch (Exception ex) {
-            log.error("Could not record newsletter-subscribed event", ex);
-        }
+        EventRecording.recordQuietly(weblogger,
+                PressroomEvent.of(weblog, PressroomEvent.EventType.NEWSLETTER_SUBSCRIBED),
+                log, "Could not record newsletter-subscribed event");
     }
 }

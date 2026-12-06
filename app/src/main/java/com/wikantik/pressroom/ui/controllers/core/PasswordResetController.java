@@ -28,16 +28,13 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
-import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.UserToken;
 import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.controllers.PasswordRules;
 import com.wikantik.pressroom.ui.core.PressroomLoginSessionManager;
-import com.wikantik.pressroom.util.GenericThrottle;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -84,12 +81,8 @@ public class PasswordResetController extends BaseController {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordResetController.class);
 
-    /**
-     * Built lazily on first use rather than in a constructor, exactly as
-     * {@code ContactController.throttle} is: {@code WebloggerConfig} is not
-     * necessarily loaded when Spring instantiates controllers.
-     */
-    private volatile GenericThrottle throttle;
+    /** Throttle for this form, keyed by client address; sized lazily on first use. */
+    private final FormThrottle throttle = FormThrottle.fromConfig("passwordreset.throttle", 5, 300, 250, "Password-reset throttle", "requests");
 
     // ------------------------------------------------------------- security
     //
@@ -141,19 +134,16 @@ public class PasswordResetController extends BaseController {
             addMessage(model, "forgotPassword.mailNotConfigured", request);
             return ".ForgotPassword";
         }
-        boolean throttled = throttlingEnabled()
-                && (throttle().isAbusive(request.getRemoteAddr())
-                    || throttle().isAbusive(idKey(identifier)));
+        boolean throttled = throttle.isAbusive(request.getRemoteAddr())
+                || throttle.isAbusive(idKey(identifier));
         if (!throttled) {
             // Off-thread: an existing identifier costs a token insert and an
             // SMTP send, an unknown one costs two SELECTs. Doing either
             // in-request makes the response time itself an enumeration
             // oracle, so neither happens before the response below.
             deferIssueAndMail(identifier, request);
-            if (throttlingEnabled()) {
-                throttle().processHit(request.getRemoteAddr());
-                throttle().processHit(idKey(identifier));
-            }
+            throttle.processHit(request.getRemoteAddr());
+            throttle.processHit(idKey(identifier));
         }
         // One message for every outcome: an existing address, an unknown
         // one, and a throttled request all read identically, so the form
@@ -310,51 +300,5 @@ public class PasswordResetController extends BaseController {
     /** The throttle key for an identifier: case-insensitive, distinct from a remote address. */
     private static String idKey(String identifier) {
         return "id:" + (identifier == null ? "" : identifier.toLowerCase(Locale.ROOT));
-    }
-
-    // ------------------------------------------------------------ throttle
-
-    /**
-     * Whether the throttle applies. Startup-scoped, like the contact
-     * throttle: sizing and the on/off switch both need a restart.
-     */
-    private static boolean throttlingEnabled() {
-        return WebloggerConfig.getBooleanProperty("passwordreset.throttle.enabled", true);
-    }
-
-    /**
-     * The throttle itself, built on first use and cached -- its
-     * threshold/interval/maxentries size a fixed tracking cache and are read
-     * once, so the object is built once and never rebuilt.
-     */
-    private GenericThrottle throttle() {
-        GenericThrottle t = throttle;
-        if (t == null) {
-            synchronized (this) {
-                t = throttle;
-                if (t == null) {
-                    t = buildThrottle();
-                    throttle = t;
-                }
-            }
-        }
-        return t;
-    }
-
-    private GenericThrottle buildThrottle() {
-        int threshold = intProperty("passwordreset.throttle.threshold", 5);
-        int interval = intProperty("passwordreset.throttle.interval", 300);
-        int maxEntries = intProperty("passwordreset.throttle.maxentries", 250);
-        log.info("Password-reset throttle sized at {} requests per {}s", threshold, interval);
-        return new GenericThrottle(threshold, interval * PressroomConstants.SEC_IN_MS, maxEntries);
-    }
-
-    private static int intProperty(String name, int fallback) {
-        try {
-            return Integer.parseInt(WebloggerConfig.getProperty(name));
-        } catch (NumberFormatException e) {
-            log.warn("bad input for config property {}; using {}", name, fallback, e);
-            return fallback;
-        }
     }
 }

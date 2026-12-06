@@ -11,10 +11,11 @@ not restored.
 ## A sweep for "comment" must leave alone
 
 - **`pressroom_audit_log.comment_text`**: the audit log's own change note.
-- **`util/GenericThrottle`**: it throttles `ContactController`
-  (`contact.throttle.*`), `NewsletterController`
-  (`newsletter.subscribe.throttle.*`), `PasswordResetController`
-  (`passwordreset.throttle.*`) and `CommentService`.
+- **`util/GenericThrottle`**: it throttles `CommentService`, and, through
+  `ui/controllers/core/FormThrottle` (config prefix, defaults; sized on first
+  use, switch read per call), `ContactController` (`contact.throttle.*`),
+  `NewsletterController` (`newsletter.subscribe.throttle.*`) and
+  `PasswordResetController` (`passwordreset.throttle.*`).
 - **`roller_comment`**: the dead W1 table name. V002 still creates it and V022 <!-- rebrand:keep -->
   drops it. `SchemaMigrationTest` keeps it in `REMOVED_FEATURE_TABLES`.
 - **Search index**: `IndexOperation` writes no `C_CONTENT`; `SearchOperation`

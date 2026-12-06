@@ -28,13 +28,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.EventRecording;
 import com.wikantik.pressroom.business.FormSubmissionManager;
 import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.pojos.FormSubmission;
 import com.wikantik.pressroom.pojos.PressroomEvent;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.BaseController;
-import com.wikantik.pressroom.util.GenericThrottle;
 import com.wikantik.pressroom.util.MailUtil;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -75,14 +75,8 @@ public class ContactController extends BaseController {
     /** Not in the servlet API's constant list, which stops at 505. */
     private static final int TOO_MANY_REQUESTS = 429;
 
-    /**
-     * Throttle for contact submissions, keyed by client address.
-     *
-     * <p>Built lazily on first use rather than in a constructor:
-     * {@code WebloggerConfig} is not necessarily loaded when Spring
-     * instantiates controllers.
-     */
-    private volatile GenericThrottle throttle;
+    /** Throttle for this form, keyed by client address; sized lazily on first use. */
+    private final FormThrottle throttle = FormThrottle.fromConfig("contact.throttle", 10, 60, 250, "Contact throttle", "submissions");
 
     // ------------------------------------------------------------- security
     //
@@ -111,7 +105,7 @@ public class ContactController extends BaseController {
     public ResponseEntity<Void> submit(@RequestBody ContactPayload payload,
             HttpServletRequest request) {
 
-        if (throttlingEnabled() && throttle().isAbusive(request.getRemoteAddr())) {
+        if (throttle.isAbusive(request.getRemoteAddr())) {
             return ResponseEntity.status(TOO_MANY_REQUESTS).build();
         }
 
@@ -124,9 +118,7 @@ public class ContactController extends BaseController {
         // cannot tell it was detected. Nothing is stored.
         if (StringUtils.isNotBlank(payload.website())
                 || payload.elapsedMs() < minElapsedMs()) {
-            if (throttlingEnabled()) {
-                throttle().processHit(request.getRemoteAddr());
-            }
+            throttle.processHit(request.getRemoteAddr());
             return ResponseEntity.noContent().build();
         }
 
@@ -149,9 +141,7 @@ public class ContactController extends BaseController {
         recordEventBestEffort(weblog, submission);
         notifyBestEffort(weblog, submission);
 
-        if (throttlingEnabled()) {
-            throttle().processHit(request.getRemoteAddr());
-        }
+        throttle.processHit(request.getRemoteAddr());
         return ResponseEntity.noContent().build();
     }
 
@@ -257,17 +247,11 @@ public class ContactController extends BaseController {
      * swallowed.
      */
     private void recordEventBestEffort(Weblog weblog, FormSubmission submission) {
-        try {
-            PressroomEvent event = new PressroomEvent();
-            event.setWeblog(weblog);
-            event.setEventType(PressroomEvent.EventType.FORM_SUBMITTED);
-            event.setEntryAnchor(submission.getEntryAnchor());
-            event.setPageSlug(submission.getPageSlug());
-            weblogger.getEventManager().record(event);
-            weblogger.flush();
-        } catch (Exception ex) {
-            log.error("Could not record contact form-submitted event", ex);
-        }
+        PressroomEvent event = PressroomEvent.of(weblog, PressroomEvent.EventType.FORM_SUBMITTED);
+        event.setEntryAnchor(submission.getEntryAnchor());
+        event.setPageSlug(submission.getPageSlug());
+        EventRecording.recordQuietly(weblogger, event, log,
+                "Could not record contact form-submitted event");
     }
 
     /**
@@ -302,46 +286,9 @@ public class ContactController extends BaseController {
                 new String[] { weblog.getEmailAddress() }, subject, body);
     }
 
-    // ------------------------------------------------------------ throttle
-
-    /**
-     * Whether the throttle applies. A startup property, not a runtime one:
-     * sizing and the on/off switch both need a restart to change.
-     */
-    private static boolean throttlingEnabled() {
-        return WebloggerConfig.getBooleanProperty("contact.throttle.enabled", true);
-    }
-
     /** The minimum elapsed time, in milliseconds, below which a submit is treated as automation. */
     private static long minElapsedMs() {
         return intProperty("contact.form.min.seconds", 3) * (long) PressroomConstants.SEC_IN_MS;
-    }
-
-    /**
-     * The throttle itself, built on first use and cached -- its
-     * threshold/interval/maxentries size a fixed tracking cache and are read
-     * once, so the object is built once and never rebuilt.
-     */
-    private GenericThrottle throttle() {
-        GenericThrottle t = throttle;
-        if (t == null) {
-            synchronized (this) {
-                t = throttle;
-                if (t == null) {
-                    t = buildThrottle();
-                    throttle = t;
-                }
-            }
-        }
-        return t;
-    }
-
-    private GenericThrottle buildThrottle() {
-        int threshold = intProperty("contact.throttle.threshold", 10);
-        int interval = intProperty("contact.throttle.interval", 60);
-        int maxEntries = intProperty("contact.throttle.maxentries", 250);
-        log.info("Contact throttle sized at {} submissions per {}s", threshold, interval);
-        return new GenericThrottle(threshold, interval * PressroomConstants.SEC_IN_MS, maxEntries);
     }
 
     private static int intProperty(String name, int fallback) {
