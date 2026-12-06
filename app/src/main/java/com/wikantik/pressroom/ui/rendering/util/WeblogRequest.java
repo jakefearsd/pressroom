@@ -216,6 +216,9 @@ public class WeblogRequest extends ParsedRequest {
     }
 
 
+    /**
+     * The handle parsed from the first path segment; always set on a parsed request. For the site space it is {@link Weblog#SITE_SPACE_HANDLE}.
+     */
     public String getWeblogHandle() {
         return weblogHandle;
     }
@@ -224,6 +227,9 @@ public class WeblogRequest extends ParsedRequest {
         this.weblogHandle = weblogHandle;
     }
     
+    /**
+     * The locale segment as written ({@code de}, {@code de_DE}), or null when the path had none. Use {@link #getLocaleInstance()} for the effective locale.
+     */
     public String getLocale() {
         return locale;
     }
@@ -232,6 +238,9 @@ public class WeblogRequest extends ParsedRequest {
         this.locale = locale;
     }
 
+    /**
+     * What is left of the path after the handle and the locale, without outer slashes; null when nothing is left. Subclasses parse this.
+     */
     public String getPathInfo() {
         return pathInfo;
     }
@@ -240,6 +249,9 @@ public class WeblogRequest extends ParsedRequest {
         this.pathInfo = pathInfo;
     }
 
+    /**
+     * The weblog for {@link #getWeblogHandle()}, looked up on first call and kept; null when the handle names no weblog or the lookup fails (logged), which the servlets answer with a 404.
+     */
     public Weblog getWeblog() {
         
         if(weblog == null && weblogHandle != null) {

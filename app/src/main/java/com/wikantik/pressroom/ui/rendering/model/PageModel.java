@@ -92,7 +92,7 @@ public class PageModel implements Model {
 
     /**
      * The business-tier facade, handed in through {@code initData} by the
-     * servlet that loaded this model (plan Task 10). Protected so the preview
+     * servlet that loaded this model. Protected so the preview
      * and search subclasses share it rather than locating their own.
      */
     protected Weblogger weblogger;

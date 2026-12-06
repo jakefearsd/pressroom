@@ -39,15 +39,10 @@ import org.springframework.boot.web.servlet.support.SpringBootServletInitializer
  * time, and stays a guard against a future dependency pulling either module
  * in transitively.
  *
- * <p>Spring Security is configured entirely by
- * {@code com.wikantik.pressroom.boot.SecurityConfig} (component-scanned,
- * per {@code scanBasePackageClasses} below) -- there is no more
- * {@code @ImportResource("classpath:security.xml")} here: that annotation was
- * temporary scaffolding for the Stage 1B Task 3 -> Task 4 window, loading the
- * still-XML security configuration Task 3 could not fully port (Spring
- * Security 7.1 dropped the {@code AccessDecisionManager}/
- * {@code SecurityMetadataSource} classes {@code security.xml}'s original
- * form relied on). Task 4 deleted both the XML file and this annotation.
+ * <p>Spring Security is configured entirely in Java by
+ * {@code com.wikantik.pressroom.boot.SecurityConfig}, which the component scan
+ * ({@code scanBasePackageClasses} below) finds; no XML configuration is
+ * imported.
  */
 @SpringBootApplication(
         // WebloggerException stands for the root package, which holds every scanned subpackage.

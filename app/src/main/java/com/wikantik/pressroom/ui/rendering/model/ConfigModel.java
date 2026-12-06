@@ -42,8 +42,8 @@ public class ConfigModel implements Model {
     
     
     /**
-     * The business-tier facade, handed in through {@code initData} (plan Task
-     * 10). Only the build-info accessors read it; every site.* accessor goes
+     * The business-tier facade, handed in through {@code initData}.
+     * Only the build-info accessors read it; every site.* accessor goes
      * through {@code WebloggerRuntimeConfig}.
      */
     private Weblogger weblogger;

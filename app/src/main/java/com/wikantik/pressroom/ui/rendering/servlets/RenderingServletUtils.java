@@ -39,6 +39,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
 
+/**
+ * Shared tail of the rendering servlets, kept here so the order of steps and
+ * the early returns cannot drift between them: sending errors without
+ * tripping on a committed response, loading the model, streaming a resource,
+ * reloading a theme in development, and the render-then-write sequence. Every
+ * method that completes the response with an error says so by returning null
+ * or void, and the caller must then return without writing. Package private;
+ * called by the page, feed, search, resource, media, and preview servlets.
+ */
 final class RenderingServletUtils {
 
     private static final Logger log = LoggerFactory.getLogger(RenderingServletUtils.class);

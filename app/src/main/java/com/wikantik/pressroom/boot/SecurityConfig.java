@@ -74,34 +74,21 @@ import java.util.Set;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Java-config replacement for {@code security.xml} (deleted by this class,
- * along with {@code PressroomApplication}'s {@code @ImportResource} that
- * temporarily loaded it as Stage 1B Task 3 scaffolding).
+ * Spring Security configuration, entirely in Java: the authentication
+ * manager and its providers, the form-login chain for the admin UI and public
+ * site, and the two automation API chains.
  *
- * <p>{@code security.xml} could not simply move unchanged (see the Task 3
- * report's Deviation 1): Spring Security 7.1 dropped the
- * {@code AccessDecisionManager}/{@code SecurityMetadataSource} path
- * entirely, forcing that file onto the {@code AuthorizationManager} path
- * (bare {@code hasRole()}/{@code hasAnyRole()} SpEL plus a
- * {@code GrantedAuthorityDefaults(rolePrefix = "")} bean) as an interim fix.
- * This class reproduces those semantics directly in Java, using
- * {@code hasAuthority}/{@code hasAnyAuthority} against Pressroom's verbatim
- * {@code "admin"}/{@code "editor"} authority strings instead -- no
- * {@code GrantedAuthorityDefaults} bean is needed at all, since
- * {@code hasAuthority}/{@code hasAnyAuthority} never apply Spring Security's
- * default {@code ROLE_} prefix in the first place (only {@code hasRole}/
- * {@code hasAnyRole} do).
+ * <p>Authorization uses {@code hasAuthority}/{@code hasAnyAuthority} against
+ * Pressroom's {@code "admin"}/{@code "editor"} authority strings, which never
+ * get Spring Security's default {@code ROLE_} prefix (only {@code hasRole}/
+ * {@code hasAnyRole} do), so no {@code GrantedAuthorityDefaults} bean exists.
  *
- * <p>Two authorization surfaces, matching the XML's two {@code <http>}
- * elements: a {@link WebSecurityCustomizer} that reproduces
- * {@code security="none"} for the three static-asset patterns (the XML's own
- * {@code use-authorization-manager} comment explains why {@code ignoring()}
- * is the right replacement, not a {@code permitAll()} rule -- it skips the
- * whole filter chain rather than just the authorization check), and the
- * admin UI's {@link SecurityFilterChain} below for everything else.
+ * <p>Two surfaces serve the UI: a {@link WebSecurityCustomizer} that skips the
+ * whole filter chain for the three static-asset patterns ({@code ignoring()},
+ * not a {@code permitAll()} rule), and the UI {@link SecurityFilterChain}
+ * below for everything else.
  *
- * <p>The automation API, which {@code security.xml} never had, has two
- * chains of its own ahead of that one: the token resource
+ * <p>The automation API has two chains of its own ahead of that one: the token resource
  * ({@code /api/v1/tokens}, the only place HTTP Basic authenticates) at
  * order 0, and the rest of {@code /api/**} (Bearer only) at order 1. The UI
  * chain, which matches every request, is order 2 and so must stay last.
@@ -116,14 +103,12 @@ public class SecurityConfig {
     public static final String CSRF_HEADER_NAME = "X-CSRF-TOKEN";
 
     /**
-     * Publishes the same {@link PasswordEncoder} {@link PressroomContext}
-     * always exposed via {@code getPasswordEncoder()}, but built here instead
-     * of from {@code PressroomContext.initializeSecurityFeatures} (deleted):
-     * {@link #authenticationManager} needs it during context refresh, well
-     * before {@code PressroomLifecycle.start()} -- a {@code SmartLifecycle} bean
-     * that only starts once refresh has completed -- would otherwise have
-     * built it. {@link PressroomContext#setPasswordEncoder} keeps the static
-     * accessor {@code User} reads from working exactly as before.
+     * Builds the {@link PasswordEncoder} here, during context refresh, because
+     * {@link #authenticationManager} needs it before
+     * {@code PressroomLifecycle.start()} (a {@code SmartLifecycle} bean, which
+     * only starts once refresh has completed) runs.
+     * {@link PressroomContext#setPasswordEncoder} publishes it to the static
+     * accessor {@code User} reads.
      */
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -153,29 +138,18 @@ public class SecurityConfig {
     }
 
     /**
-     * {@code security.xml}'s {@code <authentication-manager>}: a
-     * {@link ProviderManager} of [conditional remember-me provider, DAO
+     * The {@link ProviderManager}: [conditional remember-me provider, DAO
      * provider], in that order. The remember-me provider is registered only
-     * when {@code rememberme.enabled=true} -- {@code security.xml} always
-     * declared {@code rememberMeAuthenticationProvider}, and
-     * {@code PressroomContext.initializeSecurityFeatures} (deleted) removed it
-     * from the live provider list at startup when the property was off; this
-     * replaces that runtime mutation with an upfront conditional, since the
-     * provider is now built here rather than looked up by name afterward.
+     * when {@code rememberme.enabled=true}.
      * ({@link PressroomRememberMeAuthenticationProvider}'s own constructor
      * refuses to build at all if {@code rememberme.enabled=true} but the key
      * is still the {@code springRocks} default, so guarding construction on
-     * the same property is safe -- it is never constructed with a bad key.)
+     * the same property means it is never constructed with a bad key.)
      *
-     * <p>{@link DaoAuthenticationProvider} has exactly one constructor
-     * (verified via {@code javap} against {@code spring-security-core-7.1.0.jar}:
-     * {@code DaoAuthenticationProvider(UserDetailsService)}) -- {@code
-     * setPasswordEncoder(PasswordEncoder)} is, contrary to this task's
-     * planning assumption, still present in 7.1.0, not removed. The encoder
-     * is still applied in one atomic step immediately after construction,
-     * inside this {@code @Bean} method, rather than via the old pattern of a
-     * separate by-name bean lookup mutating an already-published provider
-     * later at startup.
+     * <p>{@link DaoAuthenticationProvider} has one constructor taking the
+     * {@code UserDetailsService}; the encoder is applied through
+     * {@code setPasswordEncoder} immediately after construction, before the
+     * provider is published.
      */
     @Bean
     public AuthenticationManager authenticationManager(
@@ -194,13 +168,9 @@ public class SecurityConfig {
     }
 
     /**
-     * Reproduces {@code security.xml}'s
-     * {@code <http pattern="/images/**" security="none"/>} (and the matching
-     * {@code /scripts/**}, {@code /styles/**} elements): these three patterns
-     * skip the security filter chain entirely rather than merely being
-     * granted {@code permitAll()} inside it -- the closest available
-     * replacement for {@code security="none"} now that the XML namespace
-     * parser is gone.
+     * Static assets under {@code /images/**}, {@code /scripts/**} and
+     * {@code /styles/**} skip the security filter chain entirely rather than
+     * merely being granted {@code permitAll()} inside it.
      */
     @Bean
     public WebSecurityCustomizer webSecurityCustomizer() {
@@ -209,27 +179,17 @@ public class SecurityConfig {
 
     /**
      * Overrides Boot's auto-configured {@code pathPatternRequestMatcherBuilder}
-     * bean (Boot's own is {@code @ConditionalOnMissingBean}, confirmed via
-     * {@code javap} against {@code spring-boot-security-4.1.0.jar}'s
-     * {@code ServletWebSecurityAutoConfiguration$PathPatternRequestMatcherBuilderConfiguration}),
-     * which derives its {@code basePath} from
-     * {@code DispatcherServletPath.getPath()} -- unconditionally, except for
-     * the literal value {@code "/"} (also confirmed via {@code javap}: its
-     * bytecode is a single {@code if (!path.equals("/")) builder.basePath(path)}).
+     * bean (Boot's own is {@code @ConditionalOnMissingBean}), which derives its
+     * {@code basePath} from {@code DispatcherServletPath.getPath()} for every
+     * value except the literal {@code "/"}.
      * {@link ServletRegistrationConfig#dispatcherServletRegistration} maps
-     * {@code DispatcherServlet} to {@code *.rol} (transcribing web.xml
-     * verbatim, per Task 3), so that path is {@code "*.rol"}, not {@code "/"};
-     * Boot's auto-configured builder then calls
+     * {@code DispatcherServlet} to {@code *.rol}, so that path is
+     * {@code "*.rol"}; Boot's builder would then call
      * {@code PathPatternRequestMatcher.Builder.basePath("*.rol")}, which
      * throws {@code IllegalArgumentException: basePath must start with '/'}
-     * at context-refresh time -- confirmed live: {@code java -jar} failed to
-     * start with exactly that exception until this bean was added. Every
-     * {@code requestMatchers(String...)} call above and in
-     * {@link #webSecurityCustomizer} routes through this builder (verified
-     * via {@code javap} against {@code spring-security-config-7.1.0.jar}:
-     * {@code AbstractRequestMatcherRegistry} resolves it from the
-     * application context), so this is not an edge case -- it breaks the
-     * entire authorization configuration on every real startup. The
+     * at context refresh. Every {@code requestMatchers(String...)} call here
+     * and in {@link #webSecurityCustomizer} routes through this builder, so
+     * without this bean the application does not start. The
      * patterns declared throughout this class are already the full request
      * path (e.g. {@code /pressroom-ui/menu*}), matching what
      * {@code *.rol}-mapped {@code DispatcherServlet} itself sees (a suffix
@@ -244,33 +204,24 @@ public class SecurityConfig {
     }
 
     /**
-     * Reproduces {@code security.xml}'s single real {@code <http>} element.
+     * The UI chain (order 2): form login, remember-me, CSRF and the
+     * path-based authorization rules for the admin UI. It matches every
+     * request, so it must stay last.
      *
-     * <p>Authorization patterns are translated from the XML's Ant-style
-     * {@code **} suffixes to {@code PathPatternRequestMatcher} equivalents
-     * (Ant matchers are removed in Spring Security 7; passing plain strings
-     * to {@code requestMatchers(String...)} builds
-     * {@code PathPatternRequestMatcher} instances under the hood --
-     * confirmed via {@code javap} against {@code spring-security-config-7.1.0.jar}:
-     * {@code AbstractRequestMatcherRegistry} holds a
-     * {@code PathPatternRequestMatcher.Builder} field). Every pattern below
-     * was checked against the controllers that actually declare the routes
-     * it must cover (see the Task 4 report's semantics table):
+     * <p>Plain strings given to {@code requestMatchers(String...)} become
+     * {@code PathPatternRequestMatcher}s, so each pattern must cover the
+     * routes the controllers actually declare:
      * <ul>
-     *   <li>{@code /pressroom-ui/login-redirect**}, {@code profile**},
-     *       {@code createWeblog**}, {@code menu**}, {@code setup**} matched
-     *       {@code X.rol} and {@code X!action.rol} in the XML -- both are a
-     *       single path segment, so the PathPattern equivalent is a bare
-     *       {@code *} suffix ({@code /pressroom-ui/profile*}, etc.), not
-     *       {@code **} (which would also match extra path segments the old
-     *       Ant pattern's single-segment glue never did).</li>
+     *   <li>{@code /pressroom-ui/login-redirect*}, {@code profile*},
+     *       {@code createWeblog*}, {@code menu*}, {@code setup*} match one
+     *       path segment ({@code X.rol} and {@code X!action.rol}), so they
+     *       take a bare {@code *} suffix, not {@code **}, which would also
+     *       match extra path segments.</li>
      *   <li>{@code /pressroom-ui/authoring/**} and {@code /pressroom-ui/admin/**}
-     *       keep their {@code **} verbatim -- both are true multi-segment
-     *       subtrees (authoring covers e.g. {@code authoring/overlay/*} and
-     *       {@code authoring/preview/*} too), which {@code **} still means
-     *       under {@code PathPatternRequestMatcher}.</li>
-     *   <li>{@code /rewrite-status*} already used a single {@code *} in the
-     *       XML and is carried over unchanged.</li>
+     *       are true multi-segment subtrees (authoring covers e.g.
+     *       {@code authoring/overlay/*} and {@code authoring/preview/*}), so
+     *       they take {@code **}.</li>
+     *   <li>{@code /rewrite-status*} is a single segment.</li>
      * </ul>
      */
     @Bean
@@ -310,8 +261,8 @@ public class SecurityConfig {
                     .hasAuthority("admin")
                 // Catch-all, must be last (first-match-wins): the public
                 // blog and every other admin-UI page are anonymous by
-                // default. See security.xml's own comment on this same rule
-                // for why an implicit deny-by-default here would be wrong.
+                // default; an implicit deny-by-default here would lock out
+                // the public site.
                 .anyRequest().permitAll())
             // The CSRF exemptions in this application, each one exact path:
             // submitting the contact/subscribe forms (isPublicAudiencePost),
@@ -339,8 +290,7 @@ public class SecurityConfig {
                 // it as "return"); ReturnPathLoginSuccessHandler holds both rules.
                 .successHandler(new ReturnPathLoginSuccessHandler())
                 .failureUrl("/pressroom-ui/login.rol?error=true"))
-            // security.xml registered no <logout> element at all -- logout is
-            // handled entirely at the application level (/logout.rol forwards
+            // Logout is handled entirely at the application level (/logout.rol forwards
             // to logout-redirect.jsp, which calls session.invalidate()).
             // Boot's default LogoutFilter must stay off, or a bare /logout
             // would appear and behave differently from the app's own.
@@ -364,7 +314,7 @@ public class SecurityConfig {
 
     /**
      * The token resource, {@code /api/v1/tokens} and {@code /api/v1/tokens/{id}}:
-     * the one place HTTP Basic authenticates (spec 2026-11-20, Task 2).
+     * the one place HTTP Basic authenticates (spec 2026-11-20-caller-kind-and-auth-matrix, Task 2).
      * Matched as path patterns, so they meet the request path as Spring MVC
      * routes it (decoded, path parameters dropped); the firewall refuses
      * {@code ..}, {@code ;} and an encoded slash before any chain is chosen
@@ -426,7 +376,7 @@ public class SecurityConfig {
      * no cookie-authenticated request can reach.
      *
      * <p>Bearer only: no {@code httpBasic()}. Basic is accepted only on the
-     * token resource (spec 2026-11-20, Task 2; a client-visible change in
+     * token resource (spec 2026-11-20-caller-kind-and-auth-matrix, Task 2; a client-visible change in
      * 0.16.0). Here a Basic header authenticates nobody, so the request is
      * anonymous and
      * every route but {@code /api/v1/ping} answers 401, right password or

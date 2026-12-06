@@ -59,7 +59,7 @@ public class URLModel implements Model {
 
     /**
      * The business-tier facade, handed in through {@code initData} by the
-     * servlet that loaded this model (plan Task 10); shared with the preview
+     * servlet that loaded this model; shared with the preview
      * subclass.
      */
     protected Weblogger weblogger;

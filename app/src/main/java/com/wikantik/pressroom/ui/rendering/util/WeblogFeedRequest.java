@@ -34,12 +34,14 @@ import com.wikantik.pressroom.util.Utilities;
 
 
 /**
- * Represents a request for a Pressroom weblog feed.
- * 
- * /pressroom-ui/rendering/feeds/*
+ * A parsed request to the feed servlet, {@code /pressroom-ui/rendering/feed/*}:
+ * the path is exactly {@code /<type>/<format>}, and the query string narrows
+ * it by category or tags (never both), excerpts, page and search term.
  *
- * We use this class as a helper to parse an incoming url and sort out the
- * information embedded in the url for later use.
+ * <p>Type and format must be alphanumeric because the servlet concatenates
+ * them into a template name; anything else is an
+ * {@link InvalidRequestException}. Does not admit the site space's handle, so
+ * the site space has no feed. Built by {@code FeedServlet}.
  */
 public class WeblogFeedRequest extends WeblogRequest {
     
@@ -183,6 +185,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         }
     }
 
+    /**
+     * The feed's type segment (such as {@code entries}), alphanumeric; set on every parsed request.
+     */
     public String getType() {
         return type;
     }
@@ -191,6 +196,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.type = type;
     }
 
+    /**
+     * The feed's format segment (such as {@code atom}), alphanumeric; set on every parsed request.
+     */
     public String getFormat() {
         return format;
     }
@@ -199,6 +207,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.format = format;
     }
 
+    /**
+     * The decoded {@code ?cat=} value; null when the feed is not narrowed to a category.
+     */
     public String getWeblogCategoryName() {
         return weblogCategoryName;
     }
@@ -207,6 +218,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.weblogCategoryName = weblogCategory;
     }
     
+    /**
+     * The {@code ?tags=} list, never combined with a category, at most {@code tags.queries.maxIntersectionSize}; null when absent.
+     */
     public List<String> getTags() {
       return tags;
     }
@@ -215,6 +229,9 @@ public class WeblogFeedRequest extends WeblogRequest {
       this.tags = tags;
     }
 
+    /**
+     * Whether {@code ?excerpts=true} asked for excerpts instead of full text.
+     */
     public boolean isExcerpts() {
         return excerpts;
     }
@@ -223,6 +240,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.excerpts = excerpts;
     }
 
+    /**
+     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
+     */
     public WeblogCategory getWeblogCategory() {
         
         if(weblogCategory == null && weblogCategoryName != null) {
@@ -242,6 +262,9 @@ public class WeblogFeedRequest extends WeblogRequest {
     }
 
 
+    /**
+     * The {@code ?page=} value; 0 when absent or malformed.
+     */
     public int getPage() {
         return page;
     }
@@ -251,6 +274,9 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.page = page;
     }
 
+    /**
+     * The {@code ?q=} search term, decoded; null when absent or blank.
+     */
     public String getTerm() {
         return term;
     }

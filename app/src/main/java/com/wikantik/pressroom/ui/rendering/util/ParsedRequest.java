@@ -90,6 +90,9 @@ public abstract class ParsedRequest {
     }
     
     
+    /**
+     * The login name of the signed-in user, or null for an anonymous request.
+     */
     public String getAuthenticUser() {
         return this.authenticUser;
     }
@@ -116,6 +119,9 @@ public abstract class ParsedRequest {
     }
 
 
+    /**
+     * The signed-in user, looked up on first call and kept; null when anonymous or when the lookup fails (logged).
+     */
     public User getUser() {
 
         if(user == null && authenticUser != null) {
@@ -136,6 +142,9 @@ public abstract class ParsedRequest {
     }
     
     
+    /**
+     * Whether the request carried an authenticated principal.
+     */
     public boolean isLoggedIn() {
         return this.authenticUser != null;
     }

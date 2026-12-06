@@ -73,6 +73,9 @@ abstract class WeblogRequestServlet<R extends WeblogRequest> extends HttpServlet
         return false;
     }
 
+    /**
+     * Parses the request, answers 404 for anything that does not parse or names no weblog (and for the site space reached other than by a forward, unless the subclass allows it), and otherwise hands the parsed request and its weblog to {@code serve}.
+     */
     @Override
     protected final void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

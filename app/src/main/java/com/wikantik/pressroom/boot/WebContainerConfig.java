@@ -32,16 +32,17 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 
 /**
- * Java-config transcription of web.xml's {@code <error-page>},
- * {@code <welcome-file-list>}, and {@code <jsp-config>} elements -- none of
- * which Boot's embedded container reads from web.xml either.
+ * Container-level web configuration that Boot's embedded Tomcat has no
+ * property for: the error pages, the welcome file, and the JSP property group
+ * (page encoding and whitespace handling for {@code *.jsp}).
  */
 @Configuration
 public class WebContainerConfig {
 
     /**
-     * Transcribed verbatim from web.xml's five {@code <error-page>}
-     * elements, including the 400-reuses-404 comment.
+     * The five error pages: an uncaught {@code Exception} and a 500 go to
+     * {@code error.jsp}, a 403 to {@code 403.jsp}, and both 400 and 404 to
+     * {@code 404.jsp}.
      */
     @Bean
     public ErrorPageRegistrar pressroomErrorPageRegistrar() {
@@ -49,44 +50,35 @@ public class WebContainerConfig {
                 new ErrorPage(Exception.class, "/pressroom-ui/errors/error.jsp"),
                 new ErrorPage(HttpStatus.INTERNAL_SERVER_ERROR, "/pressroom-ui/errors/error.jsp"),
                 new ErrorPage(HttpStatus.FORBIDDEN, "/pressroom-ui/errors/403.jsp"),
-                // 400 reuses the 404 template, same as web.xml.
+                // 400 reuses the 404 template.
                 new ErrorPage(HttpStatus.BAD_REQUEST, "/pressroom-ui/errors/404.jsp"),
                 new ErrorPage(HttpStatus.NOT_FOUND, "/pressroom-ui/errors/404.jsp"));
     }
 
     /**
-     * Welcome files and {@code <jsp-config>}, applied via a Tomcat context
+     * Welcome file and JSP property group, applied via a Tomcat context
      * customizer since neither has a dedicated
      * {@code ConfigurableServletWebServerFactory} setter.
      *
-     * <p>Welcome files: web.xml listed {@code home.jsp}, {@code index.jsp},
-     * {@code index.html} in that order, but the webapp root
-     * ({@code app/src/main/webapp/}) only actually contains {@code
-     * index.jsp} -- no {@code home.jsp}, no {@code index.html} -- so only
-     * the file that exists is registered here; the other two names would
-     * have been silently-unreachable fallbacks anyway.
+     * <p>Welcome file: only {@code index.jsp}, the one the webapp root
+     * ({@code app/src/main/webapp/}) actually contains.
      *
-     * <p>jsp-config: {@code Context} has no {@code addJspPropertyGroup}
-     * method (only {@code get/setJspConfigDescriptor}), so the single
-     * {@code *.jsp} property group is wrapped in a
+     * <p>JSP property group: Tomcat 11's {@code Context} has no
+     * {@code addJspPropertyGroup} method (only {@code get/setJspConfigDescriptor}),
+     * so the single {@code *.jsp} property group is wrapped in a
      * {@code JspConfigDescriptorImpl} and installed via
-     * {@code setJspConfigDescriptor} -- verified against
-     * {@code tomcat-embed-core-11.0.22.jar} (the version this project's
-     * {@code spring-boot-tomcat:4.1.0} pulls in) via {@code javap}, since
-     * {@code Context.addJspPropertyGroup} does not exist on Tomcat 11's
-     * {@code org.apache.catalina.Context}.
+     * {@code setJspConfigDescriptor}.
      */
     @Bean
     public WebServerFactoryCustomizer<TomcatServletWebServerFactory> pressroomTomcatCustomizer() {
         return factory -> {
             // Whitespace. Jasper splits template text at every tag, so the
             // line break between <spring:message/> and a following <span> is
-            // a whitespace-only text node of its own. web.xml's
-            // trim-directive-whitespaces deleted every such node, which
-            // glued words together ("Entries2" on Main Menu). Jasper's
-            // trimSpaces=single keeps the output just as compact -- each
-            // whitespace-only node becomes one space -- without joining
-            // words. Only nodes that are entirely whitespace change, and
+            // a whitespace-only text node of its own. Deleting every
+            // such node (trim-directive-whitespaces) glues words together
+            // ("Entries2" on Main Menu), so Jasper's trimSpaces=single is
+            // used instead: each whitespace-only node becomes one space,
+            // which keeps the output compact without joining words. Only nodes that are entirely whitespace change, and
             // every JSP renders HTML, where a run of whitespace outside
             // <pre>/<textarea> is one space anyway. This customizer runs
             // after Boot's own (unordered beans sort last), so

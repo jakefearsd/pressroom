@@ -25,9 +25,15 @@ import org.slf4j.LoggerFactory;
 
 
 /**
- * Represents a request for a weblog resource file.
+ * A parsed request to the media servlet,
+ * {@code /pressroom-ui/rendering/media-resources/*}: the path after the handle
+ * is the media file's id, with {@code ?t=true} asking for the thumbnail and
+ * {@code ?w=} for a responsive rendition width.
  *
- * /pressroom-ui/rendering/resources/*
+ * <p>The width is only parsed here (-1 when absent or malformed); the servlet
+ * validates it against the rendition ladder. A locale is never read from the
+ * path. Admits the site space's handle, which the servlet serves only to
+ * {@code WeblogRequestMapper}'s forward. Built by {@code MediaResourceServlet}.
  */
 public class WeblogMediaResourceRequest extends WeblogRequest {
     
@@ -98,6 +104,9 @@ public class WeblogMediaResourceRequest extends WeblogRequest {
         log.debug("resourceId = {}", this.resourceId);
     }
     
+    /**
+     * The media file id: the path after the handle, without its leading slash. Never null on a parsed request.
+     */
     public String getResourceId() {
         return resourceId;
     }

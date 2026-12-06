@@ -28,27 +28,19 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 
 /**
- * Java-config transcription of {@code spring-mvc.xml}. Deliberately does
- * <b>not</b> carry an {@code @EnableWebMvc} annotation: that annotation
- * switches Spring MVC into fully-manual mode and disables Boot's own
- * {@code WebMvcAutoConfiguration}, which is exactly the auto-configuration
- * this class means to layer on top of (multipart resolver, message
- * converters, etc.), not replace. Controller component-scanning is likewise
- * not repeated here -- {@code PressroomApplication}'s
- * {@code scanBasePackages = "com.wikantik.pressroom"} already covers
- * {@code ui.controllers} (spring-mvc.xml's
- * {@code <context:component-scan base-package="com.wikantik.pressroom.ui.controllers"/>}).
+ * Spring MVC configuration: the handler interceptors, the message source,
+ * and the view resolvers. Deliberately does <b>not</b> carry an
+ * {@code @EnableWebMvc} annotation: that annotation switches Spring MVC into
+ * fully-manual mode and disables Boot's own {@code WebMvcAutoConfiguration},
+ * which is exactly the auto-configuration this class layers on top of
+ * (multipart resolver, message converters, etc.), not replaces.
  *
- * <p>{@code spring-mvc.xml}'s explicit {@code multipartResolver} bean
- * (a {@code StandardServletMultipartResolver}) is also dropped: Boot's
- * {@code MultipartAutoConfiguration} registers the same implementation
- * automatically whenever a {@code MultipartConfigElement} is present, which
+ * <p>Controllers and the business-tier configuration are found by
+ * {@code PressroomApplication}'s component scan, not registered here. There
+ * is no explicit multipart resolver either: Boot's
+ * {@code MultipartAutoConfiguration} registers one whenever a
+ * {@code MultipartConfigElement} is present, which
  * {@link ServletRegistrationConfig#dispatcherServletRegistration} supplies.
- *
- * <p>{@code spring-mvc.xml}'s {@code <bean class="...WebloggerBeanConfig"/>}
- * business-tier import is not transcribed here either -- it is picked up by
- * the same component scan (it is itself annotated, per Task 1/2's setup),
- * not manually imported.
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
@@ -81,17 +73,14 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Transcribed from {@code spring-mvc.xml}, but currently unreachable in
-     * practice: {@link ServletRegistrationConfig#dispatcherServletRegistration}
-     * maps {@code DispatcherServlet} to {@code *.rol} only, so a request for
-     * e.g. {@code /webjars/foo.js} never reaches this handler -- Tomcat's own
-     * default servlet answers it directly from the webjars jars'
-     * {@code META-INF/resources} (registered on the classpath, which the
-     * default servlet also serves from per
-     * {@code register-default-servlet=true}, added in Task 3). This handler
-     * is left in place for when {@code DispatcherServlet} is re-scoped to
-     * {@code /} in a future stage, at which point it becomes load-bearing
-     * again rather than redundant.
+     * Serves {@code /webjars/**} from the classpath, but is currently
+     * unreachable in practice: {@link ServletRegistrationConfig#dispatcherServletRegistration}
+     * maps {@code DispatcherServlet} to {@code *.rol} (plus the SEO and
+     * newsletter patterns) only, so a request for e.g. {@code /webjars/foo.js}
+     * never reaches this handler -- Tomcat's own default servlet answers it
+     * directly from the webjars jars' {@code META-INF/resources}. The handler
+     * becomes load-bearing if {@code DispatcherServlet} is ever re-scoped to
+     * {@code /}.
      */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -100,8 +89,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
     /**
-     * i18n message source for {@code ApplicationResources*.properties},
-     * unchanged from {@code spring-mvc.xml}'s {@code messageSource} bean.
+     * i18n message source for {@code ApplicationResources*.properties}.
      * The bean name "messageSource" is significant -- Spring's own
      * {@code MessageSource}-aware infrastructure (e.g. JSTL's
      * {@code <fmt:message>} bridging) looks it up by that exact name.
@@ -116,8 +104,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     /**
      * Lightweight Tiles replacement, order 1 (checked before the plain-JSP
-     * fallback below). {@code initMethod = "init"} transcribes
-     * {@code spring-mvc.xml}'s {@code init-method="init"}.
+     * fallback below). Its {@code init} method runs as the bean's init method.
      */
     @Bean(initMethod = "init")
     public PressroomViewResolver pressroomViewResolver() {

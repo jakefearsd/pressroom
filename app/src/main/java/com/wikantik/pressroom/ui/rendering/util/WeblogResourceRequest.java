@@ -25,9 +25,16 @@ import org.slf4j.LoggerFactory;
 
 
 /**
- * Represents a request for a weblog resource file.
+ * A parsed request to the theme resource servlet,
+ * {@code /pressroom-ui/rendering/resources/*}: the path after the handle is
+ * the resource's path within the weblog's theme, percent-decoded once more
+ * (with {@code +} kept literal) and refused as an
+ * {@link InvalidRequestException} if the encoding is bad.
  *
- * /pressroom-ui/rendering/resources/*
+ * <p>A locale is never read from the path, so a first directory such as
+ * {@code de} stays part of the resource path. Admits the site space's handle,
+ * which the servlet serves only to {@code WeblogRequestMapper}'s forward.
+ * Built by {@code ResourceServlet}, and by the preview servlet through its subclass.
  */
 public class WeblogResourceRequest extends WeblogRequest {
     
@@ -89,6 +96,9 @@ public class WeblogResourceRequest extends WeblogRequest {
         log.debug("resourcePath = {}", this.resourcePath);
     }
     
+    /**
+     * The decoded resource path within the theme, without a leading slash. Never null on a parsed request.
+     */
     public String getResourcePath() {
         return resourcePath;
     }

@@ -104,6 +104,9 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
     }
     
     
+    /**
+     * The {@code ?theme=} value naming the theme to preview, unchecked; null to preview the weblog's own theme.
+     */
     public String getThemeName() {
         return themeName;
     }
@@ -124,6 +127,9 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
         return false;
     }
 
+    /**
+     * The theme for {@link #getThemeName()}, looked up on first call; null when no theme was named or none matches.
+     */
     public Theme getTheme() {
         
         // no theme named means nothing to look up -- and no facade needed
@@ -138,6 +144,9 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
         this.theme = theme;
     }
 
+    /**
+     * The decoded {@code ?previewEntry=} anchor, already checked to fit the store; null when absent. Takes precedence over an entry anchor in the path.
+     */
     public String getPreviewEntry() {
         return previewEntry;
     }
@@ -156,6 +165,9 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
     }
     
     // if we have a preview entry we would prefer to return that
+    /**
+     * The entry to preview: {@link #getPreviewEntry()} if given, else the path's anchor; looked up on first call, null when neither is given or no entry has it.
+     */
     @Override
     public WeblogEntry getWeblogEntry() {
         
@@ -183,6 +195,9 @@ public class WeblogPreviewRequest extends WeblogPageRequest {
         this.weblogEntry = weblogEntry;
     }
 
+    /**
+     * The {@code ?type=} page type to preview; {@code standard} unless the request said otherwise.
+     */
     public String getType() {
         return type;
     }

@@ -46,17 +46,22 @@ import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 
 
 /**
- * Handles rendering requests for Pressroom pages/feeds by routing to the appropriate Servlet.
+ * Maps the public url space (the site host's {@code /<handle>/*} and a custom
+ * domain's weblog-relative paths) onto the rendering servlets, by forwarding.
+ * {@link #handleRequest} answers true when it forwarded or redirected and the
+ * filter chain must stop, false to let the request fall through to the
+ * application.
  *
- * This request mapper is used to map all weblog specific urls of the form
- * /<weblog handle>/* to the appropriate servlet for handling the actual
- * request. It is constructed by {@code RequestMappingFilter} with the
- * {@link WebloggerProvider} and the facade (DI wave, plan Task 6b): before the
- * tier is up it declines every weblog-shaped url rather than touching the
- * facade, exactly as the static locator used to throw into the same
- * {@code catch}.
+ * <p>Built by {@code RequestMappingFilter} with the {@link WebloggerProvider}
+ * and the facade. Before the tier is up it declines every weblog-shaped url
+ * rather than touching the facade.
  *
- * TODO: we should try and make this class easier to extend and build upon
+ * <p>The ORDER of the checks is security- and correctness-relevant: the
+ * reserved-path lists (application paths, and on a custom domain only the
+ * application subset) run before any handle lookup so a weblog can never
+ * shadow an application route, a blog handle wins over a site page's slug,
+ * and a redirect rule is consulted only where a 404 is already decided (see
+ * {@link RedirectResponder}). See {@code docs/dev/routing.md}.
  */
 public class WeblogRequestMapper {
     

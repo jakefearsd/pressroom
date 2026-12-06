@@ -34,7 +34,7 @@ import com.wikantik.pressroom.pojos.wrapper.UserWrapper;
 public class UsersPager extends AbstractPager<UserWrapper> {
     
     
-    /** The business tier this pager queries; handed in by the model that built it (plan Task 11). */
+    /** The business tier this pager queries; handed in by the model that built it. */
     private final Weblogger weblogger;
 
     private String letter;

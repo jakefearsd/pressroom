@@ -57,6 +57,9 @@ public class WeblogPreviewResourceRequest extends WeblogResourceRequest {
         log.debug("theme = {}", this.themeName);
     }
     
+    /**
+     * The {@code ?theme=} value naming the theme to serve resources from, unchecked; null for the weblog's own theme.
+     */
     public String getThemeName() {
         return themeName;
     }
@@ -77,6 +80,9 @@ public class WeblogPreviewResourceRequest extends WeblogResourceRequest {
         return false;
     }
 
+    /**
+     * The theme for {@link #getThemeName()}, looked up on first call; null when no theme was named or none matches.
+     */
     public Theme getTheme() {
         
         // no theme named means nothing to look up -- and no facade needed

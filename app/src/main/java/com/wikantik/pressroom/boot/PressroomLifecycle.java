@@ -38,9 +38,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * Drives the Pressroom startup/shutdown sequence that {@code PressroomContext}
- * used to run from {@code ServletContextListener.contextInitialized}/
- * {@code contextDestroyed}.
+ * Drives the Pressroom startup and shutdown sequence: resolve the data
+ * directories, bootstrap the business tier, and tear it down again.
  *
  * <p>Registered as a Boot {@link SmartLifecycle} bean at phase 0 (explicit
  * {@link #getPhase()} override -- {@code SmartLifecycle}'s own default phase
@@ -57,16 +56,12 @@ import org.springframework.stereotype.Component;
  * before the connector opens and {@link #stop()} runs after it has closed --
  * requests never see a half-started or half-shutdown Pressroom.
  *
- * <p>This transcribes {@code PressroomContext.contextInitialized}'s behavior
- * stage by stage, including its failure handling: most failure modes here
- * are logged as fatal and swallowed (the app keeps coming up, same as the
- * old listener never rethrowing out of {@code contextInitialized}) rather
- * than propagating, because a {@code SmartLifecycle.start()} exception
- * aborts the entire {@code SpringApplication.run()} -- a much bigger blast
- * radius than the old per-webapp listener failure ever had. The one
- * genuinely new failure mode (archive-mode {@code themes.dir}
- * misconfiguration, see {@link #resolveDirectories()}) is intentionally a
- * hard failure: there is no sensible fallback for it.
+ * <p>Most failure modes here are logged as fatal and swallowed (the app keeps
+ * coming up, so the install wizard and error pages stay reachable) rather
+ * than propagating, because a {@code SmartLifecycle.start()} exception aborts
+ * the entire {@code SpringApplication.run()}. The one deliberate hard failure
+ * is archive-mode {@code themes.dir} misconfiguration, see
+ * {@link #resolveDirectories()}: there is no sensible fallback for it.
  */
 @Component
 @ConditionalOnProperty(name = "pressroom.lifecycle.enabled", havingValue = "true", matchIfMissing = true)
@@ -212,15 +207,12 @@ public class PressroomLifecycle implements SmartLifecycle {
     }
 
     /**
-     * Resolve uploads/themes directories from the webapp context path, same
-     * as the old {@code contextInitialized}'s early lines -- with one
-     * change: {@code ServletContext.getRealPath("/")} works when exploded
+     * Resolve uploads/themes directories from the webapp context path.
+     * {@code ServletContext.getRealPath("/")} works when exploded
      * (external Tomcat, {@code spring-boot:run}), but returns null under
      * {@code java -jar} (the executable WAR's nested-jar resources are never
-     * extracted to a real path). The old code required an exploded WAR and
-     * simply gave up (logged fatal, returned) when {@code getRealPath}
-     * returned null; that's no longer acceptable now that {@code java -jar}
-     * is the primary deployment mode, so archive mode instead requires
+     * extracted to a real path). Since {@code java -jar} is the primary
+     * deployment mode, archive mode instead requires
      * {@code themes.dir} (and by the same reasoning, {@code uploads.dir}) to
      * already be configured via {@code pressroom.properties}/
      * {@code pressroom.custom.config}. {@code WebloggerConfig.setUploadsDir}/

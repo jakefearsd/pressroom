@@ -67,7 +67,7 @@ public class SiteModel implements Model {
     
     private URLStrategy urlStrategy;
 
-    /** The business-tier facade, handed in through {@code initData} (plan Task 10). */
+    /** The business-tier facade, handed in through {@code initData}. */
     private Weblogger weblogger;
 
 

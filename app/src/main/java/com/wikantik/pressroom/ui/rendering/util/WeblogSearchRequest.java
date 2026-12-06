@@ -147,6 +147,9 @@ public class WeblogSearchRequest extends WeblogRequest {
         return trimmed.substring(0, trimmed.offsetByCodePoints(0, MAX_QUERY_CODE_POINTS));
     }
 
+    /**
+     * The reader's search words, trimmed and bounded; null when {@code ?q=} was absent or blank.
+     */
     public String getQuery() {
         return query;
     }
@@ -167,6 +170,9 @@ public class WeblogSearchRequest extends WeblogRequest {
         this.scopeBlog = scopeBlog;
     }
 
+    /**
+     * The zero-based result page from {@code ?page=}, clamped to the last page the search allows; 0 when absent or malformed.
+     */
     public int getPageNum() {
         return pageNum;
     }
@@ -175,6 +181,9 @@ public class WeblogSearchRequest extends WeblogRequest {
         this.pageNum = pageNum;
     }
 
+    /**
+     * The decoded {@code ?cat=} value; null when the search is not narrowed to a category.
+     */
     public String getWeblogCategoryName() {
         return weblogCategoryName;
     }
@@ -183,6 +192,9 @@ public class WeblogSearchRequest extends WeblogRequest {
         this.weblogCategoryName = weblogCategory;
     }
 
+    /**
+     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
+     */
     public WeblogCategory getWeblogCategory() {
         
         if(weblogCategory == null && weblogCategoryName != null) {

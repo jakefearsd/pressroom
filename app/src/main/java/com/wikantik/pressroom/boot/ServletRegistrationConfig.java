@@ -55,26 +55,20 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.web.servlet.DispatcherServlet;
 
 /**
- * Java-config transcription of {@code web.xml}'s {@code <servlet>}/
- * {@code <filter>}/{@code <servlet-mapping>}/{@code <filter-mapping>}
- * elements, none of which Boot's embedded container reads from
- * {@code web.xml} itself. One {@link ServletRegistrationBean} per servlet
- * row and one {@link FilterRegistrationBean} per filter row, transcribed
- * exactly from the normative tables in the Stage 1B Task 3 brief (in turn
- * transcribed from {@code web.xml}'s own load-bearing ordering comments —
- * see the filter registrations below for why the order matters).
+ * Servlet, filter and listener registrations: one {@link ServletRegistrationBean}
+ * per servlet, one {@link FilterRegistrationBean} per filter, and the session
+ * listener. The filter order and dispatcher types are a contract (see the
+ * filter registrations below for why the order matters), and the
+ * {@code DispatcherServlet} bean name is load-bearing.
  */
 @Configuration
 public class ServletRegistrationConfig {
 
     // ------------------------------------------------------------------
     // Rendering / AJAX servlets (com.wikantik.pressroom.ui.rendering.servlets
-    // unless noted). loadOnStartup values transcribed verbatim from web.xml;
-    // the ajax servlets had no <load-on-startup> element, so
-    // setLoadOnStartup is simply never called for them, leaving
-    // ServletRegistrationBean's own default of -1 (lazy init on first
-    // request) in effect -- the closest equivalent to "element absent" and
-    // left alone here rather than guessing a value web.xml never specified.
+    // unless noted). The ajax servlets never call setLoadOnStartup, so
+    // ServletRegistrationBean's default of -1 (lazy init on first request)
+    // applies to them.
     // ------------------------------------------------------------------
     //
     // Each servlet is a bean of its own, constructed here with the Weblogger
@@ -180,8 +174,7 @@ public class ServletRegistrationConfig {
     }
 
     // ------------------------------------------------------------------
-    // DispatcherServlet -- mapped to *.rol, exactly as web.xml's springMvc
-    // <servlet-mapping> did. Naming this bean method (and therefore the
+    // DispatcherServlet -- mapped to *.rol. Naming this bean method (and therefore the
     // bean) "dispatcherServletRegistration" is load-bearing: Boot's own
     // DispatcherServletAutoConfiguration.DispatcherServletRegistrationCondition
     // backs off its default "/"-mapped DispatcherServletRegistrationBean
@@ -202,11 +195,11 @@ public class ServletRegistrationConfig {
      * {@code *.xml} extension mapping. Extension mappings lose to the
      * longer-prefix rendering mappings above, and weblog-shaped URLs are
      * forwarded by RequestMappingFilter before servlet resolution, so the
-     * observable effect is confined to root-level .xml paths: the container
-     * default servlet used to serve or 404 them (the only real static .xml
-     * files were the {@code /themes/<name>/theme.xml} metadata files, which
-     * have no business being crawlable); now the dispatcher 404s anything
-     * SeoController does not handle.
+     * observable effect is confined to root-level .xml paths: the dispatcher
+     * answers 404 for any root-level .xml path {@code SeoController} does not
+     * handle (the container default servlet would otherwise serve, for
+     * example, the {@code /themes/<name>/theme.xml} metadata files, which
+     * have no business being crawlable).
      *
      * <p>These cannot go through {@code addUrlMappings()}:
      * DispatcherServletRegistrationBean overrides it (and setUrlMappings) to
@@ -275,12 +268,9 @@ public class ServletRegistrationConfig {
     }
 
     // ------------------------------------------------------------------
-    // Filters. Order and dispatcher types are the contract -- transcribed
-    // verbatim from web.xml's <filter-mapping> order (which IS significant,
-    // per web.xml's own "order IS important here" comment) into explicit
-    // setOrder() values 10-80. Two ordering comments from web.xml carry
-    // forward here verbatim because they explain *why* the order matters,
-    // not just what it is:
+    // Filters. Order and dispatcher types are the contract: explicit
+    // setOrder() values 10-80, whose sequence is significant. Two rules
+    // explain *why* the order matters, not just what it is:
     //   - CharEncodingFilter must run first: anything ahead of it must not
     //     cause request parsing, since that would lock in the wrong
     //     encoding.
@@ -337,7 +327,7 @@ public class ServletRegistrationConfig {
      */
     // The five filters that touch the business tier are beans of their own,
     // constructed here and handed to their FilterRegistrationBean, exactly as
-    // the servlets above are (DI wave, plan Task 6b). The WebloggerProvider
+    // the servlets above are. The WebloggerProvider
     // is what a filter that may run BEFORE bootstrap asks first
     // (ControlPlaneHostFilter at 35 and InitFilter at 70 see requests the
     // install wizard has not yet satisfied); the @Lazy on the Weblogger
@@ -460,9 +450,7 @@ public class ServletRegistrationConfig {
     }
 
     /**
-     * Moved from {@code PressroomApplication}'s temporary Task-2 placeholder
-     * (formerly a {@code <listener>} in web.xml) now that this is the
-     * permanent home for web.xml-derived registrations.
+     * Registers {@link PressroomSession} as the container's session listener.
      */
     @Bean
     public ServletListenerRegistrationBean<PressroomSession> pressroomSessionListener() {

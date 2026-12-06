@@ -41,25 +41,19 @@ import org.springframework.web.context.support.WebApplicationContextUtils;
 /**
  * Statics and helper methods for the Pressroom web application/context.
  *
- * <p>Startup/shutdown used to happen here too (this class extended
- * {@code ContextLoaderListener}/{@code ServletContextListener}); that role
- * has moved to {@code com.wikantik.pressroom.boot.PressroomLifecycle}, a
- * Spring Boot {@code SmartLifecycle} bean. This class now only holds the
- * statics that lifecycle/security config populate ({@link #getServletContext()},
- * {@link #getPasswordEncoder()}) plus the helper methods they call
- * ({@link #createPasswordEncoder()}) and the one
- * controllers/filters still call directly ({@link #flushAuthenticationUserCache(String)}).
+ * <p>Startup and shutdown belong to
+ * {@code com.wikantik.pressroom.boot.PressroomLifecycle}, a Spring Boot
+ * {@code SmartLifecycle} bean. This class only holds the statics that
+ * lifecycle and security config populate ({@link #getServletContext()},
+ * {@link #getPasswordEncoder()}), the helper that builds the encoder
+ * ({@link #createPasswordEncoder()}), and the one method controllers and
+ * filters call directly ({@link #flushAuthenticationUserCache(String)}).
  *
- * <p>Until Stage 1B Task 4, {@code initializeSecurityFeatures(ServletContext)}
- * built the password encoder and mutated Spring Security beans looked up by
- * the internal names the {@code security.xml} namespace parser assigned them.
- * That method is gone: {@code com.wikantik.pressroom.boot.SecurityConfig}
- * now builds those beans directly with {@code @Bean} methods (constructed
- * during context refresh, before {@code PressroomLifecycle.start()} ever runs),
- * calling {@link #createPasswordEncoder()} itself and publishing the result
- * here via {@link #setPasswordEncoder(PasswordEncoder)} so
- * {@link com.wikantik.pressroom.pojos.User}'s existing
- * {@link #getPasswordEncoder()} call site keeps working unchanged.
+ * <p>{@code com.wikantik.pressroom.boot.SecurityConfig} builds the encoder
+ * during context refresh (before {@code PressroomLifecycle.start()} runs)
+ * and publishes it here via {@link #setPasswordEncoder(PasswordEncoder)} so
+ * {@link com.wikantik.pressroom.pojos.User} can read it through
+ * {@link #getPasswordEncoder()}.
  */
 public final class PressroomContext {
 
@@ -76,8 +70,7 @@ public final class PressroomContext {
 
     /**
      * Called once by {@code PressroomLifecycle.start()} to publish the
-     * {@link ServletContext} that used to be captured in
-     * {@code contextInitialized}.
+     * {@link ServletContext}.
      */
     @SuppressFBWarnings(
             value = "EI_EXPOSE_STATIC_REP2",
@@ -107,20 +100,19 @@ public final class PressroomContext {
     /**
      * Called once by {@code SecurityConfig}'s {@code passwordEncoder()} bean
      * method, immediately after building the encoder with
-     * {@link #createPasswordEncoder()}, so this static accessor stays
-     * populated for {@link com.wikantik.pressroom.pojos.User} the same
-     * way it always has been -- just published at Spring context-refresh
-     * time now instead of from {@code PressroomLifecycle.start()}.
+     * {@link #createPasswordEncoder()}, so this static accessor is populated
+     * for {@link com.wikantik.pressroom.pojos.User} from Spring context
+     * refresh onward, earlier than {@code PressroomLifecycle.start()}.
      */
     public static void setPasswordEncoder(PasswordEncoder passwordEncoder) {
         encoder = passwordEncoder;
     }
 
     /**
-     * The property that used to make this method register a no-op encoder.
+     * A removed property that once switched password encryption off.
      *
-     * <p>Removed outright: encryption is not optional. Named here only so that
-     * an explicitly-set value fails loudly rather than being ignored.
+     * <p>Encryption is not optional. The name is kept only so that an
+     * explicitly-set value fails loudly rather than being ignored.
      */
     static final String REMOVED_ENCRYPTION_FLAG = "passwds.encryption.enabled";
 
@@ -150,12 +142,9 @@ public final class PressroomContext {
      * <p>Called exactly once, by {@code SecurityConfig}'s
      * {@code passwordEncoder()} {@code @Bean} method, which immediately
      * hands the result to {@link #setPasswordEncoder(PasswordEncoder)}. Public
-     * (was {@code private}, folded into the old {@code initializeSecurityFeatures})
-     * so {@code SecurityConfig} -- which needs the encoder to build its
+     * because {@code SecurityConfig} needs the encoder to build its
      * {@code DaoAuthenticationProvider} during context refresh, before
-     * {@code PressroomLifecycle.start()} ever runs -- can call it directly
-     * instead of going through a by-name Spring bean lookup that no longer
-     * exists now that {@code security.xml} is gone.
+     * {@code PressroomLifecycle.start()} runs.
      */
     public static DelegatingPasswordEncoder createPasswordEncoder() {
 

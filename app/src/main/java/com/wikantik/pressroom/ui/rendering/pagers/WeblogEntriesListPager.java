@@ -38,7 +38,7 @@ import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
     
     
-    /** The business tier this pager queries; handed in by the model that built it (plan Task 11). */
+    /** The business tier this pager queries; handed in by the model that built it. */
     private final Weblogger weblogger;
 
     private final String locale;

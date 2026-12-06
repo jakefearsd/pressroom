@@ -42,12 +42,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Represents a request for a Pressroom weblog page.
- * 
- * any url from ... /pressroom-ui/rendering/page/*
- * 
- * We use this class as a helper to parse an incoming url and sort out the
- * information embedded in the url for later use.
+ * A parsed request to the page servlet, {@code /pressroom-ui/rendering/page/*}
+ * (the forward target of {@code WeblogRequestMapper}): which context was
+ * asked for (entry, date, category, tags, custom page, the {@code /posts}
+ * listing, or a static page's slug or nested path) and its one argument.
+ *
+ * <p>Parsing reads only the url and query string, never the database, and
+ * throws {@link InvalidRequestException} for anything it cannot read (the
+ * servlet answers 404). Everything else (entry, category, page content,
+ * moved page) is resolved lazily by the getters and memoized, so a render
+ * cache hit costs no lookups. It is the one request kind that may name the
+ * site space, and it is the base class of {@link WeblogPreviewRequest}.
+ * Built by {@code PageServlet}.
  */
 public class WeblogPageRequest extends WeblogRequest {
 
@@ -516,6 +522,9 @@ public class WeblogPageRequest extends WeblogRequest {
         return null;
     }
 
+    /**
+     * The first path segment ({@code entry}, {@code date}, {@code category}, {@code tags}, {@code page}), or the slug's first segment on a page request; null for the home page and for {@code /posts}.
+     */
     public String getContext() {
         return context;
     }
@@ -524,6 +533,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.context = context;
     }
 
+    /**
+     * The entry anchor, from {@code /entry/<anchor>} or the {@code entry}/{@code anchor} query parameter; null when no entry was asked for.
+     */
     public String getWeblogAnchor() {
         return weblogAnchor;
     }
@@ -532,6 +544,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogAnchor = weblogAnchor;
     }
 
+    /**
+     * The custom page's link name from {@code /page/<name>}; null on every other request. A name containing a dot is a theme file such as a stylesheet.
+     */
     public String getWeblogPageName() {
         return weblogPageName;
     }
@@ -540,6 +555,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogPageName = weblogPage;
     }
 
+    /**
+     * The decoded category name from {@code /category/<name>} or {@code ?cat=}; null when none. Use {@link #getWeblogCategory()} for the category itself.
+     */
     public String getWeblogCategoryName() {
         return weblogCategoryName;
     }
@@ -548,6 +566,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogCategoryName = weblogCategory;
     }
 
+    /**
+     * The date filter, six or eight digits, from {@code /date/<date>} or {@code ?date=}; null when none.
+     */
     public String getWeblogDate() {
         return weblogDate;
     }
@@ -556,6 +577,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogDate = weblogDate;
     }
 
+    /**
+     * The zero-based result page from {@code ?page=}; 0 when absent or malformed.
+     */
     public int getPageNum() {
         return pageNum;
     }
@@ -564,6 +588,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.pageNum = pageNum;
     }
 
+    /**
+     * The query parameters this class did not claim (everything but entry, anchor, date, cat, page and tags), for template authors; never null.
+     */
     public Map<String, String[]> getCustomParams() {
         return customParams;
     }
@@ -572,6 +599,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.customParams = customParams;
     }
 
+    /**
+     * The tags from {@code /tags/<a>+<b>} or a custom page's {@code ?tags=}, at most {@code tags.queries.maxIntersectionSize}; null when none.
+     */
     public List<String> getTags() {
         return tags;
     }
@@ -580,6 +610,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.tags = tags;
     }
 
+    /**
+     * The entry for {@link #getWeblogAnchor()}, looked up on first call; null when no anchor was given, no entry has it, or the lookup fails (logged).
+     */
     public WeblogEntry getWeblogEntry() {
 
         if (weblogEntry == null && weblogAnchor != null) {
@@ -600,6 +633,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogEntry = weblogEntry;
     }
 
+    /**
+     * The theme template for {@link #getWeblogPageName()}, looked up on first call; null when no custom page was named or the lookup fails (logged).
+     */
     public ThemeTemplate getWeblogPage() {
 
         if (weblogPage == null && weblogPageName != null) {
@@ -697,6 +733,9 @@ public class WeblogPageRequest extends WeblogRequest {
         this.weblogPageContentResolved = true;
     }
 
+    /**
+     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
+     */
     public WeblogCategory getWeblogCategory() {
 
         if (weblogCategory == null && weblogCategoryName != null) {

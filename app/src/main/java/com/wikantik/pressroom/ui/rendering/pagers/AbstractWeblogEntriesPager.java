@@ -59,7 +59,7 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     
     final Weblog weblog;
     final String locale;
-    /** The business tier this pager queries; handed in by the model that built it (plan Task 11). */
+    /** The business tier this pager queries; handed in by the model that built it. */
     final Weblogger weblogger;
     final String pageLink;
     final String entryAnchor;

@@ -42,7 +42,7 @@ public class MenuModel implements Model {
     
     private WeblogPageRequest pageRequest;
 
-    /** The business-tier facade, handed in through {@code initData} (plan Task 10). */
+    /** The business-tier facade, handed in through {@code initData}. */
     private Weblogger weblogger;
 
 

@@ -40,6 +40,8 @@ import com.wikantik.pressroom.pojos.WeblogRedirect;
  * {@code PageServlet}, two-plus-the-decline in {@code WeblogRequestMapper}),
  * so a rule can never shadow live content. Do not add a call site that has
  * not already decided to 404 -- that is the one way to break the design.
+ * Built by those two callers; {@link #originalQueryString} is also used by
+ * the page servlet's moved-page 301.
  * Spec: {@code docs/superpowers/specs/2026-08-24-url-redirects-design.md}.
  */
 // Two loggers on purpose: the second is the shared redirect audit log, named for grepping.
