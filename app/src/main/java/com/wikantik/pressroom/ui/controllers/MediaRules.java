@@ -94,8 +94,9 @@ public final class MediaRules {
 
     /** A file name is not blank and at most {@link ColumnWidths#MEDIA_NAME} characters; null when it is. */
     public static RuleViolation fileNameShapeProblem(String name) {
-        // empty once trimmed, as the API judged a file name (not Unicode-blank)
-        if (name == null || name.trim().isEmpty()) {
+        // empty once trimmed, as the API judged a file name (not Unicode-blank):
+        // every character at or below U+0020, which is exactly what trim() strips
+        if (name == null || name.chars().allMatch(c -> c <= ' ')) {
             return RuleViolation.invalid(NAME, "MediaFile.error.nameBlank", List.of(), ProblemCode.FIELD_BLANK, NAME);
         }
         if (name.length() > ColumnWidths.MEDIA_NAME) {

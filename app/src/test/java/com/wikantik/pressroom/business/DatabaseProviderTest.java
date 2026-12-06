@@ -120,6 +120,24 @@ class DatabaseProviderTest {
                 failure.getStartupLog().getFirst());
     }
 
+    /** Characterisation test: written before the refactor, passes against the old code. */
+    @Test
+    void aPasswordAloneOrNoCredentialsAtAllStillAttemptsTheConnection() {
+        String url = "jdbc:postgresql://127.0.0.1:1/nowhere?connectTimeout=2";
+        StartupException passwordOnly = assertThrows(StartupException.class, () -> providerWith(Map.of(
+                "database.configurationType", "jdbc",
+                "database.jdbc.driverClass", "org.postgresql.Driver",
+                "database.jdbc.connectionURL", url,
+                "database.jdbc.password", "secret")));
+        StartupException none = assertThrows(StartupException.class, () -> providerWith(Map.of(
+                "database.configurationType", "jdbc",
+                "database.jdbc.driverClass", "org.postgresql.Driver",
+                "database.jdbc.connectionURL", url)));
+
+        assertInstanceOf(SQLException.class, passwordOnly.getCause());
+        assertInstanceOf(SQLException.class, none.getCause());
+    }
+
     @Test
     void anUnreachableDatabaseFailsStartupWithTheConnectionError() {
         StartupException failure = assertThrows(StartupException.class, () -> providerWith(Map.of(

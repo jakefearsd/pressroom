@@ -230,8 +230,6 @@ public class DatabaseInstaller {
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8)
                     .replace(APP_USER_VAR, appUser);
-        } catch (StartupException se) {
-            throw se;
         } catch (IOException e) {
             throw new StartupException("Could not read migration " + version, e);
         }

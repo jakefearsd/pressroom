@@ -280,11 +280,10 @@ public class SharedThemeFromDir extends SharedTheme {
     private void loadStylesheet(ThemeMetadata themeMetadata,
                                 List<RenditionType> availableTypesList)
             throws ThemeInitializationException {
-    // load stylesheet if possible
-    if (themeMetadata.getStylesheet() != null) {
-
-        ThemeMetadataTemplate stylesheetTmpl = themeMetadata
-                .getStylesheet();
+        ThemeMetadataTemplate stylesheetTmpl = themeMetadata.getStylesheet();
+        if (stylesheetTmpl == null) {
+            return;
+        }
         // getting the template codes for available types
         ThemeMetadataTemplateRendition standardTemplateCode = stylesheetTmpl
                 .getTemplateRenditionTable().get(RenditionType.STANDARD);
@@ -307,42 +306,41 @@ public class SharedThemeFromDir extends SharedTheme {
             // if we don't have any contents then skip this one
             log.error("Couldn't load stylesheet theme [{}] template file [{}]",
                     this.getName(), templateFile);
-        } else {
-
-            // construct ThemeTemplate representing this file
-            // here we set content and template language from standard
-            // template code assuming it is the default
-            SharedThemeTemplate themeTemplate = new SharedThemeTemplate(
-                    themeMetadata.getId() + ":"
-                            + stylesheetTmpl.getName(),
-                    stylesheetTmpl.getAction(), stylesheetTmpl.getName(),
-                    stylesheetTmpl.getDescription(), contents,
-                    stylesheetTmpl.getLink(), new Date(
-                            templateFile.lastModified()), false, false);
-
-            for (RenditionType type : availableTypesList) {
-                SharedThemeTemplateRendition rendition = createRendition(
-                        stylesheetTmpl.getTemplateRendition(type));
-
-                themeTemplate.addTemplateRendition(rendition);
-
-                // Set Last Modified
-                Date lstModified = rendition.getLastModified();
-                if (getLastModified() == null
-                        || lstModified.after(getLastModified())) {
-                    setLastModified(lstModified);
-                }
-            }
-            // store it
-            this.stylesheet = themeTemplate;
-
-            // Update last modified
-            themeTemplate.setLastModified(getLastModified());
-
-            addTemplate(themeTemplate);
+            return;
         }
 
+        // construct ThemeTemplate representing this file
+        // here we set content and template language from standard
+        // template code assuming it is the default
+        SharedThemeTemplate themeTemplate = new SharedThemeTemplate(
+                themeMetadata.getId() + ":"
+                        + stylesheetTmpl.getName(),
+                stylesheetTmpl.getAction(), stylesheetTmpl.getName(),
+                stylesheetTmpl.getDescription(), contents,
+                stylesheetTmpl.getLink(), new Date(
+                        templateFile.lastModified()), false, false);
+
+        for (RenditionType type : availableTypesList) {
+            SharedThemeTemplateRendition rendition = createRendition(
+                    stylesheetTmpl.getTemplateRendition(type));
+
+            themeTemplate.addTemplateRendition(rendition);
+            trackLastModified(rendition.getLastModified());
+        }
+        // store it
+        this.stylesheet = themeTemplate;
+
+        // Update last modified
+        themeTemplate.setLastModified(getLastModified());
+
+        addTemplate(themeTemplate);
     }
+
+    /** Moves the theme's last-modified date forward to {@code candidate}, never back. */
+    private void trackLastModified(Date candidate) {
+        if (getLastModified() == null || candidate.after(getLastModified())) {
+            setLastModified(candidate);
+        }
     }
 
     /**

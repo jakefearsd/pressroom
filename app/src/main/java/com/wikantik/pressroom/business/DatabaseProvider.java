@@ -117,15 +117,7 @@ public class DatabaseProvider  {
             }
             successMessage("SUCCESS: loaded JDBC driver class [" +getJdbcDriverClass()+ "]");
             
-            if (getJdbcUsername() != null || getJdbcPassword() != null) {
-                props = new Properties();
-                if (getJdbcUsername() != null) {
-                    props.setProperty("user", getJdbcUsername());
-                }
-                if (getJdbcPassword() != null) {
-                    props.setProperty("password", getJdbcPassword());
-                }
-            }
+            props = credentialProperties();
             
         // Else attempt to locate JNDI datasource
         } else { 
@@ -157,6 +149,21 @@ public class DatabaseProvider  {
     }
     
     
+    /** The user and password connection properties, or the unchanged {@code props} when neither is set. */
+    private Properties credentialProperties() {
+        if (getJdbcUsername() == null && getJdbcPassword() == null) {
+            return props;
+        }
+        Properties credentials = new Properties();
+        if (getJdbcUsername() != null) {
+            credentials.setProperty("user", getJdbcUsername());
+        }
+        if (getJdbcPassword() != null) {
+            credentials.setProperty("password", getJdbcPassword());
+        }
+        return credentials;
+    }
+
     private void successMessage(String msg) {
         startupLog.add(msg);
         log.info(msg);

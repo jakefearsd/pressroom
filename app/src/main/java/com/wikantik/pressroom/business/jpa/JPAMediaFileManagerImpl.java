@@ -886,8 +886,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
 
             // update weblog last modified date so render caches invalidate
             pressroom.getWeblogManager().saveWeblog(weblog);
-        } catch (WebloggerException e) {
-            throw e;
         } catch (IOException | RuntimeException e) {
             throw new WebloggerException("Error cropping media file " + mediaFile.getId(), e);
         }

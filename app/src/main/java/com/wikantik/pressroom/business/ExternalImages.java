@@ -317,16 +317,20 @@ public final class ExternalImages {
             return pos;
         }
 
+        private void takeSrc(String rawValue, int valueStart, int valueEnd) {
+            if (rawValue != null) {
+                src = StringEscapeUtils.unescapeHtml4(rawValue);
+                srcStart = valueStart;
+                srcEnd = valueEnd;
+            }
+        }
+
         private void accept(String name, String rawValue, int valueStart, int valueEnd) {
             if (SRC.matcher(name).matches()) {
                 // A browser uses the first src and ignores the rest.
                 if (!srcSeen) {
                     srcSeen = true;
-                    if (rawValue != null) {
-                        src = StringEscapeUtils.unescapeHtml4(rawValue);
-                        srcStart = valueStart;
-                        srcEnd = valueEnd;
-                    }
+                    takeSrc(rawValue, valueStart, valueEnd);
                 }
             } else if (SRCSET.matcher(name).matches()) {
                 srcsetExternal |= rawValue != null && srcsetIsExternal(

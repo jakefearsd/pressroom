@@ -85,37 +85,43 @@ public class PressroomSession
                 // Create new session if none exists
                 pressroomSession = new PressroomSession();
                 session.setAttribute(PRESSROOM_SESSION, pressroomSession);
-            } else if (pressroomSession.getAuthenticatedUser(users) != null) {
-                // Check if session is still valid in cache
-                PressroomLoginSessionManager manager = PressroomLoginSessionManager.getInstance();
-                String username = pressroomSession.getAuthenticatedUser(users).getUserName();
-                if (manager.get(username) == null) {
-                    pressroomSession = new PressroomSession();
-                    session.setAttribute(PRESSROOM_SESSION, pressroomSession);
-                }
+            } else if (loginSessionExpired(pressroomSession, users)) {
+                pressroomSession = new PressroomSession();
+                session.setAttribute(PRESSROOM_SESSION, pressroomSession);
             }
-            Principal principal = request.getUserPrincipal();
-
-            // If we've got a principal but no user object, then attempt to get
-            // user object from user manager but *only* do this if we have been
-            // bootstrapped because under an SSO scenario we may have a
-            // principal even before we have been bootstrapped.
-            if (pressroomSession.getAuthenticatedUser(users) == null && principal != null && users != null) {
-                try {
-                    User user = users.getUserByUserName(principal.getName());
-                    
-                    // only set authenticated user if user is enabled
-                    if (user != null && user.getEnabled()) {
-                        pressroomSession.setAuthenticatedUser(user);
-                    }
-                    
-                } catch (WebloggerException e) {
-                    log.error("ERROR: getting user object",e);
-                }
-            }
+            adoptPrincipalUser(pressroomSession, request.getUserPrincipal(), users);
         }
         
         return pressroomSession;
+    }
+
+    /** Whether the session holds a user whose login is no longer in the login-session cache. */
+    private static boolean loginSessionExpired(PressroomSession pressroomSession, UserManager users) {
+        User user = pressroomSession.getAuthenticatedUser(users);
+        // Check if session is still valid in cache
+        return user != null && PressroomLoginSessionManager.getInstance().get(user.getUserName()) == null;
+    }
+
+    /**
+     * If we've got a principal but no user object, then attempt to get user
+     * object from user manager but *only* do this if we have been bootstrapped
+     * ({@code users} is null before), because under an SSO scenario we may
+     * have a principal even before we have been bootstrapped.
+     */
+    private static void adoptPrincipalUser(PressroomSession pressroomSession, Principal principal,
+            UserManager users) {
+        if (principal == null || users == null || pressroomSession.getAuthenticatedUser(users) != null) {
+            return;
+        }
+        try {
+            User user = users.getUserByUserName(principal.getName());
+            // only set authenticated user if user is enabled
+            if (user != null && user.getEnabled()) {
+                pressroomSession.setAuthenticatedUser(user);
+            }
+        } catch (WebloggerException e) {
+            log.error("ERROR: getting user object",e);
+        }
     }
 
     /** Create session's Pressroom instance */

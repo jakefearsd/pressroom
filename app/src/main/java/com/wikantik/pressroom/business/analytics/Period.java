@@ -38,14 +38,9 @@ public record Period(String key, Duration length) {
         if ("24h".equals(key)) {
             return new Period(key, Duration.ofHours(24));
         }
-        if (key != null) {
-            Matcher m = DAYS.matcher(key);
-            if (m.matches()) {
-                int days = Integer.parseInt(m.group(1));
-                if (days <= MAX_DAYS) {
-                    return new Period(key, Duration.ofDays(days));
-                }
-            }
+        Matcher m = key == null ? null : DAYS.matcher(key);
+        if (m != null && m.matches() && Integer.parseInt(m.group(1)) <= MAX_DAYS) {
+            return new Period(key, Duration.ofDays(Integer.parseInt(m.group(1))));
         }
         throw new IllegalArgumentException("not a period: " + key);
     }

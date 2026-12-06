@@ -342,12 +342,10 @@ their scope. When a method trips the gate, refactor it; a suppression is for a
 method genuinely clearer as one piece (a parser or a state machine), with that
 reason.
 
-Left at depth 3 (not gated): `DatabaseProvider` (2),
-`ExternalImages.ImgAttributes.accept`, `Period.of`, the cache-hit blocks of
+Left at depth 3 (not gated): the cache-hit blocks of
 `JPAUserManagerImpl.getUserByUserName` and
-`JPAWeblogManagerImpl.getWeblogByHandle`, `SharedThemeFromDir.loadStylesheet`,
-`CategoryRemoveController`, `MediaFileAddController.resolveDirectory`,
-`PressroomSession` (2), `PageModel.getCanonicalUrl`,
+`JPAWeblogManagerImpl.getWeblogByHandle`, `CategoryRemoveController`,
+`MediaFileAddController.resolveDirectory`, `PageModel.getCanonicalUrl`,
 `WeblogEntriesListPager.getLastUpdated`, `WeblogEntriesPreviewPager`,
 `PageServlet.selectTemplate` (2) and `CategoriesApi`. Most are a two-line
 guard-clause fix; doing them would let the gate move to depth 3.
