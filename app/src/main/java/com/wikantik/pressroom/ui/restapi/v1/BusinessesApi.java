@@ -11,7 +11,6 @@ import java.util.Set;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.pojos.Business;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.ui.controllers.BusinessRules;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.ApiException;

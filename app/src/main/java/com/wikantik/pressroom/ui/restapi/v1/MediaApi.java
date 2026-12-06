@@ -23,7 +23,6 @@ import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.Weblog;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.controllers.MediaDirectories;
 import com.wikantik.pressroom.ui.controllers.MediaMetadata;
 import com.wikantik.pressroom.ui.controllers.MediaRules;

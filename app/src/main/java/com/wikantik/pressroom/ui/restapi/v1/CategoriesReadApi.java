@@ -11,7 +11,6 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.TagStat;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.dto.CategoryDtos;
 import org.springframework.web.bind.annotation.GetMapping;
