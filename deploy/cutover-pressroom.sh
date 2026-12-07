@@ -441,24 +441,36 @@ copy_parent=$(dirname -- "${NEW_DIR}")
 docker_root=$(docker info -f '{{.DockerRootDir}}' </dev/null)
 [[ -n "${docker_root}" ]] || refuse "could not read Docker's data root."
 # What each filesystem must take, summed where two of the three share one.
-declare -A need_kb=() need_path=() need_what=()
+# Indexed arrays only: bash 3.2 (macOS) has no associative ones.
+need_fs=() need_kb=() need_path=() need_what=()
 add_need() {
-    local path="$1" kb="$2" what="$3" fs
+    local path="$1" kb="$2" what="$3" fs i=0 n=${#need_fs[@]}
     fs=$(df_field "${path}" 6)
     [[ -n "${fs}" ]] || refuse "could not read the free space under ${path}."
-    need_kb["${fs}"]=$(( ${need_kb["${fs}"]:-0} + kb ))
-    need_path["${fs}"]="${path}"
-    need_what["${fs}"]="${need_what["${fs}"]:+${need_what["${fs}"]} plus }${what}"
+    while (( i < n )); do
+        if [[ "${need_fs[i]}" == "${fs}" ]]; then
+            need_kb[i]=$(( need_kb[i] + kb ))
+            need_what[i]="${need_what[i]} plus ${what}"
+            return 0
+        fi
+        i=$(( i + 1 ))
+    done
+    need_fs[n]="${fs}"
+    need_kb[n]="${kb}"
+    need_path[n]="${path}"
+    need_what[n]="${what}"
 }
 add_need "${copy_parent}" "${backup_kb}" "the backup copy"
 add_need "${docker_root}" "${volumes_kb}" "the volume copies"
 add_need "${BACKUP_HOST_DIR}" "${history_kb}" "the old backups"
-for fs in "${!need_kb[@]}"; do
-    want=$(with_margin "${need_kb[${fs}]}")
-    free_kb=$(df_field "${need_path[${fs}]}" 4)
-    [[ "${free_kb}" =~ ^[0-9]+$ ]] || refuse "could not read the free space under ${need_path[${fs}]}."
+i=0
+while (( i < ${#need_fs[@]} )); do
+    want=$(with_margin "${need_kb[i]}")
+    free_kb=$(df_field "${need_path[i]}" 4)
+    [[ "${free_kb}" =~ ^[0-9]+$ ]] || refuse "could not read the free space under ${need_path[i]}."
     (( free_kb > want )) \
-        || refuse "${need_path[${fs}]} has $(( free_kb / 1024 )) MB free; ${need_what[${fs}]} need about $(( want / 1024 )) MB with margin."
+        || refuse "${need_path[i]} has $(( free_kb / 1024 )) MB free; ${need_what[i]} need about $(( want / 1024 )) MB with margin."
+    i=$(( i + 1 ))
 done
 
 # Out of the volumes, so it outlives their 30-day cleanup.
