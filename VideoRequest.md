@@ -1,0 +1,75 @@
+# Feature Request: First-Class YouTube Video SEO (`VideoObject` JSON-LD, Thumbnail `alt`, and Clean `seo_entry` Audits)
+
+## Why This Matters
+
+`blog.wikantik.com/dothemath` now hosts **39 live YouTube explainer videos** embedded across **31 posts** (with 25+ more queued). Right now, Pressroom's `[video url="..."]` shortcode renders a bare click-to-play placeholder that leaves major search-engine discovery on the table:
+
+1. **Zero `VideoObject` JSON-LD:** Permalink pages emit `BlogPosting` and `BreadcrumbList` structured data, but emit no `VideoObject` schema for embedded YouTube videos—preventing Google Video Search rich results and Key-Moment indexing. *(Note: Wikantik's sibling `YouTube` plugin in `/home/jakefear/source/jspwiki/wikantik-main/src/main/java/com/wikantik/plugin/YouTubeVideo.java` already implements this exact pattern.)*
+2. **Empty `alt=""` on preview thumbnails:** `VideoShortcode.java` (line 169) hardcodes `alt=""` on `https://i.ytimg.com/vi/<id>/hqdefault.jpg`, even when `title="..."` or `caption="..."` is provided on the shortcode.
+3. **Ignored `title` / `uploaded` / `duration` attributes:** Existing posts already pass `[video url="https://youtu.be/..." title="..."]`, yet `VideoShortcode.render()` currently only reads `url` and `caption`.
+4. **False-positive `image_hotlinked` SEO warnings:** `SeoBody.java` (`IMAGE_HOTLINKED`) flags Pressroom's own `[video]` preview `<img src="https://i.ytimg.com/...">` as an external hotlinked image on every video post (31/31 posts in `audits seo_entry`).
+5. **No native collapsible block for transcripts:** `HTMLSanitizer` currently strips `<details>` and `<summary>`, preventing authors from tucking long video narration transcripts or derivations inside accessible, crawlable disclosures.
+
+---
+
+## Requested Changes
+
+### 1. Extend `VideoShortcode` Attributes & Accessible Markup
+**Target file:** `app/src/main/java/com/wikantik/pressroom/business/shortcodes/VideoShortcode.java`
+
+- Accept optional attributes on `[video url="..."]` while remaining 100% backwards-compatible with existing `url` and `caption` syntax:
+  - `title` — human-readable video title (used for `alt`, `data-video-title`, and `VideoObject.name`).
+  - `uploaded` — optional ISO date (`YYYY-MM-DD`, validated like Wikantik's `YouTubeVideo.parseUploaded`) for `VideoObject.uploadDate`.
+  - `duration` — optional ISO-8601 duration (`PT2M36S`, validated against `^PT(?:\d+H)?(?:\d+M)?(?:\d+S)?$`) for `VideoObject.duration`.
+  - `description` — optional short summary for `VideoObject.description`.
+- Set meaningful thumbnail `alt` text on the preview `<img>`:
+  - Prefer `title` → fallback to `caption` → fallback to `"Play video"`. Never emit `alt=""` when a title or caption exists.
+- Add a clean `data-video-title` attribute (and optional `aria-label` or `<noscript>` watch link pointing to `https://www.youtube.com/watch?v=<id>`) so crawlers and non-JS user agents see an explicit crawlable link to the video.
+
+### 2. Emit `VideoObject` JSON-LD on Permalinks With Embedded Videos
+**Target files:**
+- `app/src/main/java/com/wikantik/pressroom/business/jsonld/EntryJsonLd.java`
+- `app/src/main/java/com/wikantik/pressroom/ui/rendering/model/UtilitiesModel.java`
+- Permalink template(s) rendering `application/ld+json` blocks
+
+- Extract all validated `[video url="..."]` embeds from the entry body (matching Wikantik's `YouTubeCalls` extractor pattern) and emit one `VideoObject` JSON-LD block per embedded video (or an `@graph` / list of `VideoObject` scripts alongside `BlogPosting` / `TechArticle`):
+  ```json
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "<shortcode title, fallback to caption, fallback to entry title>",
+    "description": "<shortcode description, fallback to caption, fallback to entry searchDescription/summary>",
+    "thumbnailUrl": [
+      "https://i.ytimg.com/vi/<id>/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/<id>/hqdefault.jpg"
+    ],
+    "uploadDate": "<shortcode uploaded ISO-8601, fallback to entry pubTime ISO-8601>",
+    "duration": "<optional shortcode duration, omitted if absent>",
+    "contentUrl": "https://www.youtube.com/watch?v=<id>",
+    "embedUrl": "https://www.youtube-nocookie.com/embed/<id>",
+    "publisher": { "...": "same BusinessJsonLd publisher object as BlogPosting" }
+  }
+  ```
+- **Guardrails:**
+  - Never perform server-side HTTP fetches (keep zero SSRF risk, matching `VideoShortcode`'s existing design).
+  - Omit `duration` cleanly if not provided; never emit invalid/blank fields.
+  - Validate `id` against `[A-Za-z0-9_-]{11}` before emitting any URL.
+
+### 3. Exempt `[video]` Provider Previews From `SeoBody.IMAGE_HOTLINKED`
+**Target file:** `app/src/main/java/com/wikantik/pressroom/business/seo/SeoBody.java`
+
+- When scanning rendered HTML for `image_hotlinked`, ignore `<img>` elements directly inside Pressroom's own `<div class="video-embed" data-provider="...">` container (e.g., `i.ytimg.com` preview images generated by `VideoShortcode`).
+- Keep `image_hotlinked` active for author-pasted external `<img>` tags in regular prose so genuine hotlink issues are still caught.
+
+### 4. *(Optional Nice-to-Have)* Allow `<details>` / `<summary>` in `HTMLSanitizer`
+- Allow safe `<details>` (with optional boolean `open`) and `<summary>` elements in the Markdown/HTML sanitizer so authors can include collapsible narration transcripts, mathematical proofs, or code appendices without visual clutter while keeping full text crawlable in the DOM.
+
+---
+
+## Acceptance Criteria
+
+- [ ] `[video url="https://youtu.be/nXqimvcJvEU" title="Mathematical Proofs & Induction" uploaded="2026-12-06" duration="PT2M36S"]` renders `<img ... alt="Mathematical Proofs &amp; Induction" ...>` (non-empty, HTML-escaped).
+- [ ] Permalink HTML for an entry containing one or more `[video url="..."]` shortcodes includes valid `application/ld+json` `VideoObject` block(s) passing Google's Rich Results Test schema requirements (`name`, `description`, `thumbnailUrl`, `uploadDate`, `embedUrl`, `contentUrl`).
+- [ ] Existing `[video url="..." caption="..."]` posts with no `uploaded` or `title` attribute automatically emit valid `VideoObject` JSON-LD using `entry.pubTime` and `caption`/`entry.title` fallbacks without requiring manual migration.
+- [ ] `audits seo_entry` on a post containing `[video url="https://youtu.be/..."]` returns `findings: []` (zero false-positive `image_hotlinked` warnings for `i.ytimg.com`).
+- [ ] Unit tests cover `VideoShortcode` attribute parsing/escaping, `EntryJsonLd` `VideoObject` emission (single video, multi-video, fallback dates, invalid ID rejection), and `SeoBody` exemption for `.video-embed img`.

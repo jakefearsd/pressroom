@@ -193,6 +193,25 @@ read-only Grafana contract over two databases. Spec:
   adds `save`, `follow` (the masthead's Follow) and `article-end`). Template
   and script markup, not content, so the sanitizer allowlist is not involved.
   Read `via` as a property of the `sign-in` event.
+- **`engaged`: proof that a person is there (SA-42, 0.21.2).** The
+  showAnalyticsTrackingCode macro puts an inline `<script data-engaged>` right
+  after the tracker tag (so only tracked pages carry it). It sends the Umami
+  event `engaged` with `{ trigger: pointer|key|touch|wheel }` once per page
+  view, on the first `pointerdown`/`keydown`/`touchstart`/`wheel` whose
+  `isTrusted` is true, listening on `window` in the capture phase. Never on
+  scroll or a timer: the scripted browsers that run the tracker scroll and
+  wait. An input before the deferred tracker has loaded is not spent. The
+  name and shape are Wikantik's too and bind jakemon's dashboards: renaming
+  needs a superseding SA entry. The script has no `$` or `#` (Velocity);
+  `app/frontend/test/engaged.test.mjs` runs it from the template in jsdom.
+- **A signed-in browser does not count itself (SA-42, 0.21.2).** The admin
+  SPA's `mount` sets `localStorage['umami.disabled'] = '1'`
+  (`admin/lib/staffDevice.ts`); Umami's tracker then sends nothing. Only staff
+  reach the shell, so readers are unaffected. The key stays on sign-out. Your
+  profile's "Count my visits in this browser" clears it and stores
+  `pressroom.countMyVisits = '1'`, so the next sign-in leaves it alone. It is
+  per origin: a blog on a custom domain has a different origin, so it still
+  counts a staff browser there (the same limit as reader controls).
 - **Save and Follow clicks** (0.18.0, Part E) are the `save` event and the
   `follow` event with `via` `masthead` or `article-end`; "Also email me new
   posts" is the `newsletter` event with `via` `follow`. They count clicks by

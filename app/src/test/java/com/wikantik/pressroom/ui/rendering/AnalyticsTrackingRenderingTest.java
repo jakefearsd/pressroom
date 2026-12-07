@@ -62,6 +62,12 @@ class AnalyticsTrackingRenderingTest {
                     + "https://player.vimeo.com; font-src 'self'; base-uri 'self'; "
                     + "connect-src 'self'; form-action 'self'; frame-ancestors 'none'\">";
 
+    /**
+     * The engaged script (SA-42) that follows the tracker tag. Its behaviour is
+     * tested in the browser's terms by {@code app/frontend/test/engaged.test.mjs}.
+     */
+    private static final String ENGAGED = "<script data-engaged>";
+
     private User user;
     private Weblog weblog;
 
@@ -130,6 +136,21 @@ class AnalyticsTrackingRenderingTest {
     }
 
     @Test
+    void theEngagedScriptFollowsTheTagAndRendersWhole() throws Exception {
+        edit("journal", null);
+        try (StubAnalytics _ = StubAnalytics.configured().register(weblog.getId(), SITE_ID)) {
+            String body = renderHomePage();
+            int tagAt = body.indexOf(tag(SITE_ID, "localhost"));
+            int scriptAt = body.indexOf(ENGAGED);
+            assertTrue(tagAt >= 0 && scriptAt > tagAt, "the engaged script follows the tracker tag:\n" + body);
+            String script = body.substring(scriptAt, body.indexOf("</script>", scriptAt));
+            assertTrue(script.contains("'engaged'"), script);
+            assertTrue(script.contains("isTrusted"), script);
+            assertFalse(script.contains("scroll"), "scroll alone never proves a person:\n" + script);
+        }
+    }
+
+    @Test
     void aPageViewCarriesTheTrackerToo() throws Exception {
         edit("journal", null);
         savePage("about");
@@ -167,6 +188,7 @@ class AnalyticsTrackingRenderingTest {
             String body = renderHomePage();
             assertFalse(body.contains("/analytics/"), body);
             assertFalse(body.contains("<script defer"), body);
+            assertFalse(body.contains(ENGAGED), "no tracker, so no engaged script:\n" + body);
         }
     }
 
@@ -176,6 +198,7 @@ class AnalyticsTrackingRenderingTest {
         try (StubAnalytics _ = StubAnalytics.notConfigured().register(weblog.getId(), SITE_ID)) {
             String body = renderHomePage();
             assertFalse(body.contains("/analytics/"), body);
+            assertFalse(body.contains(ENGAGED), body);
         }
     }
 
@@ -188,6 +211,7 @@ class AnalyticsTrackingRenderingTest {
                     edit(theme, null);
                     String body = renderHomePage();
                     assertTrue(body.contains(tag(SITE_ID, "localhost")), theme + ": " + body);
+                    assertTrue(body.contains(ENGAGED), theme + ": the engaged script rides with the tag:\n" + body);
                     assertFalse(body.contains("#showAnalyticsTrackingCode"), theme);
                 } catch (Throwable failure) {
                     failures.add(theme + " -> " + failure);

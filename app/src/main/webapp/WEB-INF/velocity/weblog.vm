@@ -543,6 +543,28 @@ handle, so the pinned theme CSPs are untouched. Replay and heatmaps stay off.
     #if ($utils.isNotEmpty($trackerSiteId))
         #set ($trackerHost = $analytics.trackedHost($weblog))
 <script defer src="$config.analyticsBasePath/$config.analyticsScriptName" data-website-id="$utils.escapeHTML($trackerSiteId)" data-host-url="$config.analyticsBasePath"#if ($utils.isNotEmpty($trackerHost)) data-domains="$utils.escapeHTML($trackerHost)"#end data-performance="true"></script>
+<script data-engaged>
+(function () {
+  var kinds = { pointerdown: 'pointer', keydown: 'key', touchstart: 'touch', wheel: 'wheel' };
+  var done = false;
+  function on(event) {
+    var tracker = window.umami;
+    if (done || !event.isTrusted || !tracker || typeof tracker.track !== 'function') {
+      return;
+    }
+    done = true;
+    Object.keys(kinds).forEach(function (type) { window.removeEventListener(type, on, true); });
+    try {
+      tracker.track('engaged', { trigger: kinds[event.type] });
+    } catch (ignored) {
+      // the tracker failing must never break the page
+    }
+  }
+  Object.keys(kinds).forEach(function (type) {
+    window.addEventListener(type, on, { capture: true, passive: true });
+  });
+})();
+</script>
     #end
 #end
 

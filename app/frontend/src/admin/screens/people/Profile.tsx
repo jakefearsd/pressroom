@@ -12,6 +12,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT, type Translate } from '../../i18n/messages';
 import { useProfile, useWeblogOptions } from './queries';
 import { useAction } from './useAction';
+import { browserStorage, countsMyVisits, setCountMyVisits } from '../../lib/staffDevice';
 
 /** Request field -> control id (the JSP's). */
 const CONTROL: Record<string, string> = { newPassword: 'passwordText' };
@@ -162,9 +163,33 @@ function ProfileForm({ profile, options }: {
         {' '}<Link className="btn btn-secondary" to="/">{t('generic.cancel')}</Link>
       </form>
 
+      <CountMyVisits />
+
       <p className="mt-4">
         <Link to="/profile/tokens" id="profileTokensLink">{t('apiTokens.profile.link')}</Link>
       </p>
     </>
+  );
+}
+
+/**
+ * SA-42: a signed-in browser is left out of Umami (lib/staffDevice). This
+ * switch counts it again, for this browser only; it is not part of the form,
+ * so it takes effect at once and calls no API.
+ */
+function CountMyVisits() {
+  const t = useT();
+  const [counted, setCounted] = useState(() => countsMyVisits(browserStorage(window)));
+  return (
+    <div className="form-check mt-4">
+      <input type="checkbox" className="form-check-input" id="countMyVisits" checked={counted}
+             aria-describedby="countMyVisitsTip"
+             onChange={(event) => {
+               setCountMyVisits(browserStorage(window), event.target.checked);
+               setCounted(event.target.checked);
+             }} />
+      <label className="form-check-label" htmlFor="countMyVisits">{t('yourProfile.countMyVisits')}</label>
+      <div className="form-text" id="countMyVisitsTip">{t('yourProfile.countMyVisits.tip')}</div>
+    </div>
   );
 }

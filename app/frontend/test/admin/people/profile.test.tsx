@@ -17,6 +17,23 @@ beforeEach(() => {
 });
 
 describe('Profile', () => {
+  it('offers to count this browser\'s visits, on this device only, and saves at once', async () => {
+    const user = userEvent.setup({ delay: null });
+    window.localStorage.clear();
+    window.localStorage.setItem('umami.disabled', '1');
+    renderPeople('/profile', editorBoot);
+    const box = await screen.findByRole('checkbox', { name: 'Count my visits in this browser' });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/Signed-in browsers are left out of blog traffic/)).toBeInTheDocument();
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(window.localStorage.getItem('umami.disabled')).toBeNull();
+    await user.click(box);
+    expect(box).not.toBeChecked();
+    expect(window.localStorage.getItem('umami.disabled')).toBe('1');
+    expect(seen.filter((s) => s.method !== 'GET')).toEqual([]);
+  });
+
   it('shows the signed-in account as the JSP form does, for an editor too', async () => {
     renderPeople('/profile', editorBoot);
     expect(await screen.findByText('Your name, email, password and time zone.')).toHaveClass('subtitle');
