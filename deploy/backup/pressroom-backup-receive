@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# pressroom-backup-receive MOUNT DEST [KEEP_DAYS]: the receiving end of
+# pressroom-backup-copy (SA-43), and the only thing its ssh key may run.
+#
+# Installed by install-backup-copy.sh receiver as the forced command of that
+# one key in the receiving user's authorized_keys:
+#   restrict,from="<sender>",command="/usr/local/sbin/pressroom-backup-receive /data /data/backups/pressroom 90" ssh-ed25519 ...
+# sshd puts what the sender asked for in SSH_ORIGINAL_COMMAND. This:
+#   1. refuses unless MOUNT is a mounted filesystem (with nofail in fstab, a
+#      missing disk leaves an empty folder on the system disk) and DEST is a
+#      folder
+#   2. runs rsync only, through rrsync confined to DEST, with -no-del: the
+#      sender can write and list, never delete or reach outside DEST
+#   3. after a write that succeeded, prunes the copies older than KEEP_DAYS
+#      (90), on this host's schedule, whatever the sender keeps
+set -uo pipefail
+
+MOUNT="${1:?usage: pressroom-backup-receive MOUNT DEST [KEEP_DAYS]}"
+DEST="${2:?usage: pressroom-backup-receive MOUNT DEST [KEEP_DAYS]}"
+KEEP_DAYS="${3:-90}"
+RRSYNC="${PRESSROOM_BACKUP_RRSYNC:-rrsync}"
+COMMAND="${SSH_ORIGINAL_COMMAND:-}"
+
+refuse() { echo "pressroom-backup-receive: $*" >&2; exit 1; }
+
+[[ "${KEEP_DAYS}" =~ ^[0-9]+$ ]] || refuse "KEEP_DAYS ${KEEP_DAYS} is not a number of days"
+mountpoint -q "${MOUNT}" || refuse "${MOUNT} is not a mounted filesystem; nothing written"
+[[ -d "${DEST}" ]] || refuse "${DEST} is not a folder; nothing written"
+
+case "${COMMAND}" in
+    "rsync --server --sender "*) writing=0 ;;
+    "rsync --server "*) writing=1 ;;
+    *) refuse "only rsync may run with this key" ;;
+esac
+
+"${RRSYNC}" -no-del "${DEST}"
+rc=$?
+if (( rc == 0 && writing == 1 )); then
+    find "${DEST}" -maxdepth 1 -type f \( -name 'pressroom-*.dump' -o -name 'volumes-*.tar.gz' \) \
+        -mtime +"${KEEP_DAYS}" -delete
+fi
+exit "${rc}"

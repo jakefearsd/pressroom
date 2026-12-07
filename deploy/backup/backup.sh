@@ -13,14 +13,12 @@
 # whenever it finds none (LuceneIndexManager), and it is the volume whose
 # files Lucene merges and deletes while tar reads them.
 #
-# Everything here lives in the pressroom-backups volume, on the same disk as
-# the database it protects. Copy it OFF the host (docker_deployment.md,
-# "Backup and restore"), e.g. nightly from the host's crontab:
-#
-#   docker compose cp backup:/backups/. /srv/pressroom-backups/
-#
-# then ship that directory elsewhere (rsync, rclone). The dumps hold password
-# hashes: keep the copy as private as the host. Runs inside the `backup` service of
+# Everything here lands in /backups, the host folder BACKUP_HOST_DIR names in
+# .env: a disk other than the database's (docker1: /data/backups/pressroom).
+# That survives a dead disk, not a dead host: copy it OFF the host too
+# (docker_deployment.md, "Backup and restore"; deploy/backup/pressroom-backup-copy
+# does it for docker1, SA-43). The dumps hold password hashes: keep every copy
+# as private as the host (0700 folders, 0600 files). Runs inside the `backup` service of
 # docker-compose.prod.yml (the app image, which bakes in postgresql-client
 # for pg_dump/psql alongside tar from the base image, so all three are
 # already present); deploy/backup/loop.sh calls this once a day at
@@ -56,10 +54,8 @@
 #   back-office suite backs them up, and its scripts/backup.sh says how to
 #   restore them (repo jakefearsd/backoffice).
 #
-#   (The dump lives in the pressroom-backups volume, at
-#   /backups/pressroom-<timestamp>.dump inside the backup container --
-#   `docker compose cp backup:/backups/pressroom-<timestamp>.dump .` to get it
-#   onto the host first if restoring from a different machine.)
+#   (The dump is BACKUP_HOST_DIR/pressroom-<timestamp>.dump on the host,
+#   /backups/pressroom-<timestamp>.dump inside the backup container.)
 #
 # Media/uploads volumes (stack must be down -- the archive extracts to
 # /data/... paths, matching the volume mount points). The search index is
@@ -79,7 +75,7 @@
 #   docker run --rm \
 #     -v pressroom_pressroom-mediafiles:/data/mediafiles \
 #     -v pressroom_pressroom-uploads:/data/uploads \
-#     -v pressroom_pressroom-backups:/backups \
+#     -v "$BACKUP_HOST_DIR":/backups:ro \
 #     postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553 \
 #     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 #   docker compose up -d

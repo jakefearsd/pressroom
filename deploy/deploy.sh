@@ -82,6 +82,30 @@ refuse_placeholder_secrets() {
 }
 refuse_placeholder_secrets .env
 
+# The backup folder (BACKUP_HOST_DIR) is never created here or by compose
+# (create_host_path: false): a folder that is not there usually means its
+# disk is not mounted, and creating it would put the backups back on the
+# system disk, beside the database they protect. Checked before anything is
+# pulled or started. An unset key is compose's own ${BACKUP_HOST_DIR:?} error.
+refuse_missing_backup_folder() {
+    local env_file="${1:-.env}" line value
+    line=$(grep -E '^[[:space:]]*(export[[:space:]]+)?BACKUP_HOST_DIR[[:space:]]*=' "${env_file}" | tail -n 1 || true)
+    [[ -n "${line}" ]] || return 0
+    value="${line#*=}"
+    value="${value%$'\r'}"
+    if [[ "${value}" =~ ^\"(.*)\"$ || "${value}" =~ ^\'(.*)\'$ ]]; then
+        value="${BASH_REMATCH[1]}"
+    fi
+    if [[ "${value}" != /* || ! -d "${value}" ]]; then
+        echo "Refusing to deploy: BACKUP_HOST_DIR in ${env_file} is '${value}', which is not an existing" >&2
+        echo "absolute folder. Nothing creates it, on purpose: create it once, as root, mode 0700, on a" >&2
+        echo "disk other than the database's (sudo install -d -m 0700 ${value:-/data/backups/pressroom})," >&2
+        echo "or mount the disk it lives on, then run this again." >&2
+        exit 1
+    fi
+}
+refuse_missing_backup_folder .env
+
 # 0.8.5 to 0.16.6 ran Umami and listmonk from docker-compose.backoffice.yml.
 # They live in the back-office suite now, and the image no longer carries the
 # add-on's one-shots and backup scripts, so a host whose .env still selects

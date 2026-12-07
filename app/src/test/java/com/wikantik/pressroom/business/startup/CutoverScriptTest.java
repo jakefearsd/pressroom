@@ -105,6 +105,8 @@ class CutoverScriptTest {
     private Path oldDir;
     private Path newDir;
     private Path release;
+    /** The new stack's backup folder (BACKUP_HOST_DIR): no volume, a host folder the operator made. */
+    private Path backupDir;
     private final Map<String, String> env = new HashMap<>();
 
     @BeforeEach
@@ -182,6 +184,8 @@ class CutoverScriptTest {
         env.put("STUB_VOLUMES", volumesFile().toString());
         env.put("STUB_STATE", dir.toString());
         env.put("RELEASE_URL", dir.resolve("release").toUri().toString());
+        backupDir = Files.createDirectories(dir.resolve("data/backups/pressroom"));
+        env.put("BACKUP_HOST_DIR", backupDir.toString());
     }
 
     private Path log() {
@@ -226,7 +230,8 @@ class CutoverScriptTest {
         ScriptRun.Result r = cutover("0.5.0");
 
         assertEquals(0, r.exit(), r.out());
-        assertEquals(NEW_ENV, Files.readString(newDir.resolve(".env")));
+        assertEquals(NEW_ENV + "BACKUP_HOST_DIR=" + backupDir + "\n", Files.readString(newDir.resolve(".env")),
+                "the new stack's backup folder is the one line the cutover adds");
         assertEquals(OLD_ENV, Files.readString(oldDir.resolve(".env")), "the old .env is never touched");
     }
 
@@ -331,7 +336,8 @@ class CutoverScriptTest {
         assertEquals(7, copies.size(), calls);
         for (String s : SUFFIXES) {
             String from = "-v roller_roller-" + s + ":/from:ro "; // rebrand:keep
-            String to = "-v pressroom_pressroom-" + s + ":/to ";
+            // The backups go to the host folder, not to a volume (BACKUP_HOST_DIR).
+            String to = "backups".equals(s) ? "-v " + backupDir + ":/to " : "-v pressroom_pressroom-" + s + ":/to ";
             assertTrue(copies.stream().anyMatch(l -> l.contains(from) && l.contains(to)), s + ": " + calls);
         }
         for (String s : List.of("data", "config")) {
@@ -348,6 +354,46 @@ class CutoverScriptTest {
         assertFalse(script.contains("volume rm"), "the cutover never removes a volume");
         assertFalse(script.contains("down -v"));
         assertFalse(script.contains("rm -rf"));
+    }
+
+    /**
+     * The new stack keeps its backups in BACKUP_HOST_DIR, a folder on another
+     * disk that only the operator creates (deploy.sh and compose never do).
+     * The cutover copies the old backups volume's history into it, and makes
+     * no pressroom-backups volume.
+     */
+    @Test
+    void theOldBackupsGoToTheBackupFolderNotToAVolume() throws Exception {
+        ScriptRun.Result r = cutover("0.5.0");
+
+        assertEquals(0, r.exit(), r.out());
+        assertFalse(calls().contains("pressroom_pressroom-backups"), calls());
+        assertFalse(Files.readString(volumesFile()).contains("pressroom_pressroom-backups"));
+        assertTrue(calls().contains("-v roller_roller-backups:/from:ro -v " + backupDir + ":/to "), calls()); // rebrand:keep
+    }
+
+    @Test
+    void aBackupFolderThatIsUnsetMissingRelativeOrInUseIsRefusedBeforeAnythingStops() throws Exception {
+        Files.writeString(Files.createDirectories(dir.resolve("used")).resolve("old.dump"), "x");
+        Map<String, String> cases = new java.util.LinkedHashMap<>();
+        cases.put("", "unset");
+        cases.put(dir.resolve("nowhere").toString(), "missing");
+        cases.put("data/backups/pressroom", "relative");
+        cases.put(dir.resolve("used").toString(), "not empty");
+        for (Map.Entry<String, String> c : cases.entrySet()) {
+            Map<String, String> before = snapshot(oldDir);
+            env.put("BACKUP_HOST_DIR", c.getKey());
+            ScriptRun.Result r = cutover("0.5.0");
+            assertRefusedBeforeAnythingStopped(r, before);
+            assertTrue(r.out().contains("BACKUP_HOST_DIR"), c.getValue() + ": " + r.out());
+            assertFalse(Files.exists(newDir), c.getValue() + ": nothing fetched");
+            assertFalse(Files.exists(dir.resolve("nowhere")), "the folder is never created");
+            Files.deleteIfExists(log());
+        }
+        env.put("BACKUP_HOST_DIR", dir.resolve("nowhere").toString());
+        ScriptRun.Result check = cutover("--check", "0.5.0");
+        assertEquals(1, check.exit(), check.out());
+        assertTrue(check.out().contains("BACKUP_HOST_DIR"), check.out());
     }
 
     /** The old app must be stopped before anything can run V041 on its data (ruling b). */
@@ -647,7 +693,8 @@ class CutoverScriptTest {
         ScriptRun.Result r = cutover("0.5.0");
 
         assertEquals(0, r.exit(), r.out());
-        assertEquals(NEW_ENV.replace("\n", "\r\n"), Files.readString(newDir.resolve(".env")));
+        assertEquals((NEW_ENV + "BACKUP_HOST_DIR=" + backupDir + "\n").replace("\n", "\r\n"),
+                Files.readString(newDir.resolve(".env")), "the added line too");
     }
 
     @Test
@@ -668,7 +715,7 @@ class CutoverScriptTest {
         ScriptRun.Result r = cutover("0.5.0");
 
         assertEquals(0, r.exit(), r.out());
-        assertEquals(NEW_ENV, Files.readString(newDir.resolve(".env")));
+        assertEquals(NEW_ENV + "BACKUP_HOST_DIR=" + backupDir + "\n", Files.readString(newDir.resolve(".env")));
         Path next = Files.createDirectories(dir.resolve("release/v0.5.1"));
         try (Stream<Path> files = Files.list(release)) {
             for (Path f : files.toList()) {

@@ -221,10 +221,11 @@ services:
     image: ghcr.io/jakefearsd/pressroom:${IMAGE_VERSION:?IMAGE_VERSION must be set in .env}
     logging: *logging
     entrypoint: ["/app/backup/loop.sh"]
-    # Runs as root, unlike every other use of this image: the pressroom-backups
-    # volume is created root-owned, and the unprivileged `pressroom` user the image
-    # otherwise runs as cannot write into it. A backup that cannot write fails
-    # at 03:00, not at deploy time, so this is not a detail to leave implicit.
+    # Runs as root, unlike every other use of this image: the backup folder is
+    # root-owned (mode 0700: the dumps hold password hashes), and the
+    # unprivileged `pressroom` user the image otherwise runs as cannot write
+    # into it. A backup that cannot write fails at 03:00, not at deploy time,
+    # so this is not a detail to leave implicit.
     user: "0:0"
     depends_on:
       postgres:
@@ -237,7 +238,20 @@ services:
       BACKUP_HOUR: ${BACKUP_HOUR:-3}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
-      - pressroom-backups:/backups
+      # The one host folder this stack mounts: BACKUP_HOST_DIR in .env, on a
+      # disk other than the database's, so one dead disk cannot take the blog
+      # and every copy of it. Long syntax with create_host_path false:
+      # nothing creates the folder. If its disk is missing (docker1 mounts
+      # /data with nofail, so /data is then an empty folder on the system
+      # disk), the container refuses to start rather than write the backups
+      # back onto the system disk, and jakemon's PressroomBackupStale fires.
+      # Create it once, as root, mode 0700 (docker_deployment.md, "Backup
+      # and restore").
+      - type: bind
+        source: ${BACKUP_HOST_DIR:?BACKUP_HOST_DIR must be set in .env, to a folder on another disk (docker_deployment.md, Backup and restore)}
+        target: /backups
+        bind:
+          create_host_path: false
       - pressroom-mediafiles:/data/mediafiles:ro
       # No search index: backup.sh leaves it out, since the app rebuilds it
       # from the database whenever it finds none.
@@ -254,6 +268,5 @@ volumes:
   pressroom-mediafiles:
   pressroom-search-index:
   pressroom-uploads:
-  pressroom-backups:
   caddy-data:
   caddy-config:

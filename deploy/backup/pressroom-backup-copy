@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# pressroom-backup-copy: copy Pressroom's backups to another host (SA-43).
+#
+# The backup service writes them to BACKUP_HOST_DIR, on a second disk of the
+# same host; this copy survives the host. Run by root's cron on the host that
+# holds the backups (installed by install-backup-copy.sh sender, from this
+# repository: never hand-edited on the host), hourly, so a day's backup
+# leaves within the hour after BACKUP_HOUR and a missed run is retried.
+#
+# Each run:
+#   1. refuses unless PRESSROOM_BACKUP_COPY_MOUNT (/data) is a mounted
+#      filesystem here: with nofail in fstab a missing disk leaves an empty
+#      folder on the system disk, and there is nothing true to copy from it
+#   2. rsyncs the finished dumps and media archives (pressroom-*.dump,
+#      volumes-*.tar.gz; never a .tmp still being written) over ssh, as
+#      0600 files in a 0700 folder: the dumps hold password hashes. The
+#      receiving end (pressroom-backup-receive, the forced command of the one
+#      key it accepts for this job) checks its own mount before writing,
+#      refuses any delete from here, and prunes its copies on its own
+#      schedule (90 days by default), whatever this host keeps
+#   3. lists the receiving folder and checks each source file's size there
+#   4. writes the outcome for jakemon to
+#      TEXTFILE_DIR/pressroom_backup_copy.prom: the six gauges below, the
+#      same shape as the back-office suite's copy. A failure writes
+#      last_run_success 0 and keeps last_success_timestamp_seconds, so
+#      jakemon measures staleness from the last good run.
+#
+# The metric names bind jakemon (SimpleAgilityDecisionLog, SA-43). files and
+# bytes count every file held on the receiving end after its pruning (dumps
+# and archives); newest_dump is the newest pressroom-*.dump's modification
+# time, which rsync keeps on the copy.
+set -euo pipefail
+
+SRC="${PRESSROOM_BACKUP_COPY_SRC:-/data/backups/pressroom}"
+MOUNT="${PRESSROOM_BACKUP_COPY_MOUNT:-/data}"
+REMOTE="${PRESSROOM_BACKUP_COPY_REMOTE:?PRESSROOM_BACKUP_COPY_REMOTE (user@host) must be set}"
+KEY="${PRESSROOM_BACKUP_COPY_KEY:-/root/.ssh/pressroom-backup-copy}"
+KNOWN_HOSTS="${PRESSROOM_BACKUP_COPY_KNOWN_HOSTS:-/root/.ssh/pressroom-backup-copy.known_hosts}"
+RSH="${PRESSROOM_BACKUP_COPY_SSH:-ssh -i ${KEY} -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=${KNOWN_HOSTS} -o StrictHostKeyChecking=yes -o ConnectTimeout=20}"
+TEXTFILE_DIR="${TEXTFILE_DIR:-/var/lib/jakemon/textfile}"
+LOCK="${PRESSROOM_BACKUP_COPY_LOCK:-/run/lock/pressroom-backup-copy.lock}"
+METRICS="${TEXTFILE_DIR}/pressroom_backup_copy.prom"
+
+log() { printf '%s\n' "$*"; }
+
+last_success=0
+if [[ -r "${METRICS}" ]]; then
+    last_success=$(awk '$1=="pressroom_backup_copy_last_success_timestamp_seconds"{print $2}' "${METRICS}")
+    [[ "${last_success}" =~ ^[0-9]+$ ]] || last_success=0
+fi
+
+# write_metrics OK FILES BYTES NEWEST
+write_metrics() {
+    local ok="$1" files="$2" bytes="$3" newest="$4" now tmp
+    now=$(date +%s)
+    if (( ok == 1 )); then last_success="${now}"; fi
+    [[ -d "${TEXTFILE_DIR}" ]] || return 0
+    tmp=$(mktemp "${TEXTFILE_DIR}/.pressroom_backup_copy.XXXXXX")
+    cat > "${tmp}" <<METRICS_EOF
+# HELP pressroom_backup_copy_last_run_timestamp_seconds When the off-host copy of Pressroom's backups last ran.
+# TYPE pressroom_backup_copy_last_run_timestamp_seconds gauge
+pressroom_backup_copy_last_run_timestamp_seconds ${now}
+# HELP pressroom_backup_copy_last_run_success 1 if the last run copied and verified every backup, 0 if it failed.
+# TYPE pressroom_backup_copy_last_run_success gauge
+pressroom_backup_copy_last_run_success ${ok}
+# HELP pressroom_backup_copy_last_success_timestamp_seconds When a run last succeeded (0 if never).
+# TYPE pressroom_backup_copy_last_success_timestamp_seconds gauge
+pressroom_backup_copy_last_success_timestamp_seconds ${last_success}
+# HELP pressroom_backup_copy_files Backup files (dumps and media archives) held on the other host after the last run.
+# TYPE pressroom_backup_copy_files gauge
+pressroom_backup_copy_files ${files}
+# HELP pressroom_backup_copy_bytes Bytes of backups held on the other host after the last run.
+# TYPE pressroom_backup_copy_bytes gauge
+pressroom_backup_copy_bytes ${bytes}
+# HELP pressroom_backup_copy_newest_dump_timestamp_seconds Modification time of the newest database dump copied to the other host.
+# TYPE pressroom_backup_copy_newest_dump_timestamp_seconds gauge
+pressroom_backup_copy_newest_dump_timestamp_seconds ${newest}
+METRICS_EOF
+    chmod 0644 "${tmp}"
+    mv -f "${tmp}" "${METRICS}"
+}
+
+fail() { log "Pressroom backup copy FAILED: $*"; write_metrics 0 0 0 0; exit 1; }
+
+exec 9>"${LOCK}"
+flock -n 9 || fail "another run holds ${LOCK}"
+
+# Never copy from the system disk: with nofail in fstab, a missing disk leaves MOUNT an empty folder.
+mountpoint -q "${MOUNT}" || fail "${MOUNT} is not a mounted filesystem"
+[[ -d "${SRC}" && -r "${SRC}" ]] || fail "source folder ${SRC} does not exist or is not readable (run as root)"
+
+shopt -s nullglob
+src_files=("${SRC}"/pressroom-*.dump "${SRC}"/volumes-*.tar.gz)
+src_dumps=("${SRC}"/pressroom-*.dump)
+(( ${#src_dumps[@]} > 0 )) || fail "no pressroom-*.dump in ${SRC} (is the backup service running?)"
+
+# --chmod with -p: the copies are 0600 in a 0700 folder whatever the source's modes.
+# No --delete (the receiver refuses one): the other host keeps its own history.
+rsync -rtp --chmod=D0700,F0600 --include='pressroom-*.dump' --include='volumes-*.tar.gz' --exclude='*' \
+    -e "${RSH}" "${SRC}/" "${REMOTE}:" || fail "rsync to ${REMOTE} exited $?"
+
+listing=$(rsync --list-only --no-human-readable -e "${RSH}" "${REMOTE}:") \
+    || fail "could not list ${REMOTE}'s copies (rsync exited $?)"
+declare -A held=()
+files=0
+bytes=0
+while read -r mode size _date _time name; do
+    [[ "${mode}" == -* && ( "${name}" == pressroom-*.dump || "${name}" == volumes-*.tar.gz ) ]] || continue
+    size="${size//,/}"
+    held["${name}"]="${size}"
+    files=$(( files + 1 ))
+    bytes=$(( bytes + size ))
+done <<<"${listing}"
+
+newest=0
+for f in "${src_files[@]}"; do
+    name="${f##*/}"
+    [[ -n "${held[${name}]+x}" ]] || fail "${name} is missing on ${REMOTE}"
+    src_size=$(stat -c %s "${f}")
+    (( src_size == held[${name}] )) || fail "${name}: the copy is ${held[${name}]} bytes, the source ${src_size}"
+    if [[ "${name}" == pressroom-*.dump ]]; then
+        mtime=$(stat -c %Y "${f}")
+        (( mtime > newest )) && newest="${mtime}"
+    fi
+done
+
+write_metrics 1 "${files}" "${bytes}" "${newest}"
+log "Pressroom backup copy complete: source=${#src_files[@]} held=${files} bytes=${bytes} to=${REMOTE}"

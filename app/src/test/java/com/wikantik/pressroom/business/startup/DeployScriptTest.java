@@ -293,6 +293,48 @@ class DeployScriptTest {
         assertEquals(original, Files.readString(env), ".env untouched (no password generated)");
     }
 
+    /**
+     * BACKUP_HOST_DIR (the backup folder, on a disk other than the database's)
+     * is never created by anything: a folder that is not there means the disk
+     * is not mounted, and creating it would put the backups back on the
+     * system disk. deploy.sh names the problem before anything is pulled or
+     * started; compose's create_host_path false is the guard on a reboot.
+     */
+    @Test
+    void aBackupFolderThatIsNotThereIsRefusedAndNeverCreated() throws Exception {
+        Path missing = dir.resolve("data/backups/pressroom");
+        Files.writeString(dir.resolve(".env"), "IMAGE_VERSION=0.21.3\nBACKUP_HOST_DIR=" + missing + "\n");
+        Result r = deploy(0);
+        assertEquals(1, r.exit(), r.out());
+        assertTrue(r.out().contains("BACKUP_HOST_DIR"), r.out());
+        assertTrue(r.out().contains(missing.toString()), r.out());
+        assertEquals("", r.calls(), "nothing pulled or started");
+        assertFalse(Files.exists(missing), "deploy.sh never creates the folder");
+        assertFalse(Files.exists(dir.resolve("data")), "nor any parent of it");
+    }
+
+    @Test
+    void aBackupFolderMustBeAnAbsoluteDirectory() throws Exception {
+        Files.writeString(dir.resolve("afile"), "x");
+        for (String value : List.of("backups", dir.resolve("afile").toString(), "\"\"")) {
+            Files.writeString(dir.resolve(".env"), "IMAGE_VERSION=0.21.3\nBACKUP_HOST_DIR=" + value + "\n");
+            Result r = deploy(0);
+            assertEquals(1, r.exit(), value + ": " + r.out());
+            assertTrue(r.out().contains("BACKUP_HOST_DIR"), r.out());
+            assertEquals("", r.calls(), value);
+            Files.deleteIfExists(dir.resolve("calls.log"));
+        }
+    }
+
+    @Test
+    void anExistingBackupFolderDeploys() throws Exception {
+        Path folder = Files.createDirectories(dir.resolve("data/backups/pressroom"));
+        Files.writeString(dir.resolve(".env"), "IMAGE_VERSION=0.21.3\nBACKUP_HOST_DIR=\"" + folder + "\"\n");
+        Result r = deploy(0);
+        assertEquals(0, r.exit(), r.out());
+        assertTrue(r.calls().contains("compose up -d"), r.calls());
+    }
+
     @Test
     void aValueThatMerelyContainsChangemeIsAccepted() throws Exception {
         Files.writeString(dir.resolve(".env"), "POSTGRES_PASSWORD=x-changeme-x\nIMAGE_VERSION=0.16.7\n");

@@ -28,6 +28,12 @@
 #   NEW_DIR      the new deploy directory; default ../pressroom. Its last
 #                path segment must be NEW_PROJECT, so that a later upgrade.sh
 #                there, which names no project, finds this one.
+#   BACKUP_HOST_DIR  required: where the new stack writes its backups, an
+#                absolute, existing, empty folder on a disk other than
+#                Docker's (sudo install -d -m 0700 /data/backups/pressroom).
+#                Nothing creates it: a missing one usually means its disk is
+#                not mounted. Written into NEW_DIR/.env; the old backups
+#                volume's files are copied into it.
 #   RELEASE_URL  where releases download from
 #
 # Nothing in this directory and nothing in the old volumes is modified at any
@@ -37,7 +43,8 @@
 #
 #   1. takes a lock beside this directory (one cutover at a time), then
 #      refuses unless .env is on 0.4.x, NEW_DIR does not exist, every old
-#      volume exists and no new one does
+#      volume exists and no new one does, and BACKUP_HOST_DIR is an empty
+#      absolute folder that exists
 #   2. fetches the release files into NEW_DIR
 #   3. backs up through the old stack's backup service (the app's
 #      rollerdb-<ts>.dump and the volumes archive are required), refuses
@@ -50,7 +57,9 @@
 #      checks it, and pulls the new images
 #   5. stops the old stack: down, volumes kept. Nothing can run the rename
 #      migration (V041) on data the old app still uses
-#   6. copies every old volume into a new one with cp -a
+#   6. copies every old volume into a new one with cp -a, except the
+#      backups volume, whose files go to BACKUP_HOST_DIR (the new stack
+#      keeps its backups in that host folder, not in a volume)
 #   7. starts the new postgres alone and waits for it
 #   8. renames the database and the role, resets a password the rename
 #      cleared, and proves a password login works
@@ -75,8 +84,10 @@ RELEASE_URL="${RELEASE_URL:-https://github.com/jakefearsd/pressroom/releases/dow
 RELEASE_URL="${RELEASE_URL%/}"
 COMPOSE_FILE=docker-compose.prod.yml
 FILES=(docker-compose.prod.yml deploy.sh env.example upgrade.sh)
-# Every volume the 0.4.x compose file declares, as old name -> new name.
-VOLUME_SUFFIXES=(pgdata mediafiles search-index uploads backups)
+# Every volume both compose files declare, as old name -> new name. The old
+# backups volume (roller-backups) is copied into BACKUP_HOST_DIR instead.
+VOLUME_SUFFIXES=(pgdata mediafiles search-index uploads)
+BACKUPS_SUFFIX=backups
 CADDY_VOLUMES=(caddy-data caddy-config)
 WAIT_TRIES="${CUTOVER_WAIT_TRIES:-60}"
 
@@ -188,7 +199,8 @@ for v in "${CADDY_VOLUMES[@]}"; do
     OLD_VOLUMES+=("${OLD_PROJECT}_${v}")
     NEW_VOLUMES+=("${NEW_PROJECT}_${v}")
 done
-for v in "${OLD_VOLUMES[@]}"; do
+OLD_BACKUPS="${OLD_PROJECT}_roller-${BACKUPS_SUFFIX}"
+for v in "${OLD_VOLUMES[@]}" "${OLD_BACKUPS}"; do
     docker volume inspect "${v}" >/dev/null 2>&1 </dev/null || refuse "volume ${v} does not exist (or the Docker daemon is unreachable); is OLD_PROJECT right?"
 done
 for v in "${NEW_VOLUMES[@]}"; do
@@ -196,6 +208,15 @@ for v in "${NEW_VOLUMES[@]}"; do
         refuse "volume ${v} already exists. See docs/dev/pressroom-cutover.md, \"Trying again\"."
     fi
 done
+
+BACKUP_HOST_DIR="${BACKUP_HOST_DIR:-$(env_value BACKUP_HOST_DIR .env)}"
+[[ -n "${BACKUP_HOST_DIR}" ]] \
+    || refuse "BACKUP_HOST_DIR is not set. Give the new stack's backup folder, on a disk other than Docker's: BACKUP_HOST_DIR=/data/backups/pressroom (create it first, as root, mode 0700)."
+[[ "${BACKUP_HOST_DIR}" == /* ]] || refuse "BACKUP_HOST_DIR (${BACKUP_HOST_DIR}) must be an absolute path."
+[[ -d "${BACKUP_HOST_DIR}" ]] \
+    || refuse "BACKUP_HOST_DIR ${BACKUP_HOST_DIR} does not exist. Nothing creates it (its disk may not be mounted): sudo install -d -m 0700 ${BACKUP_HOST_DIR}"
+[[ -z "$(ls -A -- "${BACKUP_HOST_DIR}" 2>/dev/null)" ]] \
+    || refuse "BACKUP_HOST_DIR ${BACKUP_HOST_DIR} is not empty; the old backups are copied into an empty folder only."
 
 # From here on, a failure says where it stopped and what still stands.
 # Step 8 sets this, so a failure there never leaves the temporary superuser.
@@ -310,6 +331,13 @@ write_env() {
         }
         printf "%s%s\n", line, cr > out
     }' .env)
+    # The new stack's backup folder: the one key the cutover adds.
+    # In the file's own line endings.
+    if [[ -z "$(env_value BACKUP_HOST_DIR "${out}")" ]]; then
+        local eol=$'\n'
+        if grep -q $'\r$' .env; then eol=$'\r\n'; fi
+        printf 'BACKUP_HOST_DIR=%s%s' "${BACKUP_HOST_DIR}" "${eol}" >> "${out}"
+    fi
     new_value() { env_value "$1" "${out}"; }
     for key in POSTGRES_USER POSTGRES_DB PRESSROOM_DATABASE_JDBC_USERNAME; do
         v=$(new_value "${key}")
@@ -403,26 +431,35 @@ for v in "${OLD_VOLUMES[@]}"; do
     [[ "${kb}" =~ ^[0-9]+$ ]] || refuse "could not measure volume ${v}."
     volumes_kb=$(( volumes_kb + kb ))
 done
+# The old backups volume's files go to BACKUP_HOST_DIR, not to a volume.
+history_kb=$(docker run --rm -v "${OLD_BACKUPS}:/v:ro" --entrypoint du "${PG_IMAGE}" -sk /v </dev/null | awk 'NR == 1 {print $1}')
+[[ "${history_kb}" =~ ^[0-9]+$ ]] || refuse "could not measure volume ${OLD_BACKUPS}."
 [[ "${backup_kb}" =~ ^[0-9]+$ ]] || refuse "could not measure the backup's files."
 with_margin() { echo $(( $1 + $1 / 10 + 1048576 )); }
 df_field() { df -Pk -- "$1" 2>/dev/null | awk -v f="$2" 'NR == 2 {print $f}'; }
-require_free() {
-    local path="$1" need_kb="$2" what="$3" free_kb
-    free_kb=$(df_field "${path}" 4)
-    [[ "${free_kb}" =~ ^[0-9]+$ ]] || refuse "could not read the free space under ${path}."
-    (( free_kb > need_kb )) \
-        || refuse "${path} has $(( free_kb / 1024 )) MB free; ${what} needs about $(( need_kb / 1024 )) MB with margin."
-}
 copy_parent=$(dirname -- "${NEW_DIR}")
 docker_root=$(docker info -f '{{.DockerRootDir}}' </dev/null)
 [[ -n "${docker_root}" ]] || refuse "could not read Docker's data root."
-if [[ "$(df_field "${copy_parent}" 6)" == "$(df_field "${docker_root}" 6)" ]]; then
-    require_free "${copy_parent}" "$(with_margin $(( backup_kb + volumes_kb )))" \
-        "the backup copy plus the volume copies"
-else
-    require_free "${copy_parent}" "$(with_margin "${backup_kb}")" "the backup copy"
-    require_free "${docker_root}" "$(with_margin "${volumes_kb}")" "the volume copies"
-fi
+# What each filesystem must take, summed where two of the three share one.
+declare -A need_kb=() need_path=() need_what=()
+add_need() {
+    local path="$1" kb="$2" what="$3" fs
+    fs=$(df_field "${path}" 6)
+    [[ -n "${fs}" ]] || refuse "could not read the free space under ${path}."
+    need_kb["${fs}"]=$(( ${need_kb["${fs}"]:-0} + kb ))
+    need_path["${fs}"]="${path}"
+    need_what["${fs}"]="${need_what["${fs}"]:+${need_what["${fs}"]} plus }${what}"
+}
+add_need "${copy_parent}" "${backup_kb}" "the backup copy"
+add_need "${docker_root}" "${volumes_kb}" "the volume copies"
+add_need "${BACKUP_HOST_DIR}" "${history_kb}" "the old backups"
+for fs in "${!need_kb[@]}"; do
+    want=$(with_margin "${need_kb[${fs}]}")
+    free_kb=$(df_field "${need_path[${fs}]}" 4)
+    [[ "${free_kb}" =~ ^[0-9]+$ ]] || refuse "could not read the free space under ${need_path[${fs}]}."
+    (( free_kb > want )) \
+        || refuse "${need_path[${fs}]} has $(( free_kb / 1024 )) MB free; ${need_what[${fs}]} need about $(( want / 1024 )) MB with margin."
+done
 
 # Out of the volumes, so it outlives their 30-day cleanup.
 BACKUP_COPY="${copy_parent}/pressroom-cutover-backup-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -494,6 +531,9 @@ for i in "${!OLD_VOLUMES[@]}"; do
         -c 'cp -a /from/. /to/ && diff -rq --no-dereference /from /to' </dev/null
     echo "    ${from} -> ${to}"
 done
+docker run --rm -v "${OLD_BACKUPS}:/from:ro" -v "${BACKUP_HOST_DIR}:/to" --entrypoint sh "${PG_IMAGE}" \
+    -c 'cp -a /from/. /to/ && diff -rq --no-dereference /from /to' </dev/null
+echo "    ${OLD_BACKUPS} -> ${BACKUP_HOST_DIR}"
 
 # ---- 7. The new postgres, alone ---------------------------------------------
 STEP=7

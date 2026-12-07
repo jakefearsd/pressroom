@@ -129,7 +129,8 @@ class ProductionComposeTest {
                     source = spec.split(":", 2)[0];
                     display = spec;
                 }
-                if (!source.isBlank() && !namedVolumes.contains(source)) {
+                if (!source.isBlank() && !namedVolumes.contains(source)
+                        && !("backup".equals(entry.getKey()) && source.startsWith(BACKUP_HOST_DIR))) {
                     offenders.add(entry.getKey() + ": " + display);
                 }
             }
@@ -137,6 +138,36 @@ class ProductionComposeTest {
         assertTrue(offenders.isEmpty(),
                 "the production host has no checkout, so nothing may be bind-mounted from one: "
                         + offenders);
+    }
+
+    /** The one host path the stack mounts: the operator's backup folder, named in .env. */
+    private static final String BACKUP_HOST_DIR = "${BACKUP_HOST_DIR:?";
+
+    /**
+     * The backups live in a folder the operator names in .env, on a disk
+     * other than the database's (docker1: /data, mounted nofail). Long syntax
+     * with create_host_path false, so a missing folder stops the backup
+     * container instead of Docker creating it on the system disk (where an
+     * absent /data mount would otherwise put the backups without anyone
+     * noticing; jakemon's PressroomBackupStale then fires). Required, no
+     * default: a default could only be a folder on the same disk.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theBackupsBindTheOperatorsFolderAndNeverCreateIt() throws IOException {
+        List<Object> mounts = (List<Object>) service("backup").get("volumes");
+        Map<String, Object> backups = mounts.stream()
+                .filter(m -> m instanceof Map<?, ?> map && "/backups".equals(map.get("target")))
+                .map(m -> (Map<String, Object>) m)
+                .findFirst().orElseThrow(() -> new AssertionError("no long-syntax /backups mount: " + mounts));
+        assertEquals("bind", backups.get("type"), String.valueOf(backups));
+        assertTrue(String.valueOf(backups.get("source")).startsWith(BACKUP_HOST_DIR), String.valueOf(backups));
+        assertEquals(Map.of("create_host_path", false), backups.get("bind"),
+                "Docker must never create the folder: " + backups);
+        assertFalse(mounts.stream().anyMatch(m -> String.valueOf(m).contains("pressroom-backups")), String.valueOf(mounts));
+        String envExample = Files.readString(Paths.get("../deploy/.env.example"), StandardCharsets.UTF_8);
+        assertTrue(Pattern.compile("(?m)^BACKUP_HOST_DIR=/").matcher(envExample).find(),
+                "deploy/.env.example must name BACKUP_HOST_DIR with an absolute example");
     }
 
     @Test
@@ -498,7 +529,7 @@ class ProductionComposeTest {
     @Test
     void theVolumesArePressroomVolumes() {
         assertEquals(Set.of("pressroom-pgdata", "pressroom-mediafiles",
-                        "pressroom-search-index", "pressroom-uploads", "pressroom-backups", "caddy-data",
+                        "pressroom-search-index", "pressroom-uploads", "caddy-data",
                         "caddy-config"),
                 ((Map<?, ?>) compose.get("volumes")).keySet());
         Map<String, Object> pg = service("postgres");

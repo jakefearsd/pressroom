@@ -191,7 +191,9 @@ environment-variable-configured container.
   password with `openssl rand -base64 33 | tr '+/' '-_'`: 44 characters, no
   padding, only URL-safe ones),
   `BACKUP_HOUR`/`BACKUP_RETENTION_DAYS`
-  (defaults `3`, `14` are reasonable starting points), `JAVA_OPTS` (optional
+  (defaults `3`, `14` are reasonable starting points), `BACKUP_HOST_DIR`
+  (required: the backup folder, on a disk other than Docker's, which you
+  create first; see [Backup and restore](#backup-and-restore)), `JAVA_OPTS` (optional
   extra JVM flags, e.g. `-Xmx1g`), and `ANALYTICS_UPSTREAM` /
   `UMAMI_SCRIPT_NAME`, which Caddy uses for the tracker (see
   [Analytics](#analytics)).
@@ -1067,7 +1069,7 @@ The `backup` service (the app image, which bakes in `postgresql-client` for
 scheduler that wakes hourly and, once a day at `BACKUP_HOUR` (UTC), runs
 `/app/backup/backup.sh` (`deploy/backup/backup.sh`). It runs as root (`user:
 "0:0"` in `docker-compose.prod.yml`), unlike every other use of the image —
-the `pressroom-backups` volume is root-owned, and the image's unprivileged
+the backup folder is root-owned (mode 0700), and the image's unprivileged
 `pressroom` user cannot write into it. Each cycle:
 
 1. `pg_dump -Fc` the database to `/backups/pressroom-<timestamp>.dump`.
@@ -1085,8 +1087,25 @@ and only `mv`'d to its final name once the write completes, so a backup
 killed mid-write (OOM, container restart, disk full) never leaves a
 truncated file sitting under a name a restore would trust — it leaves an
 orphaned `.tmp` file instead, which rotation also cleans up once it ages
-past the retention window. Backups land in the `pressroom-backups` named
-volume.
+past the retention window.
+
+**Backups land in a host folder, `BACKUP_HOST_DIR` in `.env`**, mounted at
+`/backups` in the container. Put it on a disk **other than the one holding
+Docker's volumes** (the database and the media), so one dead disk cannot take
+the blog and every copy of it. It is required, and nothing creates it, on
+purpose: create it once, as root, mode 0700 (the dumps hold password hashes):
+
+```bash
+sudo install -d -m 0700 /data/backups/pressroom   # then BACKUP_HOST_DIR=/data/backups/pressroom
+```
+
+The compose file mounts it with the long syntax and `create_host_path: false`.
+If its disk is missing (mounted with `nofail`, a missing disk leaves its mount
+point an empty folder on the system disk), the `backup` container refuses to
+start rather than writing the backups back onto the system disk, and
+`PressroomBackupStale` fires. `deploy.sh` refuses a `BACKUP_HOST_DIR` that
+does not exist, before anything is pulled or started. On docker1 it is
+`/data/backups/pressroom`, on the second SSD (1.8 TB free).
 
 Umami's and listmonk's databases are not backed up here: they live in the
 back-office suite, which has its own nightly backup, Umami retention and
@@ -1098,34 +1117,56 @@ container only. The suite has its own `BackofficeBackupStale` and
 `BackofficeServiceDown` alerts.
 
 These dumps contain the full database, including user password hashes —
-treat them as sensitive. **The `pressroom-backups` volume is on the same
-disk as the database it protects**: a lost disk or host takes both. Copy the
-backups off the host every day, after `BACKUP_HOUR`, for example from the
-host's crontab:
+treat them as sensitive. **A second disk survives a dead disk, not a dead
+host**: copy the backups off the host every day, after `BACKUP_HOUR`, and
+restrict access to wherever they land.
+
+### The off-host copy
+
+`deploy/backup/pressroom-backup-copy` does this for docker1 ([SA-43](https://wiki.wikantik.com/SimpleAgilityDecisionLog)):
+root's cron runs it hourly (`/etc/cron.d/pressroom-backup-copy`, logged to
+syslog as `pressroom-backup-copy`), and it pushes the finished dumps and media
+archives over ssh to `docker2:/data/backups/pressroom` (0700 folder, 0600
+files). Each run checks that `/data` is a mounted filesystem at both ends
+before it writes, then checks each file's size on the other host, and writes
+its outcome for jakemon to `/var/lib/jakemon/textfile/pressroom_backup_copy.prom`
+(`pressroom_backup_copy_last_run_timestamp_seconds`, `_last_run_success`,
+`_last_success_timestamp_seconds`, `_files`, `_bytes`,
+`_newest_dump_timestamp_seconds`).
+
+The receiving host accepts the job's one key (root's
+`/root/.ssh/pressroom-backup-copy` on docker1) from docker1's address only,
+forced to `pressroom-backup-receive`: it checks its own `/data`, runs `rsync`
+through `rrsync -no-del` confined to that folder (the sender can write and
+list, never delete or reach elsewhere), and prunes its copies after **90
+days**, whatever this host keeps. Install or re-install both ends from a
+checkout, in a terminal (sudo asks for your password on each host):
 
 ```bash
-# 04:30 UTC, an hour after the default BACKUP_HOUR=3
-30 4 * * * cd /opt/pressroom && docker compose cp backup:/backups/. /srv/pressroom-backups/ && rclone sync /srv/pressroom-backups remote:pressroom-backups
+bin/install-backup-copy.sh            # --sender docker1 --receiver docker2 by default
 ```
 
-(any `rsync`/`rclone` target will do), and restrict filesystem access to
-wherever they land, both on this host and off it. Rotation deletes only
-inside the volume, so the off-host copy keeps its own history.
+Nothing is installed by hand. Another host pair, or a non-Docker target, can
+use the same two scripts (`deploy/backup/install-backup-copy.sh sender|receiver --help`).
 
 **Backups grow with video.** Each daily archive holds every media file
 again, and gzip does nothing for MP4, WebM or MP3 (they are already
-compressed), so plan the backup volume's disk as
+compressed), so plan the two disks as
 
 ```
-free disk >= media + BACKUP_RETENTION_DAYS x media
+Docker's disk:            free >= media                          (the live volumes)
+BACKUP_HOST_DIR's disk:   free >= BACKUP_RETENTION_DAYS x media  (one archive per day kept; 14 by default)
 ```
 
-(the live volumes, plus one archive per day kept; 14 by default). Ten blogs
-each at the 3 GB default quota could mean 30 GB of media and 450 GB of
-backups. **Check `df -h` on the host (on docker1, before switching video on)**
-and lower `BACKUP_RETENTION_DAYS` or the quotas if it does not fit. The tar
-of multi-GB live files also lengthens each backup run, and with it the
-window in which a changing file is archived mid-write (logged, not fatal).
+Ten blogs each at the 3 GB default quota could mean 30 GB of media and 420 GB
+of backups. On docker1 the backups' disk is `/data` (1.8 TB free). The
+off-host copy keeps **90** days, so the receiving disk needs 90 x media
+(docker2's `/data`: 1.7 TB free, so about 19 GB of media before it is full);
+lower `--keep-days` there (re-run the receiver install) before media grows
+past that. **Check `df -h` on both hosts before switching video on** and
+lower `BACKUP_RETENTION_DAYS` or the quotas if it does not fit. The tar of
+multi-GB live files also lengthens each backup run, and with it the window in
+which a changing file is archived mid-write (logged, not fatal).
 
 Run a backup by hand at any time:
 
@@ -1164,9 +1205,8 @@ docker compose exec -T postgres bash -c '
 docker compose start app
 ```
 
-(Get the dump onto the host first with
-`docker compose cp backup:/backups/pressroom-<timestamp>.dump .`
-if restoring from a different machine than the one that made it.)
+(The dump is `$BACKUP_HOST_DIR/pressroom-<timestamp>.dump` on the host; a
+copy from docker2's `/data/backups/pressroom` serves if docker1's is gone.)
 
 **The client that restores must be at least as new as the client that
 dumped.** `pg_restore` refuses an archive written by a newer `pg_dump`, with
@@ -1212,11 +1252,13 @@ docker volume rm pressroom_pressroom-search-index
 docker run --rm \
     -v pressroom_pressroom-mediafiles:/data/mediafiles \
     -v pressroom_pressroom-uploads:/data/uploads \
-    -v pressroom_pressroom-backups:/backups \
+    -v "$BACKUP_HOST_DIR":/backups:ro \
     postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553 \
     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 docker compose up -d
 ```
+
+(Set `BACKUP_HOST_DIR` in the shell first, to `.env`'s value.)
 
 Test your restore procedure at least once before you need it for real —
 against a scratch copy of the stack, not production.
@@ -1278,6 +1320,23 @@ that cost on every local `mvn` run.)
 > `pressroom-listmonk-pgdata`, `pressroom-backoffice-backups`) once the suite
 > has served real traffic. The procedure is on the wiki page
 > `SimpleAgilityBackOfficeSuite`.
+>
+> **Upgrading to 0.21.3 or later from an earlier release: set `BACKUP_HOST_DIR`
+> first.** The backups leave the `pressroom-backups` volume for a host folder
+> on another disk ([Backup and restore](#backup-and-restore)). Before the
+> upgrade, create the folder, copy the volume's files into it, and add the key
+> to `.env`; without it `deploy.sh` stops before anything changes.
+>
+> ```bash
+> sudo install -d -m 0700 /data/backups/pressroom
+> docker run --rm -v pressroom_pressroom-backups:/from:ro -v /data/backups/pressroom:/to \
+>     postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553 \
+>     sh -c 'cp -a /from/. /to/ && diff -rq /from /to'
+> echo 'BACKUP_HOST_DIR=/data/backups/pressroom' >> .env
+> ```
+>
+> Keep the old volume until one nightly backup has landed in the new folder,
+> then `docker volume rm pressroom_pressroom-backups`.
 
 Re-download the compose file and `deploy.sh` from the new release
 alongside bumping `IMAGE_VERSION` in `.env`. The compose file and the script
@@ -1510,7 +1569,7 @@ plaintext whatever it looks like.
 
 **Disk filling up**
 
-Backups accumulate in the `pressroom-backups` volume until
+Backups accumulate in `BACKUP_HOST_DIR` until
 `BACKUP_RETENTION_DAYS` rotates them out; lower the retention window in
 `.env` (and restart the `backup` service) if backups are consuming more
 disk than expected, or check for orphaned `*.tmp` files from a backup that
@@ -1521,6 +1580,6 @@ rotation cleans these up too, just on the same delay).
 
 `docker compose down -v` removes every named
 volume (`pressroom-pgdata`, `pressroom-mediafiles`, `pressroom-search-index`,
-`pressroom-uploads`, `pressroom-backups`, `caddy-data`, `caddy-config`) —
-irreversible without a backup. Only use it when you actually intend to
+`pressroom-uploads`, `caddy-data`, `caddy-config`) — irreversible without a
+backup. The backups, in `BACKUP_HOST_DIR`, are not a volume and stay. Only use it when you actually intend to
 destroy all data on this host.

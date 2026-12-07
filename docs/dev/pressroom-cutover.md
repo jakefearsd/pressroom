@@ -241,7 +241,8 @@ the cause first, then do the following.
    rm -r ~/pressroom
    docker volume rm pressroom_pressroom-pgdata pressroom_pressroom-mediafiles \
        pressroom_pressroom-search-index pressroom_pressroom-uploads \
-       pressroom_pressroom-backups pressroom_caddy-data pressroom_caddy-config
+       pressroom_caddy-data pressroom_caddy-config
+   # and empty BACKUP_HOST_DIR, which the cutover copied the old backups into
    ```
 
 3. Run the cutover again.

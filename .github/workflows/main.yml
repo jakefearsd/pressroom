@@ -94,8 +94,10 @@ jobs:
       # silently, while the job stays green. The Dockerfile installs the same
       # package, so without this the WebP rendition path shipped to production
       # had no automated coverage that ever executed. Pinned by ItCiWorkflowTest.
-      - name: Install cwebp (WebP renditions)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp
+      # rsync carries rrsync, which BackupCopyScriptTest runs for real (the
+      # off-host backup copy's receiving end, SA-43).
+      - name: Install cwebp (WebP renditions) and rsync
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp rsync
 
       - name: Build Pressroom and run JUnit Tests
         run: mvn -V -ntp install
