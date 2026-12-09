@@ -8,7 +8,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
 ## Frontend build
 
 - Maven builds the React admin bundle (includes the CodeMirror editor) and the reader bundle: `frontend-maven-plugin`
-  fetches a pinned Node `v26.13.1` into `app/frontend/node/`, then `npm ci`
+  fetches a pinned Node `v26.14.0` into `app/frontend/node/`, then `npm ci`
   + esbuild at `generate-resources` (before every compile); never run `npm`
   by hand.
 - Both bundle URLs carry `?v=<application version>` (the shell via the bootstrap
@@ -28,6 +28,12 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
   - `npm run build` = `openapi-typescript` (snapshot -> git-ignored
     `src/admin/api/schema.d.ts`) -> `tsc --noEmit` -> esbuild. A type error fails
     the Maven build (`generate-resources`, so `-DskipTests` does not skip it).
+  - **TypeScript is held at 6.0.x.** `typescript-eslint` 8.x accepts only
+    `<6.1`, so 7.x waits for it. `openapi-typescript` 7.13 still declares
+    `typescript ^5.x`, so `package.json` carries an `overrides` entry letting it
+    use the project's TypeScript (without it `npm ci` fails with ERESOLVE). Its
+    output was byte-identical under 5.9.3 and 6.0.3; drop the override once a
+    release declares 6.
     Output `admin.js` (git-ignored, unhashed, loaded by the `app.rol` shell as `admin.js?v=<version>`).
   - `npm test` = the `node --test "test/*.test.mjs"` suite, `eslint
     --max-warnings=0` (React admin only), `vitest run --coverage` with floors

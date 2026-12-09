@@ -6,10 +6,11 @@
 
     <description>
         Pressroom's PMD gate: PMD's own quickstart set plus the security category,
-        minus six rules, plus 45 named rules chosen from the other categories (the
+        minus six rules, plus 46 named rules chosen from the other categories (the
         21 defect-finding rules of 2026-10, the 14 hygiene rules of 2026-11, the
         defect rules added after them and two complexity rules; see the groups
-        below). Zero tolerance: see
+        below; AddEmptyString left the set on 2026-12-09, deprecated by PMD
+        7.30.0 with no replacement). Zero tolerance: see
         docs/superpowers/specs/2026-08-18-static-analysis-quality-gates-design.md.
 
         A rule is excluded only when violating it is SYSTEMATICALLY not a defect
@@ -98,7 +99,6 @@
     <rule ref="category/java/bestpractices.xml/AvoidReassigningLoopVariables"/>
 
     <!-- Needless string building. -->
-    <rule ref="category/java/performance.xml/AddEmptyString"/>
     <rule ref="category/java/performance.xml/UseStringBufferForStringAppends"/>
     <rule ref="category/java/performance.xml/InefficientStringBuffering"/>
 

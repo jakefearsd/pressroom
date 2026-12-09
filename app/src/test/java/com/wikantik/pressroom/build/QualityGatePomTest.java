@@ -353,7 +353,6 @@ class QualityGatePomTest {
                 "category/java/bestpractices.xml/UnnecessaryWarningSuppression",
                 "category/java/bestpractices.xml/AvoidPrintStackTrace",
                 "category/java/bestpractices.xml/AvoidReassigningLoopVariables",
-                "category/java/performance.xml/AddEmptyString",
                 "category/java/performance.xml/UseStringBufferForStringAppends",
                 "category/java/performance.xml/InefficientStringBuffering",
                 "category/java/codestyle.xml/ModifierOrder",

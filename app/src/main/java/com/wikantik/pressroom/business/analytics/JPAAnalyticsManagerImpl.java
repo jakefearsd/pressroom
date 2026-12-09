@@ -382,9 +382,6 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     }
 
     /** Runs {@code work} as the one sync in progress, marking this thread as the syncing one. */
-    // PMD sees the field written and then restored with no read between; the
-    // read is requestSync's, on this thread, from inside work.run().
-    @SuppressWarnings("PMD.UnusedAssignment")
     private void guarded(Runnable work) {
         if (!service.isConfigured()) {
             return;

@@ -118,7 +118,7 @@ mvn verify -Pit                 # browser ITs against the packaged WAR (docs/dev
 - **Diff coverage ~90%** on changed lines (`bin/check-diff-coverage.sh`),
   judged over the pushed range. A mechanical sweep failing it is expected:
   accept the red run, never add assertion-free tests to satisfy it.
-- **PMD 7.29.0 (pinned — the count depends on it; quickstart + security + 45
+- **PMD 7.30.0 (pinned — the count depends on it; quickstart + security + 46
   named rules), CPD @110 tokens, SpotBugs 4.10.5 with find-sec-bugs 1.14.0:
   zero violations.** A rule is excluded only as a whole family that is
   systematically not a defect here, with a reason in `config/pmd/ruleset.xml`

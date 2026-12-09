@@ -88,12 +88,12 @@ executions in `app/pom.xml`. `bin/quality-report.sh` prints current counts and
 sites; `bin/quality-report.sh <RuleName>` lists one rule's sites. It derives
 the CPD token threshold from the pom, and `QualityGatePomTest` pins that.
 
-**The PMD count is measured against the pinned PMD version (7.29.0), and the
+**The PMD count is measured against the pinned PMD version (7.30.0), and the
 pin is load-bearing.** The maven-pmd-plugin's bundled 7.17 measured 307 on the
 same source and ruleset against 362 under 7.26.0 (`CloseResource` alone 13 ->
 42 as the detector improved; five rules did not exist in 7.17). An unpinned
 plugin drifts the count silently on a routine bump; the `pmd-core`/`pmd-java`
-`7.29.0` override in the parent `pluginManagement` fixes it.
+`7.30.0` override in the parent `pluginManagement` fixes it.
 
 Zero tolerance is affordable only because the rule set is narrow: **a rule is
 excluded only when violating it is systematically not a defect in this
@@ -110,7 +110,7 @@ list. Errorprone `SimpleDateFormatNeedsLocale`, `UseProperClassLoader`,
 `ExhaustiveSwitchHasDefault`, `UnnecessaryVarargsArrayCreation`,
 `UnnecessaryWarningSuppression`, `AvoidPrintStackTrace`,
 `AvoidReassigningLoopVariables`, `OnDemandImport`, `EnumComparison`;
-performance `AddEmptyString`, `UseStringBufferForStringAppends`,
+performance `UseStringBufferForStringAppends`,
 `InefficientStringBuffering`, `AppendCharacterWithChar`,
 `ConsecutiveLiteralAppends`, `ConsecutiveAppendsShouldReuse`,
 `InsufficientStringBufferDeclaration`, `AvoidFileStream`,

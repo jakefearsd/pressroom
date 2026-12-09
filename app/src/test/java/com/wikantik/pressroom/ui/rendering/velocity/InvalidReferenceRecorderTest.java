@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The recorder sees unresolved, quiet, tested and missing-member references on a bare engine.
- * Velocity 2.4.1 reports a quiet reference without its bang ({@code $quiet}, not {@code $!quiet}).
+ * Velocity (2.4.1, still so in 2.5) reports a quiet reference without its bang ({@code $quiet}, not {@code $!quiet}).
  */
 class InvalidReferenceRecorderTest {
 

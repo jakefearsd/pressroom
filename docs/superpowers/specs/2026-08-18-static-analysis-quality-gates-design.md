@@ -204,6 +204,13 @@ a refactoring pass brought every method under them (45 named rules now;
 `QualityGatePomTest.complexityThresholdsArePinned` pins the thresholds). The
 numbers and the method: `docs/dev/quality-gates.md`, "Complexity".
 
+2026-12-09: `AddEmptyString` left the named set (46 named rules now, after
+`AvoidRethrowingException` and `InefficientEmptyStringCheck` joined it since
+the count above). PMD 7.30.0 deprecated it with no replacement, for removal in
+PMD 8: its performance claim does not hold on modern JDKs, where constant
+concatenation is folded at compile time and `String.valueOf` is no faster. It
+found nothing at removal.
+
 ### `config/spotbugs/exclude.xml`
 
 | Family | n | Reason |
