@@ -40,7 +40,7 @@ limitations under the License.
         <commons-text.version>1.15.0</commons-text.version>
         <eclipse-link.version>5.0.2</eclipse-link.version>
         <jdom2.version>2.0.6.1</jdom2.version>
-        <lucene.version>10.6.0</lucene.version>
+        <lucene.version>10.6.1</lucene.version>
         <maven-war.version>3.5.1</maven-war.version>
         <pitest.version>1.30.2</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
@@ -65,7 +65,7 @@ limitations under the License.
              the compiler production uses, which is the entire point of pinning
              it. That used to mean "whatever the Spring Boot BOM says"; it now
              means the security override in <dependencyManagement> below
-             (11.0.29; Boot 4.2.0's BOM manages 11.0.27). Verify with:
+             (11.0.30; Boot 4.2.0's BOM manages 11.0.27). Verify with:
                mvn dependency:tree -Dincludes=org.apache.tomcat.embed:tomcat-embed-jasper -->
         <jspc-plugin.tomcat.version>${tomcat.security.version}</jspc-plugin.tomcat.version>
 
@@ -80,11 +80,11 @@ limitations under the License.
              let the BOM manage it again; that test fails if the deletion is
              premature, so the cleanup is safe to attempt. -->
         <!-- Ahead of Boot 4.2.0's managed 11.0.27 (raised to the latest 11.0.x
-             patch on 2026-11-13). Kept even when the BOM catches up, unlike the
+             patch on 2026-12-08). Kept even when the BOM catches up, unlike the
              postgresql override, because jspc-plugin.tomcat.version reads it:
              one property names the Tomcat both the runtime and the build-time
              JSP compiler use, so they cannot drift apart. -->
-        <tomcat.security.version>11.0.29</tomcat.security.version>
+        <tomcat.security.version>11.0.30</tomcat.security.version>
         <!-- postgresql's override was deleted when Boot 4.1.1's BOM reached
              the 42.7.13 floor; DependencySecurityFloorTest still asserts it. -->
         <jackson2.security.version>2.23.0</jackson2.security.version>
@@ -1269,7 +1269,7 @@ limitations under the License.
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>buildnumber-maven-plugin</artifactId>
-                <version>3.4.0</version>
+                <version>3.4.1</version>
                 <executions>
                     <execution>
                         <phase>validate</phase>
