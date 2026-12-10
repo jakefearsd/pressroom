@@ -327,7 +327,11 @@ based before a shared `PressroomIT` helper change breaks only there).
 
 - `mvn versions:display-dependency-updates -DprocessDependencyManagement=false`
   (otherwise the output drowns in Boot-BOM entries); leave BOM-managed libraries
-  to the BOM. Maven Central's search index lags: trust repository metadata, and
+  to the BOM unless a refresh deliberately runs ahead of it. Those go in
+  `app/pom.xml`'s `*.ahead.version` properties, applied by dependencyManagement
+  entries above the Boot import (a property alone does nothing to an imported
+  BOM). On every Boot bump, delete each one the new BOM has reached. Maven
+  Central's search index lags: trust repository metadata, and
   cross-check plugin pins against Central's `maven-metadata.xml`
   (`display-plugin-updates` has missed a SpotBugs plugin release).
 - A webjar bump also edits the versioned `/webjars/<name>/<ver>/` URLs

@@ -5,6 +5,7 @@ import { setupServer } from 'msw/node';
 import { appRoutes } from '../../../src/admin/router';
 import type { Bootstrap } from '../../../src/admin/bootstrap';
 import { editorBoot, renderRoutes } from '../support';
+import { installNoMatchMedia } from '../noMatchMedia';
 
 export const API = 'http://pressroom.test/pressroom/api/v1';
 
@@ -168,8 +169,8 @@ export const titleField = () => screen.getByRole('textbox', { name: 'Title' }) a
 export const lastRequest = (method: string) => [...state.requests].reverse().find((r) => r.method === method);
 
 /**
- * Makes the editor offer Rich: a fine pointer and a 1024px window (jsdom has no matchMedia, so by default it does
- * not). `pointer: 'coarse'` gives a touch screen instead. Undone by `restoreWindow()`, which afterEach calls.
+ * Makes the editor offer Rich: a fine pointer and a 1024px window (the default window, installNoMatchMedia, matches
+ * no media query, so by default it does not). `pointer: 'coarse'` gives a touch screen instead. Undone by `restoreWindow()`, which afterEach calls.
  */
 export function offerRich(options: { pointer?: 'fine' | 'coarse'; width?: number } = {}): void {
   const pointer = options.pointer ?? 'fine';
@@ -185,6 +186,6 @@ export function offerRich(options: { pointer?: 'fine' | 'coarse'; width?: number
 }
 
 export function restoreWindow(): void {
-  Reflect.deleteProperty(window, 'matchMedia');
+  installNoMatchMedia();
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
 }

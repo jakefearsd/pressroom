@@ -37,7 +37,7 @@ class AppShellJspTest {
     void theShellLoadsTheSharedStylesheetsInOrderThenTheEditorSurface() throws IOException {
         String shell = Files.readString(SHELL);
         String head = Files.readString(HEAD);
-        String[] sheets = {"/webjars/bootstrap/5.3.8/css/bootstrap.min.css",
+        String[] sheets = {"/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css",
                 "/webjars/bootstrap-icons/1.13.2/font/bootstrap-icons.min.css",
                 "/pressroom-ui/styles/pressroom-tokens.css", "/pressroom-ui/styles/pressroom.css"};
         int shellAt = -1;
