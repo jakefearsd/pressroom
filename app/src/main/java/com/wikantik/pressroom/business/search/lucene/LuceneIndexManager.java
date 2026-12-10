@@ -36,7 +36,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import org.apache.commons.beanutils.ConstructorUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
@@ -645,7 +644,7 @@ public class LuceneIndexManager implements IndexManager {
         final String className = WebloggerConfig.getProperty("lucene.analyzer.class");
         try {
             final Class<?> clazz = Class.forName(className);
-            return (Analyzer) ConstructorUtils.invokeConstructor(clazz, null);
+            return (Analyzer) clazz.getConstructor().newInstance();
         } catch (final ClassNotFoundException e) {
             log.error("failed to lookup analyzer class: {}", className, e);
             return instantiateDefaultAnalyzer();

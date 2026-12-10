@@ -36,7 +36,6 @@ limitations under the License.
         <asm.version>9.11.1</asm.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <commons-validator.version>1.11.0</commons-validator.version>
-        <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-text.version>1.15.0</commons-text.version>
         <eclipse-link.version>5.0.2</eclipse-link.version>
         <jdom2.version>2.0.6.1</jdom2.version>
@@ -89,6 +88,18 @@ limitations under the License.
              the 42.7.13 floor; DependencySecurityFloorTest still asserts it. -->
         <jackson2.security.version>2.23.0</jackson2.security.version>
         <jackson3.security.version>3.3.0</jackson3.security.version>
+
+        <!-- Ahead of the BOM, for currency rather than security: newer
+             releases than Spring Boot 4.2.0's BOM manages (postgresql 42.7.14,
+             commons-codec 1.22.1, commons-lang3 3.21.0, mockito 5.24.0).
+             Applied by the dependencyManagement entries beside the security
+             overrides, for the same ordering reason. Unlike the security
+             floors nothing asserts them: when a Boot bump's BOM reaches or
+             passes one, delete the property and its entry. -->
+        <postgresql.ahead.version>42.7.15</postgresql.ahead.version>
+        <commons-codec.ahead.version>1.23.0</commons-codec.ahead.version>
+        <commons-lang3.ahead.version>3.22.0</commons-lang3.ahead.version>
+        <mockito.ahead.version>5.25.0</mockito.ahead.version>
     </properties>
 
     <!-- Spring Boot 4's BOM manages JUnit 6 (junit-jupiter 6.0.3,
@@ -161,6 +172,29 @@ limitations under the License.
                 <groupId>org.apache.tomcat</groupId>
                 <artifactId>tomcat-annotations-api</artifactId>
                 <version>${tomcat.security.version}</version>
+            </dependency>
+            <!-- Ahead of the BOM (see the *.ahead.version properties). -->
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.ahead.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>${commons-codec.ahead.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-lang3</artifactId>
+                <version>${commons-lang3.ahead.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-bom</artifactId>
+                <version>${mockito.ahead.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>org.junit</groupId>
@@ -375,7 +409,7 @@ limitations under the License.
         </dependency>
 
         <!-- PostgreSQL is the only database Pressroom supports.
-             Version comes from Spring Boot's BOM; it-selenium runs its IT
+             Version from postgresql.ahead.version (above Spring Boot's BOM); it-selenium runs its IT
              Postgres as a Docker image (${it.postgres.image}), not this JDBC
              driver, so nothing else needs a shared property here. -->
         <dependency>
@@ -416,9 +450,11 @@ limitations under the License.
         <!-- webjars-servlet-2.x removed (javax-only); webjars served by Spring MVC resource handler -->
 
         <dependency>
-            <groupId>org.webjars</groupId>
+            <groupId>org.webjars.npm</groupId>
             <artifactId>bootstrap</artifactId>
-            <version>5.3.8</version>
+            <!-- The npm-packaged webjar: the classic org.webjars:bootstrap stopped
+                 at 5.3.8. Its files sit under dist/ (head.jsp, Shell.jsp). -->
+            <version>5.3.9</version>
         </dependency>
 
         <dependency>
@@ -609,19 +645,8 @@ limitations under the License.
             </exclusions>
         </dependency>
 
-        <dependency>
-            <groupId>commons-beanutils</groupId>
-            <artifactId>commons-beanutils</artifactId>
-            <version>${commons-beanutils.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>commons-logging</groupId>
-                    <artifactId>commons-logging</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
 
-        <!-- Version comes from Spring Boot's BOM (commons-codec.version). -->
+        <!-- Version from commons-codec.ahead.version (above Spring Boot's BOM). -->
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
@@ -633,7 +658,7 @@ limitations under the License.
             <version>${commons-text.version}</version>
          </dependency>
 
-        <!-- Version comes from Spring Boot's BOM (commons-lang3.version). -->
+        <!-- Version from commons-lang3.ahead.version (above Spring Boot's BOM). -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
@@ -835,8 +860,8 @@ limitations under the License.
             <scope>test</scope>
         </dependency>
 
-        <!-- Version comes from Spring Boot's BOM (mockito.version, via its
-             mockito-bom import). -->
+        <!-- Version from the mockito-bom import (mockito.ahead.version), above
+             Spring Boot's own mockito-bom import. -->
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>

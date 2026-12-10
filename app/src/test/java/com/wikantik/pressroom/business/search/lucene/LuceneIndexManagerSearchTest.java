@@ -212,6 +212,18 @@ class LuceneIndexManagerSearchTest {
     }
 
     /**
+     * A configured class with a public no-argument constructor is the analyzer
+     * used, not the English fallback. Characterisation test: written when the
+     * factory moved from commons-beanutils' ConstructorUtils to plain
+     * reflection, and passed against the beanutils version first.
+     */
+    @Test
+    void aConfiguredAnalyzerClassIsInstantiated() throws Exception {
+        assertInstanceOf(org.apache.lucene.analysis.standard.StandardAnalyzer.class,
+                analyzerConfiguredAs("org.apache.lucene.analysis.standard.StandardAnalyzer"));
+    }
+
+    /**
      * One analyzer serves every parse, snippet and MoreLikeThis call; it used
      * to be built by reflection for each and never closed (final review, C3).
      */

@@ -12,7 +12,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pressroom</title>
-<link href="<c:url value='/webjars/bootstrap/5.3.8/css/bootstrap.min.css'/>" rel="stylesheet" />
+<link href="<c:url value='/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'/>" rel="stylesheet" />
 <link href="<c:url value='/webjars/bootstrap-icons/1.13.2/font/bootstrap-icons.min.css'/>" rel="stylesheet" />
 <link rel="stylesheet" media="all" href="<c:url value='/pressroom-ui/styles/pressroom-tokens.css'/>" />
 <link rel="stylesheet" media="all" href="<c:url value='/pressroom-ui/styles/pressroom.css'/>" />

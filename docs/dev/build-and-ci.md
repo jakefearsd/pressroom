@@ -8,7 +8,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
 ## Frontend build
 
 - Maven builds the React admin bundle (includes the CodeMirror editor) and the reader bundle: `frontend-maven-plugin`
-  fetches a pinned Node `v26.14.0` into `app/frontend/node/`, then `npm ci`
+  fetches a pinned Node `v26.15.0` into `app/frontend/node/`, then `npm ci`
   + esbuild at `generate-resources` (before every compile); never run `npm`
   by hand.
 - Both bundle URLs carry `?v=<application version>` (the shell via the bootstrap
