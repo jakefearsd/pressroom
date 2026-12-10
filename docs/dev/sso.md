@@ -324,9 +324,11 @@ provider. Sign-in changes the session id.
   look like another host to itself, and the start redirects to itself until
   the browser gives up ("too many redirects"). Caddy and cloudflared both
   send it.
-- **`ClientRegistration.toString()` prints the client secret**
-  (`clientSecret='...'`). Never log a registration, or anything whose
-  `toString` carries one. `SsoLoginWiringTest` captures every logger at every
+- **Never log a registration, or anything whose `toString` carries one.**
+  Older Spring Security versions printed `clientSecret='...'` in
+  `ClientRegistration.toString()`; 7.2.0 leaves it out, and
+  `LazyOidcClientRegistrationRepositoryTest` trips if a library change
+  brings it back. `SsoLoginWiringTest` captures every logger at every
   level (`SsoLogCapture.everyLogger()`) across a failed and a successful
   sign-in and fails on the secret, or its Basic credential, anywhere in a log
   line or a response (criterion 4).

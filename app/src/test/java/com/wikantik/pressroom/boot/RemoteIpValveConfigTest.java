@@ -48,7 +48,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * Caddy's (and cloudflared's) own hops are trusted.
  *
  * <p>The host is never taken from a header: Caddy passes the reader's own
- * {@code Host} through, which is what custom domains route on.
+ * {@code Host} through, which is what custom domains route on. Nor is the
+ * port: Spring Boot defaults the valve's port header to
+ * {@code X-Forwarded-Port}, which Caddy passes through as the visitor wrote
+ * it, so a forged value would reach {@code getServerPort()} and every URL
+ * built from the request. With the header blank, the port follows the
+ * scheme (443 under {@code X-Forwarded-Proto: https}).
  */
 class RemoteIpValveConfigTest {
 
@@ -82,6 +87,8 @@ class RemoteIpValveConfigTest {
                 "framework adds Spring's ForwardedHeaderFilter, which trusts the visitor's own headers");
         assertEquals("", properties.getProperty("server.tomcat.remoteip.host-header"),
                 "the host comes from Host, never from X-Forwarded-Host");
+        assertEquals("", properties.getProperty("server.tomcat.remoteip.port-header"),
+                "the port follows the scheme, never X-Forwarded-Port");
     }
 
     @Test
@@ -102,6 +109,12 @@ class RemoteIpValveConfigTest {
     void anXForwardedHostIsIgnored() throws Exception {
         Seen seen = throughTheValve("172.18.0.5", "203.0.113.9", "https", "evil.example", null);
         assertEquals("blog.example.com", seen.serverName);
+    }
+
+    @Test
+    void anXForwardedPortIsIgnored() throws Exception {
+        Seen seen = throughTheValve("172.18.0.5", "203.0.113.9", "https", null, null, "8443");
+        assertEquals(443, seen.serverPort, "the port follows the forwarded scheme, not the visitor's header");
     }
 
     @Test
@@ -135,11 +148,17 @@ class RemoteIpValveConfigTest {
      */
     private static Seen throughTheValve(String peer, String forwardedFor, String proto, String forwardedHost,
             String forwarded) throws Exception {
+        return throughTheValve(peer, forwardedFor, proto, forwardedHost, forwarded, null);
+    }
+
+    private static Seen throughTheValve(String peer, String forwardedFor, String proto, String forwardedHost,
+            String forwarded, String forwardedPort) throws Exception {
         Properties properties = properties();
         RemoteIpValve valve = new RemoteIpValve();
         valve.setRemoteIpHeader(properties.getProperty("server.tomcat.remoteip.remote-ip-header"));
         valve.setProtocolHeader(properties.getProperty("server.tomcat.remoteip.protocol-header"));
         valve.setHostHeader(properties.getProperty("server.tomcat.remoteip.host-header", "X-Forwarded-Host"));
+        valve.setPortHeader(properties.getProperty("server.tomcat.remoteip.port-header", "X-Forwarded-Port"));
         Seen seen = new Seen();
         valve.setNext(new ValveBase() {
             @Override
@@ -166,6 +185,9 @@ class RemoteIpValveConfigTest {
         }
         if (forwarded != null) {
             headers.addValue("Forwarded").setString(forwarded);
+        }
+        if (forwardedPort != null) {
+            headers.addValue("X-Forwarded-Port").setString(forwardedPort);
         }
         Request request = new Request(new Connector(), coyote);
         request.setRemoteAddr(peer);

@@ -54,6 +54,21 @@ class LazyOidcClientRegistrationRepositoryTest {
         assertEquals("Google", r.getClientName());
     }
 
+    /**
+     * Characterisation tripwire, passing from the day it was written: Spring Security
+     * 7.2's {@code ClientRegistration.toString()} leaves the client secret out (older
+     * versions printed {@code clientSecret='...'}). If a library change puts it back,
+     * anything that logs or echoes a registration leaks the secret (spec criterion 4).
+     */
+    @Test
+    void theBuiltRegistrationsToStringCarriesNoSecret() {
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS,
+                LazyOidcClientRegistrationRepositoryTest::stubBuilder);
+        String printed = repo.findByRegistrationId("oidc").toString();
+        assertTrue(printed.contains("clientId='id'"), "the probe must reach the real toString: " + printed);
+        assertFalse(printed.contains(SECRET), "ClientRegistration.toString() prints the client secret again");
+    }
+
     @Test
     void failureTriesThreeTimesThenAnswersNullAndRecoversLater() {
         AtomicInteger calls = new AtomicInteger();
