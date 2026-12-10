@@ -239,7 +239,8 @@ pgm_fail() {
     echo "PostgreSQL ${PGM_OLD:-?} to ${PGM_NEW} migration FAILED: $*" >&2
     docker rm -f "${PGM_NEW_CTR}" "${PGM_OLD_CTR}" </dev/null >/dev/null 2>&1 || true
     local t
-    for t in "${PGM_TMPS[@]}"; do
+    # (an empty array is an unbound variable under set -u on bash 3.2: guard it)
+    for t in ${PGM_TMPS[@]+"${PGM_TMPS[@]}"}; do
         docker run --rm -v "${PGM_BACKUP_DIR}:/backups" --entrypoint sh "${PGM_IMAGE}" -c \
             'rm -f "/backups/$1.tmp"' sh "${t}" </dev/null >/dev/null 2>&1 || true
     done
@@ -282,7 +283,7 @@ migrate_postgres_major() {
     PGM_PROJECT=$(sed -n 's/^name: *//p' <<<"${cfg}" | head -n 1)
     if [[ -z "${PGM_PROJECT}" ]]; then
         PGM_PROJECT="${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME "$(basename "$(pwd)")")}"
-        PGM_PROJECT="${PGM_PROJECT,,}"
+        PGM_PROJECT=$(printf '%s' "${PGM_PROJECT}" | tr '[:upper:]' '[:lower:]')
     fi
     key=$(awk '/^ *source: /{s=$2} /^ *target: \/var\/lib\/postgresql$/{print s; exit}' <<<"${cfg}")
     key="${key:-pressroom-pgdata}"
@@ -335,7 +336,9 @@ migrate_postgres_major() {
 
     echo "==> Stopping every service that writes..."
     local services=()
-    mapfile -t services < <("${COMPOSE[@]}" config --services </dev/null | grep -vx postgres || true)
+    while IFS= read -r line; do
+        [[ -z "${line}" ]] || services+=("${line}")
+    done < <("${COMPOSE[@]}" config --services </dev/null | grep -vx postgres || true)
     PGM_TOUCHED=1
     if (( ${#services[@]} > 0 )); then
         "${COMPOSE[@]}" stop "${services[@]}" </dev/null || pgm_fail "could not stop ${services[*]}"
