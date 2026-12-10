@@ -28,12 +28,22 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
   - `npm run build` = `openapi-typescript` (snapshot -> git-ignored
     `src/admin/api/schema.d.ts`) -> `tsc --noEmit` -> esbuild. A type error fails
     the Maven build (`generate-resources`, so `-DskipTests` does not skip it).
-  - **TypeScript is held at 6.0.x.** `typescript-eslint` 8.x accepts only
-    `<6.1`, so 7.x waits for it. `openapi-typescript` 7.13 still declares
-    `typescript ^5.x`, so `package.json` carries an `overrides` entry letting it
-    use the project's TypeScript (without it `npm ci` fails with ERESOLVE). Its
-    output was byte-identical under 5.9.3 and 6.0.3; drop the override once a
-    release declares 6.
+  - **Two TypeScripts, side by side** (the TypeScript team's documented setup,
+    https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/, "Missing
+    programmatic API"). TypeScript 7 is the Go-native compiler and ships no
+    programmatic API (expected in 7.1), so `package.json` pins two aliases, both
+    exact: `typescript` -> `npm:@typescript/typescript6@6.0.2` (the 6.x JS API
+    that `typescript-eslint` 8.x, which accepts only `<6.1`, `openapi-typescript`
+    and `msw` import; its only binary is `tsc6`) and `@typescript/native` ->
+    `npm:typescript@7.0.2` (provides `node_modules/.bin/tsc`, the type check in
+    `npm run build`; per-platform binaries arrive as optional dependencies,
+    like esbuild). `npm ls typescript` must show only the 6.0.2 alias.
+    `openapi-typescript` 7.13 still declares `typescript ^5.x`, so the
+    `overrides` entry (`"$typescript"`) stays, or `npm ci` fails with ERESOLVE.
+    Type check: ~4.4 s with 6.0.3, ~0.65 s cold / ~0.15 s warm with 7.0.2.
+    **Collapse it** (one `typescript` at 7.x, drop the alias, the override and
+    `tsc6`) once `typescript-eslint` and `openapi-typescript` support the TS 7.x
+    API (typescript-eslint issue 10940).
     Output `admin.js` (git-ignored, unhashed, loaded by the `app.rol` shell as `admin.js?v=<version>`).
   - `npm test` = the `node --test "test/*.test.mjs"` suite, `eslint
     --max-warnings=0` (React admin only), `vitest run --coverage` with floors
@@ -63,8 +73,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
     `MessageKeyTest` scans `src/admin/**/*.{ts,tsx}` for `t('key')` literals.
   - Lockfile: regenerate with the Maven-installed node only, from
     `app/frontend`: `PATH=$PWD/node:$PATH node/npm install --no-audit --no-fund`
-    (never a system npm). TypeScript is held at 5.9.x: `typescript-eslint`
-    and `openapi-typescript` do not yet accept 6.1+/7.
+    (never a system npm). TypeScript: see "Two TypeScripts" above.
 - **After bumping `nodeVersion`, `rm -rf app/frontend/node` on any existing
   checkout.** The plugin unpacks the new tarball over the old one, mixing npm's
   `node_modules` across versions; symptom: `npm ci` dying with "Class extends value undefined is not
