@@ -128,7 +128,7 @@ class TravelThemeRenderingTest {
                 "#showGalleryGridStyles must be in the head:\n" + body);
         assertTrue(body.contains("/webjars/photoswipe/"),
                 "#showGalleryAssets must ship the lightbox:\n" + body);
-        assertTrue(body.contains("/webjars/leaflet/"),
+        assertTrue(body.contains("/pressroom-ui/scripts/pressroom-map.js"),
                 "#showMapAssets must ship Leaflet -- this is the travel theme:\n" + body);
         assertTrue(body.contains("travel-custom.css"),
                 "the head must link the theme stylesheet override:\n" + body);

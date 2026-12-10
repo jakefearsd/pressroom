@@ -74,6 +74,7 @@ class JQueryRemovedApiTest {
         String name = file.getFileName().toString();
         return (name.endsWith(".jsp") || name.endsWith(".js"))
                 && !name.equals("pressroom-editor.js") && !name.equals("pressroom-content.js")
+                && !name.equals("pressroom-map.js")
                 && !name.equals("admin.js")
                 && !file.toString().contains("node_modules");
     }

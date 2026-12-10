@@ -769,7 +769,7 @@ window.pressroomPreviewInit = (function (prev) {
 
 
 #**
-Emits the Leaflet assets for the [map] shortcode: the webjar stylesheet, a
+Emits the Leaflet assets for the [map] shortcode: the bundled stylesheet, a
 small <style> block giving .travel-map a height (a Leaflet container with no
 height renders nothing at all), and a bootstrap script that turns every
 <div class="travel-map"> the shortcode emitted into a real map.
@@ -782,12 +782,17 @@ them, with each theme's own page.vm covered by its own rendering test.
 
 Lazy, the same bargain #showGalleryAssets documents: the head is rendered
 before entry content, so the page cannot know server-side whether a map will
-appear. The 3.5 KiB stylesheet ships unconditionally; leaflet.js is 41 KiB
-gzipped and is injected only after a .travel-map is actually found. This is a
-classic script rather than the gallery's ES module because leaflet.js ships as
-UMD (it ends in `window.L = t`) -- a classic script is the shape it is built
-for. A classic inline script in <head> runs before <body> is parsed, so the
-presence check has to wait for DOMContentLoaded.
+appear. The 2.7 KiB gzipped stylesheet ships unconditionally; the script is
+43 KiB gzipped and is injected only after a .travel-map is actually found.
+Leaflet 2 is published as an ES module only, so
+app/frontend/build.mjs bundles it (src/map.js) into
+pressroom-ui/scripts/pressroom-map.js, a minified classic script that defines
+the global L, and its stylesheet into pressroom-map.css. Both URLs carry the
+application version as ?v=, the content bundle's cache buster, and
+ControlPlaneHostFilter exempts exactly these two files from the control-plane
+redirect so they load on a weblog's custom domain. A classic inline script in
+<head> runs before <body> is parsed, so the presence check has to wait for
+DOMContentLoaded.
 
 The markup contract comes from MapShortcode: data-pins is an HTML-encoded
 one-line JSON array of {lat,lng,label}, data-center is "lat,lng", data-zoom a
@@ -795,13 +800,10 @@ positive integer, data-route="true" when a polyline was asked for and there
 are at least two pins. Labels are the author's literal text and are set with
 textContent, never innerHTML.
 
-L.Icon.Default is pinned to absolute webjar URLs here rather than left to
-Leaflet's own path detection, which reads a computed background-image off a
-throwaway div and caches whatever it finds -- including the wrong answer --
-on a static field for the life of the page. Setting imagePath to the empty
-string alongside the absolute URLs both satisfies the "is it a string?" check
-that would otherwise trigger detection and keeps the prefix Leaflet
-concatenates harmless.
+The marker needs no setup: Leaflet 2's default icon is an inline SVG data: URI,
+so there are no image files and no path detection to defeat (the 1.x
+Icon.Default URL pinning is gone with them). Leaflet 2 has no factory
+functions either, so everything below is built with constructors.
 
 Tile policy (operations.osmfoundation.org/policies/tiles/): the tile template
 comes from $config.mapTileUrl (pressroom.properties travel.map.tileUrl) so a
@@ -816,21 +818,20 @@ analytics.umami.basePath, and never author or reader input.
 
 CSP: every asset is same-origin, Leaflet has no eval/fetch and injects no
 stylesheet, so the themes' policy covers it unchanged except for one thing --
-Leaflet paints aborted and out-of-range tiles with a data: GIF placeholder
-and CSP3's * wildcard does not match data:, which is why every head that
-declares a CSP carries `img-src * data:` (MapAssetsRenderingTest counts the
-heads). Do not add a restrictive Referrer-Policy (the
+the default marker is an img whose src is a data: SVG and CSP3's * wildcard
+does not match data:, which is why every head that declares a CSP carries
+`img-src * data:` (MapAssetsRenderingTest counts the heads). Do not add a restrictive Referrer-Policy (the
 OSM policy forbids it) or require-trusted-types-for 'script' (Leaflet assigns
-innerHTML in eleven places and would throw).
+innerHTML in several places and would throw).
 
-The leaflet version in the five /webjars/ URLs below is guarded by
-WebjarReferenceTest against the org.webjars.npm:leaflet dependency in
-app/pom.xml -- update both together.
+The Leaflet version is the npm pin in app/frontend/package.json;
+EditorBundlePomTest guards the bundle's build, its licence banner and the two
+references below.
 *#
 #macro(showMapAssets)
 #set($mapTileUrl = $config.mapTileUrl)
 #if(!$mapTileUrl || $mapTileUrl.isEmpty())#set($mapTileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png")#end
-<link rel="stylesheet" href="$url.site/webjars/leaflet/1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="$url.site/pressroom-ui/scripts/pressroom-map.css?v=$utils.escapeHTML($config.getColophon($model.weblog).version)">
 <style>
 .travel-map { height: 380px; max-width: 100%; margin: 1em 0; }
 .travel-map .leaflet-popup-content { word-break: break-word; }
@@ -840,7 +841,7 @@ app/pom.xml -- update both together.
 <script>
 // Leaflet is loaded once per document and then reused; 'idle' until the
 // first map is found, 'loading' while the script element is in flight,
-// 'ready' once L exists and the marker icons are pinned.
+// 'ready' once the global L exists.
 var pressroomLeafletState = 'idle';
 // Containers found while the script was still loading, built when it lands.
 var pressroomLeafletQueue = [];
@@ -853,7 +854,7 @@ var pressroomLiveMaps = [];
 // Re-runnable, because the editor's live preview swaps the article's
 // innerHTML and the containers below arrive after DOMContentLoaded has long
 // fired. The :not([data-pressroom-map]) filter is what makes a second call over
-// a document that partly overlaps the first one safe -- L.map() on an
+// a document that partly overlaps the first one safe -- new L.Map() on an
 // already-initialised container throws.
 function pressroomInitMaps(root) {
   pressroomReleaseDetachedMaps();
@@ -864,16 +865,8 @@ function pressroomInitMaps(root) {
   if (pressroomLeafletState === 'loading') { return; }
   pressroomLeafletState = 'loading';
   var script = document.createElement('script');
-  script.src = '$url.site/webjars/leaflet/1.9.4/dist/leaflet.js';
+  script.src = '$url.site/pressroom-ui/scripts/pressroom-map.js?v=$utils.escapeJavaScript($config.getColophon($model.weblog).version)';
   script.onload = function () {
-    // BEFORE any marker is constructed, or Leaflet's path heuristic runs
-    // and caches its guess on the static field for the whole page.
-    L.Icon.Default.mergeOptions({
-      iconUrl: '$url.site/webjars/leaflet/1.9.4/dist/images/marker-icon.png',
-      iconRetinaUrl: '$url.site/webjars/leaflet/1.9.4/dist/images/marker-icon-2x.png',
-      shadowUrl: '$url.site/webjars/leaflet/1.9.4/dist/images/marker-shadow.png'
-    });
-    L.Icon.Default.imagePath = '';
     pressroomLeafletState = 'ready';
     var queued = pressroomLeafletQueue;
     pressroomLeafletQueue = [];
@@ -970,8 +963,8 @@ function pressroomCreateMap(el) {
 
   // A view has to exist before layers are added; fitBounds refines it below.
   var start = center || [points[0][0], points[0][1]];
-  var map = L.map(el).setView(start, authorZoom ? zoom : 13);
-  L.tileLayer('$mapTileUrl', {
+  var map = new L.Map(el).setView(start, authorZoom ? zoom : 13);
+  new L.TileLayer('$mapTileUrl', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
@@ -979,7 +972,7 @@ function pressroomCreateMap(el) {
   var latlngs = [];
   for (i = 0; i < points.length; i++) {
     latlngs.push([points[i][0], points[i][1]]);
-    var marker = L.marker([points[i][0], points[i][1]]).addTo(map);
+    var marker = new L.Marker([points[i][0], points[i][1]]).addTo(map);
     if (points[i][2]) {
       // author text, never markup: a label is whatever they typed
       var label = document.createElement('span');
@@ -988,7 +981,7 @@ function pressroomCreateMap(el) {
     }
   }
   if (el.dataset.route === 'true' && latlngs.length > 1) {
-    L.polyline(latlngs).addTo(map);
+    new L.Polyline(latlngs).addTo(map);
   }
   // An explicit zoom= is the author overriding the fit; otherwise frame the
   // pins, capped so a single pin does not slam to street level.

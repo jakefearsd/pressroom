@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * reach an anonymous reader through the sanitizer;
  * {@code MapAssetsRenderingTest} proves all nine theme heads ship the assets
  * exactly once with the {@code data:}-widened CSP. This is the browser half:
- * leaflet.js really is injected by the lazy guard, it really does load under
+ * pressroom-map.js really is injected by the lazy guard, it really does load under
  * the theme CSP, and the pins really do become marker elements with the
  * author's label in the popup.
  *
@@ -96,8 +96,8 @@ class MapIT extends PressroomIT {
         $(".travel-map").should(exist);
 
         // --- ... and #showMapAssets turns it into a real map -----------------
-        // .leaflet-container is added by L.map() itself, so its presence is
-        // proof that the lazy guard fired, leaflet.js was injected and loaded
+        // .leaflet-container is added by Leaflet's Map constructor itself, so its presence is
+        // proof that the lazy guard fired, the map script was injected and loaded
         // under the theme CSP, and the data-pins payload parsed.
         $(".travel-map.leaflet-container").should(appear);
         $$(".leaflet-marker-icon").shouldHave(sizeGreaterThanOrEqual(2));
@@ -106,14 +106,21 @@ class MapIT extends PressroomIT {
         // required by the OSM tile usage policy, and never suppressed
         $(".leaflet-control-attribution a[href$='/copyright']").should(exist);
 
-        // The marker icons must resolve to the webjar, not to a page-relative
-        // path: Leaflet's own path heuristic caches a wrong answer on a static
-        // field for the life of the page, which is why the macro pins the URLs.
+        // The tile layer's container: present whether or not a tile arrives
+        // (see the class javadoc on why tiles themselves are not asserted).
+        $(".leaflet-tile-pane .leaflet-layer").should(exist);
+
+        // Leaflet 2's default marker is an inline SVG data: URI -- no image
+        // files, no path heuristic. It must actually decode in the browser
+        // (naturalWidth > 0), which also proves the theme CSP allows data: images.
         String iconSrc = $(".leaflet-marker-icon").getAttribute("src");
         assertNotNull(iconSrc);
-        assertTrue(iconSrc.contains("/webjars/leaflet/1.9.4/dist/images/marker-icon"),
-                "marker icons must come from the Leaflet webjar, not a guessed "
-                        + "page-relative path; got " + iconSrc);
+        assertTrue(iconSrc.startsWith("data:image/svg+xml"),
+                "the default marker must be Leaflet 2's inline SVG pin; got " + iconSrc);
+        Object decoded = Selenide.executeJavaScript(
+                "return document.querySelector('.leaflet-marker-icon').naturalWidth");
+        assertTrue(decoded instanceof Number && ((Number) decoded).intValue() > 0,
+                "the inline SVG marker must decode under the page CSP; naturalWidth=" + decoded);
 
         // --- the pin label is the author's text, in a popup -----------------
         $(".leaflet-marker-icon").click();

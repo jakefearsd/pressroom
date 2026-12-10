@@ -37,9 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Renders the {@code #showSeoHead} call sites across the bundled themes and
  * asserts that {@code #showMapAssets} ships the Leaflet assets
- * <em>exactly once</em> per page: the webjar stylesheet, the webjar
- * script URL the bootstrap injects, the three marker images pinned onto
- * {@code L.Icon.Default}, the configured tile template, the OSM attribution
+ * <em>exactly once</em> per page: the bundled stylesheet, the bundled
+ * script URL the bootstrap injects, the configured tile template, the OSM attribution
  * the tile policy requires, and the {@code .travel-map} presence guard that
  * keeps map-less pages from downloading any of it.
  *
@@ -53,8 +52,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * shared {@code assertPortfolioHead} carries the Leaflet check for all its
  * templates including the page). frontpage has its own {@code _header}.
  *
- * <p>This file also owns the CSP half of the change: Leaflet paints aborted
- * and out-of-range tiles with a {@code data:} GIF placeholder, and per CSP3
+ * <p>This file also owns the CSP half of the change: Leaflet 2's default
+ * marker is an inline {@code data:} SVG image, and per CSP3
  * the {@code *} wildcard does not match {@code data:}, so every head that
  * declares a policy needs {@code img-src * data:} or the browser console
  * fills with violations on every pan and zoom.
@@ -63,14 +62,8 @@ class MapAssetsRenderingTest {
 
     private static final String HANDLE = "mapassetblog";
 
-    private static final String LEAFLET_CSS = "/webjars/leaflet/1.9.4/dist/leaflet.css";
-    private static final String LEAFLET_JS = "/webjars/leaflet/1.9.4/dist/leaflet.js";
-    private static final String MARKER_ICON =
-            "/webjars/leaflet/1.9.4/dist/images/marker-icon.png";
-    private static final String MARKER_ICON_2X =
-            "/webjars/leaflet/1.9.4/dist/images/marker-icon-2x.png";
-    private static final String MARKER_SHADOW =
-            "/webjars/leaflet/1.9.4/dist/images/marker-shadow.png";
+    private static final String LEAFLET_CSS = "/pressroom-ui/scripts/pressroom-map.css?v=";
+    private static final String LEAFLET_JS = "/pressroom-ui/scripts/pressroom-map.js?v=";
 
     /**
      * The cheap lazy-init guard: no .travel-map on the page, no leaflet.js.
@@ -179,14 +172,17 @@ class MapAssetsRenderingTest {
     private static void assertAssetsExactlyOnce(String body, String head) {
         assertOnce(body, LEAFLET_CSS, head, "the Leaflet stylesheet");
         assertOnce(body, LEAFLET_JS, head, "the Leaflet script URL");
-        assertOnce(body, MARKER_ICON_2X, head, "the retina marker icon");
-        assertOnce(body, MARKER_SHADOW, head, "the marker shadow");
         assertOnce(body, MAP_GUARD, head, "the .travel-map lazy-init guard");
         assertOnce(body, TILE_URL, head, "the configured tile template");
         assertOnce(body, ATTRIBUTION, head, "the OSM attribution");
-        // marker-icon.png is a substring of marker-icon-2x.png, so count the
-        // quoted form to keep this an honest exactly-once assertion
-        assertOnce(body, MARKER_ICON + "'", head, "the marker icon");
+        // Leaflet 2 draws its own inline SVG pin: the 1.x image-path
+        // workaround must not creep back in
+        assertFalse(body.contains("marker-icon") || body.contains("imagePath"),
+                head + " must not pin marker images any more:\n" + body);
+        // factory functions are gone in 2.0; only constructors work
+        assertFalse(body.contains("L.map(") || body.contains("L.marker(")
+                        || body.contains("L.tileLayer(") || body.contains("L.polyline("),
+                head + " must use Leaflet 2 constructors:\n" + body);
         assertTrue(body.contains("maxZoom: 19"),
                 head + " must raise Leaflet's default maxZoom of 18 to the z19 the "
                         + "OSM standard layer actually renders:\n" + body);
@@ -246,8 +242,8 @@ class MapAssetsRenderingTest {
 
     /**
      * The tradeoff the macro documents: the stylesheet ships from the head
-     * even on map-less pages (one small cacheable request), but leaflet.js is
-     * 147 KB and must stay behind the guard -- nothing on this page carries a
+     * even on map-less pages (one small cacheable request), but the map script is
+     * 43 KiB gzipped and must stay behind the guard -- nothing on this page carries a
      * .travel-map, so the script element is never injected.
      */
     @Test
@@ -314,10 +310,10 @@ class MapAssetsRenderingTest {
     // ----------------------------------------------------------------- CSP
 
     /**
-     * Leaflet's placeholder for aborted/out-of-range tiles is
-     * {@code data:image/gif;base64,R0lGODlh...}, and CSP3 says the
+     * Leaflet 2's default marker icon is an {@code <img>} whose src is
+     * {@code data:image/svg+xml,...}, and CSP3 says the
      * {@code *} source expression does not match {@code data:}. Without the
-     * explicit scheme every pan and zoom logs a violation.
+     * explicit scheme every marker logs a violation.
      */
     @Test
     void everyDeclaringHeadAllowsDataUrisForImages() throws Exception {
@@ -361,7 +357,7 @@ class MapAssetsRenderingTest {
     @Test
     void noHeadStillShipsTheOldWildcardOnlyImageSource() throws Exception {
         assertFalse(render("/" + HANDLE).contains("img-src *;"),
-                "img-src * alone no longer covers Leaflet's data: placeholder");
+                "img-src * alone no longer covers Leaflet's data: marker icon");
     }
 
     /**

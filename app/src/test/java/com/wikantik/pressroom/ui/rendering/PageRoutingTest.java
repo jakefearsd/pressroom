@@ -172,7 +172,7 @@ class PageRoutingTest {
                         + "discovery link:\n" + body);
         assertTrue(headBlock.contains("/webjars/photoswipe/"),
                 "#showGalleryAssets belongs in the head, beside the grid styles:\n" + body);
-        assertTrue(headBlock.contains("/webjars/leaflet/"),
+        assertTrue(headBlock.contains("/pressroom-ui/scripts/pressroom-map.js"),
                 "#showMapAssets belongs in the head:\n" + body);
         assertTrue(headBlock.contains(".video-embed"),
                 "#showEmbedAssets belongs in the head:\n" + body);

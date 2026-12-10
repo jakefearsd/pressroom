@@ -75,6 +75,20 @@ class ControlPlaneHostFilterTest {
         assertTrue(ControlPlaneHostFilter.belongsToSiteHost("/pressroom-ui/scripts/"));
     }
 
+    /**
+     * The public maps' script and stylesheet sit beside the editor's bundle
+     * for the same reason as the content bundle (every theme's CSP is
+     * script-src 'self' and the page's own host must serve them); exact
+     * files, not the directory.
+     */
+    @Test
+    void theReadersMapAssetsStayButNeighboursDoNot() {
+        assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/pressroom-ui/scripts/pressroom-map.js"));
+        assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/pressroom-ui/scripts/pressroom-map.css"));
+        assertTrue(ControlPlaneHostFilter.belongsToSiteHost("/pressroom-ui/scripts/pressroom-map.js.map"));
+        assertTrue(ControlPlaneHostFilter.belongsToSiteHost("/pressroom-ui/scripts/pressroom-map.json"));
+    }
+
     @Test
     void aNullPathBelongsNowhere() {
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost(null));
@@ -84,7 +98,6 @@ class ControlPlaneHostFilterTest {
     void publicReaderEndpointsAndAssetsStay() {
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/newsletter/subscribe"));
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/themes/journal/style.css"));
-        assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/webjars/leaflet/leaflet.js"));
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/robots.txt"));
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/sitemap.xml"));
         assertFalse(ControlPlaneHostFilter.belongsToSiteHost("/blog/entry/x"));

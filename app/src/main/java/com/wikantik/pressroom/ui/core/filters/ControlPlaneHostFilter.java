@@ -2,6 +2,7 @@ package com.wikantik.pressroom.ui.core.filters;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
+import java.util.Set;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -49,6 +50,14 @@ public class ControlPlaneHostFilter implements Filter {
      * bundle beside it is control plane like the rest of /pressroom-ui.
      */
     private static final String READER_CONTENT_BUNDLE = "/pressroom-ui/scripts/pressroom-content.js";
+
+    /**
+     * The public maps' script and stylesheet (Leaflet 2, bundled by
+     * app/frontend/build.mjs): public reader assets for the same reason as
+     * the content bundle, and likewise exact files, not the directory.
+     */
+    private static final Set<String> READER_MAP_ASSETS = Set.of(
+            "/pressroom-ui/scripts/pressroom-map.js", "/pressroom-ui/scripts/pressroom-map.css");
 
     private final WebloggerProvider provider;
     private final Weblogger weblogger;
@@ -107,7 +116,8 @@ public class ControlPlaneHostFilter implements Filter {
         if (path == null) {
             return false;
         }
-        if (path.startsWith(PUBLIC_RENDERING) || READER_CONTENT_BUNDLE.equals(path)) {
+        if (path.startsWith(PUBLIC_RENDERING) || READER_CONTENT_BUNDLE.equals(path)
+                || READER_MAP_ASSETS.contains(path)) {
             return false;
         }
         return path.startsWith("/pressroom-ui/") || "/pressroom-ui".equals(path)

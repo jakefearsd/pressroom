@@ -56,6 +56,7 @@ const common = {
   logLevel: 'info'
 };
 
+const leafletVersion = JSON.parse(readFileSync('node_modules/leaflet/package.json', 'utf8')).version;
 const hljsVersion = JSON.parse(readFileSync('node_modules/highlight.js/package.json', 'utf8')).version;
 
 await build({
@@ -64,6 +65,26 @@ await build({
   globalName: 'PressroomContent',
   banner: { js: `/*! highlight.js ${hljsVersion} | BSD-3-Clause | Copyright (c) 2006, Ivan Sagalaev */` },
   outfile: '../src/main/webapp/pressroom-ui/scripts/pressroom-content.js'
+});
+
+// The public [map] shortcode's Leaflet 2 (weblog.vm's map-assets macro loads
+// both files, versioned): an IIFE exposing the global L, plus the stylesheet.
+// Leaflet 2 is ES-module only and ships no images; its marker is inline SVG.
+await build({
+  ...common,
+  entryPoints: ['src/map.js'],
+  globalName: 'L',
+  banner: { js: `/*! Leaflet ${leafletVersion} | BSD-2-Clause | Copyright (c) 2010-2026 Volodymyr Agafonkin, (c) 2010-2011 CloudMade */` },
+  outfile: '../src/main/webapp/pressroom-ui/scripts/pressroom-map.js'
+});
+await build({
+  entryPoints: ['node_modules/leaflet/dist/leaflet.css'],
+  bundle: true,
+  minify: true,
+  legalComments: 'none',
+  logLevel: 'info',
+  banner: { css: `/*! Leaflet ${leafletVersion} | BSD-2-Clause */` },
+  outfile: '../src/main/webapp/pressroom-ui/scripts/pressroom-map.css'
 });
 
 // The signed-in reader's client (0.18.0, Part E): weblog.vm's reader-script

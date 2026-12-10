@@ -154,7 +154,7 @@ class PreviewShellRenderingTest {
                 "the linked stylesheet must be the journal theme's:\n" + html);
         assertTrue(html.contains("photoswipe.css"),
                 "gallery assets must ship, or a [gallery] previews unstyled:\n" + html);
-        assertTrue(html.contains("leaflet"),
+        assertTrue(html.contains("pressroom-map.css"),
                 "map assets must ship, or a [map] previews as an empty box:\n" + html);
         assertTrue(html.contains("<article id=\"previewArticle\" class=\"qj-prose\""),
                 "the article must carry journal's own prose class:\n" + html);

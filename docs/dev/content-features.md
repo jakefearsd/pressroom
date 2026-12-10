@@ -191,11 +191,19 @@ rules only for a page with a parent).
 - `MapPins.parse` / `FaqBlocks.parse` are the single source of truth for both
   the shortcode renderers and the JSON-LD head emission, so map and itinerary
   cannot drift.
-- Leaflet 1.9.4 (webjar, self-hosted) ships via `#showMapAssets`, the map
-  twin of `#showGalleryAssets`; OSM tiles, no API key. Leaflet paints aborted
-  tiles with a `data:` GIF, so every theme head's CSP carries
-  `img-src * data:`, pinned byte-for-byte by
+- Leaflet 2.0.0-beta.6 (npm, user-approved beta; the webjar stops at an
+  alpha) ships via `#showMapAssets`, the map twin of `#showGalleryAssets`;
+  OSM tiles, no API key. 2.0 is ES-module only with no image files and no
+  factory functions, so `app/frontend/build.mjs` bundles `src/map.js` into a
+  global-`L` IIFE `pressroom-ui/scripts/pressroom-map.js` plus
+  `pressroom-map.css` (both git-ignored build outputs, loaded with `?v=`
+  like the content bundle, and exempted by exact name in
+  `ControlPlaneHostFilter` so they stay on custom domains). The macro builds
+  with constructors (`new L.Map`, `new L.Marker`); the default marker is an
+  inline `data:` SVG, so no icon-path workaround exists. That `data:` image
+  is why every theme head's CSP carries `img-src * data:`, pinned by
   `MapAssetsRenderingTest`/`PortfolioThemeRenderingTest`/`TravelThemeRenderingTest`.
+  Bumping Leaflet is a `package.json` pin change; read its MIGRATION.md.
 - Per-entry structured-data type (`WeblogEntry.jsonLdType` + geo/event
   columns, V008): `EntryJsonLd` emits TouristAttraction/TouristTrip/Event/
   FAQPage as a SECOND `ld+json` block; the BlogPosting block is always

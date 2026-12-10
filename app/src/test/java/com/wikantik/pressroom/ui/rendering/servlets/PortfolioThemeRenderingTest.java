@@ -147,7 +147,7 @@ class PortfolioThemeRenderingTest {
                 "#showGalleryGridStyles must be in the head:\n" + body);
         assertTrue(body.contains("/webjars/photoswipe/"),
                 "#showGalleryAssets must ship the lightbox:\n" + body);
-        assertTrue(body.contains("/webjars/leaflet/"),
+        assertTrue(body.contains("/pressroom-ui/scripts/pressroom-map.js"),
                 "#showMapAssets must be in the head -- all four portfolio "
                         + "templates (page.vm included) call it, and this shared "
                         + "assert is the page template's only Leaflet coverage:\n" + body);

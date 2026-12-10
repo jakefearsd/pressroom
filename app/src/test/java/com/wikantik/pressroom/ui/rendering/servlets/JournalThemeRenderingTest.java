@@ -133,7 +133,7 @@ class JournalThemeRenderingTest {
                 "#showEmbedAssets must be in the head:\n" + body);
         assertTrue(body.contains("audience-hp"),
                 "#showAudienceAssets must be in the head:\n" + body);
-        assertTrue(body.contains("/webjars/leaflet/"),
+        assertTrue(body.contains("/pressroom-ui/scripts/pressroom-map.js"),
                 "#showMapAssets must ship Leaflet:\n" + body);
         assertTrue(body.contains("journal-custom.css"),
                 "the head must link the theme stylesheet:\n" + body);

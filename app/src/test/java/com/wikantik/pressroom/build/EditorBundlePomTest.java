@@ -116,6 +116,29 @@ class EditorBundlePomTest {
     }
 
     /**
+     * The public maps' Leaflet 2 (an ES-module-only npm package, hence a
+     * bundle and not a webjar) is built to a global-L IIFE plus a stylesheet,
+     * git-ignored, and loaded by weblog.vm versioned; it carries its licence.
+     */
+    @Test
+    void theMapBundleIsBuiltIgnoredLoadedVersionedAndLicensed() throws IOException {
+        String build = Files.readString(Path.of("frontend", "build.mjs"));
+        assertTrue(build.contains("entryPoints: ['src/map.js']"), "build.mjs must bundle the map entry");
+        assertTrue(build.contains("globalName: 'L'"), "the macro's script uses the global L");
+        assertTrue(build.contains("src/main/webapp/pressroom-ui/scripts/pressroom-map.js"));
+        assertTrue(build.contains("src/main/webapp/pressroom-ui/scripts/pressroom-map.css"));
+        String ignore = Files.readString(Path.of("..", ".gitignore"));
+        assertTrue(ignore.contains("app/src/main/webapp/pressroom-ui/scripts/pressroom-map.js"));
+        assertTrue(ignore.contains("app/src/main/webapp/pressroom-ui/scripts/pressroom-map.css"));
+        String weblogVm = Files.readString(WEBLOG_VM);
+        assertTrue(weblogVm.contains("$url.site/pressroom-ui/scripts/pressroom-map.css?v="));
+        assertTrue(weblogVm.contains("$url.site/pressroom-ui/scripts/pressroom-map.js?v="));
+        String bundle = Files.readString(Path.of("src/main/webapp/pressroom-ui/scripts/pressroom-map.js"));
+        assertTrue(bundle.startsWith("/*! Leaflet 2.") && bundle.substring(0, bundle.indexOf("*/")).contains("BSD-2-Clause"),
+                bundle.substring(0, Math.min(120, bundle.length())));
+    }
+
+    /**
      * highlight.js is BSD-3-Clause, which asks a redistribution to carry its
      * copyright notice; every reader's browser receives this bundle, and
      * {@code legalComments: 'none'} strips the library's own comments. Reads

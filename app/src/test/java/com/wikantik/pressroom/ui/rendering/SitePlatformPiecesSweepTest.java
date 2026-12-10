@@ -132,7 +132,7 @@ public class SitePlatformPiecesSweepTest {
         a.put("WEB-INF/velocity/templates/weblog/discovery.vm#fdSubscribe", SITE_SPACE_ONLY);
         // weblog.vm, the shared macros
         a.put(WEBLOG_VM + "#showGalleryAssets", "photoswipe from $url.site/webjars: " + ASSET);
-        a.put(WEBLOG_VM + "#showMapAssets", "leaflet from $url.site/webjars: " + ASSET);
+        a.put(WEBLOG_VM + "#showMapAssets", "leaflet from $url.site/pressroom-ui/scripts: " + ASSET);
         a.put(WEBLOG_VM + "#showContentAssets", "pressroom-content.js from $url.site/pressroom-ui/scripts: " + ASSET);
         a.put(WEBLOG_VM + "#showBlockStyles", "the page blocks' icon stylesheet from $url.site/images/blocks (sites"
                 + " phase 3): a static asset, not a link; /images is not control plane, so it stays on a site's"
