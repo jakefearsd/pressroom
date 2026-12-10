@@ -11,8 +11,10 @@
 #   ./pressroom token      mint an API token for the dev admin (needs ./pressroom dev running)
 #
 # The dev database is the `postgres` service in docker-compose.yml. Its data
-# lives in the pressroom-pgdata18 named volume and survives restarts; only
-# `./pressroom reset` removes it.
+# lives in the pressroom-pgdata18 named volume (its name is historical: one
+# directory per PostgreSQL major lives in it) and survives restarts; only
+# `./pressroom reset` removes it. An older major's cluster is migrated into the
+# same volume on first start (deploy/deploy.sh --migrate-postgres-only).
 set -euo pipefail
 
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
@@ -72,8 +74,28 @@ require_tools() {
     fi
 }
 
+# A dev volume holding only an older PostgreSQL major's cluster would make the
+# new image refuse to start ("old databases", and an empty directory left
+# behind). deploy/deploy.sh does the migration (dump, restore into the same
+# volume, verify; the old cluster stays as the rollback), driven here by a
+# throwaway .env naming the dev compose file and a dev backup folder. A no-op
+# when the volume is new, or already has the image's major.
+migrate_dev_postgres() {
+    local dir="${SCRIPT_DIR}/.pressroom-dev-migrate"
+    mkdir -p "${dir}/backups"
+    chmod 700 "${dir}" "${dir}/backups"
+    printf 'COMPOSE_FILE=%s\nBACKUP_HOST_DIR=%s\nPOSTGRES_USER=pressroom\nPOSTGRES_PASSWORD=pressroom\nPOSTGRES_DB=pressroom\n' \
+        "${SCRIPT_DIR}/docker-compose.yml" "${dir}/backups" > "${dir}/.env"
+    if ! ( cd "${dir}" && "${SCRIPT_DIR}/deploy/deploy.sh" --migrate-postgres-only --no-pull ); then
+        print_err "The dev database could not be migrated to this PostgreSQL major; nothing was lost (the old cluster is untouched)."
+        print_err "Retry with: (cd ${dir} && ${SCRIPT_DIR}/deploy/deploy.sh --migrate-postgres-only --no-pull)"
+        exit 1
+    fi
+}
+
 start_db() {
     require_tools docker pg_isready
+    migrate_dev_postgres
     compose up -d postgres
     echo -n "Waiting for PostgreSQL"
     # `sleep 1` is load-bearing, not politeness: pg_isready returns instantly on

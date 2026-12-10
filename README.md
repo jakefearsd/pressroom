@@ -10,7 +10,7 @@ It runs as one Spring Boot executable WAR on PostgreSQL, and production
 deploys from a published container image.
 
 **Releases:** [GitHub Releases](https://github.com/jakefearsd/pressroom/releases) ·
-**License:** Apache 2.0 · **Java:** 25 · **Database:** PostgreSQL 18
+**License:** Apache 2.0 · **Java:** 25 · **Database:** PostgreSQL 19
 
 **Origins.** Pressroom is an independent fork of [Apache Roller](https://roller.apache.org), <!-- rebrand:keep -->
 which was created in 2002 and is maintained by the Apache Software Foundation.
@@ -161,7 +161,7 @@ sign-in, backup and restore, upgrades and troubleshooting.
 ## Technology
 
 Spring Boot 4.2 (executable WAR, embedded Tomcat 11) · Java 25 LTS · Spring
-MVC and Spring Security 7 · JPA with EclipseLink 5 · PostgreSQL 18 · Apache
+MVC and Spring Security 7 · JPA with EclipseLink 5 · PostgreSQL 19 · Apache
 Velocity for blog pages, a React admin UI (a few JSP pages remain) · Apache Lucene 10 ·
 commonmark-java with the OWASP HTML sanitizer · CodeMirror 6.
 

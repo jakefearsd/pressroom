@@ -103,7 +103,7 @@ bin/deploy-host.sh docker1 [VERSION]           # back up, upgrade, deploy.sh, ch
 
 ### Testing
 ```bash
-mvn test                        # all tests (need Docker: Testcontainers PostgreSQL 18)
+mvn test                        # all tests (need Docker: Testcontainers PostgreSQL 19)
 mvn test -Dtest=TestClassName   # one class
 mvn clean test && mvn jacoco:report -pl app  # coverage: app/target/site/jacoco/index.html
 mvn verify -Pit                 # browser ITs against the packaged WAR (docs/dev/browser-its.md)
@@ -149,7 +149,7 @@ Details and history: `docs/dev/quality-gates.md`, `docs/dev/build-and-ci.md`.
   together: `docs/dev/architecture.md`).
 - Spring MVC `@Controller`s on `*.rol` (plus `/api/*`, SEO patterns,
   `/newsletter/*`); JSP/JSTL admin UI with a homegrown tiles resolver;
-  Velocity for blog rendering; JPA/EclipseLink on **PostgreSQL 18 only**;
+  Velocity for blog rendering; JPA/EclipseLink on **PostgreSQL 19 only**;
   embedded Lucene.
 - **No static service locator.** Container-managed classes take
   `@Lazy Weblogger` in the constructor (the `@Lazy` is load-bearing);

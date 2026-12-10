@@ -18,7 +18,7 @@ notes are indexed in [`docs/dev/README.md`](docs/dev/README.md).
 |---|---|
 | JDK 25 | Exactly 25: the enforcer allows `[25,26)`. The project stays on 25 (LTS) until Java 29. |
 | Maven 3.9+ | |
-| Docker | Tests start PostgreSQL 18 in Testcontainers; `./pressroom dev` runs it in compose. |
+| Docker | Tests start PostgreSQL 19 in Testcontainers; `./pressroom dev` runs it in compose. |
 | `cwebp` (optional) | WebP renditions. Leave it off `PATH` when you measure coverage (see section 5). |
 
 You do not install Node. Maven downloads a pinned Node into `app/frontend/node/`

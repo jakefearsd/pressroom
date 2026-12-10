@@ -4,18 +4,19 @@
 
 Pressroom is **PostgreSQL-only** — one engine for dev, test and production.
 
-- **Development**: PostgreSQL 18 via `docker-compose.yml` (named volume; persists)
-- **Testing**: PostgreSQL 18 via Testcontainers, schema from the migration chain
-- **Production**: PostgreSQL 18 via `docker-compose.prod.yml`
+- **Development**: PostgreSQL 19 via `docker-compose.yml` (named volume; persists)
+- **Testing**: PostgreSQL 19 via Testcontainers, schema from the migration chain
+- **Production**: PostgreSQL 19 via `docker-compose.prod.yml`
 - **JNDI Name**: `jdbc/pressroom`
 
-**Four files name the server major, and `PostgresMajorPinTest` fails the build
-when they disagree**: both compose files, `PressroomPostgresContainer`
-(Testcontainers) and `it-selenium/pom.xml`. Drift once went unnoticed (digest vs bare tag): a suite green on a different major
+**Five places name the server major, and `PostgresMajorPinTest` fails the build
+when they disagree or when any says other than its `EXPECTED_MAJOR`**: both
+compose files, `PressroomPostgresContainer` (Testcontainers), `it-selenium/pom.xml`
+and the `Dockerfile`'s client floor. Drift once went unnoticed (digest vs bare tag): a suite green on a different major
 than production proves nothing about production.
 
-**The 18 image mounts its data one directory higher.** `PGDATA` is
-`/var/lib/postgresql/18/docker` and the declared `VOLUME` is the parent,
+**The 18+ images mount their data one directory higher.** `PGDATA` is
+`/var/lib/postgresql/<major>/docker` (19 since 0.22.0) and the declared `VOLUME` is the parent,
 `/var/lib/postgresql`, so both compose files mount *that*, not
 `/var/lib/postgresql/data`. One volume then holds successive majors side by
 side, which is what makes a later in-place `pg_upgrade --link` possible. A
@@ -25,7 +26,22 @@ is a major behind", which is why the test pins the path against the image.
 Production's volume is `pressroom-pgdata` (the 0.5.0 cutover copies it from
 the 0.4.x one, docs/dev/pressroom-cutover.md); **dev** uses `pressroom-pgdata18`
 (compose project `pressroom`, so `pressroom_pressroom-pgdata18`) because the old 16 cluster
-occupies the pre-rebrand volume `roller_roller-pgdata` (rebrand:keep).
+occupies the pre-rebrand volume `roller_roller-pgdata` (rebrand:keep). The dev
+volume name stays `pressroom-pgdata18` through the 19 upgrade: the volume holds
+one directory per major, and renaming it would strand existing dev data;
+`./pressroom` runs `deploy/deploy.sh --migrate-postgres-only` (a throwaway
+`.pressroom-dev-migrate/` holds its `.env` and dump folder, git-ignored) to
+move an 18 cluster into the same volume.
+
+**A major upgrade is a migration, and `deploy.sh` owns it** (docker_deployment.md,
+"Upgrading PostgreSQL across a major version"): the new image refuses a volume
+holding only the old cluster and leaves an empty directory, so `deploy.sh` dumps
+roles and database to `BACKUP_HOST_DIR`, restores into a new cluster, verifies
+row counts and role hashes, and fails closed, never touching the old directory.
+`DeployPostgresUpgradeScriptTest` pins it with a stubbed docker; the real thing
+was rehearsed on a scratch stack (0.21.7 compose, then the new files, then back).
+The nightly backup also writes `pressroom-globals-<ts>.sql` (roles), because a
+dump holds none.
 
 **`pg_dump` refuses a server newer than itself, and the app image is also the
 backup runner**, so its client floor is declared in the `Dockerfile` as

@@ -71,3 +71,4 @@ app/frontend/coverage/
 app/frontend/.eslintcache
 # tsc --incremental's state (npm run build), outside node_modules for the same reason.
 app/frontend/.tsbuildinfo
+.pressroom-dev-migrate/

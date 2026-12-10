@@ -1063,8 +1063,8 @@ comments on, per weblog.
 
 ## Backup and restore
 
-The `backup` service (the app image, which bakes in `postgresql-client` for
-`pg_dump`/`psql` alongside `tar` from the base image) runs
+The `backup` service (the app image, which bakes in `postgresql-client-19` for
+`pg_dump`/`pg_dumpall`/`psql` alongside `tar` from the base image) runs
 `/app/backup/loop.sh` (baked in from `deploy/backup/loop.sh`), a cron-less
 scheduler that wakes hourly and, once a day at `BACKUP_HOUR` (UTC), runs
 `/app/backup/backup.sh` (`deploy/backup/backup.sh`). It runs as root (`user:
@@ -1075,14 +1075,19 @@ the backup folder is root-owned (mode 0700), and the image's unprivileged
 1. `pg_dump -Fc` the database to `/backups/pressroom-<timestamp>.dump`.
    The dump is read back with `pg_restore -l` before it is published; one
    that cannot be listed fails the backup.
-2. `tar` the `mediafiles`/`uploads` volumes to
+2. `pg_dumpall --globals-only` to `/backups/pressroom-globals-<timestamp>.sql`:
+   the roles, with password hashes and LOGIN flags (a database dump holds
+   none, so `grafana_ro` would be lost on a restore into a fresh cluster).
+   It is published only if it holds the connecting role. The off-host copy
+   (`pressroom-backup-copy`) carries it like a dump.
+3. `tar` the `mediafiles`/`uploads` volumes to
    `/backups/volumes-<timestamp>.tar.gz`. The volumes are live, so a file
    that changes while tar reads it is expected and does not fail the run
    (tar's exit 1); a real tar failure (exit 2) does. The search index is not
    archived: the app rebuilds it from the database whenever it finds none.
-3. Deletes anything in `/backups` older than `BACKUP_RETENTION_DAYS`.
+4. Deletes anything in `/backups` older than `BACKUP_RETENTION_DAYS`.
 
-Both artifacts are written atomically: each is built under a `.tmp` suffix
+Every artifact is written atomically: each is built under a `.tmp` suffix
 and only `mv`'d to its final name once the write completes, so a backup
 killed mid-write (OOM, container restart, disk full) never leaves a
 truncated file sitting under a name a restore would trust — it leaves an
@@ -1181,6 +1186,18 @@ Full restore commands (with exact flags) live in the header comment of
 `deploy/backup/backup.sh` (baked into the image at `/app/backup/backup.sh`)
 — read that before restoring for real. Summary:
 
+**Roles** (only into a FRESH cluster: a new host or a lost volume; the running
+cluster has them). Restore the globals first. The bootstrap role exists
+already, so the one error `role "<POSTGRES_USER>" already exists` is expected
+and any other is not:
+
+```bash
+docker compose exec -T postgres bash -c '
+    export PGHOST=localhost PGUSER="${POSTGRES_USER}" PGPASSWORD="${POSTGRES_PASSWORD}"
+    psql -d postgres
+' < /path/on/host/to/pressroom-globals-<timestamp>.sql
+```
+
 **Database** (app must be stopped first):
 
 The restore command must be run as a single-quoted `bash -c '...'` INSIDE
@@ -1253,7 +1270,7 @@ docker run --rm \
     -v pressroom_pressroom-mediafiles:/data/mediafiles \
     -v pressroom_pressroom-uploads:/data/uploads \
     -v "$BACKUP_HOST_DIR":/backups:ro \
-    postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 \
+    postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e \
     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 docker compose up -d
 ```
@@ -1330,7 +1347,7 @@ that cost on every local `mvn` run.)
 > ```bash
 > sudo install -d -m 0700 /data/backups/pressroom
 > docker run --rm -v pressroom_pressroom-backups:/from:ro -v /data/backups/pressroom:/to \
->     postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 \
+>     postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e \
 >     sh -c 'cp -a /from/. /to/ && diff -rq /from /to'
 > echo 'BACKUP_HOST_DIR=/data/backups/pressroom' >> .env
 > ```
@@ -1423,31 +1440,70 @@ replaced: going back to the 0.4.x stack is the old directory's `rollback-pressro
 ### Upgrading PostgreSQL across a major version
 
 The server is pinned by digest, so a major upgrade is a deliberate edit to
-the compose file, never something a `deploy.sh` run does on its own. Two
-things move with it, and `PostgresMajorPinTest` fails the build if they
-disagree: the mount path (18 and later keep the cluster in
+the compose file and ships in a release (0.22.0 moved 18 to 19). Two things
+move with it, and `PostgresMajorPinTest` fails the build if they disagree:
+the mount path (18 and later keep the cluster in
 `/var/lib/postgresql/<major>/docker` and declare the parent as the volume,
 so the parent is what gets mounted) and the app image's client floor
 (`PG_CLIENT_MIN_MAJOR` in the `Dockerfile`, because that image also runs the
-nightly `pg_dump`).
+nightly `pg_dump`; the 19 client comes from the PGDG apt repository).
 
-The data does not upgrade in place just because a newer image starts: a
-cluster written by the old major is refused by the new image's entrypoint,
-which is the safe outcome rather than a silent re-initialisation. Pick one:
+A newer image started on a volume that holds only the older cluster
+**refuses to start** (the entrypoint's "old databases" error, exit 1) and
+leaves an empty `<major>/` directory behind. That is the safe outcome, not a
+silent re-initialisation, but a release that only moved the image would take
+the site down, so **`deploy.sh` does the migration itself**, before the stack
+starts, whenever the volume holds an older cluster and none of the image's
+major (`upgrade.sh` runs `deploy.sh`, so this is part of every upgrade). Every
+step prints a `==>` line:
 
-- **Dump and restore**, the simplest and the right choice at this size. Take
-  a fresh backup, plus a `pg_dumpall --globals-only` for the roles, which the
-  nightly backup does not cover. Stop everything but postgres, restore into a
-  new empty volume under the new image, then bring the stack up. Re-run the
-  `grafana_ro` password step from [The Grafana contract](#the-grafana-contract) afterwards if the roles
-  were not restored.
-- **`pg_upgrade --link`**, fast on a large database. It needs both majors'
-  binaries, so it runs from a purpose-built image rather than this stack, but
-  it does not have to copy data between volumes: one volume already holds
-  each major in its own directory.
+1. Stops every service that writes (everything but `postgres`).
+2. Dumps the old cluster into `BACKUP_HOST_DIR`, from the running old server
+   (or a temporary `postgres:<old major>` on the volume if it is not running):
+   `pressroom-preupgrade<old>-<stamp>.dump` (`pg_dump -Fc`),
+   `pressroom-globals-preupgrade<old>-<stamp>.sql` (`pg_dumpall
+   --globals-only`, every role with its password hash) and a `.verify.txt`
+   with every table's row count and every role's login flag and hash. The
+   dump is read back with `pg_restore -l` first.
+3. Builds the new cluster in a temporary server that mounts only the new
+   major's subdirectory of the volume (the new image will not initialise while
+   it can see the old cluster), with the same `POSTGRES_*` settings, restores
+   the roles (the bootstrap role exists already: that one error is expected,
+   any other fails the migration) and the database.
+4. Verifies the new cluster against the old: every table's row count, and every
+   role's `rolcanlogin` and `rolpassword` (so `grafana_ro`'s hand-set password
+   survives). Only then does the stack start.
 
-Rehearse either against a scratch copy of the stack first, and keep the old
-volume until the new cluster has served real traffic.
+**It fails closed.** Any failure deletes the half-built new directory (a marker
+file in the volume covers a run killed half way: the next deploy rebuilds),
+never touches the old cluster, exits non-zero and prints the rollback. The old
+cluster's directory (`/var/lib/postgresql/18/docker` in the volume) is **never
+modified or deleted by the script**.
+
+**Rollback** is redeploying the previous release (the `.bak-<stamp>` files
+`upgrade.sh` kept, then `./deploy.sh`, or `./upgrade.sh <previous version>`):
+its compose file runs PostgreSQL 18, which starts happily on a volume that also
+holds a `19/` directory, on the pre-upgrade data. Anything written after the
+upgrade is not in it.
+
+**Cleanup, manual and later**, once the new major has served real traffic for a
+while and a backup taken on it exists: remove the old cluster's directory from
+the volume.
+
+```bash
+docker run --rm -v pressroom_pressroom-pgdata:/var/lib/postgresql --entrypoint sh \
+    postgres:19 -c 'rm -rf /var/lib/postgresql/18'
+```
+
+(Check the volume's real name with `docker volume ls`, and keep the
+`preupgrade` dumps as long as you keep the backups they sit beside.) After
+that, a rollback to 0.21.x is a restore from a dump, not a redeploy.
+
+The alternative for a large database is `pg_upgrade --link`, which needs both
+majors' binaries and so runs from a purpose-built image; one volume already
+holds each major in its own directory. Either way, rehearse against a scratch
+copy of the stack first: `deploy.sh --no-pull` with images built locally, under
+its own `COMPOSE_PROJECT_NAME` and ports.
 
 ## Firewall
 
