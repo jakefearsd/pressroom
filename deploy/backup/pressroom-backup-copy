@@ -11,8 +11,9 @@
 #   1. refuses unless PRESSROOM_BACKUP_COPY_MOUNT (/data) is a mounted
 #      filesystem here: with nofail in fstab a missing disk leaves an empty
 #      folder on the system disk, and there is nothing true to copy from it
-#   2. rsyncs the finished dumps and media archives (pressroom-*.dump,
-#      volumes-*.tar.gz; never a .tmp still being written) over ssh, as
+#   2. rsyncs the finished dumps, role files and media archives
+#      (pressroom-*.dump, pressroom-globals-*.sql, volumes-*.tar.gz; never a
+#      .tmp still being written) over ssh, as
 #      0600 files in a 0700 folder: the dumps hold password hashes. The
 #      receiving end (pressroom-backup-receive, the forced command of the one
 #      key it accepts for this job) checks its own mount before writing,
@@ -26,8 +27,8 @@
 #      jakemon measures staleness from the last good run.
 #
 # The metric names bind jakemon (SimpleAgilityDecisionLog, SA-43). files and
-# bytes count every file held on the receiving end after its pruning (dumps
-# and archives); newest_dump is the newest pressroom-*.dump's modification
+# bytes count every file held on the receiving end after its pruning (dumps,
+# role files and archives); newest_dump is the newest pressroom-*.dump's modification
 # time, which rsync keeps on the copy.
 set -euo pipefail
 
@@ -90,13 +91,13 @@ mountpoint -q "${MOUNT}" || fail "${MOUNT} is not a mounted filesystem"
 [[ -d "${SRC}" && -r "${SRC}" ]] || fail "source folder ${SRC} does not exist or is not readable (run as root)"
 
 shopt -s nullglob
-src_files=("${SRC}"/pressroom-*.dump "${SRC}"/volumes-*.tar.gz)
+src_files=("${SRC}"/pressroom-*.dump "${SRC}"/pressroom-globals-*.sql "${SRC}"/volumes-*.tar.gz)
 src_dumps=("${SRC}"/pressroom-*.dump)
 (( ${#src_dumps[@]} > 0 )) || fail "no pressroom-*.dump in ${SRC} (is the backup service running?)"
 
 # --chmod with -p: the copies are 0600 in a 0700 folder whatever the source's modes.
 # No --delete (the receiver refuses one): the other host keeps its own history.
-rsync -rtp --chmod=D0700,F0600 --include='pressroom-*.dump' --include='volumes-*.tar.gz' --exclude='*' \
+rsync -rtp --chmod=D0700,F0600 --include='pressroom-*.dump' --include='pressroom-globals-*.sql' --include='volumes-*.tar.gz' --exclude='*' \
     -e "${RSH}" "${SRC}/" "${REMOTE}:" || fail "rsync to ${REMOTE} exited $?"
 
 listing=$(rsync --list-only --no-human-readable -e "${RSH}" "${REMOTE}:") \
@@ -105,7 +106,7 @@ declare -A held=()
 files=0
 bytes=0
 while read -r mode size _date _time name; do
-    [[ "${mode}" == -* && ( "${name}" == pressroom-*.dump || "${name}" == volumes-*.tar.gz ) ]] || continue
+    [[ "${mode}" == -* && ( "${name}" == pressroom-*.dump || "${name}" == pressroom-globals-*.sql || "${name}" == volumes-*.tar.gz ) ]] || continue
     size="${size//,/}"
     held["${name}"]="${size}"
     files=$(( files + 1 ))

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pressroom production backup -- single shot: pg_dump Pressroom's database,
-# tar the mediafiles/uploads volumes, then rotate anything older than
+# pg_dumpall --globals-only (the roles), tar the mediafiles/uploads volumes,
+# then rotate anything older than
 # BACKUP_RETENTION_DAYS. Pressroom's own data only: Umami's and listmonk's
 # databases are the back-office suite's to back up (wiki SA-15). Both artifacts are written atomically: pg_dump/tar
 # target "<final-name>.tmp" and a same-filesystem `mv` publishes it under
@@ -26,8 +27,26 @@
 #
 #   docker compose exec backup /app/backup/backup.sh
 #
+# A database dump holds no roles, so each run also writes
+# pressroom-globals-<timestamp>.sql (pg_dumpall --globals-only: every role with
+# its password hash and LOGIN flag, for instance grafana_ro, whose password was
+# set by hand and which jakemon's Grafana reads Pressroom through). The two
+# files of one run share the timestamp.
+#
 # RESTORE
 # =======
+#
+# Into a FRESH cluster (new host, lost volume), restore the roles first. The
+# bootstrap role already exists there, so one error, `role "<POSTGRES_USER>"
+# already exists`, is expected; any other error is not:
+#
+#   docker compose exec -T postgres bash -c '
+#     export PGHOST=localhost PGUSER="${POSTGRES_USER}" PGPASSWORD="${POSTGRES_PASSWORD}"
+#     psql -d postgres
+#   ' < /path/on/host/to/pressroom-globals-<timestamp>.sql
+#
+# then the database below. Into the running cluster the roles are already there
+# and the globals file is not needed.
 #
 # Database (drops and recreates objects in place -- take the app down first
 # with `docker compose stop app`).
@@ -55,7 +74,8 @@
 #   restore them (repo jakefearsd/backoffice).
 #
 #   (The dump is BACKUP_HOST_DIR/pressroom-<timestamp>.dump on the host,
-#   /backups/pressroom-<timestamp>.dump inside the backup container.)
+#   /backups/pressroom-<timestamp>.dump inside the backup container; the
+#   roles are pressroom-globals-<timestamp>.sql beside it.)
 #
 # Media/uploads volumes (stack must be down -- the archive extracts to
 # /data/... paths, matching the volume mount points). The search index is
@@ -76,7 +96,7 @@
 #     -v pressroom_pressroom-mediafiles:/data/mediafiles \
 #     -v pressroom_pressroom-uploads:/data/uploads \
 #     -v "$BACKUP_HOST_DIR":/backups:ro \
-#     postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 \
+#     postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e \
 #     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 #   docker compose up -d
 set -euo pipefail
@@ -113,6 +133,19 @@ DUMP_FILE="${BACKUP_DIR}/pressroom-${TIMESTAMP}.dump"
 dump_database "${DB_NAME}" "${DUMP_FILE}"
 echo "  database -> ${DUMP_FILE}"
 
+# The roles, beside the dump: a restore into a fresh cluster needs them first.
+# Published only once it reads back as a roles file (it names the connecting
+# role), like the dump above: an empty or truncated file is no backup.
+GLOBALS_FILE="${BACKUP_DIR}/pressroom-globals-${TIMESTAMP}.sql"
+pg_dumpall --globals-only -f "${GLOBALS_FILE}.tmp"
+if ! grep -q "^CREATE ROLE ${PGUSER};" "${GLOBALS_FILE}.tmp"; then
+    echo "  globals: the file just written holds no CREATE ROLE ${PGUSER}; not published." >&2
+    rm -f "${GLOBALS_FILE}.tmp"
+    exit 1
+fi
+mv "${GLOBALS_FILE}.tmp" "${GLOBALS_FILE}"
+echo "  globals  -> ${GLOBALS_FILE}"
+
 # The volumes are live: the app writes media while this reads them. GNU tar
 # exits 1 for "file changed as we read it" (the archive is written, that
 # file's copy may be torn) and 2 for a real failure. Under set -e the 1
@@ -135,6 +168,7 @@ echo "  volumes  -> ${VOLUMES_FILE}"
 echo "Rotating backups older than ${RETENTION_DAYS} day(s)..."
 find "${BACKUP_DIR}" -maxdepth 1 -type f \
     \( -name 'pressroom-*.dump' -o -name '*-[0-9]*T[0-9]*Z.dump' \
+       -o -name 'pressroom-globals-*.sql' \
        -o -name 'volumes-*.tar.gz' -o -name '*.tmp' \) \
     -mtime "+${RETENTION_DAYS}" -print -delete
 

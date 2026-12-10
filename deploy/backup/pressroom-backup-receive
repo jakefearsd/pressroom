@@ -36,7 +36,7 @@ esac
 "${RRSYNC}" -no-del "${DEST}"
 rc=$?
 if (( rc == 0 && writing == 1 )); then
-    find "${DEST}" -maxdepth 1 -type f \( -name 'pressroom-*.dump' -o -name 'volumes-*.tar.gz' \) \
+    find "${DEST}" -maxdepth 1 -type f \( -name 'pressroom-*.dump' -o -name 'pressroom-globals-*.sql' -o -name 'volumes-*.tar.gz' \) \
         -mtime +"${KEEP_DAYS}" -delete
 fi
 exit "${rc}"

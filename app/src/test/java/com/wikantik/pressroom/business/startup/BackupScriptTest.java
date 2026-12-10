@@ -60,6 +60,16 @@ class BackupScriptTest {
                   shift
                 done
                 """);
+        ScriptRun.stub(bin, "pg_dumpall", """
+                echo "pg_dumpall host=$PGHOST user=$PGUSER $*" >> "$STUB_LOG"
+                [[ "${STUB_GLOBALS_RC:-0}" -eq 0 ]] || exit "${STUB_GLOBALS_RC}"
+                while [[ $# -gt 0 ]]; do
+                  if [[ "$1" == "-f" ]]; then
+                    if [[ -n "${STUB_GLOBALS_NO_ROLES:-}" ]]; then echo "-- empty" > "$2"; else printf 'CREATE ROLE %s;\nCREATE ROLE grafana_ro;\n' "$PGUSER" > "$2"; fi
+                  fi
+                  shift
+                done
+                """);
         ScriptRun.stub(bin, "psql", """
                 echo "psql host=$PGHOST user=$PGUSER $*" >> "$STUB_LOG"
                 [[ "$PGHOST" != "${STUB_DOWN_HOST:-}" ]] || exit 2
@@ -107,8 +117,9 @@ class BackupScriptTest {
 
         assertEquals(0, r.exit(), r.out());
         List<String> names = published();
-        assertEquals(2, names.size(), names.toString());
+        assertEquals(3, names.size(), names.toString());
         assertTrue(names.stream().anyMatch(n -> n.matches("pressroom-\\d{8}T\\d{6}Z\\.dump")), names.toString());
+        assertTrue(names.stream().anyMatch(n -> n.matches("pressroom-globals-\\d{8}T\\d{6}Z\\.sql")), names.toString());
         assertTrue(names.stream().anyMatch(n -> n.matches("volumes-\\d{8}T\\d{6}Z\\.tar\\.gz")), names.toString());
         assertTrue(r.out().contains("Backup complete"), r.out());
         List<String> calls = ScriptRun.log(log()).lines()
@@ -190,5 +201,83 @@ class BackupScriptTest {
 
         assertNotEquals(0, r.exit(), r.out());
         assertFalse(published().stream().anyMatch(n -> n.endsWith(".dump")), published().toString());
+    }
+
+    // ---------------------------------------------------------------------
+    // Roles (pg_dumpall --globals-only): pg_dump never carries them
+    // ---------------------------------------------------------------------
+
+    /**
+     * A database dump holds no roles, so a restore into a fresh cluster lost
+     * grafana_ro and its hand-set LOGIN password. The globals file is written
+     * beside every dump, with the same timestamp, so the pair is one backup.
+     */
+    @Test
+    void theGlobalsAreWrittenBesideTheDumpWithTheSameStamp() throws Exception {
+        ScriptRun.Result r = backup();
+
+        assertEquals(0, r.exit(), r.out());
+        String dump = published().stream().filter(n -> n.endsWith(".dump")).findFirst().orElseThrow();
+        String stamp = dump.replaceAll("pressroom-(.*)\\.dump", "$1");
+        assertTrue(published().contains("pressroom-globals-" + stamp + ".sql"), published().toString());
+        assertTrue(Files.readString(backups.resolve("pressroom-globals-" + stamp + ".sql"))
+                .contains("CREATE ROLE grafana_ro"));
+        assertTrue(r.out().contains("globals  -> "), r.out());
+        List<String> calls = ScriptRun.log(log()).lines().filter(l -> l.startsWith("pg_dumpall ")).toList();
+        assertEquals(1, calls.size(), calls.toString());
+        assertTrue(calls.get(0).startsWith("pg_dumpall host=postgres user=pressroom "), calls.toString());
+        assertTrue(calls.get(0).contains("--globals-only"), calls.toString());
+    }
+
+    /** Atomic like the dump: written to .tmp and renamed, never visible half-written. */
+    @Test
+    void theGlobalsAreWrittenToATmpFileAndPublishedByRename() throws Exception {
+        ScriptRun.Result r = backup();
+
+        assertEquals(0, r.exit(), r.out());
+        String call = ScriptRun.log(log()).lines().filter(l -> l.startsWith("pg_dumpall ")).findFirst().orElseThrow();
+        assertTrue(call.matches(".* -f \\S*pressroom-globals-\\d{8}T\\d{6}Z\\.sql\\.tmp.*"), call);
+        assertFalse(published().stream().anyMatch(n -> n.endsWith(".tmp")), published().toString());
+    }
+
+    @Test
+    void aFailedGlobalsDumpFailsTheBackupAndPublishesNoGlobals() throws Exception {
+        env.put("STUB_GLOBALS_RC", "1");
+
+        ScriptRun.Result r = backup();
+
+        assertNotEquals(0, r.exit(), r.out());
+        assertFalse(published().stream().anyMatch(n -> n.startsWith("pressroom-globals-")), published().toString());
+        assertFalse(r.out().contains("Backup complete"), r.out());
+    }
+
+    /** A globals file with no CREATE ROLE is not a roles backup: it is not published. */
+    @Test
+    void aGlobalsFileThatHoldsNoRolesIsNotPublished() throws Exception {
+        env.put("STUB_GLOBALS_NO_ROLES", "1");
+
+        ScriptRun.Result r = backup();
+
+        assertNotEquals(0, r.exit(), r.out());
+        assertFalse(published().stream().anyMatch(n -> n.startsWith("pressroom-globals-")), published().toString());
+    }
+
+    /** Retention treats the globals like the dumps: old ones go, recent ones stay. */
+    @Test
+    void oldGlobalsFilesAreRotatedWithTheDumps() throws Exception {
+        Path old = Files.writeString(backups.resolve("pressroom-globals-20200101T000000Z.sql"), "x");
+        Path oldDump = Files.writeString(backups.resolve("pressroom-20200101T000000Z.dump"), "x");
+        Path recent = Files.writeString(backups.resolve("pressroom-globals-20991231T000000Z.sql"), "x");
+        java.nio.file.attribute.FileTime longAgo = java.nio.file.attribute.FileTime.from(
+                java.time.Instant.now().minus(java.time.Duration.ofDays(40)));
+        Files.setLastModifiedTime(old, longAgo);
+        Files.setLastModifiedTime(oldDump, longAgo);
+
+        ScriptRun.Result r = backup();
+
+        assertEquals(0, r.exit(), r.out());
+        assertFalse(Files.exists(old), "the old globals file is pruned: " + published());
+        assertFalse(Files.exists(oldDump), published().toString());
+        assertTrue(Files.exists(recent), "a recent one stays: " + published());
     }
 }

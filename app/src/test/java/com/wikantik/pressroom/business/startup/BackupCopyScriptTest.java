@@ -151,6 +151,46 @@ class BackupCopyScriptTest {
         assertTrue(r.out().contains("Pressroom backup copy complete"), r.out());
     }
 
+    /**
+     * The roles file (pressroom-globals-*.sql) is a backup like the dump: a
+     * restore into a fresh cluster needs it, and it holds password hashes. It
+     * is copied privately, verified by size, counted, and pruned by the
+     * receiver on its own schedule; it is not a dump, so it never sets the
+     * newest-dump gauge.
+     */
+    @Test
+    void theRolesFileIsCopiedPrivatelyVerifiedCountedAndPrunedLikeTheDumps() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant dumpTime = now.minus(3, ChronoUnit.HOURS);
+        backup("pressroom-20261207T030000Z.dump", "dump", dumpTime);
+        backup("pressroom-globals-20261207T030000Z.sql", "CREATE ROLE grafana_ro;", now);
+        Path ancient = Files.writeString(dest.resolve("pressroom-globals-20260801T030000Z.sql"), "old");
+        Files.setLastModifiedTime(ancient, FileTime.from(now.minus(120, ChronoUnit.DAYS)));
+
+        ScriptRun.Result r = copy();
+
+        assertEquals(0, r.exit(), r.out());
+        assertEquals("CREATE ROLE grafana_ro;", Files.readString(dest.resolve("pressroom-globals-20261207T030000Z.sql")));
+        assertEquals("rw-------", perms(dest.resolve("pressroom-globals-20261207T030000Z.sql")));
+        assertFalse(Files.exists(ancient), "older than 90 days: pruned by the receiver");
+        Map<String, String> m = metrics();
+        assertEquals("2", m.get("pressroom_backup_copy_files"), "the dump and the roles file");
+        assertEquals(String.valueOf("dump".length() + "CREATE ROLE grafana_ro;".length()), m.get("pressroom_backup_copy_bytes"));
+        assertEquals(String.valueOf(dumpTime.getEpochSecond()), m.get("pressroom_backup_copy_newest_dump_timestamp_seconds"));
+    }
+
+    @Test
+    void aRolesFileWhoseCopyDiffersInSizeFails() throws Exception {
+        backup("pressroom-20261207T030000Z.dump", "dump", Instant.now());
+        backup("pressroom-globals-20261207T030000Z.sql", "CREATE ROLE grafana_ro;", Instant.now());
+        env.put("STUB_SHRINK", "pressroom-globals-20261207T030000Z.sql");
+
+        ScriptRun.Result r = copy();
+
+        assertEquals(1, r.exit(), r.out());
+        assertTrue(r.out().contains("pressroom-globals-20261207T030000Z.sql") && r.out().contains("bytes"), r.out());
+    }
+
     @Test
     void aMissingDiskOnThisHostFailsLoudlyAndWritesNothing() throws Exception {
         backup("pressroom-20261207T030000Z.dump", "dump", Instant.now());
