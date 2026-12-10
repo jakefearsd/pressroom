@@ -62,7 +62,7 @@ class ItHarnessPomTest {
     }
 
     /**
-     * postgres:18 declares {@code VOLUME /var/lib/postgresql} (16 and earlier
+     * postgres:19 declares {@code VOLUME /var/lib/postgresql} (16 and earlier
      * declared {@code /var/lib/postgresql/data}), so every
      * run gets an anonymous volume. docker-maven-plugin's removeVolumes
      * defaults to false, which made this the one leak that did not need an

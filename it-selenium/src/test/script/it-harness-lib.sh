@@ -345,7 +345,7 @@ it_describe_pid() {
 }
 
 # it_remove_container <name> -- idempotent, and always with -v: the IT postgres
-# container is anonymous-volume-backed (postgres:18 declares VOLUME
+# container is anonymous-volume-backed (postgres:19 declares VOLUME
 # /var/lib/postgresql), so removing it without -v orphans a volume per run.
 it_remove_container() {
     local name="${1:-}"

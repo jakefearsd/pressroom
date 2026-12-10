@@ -64,19 +64,23 @@ x-logging: &logging
 services:
 
   postgres:
-    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-pressroom}
       POSTGRES_USER: ${POSTGRES_USER:-pressroom}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
-      # 18 keeps the cluster in a version-specific subdirectory
-      # (/var/lib/postgresql/18/docker) and declares the PARENT as its VOLUME,
-      # so the parent is what gets mounted. One volume then holds successive
-      # majors side by side, which is what makes an in-place `pg_upgrade
-      # --link` possible later. A pre-18 cluster must never be mounted here:
-      # the entrypoint refuses to start on it rather than re-initialising.
+      # 18 and later keep the cluster in a version-specific subdirectory
+      # (/var/lib/postgresql/19/docker) and declare the PARENT as their
+      # VOLUME, so the parent is what gets mounted. One volume then holds
+      # successive majors side by side: after a major upgrade the old
+      # cluster stays in its own directory (18/docker), which is the
+      # rollback. deploy.sh does the upgrade (dump and restore, verified);
+      # started by hand on a volume holding only the previous major, the new
+      # image refuses ("old databases") and leaves an empty directory behind.
+      # A pre-18 cluster must never be mounted here: the entrypoint refuses
+      # to start on it rather than re-initialising.
       # PostgresMajorPinTest pins this path against the image's major.
       - pressroom-pgdata:/var/lib/postgresql
     healthcheck:

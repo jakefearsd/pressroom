@@ -31,12 +31,12 @@ name: pressroom
 services:
 
   postgres:
-    # Pinned by digest (postgres:18 at time of pin). Testcontainers uses the
+    # Pinned by digest (postgres:19 at time of pin). Testcontainers uses the
     # same major version — see PressroomPostgresContainer.
     #
-    # Production (docker-compose.prod.yml) runs the same major, 18
+    # Production (docker-compose.prod.yml) runs the same major, 19
     # (PostgresMajorPinTest keeps every pin on one major).
-    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     ports:
       # 5433 on the host: 5432 is commonly taken by a locally-installed
       # PostgreSQL. Override with DEV_DB_PORT if 5433 is busy too. Deliberately
@@ -56,14 +56,18 @@ services:
       # Named volume, not a bind mount: dev content survives restarts and
       # `docker compose down`. Use `docker compose down -v` to wipe it.
       #
-      # Mounted at /var/lib/postgresql, NOT /var/lib/postgresql/data: 18 moved
-      # its data directory to a version-specific subdirectory (18/docker) and
-      # declares the parent as its VOLUME. An old-layout cluster found at the
+      # Mounted at /var/lib/postgresql, NOT /var/lib/postgresql/data: 18 and
+      # later keep the data in a version-specific subdirectory (19/docker) and
+      # declare the parent as their VOLUME. An old-layout cluster found at the
       # legacy path makes the entrypoint refuse to start, on purpose.
       #
-      # The volume is also renamed, so the 16 cluster in the old volume is left
-      # untouched as the rollback. Remove it once 18 has proven itself (it was
-      # named for the project's former name, so `docker volume ls` finds it):
+      # The volume name says 18 for history and stays: it holds one directory
+      # per major (18/docker, 19/docker, ...), and keeping the name keeps the
+      # existing dev data reachable. `./pressroom` migrates an 18 cluster to
+      # 19 into the same volume (deploy/deploy.sh --migrate-postgres-only); the
+      # 18 directory is left as the rollback. The 16 cluster in the pre-rebrand
+      # volume is likewise untouched; remove it once you do not need it (the
+      # volume is named for the project's former name):
       #   docker volume rm roller_roller-pgdata   (rebrand:keep)
       - pressroom-pgdata18:/var/lib/postgresql
     healthcheck:

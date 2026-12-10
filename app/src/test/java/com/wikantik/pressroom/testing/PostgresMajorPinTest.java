@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -69,6 +70,14 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 class PostgresMajorPinTest {
 
+    /**
+     * The major every pin must name. Moving PostgreSQL is a deliberate act:
+     * change this with the pins, in one commit, together with the migration
+     * path in deploy/deploy.sh (a volume holding the previous major's cluster
+     * is refused by the new image, not upgraded).
+     */
+    private static final int EXPECTED_MAJOR = 19;
+
     /** The major at which the image's data directory moved up one level. */
     private static final int VERSIONED_DATA_DIR_SINCE = 18;
 
@@ -102,6 +111,49 @@ class PostgresMajorPinTest {
         assertEquals(1, Set.copyOf(majors.values()).size(),
                 "every place that names PostgreSQL must name the same major, or the suite "
                         + "proves nothing about the engine production runs: " + majors);
+    }
+
+    /**
+     * The pins agreeing with each other is not enough (they could all lag),
+     * so the one major is stated here and every pin, the app image's client
+     * floor included, is held to it: any single one saying 18 fails.
+     */
+    @Test
+    void everyPinNamesTheExpectedMajor() throws IOException {
+        Map<String, Integer> majors = new LinkedHashMap<>();
+        majors.put("docker-compose.yml", majorIn(postgresImage(DEV_COMPOSE), IMAGE_MAJOR,
+                "docker-compose.yml postgres image"));
+        majors.put("docker-compose.prod.yml", majorIn(postgresImage(PROD_COMPOSE), IMAGE_MAJOR,
+                "docker-compose.prod.yml postgres image"));
+        majors.put("PressroomPostgresContainer", majorIn(read(CONTAINER_SOURCE), CONTAINER_IMAGE,
+                "PressroomPostgresContainer's IMAGE constant"));
+        majors.put("it-selenium/pom.xml", majorIn(read(IT_POM), IT_IMAGE,
+                "it-selenium's it.postgres.image property"));
+        majors.put("Dockerfile PG_CLIENT_MIN_MAJOR", majorIn(read(DOCKERFILE), CLIENT_FLOOR,
+                "Dockerfile PG_CLIENT_MIN_MAJOR"));
+
+        majors.forEach((place, major) -> assertEquals(EXPECTED_MAJOR, major,
+                place + " must name PostgreSQL " + EXPECTED_MAJOR + ": " + majors));
+    }
+
+    /**
+     * Ubuntu 26.04 ships client 18 and no 19; the 19 client comes from the
+     * PGDG apt repository, which must be reached with a signed key and
+     * pinned to the release's own suite, or the floor above is a build that
+     * cannot succeed (or one that trusts an unsigned source).
+     */
+    @Test
+    void theAppImageInstallsTheMatchingClientFromPgdgWithASignedKey() throws IOException {
+        String dockerfile = read(DOCKERFILE);
+
+        assertTrue(dockerfile.contains("postgresql-client-" + EXPECTED_MAJOR),
+                "the Dockerfile must install postgresql-client-" + EXPECTED_MAJOR);
+        assertTrue(dockerfile.contains("apt.postgresql.org") && dockerfile.contains("resolute-pgdg"),
+                "the client comes from the PGDG repository's resolute-pgdg suite");
+        assertTrue(dockerfile.contains("signed-by="),
+                "the PGDG source must be bound to its signing key (signed-by=), never trusted bare");
+        assertFalse(Pattern.compile("(?m)^[^#\n]*install[^#\n]*\bpostgresql-client\s").matcher(dockerfile).find(),
+                "the unversioned postgresql-client is Ubuntu's 18: the versioned package is the one to install");
     }
 
     @Test

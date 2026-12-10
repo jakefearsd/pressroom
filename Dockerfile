@@ -81,21 +81,37 @@ FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d
 # rendition ladder when absent, so this is an enhancement, not a hard
 # dependency -- but production should always have it.
 #
-# postgresql-client provides psql/createdb for /app/provision.sh and pg_dump
-# for the nightly backup loop -- this one image is the app, the provisioner and
-# the backup runner, because those are exactly the roles needing the WAR or a
-# PostgreSQL client. The version assertion is load-bearing: pg_dump refuses a
-# server newer than itself, so a base-image change that dropped the client
-# below the server's major would break backups silently at 03:00 rather than
-# at build time. It has already moved once without a signal: the base image
-# became Ubuntu 26.04, taking the client from 16 to 18.
-RUN apt-get update && apt-get install -y --no-install-recommends curl webp postgresql-client \
+# postgresql-client-19 provides psql/createdb for /app/provision.sh and pg_dump,
+# pg_dumpall and pg_restore for the nightly backup loop -- this one image is the
+# app, the provisioner and the backup runner, because those are exactly the
+# roles needing the WAR or a PostgreSQL client. The version assertion is
+# load-bearing: pg_dump refuses a server newer than itself, so a base-image
+# change that dropped the client below the server's major would break backups
+# silently at 03:00 rather than at build time. It has already moved once
+# without a signal: the base image became Ubuntu 26.04, taking the client from
+# 16 to 18. Ubuntu 26.04 carries no 19, so the client comes from the PGDG apt
+# repository (apt.postgresql.org), bound to its signing key with signed-by and
+# pinned to the release's own suite, resolute-pgdg. The key is checked against
+# the published fingerprint (B97B0AFC AA1A47F0 44F244A0 7FCC7D46 ACCC4CF8) before
+# apt trusts it; gnupg is only there for that check and is removed again.
+# The versioned package on purpose: the unversioned postgresql-client is
+# Ubuntu's 18, and /usr/bin/pg_dump (pg_wrapper) runs the newest one installed.
+RUN apt-get update && apt-get install -y --no-install-recommends curl webp gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        | grep -q '^fpr:::::::::B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8:' \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt resolute-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-19 \
+    && apt-get purge -y --auto-remove gnupg \
     && rm -rf /var/lib/apt/lists/*
 
 # DECLARED rather than buried in a regular expression's bounds, so
 # PostgresMajorPinTest can check it against the major the compose files
 # actually run. Raise this and the server image together.
-ARG PG_CLIENT_MIN_MAJOR=18
+ARG PG_CLIENT_MIN_MAJOR=19
 
 # Separate RUN on purpose. Chaining this onto the install with `&& ... || exit`
 # makes a failed apt-get report the pg_dump version message instead of its own,

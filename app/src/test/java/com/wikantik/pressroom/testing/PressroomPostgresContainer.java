@@ -45,7 +45,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public final class PressroomPostgresContainer {
 
     /** Pinned to match docker-compose.yml. Public so {@link UmamiContainer} and the script tests run the same engine. */
-    public static final String IMAGE = "postgres:18";
+    public static final String IMAGE = "postgres:19";
 
     private static volatile PostgreSQLContainer container;
 

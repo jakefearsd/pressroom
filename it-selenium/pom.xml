@@ -76,7 +76,7 @@ limitations under the License.
         <it.db.user>pressroom</it.db.user>
         <it.db.password>pressroom</it.db.password>
         <it.db.container-alias>pressroom-it-postgres</it.db.container-alias>
-        <it.postgres.image>postgres:18</it.postgres.image>
+        <it.postgres.image>postgres:19</it.postgres.image>
 
         <!-- The OIDC provider SsoSignInIT signs readers in through. It joins
              PostgreSQL under docker-maven-plugin (pg-start starts every image
@@ -479,7 +479,7 @@ limitations under the License.
                         <phase>post-integration-test</phase>
                         <goals><goal>stop</goal></goals>
                         <configuration>
-                            <!-- postgres:18 declares VOLUME /var/lib/postgresql (16 and
+                            <!-- postgres:19 declares VOLUME /var/lib/postgresql (16 and
                                  earlier declared /var/lib/postgresql/data), so
                                  Docker creates an anonymous volume for every IT run.
                                  removeVolumes defaults to false, which means a
