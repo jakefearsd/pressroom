@@ -433,18 +433,21 @@ class SecurityConfigTest {
     }
 
     @Test
-    void rootScriptsAndStylesAreNoLongerIgnoredByTheSecurityChain() throws Exception {
+    void rootScriptsAndStylesAreNoLongerIgnoredByTheSecurityChain() {
         // Nothing is served at /scripts or /styles any more (front-end assets live under
-        // /pressroom-ui/), so the paths are ordinary: an anonymous request meets the chain.
+        // /pressroom-ui/), so the paths are ordinary: they meet a chain with filters, where an
+        // ignored path (/images) meets an empty one.
+        assertTrue(chainFor("/images/foo.png").getFilters().isEmpty(), "/images stays ignored");
         for (String path : new String[] {"/scripts/foo.js", "/styles/foo.css"}) {
-            mockMvc.perform(get(path))
-                    .andExpect(result -> {
-                        int status = result.getResponse().getStatus();
-                        org.junit.jupiter.api.Assertions.assertTrue(
-                                (status >= 300 && status < 400) || status == 401 || status == 403,
-                                path + " must reach the security chain, got " + status);
-                    });
+            assertFalse(chainFor(path).getFilters().isEmpty(), path + " must reach the security chain");
         }
+    }
+
+    private static SecurityFilterChain chainFor(String path) {
+        org.springframework.mock.web.MockHttpServletRequest request =
+                new org.springframework.mock.web.MockHttpServletRequest("GET", path);
+        return context.getBean(FilterChainProxy.class).getFilterChains().stream()
+                .filter(c -> c.matches(request)).findFirst().orElseThrow();
     }
 
     // ------------------------------------------------------- editor access
