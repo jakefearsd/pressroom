@@ -202,6 +202,8 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   const [error, setError] = useState<unknown>(null);
   const [removing, setRemoving] = useState<EntryView | null>(null);
   const [confirmBulk, setConfirmBulk] = useState(false);
+  // From the click until the editor opens on the copy (or the refusal shows): a second click would make a second copy.
+  const [duplicating, setDuplicating] = useState(false);
   const bulk = useBulk<EntryView>();
 
   const refresh = () => Promise.all([
@@ -232,6 +234,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
 
   const duplicate = async (entry: EntryView) => {
     reset();
+    setDuplicating(true);
     try {
       const copy = await call(api.POST('/v1/weblogs/{handle}/entries/{id}/duplicate', path(entry.id ?? '')));
       void refresh();
@@ -240,6 +243,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       });
     } catch (failure) {
       setError(failure);
+      setDuplicating(false);
     }
   };
 
@@ -375,7 +379,8 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                   <td>
                     {isAuthor ? null : (
                       <button type="button" className="btn btn-link p-0 align-baseline border-0"
-                              aria-label={`${t('generic.duplicate')}: ${title}`} onClick={() => { void duplicate(entry); }}>
+                              aria-label={`${t('generic.duplicate')}: ${title}`} disabled={duplicating}
+                              onClick={() => { void duplicate(entry); }}>
                         <span className="bi bi-files" aria-hidden="true" title={t('generic.duplicate')} />
                       </button>
                     )}

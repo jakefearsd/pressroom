@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { useNavigate } from 'react-router';
 import { Entries } from '../../../src/admin/screens/Entries';
 import { BLOG, meHandler, metaHandler, problem, renderScreen, server, useMockApi, whereIs } from './harness';
@@ -207,6 +207,21 @@ describe('Entries', () => {
     await user.click(await screen.findByRole('button', { name: 'Duplicate: First post' }));
     await waitFor(() => { expect(screen.getByText('the editor')).toBeInTheDocument(); });
     expect(await whereIs()).toBe('/weblogs/blog/entries/copy');
+  });
+
+  it('sends one duplicate for a double click: two copies otherwise', async () => {
+    let posted = 0;
+    server.use(http.post(`${BLOG}/entries/e1/duplicate`, async () => {
+      posted += 1;
+      await delay(100);
+      return HttpResponse.json({ id: 'copy', title: 'Copy of First post' }, { status: 201 });
+    }));
+    const user = userEvent.setup();
+    show();
+    await user.dblClick(await screen.findByRole('button', { name: 'Duplicate: First post' }));
+    await waitFor(() => { expect(posted).toBe(1); });
+    await new Promise((resolve) => { setTimeout(resolve, 250); });
+    expect(posted).toBe(1);
   });
 
   it('says why a duplicate was refused, in place', async () => {

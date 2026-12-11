@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n/messages';
+import { useModal } from './useModal';
 
 /**
  * The modal around a small form (the add/edit-category dialog): a ConfirmDialog with a body
  * that is a form, a footer note for the form's own feedback, and a confirm that can be
- * disabled. Focus starts on the first field, Escape cancels, and focus returns afterwards.
+ * disabled. Focus starts on the first field, Escape cancels, Tab stays inside, and focus returns afterwards.
  */
 export function FormDialog({ title, children, note, saveLabel, saveDisabled = false, onSave, onCancel }: {
   title: string;
@@ -21,29 +22,15 @@ export function FormDialog({ title, children, note, saveLabel, saveDisabled = fa
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const before = document.activeElement;
-    body.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCancel();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (before instanceof HTMLElement) {
-        before.focus();
-      }
-    };
-  }, [onCancel]);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModal(dialog, onCancel, () => body.current?.querySelector<HTMLElement>('input, select, textarea'));
 
   return createPortal(
     <>
       <div className="modal fade show" style={{ display: 'block' }} tabIndex={-1} role="dialog"
            aria-modal="true" aria-labelledby={titleId}>
         <div className="modal-dialog modal-lg">
-          <div className="modal-content">
+          <div className="modal-content" ref={dialog}>
             <div className="modal-header">
               <p id={titleId} className="modal-title">{title}</p>
             </div>

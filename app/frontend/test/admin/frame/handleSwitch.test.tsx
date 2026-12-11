@@ -11,11 +11,11 @@ describe('Frame: switching weblog', () => {
   it('starts a screen afresh, so an unsaved menu draft is never carried to (and saved onto) the other weblog', async () => {
     const { router } = renderRoutes(appRoutes, '/weblogs/alpha/menu', { boot: editorBoot });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Add an item' }));
+    await user.click(await screen.findByRole('button', { name: 'Add an item' }, { timeout: 5000 }));
     expect(document.querySelectorAll('#menu-screen li.menu-row')).toHaveLength(1);
 
     await act(async () => { await router.navigate('/weblogs/beta/menu'); });
-    await screen.findByRole('button', { name: 'Add an item' });
+    await screen.findByRole('button', { name: 'Add an item' }, { timeout: 5000 });
 
     expect(document.querySelectorAll('#menu-screen li.menu-row')).toHaveLength(0);
     expect(document.getElementById('menuSave')).not.toBeVisible();

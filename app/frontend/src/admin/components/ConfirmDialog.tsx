@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n/messages';
+import { useModal } from './useModal';
 
 export interface ConfirmDialogProps {
   /** The question, in the modal header (like comments.bulkDeleteConfirm). */
@@ -18,36 +19,22 @@ export interface ConfirmDialogProps {
 /**
  * The one confirmation modal, replacing every data-confirm: the shape of Comments.jsp's
  * comments-delete-modal. The text is React text, so an apostrophe cannot fail it open;
- * focus starts on Cancel, Escape cancels, and focus returns to what had it.
+ * focus starts on Cancel, Escape cancels, Tab stays inside, and focus returns to what had it.
  */
 export function ConfirmDialog({ title, children, confirmLabel, tone = 'danger', onConfirm, onCancel }: ConfirmDialogProps) {
   const t = useT();
   const titleId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const before = document.activeElement;
-    cancel.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCancel();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (before instanceof HTMLElement) {
-        before.focus();
-      }
-    };
-  }, [onCancel]);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModal(dialog, onCancel, () => cancel.current);
 
   return createPortal(
     <>
       <div className="modal fade show" style={{ display: 'block' }} tabIndex={-1} role="dialog"
            aria-modal="true" aria-labelledby={titleId}>
         <div className="modal-dialog">
-          <div className="modal-content">
+          <div className="modal-content" ref={dialog}>
             <div className="modal-header">
               <p id={titleId} className="modal-title">{title}</p>
             </div>
