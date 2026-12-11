@@ -11,6 +11,7 @@ import { CropEditor } from './CropEditor';
 import type { CropRect } from './crop';
 import { FocalPicker, type Focal } from './FocalPicker';
 import { isCroppable, isImage, libraryPath, splitTags, thumbnailUrl } from './shared';
+import { copyText } from '../../lib/clipboard';
 
 const CONTROL_IDS: Record<string, string> = {
   name: 'mfedit_bean_name', description: 'mfedit_bean_description', altText: 'mfedit_bean_altText',
@@ -89,7 +90,7 @@ function CopyField({ id, value, label }: { id: string; value: string; label: str
       <input type="text" id={id} size={57} value={value} readOnly />
       <button className={`btn btn-secondary btn-sm clipbutton${copied ? ' copied' : ''}`} type="button"
               aria-label={t('generic.copyToClipboard')}
-              onClick={() => { void navigator.clipboard.writeText(value).then(() => { setCopied(true); }, () => undefined); }}>
+              onClick={() => { void copyText(value).then((done) => { if (done) { setCopied(true); } }); }}>
         {label}
       </button>
     </>

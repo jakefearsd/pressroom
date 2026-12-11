@@ -140,6 +140,20 @@ describe('My tokens', () => {
     await waitFor(() => { expect(screen.getAllByRole('button', { name: 'Copy' })[0]).toHaveClass('copied'); });
   });
 
+  it('still copies the secret on a plain-http origin, where there is no async clipboard', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
+    document.execCommand = vi.fn(() => true);
+    server.use(http.post(`${API}/tokens`, () => HttpResponse.json({ token: SECRET, info: { id: 't3' } }, { status: 201 })));
+    renderPeople('/profile/tokens', editorBoot);
+    await user.type(await screen.findByLabelText('Label'), 'Deploy');
+    await user.click(screen.getByRole('button', { name: 'Create token' }));
+    await screen.findByLabelText('Token');
+    await user.click(screen.getAllByRole('button', { name: 'Copy' })[0] as HTMLElement);
+    await waitFor(() => { expect(screen.getAllByRole('button', { name: 'Copy' })[0]).toHaveClass('copied'); });
+    expect(document.execCommand).toHaveBeenCalledWith('copy');
+  });
+
   it('puts a refused label on the label field and the problem in place, minting nothing', async () => {
     const user = userEvent.setup();
     server.use(http.post(`${API}/tokens`, () => problem(400, 'request.invalidFields', 'Give the token a label.',

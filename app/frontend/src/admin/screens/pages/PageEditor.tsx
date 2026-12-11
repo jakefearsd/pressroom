@@ -25,6 +25,7 @@ import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
 import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
+import { copyText } from '../../lib/clipboard';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -284,9 +285,11 @@ function PageForm({ handle, page, onSaved }: {
     : `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewPage=${encodeURIComponent(page.id)}`;
   const copy = () => {
     if (publicUrl !== undefined) {
-      void navigator.clipboard.writeText(publicUrl).then(() => {
-        setCopied(true);
-        setTimeout(() => { setCopied(false); }, 1500);
+      void copyText(publicUrl).then((done) => {
+        if (done) {
+          setCopied(true);
+          setTimeout(() => { setCopied(false); }, 1500);
+        }
       });
     }
   };
