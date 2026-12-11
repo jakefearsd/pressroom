@@ -454,31 +454,21 @@ public final class Utilities {
     }
 
     /**
-     * @param tag
-     * @return
+     * Reduces a tag to the characters a tag may hold: letters (any script), digits, underscore and
+     * hyphen. Everything else, punctuation, symbols and whitespace, is dropped silently. The rule
+     * keeps a tag addressable in a URL ({@code +} is tag-AND there and {@code %} an escape). Works
+     * by code point, so a supplementary letter survives whole.
+     *
+     * @param tag the raw tag
+     * @return the tag without any other character, possibly empty
      */
     public static String stripInvalidTagCharacters(String tag) {
         Objects.requireNonNull(tag);
 
         StringBuilder sb = new StringBuilder();
-        char[] charArray = tag.toCharArray();
-        for (char c : charArray) {
-            // fast-path exclusions quotes and commas are obvious
-            // 34 = double-quote, 44 = comma
-            switch (c) {
-            case 34:
-            case 44:
-                continue;
-            default:
-                // every other character falls through to the filter below
-                break;
-            }
-
-            if ((33 <= c && c <= 126) || Character.isUnicodeIdentifierPart(c)
-                    || Character.isUnicodeIdentifierStart(c)) {
-                sb.append(c);
-            }
-        }
+        tag.codePoints()
+                .filter(cp -> Character.isLetterOrDigit(cp) || cp == '_' || cp == '-')
+                .forEach(sb::appendCodePoint);
         return sb.toString();
     }
 

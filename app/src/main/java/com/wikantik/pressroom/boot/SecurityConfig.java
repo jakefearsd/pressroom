@@ -168,13 +168,15 @@ public class SecurityConfig {
     }
 
     /**
-     * Static assets under {@code /images/**}, {@code /scripts/**} and
-     * {@code /styles/**} skip the security filter chain entirely rather than
-     * merely being granted {@code permitAll()} inside it.
+     * Static assets under {@code /images/**} skip the security filter chain
+     * entirely rather than merely being granted {@code permitAll()} inside it.
+     * Nothing is served at the root {@code /scripts} or {@code /styles} (the
+     * front-end assets live under {@code /pressroom-ui/}), so those names are
+     * ordinary, reserved against weblog handles in {@code pressroomProtectedUrls}.
      */
     @Bean
     public WebSecurityCustomizer webSecurityCustomizer() {
-        return web -> web.ignoring().requestMatchers("/images/**", "/scripts/**", "/styles/**");
+        return web -> web.ignoring().requestMatchers("/images/**");
     }
 
     /**

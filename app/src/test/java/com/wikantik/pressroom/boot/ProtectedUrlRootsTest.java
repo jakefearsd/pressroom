@@ -29,6 +29,17 @@ class ProtectedUrlRootsTest {
     }
 
     @Test
+    void rootsNoWeblogMayTakeAreReservedButNotOnCustomDomains() {
+        List<String> app = Arrays.asList(WebloggerConfig
+                .getProperty("rendering.weblogMapper.appProtectedUrls").split(","));
+        for (String name : List.of("scripts", "styles", "error", "admin", "login", "logout", "feed", "actuator", "sso")) {
+            assertTrue(roots().contains(name), name + " is reserved against weblog handles");
+            org.junit.jupiter.api.Assertions.assertFalse(app.contains(name),
+                    name + " is no application root, so a custom domain's own path of that name stays its content");
+        }
+    }
+
+    @Test
     void newsletterRootIsReserved() {
         assertTrue(roots().contains("newsletter"),
                 "a weblog handled 'newsletter' would shadow /newsletter/subscribe");

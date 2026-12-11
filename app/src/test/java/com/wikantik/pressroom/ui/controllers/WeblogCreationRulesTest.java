@@ -83,6 +83,20 @@ class WeblogCreationRulesTest {
         assertNull(WeblogCreationRules.mayCreate(user(), context(true, true)));
     }
 
+    /** The shipped list, not a stub: every name here would shadow or confuse an application path. */
+    @Test
+    void theShippedReservedNamesAreRefusedIgnoringCase() throws Exception {
+        WeblogCreationRules.Context shipped = new WeblogCreationRules.Context(true, true, "A-Za-z0-9",
+                com.wikantik.pressroom.config.ProtectedPaths.site(), List.of("journal"), users, weblogs, pages);
+        for (String handle : List.of("scripts", "styles", "error", "admin", "login", "logout", "feed", "actuator", "sso")) {
+            for (String variant : List.of(handle, handle.toUpperCase(java.util.Locale.ROOT))) {
+                assertEquals(List.of("createWeblog.error.reservedHandle"),
+                        WeblogCreationRules.check(bean(variant), shipped).stream().map(v -> v.messageKey()).toList(),
+                        variant);
+            }
+        }
+    }
+
     @Test
     void reservedPathsAreRefusedIgnoringCase() throws Exception {
         for (String handle : List.of("api", "API", "Search", "page", "mine")) {

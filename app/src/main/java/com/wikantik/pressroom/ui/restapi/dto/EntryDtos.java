@@ -299,7 +299,9 @@ public final class EntryDtos {
                     + "2026-03-01T09:30, or an instant with Z or an offset (2026-03-01T08:30:00Z, the form "
                     + "an entry is read back with). Publishing without one means now; SCHEDULED needs one.")
             String pubTime,
-            @Schema(description = "The entry's tags. On update, replaces the whole set.")
+            @Schema(description = "The entry's tags. On update, replaces the whole set. A tag holds only letters, digits, "
+                    + "underscore and hyphen, lower-cased; any other character is dropped silently (\"s&p\" is stored as "
+                    + "\"sp\") and a tag left empty is dropped.")
             List<String> tags,
             @Schema(description = "The search-result title: replaces the whole <title> and og:title. At most 60 characters, "
                     + "the length a search result shows; write one, not a copy of the title and not the title cut "

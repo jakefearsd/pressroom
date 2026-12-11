@@ -421,13 +421,28 @@ class SecurityConfigTest {
         // redirected to login even though nothing serves them as an MVC
         // handler in this test (DispatcherServlet 404s -- that is fine, the
         // point is "not 3xx-to-login").
-        for (String path : new String[] {"/images/foo.png", "/scripts/foo.js", "/styles/foo.css"}) {
+        for (String path : new String[] {"/images/foo.png"}) {
             mockMvc.perform(get(path))
                     .andExpect(result -> {
                         int status = result.getResponse().getStatus();
                         org.junit.jupiter.api.Assertions.assertTrue(status < 300 || status >= 400,
                                 "Expected " + path + " to bypass the security filter chain entirely "
                                         + "(WebSecurityCustomizer.ignoring()), but got a redirect: " + status);
+                    });
+        }
+    }
+
+    @Test
+    void rootScriptsAndStylesAreNoLongerIgnoredByTheSecurityChain() throws Exception {
+        // Nothing is served at /scripts or /styles any more (front-end assets live under
+        // /pressroom-ui/), so the paths are ordinary: an anonymous request meets the chain.
+        for (String path : new String[] {"/scripts/foo.js", "/styles/foo.css"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(result -> {
+                        int status = result.getResponse().getStatus();
+                        org.junit.jupiter.api.Assertions.assertTrue(
+                                (status >= 300 && status < 400) || status == 401 || status == 403,
+                                path + " must reach the security chain, got " + status);
                     });
         }
     }

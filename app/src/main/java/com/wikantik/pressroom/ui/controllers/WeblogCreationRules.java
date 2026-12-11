@@ -26,8 +26,10 @@ import com.wikantik.pressroom.ui.controllers.util.UIUtils;
 /**
  * Who may create a weblog, and what a new weblog's handle, name, theme,
  * locale and zone must be: one home for the Create Weblog page and
- * {@code POST /api/v1/weblogs}. Creation only: a weblog that already exists
- * under a handle now reserved keeps working.
+ * {@code POST /api/v1/weblogs}. Creation only: this class does not touch an existing weblog, but
+ * one that already holds a handle since reserved is no longer served at {@code /<handle>} on the
+ * site host (the request mapper skips every reserved first segment, see
+ * {@code WeblogRequestMapperProtectedUrlsTest}); on its own custom domain it is unaffected.
  */
 public final class WeblogCreationRules {
 
