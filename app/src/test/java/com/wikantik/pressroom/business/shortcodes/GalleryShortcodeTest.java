@@ -441,4 +441,46 @@ class GalleryShortcodeTest {
         assertEquals("[gallery dir=\"ghost\"]", rendered,
                 "null from the handler is the SPI's visible-failure signal");
     }
+
+    @Test
+    void everyExifFieldRidesTheLightboxAnchorWhenPresent() {
+        MediaFile photo = image("mf-1", "hawk.jpg", 100, 100);
+        photo.setExifCamera("NIKON Z 6");
+        photo.setExifLens("NIKKOR 24-70");
+        photo.setExifExposure("1/250s");
+        photo.setExifAperture("f/2.8");
+        photo.setExifIso(400);
+        photo.setExifFocalLength("50mm");
+
+        String html = render(Map.of("dir", "album"));
+
+        assertTrue(html.contains(" data-exif-camera=\"NIKON Z 6\""), html);
+        assertTrue(html.contains(" data-exif-lens=\"NIKKOR 24-70\""), html);
+        assertTrue(html.contains(" data-exif-exposure=\"1/250s\""), html);
+        assertTrue(html.contains(" data-exif-aperture=\"f/2.8\""), html);
+        assertTrue(html.contains(" data-exif-iso=\"400\""), html);
+        assertTrue(html.contains(" data-exif-focal=\"50mm\""), html);
+    }
+
+    @Test
+    void anImageExactlyAsWideAsALadderRungIsListedOnceNotTwice() {
+        image("mf-1", "hawk.jpg", 960, 640);
+
+        String html = render(Map.of("dir", "album"));
+
+        assertTrue(html.contains(" srcset=\"" + BASE + "mf-1?w=480 480w, " + BASE + "mf-1 960w\""),
+                "the original is the 960w candidate; a rung of the same width would repeat it:\n" + html);
+    }
+
+    @Test
+    void anAuthorRowHeightSnapsToTheNearestLadderRung() {
+        image("mf-1", "hawk.jpg", 1200, 800);
+
+        assertTrue(render(Map.of("dir", "album", "row", "100")).startsWith("<div class=\"jgrid jgrid-h160\">"));
+        assertTrue(render(Map.of("dir", "album", "row", "190")).startsWith("<div class=\"jgrid jgrid-h200\">"));
+        assertTrue(render(Map.of("dir", "album", "row", "230")).startsWith("<div class=\"jgrid jgrid-h200\">"),
+                "equidistant from 200 and 260: the lower rung wins");
+        assertTrue(render(Map.of("dir", "album", "row", "300")).startsWith("<div class=\"jgrid jgrid-h320\">"));
+        assertTrue(render(Map.of("dir", "album", "row", "9999")).startsWith("<div class=\"jgrid jgrid-h400\">"));
+    }
 }

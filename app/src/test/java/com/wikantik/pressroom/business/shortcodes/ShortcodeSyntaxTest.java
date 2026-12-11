@@ -38,4 +38,12 @@ class ShortcodeSyntaxTest {
 
         assertEquals(List.of("faq{x=1}|body", "cta{url=u}|null"), seen);
     }
+
+    @Test
+    void aSelfCloseSlashIsNeverPartOfABareChildValue() {
+        assertEquals(java.util.List.of(java.util.Map.of("lat", "48.8", "lng", "2.3")),
+                ShortcodeSyntax.childTags("[pin lat=48.8 lng=2.3/]", "pin"));
+        assertEquals(java.util.List.of(java.util.Map.of("lat", "48.8", "lng", "2.3")),
+                ShortcodeSyntax.childTags("[pin lat=48.8 lng=2.3 /]", "pin"));
+    }
 }
