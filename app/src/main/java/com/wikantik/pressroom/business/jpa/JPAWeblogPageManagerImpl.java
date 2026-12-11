@@ -53,6 +53,9 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
 
     private static final Logger log = LoggerFactory.getLogger(JPAWeblogPageManagerImpl.class);
 
+    /** Width of a redirect rule's source_path and target_path column (V028). */
+    private static final int REDIRECT_PATH_WIDTH = 255;
+
     private static final String LOCK_PAGE_CONTENT =
             "SELECT content FROM pressroom_weblogpage WHERE id = ?1 FOR UPDATE";
 
@@ -130,6 +133,7 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         }
         page.setSlug(slug);
         checkParent(page);
+        checkRedirectPathsFit(page);
         // The rename check inside persist reads the loaded slug, and the
         // revision the loaded content: both before the baseline moves.
         persist(page);
@@ -289,6 +293,25 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         // fails the save.
         IndexManager index = pressroom.getIndexManager();
         strategy.runAfterCommit(() -> index.reindexPage(page));
+    }
+
+    /**
+     * The rename or move this save makes mints or re-points a redirect, whose
+     * paths are {@code varchar(255)} with a leading slash. A page path that
+     * does not fit is refused here, before anything is written, rather than
+     * failing at commit with a database error.
+     */
+    private void checkRedirectPathsFit(WeblogPage page) throws WebloggerException {
+        String loadedSlug = page.getLoadedSlug();
+        if (loadedSlug == null) {
+            return;
+        }
+        String newPath = page.getPath();
+        String oldPath = loadedPath(page, loadedSlug);
+        if (!oldPath.equals(newPath) && Math.max(oldPath.length(), newPath.length()) + 1 > REDIRECT_PATH_WIDTH) {
+            throw new WebloggerException("page path is too long to keep a redirect for (at most "
+                    + (REDIRECT_PATH_WIDTH - 1) + " characters): " + newPath);
+        }
     }
 
     /**
