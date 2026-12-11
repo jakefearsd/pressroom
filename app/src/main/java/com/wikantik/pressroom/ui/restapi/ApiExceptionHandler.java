@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi;
 
+import java.sql.SQLException;
 import jakarta.servlet.http.HttpServletRequest;
 import com.wikantik.pressroom.business.AnchorLockTimeoutException;
 import com.wikantik.pressroom.business.UploadLimits;
@@ -196,7 +197,39 @@ public class ApiExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiProblem> handleUnexpected(Exception ex, HttpServletRequest request) {
+        String sqlState = sqlStateOf(ex);
+        if (UNIQUE_VIOLATION.equals(sqlState)) {
+            // Two writes of one unique key raced past the application's own check; the database's key
+            // refused the loser at commit. The key's name and values stay in the log.
+            log.info("Unique key refused a write at {}: {}", request.getRequestURI(), ex.getMessage());
+            return handleApiException(ApiException.problem(ProblemCode.RESOURCE_CONFLICT, ex), request);
+        }
+        if (sqlState != null && sqlState.startsWith(DATA_EXCEPTION_CLASS)) {
+            // A value the database cannot hold (NUL, a date or number out of range, text past its column)
+            // that no rule refused first. Kept at WARN with its stack: a rule is missing, even if the
+            // caller can fix the request.
+            log.warn("Database refused a value (SQLSTATE {}) at {}", sqlState, request.getRequestURI(), ex);
+            return handleApiException(ApiException.problem(ProblemCode.REQUEST_INVALID, ex), request);
+        }
         log.error("Unhandled API exception at {}", request.getRequestURI(), ex);
         return handleApiException(ApiException.internalError(), request);
+    }
+
+    private static final String UNIQUE_VIOLATION = "23505";
+
+    /** SQLSTATE class 22: data exception. */
+    private static final String DATA_EXCEPTION_CLASS = "22";
+
+    /** The first SQLSTATE found in {@code ex}'s cause chain, or null. */
+    private static String sqlStateOf(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && sql.getSQLState() != null) {
+                return sql.getSQLState();
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return null;
     }
 }
