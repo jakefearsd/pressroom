@@ -765,10 +765,16 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 .append(" AND e.status = ").append(params.bind(PubStatus.PUBLISHED));
 
         if (next) {
-            whereClause.append(" AND e.pubTime > ").append(params.bind(current.getPubTime()));
+        // Chronological order is (pubTime, id): entries sharing a publication
+        // time (an import, a batch) are neighbours of one another, not skipped.
+            whereClause.append(" AND (e.pubTime > ").append(params.bind(current.getPubTime()))
+                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
+                    .append(" AND e.id > ").append(params.bind(current.getId())).append("))");
         } else if (current.getPubTime() != null) {
             // pub time null if current article not yet published, in Draft view
-            whereClause.append(" AND e.pubTime < ").append(params.bind(current.getPubTime()));
+            whereClause.append(" AND (e.pubTime < ").append(params.bind(current.getPubTime()))
+                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
+                    .append(" AND e.id < ").append(params.bind(current.getId())).append("))");
         }
 
         if (catName != null) {
@@ -783,7 +789,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             whereClause.append(" AND e.locale like ").append(params.bind(locale + '%'));
         }
 
-        whereClause.append(next ? " ORDER BY e.pubTime ASC" : " ORDER BY e.pubTime DESC");
+        whereClause.append(next ? " ORDER BY e.pubTime ASC, e.id ASC" : " ORDER BY e.pubTime DESC, e.id DESC");
         TypedQuery<WeblogEntry> query = strategy.getDynamicQuery(
                 "SELECT e FROM WeblogEntry e WHERE " + whereClause, WeblogEntry.class);
         params.setOn(query);
@@ -835,7 +841,10 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             column = "e.pubTime";
         }
         String direction = wesc.getSortOrder() == WeblogEntrySearchCriteria.SortOrder.ASCENDING ? "ASC " : "DESC ";
-        return " ORDER BY " + column + " " + direction;
+        // id last: rows that tie on the column (entries imported with one
+        // time, trashed in one sweep) would otherwise come back in any order,
+        // and an offset page could repeat one and skip another.
+        return " ORDER BY " + column + " " + direction + ", e.id " + direction;
     }
 
     /**
