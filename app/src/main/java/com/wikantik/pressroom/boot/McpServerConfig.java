@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
@@ -57,7 +58,8 @@ public class McpServerConfig {
     @Bean
     public HttpServletStatelessServerTransport mcpTransport() {
         return HttpServletStatelessServerTransport.builder()
-                .jsonMapper(new JacksonMcpJsonMapper(JsonMapper.builder().build()))
+                .jsonMapper(new JacksonMcpJsonMapper(
+                        JsonMapper.builder().addMixIn(Throwable.class, ThrowableInternalsMixIn.class).build()))
                 .messageEndpoint(ENDPOINT)
                 // the supplier runs per request, after bootstrap
                 .httpHeaderValidator(new McpOriginValidator(
@@ -66,6 +68,15 @@ public class McpServerConfig {
                 .contextExtractor(request ->
                         McpTransportContext.create(Map.of(McpEndpointServlet.REQUEST_KEY, request)))
                 .build();
+    }
+
+    /**
+     * The SDK writes a refused message by serialising the exception it built, and a mapper writes a
+     * Throwable whole: its stack trace, cause and localised message went to the caller. Only
+     * {@code jsonRpcError} (the code and message) is the answer.
+     */
+    @JsonIgnoreProperties({"stackTrace", "cause", "suppressed", "localizedMessage", "message"})
+    interface ThrowableInternalsMixIn {
     }
 
     /**
