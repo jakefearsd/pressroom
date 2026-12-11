@@ -135,4 +135,12 @@ class SiteDirectoryControllerTest {
         String description = (String) model.getAttribute("metaDescription");
         assertEquals("A site of blogs. " + "It has a long description that goes on. ".repeat(3).trim(), description);
     }
+
+    /** The directory is a list of links, not content to rank: not indexed, links followed. */
+    @Test
+    void theDirectoryIsNoindexButItsLinksAreFollowed() throws Exception {
+        controller.show(ControllerTestFixture.requestFor(null), model);
+
+        assertEquals("noindex, follow", model.getAttribute("robots"));
+    }
 }

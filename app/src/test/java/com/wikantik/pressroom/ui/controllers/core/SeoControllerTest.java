@@ -121,18 +121,101 @@ class SeoControllerTest {
     // --- robots.txt ---
 
     @Test
-    void robotsAllowsEverythingAndAdvertisesTheSitemapIndex() {
+    void robotsKeepsCrawlersOutOfTheUselessPathsAndAdvertisesTheSitemapIndex() {
         ResponseEntity<String> response = controller.robots(new MockHttpServletRequest());
 
         assertEquals(200, response.getStatusCode().value());
         String body = response.getBody();
         assertNotNull(body);
-        assertTrue(body.contains("User-agent: *"),
-                "robots.txt must address all crawlers:\n" + body);
-        assertTrue(body.contains("Disallow:\n"),
-                "robots.txt must allow everything (empty Disallow):\n" + body);
+        assertTrue(body.startsWith("User-agent: *\n"), "the all-crawlers group comes first:\n" + body);
+        // Every entry carries the context path: robots paths are host-root-relative.
+        for (String path : List.of(
+                "/pressroom/pressroom-ui/app", "/pressroom/pressroom-ui/authoring/",
+                "/pressroom/pressroom-ui/admin/", "/pressroom/pressroom-ui/login",
+                "/pressroom/pressroom-ui/logout", "/pressroom/pressroom-ui/forgotPassword",
+                "/pressroom/pressroom-ui/resetPassword", "/pressroom/pressroom-ui/account",
+                "/pressroom/pressroom-ui/install", "/pressroom/pressroom-ui/rendering/comments",
+                "/pressroom/pressroom-ui/rendering/contact", "/pressroom/pressroom_j_security_check",
+                "/pressroom/roller-ui/", "/pressroom/api/", "/pressroom/newsletter/", // rebrand:keep
+                "/pressroom/search?", "/pressroom/*/search?")) {
+            assertTrue(body.contains("\nDisallow: " + path + "\n"), path + " is disallowed:\n" + body);
+        }
+        assertFalse(body.contains("\nDisallow:\n"), "no longer allow-all:\n" + body);
         assertTrue(body.contains("Sitemap: " + ABSOLUTE_CONTEXT + "/sitemap.xml"),
                 "robots.txt must point at the absolute sitemap index URL:\n" + body);
+    }
+
+    /** What readers, search engines and the sitemap need stays crawlable. */
+    @Test
+    void robotsDoesNotDisallowWhatReadersAndTheSitemapNeed() {
+        String body = controller.robots(new MockHttpServletRequest()).getBody();
+        assertNotNull(body);
+        String allCrawlers = body.substring(0, body.indexOf("\n\n"));
+        for (String needed : List.of(
+                "/pressroom/pressroom-ui/scripts/pressroom-content.js",
+                "/pressroom/pressroom-ui/scripts/pressroom-map.css",
+                "/pressroom/pressroom-ui/styles/x.css", "/pressroom/pressroom-ui/images/x.png",
+                "/pressroom/pressroom-ui/siteDirectory.rol",
+                "/pressroom/pressroom-ui/rendering/media-resources/x.jpg",
+                "/pressroom/pressroom-ui/rendering/feed", "/pressroom/images/blocks/icons.css",
+                "/pressroom/themes/journal/x.css", "/pressroom/webjars/photoswipe/1/x.css",
+                "/pressroom/sitemap.xml", "/pressroom/sitemap-someblog.xml", "/pressroom/",
+                "/pressroom/someblog/", "/pressroom/someblog/entry/x", "/pressroom/someblog/tags/x",
+                "/pressroom/someblog/category/x", "/pressroom/someblog/feed/entries/atom",
+                "/pressroom/someblog/page/journal.css", "/pressroom/someblog/resource/a.jpg",
+                "/pressroom/searchlight/", "/pressroom/someblog/search-tips")) {
+            for (String line : allCrawlers.split("\n")) {
+                if (line.startsWith("Disallow: ")) {
+                    assertFalse(blocks(line.substring("Disallow: ".length()), needed),
+                            line + " would block " + needed);
+                }
+            }
+        }
+        // ... while the checker does bite on a search result page.
+        assertTrue(blocks("/pressroom/*/search?", "/pressroom/someblog/search?q=x"));
+        assertFalse(allCrawlers.contains("Disallow: /\n"), "nothing is blocked wholesale:\n" + body);
+    }
+
+    /** Robots matching as crawlers read it: prefix match, {@code *} wildcard, trailing {@code $}. */
+    private static boolean blocks(String pattern, String path) {
+        String regex = java.util.regex.Pattern.quote(pattern)
+                .replace("*", "\\E.*\\Q");
+        if (pattern.endsWith("$")) {
+            regex = regex.substring(0, regex.length() - "$\\E".length()) + "\\E$";
+        }
+        return java.util.regex.Pattern.compile("^" + regex).matcher(path).find();
+    }
+
+    /** SEO-tool and backlink crawlers only; search engines and AI crawlers are not named. */
+    @Test
+    void robotsBlocksOnlySeoToolCrawlersByName() {
+        String body = controller.robots(new MockHttpServletRequest()).getBody();
+        assertNotNull(body);
+        for (String bot : List.of("AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "BLEXBot", "PetalBot",
+                "DataForSeoBot")) {
+            assertTrue(body.contains("User-agent: " + bot + "\n"), bot + ":\n" + body);
+        }
+        assertTrue(body.contains("User-agent: DataForSeoBot\nDisallow: /\n"), body);
+        for (String other : List.of("Googlebot", "Bingbot", "GPTBot", "ClaudeBot", "CCBot", "PerplexityBot",
+                "Google-Extended", "OAI-SearchBot")) {
+            assertFalse(body.contains(other), other + " is a business decision, not named:\n" + body);
+        }
+    }
+
+    @Test
+    void robotsAtTheRootContextCarriesNoPrefix() {
+        WebloggerRuntimeConfig.setRelativeContextURL("");
+        try {
+            String body = controller.robots(new MockHttpServletRequest()).getBody();
+            assertNotNull(body);
+            assertTrue(body.contains("\nDisallow: /pressroom-ui/authoring/\n"), body);
+            assertTrue(body.contains("\nDisallow: /api/\n"), body);
+            assertTrue(body.contains("\nDisallow: /search?\n"), body);
+            assertTrue(body.contains("\nDisallow: /*/search?\n"), body);
+            assertFalse(body.contains("Disallow: /pressroom/"), "no context path to add:\n" + body);
+        } finally {
+            WebloggerRuntimeConfig.setRelativeContextURL("/pressroom");
+        }
     }
 
     /**

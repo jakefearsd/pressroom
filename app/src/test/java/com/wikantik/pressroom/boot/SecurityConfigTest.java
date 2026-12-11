@@ -168,6 +168,8 @@ class SecurityConfigTest {
                 "/pressroom-ui/admin/userAdmin.rol",
                 "/pressroom-ui/admin/globalConfig.rol",
                 "/pressroom-ui/setup.rol",
+                "/pressroom-ui/authoring/preview",
+                "/stubblog/entry/hello",
                 "/rewrite-status",
                 "/api/v1/probe",
                 "/api/mcp",
@@ -222,6 +224,26 @@ class SecurityConfigTest {
         if (context != null) {
             context.close();
         }
+    }
+
+    /**
+     * Framing is governed by the HTTP header, not by the theme's meta policy
+     * (a meta policy cannot carry frame-ancestors, and a browser logs an error
+     * for it): a rendered reader page and the editor's preview, which the
+     * editor frames on the same origin, both leave the chain with
+     * {@code X-Frame-Options: SAMEORIGIN}.
+     */
+    @Test
+    void readerPagesAndPreviewsCarryXFrameOptionsSameOrigin() throws Exception {
+        mockMvc.perform(get("/stubblog/entry/hello"))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertEquals("SAMEORIGIN",
+                        result.getResponse().getHeader("X-Frame-Options")));
+        mockMvc.perform(get("/pressroom-ui/authoring/preview")
+                        .with(user("editorUser").authorities(new SimpleGrantedAuthority("editor"))))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertEquals("SAMEORIGIN",
+                        result.getResponse().getHeader("X-Frame-Options")));
     }
 
     /**

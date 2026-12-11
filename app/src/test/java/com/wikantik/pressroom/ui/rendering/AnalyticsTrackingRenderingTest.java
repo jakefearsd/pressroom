@@ -53,14 +53,14 @@ class AnalyticsTrackingRenderingTest {
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; base-uri 'self'; connect-src 'self'; "
-                    + "form-action 'self'; frame-ancestors 'none'\">";
+                    + "form-action 'self'\">";
 
     private static final String CSP_JOURNAL =
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; "
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; font-src 'self'; base-uri 'self'; "
-                    + "connect-src 'self'; form-action 'self'; frame-ancestors 'none'\">";
+                    + "connect-src 'self'; form-action 'self'\">";
 
     /**
      * The engaged script (SA-42) that follows the tracker tag. Its behaviour is

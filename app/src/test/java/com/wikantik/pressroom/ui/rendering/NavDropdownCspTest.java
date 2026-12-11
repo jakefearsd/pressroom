@@ -48,6 +48,34 @@ class NavDropdownCspTest {
     private static final Path THEMES = Paths.get("src/main/webapp/themes");
     private static final Pattern HANDLER = Pattern.compile("\\son[a-z]+\\s*=", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * A meta policy cannot carry {@code frame-ancestors}: browsers ignore it and
+     * log a console error on every page. Framing is governed by the
+     * X-Frame-Options header (SecurityConfig), so no template's meta policy
+     * names the directive.
+     */
+    @Test
+    void noMetaPolicyCarriesFrameAncestors() throws IOException {
+        Pattern meta = Pattern.compile("<meta\\s+http-equiv=\"Content-Security-Policy\"[^>]*>");
+        List<String> offenders = new ArrayList<>();
+        int seen = 0;
+        for (Path root : List.of(VELOCITY, THEMES)) {
+            try (var files = Files.walk(root)) {
+                for (Path vm : files.filter(f -> f.toString().endsWith(".vm")).toList()) {
+                    Matcher m = meta.matcher(Files.readString(vm, StandardCharsets.UTF_8));
+                    while (m.find()) {
+                        seen++;
+                        if (m.group().contains("frame-ancestors")) {
+                            offenders.add(vm.toString());
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(seen > 20, "the scan found the meta policies: " + seen);
+        assertEquals(List.of(), offenders);
+    }
+
     /** The macros of the dropdown, each from its opening line to its closing line. */
     @Test
     void theDropdownMacrosCarryNoScriptAndNoInlineHandler() throws IOException {

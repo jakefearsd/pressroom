@@ -79,6 +79,9 @@ public class SiteDirectoryController extends BaseController {
         // A public page a search engine reads: head.jsp emits this.
         model.addAttribute("metaDescription", Excerpts.fit(
                 WebloggerRuntimeConfig.getProperty("site.description"), SeoLimits.DESCRIPTION_MAX));
+        // A list of links, not content to rank: head.jsp emits noindex by default, and
+        // this keeps the links followed.
+        model.addAttribute("robots", "noindex, follow");
         // Only an admin is offered the way to pick a front-page weblog.
         User user = getAuthenticatedUser(request);
         model.addAttribute("userIsAdmin", user != null && isGlobalAdmin(user));

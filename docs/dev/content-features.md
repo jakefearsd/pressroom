@@ -37,6 +37,19 @@ resolves through the index at the end of `CLAUDE.md`.
 - `SeoController` serves `/robots.txt`, `/sitemap.xml` (index) and
   `/sitemap-<handle>.xml` (via `*.xml`; a middle-wildcard servlet pattern is
   illegal).
+- **Crawl policy** (`SeoController#robots`, every path prefixed with the context
+  path): all crawlers are kept out of the admin app and its `.rol` screens,
+  sign-in/out, password reset, installer, the reader account page, the form POST
+  endpoints (comments, contact, reader state, newsletter, form-login), `/api/` (API
+  and MCP), legacy `/roller-ui/` <!-- rebrand:keep -->, the editor's preview and search-result pages
+  (`/search?`, `/<handle>/search?`: a crawl trap). Never disallow what a reader page
+  needs to render (`/pressroom-ui/scripts|styles|images`, themes, webjars, media
+  resources) or the site directory. SEO-tool/backlink crawlers (AhrefsBot, SemrushBot,
+  MJ12bot, DotBot, BLEXBot, PetalBot, DataForSeoBot) are blocked outright; search
+  engines and AI crawlers are deliberately NOT named (a business decision). The
+  JSP pages also carry `<meta name="robots" content="noindex">`, emitted once by
+  `tiles/head.jsp` (a controller overrides it with the `robots` model attribute;
+  the site directory says `noindex, follow`).
 - **The per-weblog sitemap is cheap on purpose** (it was 42% of CPU and 59%
   of DB time under load, as ~3% of requests). Three layers, in order:
   `If-Modified-Since` at or after `weblog.lastModified` answers 304 before

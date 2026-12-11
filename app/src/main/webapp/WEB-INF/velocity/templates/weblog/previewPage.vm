@@ -18,13 +18,11 @@ assets right instead.
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    ## templates/weblog/page.vm's policy with frame-ancestors 'self' rather
-    ## than 'none': this document is meant to be framed by the editor, on the
-    ## same origin. That is the policy of a page this shell stands in for when
-    ## the theme has no page template of its own; a theme whose pages carry
-    ## another policy (frontpage's _page, a custom theme's own templates) is
-    ## previewed under this one until it ships a _previewPage.
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'">
+    ## The policy is the published page's, byte-identical, so a preview never
+    ## renders under a policy the published page does not have. Framing is not
+    ## part of it: a meta policy cannot carry frame-ancestors, and the editor's
+    ## same-origin framing is governed by the X-Frame-Options header.
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; form-action 'self'">
     <title>Preview</title>
     #if($model.weblog.stylesheet)<link rel="stylesheet" href="$model.weblog.stylesheet">#end
     <style>

@@ -113,7 +113,7 @@ class FrontpageRenderingTest {
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; font-src 'self'; base-uri 'self'; connect-src 'self'; "
-                    + "form-action 'self'; frame-ancestors 'none'\">";
+                    + "form-action 'self'\">";
 
     private User siteUser;
     private Weblog siteWeblog;
