@@ -66,7 +66,6 @@ import com.wikantik.pressroom.business.related.GeoBox;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.TagStat;
 import com.wikantik.pressroom.pojos.TagStatComparator;
-import com.wikantik.pressroom.pojos.TagStatCountComparator;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -125,8 +124,9 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     
     private static final Comparator<TagStat> TAG_STAT_NAME_COMPARATOR = new TagStatComparator();
     
+    /** Most used first; tags used equally often by name, as the query that cut the list ordered them. */
     private static final Comparator<TagStat> TAG_STAT_COUNT_REVERSE_COMPARATOR =
-            Collections.reverseOrder(TagStatCountComparator.getInstance());
+            Comparator.comparingInt(TagStat::getCount).reversed().thenComparing(TagStat::getName);
 
 
     public JPAWeblogEntryManagerImpl(Weblogger pressroom, JPAPersistenceStrategy strategy) {
@@ -1522,7 +1522,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             queryString.append(" AND w.name LIKE ").append(params.bind(startsWith + '%'));
         }
                     
-        String orderBy = "count".equals(sortBy) ? "w.total DESC" : "w.name";
+        String orderBy = "count".equals(sortBy) ? "w.total DESC, w.name" : "w.name";
         queryString.append(" GROUP BY w.name, w.total ORDER BY ").append(orderBy);
 
         query = strategy.getDynamicQuery(queryString.toString());
