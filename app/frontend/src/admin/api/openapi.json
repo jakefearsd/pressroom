@@ -7266,7 +7266,7 @@
           },
           "tags" : {
             "type" : "array",
-            "description" : "The entry's tags. On update, replaces the whole set.",
+            "description" : "The entry's tags. On update, replaces the whole set. A tag holds only letters, digits, underscore and hyphen, lower-cased; any other character is dropped silently (\"s&p\" is stored as \"sp\") and a tag left empty is dropped.",
             "items" : {
               "type" : "string"
             }
@@ -8388,7 +8388,7 @@
           },
           "tags" : {
             "type" : "array",
-            "description" : "Replaces the file's whole tag set; each tag at most 30 characters. Tags split on spaces and commas as the edit form's do; an empty list removes them all.",
+            "description" : "Replaces the file's whole tag set; each tag at most 30 characters. Tags split on spaces and commas as the edit form's do; an empty list removes them all. A tag holds only letters, digits, underscore and hyphen, lower-cased; any other character is dropped silently.",
             "items" : {
               "type" : "string"
             }

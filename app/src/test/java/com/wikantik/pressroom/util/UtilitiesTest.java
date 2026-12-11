@@ -421,11 +421,21 @@ public class UtilitiesTest  {
         }
 
         @Test
-        public void stripInvalidTagCharactersKeepsThePrintableAsciiRange() {
-            // The filter keeps characters 33 ('!') through 126 ('~'); both ends
-            // are inclusive, and narrowing the range would silently rewrite
-            // tags that contain punctuation such as "c!" or "a~b".
-            assertEquals("a!b~c", Utilities.stripInvalidTagCharacters("a!b~c"));
+        public void stripInvalidTagCharactersKeepsOnlyLettersDigitsUnderscoreAndHyphen() {
+            // A tag must be addressable in a URL: "+" is tag-AND there and "%" is the escape
+            // character, so punctuation and symbols go silently, and "_" and "-" stay.
+            assertEquals("ab_c-d9", Utilities.stripInvalidTagCharacters("a!b_c-d9"));
+            assertEquals("sp", Utilities.stripInvalidTagCharacters("s&p"));
+            assertEquals("20", Utilities.stripInvalidTagCharacters("2.0"));
+            assertEquals("konnopkes", Utilities.stripInvalidTagCharacters("konnopke's"));
+            assertEquals("", Utilities.stripInvalidTagCharacters("+%&.'~"));
+        }
+
+        @Test
+        public void stripInvalidTagCharactersKeepsLettersOutsideTheBasicMultilingualPlane() {
+            // Work is by code point: a supplementary letter (here U+1D538, mathematical
+            // double-struck A) is one letter, not two surrogate chars to be judged separately.
+            assertEquals("a\uD835\uDD38b", Utilities.stripInvalidTagCharacters("a\uD835\uDD38+b"));
         }
 
         @Test

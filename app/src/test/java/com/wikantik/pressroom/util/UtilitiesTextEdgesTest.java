@@ -49,8 +49,8 @@ class UtilitiesTextEdgesTest {
     }
 
     @Test
-    void aTagKeepsPrintableAsciiFromBangToTildeAndLettersOfAnyScript() {
-        assertEquals("!~", Utilities.stripInvalidTagCharacters("! ~"), "33 and 126 are the ends of the kept range");
+    void aTagKeepsLettersDigitsUnderscoreAndHyphenOfAnyScript() {
+        assertEquals("_-", Utilities.stripInvalidTagCharacters("! _-~"), "punctuation goes, underscore and hyphen stay");
         assertEquals("café", Utilities.stripInvalidTagCharacters("café "));
         assertEquals("日本", Utilities.stripInvalidTagCharacters("日 本"));
         assertEquals("", Utilities.stripInvalidTagCharacters(" \"☃,"), "space, quote, comma and a symbol go");

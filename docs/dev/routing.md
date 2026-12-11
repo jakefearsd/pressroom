@@ -320,6 +320,11 @@ A weblog with `weblog.custom_domain` set is served at that hostname's root:
   methods root through `MultiWeblogURLStrategy.getWeblogURL`;
   `AbstractURLStrategy`'s six `/pressroom-ui/` methods are control plane and
   must **not** become domain-aware.
+- **Reserved handles.** `pressroomProtectedUrls` (read by `ProtectedPaths.site()`, so weblog creation and
+  site-page slugs share it, and by the mapper) also reserves `scripts`, `styles`, `error`, `admin`, `login`,
+  `logout`, `feed`, `actuator` and `sso`; none is in `appProtectedUrls`. A weblog that already holds a
+  newly reserved handle is no longer served at `/<handle>` on the site host (the mapper skips the first
+  segment); creation rules never touch it, and its custom domain still works.
 - **`appProtectedUrls` is a strict subset of `pressroomProtectedUrls`**, which
   mixes application paths (`pressroom-ui`, `api`, `themes`, `webjars`,
   `robots.txt`, `sitemap.xml`, `newsletter`) with weblog request contexts

@@ -1467,6 +1467,11 @@ either are the same 404 an unknown entry gets. Reading revisions needs
 
 ## Categories and tags
 
+**A tag holds only letters (any language), digits, underscore and hyphen**, and is stored lower-cased.
+Every other character (space and comma separate tags; `+ % & . '` and the rest) is dropped silently, so
+`s&p` is stored as `sp`, and a tag left empty is dropped. This keeps every tag addressable in a tag URL, where `+`
+means "and". It applies to entries and media alike.
+
 ```
 GET    /api/v1/weblogs/{handle}/categories
 POST   /api/v1/weblogs/{handle}/categories

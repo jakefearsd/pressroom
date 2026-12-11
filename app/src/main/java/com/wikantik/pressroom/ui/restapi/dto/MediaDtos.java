@@ -123,7 +123,8 @@ public final class MediaDtos {
             @Schema(description = "The copyright line; at most 1023 characters. Remove with clear.")
             String copyrightText,
             @Schema(description = "Replaces the file's whole tag set; each tag at most 30 characters. Tags split "
-                    + "on spaces and commas as the edit form's do; an empty list removes them all.")
+                    + "on spaces and commas as the edit form's do; an empty list removes them all. A tag holds only letters, "
+                    + "digits, underscore and hyphen, lower-cased; any other character is dropped silently.")
             List<String> tags,
             @Schema(description = "Fields to remove: altText, description, copyrightText, focalX with focalY.")
             List<String> clear) {

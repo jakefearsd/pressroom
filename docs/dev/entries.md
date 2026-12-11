@@ -543,6 +543,19 @@ its own parameters strictly: an unknown `status` is 400
 once meant an unbounded read). `EntryListView` (`ui.view`) is what a list
 shows, as plain values.
 
+## Tag characters
+
+A tag holds only letters, digits, `_` and `-` (`Utilities.normalizeTag`: by code point
+via `Character.isLetterOrDigit`, then lower-cased with the weblog's locale); anything else is
+stripped silently, no error, and a tag that becomes empty is dropped. Every writer ends there:
+`WeblogEntry.addTag`/`setTagsAsString` (editor, `/api/v1`, MCP) and `MediaFile.addTag`/
+`JPAMediaFileManagerImpl`. Why: `+` is tag-AND in a tag URL and `%` is its escape, so a tag
+holding either could not be addressed. A lookup for a name that cannot exist (`/tags/st.`)
+just finds nothing. `V066__tag_characters.sql` rewrote the names stored before the rule
+(ASCII-explicit, so it does not depend on the server's locale classification of non-ASCII
+letters; combining marks, which `isLetterOrDigit` rejects, were not in production data).
+The search index holds tag names: reindex after applying it.
+
 ## Tag counts
 
 A tag's count (`pressroom_weblogentrytagagg`, see `database.md`) is the number

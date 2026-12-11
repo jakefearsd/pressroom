@@ -422,7 +422,7 @@ class SecurityConfigTest {
         // redirected to login even though nothing serves them as an MVC
         // handler in this test (DispatcherServlet 404s -- that is fine, the
         // point is "not 3xx-to-login").
-        for (String path : new String[] {"/images/foo.png", "/scripts/foo.js", "/styles/foo.css"}) {
+        for (String path : new String[] {"/images/foo.png"}) {
             mockMvc.perform(get(path))
                     .andExpect(result -> {
                         int status = result.getResponse().getStatus();
@@ -431,6 +431,24 @@ class SecurityConfigTest {
                                         + "(WebSecurityCustomizer.ignoring()), but got a redirect: " + status);
                     });
         }
+    }
+
+    @Test
+    void rootScriptsAndStylesAreNoLongerIgnoredByTheSecurityChain() {
+        // Nothing is served at /scripts or /styles any more (front-end assets live under
+        // /pressroom-ui/), so the paths are ordinary: they meet a chain with filters, where an
+        // ignored path (/images) meets an empty one.
+        assertTrue(chainFor("/images/foo.png").getFilters().isEmpty(), "/images stays ignored");
+        for (String path : new String[] {"/scripts/foo.js", "/styles/foo.css"}) {
+            assertFalse(chainFor(path).getFilters().isEmpty(), path + " must reach the security chain");
+        }
+    }
+
+    private static SecurityFilterChain chainFor(String path) {
+        org.springframework.mock.web.MockHttpServletRequest request =
+                new org.springframework.mock.web.MockHttpServletRequest("GET", path);
+        return context.getBean(FilterChainProxy.class).getFilterChains().stream()
+                .filter(c -> c.matches(request)).findFirst().orElseThrow();
     }
 
     // ------------------------------------------------------- editor access
