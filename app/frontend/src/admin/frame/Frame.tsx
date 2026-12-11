@@ -12,7 +12,7 @@ import { SessionExpiredBar } from '../session/SessionExpiredBar';
 import { Banner, type SwitcherOption } from './Banner';
 import { Footer } from './Footer';
 import { Rail, type RailWeblog } from './Rail';
-import { useState, type ComponentType } from 'react';
+import { Fragment, useState, type ComponentType } from 'react';
 
 /** Route `handle` data: which rail menu a screen shows (the JSP's desiredMenu); none for the main menu. */
 export interface FrameHandle {
@@ -110,7 +110,9 @@ export function Frame() {
             <div className="card">
               <div className={`card-body${scope === 'none' ? '' : ' pressroom-content-body'}`}>
                 <ProblemBanner messages={flash === undefined ? [] : [flash]} />
-                <Outlet />
+                {/* Keyed by weblog: the weblog switcher keeps the screen, and a screen's own state (an unsaved
+                    menu, a picked member change) must never reach the weblog it was not made for. */}
+                <Fragment key={handle ?? ''}><Outlet /></Fragment>
                 <ProblemBanner error={failure} />
               </div>
             </div>
