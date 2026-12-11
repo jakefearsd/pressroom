@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -91,6 +92,51 @@ class AbstractPagerTest {
         protected String itemLabel() {
             return "thing";
         }
+    }
+
+    /** Records the offset it is asked for; a page number the address supplies is whatever int the visitor typed. */
+    private static final class OffsetRecordingPager extends AbstractPager<String> {
+
+        int offsetAsked = Integer.MIN_VALUE;
+
+        OffsetRecordingPager(int pageNum, int length) {
+            super(mock(URLStrategy.class), BASE_URL, pageNum, length);
+        }
+
+        @Override
+        protected List<String> fetchPage(int offset, int limit) {
+            offsetAsked = offset;
+            return List.of();
+        }
+
+        @Override
+        protected String itemLabel() {
+            return "thing";
+        }
+    }
+
+    /**
+     * Page times page size is an int product: 143165577 pages of thirty is
+     * 2^32 + 14, which asked for the rows from the fifteenth on, so an address
+     * nobody linked to listed real items (a feed page of thirty entries); a
+     * product past 2^31 came out negative and the query refused it.
+     */
+    @Test
+    void aHugePageNumberNeverWrapsTheOffset() {
+        OffsetRecordingPager wraps = new OffsetRecordingPager(143165577, 30);
+        wraps.getItems();
+        assertTrue(wraps.offsetAsked > 2_000_000_000, "asked for " + wraps.offsetAsked);
+
+        OffsetRecordingPager negative = new OffsetRecordingPager(Integer.MAX_VALUE, 30);
+        negative.getItems();
+        assertTrue(negative.offsetAsked > 0, "asked for " + negative.offsetAsked);
+    }
+
+    @Test
+    void anOrdinaryPageKeepsItsExactOffset() {
+        OffsetRecordingPager pager = new OffsetRecordingPager(4, 30);
+        pager.getItems();
+        assertEquals(120, pager.offsetAsked);
     }
 
     // ------------------------------------------------------------ first page

@@ -96,13 +96,23 @@ public abstract class AbstractPager<T> implements Pager<T> {
     }
 
 
+    /**
+     * The first row of a page: page times page size, held inside an int. The
+     * page number is whatever the visitor typed, and the plain product wraps
+     * (143165577 pages of thirty began at the fifteenth row) or goes negative.
+     */
+    static int offsetOf(int page, int length) {
+        return (int) Math.min((long) page * length, Integer.MAX_VALUE - length - 1L);
+    }
+
+
     private List<T> loadPage() {
 
         List<T> results = new ArrayList<>();
         try {
             // one more than a page holds: the extra row is how we know
             // whether there is a next page, without a second count query
-            List<T> fetched = fetchPage(page * length, length + 1);
+            List<T> fetched = fetchPage(offsetOf(page, length), length + 1);
 
             int count = 0;
             for (T item : fetched) {

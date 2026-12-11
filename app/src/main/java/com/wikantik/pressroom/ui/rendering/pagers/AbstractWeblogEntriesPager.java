@@ -98,7 +98,7 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
         // by WeblogPageRequest, so ?page=-1 used to produce a negative offset.
         // The entry query rejects that, the pager swallowed the failure, and the
         // weblog rendered with no entries at all.
-        this.offset = length * this.page;
+        this.offset = AbstractPager.offsetOf(this.page, length);
         
         // get a message utils instance to handle i18n of messages.
         // Never null: I18nMessages.getMessages dereferences its argument.
