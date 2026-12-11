@@ -38,6 +38,7 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.rendering.FrontDoor;
 import com.wikantik.pressroom.ui.rendering.RedirectResponder;
+import com.wikantik.pressroom.ui.rendering.model.PageModel;
 import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCache;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCaches;
@@ -244,12 +245,36 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
             return null;
         }
 
+        if (isPastTheLastPage(pageRequest, model)) {
+            log.debug("page {} lists nothing: past the last page", pageRequest.getPageNum());
+            redirectOrNotFound(pageRequest, weblog, request, response);
+            return null;
+        }
+
         return RenderingServletUtils.renderAndFlush(page, model,
                 PressroomConstants.TWENTYFOUR_KB_IN_BYTES, contentType,
                 "page " + page.getId(),
                 "Couldn't find renderer for page " + page.getId(), response);
     }
 
+
+    /**
+     * Whether this is a listing (the blog's entries, a category, a tag, a
+     * date) numbered beyond its last page. The first page is always a real
+     * page, empty or not (an empty blog says so); a later one that lists
+     * nothing is no address at all, or a crawler follows its "newer" link
+     * through numbers for ever and the theme claims a blog with entries has
+     * none. A permalink, a static page and a named template take no page
+     * number and are left alone.
+     */
+    private static boolean isPastTheLastPage(WeblogPageRequest pageRequest, Map<String, Object> model) {
+        if (pageRequest.getPageNum() <= 0 || pageRequest.getWeblogAnchor() != null
+                || pageRequest.getPageSlug() != null || pageRequest.getWeblogPageName() != null) {
+            return false;
+        }
+        return model.get("model") instanceof PageModel pageModel
+                && pageModel.getWeblogEntriesPager().getEntries().isEmpty();
+    }
 
     /**
      * Development only (themes.reload.mode): a shared theme is reloaded from
