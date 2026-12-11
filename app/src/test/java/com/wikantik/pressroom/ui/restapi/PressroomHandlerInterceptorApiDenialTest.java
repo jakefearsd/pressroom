@@ -15,7 +15,7 @@
  * copyright in this work, please see the NOTICE file in the top level
  * directory of this distribution.
  */
-package com.wikantik.pressroom.ui.controllers;
+package com.wikantik.pressroom.ui.restapi;
 
 import java.util.List;
 import java.util.Map;
@@ -26,8 +26,9 @@ import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPermission;
-import com.wikantik.pressroom.ui.restapi.ApiException;
-import com.wikantik.pressroom.ui.restapi.SecuredProbeApi;
+import com.wikantik.pressroom.ui.controllers.PressroomHandlerInterceptor;
+import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
+import com.wikantik.pressroom.ui.controllers.WeblogPinnedCredential;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -242,5 +243,57 @@ class PressroomHandlerInterceptorApiDenialTest {
         siteSpaceOnRequest();
 
         assertEquals(404, refusedWith(new SecuredProbeApi.SiteSpace()));
+    }
+
+    public static class SecuredProbeApi implements UISecurityEnforced {
+
+        private final boolean userRequired;
+        private final List<String> globalActions;
+        private final boolean weblogRequired;
+        private final List<String> weblogActions;
+
+        public SecuredProbeApi(boolean userRequired, List<String> globalActions, boolean weblogRequired,
+                               List<String> weblogActions) {
+            this.userRequired = userRequired;
+            this.globalActions = globalActions;
+            this.weblogRequired = weblogRequired;
+            this.weblogActions = weblogActions;
+        }
+
+        public String handle() {
+            return "ok";
+        }
+
+        @Override
+        public boolean isUserRequired() {
+            return userRequired;
+        }
+
+        @Override
+        public boolean isWeblogRequired() {
+            return weblogRequired;
+        }
+
+        @Override
+        public List<String> requiredGlobalPermissionActions() {
+            return globalActions;
+        }
+
+        @Override
+        public List<String> requiredWeblogPermissionActions() {
+            return weblogActions;
+        }
+
+        /** As the Pages and Media routes: needs a signed-in user and a weblog, and offers the site space. */
+        public static class SiteSpace extends SecuredProbeApi {
+            public SiteSpace() {
+                super(true, List.of(), true, List.of("admin"));
+            }
+
+            @Override
+            public boolean allowsSiteSpace() {
+                return true;
+            }
+        }
     }
 }
