@@ -112,6 +112,9 @@ export function PageEditor() {
   const pageQuery = usePage(handle, id);
   const [messages, setMessages] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
+  // Once something was saved the form is rebuilt from the server's copy (the key below changes): the writer is still
+  // typing, so the cursor goes back to the text, not to the title the form starts in.
+  const [afterSave, setAfterSave] = useState(false);
   const queries = useQueryClient();
   const missing = pageQuery.error instanceof ApiError && pageQuery.error.status === 404;
   const page = pageQuery.data;
@@ -124,6 +127,7 @@ export function PageEditor() {
     void queries.invalidateQueries({ queryKey: ['page-revisions', handle, saved.id] });
     setMessages(said);
     setErrors(failed);
+    setAfterSave(true);
   };
 
   return (
@@ -134,14 +138,14 @@ export function PageEditor() {
                      {...(missing ? {} : { error: pageQuery.error })} />
       {id === undefined || page !== undefined ? (
         <PageForm key={`${id ?? 'new'}:${page?.contentHash ?? ''}:${page?.updateTime ?? ''}`}
-                  handle={handle} page={page} onSaved={onSaved} />
+                  handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} />
       ) : null}
     </>
   );
 }
 
-function PageForm({ handle, page, onSaved }: {
-  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void;
+function PageForm({ handle, page, onSaved, afterSave }: {
+  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void; afterSave: boolean;
 }) {
   const t = useT();
   const api = useApi();
@@ -162,6 +166,11 @@ function PageForm({ handle, page, onSaved }: {
   const [seoOpen, setSeoOpen] = useState(false);
   const [chooser, setChooser] = useState<null | 'insert' | 'ogImage'>(null);
   const editor = useRef<EditorHandle>(null);
+  useEffect(() => {
+    if (afterSave) {
+      editor.current?.focus();
+    }
+  }, [afterSave]);
   const { contextPath } = useBoot();
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -306,7 +315,7 @@ function PageForm({ handle, page, onSaved }: {
                 setForm(restored);
               }
             }} />
-            <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus
+            <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
                       placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')} value={form.title}
                       onChange={(e) => { set('title', e.target.value); }} />
             <p className="editor-permalink" role="status" aria-live="polite">
