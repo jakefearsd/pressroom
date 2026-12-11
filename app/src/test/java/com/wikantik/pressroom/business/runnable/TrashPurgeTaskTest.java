@@ -303,7 +303,7 @@ class TrashPurgeTaskTest {
      */
     @Test
     void aFailureListingWeblogsIsCaughtAndDoesNotPropagate() throws Exception {
-        when(weblogManager.getWeblogs(eq(true), isNull(), isNull(), isNull(), eq(0), eq(-1)))
+        when(weblogManager.getWeblogs(isNull(), isNull(), isNull(), isNull(), eq(0), eq(-1)))
                 .thenThrow(new WebloggerException("db down"));
         givenRetention(30);
 
@@ -321,7 +321,7 @@ class TrashPurgeTaskTest {
      */
     @Test
     void anUnexpectedRuntimeExceptionListingWeblogsIsCaughtAndDoesNotPropagate() throws Exception {
-        when(weblogManager.getWeblogs(eq(true), isNull(), isNull(), isNull(), eq(0), eq(-1)))
+        when(weblogManager.getWeblogs(isNull(), isNull(), isNull(), isNull(), eq(0), eq(-1)))
                 .thenThrow(new RuntimeException("boom"));
         givenRetention(30);
 
@@ -686,8 +686,20 @@ class TrashPurgeTaskTest {
         return weblog;
     }
 
+    /**
+     * A hidden (not visible) weblog keeps its trash like any other, so the
+     * sweep lists every weblog, not only the visible ones: a task that asks for
+     * {@code enabled=true} never purges a hidden blog's trash, past any retention.
+     */
+    @Test
+    void theSweepListsEveryWeblogHiddenOnesIncluded() throws Exception {
+        givenRetention(30);
+        task().runTask();
+        verify(weblogManager).getWeblogs(isNull(), isNull(), isNull(), isNull(), eq(0), eq(-1));
+    }
+
     private void givenWeblogs(Weblog... weblogs) throws WebloggerException {
-        when(weblogManager.getWeblogs(eq(true), isNull(), isNull(), isNull(), eq(0), eq(-1)))
+        when(weblogManager.getWeblogs(isNull(), isNull(), isNull(), isNull(), eq(0), eq(-1)))
                 .thenReturn(List.of(weblogs));
     }
 

@@ -45,6 +45,7 @@ import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.config.QueryHints;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +66,6 @@ import com.wikantik.pressroom.business.related.GeoBox;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.TagStat;
 import com.wikantik.pressroom.pojos.TagStatComparator;
-import com.wikantik.pressroom.pojos.TagStatCountComparator;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -124,8 +124,9 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     
     private static final Comparator<TagStat> TAG_STAT_NAME_COMPARATOR = new TagStatComparator();
     
+    /** Most used first; tags used equally often by name, as the query that cut the list ordered them. */
     private static final Comparator<TagStat> TAG_STAT_COUNT_REVERSE_COMPARATOR =
-            Collections.reverseOrder(TagStatCountComparator.getInstance());
+            Comparator.comparingInt(TagStat::getCount).reversed().thenComparing(TagStat::getName);
 
 
     public JPAWeblogEntryManagerImpl(Weblogger pressroom, JPAPersistenceStrategy strategy) {
@@ -759,16 +760,22 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
 		}
 
         JpqlParameters params = new JpqlParameters();
-        StringBuilder whereClause = new StringBuilder(128);
+        StringBuilder whereClause = new StringBuilder(192);
 
         whereClause.append("e.website = ").append(params.bind(current.getWebsite()))
                 .append(" AND e.status = ").append(params.bind(PubStatus.PUBLISHED));
 
+        // Chronological order is (pubTime, id): entries sharing a publication
+        // time (an import, a batch) are neighbours of one another, not skipped.
         if (next) {
-            whereClause.append(" AND e.pubTime > ").append(params.bind(current.getPubTime()));
+            whereClause.append(" AND (e.pubTime > ").append(params.bind(current.getPubTime()))
+                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
+                    .append(" AND e.id > ").append(params.bind(current.getId())).append("))");
         } else if (current.getPubTime() != null) {
             // pub time null if current article not yet published, in Draft view
-            whereClause.append(" AND e.pubTime < ").append(params.bind(current.getPubTime()));
+            whereClause.append(" AND (e.pubTime < ").append(params.bind(current.getPubTime()))
+                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
+                    .append(" AND e.id < ").append(params.bind(current.getId())).append("))");
         }
 
         if (catName != null) {
@@ -783,7 +790,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             whereClause.append(" AND e.locale like ").append(params.bind(locale + '%'));
         }
 
-        whereClause.append(next ? " ORDER BY e.pubTime ASC" : " ORDER BY e.pubTime DESC");
+        whereClause.append(next ? " ORDER BY e.pubTime ASC, e.id ASC" : " ORDER BY e.pubTime DESC, e.id DESC");
         TypedQuery<WeblogEntry> query = strategy.getDynamicQuery(
                 "SELECT e FROM WeblogEntry e WHERE " + whereClause, WeblogEntry.class);
         params.setOn(query);
@@ -824,6 +831,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         queryString.append(")) AND ");
     }
 
+    private static final String LIKE_ESCAPE = " ESCAPE '!'";
+
+    /** {@code value} with the LIKE wildcards and {@link #LIKE_ESCAPE}'s own character made literal. */
+    static String likeLiteral(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
     /** By update time, trash time or (the default) publication time; newest first unless asked otherwise. */
     private static String orderClause(WeblogEntrySearchCriteria wesc) {
         String column;
@@ -835,7 +849,10 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             column = "e.pubTime";
         }
         String direction = wesc.getSortOrder() == WeblogEntrySearchCriteria.SortOrder.ASCENDING ? "ASC " : "DESC ";
-        return " ORDER BY " + column + " " + direction;
+        // id last: rows that tie on the column (entries imported with one
+        // time, trashed in one sweep) would otherwise come back in any order,
+        // and an offset page could repeat one and skip another.
+        return " ORDER BY " + column + " " + direction + ", e.id " + direction;
     }
 
     /**
@@ -918,10 +935,14 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 wesc.getLocale() == null ? null : wesc.getLocale() + '%');
 
         if (StringUtils.isNotEmpty(wesc.getText())) {
-            String text = params.bind('%' + wesc.getText() + '%');
-            queryString.append(" AND ( e.text LIKE ").append(text)
-                    .append("    OR e.summary LIKE ").append(text)
-                    .append("    OR e.title LIKE ").append(text)
+            // The title is stored HTML-escaped, the text and summary as typed: each is
+            // matched against the form it is stored in, and a % or _ typed is a character.
+            String typed = wesc.getText();
+            String text = params.bind('%' + likeLiteral(typed) + '%');
+            String title = params.bind('%' + likeLiteral(StringEscapeUtils.escapeHtml4(typed)) + '%');
+            queryString.append(" AND ( e.text LIKE ").append(text).append(LIKE_ESCAPE)
+                    .append("    OR e.summary LIKE ").append(text).append(LIKE_ESCAPE)
+                    .append("    OR e.title LIKE ").append(title).append(LIKE_ESCAPE)
                     .append(") ");
         }
 
@@ -1501,7 +1522,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             queryString.append(" AND w.name LIKE ").append(params.bind(startsWith + '%'));
         }
                     
-        String orderBy = "count".equals(sortBy) ? "w.total DESC" : "w.name";
+        String orderBy = "count".equals(sortBy) ? "w.total DESC, w.name" : "w.name";
         queryString.append(" GROUP BY w.name, w.total ORDER BY ").append(orderBy);
 
         query = strategy.getDynamicQuery(queryString.toString());

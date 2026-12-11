@@ -72,7 +72,8 @@ final class IndexDocuments {
         // 2026-11-03).
 
         // text
-        doc.add(new TextField(FieldConstants.TITLE, data.getTitle(),
+        // the stored title is HTML-escaped: "Caf&eacute;" is the word the author typed
+        doc.add(new TextField(FieldConstants.TITLE, StringEscapeUtils.unescapeHtml4(data.getTitle()),
                 Field.Store.YES));
 
         // keyword needs to be in lower case as we are used in a term; the
