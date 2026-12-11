@@ -811,6 +811,27 @@ class EntriesWriteApiControllerTest {
         assertEquals("food travel", entry.getTagsAsString());
     }
 
+    /** A JSON null among the tags is no tag: {@code String.join} used to turn it into the tag "null" (ROB-5). */
+    @Test
+    void aNullAmongTheTagsIsNotATag() throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        WeblogEntry entry = new WeblogEntry();
+        entry.setId("entry-1");
+        entry.setWebsite(weblog);
+        when(weblogger.getWeblogEntryManager().getWeblogEntry("entry-1")).thenReturn(entry);
+
+        mockMvc(controllerFor(weblogger))
+                .perform(patch("/v1/weblogs/myblog/entries/{id}", "entry-1")
+                        .requestAttr("actionWeblog", weblog)
+                        .requestAttr("authenticatedUser", aUser("maiia"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tags\":[null,\"travel\"]}"))
+                .andExpect(status().isOk());
+
+        assertEquals("travel", entry.getTagsAsString());
+    }
+
     /**
      * CRITICAL fix round 1: publishing with no pubTime is the single most
      * likely automation call ("publish this now") and must not 500.

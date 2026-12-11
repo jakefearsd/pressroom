@@ -152,6 +152,33 @@ class McpServerConfigTest {
         assertEquals("{\"status\":404}", result.get("content").get(0).get("text").asString());
     }
 
+    /**
+     * The SDK answers a malformed JSON-RPC message by serialising the exception it built, and a
+     * default mapper writes a Throwable whole: a 30 KB stack trace of class names, files and line
+     * numbers to any caller holding a token (bug hunt ROB-4). The error's code and message stay.
+     */
+    @Test
+    void aMalformedMessageIsAnsweredWithoutTheExceptionsInternals() throws Exception {
+        HttpServletStatelessServerTransport transport = config.mcpTransport();
+        McpEndpointServlet servlet = config.mcpEndpointRegistration(transport,
+                config.mcpServer(transport, (request, call) -> fail("nothing is dispatched"), ROUTES), PROBLEMS)
+                .getServlet();
+        for (String body : new String[] {"{bad", rpc("tools/call", null)}) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            servlet.service(mcpRequest(body), response);
+
+            String text = response.getContentAsString(StandardCharsets.UTF_8);
+            JsonNode answer = JSON.readTree(text);
+            assertTrue(answer.has("jsonRpcError"), text);
+            assertTrue(answer.get("jsonRpcError").has("code"), text);
+            for (String internal : new String[] {"stackTrace", "className", "lineNumber", "cause", "suppressed"}) {
+                assertFalse(text.contains("\"" + internal + "\""), internal + " in " + text);
+            }
+            assertTrue(text.length() < 2000, "a short error, not a trace: " + text.length() + " characters");
+        }
+    }
+
     @Test
     void theTransportLimitIsTheApiBodyLimit() {
         assertEquals(com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter.MAX_BODY_BYTES,

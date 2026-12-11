@@ -76,6 +76,22 @@ class MediaUploadsDecisionTest {
         assertEquals("created", atLimit.status());
     }
 
+    /**
+     * PostgreSQL refuses a NUL in the name column, which came back from the API as a 500 for the whole
+     * batch (bug hunt ROB-1); any control character is as unfit in a stored file name, so none is stored.
+     */
+    @Test
+    void aFileNameWithAControlCharacterIsRefusedBeforeTheManagerSeesIt() throws Exception {
+        for (String name : new String[] {"a\u0000b.png", "line\nbreak.png", "tab\there.png", "bell\u0007.png",
+            "del\u007f.png", "next\u0085line.png"}) {
+            MediaUploads.Result result = store(MediaUploads.Source.of(name, "image/png", new byte[] {1}));
+
+            assertEquals("error", result.status(), name);
+            assertEquals("A file name cannot contain control characters.", result.detail(), name);
+        }
+        verify(mfm, never()).createMediaFile(any(), any(), any());
+    }
+
     @Test
     void aContentTypeLongerThanTheColumnIsRefusedBeforeTheStreamIsOpened() throws Exception {
         String tooLong = "application/" + "x".repeat(244);

@@ -135,7 +135,7 @@ class WeblogCreateProblemCodesTest {
     void theHandleRulesHaveTheirCodes() throws Exception {
         String rest = ",\"name\":\"Travels\",\"theme\":\"journal\"}";
         oneField(send(400, "{\"handle\":\"bad-handle\"" + rest), "handle", "handle.invalid",
-                "handle may use only A-Za-z0-9, at most 255 characters.");
+                "handle may use only A-Za-z0-9, at most 48 characters.");
         oneField(send(400, "{\"handle\":\"api\"" + rest), "handle", "handle.reserved",
                 "handle \"api\" is reserved for the site's own pages.");
 

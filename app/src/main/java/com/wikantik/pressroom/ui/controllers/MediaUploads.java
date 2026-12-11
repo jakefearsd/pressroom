@@ -251,6 +251,10 @@ public final class MediaUploads {
                     text.getString("mediaUploads.detail.nameTooLong", new Object[] {MEDIA_NAME_MAX}), null);
         }
 
+        if (fileName.chars().anyMatch(Character::isISOControl)) {
+            return new Result(fileName, "error", text.getString("mediaUploads.detail.nameControlCharacters"), null);
+        }
+
         // pressroom_mediafile.content_type is varchar(255) (V062; it was 50,
         // which a .docx's 71-character type overflowed) and a claimed MIME
         // type can still overflow it. Left

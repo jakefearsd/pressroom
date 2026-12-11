@@ -108,6 +108,26 @@ class EntryFieldRulesTest {
                 () -> EntryFieldRules.parsePubTime("2026-08-02T17:30:00Q", BERLIN));
     }
 
+    /**
+     * A year the database cannot hold, or whose milliseconds overflow, was a 500 from the API and a
+     * stack trace from the editor (bug hunt ROB-2): it is an unparseable time like any other. The
+     * year 0000 and 9999 still pass.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"+999999999-12-31T23:59:59Z", "-999999999-01-01T00:00:00Z", "+300000-01-01T00:00:00Z",
+        "10000-01-01T00:00", "-0001-12-31T23:59", "+12345-06-01T10:00+02:00"})
+    void aYearOutsideZeroTo9999IsUnparseable(String text) {
+        assertThrows(DateTimeParseException.class, () -> EntryFieldRules.parsePubTime(text, BERLIN));
+        assertThrows(DateTimeParseException.class, () -> EntryFieldRules.parseEventTime(text, BERLIN));
+    }
+
+    @Test
+    void theYearsZeroAndNinetyNineNinetyNineStillParse() {
+        assertNotNull(EntryFieldRules.parsePubTime("0000-01-01T00:00:00Z", BERLIN));
+        assertNotNull(EntryFieldRules.parsePubTime("9999-12-31T23:59:59Z", BERLIN));
+        assertNotNull(EntryFieldRules.parsePubTime("9999-12-31T23:59", BERLIN));
+    }
+
     @Test
     void formatWallClockIsTheInverseToTheMinute() {
         Timestamp start = Timestamp.from(Instant.parse("2026-08-02T17:30:00Z"));

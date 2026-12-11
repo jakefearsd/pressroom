@@ -131,6 +131,16 @@ class WeblogCreationRulesTest {
         assertEquals(List.of("createWeblog.error.invalidHandle"), keys(bean("a".repeat(256))));
     }
 
+    /**
+     * The handle is also the {@code objectid} of the creator's permission row, a varchar(48): a handle of
+     * 49 to 255 characters passed this rule and then failed the insert, a 500 from the API (bug hunt ROB-6).
+     */
+    @Test
+    void aHandleLongerThanThePermissionColumnHoldsIsRefused() throws Exception {
+        assertEquals(List.of("createWeblog.error.invalidHandle"), keys(bean("a".repeat(49))));
+        assertEquals(List.of(), keys(bean("a".repeat(48))));
+    }
+
     @Test
     void aTakenHandleIsAConflict() throws Exception {
         when(weblogs.getWeblogByHandle("travels", null)).thenReturn(new Weblog());

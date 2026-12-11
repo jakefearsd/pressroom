@@ -654,6 +654,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `token.notFound` | 404 | `not-found` | The caller has no token with this id. |
 | `token.weblogNotMember` | 400 | `invalid-request` | A token's `weblog` names a weblog the caller is not a member of. |
 | `token.expiryNotInFuture` | 400 | `invalid-request` | A token's `expiresAt` is not in the future. |
+| `token.expiryTooFar` | 400 | `invalid-request` | A token's `expiresAt` is in the year 10000 or later. |
 | `token.roleUnknown` | 400 | `invalid-request` | A token's `role` is not READ, POST or ADMIN. |
 | `mcp.tokenRequired` | 401 | `unauthorized` | The MCP endpoint was called with anything but an API token. |
 | `mcp.actionMissing` | 400 | `invalid-request` | MCP only: a tool with several actions was called without `action`. |

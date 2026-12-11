@@ -164,6 +164,7 @@ class ProblemCodeCatalogTest {
                         "token.notFound",
                         "token.weblogNotMember",
                         "token.expiryNotInFuture",
+                        "token.expiryTooFar",
                         "token.roleUnknown",
                         "mcp.tokenRequired",
                         "mcp.actionMissing",

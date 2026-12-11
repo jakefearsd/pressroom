@@ -338,6 +338,15 @@ class AgentsApiTest {
                 "field.tooLong");
     }
 
+    /** A year past 9999 overflowed {@code Timestamp.from} as a 500 (bug hunt ROB-2). */
+    @Test
+    void mintRefusesAnExpiryPastTheYear9999() throws Exception {
+        refused(send(post(URL + "/bot/tokens"),
+                "{\"label\":\"ci\",\"role\":\"READ\",\"expiresAt\":\"+999999999-12-31T23:59:59Z\"}"), 400,
+                "token.expiryTooFar");
+        verify(tokens, never()).issueToken(any(), anyString(), any(), any(), any(), any());
+    }
+
     @Test
     void mintAcceptsAFutureExpiry() throws Exception {
         ApiToken persisted = token("t9", bot);
