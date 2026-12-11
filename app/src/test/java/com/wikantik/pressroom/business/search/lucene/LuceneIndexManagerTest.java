@@ -241,6 +241,44 @@ class LuceneIndexManagerTest {
         manager.shutdown();
     }
 
+    /** A post's category name is in its document, so renaming the category is as much a change to every post as renaming the blog. */
+    @Test
+    void aRenamedCategoryIsReindexed(@TempDir Path indexDir) throws Exception {
+        Weblog blog = blog("Quiet Pond");
+        WeblogEntry post = post(blog);
+        post.getCategory().setId("cat-1");
+        blog.getWeblogCategories().add(post.getCategory());
+        LuceneIndexManager manager = renameFixture(indexDir, blog, post);
+        manager.noteWeblog(blog);
+        assertTrue(scheduled.isEmpty(), "" + scheduled);
+
+        post.getCategory().setName("Trekking");
+        manager.noteWeblog(blog);
+
+        assertTrue(rebuilds(scheduled), "" + scheduled);
+        manager.shutdown();
+    }
+
+    /** A new category changes no post's document: no rebuild for it. */
+    @Test
+    void aNewCategoryDoesNotRebuildTheIndex(@TempDir Path indexDir) throws Exception {
+        Weblog blog = blog("Quiet Pond");
+        WeblogEntry post = post(blog);
+        post.getCategory().setId("cat-1");
+        blog.getWeblogCategories().add(post.getCategory());
+        LuceneIndexManager manager = renameFixture(indexDir, blog, post);
+        manager.noteWeblog(blog);
+
+        WeblogCategory added = new WeblogCategory();
+        added.setId("cat-2");
+        added.setName("Recipes");
+        blog.getWeblogCategories().add(added);
+        manager.noteWeblog(blog);
+
+        assertTrue(scheduled.isEmpty(), "" + scheduled);
+        manager.shutdown();
+    }
+
     /** The thread manager can refuse work (a rejected execution is a RuntimeException); a save must not see it. */
     @Test
     void aFailingRebuildNeverFailsTheSave(@TempDir Path indexDir) throws Exception {

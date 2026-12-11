@@ -137,6 +137,14 @@ public class LuceneIndexManager implements IndexManager {
     private final java.util.concurrent.ConcurrentMap<String, String> blogText =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Each blog's category names as last noted, id to name, by handle: a post's
+     * document carries its category's name, so a renamed category is a change to
+     * every post in it (see {@link #noteWeblog}).
+     */
+    private final java.util.concurrent.ConcurrentMap<String, java.util.Map<String, String>> blogCategories =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private final ReentrantLock writeLock = new ReentrantLock();
 
     // A search that finds its searchers closed under it reopens them; this
@@ -357,13 +365,35 @@ public class LuceneIndexManager implements IndexManager {
             }
             String searchable = searchableText(weblog);
             String before = blogText.put(handle, searchable);
-            if (before != null && !before.equals(searchable)) {
-                // the name and tagline are part of each of the blog's posts
+            java.util.Map<String, String> categoriesNow = categoryNames(weblog);
+            java.util.Map<String, String> categoriesBefore = blogCategories.put(handle, categoriesNow);
+            if (before != null && !before.equals(searchable)
+                    || categoriesBefore != null && anyRenamed(categoriesBefore, categoriesNow)) {
+                // the name, tagline and each post's category name are part of each of the blog's posts
                 rebuildWeblogIndex(weblog);
             }
         } catch (WebloggerException | RuntimeException e) {
             log.warn("Could not reindex renamed weblog {}", handle, e);
         }
+    }
+
+    private static java.util.Map<String, String> categoryNames(Weblog weblog) {
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        for (com.wikantik.pressroom.pojos.WeblogCategory category : weblog.getWeblogCategories()) {
+            names.put(category.getId(), category.getName());
+        }
+        return names;
+    }
+
+    /** Whether a category present in both had its name changed; one added or removed changes no post. */
+    private static boolean anyRenamed(java.util.Map<String, String> before, java.util.Map<String, String> now) {
+        for (java.util.Map.Entry<String, String> category : now.entrySet()) {
+            if (before.containsKey(category.getKey())
+                    && !java.util.Objects.equals(before.get(category.getKey()), category.getValue())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String searchableText(Weblog weblog) {
@@ -383,6 +413,7 @@ public class LuceneIndexManager implements IndexManager {
             for (Weblog blog : pressroom.getWeblogManager().getWeblogs(null, null, null, null, 0, -1)) {
                 if (blog.getHandle() != null) {
                     blogText.put(blog.getHandle(), searchableText(blog));
+                    blogCategories.put(blog.getHandle(), categoryNames(blog));
                 }
             }
         } catch (WebloggerException | RuntimeException e) {
