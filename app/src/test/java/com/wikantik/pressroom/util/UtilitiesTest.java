@@ -276,6 +276,26 @@ public class UtilitiesTest  {
     class Truncation {
 
         @Test
+        public void anEscapedTitleIsCutOnItsWordsNeverInsideAnEntity() {
+            String six = "Caf&eacute;".repeat(6);
+
+            assertEquals("Caf&eacute;".repeat(5) + "...", Utilities.truncateEscaped(six, 15, 20, "..."));
+        }
+
+        @Test
+        public void anEscapedTitleThatFitsIsReturnedAsWritten() {
+            assertEquals("Tom &amp; Jerry", Utilities.truncateEscaped("Tom &amp; Jerry", 15, 20, "..."));
+            assertEquals("", Utilities.truncateEscaped(null, 15, 20, "..."));
+        }
+
+        @Test
+        public void anEscapedTitleCutAtASpaceKeepsTheLiteralMarkupAsText() {
+            // an author-typed "<b>" is stored as &lt;b&gt; and is text, not markup to strip
+            assertEquals("&lt;b&gt; one two...",
+                    Utilities.truncateEscaped("&lt;b&gt; one two three four five", 10, 14, "..."));
+        }
+
+        @Test
         public void truncateLeavesShortTextAloneAndDoesNotAppendTheSuffix() {
             // Off-by-one guard: a string exactly as long as 'upper' is not
             // truncated, so no ellipsis may appear.
