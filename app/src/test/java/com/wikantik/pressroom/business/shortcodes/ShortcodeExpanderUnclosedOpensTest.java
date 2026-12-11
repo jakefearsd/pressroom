@@ -83,4 +83,44 @@ class ShortcodeExpanderUnclosedOpensTest {
     void aCloserThatPairsWithAnEarlierOpenIsNotOfferedToLaterOnes() {
         assertEquals("<a><-><->", expander.expand(null, "[x]a[/x][x][x]"));
     }
+
+    /**
+     * A tag's attribute section runs to the first unquoted close bracket, so at every
+     * {@code [x } with no such bracket after it the tag pattern read to the end of the text
+     * and failed: 100,000 of them (500 KB) took over two minutes. No tag can reach past the
+     * last close bracket, so the text past it is not offered to the pattern at all.
+     */
+    @Test
+    void openersWithNoCloseBracketAfterThemExpandInTime() {
+        String text = "[x ".repeat(100_000);
+
+        String expanded = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> expander.expand(null, text));
+
+        assertEquals(text, expanded);
+    }
+
+    @Test
+    void quotedOpenersWithNoCloseBracketAfterThemExpandInTime() {
+        String text = "[x a=\"".repeat(50_000);
+
+        String expanded = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> expander.expand(null, text));
+
+        assertEquals(text, expanded);
+    }
+
+    @Test
+    void aCloserSearchDoesNotReadPastTheLastCloseBracket() {
+        String tail = "[x ".repeat(50_000);
+
+        String expanded = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> expander.expand(null, "[x]" + tail));
+
+        assertEquals("<->" + tail, expanded);
+    }
+
+    @Test
+    void aTagBeforeTheLastCloseBracketStillExpandsAndTextAfterItIsKept() {
+        assertEquals("a <-> b [x c", expander.expand(null, "a [x] b [x c"));
+        assertEquals("<a> [x", expander.expand(null, "[x]a[/x] [x"));
+    }
 }

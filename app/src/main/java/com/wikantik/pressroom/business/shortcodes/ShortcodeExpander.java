@@ -255,10 +255,14 @@ public final class ShortcodeExpander {
         Matcher matcher = ShortcodeSyntax.OPEN_TAG.matcher(text);
         StringBuilder out = new StringBuilder(text.length());
         Map<String, Integer> unclosedFrom = new HashMap<>();
+        // No tag reaches past the last close bracket, so the pattern is never offered the text past
+        // it: at each open bracket with no close bracket after it, the pattern read to the end of the
+        // text and failed, which made n such brackets cost n scans of the text.
+        int tagEnd = text.lastIndexOf(']') + 1;
         int last = 0;
         boolean expandedAnything = false;
 
-        while (last < text.length() && matcher.find(last)) {
+        while (last < tagEnd && matcher.region(last, tagEnd).find()) {
             String name = matcher.group(2).toLowerCase(Locale.ROOT);
             ShortcodeHandler handler = handlers.get(name);
             expandedAnything |= appendPlainText(out, text, last, matcher.start(), marking);
@@ -454,14 +458,15 @@ public final class ShortcodeExpander {
         String closer = "[/" + name + "]";
         CloserScan scan = new CloserScan();
         int pos = from;
+        int tagEnd = text.lastIndexOf(']') + 1;
 
         int idx;
-        while ((idx = text.indexOf('[', pos)) >= 0) {
+        while ((idx = text.indexOf('[', pos)) >= 0 && idx < tagEnd) {
             if (text.regionMatches(true, idx, closer, 0, closer.length())) {
                 pos = scan.closerAt(text, idx, closer.length());
                 continue;
             }
-            Matcher open = ShortcodeSyntax.OPEN_TAG.matcher(text).region(idx, text.length());
+            Matcher open = ShortcodeSyntax.OPEN_TAG.matcher(text).region(idx, tagEnd);
             if (!open.lookingAt()) {
                 pos = idx + 1;
                 continue;
