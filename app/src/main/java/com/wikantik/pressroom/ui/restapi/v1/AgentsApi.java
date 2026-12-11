@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
@@ -186,8 +185,9 @@ public class AgentsApi extends BaseApiController implements UISecurityEnforced {
         } else if (!TokenPins.allows(weblogger, agent, pin)) {
             errors.add("weblog", ProblemCode.TOKEN_WEBLOG_NOT_MEMBER, pin);
         }
-        if (body.expiresAt() != null && !body.expiresAt().isAfter(Instant.now())) {
-            errors.add("expiresAt", ProblemCode.TOKEN_EXPIRY_NOT_IN_FUTURE);
+        ProblemCode expiryRefusal = body.expiresAt() == null ? null : TokensApi.expiryRefusal(body.expiresAt());
+        if (expiryRefusal != null) {
+            errors.add("expiresAt", expiryRefusal);
         }
         errors.throwIfAny();
 

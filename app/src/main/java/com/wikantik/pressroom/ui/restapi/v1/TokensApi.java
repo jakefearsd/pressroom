@@ -171,11 +171,29 @@ public class TokensApi {
         if (expiresAt == null) {
             return null;
         }
-        if (!expiresAt.isAfter(Instant.now())) {
-            throw ApiException.problemOnField("expiresAt", ProblemCode.TOKEN_EXPIRY_NOT_IN_FUTURE);
+        ProblemCode refusal = expiryRefusal(expiresAt);
+        if (refusal != null) {
+            throw ApiException.problemOnField("expiresAt", refusal);
         }
         return Timestamp.from(expiresAt);
     }
+
+    /**
+     * Why {@code expiresAt} is refused, or null: it must be in the future, and in a year the database and
+     * {@link Timestamp} can hold (the ISO parser reads years of nine digits, which overflowed as a 500).
+     */
+    static ProblemCode expiryRefusal(Instant expiresAt) {
+        if (!expiresAt.isAfter(Instant.now())) {
+            return ProblemCode.TOKEN_EXPIRY_NOT_IN_FUTURE;
+        }
+        if (expiresAt.isAfter(LATEST_EXPIRY)) {
+            return ProblemCode.TOKEN_EXPIRY_TOO_FAR;
+        }
+        return null;
+    }
+
+    /** The last instant of the year 9999. */
+    private static final Instant LATEST_EXPIRY = Instant.parse("9999-12-31T23:59:59Z");
 
     private static void requireLabel(String label) {
         if (label == null || label.isBlank()) {

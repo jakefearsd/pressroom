@@ -248,6 +248,8 @@ public enum ProblemCode {
     TOKEN_WEBLOG_NOT_MEMBER("token.weblogNotMember", ProblemType.INVALID_REQUEST, 1),
     /** A token's {@code expiresAt} is not in the future. */
     TOKEN_EXPIRY_NOT_IN_FUTURE("token.expiryNotInFuture", ProblemType.INVALID_REQUEST, 0),
+    /** A token's `expiresAt` is past the year 9999. */
+    TOKEN_EXPIRY_TOO_FAR("token.expiryTooFar", ProblemType.INVALID_REQUEST, 0),
     /** A token's {@code role} is not READ, POST or ADMIN. */
     TOKEN_ROLE_UNKNOWN("token.roleUnknown", ProblemType.INVALID_REQUEST, 1),
     /** The MCP endpoint was called with anything but an API token. */

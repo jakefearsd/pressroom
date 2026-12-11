@@ -119,6 +119,8 @@ class TokenProblemCodesTest {
                 "token.weblogNotMember", "weblog must name a weblog you are a member of; 'elsewhere' is not one.");
         oneField(mint("{\"label\":\"x\",\"role\":\"READ\",\"expiresAt\":\"2000-01-01T00:00:00Z\"}"), "expiresAt",
                 "token.expiryNotInFuture", "expiresAt must be in the future.");
+        oneField(mint("{\"label\":\"x\",\"role\":\"READ\",\"expiresAt\":\"+999999999-12-31T23:59:59Z\"}"), "expiresAt",
+                "token.expiryTooFar", "expiresAt must be in a year before 10000.");
     }
 
     @Test

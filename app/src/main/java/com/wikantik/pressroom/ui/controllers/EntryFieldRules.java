@@ -144,10 +144,23 @@ public final class EntryFieldRules {
         if (hasOffset(text)) {
             // An instant ("...Z") or an explicit offset names its own moment: what the
             // API reads back is an instant, and it must be writable again unchanged.
-            return Timestamp.from(OffsetDateTime.parse(text).toInstant());
+            OffsetDateTime offset = OffsetDateTime.parse(text);
+            requireStorableYear(text, offset.getYear());
+            return Timestamp.from(offset.toInstant());
         }
         LocalDateTime local = LocalDateTime.parse(text);
+        requireStorableYear(text, local.getYear());
         return Timestamp.from(local.atZone(zone.toZoneId()).toInstant());
+    }
+
+    /**
+     * The ISO parsers accept years of up to nine digits, which neither the timestamp column nor a
+     * {@code java.sql.Timestamp} can hold: a mistyped pubtime of that kind is a validation error like any other.
+     */
+    private static void requireStorableYear(String text, int year) {
+        if (year < 0 || year > 9999) {
+            throw new DateTimeParseException("The year must be between 0000 and 9999", text, 0);
+        }
     }
 
     /** True when the time part ends in Z or carries a +/- offset; the date's own dashes do not count. */
