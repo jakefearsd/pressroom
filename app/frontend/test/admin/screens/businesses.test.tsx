@@ -185,6 +185,21 @@ describe('Business edit', () => {
     expect(await screen.findByText('That business does not exist.')).toBeInTheDocument();
   });
 
+  it('shows no form for a business that does not exist: there is nothing to save onto', async () => {
+    renderRoutes(siteAdminRoutes, '/admin/businesses/nope', { boot: adminBoot });
+    expect(await screen.findByText('That business does not exist.')).toBeInTheDocument();
+    expect(document.getElementById('business-save')).toBeNull();
+  });
+
+  it('shows no form while the business loads: a Save then would clear every field it had not yet shown', async () => {
+    server.use(http.get(`${API}/admin/businesses/:id`, async () => { await new Promise((resolve) => { setTimeout(resolve, 300); }); return HttpResponse.json(solo); }));
+    renderRoutes(siteAdminRoutes, '/admin/businesses/b2', { boot: adminBoot });
+    await screen.findByRole('heading', { level: 1, name: 'Businesses' });
+    expect(document.getElementById('business-save')).toBeNull();
+    expect(await screen.findByDisplayValue('Solo')).toBeInTheDocument();
+    expect(document.getElementById('business-save')).not.toBeNull();
+  });
+
   it('is not offered to an editor', async () => {
     renderRoutes(siteAdminRoutes, '/admin/businesses/new', { boot: editorBoot });
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
