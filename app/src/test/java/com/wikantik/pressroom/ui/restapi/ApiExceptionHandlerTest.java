@@ -98,6 +98,60 @@ class ApiExceptionHandlerTest {
     }
 
     /**
+     * A write that lost a race on a unique key (two creates of one page slug, redirect source or weblog
+     * handle) reaches the database and fails there at commit, wrapped by the persistence layer. The key's
+     * name, columns and values stay in the log; the client is told the request conflicts (bug hunt ROB-3).
+     */
+    @Test
+    void aUniqueViolationAnywhereInTheCauseChainIsA409() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/weblogs/x/pages");
+        Exception failure = new com.wikantik.pressroom.WebloggerException("commit",
+                new IllegalStateException("rollback", new java.sql.SQLException(
+                        "duplicate key value violates unique constraint \"rwp_weblog_slug_uq\"", "23505")));
+
+        ResponseEntity<ApiProblem> response = handler.handleUnexpected(failure, request);
+
+        assertEquals(409, response.getStatusCode().value());
+        assertEquals(MediaType.APPLICATION_PROBLEM_JSON, response.getHeaders().getContentType());
+        ApiProblem body = response.getBody();
+        assertNotNull(body);
+        assertEquals("resource.conflict", body.code());
+        assertFalse(body.detail().contains("rwp_weblog_slug_uq"), "a constraint name is for the log");
+    }
+
+    /**
+     * A value the database cannot hold (a NUL in a query parameter, a date past its range, text past its
+     * column) is the caller's: SQLSTATE class 22 is a 400, and the value stays in the log (bug hunt ROB-1).
+     */
+    @Test
+    void aDataExceptionFromTheDatabaseIsA400() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/weblogs/x/entries");
+        for (String state : new String[] {"22021", "22001", "22008"}) {
+            Exception failure = new com.wikantik.pressroom.WebloggerException("query",
+                    new java.sql.SQLException("invalid byte sequence for encoding \"UTF8\": 0x00", state));
+
+            ResponseEntity<ApiProblem> response = handler.handleUnexpected(failure, request);
+
+            assertEquals(400, response.getStatusCode().value(), state);
+            ApiProblem body = response.getBody();
+            assertNotNull(body);
+            assertEquals("request.invalid", body.code(), state);
+            assertFalse(body.detail().contains("UTF8"), "the driver's message is for the log");
+        }
+    }
+
+    /** A foreign-key or other integrity failure may be the server's own fault, so it stays the 500. */
+    @Test
+    void otherIntegrityFailuresStayTheOpaque500() {
+        MockHttpServletRequest request = new MockHttpServletRequest("DELETE", "/api/v1/weblogs/x/entries/1");
+
+        ResponseEntity<ApiProblem> response = handler.handleUnexpected(new com.wikantik.pressroom.WebloggerException(
+                "delete", new java.sql.SQLException("violates foreign key constraint", "23503")), request);
+
+        assertEquals(500, response.getStatusCode().value());
+    }
+
+    /**
      * An unexpected exception must not leak its message or stack to a client.
      * The detail is fixed text; the real cause goes to the log.
      */
