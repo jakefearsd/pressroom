@@ -15,6 +15,12 @@ describe('toApiError', () => {
     expect(error.message).toBe('Fix these.');
   });
 
+  it('says a line once when the detail repeats the one refused field (a single-field refusal puts it in both)', () => {
+    const line = 'websiteUrl must be a public, absolute http or https URL.';
+    const error = toApiError(400, { code: 'request.invalidFields', detail: line, errors: [{ field: 'websiteUrl', message: line }] });
+    expect(error.messages).toEqual([line]);
+  });
+
   it('survives a body that is not a problem', () => {
     const error = toApiError(502, undefined);
     expect(error.code).toBe('http.502');
