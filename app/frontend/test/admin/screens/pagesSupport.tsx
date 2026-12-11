@@ -65,6 +65,8 @@ export function makeServer() {
     server,
     start() {
       beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
+      // An editor unmounted by the previous test's cleanup keeps its unsaved text as a draft: start without it.
+      beforeEach(() => { window.localStorage.clear(); });
       afterEach(() => { server.resetHandlers(...baseHandlers()); writes.length = 0; window.localStorage.clear(); });
       afterAll(() => { server.close(); });
     }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatest } from '../editor/useLatest';
 import { useBoot } from '../context';
 import { APP_DRAFT_PREFIX, readDraft, removeDraft, writeDraft, type StoredDraft } from './drafts';
 
@@ -50,6 +51,16 @@ export function useDraftKeeper(key: string, value: string): DraftKeeper {
     }, DRAFT_DEBOUNCE_MS);
     return () => { clearTimeout(timer); };
   }, [pending, value, storageKey]);
+
+  // Leaving the editor (a click on the rail, Back) must not lose what was typed inside the debounce window: no browser
+  // warning fires for an in-app move, so the draft is the only thing that brings the text back.
+  const latest = useLatest({ pending, value, storageKey });
+  useEffect(() => () => {
+    const { pending: waiting, value: text, storageKey: key } = latest.current;
+    if (!waiting && text !== initial.current) {
+      writeDraft(key, { text, at: Date.now() });
+    }
+  }, [latest]);
 
   const restore = useCallback(() => {
     const text = offer?.text ?? null;
