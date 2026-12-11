@@ -73,7 +73,7 @@ function Alert({ id, tone, role, items, dismissAfterMs }: {
 export function ProblemBanner({ messages = [], errors = [], error }: Props) {
   const t = useT();
   const errorLines = lines(error, errors, {
-    csrf: t('session.csrfStale'), noDetail: (status) => t('api.problem.noDetail', status), network: t('api.problem.network')
+    csrf: t('session.csrfStale'), noDetail: (status) => t('session.noDetail', status), network: t('session.noNetwork')
   });
   return (
     <>
