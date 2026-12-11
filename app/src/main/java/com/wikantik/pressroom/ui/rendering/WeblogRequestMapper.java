@@ -459,7 +459,10 @@ public class WeblogRequestMapper {
                 redirectUrl.append('?').append(request.getQueryString());
             }
 
-            response.sendRedirect(redirectUrl.toString());
+            // Permanent, like every other path-form redirect here: sendRedirect
+            // answers 302, which tells a crawler to keep asking for /<weblog>.
+            response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
+            response.setHeader("Location", redirectUrl.toString());
             return true;
         }
 

@@ -243,6 +243,31 @@ public final class Utilities {
     }
 
     /**
+     * Truncates a title held in its escaped form (entry titles are stored escaped)
+     * on a word boundary, counting and cutting its characters as a reader sees them
+     * and escaping the result again, so a cut never lands inside an entity
+     * ("Caf&amp;eacu"). Unlike {@link #truncateNicely} it strips no markup: a typed
+     * {@code <b>} is stored as {@code &lt;b&gt;} and is text.
+     *
+     * @param escaped the stored title; null reads as empty
+     * @return the escaped title, cut to at most {@code max(lower, upper)} characters plus the suffix
+     */
+    public static String truncateEscaped(String escaped, int lower, int upper, String appendToEnd) {
+        if (escaped == null) {
+            return "";
+        }
+        String text = StringEscapeUtils.unescapeHtml4(escaped);
+        int limit = Math.max(upper, lower);
+        if (text.codePointCount(0, text.length()) <= limit) {
+            return escaped;
+        }
+        int end = text.offsetByCodePoints(0, limit);
+        int space = text.lastIndexOf(' ', end);
+        int cut = space >= text.offsetByCodePoints(0, Math.min(lower, limit)) ? space : end;
+        return StringEscapeUtils.escapeHtml4(text.substring(0, cut)) + appendToEnd;
+    }
+
+    /**
      * This method based on code from the String taglib at Apache Jakarta:
      * http:/
      * /cvs.apache.org/viewcvs/jakarta-taglibs/string/src/org/apache/taglibs

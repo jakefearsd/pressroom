@@ -178,6 +178,9 @@ class WeblogRequestMapperTest {
         assertTrue(mapper.handleRequest(request, response));
         assertNotNull(response.getRedirectedUrl(), "must redirect to the canonical slash form");
         assertEquals("/pressroom/mapperblog/", response.getRedirectedUrl());
+        assertEquals(301, response.getStatus(),
+                "the slash form is the blog's one address: a permanent move, as every other path-form redirect "
+                        + "(a 302 tells a crawler to keep the old address)");
     }
 
     /** The same redirect at the root context, where there is no prefix to add. */

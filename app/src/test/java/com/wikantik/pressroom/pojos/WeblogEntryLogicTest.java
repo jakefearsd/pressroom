@@ -104,6 +104,37 @@ class WeblogEntryLogicTest {
                         + "boundaries, not literal characters in the anchor");
     }
 
+    /**
+     * A title is stored HTML-escaped, so the anchor used to be made from
+     * "Caf&eacute; M&uuml;nchen" and came out "caf-eacute-m-uuml-nchen" (and
+     * "Tom &amp; Jerry" as "tom-amp-jerry", a quoted word as "quot-word-quot"):
+     * the name of every accented letter, ampersand and quotation mark in the
+     * address of the post. The words are the title's own, unescaped, and a
+     * letter with an accent is spelled without it, as a reader would type it.
+     */
+    @Test
+    void anchorIsMadeFromTheWordsNotFromTheirEscapedForm() {
+        entry.setTitle("Caf&eacute; M&uuml;nchen &amp; &quot;Bar&quot; Guide");
+
+        assertEquals("cafe-munchen-bar-guide", entry.createAnchorBase('-'));
+    }
+
+    @Test
+    void anchorKeepsLettersWithNoPlainSpellingAndOtherScripts() {
+        entry.setTitle("&#26085;&#26412;&#35486; Stra&szlig;e");
+
+        assertEquals("日本語-straße", entry.createAnchorBase('-'),
+                "only combining accents are dropped; a letter with no decomposition stays as written");
+    }
+
+    /** An accent that is part of another script's letter stays: the Russian "short i" is not "i". */
+    @Test
+    void anchorKeepsAMarkThatBelongsToTheLetterOfAnotherScript() {
+        entry.setTitle("\u0419\u043e\u0433\u0430 \u304c\u304f");
+
+        assertEquals("\u0439\u043e\u0433\u0430-\u304c\u304f", entry.createAnchorBase('-'));
+    }
+
     @Test
     void anchorFallsBackToTheEntryTextWhenThereIsNoTitle() {
         entry.setTitle("   ");

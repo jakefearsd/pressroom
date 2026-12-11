@@ -56,6 +56,15 @@ public class SpringFirewallExceptionFilter implements Filter {
                     + "only with HttpServletRequest/HttpServletResponse; the cast is unconfirmed only "
                     + "under the general, protocol-independent Filter contract, not in this deployment.")
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
+        // A NUL in a query value cannot be stored or compared by PostgreSQL, so
+        // wherever it reached a lookup (a category, a tag, an anchor) the answer
+        // was a 500. Tomcat answers 400 for a NUL in the path; so does this.
+        String query = ((HttpServletRequest) request).getQueryString();
+        if (query != null && query.contains("%00")) {
+            log.debug("NUL byte in the query of {}", ((HttpServletRequest) request).getRequestURL());
+            ((HttpServletResponse) response).sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
         try {
             chain.doFilter(request, response);
         } catch (RequestRejectedException ex) {

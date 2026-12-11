@@ -38,6 +38,20 @@ class PageRoutingTest {
         savePage("draft-page", "Not Yet", WeblogPage.PubStatus.DRAFT);
     }
 
+    /**
+     * One post a page, so a second post is page 1: a listing page numbered past the last is a 404
+     * (PastTheLastPageRenderingTest), and these tests are about which address lists, not about an
+     * empty page.
+     */
+    private void onePostPerPage() throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setEntryDisplayCount(1);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+    }
+
     @AfterEach
     void tearDown() throws Exception {
         TestUtils.teardownWeblog(weblog.getId());
@@ -317,6 +331,8 @@ class PageRoutingTest {
     @Test
     void withAFrontPageARootListingParameterStillLists() throws Exception {
         post("listed-post", "LISTEDTITLE", false);
+        post("second-post", "SECONDTITLE", false);
+        onePostPerPage();
         frontPage(pageId("about"));
 
         String paged = get("/", "page", "1").getContentAsString();
@@ -386,11 +402,14 @@ class PageRoutingTest {
     @Test
     void postsWithAPageNumberAndACategoryLists() throws Exception {
         post("listed-post", "LISTEDTITLE", false);
+        post("second-post", "SECONDTITLE", false);
+        onePostPerPage();
         frontPage(pageId("about"));
         String category = TestUtils.getManagedWebsite(weblog).getWeblogCategories().iterator().next().getName();
         TestUtils.endSession(true);
 
-        assertTrue(get("/posts", "cat", category).getContentAsString().contains("LISTEDTITLE"));
+        String listed = get("/posts", "cat", category).getContentAsString();
+        assertTrue(listed.contains("LISTEDTITLE") || listed.contains("SECONDTITLE"), listed);
         assertEquals(200, get("/posts", "page", "1").getStatus());
     }
 

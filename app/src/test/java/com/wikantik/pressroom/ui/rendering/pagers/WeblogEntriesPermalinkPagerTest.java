@@ -193,6 +193,29 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
     }
 
     @Test
+    void aNeighbourTitleIsNeverCutInsideAnEntity() throws Exception {
+        stubUrlStrategyEchoingPageNumber();
+        String escaped = "Caf&eacute;".repeat(6);
+        when(entryManager.getWeblogEntryByAnchor(any(), anyString()))
+                .thenReturn(entry("hello", "Hello", PUBLISHED_AT,
+                        WeblogEntry.PubStatus.PUBLISHED));
+        when(entryManager.getPreviousEntry(any(), any(), any()))
+                .thenReturn(entry("older", escaped, PUBLISHED_AT - 1_000,
+                        WeblogEntry.PubStatus.PUBLISHED));
+        when(entryManager.getNextEntry(any(), any(), any()))
+                .thenReturn(entry("newer", escaped, PUBLISHED_AT + 1_000,
+                        WeblogEntry.PubStatus.PUBLISHED));
+
+        withRuntimeConfig(() -> {
+            WeblogEntriesPermalinkPager pager = pager("hello");
+            String whole = "Caf&eacute;".repeat(5) + "...";
+
+            assertTrue(pager.getPrevName().contains(whole), pager.getPrevName());
+            assertTrue(pager.getNextName().contains(whole), pager.getNextName());
+        });
+    }
+
+    @Test
     void overlongNeighbourTitlesAreTruncated() throws Exception {
         // Navigation labels sit inline in the template; an untruncated title
         // from a long post would break the layout.

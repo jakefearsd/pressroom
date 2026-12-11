@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.TreeSet;
 
+import java.text.Normalizer;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -1099,11 +1100,12 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
         // Use title (minus non-alphanumeric characters)
         String base = null;
         if (!StringUtils.isEmpty(getTitle())) {
-            base = Utilities.replaceNonAlphanumeric(getTitle(), ' ').trim();    
+            // the title is stored escaped: its words, not "eacute" and "amp"
+            base = Utilities.replaceNonAlphanumeric(plainSpelling(StringEscapeUtils.unescapeHtml4(getTitle())), ' ').trim();
         }
         // If we still have no base, then try text (minus non-alphanumerics)
         if (StringUtils.isEmpty(base) && !StringUtils.isEmpty(getText())) {
-            base = Utilities.replaceNonAlphanumeric(getText(), ' ').trim();  
+            base = Utilities.replaceNonAlphanumeric(plainSpelling(getText()), ' ').trim();
         }
         
         if (!StringUtils.isEmpty(base)) {
@@ -1129,6 +1131,33 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
         return base;
     }
     
+    /**
+     * The text with the accents on Latin letters dropped (e-acute as e), so a
+     * word reads as a reader would type it in an address. Only a combining
+     * mark that follows a letter of the Latin alphabet goes: a Cyrillic or
+     * Japanese letter keeps its mark (it is part of the letter), and every
+     * other script comes through as written, composed.
+     */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Normalisation is the point: this builds a URL slug, it does not compare or "
+                    + "authorise a name, and a slug that differs from the title's letters is the intended result.")
+    private static String plainSpelling(String text) {
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        StringBuilder out = new StringBuilder(decomposed.length());
+        char previous = 0;
+        for (int i = 0; i < decomposed.length(); i++) {
+            char c = decomposed.charAt(i);
+            boolean accentOnLatin = c >= '\u0300' && c <= '\u036f'
+                    && (previous >= 'a' && previous <= 'z' || previous >= 'A' && previous <= 'Z');
+            if (!accentOnLatin) {
+                out.append(c);
+                previous = c;
+            }
+        }
+        return Normalizer.normalize(out, Normalizer.Form.NFC);
+    }
+
     /**
      * A no-op. TODO: fix formbean generation so this is not needed.
      */

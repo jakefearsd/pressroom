@@ -711,6 +711,11 @@ public class UtilitiesModel implements Model {
         return truncateText(str, lower, upper, appendToEnd);
     }
     
+    /** An escaped entry title cut on a word, never inside an entity; the result is escaped. */
+    public String truncateTitle(String escapedTitle, int lower, int upper, String appendToEnd) {
+        return Utilities.truncateEscaped(escapedTitle, lower, upper, appendToEnd);
+    }
+
     public String truncateNicely(String str, int lower, int upper, String appendToEnd) {
         return Utilities.truncateNicely(str, lower, upper, appendToEnd);
     }
