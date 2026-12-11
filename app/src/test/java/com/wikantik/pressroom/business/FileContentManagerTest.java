@@ -227,7 +227,6 @@ public class FileContentManagerTest  {
         fmgr.deleteFile(testWeblog, "bookmarks-file-id");
 
         // File should not exist after delete
-        final Weblog lookedUpIn = testWeblog;
         assertThrows(FileNotFoundException.class, () -> fmgr.getFileContent(lookedUpIn, "bookmarks-file-id"),
                 "a non-existent file must not be retrieved");
 
