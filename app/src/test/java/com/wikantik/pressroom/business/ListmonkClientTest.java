@@ -161,6 +161,22 @@ class ListmonkClientTest {
         assertEquals(tricky, body.get("email").asString(), lastBody.get());
     }
 
+    /**
+     * A control character (a tab or newline pasted into a form field) is not
+     * valid unescaped inside a JSON string: the hand-built body must escape
+     * every one of them, as a JSON writer does, or Listmonk refuses the request
+     * and the reader's subscription is silently lost.
+     */
+    @Test
+    void aControlCharacterInTheEmailIsEscapedSoTheBodyStaysValidJson() throws Exception {
+        String tricky = "tab\there\nnewline@example.com";
+
+        client().subscribe(tricky, "2f0f1b0c-1111-2222-3333-444455556666");
+
+        JsonNode body = new ObjectMapper().readTree(lastBody.get());
+        assertEquals(tricky, body.get("email").asString(), lastBody.get());
+    }
+
     // ------------------------------------------------------------- sendCampaign
 
     @Test

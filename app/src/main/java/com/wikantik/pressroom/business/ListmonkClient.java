@@ -220,6 +220,6 @@ public class ListmonkClient {
     }
 
     private static String jsonString(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return JSON.writeValueAsString(value);
     }
 }
