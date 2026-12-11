@@ -339,12 +339,12 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                          setSelected(event.target.checked ? new Set(entries.flatMap((e) => (e.id === undefined ? [] : [e.id]))) : new Set());
                        }} />
               </th>
-              <th scope="col" className="pressroomtable" style={{ width: '7%' }}>{t('weblogEntryQuery.pubTime')}</th>
-              <th scope="col" className="pressroomtable" style={{ width: '7%' }}>{t('weblogEntryQuery.updateTime')}</th>
+              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '7%' }}>{t('weblogEntryQuery.pubTime')}</th>
+              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '7%' }}>{t('weblogEntryQuery.updateTime')}</th>
               <th scope="col" className="pressroomtable">{t('weblogEntryQuery.title')}</th>
               <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogEdit.status')}</th>
-              <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('weblogEntryQuery.category')}</th>
-              {viewsColumn ? <th scope="col" className="pressroomtable n" style={{ width: '7%' }}>{t('entries.views30')}</th> : null}
+              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '15%' }}>{t('weblogEntryQuery.category')}</th>
+              {viewsColumn ? <th scope="col" className="pressroomtable n hide-on-phone" style={{ width: '7%' }}>{t('entries.views30')}</th> : null}
               <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
               <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
             </tr>
@@ -359,8 +359,8 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                     <input type="checkbox" className="form-check-input entry-select" aria-label={title}
                            checked={selected.has(id)} onChange={(event) => { toggle(id, event.target.checked); }} />
                   </td>
-                  <td className="data text-nowrap"><DateTime value={entry.pubTime} /></td>
-                  <td className="data text-nowrap"><DateTime value={entry.updateTime} /></td>
+                  <td className="data text-nowrap hide-on-phone"><DateTime value={entry.pubTime} /></td>
+                  <td className="data text-nowrap hide-on-phone"><DateTime value={entry.updateTime} /></td>
                   <td className="entry-cell">
                     <Link className="entry-title" to={`/weblogs/${encodeURIComponent(handle)}/entries/${encodeURIComponent(id)}`}>{title}</Link>
                     <div className="entry-meta">
@@ -372,9 +372,9 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                     </div>
                   </td>
                   <td><StatusPill status={entry.status ?? 'DRAFT'} when={entry.status === 'SCHEDULED' ? entry.pubTime : null} /></td>
-                  <td>{entry.category}</td>
+                  <td className="hide-on-phone">{entry.category}</td>
                   {viewsColumn ? (
-                    <td className="n">{entry.views30d === undefined ? '—' : new Intl.NumberFormat(boot.uiLocale).format(entry.views30d)}</td>
+                    <td className="n hide-on-phone">{entry.views30d === undefined ? '—' : new Intl.NumberFormat(boot.uiLocale).format(entry.views30d)}</td>
                   ) : null}
                   <td>
                     {isAuthor ? null : (
