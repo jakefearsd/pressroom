@@ -95,7 +95,9 @@ export function BusinessEdit() {
       <PageTitle>{t('businesses.title')}</PageTitle>
       <ProblemBanner error={existing.error ?? save.error} />
       <p className="subtitle">{editingId === undefined ? t('businesses.edit.titleNew') : t('businesses.edit.titleEdit')}</p>
-      <form onSubmit={submit} className="form-stacked">
+      {/* No form until the stored business is here: a Save before it loaded sent every field empty (and cleared them), and for an
+          unknown id there is nothing to save onto. */}
+      {editingId !== undefined && existing.data === undefined ? null : <form onSubmit={submit} className="form-stacked">
         {text('name', t('businesses.name'), 'text', 255)}
         <div className="row mb-3">
           <label className="col-sm-3 col-form-label" htmlFor="bean_businessType">{t('businesses.type')}</label>
@@ -134,7 +136,7 @@ export function BusinessEdit() {
           {' '}
           <Link to="/admin/businesses" className="btn btn-secondary">{t('generic.cancel')}</Link>
         </div>
-      </form>
+      </form>}
     </>
   );
 }

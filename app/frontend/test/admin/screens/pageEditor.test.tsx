@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { writeOf, type FormState } from '../../../src/admin/screens/pages/PageEditor';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
@@ -632,6 +632,46 @@ describe('PageEditor: the writing surface', () => {
     expect(await screen.findByText('Page saved.')).toBeInTheDocument();
     content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
     await waitFor(() => { expect(writes).toHaveLength(2); });
+  });
+});
+
+describe('PageEditor: focus after a save', () => {
+  it('keeps the writer in the text after Ctrl+S: the title is not focused again (typing on would have gone into it)', async () => {
+    withPage();
+    server.use(writing('patch', '/weblogs/alpha/pages/p2', () => HttpResponse.json(page({ contentHash: 'h2', updateTime: '2026-11-21T10:00:00Z' }))));
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('Hello **world**'); });
+    const content = document.querySelector('.cm-content') as HTMLElement;
+    content.focus();
+    content.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+    await waitFor(() => { expect(document.activeElement?.closest('.cm-editor')).not.toBeNull(); });
+    expect(document.activeElement).not.toBe(input('page_bean_title'));
+  });
+
+  it('still puts the cursor in the title of a page being opened', async () => {
+    withPage();
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    expect(document.activeElement).toBe(input('page_bean_title'));
+  });
+});
+
+describe('PageEditor: a save in flight', () => {
+  it('sends one write for Ctrl+S pressed twice before the first answers', async () => {
+    withPage();
+    server.use(writing('patch', '/weblogs/alpha/pages/p2', async () => { await delay(150); return HttpResponse.json(page()); }));
+    await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('Hello **world**'); });
+    const content = document.querySelector('.cm-content') as HTMLElement;
+    for (let press = 0; press < 2; press += 1) {
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+    }
+    await waitFor(() => { expect(writes).toHaveLength(1); });
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(writes).toHaveLength(1);
   });
 });
 

@@ -6,7 +6,7 @@ import { call } from '../api/client';
 import { useMe, useWeblog } from '../api/queries';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDateTime } from '../components/DateTime';
-import { ProblemBanner, SUCCESS_DISMISS_MS } from '../components/ProblemBanner';
+import { CSRF_INVALID, ProblemBanner, SUCCESS_DISMISS_MS } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
 import { CONTROL_IDS, OrganizeBox, PublishBox, SEO_FIELDS, SeoDrawer, type Setter } from '../editor/EntryRail';
 import { buildWrite, emptyForm, formFromEntry, type EntryForm, type EntryView } from '../editor/entryForm';
@@ -87,6 +87,7 @@ function useMediaPrefill(handle: string, ids: readonly string[]) {
 
 /** The route component for both `/weblogs/:handle/entries/new` and `/weblogs/:handle/entries/:id`. */
 export function EntryEditor() {
+  const t = useT();
   const { handle = '', id } = useParams();
   const [search] = useSearchParams();
   const mediaIds = useMemo(() => search.getAll('mediaId'), [search]);
@@ -98,7 +99,7 @@ export function EntryEditor() {
   const boot = useBoot();
 
   if (entry.error instanceof ApiError && entry.error.status === 404) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/" replace state={flashState(t('api.problem.entry.notFound'))} />;
   }
   if (entry.data?.status === 'TRASHED') {
     // The JSP sent a trashed entry to the Trash with a flash error; the editor cannot save it.
@@ -255,7 +256,13 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   }, [dirty, t]);
 
   /** Runs one server action: clears the last problem, shows a new one in place, and keeps unsaved text safe on a 401. */
+  const running = useRef(false);
   const run = async (action: () => Promise<void>) => {
+    // One action at a time: Ctrl+S pressed again before the answer would create the entry twice.
+    if (running.current) {
+      return;
+    }
+    running.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -263,10 +270,11 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       await action();
     } catch (failure) {
       setError(failure);
-      if (failure instanceof ApiError && failure.status === 401) {
+      if (failure instanceof ApiError && (failure.status === 401 || failure.code === CSRF_INVALID)) {
         keeper.flush();
       }
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };

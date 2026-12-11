@@ -9,6 +9,7 @@ import { useT, type Translate } from '../../i18n/messages';
 import type { components } from '../../api/schema';
 import type { TokenView } from './queries';
 import { useAction } from './useAction';
+import { copyText } from '../../lib/clipboard';
 
 export type IssueRequest = components['schemas']['IssueRequest'];
 export type IssuedToken = components['schemas']['IssuedToken'];
@@ -162,9 +163,11 @@ export function TokenReveal({ secret, label, onDone }: { secret: string; label: 
   const mcpUrl = new URL(`${boot.contextPath}/api/mcp`, window.location.href).href;
   const snippet = `claude mcp add --transport http pressroom ${mcpUrl} --header "Authorization: Bearer ${secret}"`;
   const copy = (which: string, text: string) => {
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(which);
-      setTimeout(() => { setCopied(null); }, 1500);
+    void copyText(text).then((done) => {
+      if (done) {
+        setCopied(which);
+        setTimeout(() => { setCopied(null); }, 1500);
+      }
     });
   };
   return (

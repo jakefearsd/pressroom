@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useParams } from 'react-router';
 import { useMe } from '../api/queries';
 import { RANK, weblogLevel } from '../routes/visibility';
 import type { WeblogLevel } from '../routes/railTable';
@@ -30,4 +31,9 @@ export function RequireLevel({ level, handle, children }: { level: WeblogLevel; 
   }
   const membership = me.data.weblogs.find((w) => w.handle === handle)?.permission;
   return weblogLevel({ globalAdmin: me.data.globalAdmin, membership }) >= RANK[level] ? <>{children}</> : <NotFound />;
+}
+
+/** {@link RequireLevel} for a route under `/weblogs/:handle/...`: the guard sits on the route, so a screen is not even built (and asks nothing) below its level. */
+export function RequireRouteLevel({ level, children }: { level: WeblogLevel; children: ReactNode }) {
+  return <RequireLevel level={level} handle={useParams()['handle'] ?? ''}>{children}</RequireLevel>;
 }

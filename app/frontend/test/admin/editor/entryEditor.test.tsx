@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 import { editorBoot } from '../support';
 import { adminBoot, API, cm, lastRequest, open, problem, resetState, server, state, titleField, typeInEditor } from './harness';
@@ -111,6 +111,22 @@ describe('the entry editor: loading', () => {
     server.use(http.get(`${API}/weblogs/:handle/entries/:id`, () => problem(404, 'entry.notFound', 'No such entry.')));
     const { router } = open('/weblogs/alpha/entries/gone');
     await waitFor(() => { expect(router.state.location.pathname).toBe('/'); });
+    expect(await screen.findByText('No such entry.')).toBeInTheDocument();
+  });
+
+  it('sends one create for Ctrl+S pressed twice before the first answers (no duplicate entry)', async () => {
+    server.use(http.post(`${API}/weblogs/:handle/entries`, async ({ request }) => {
+      state.requests.push({ method: 'POST', path: '/weblogs/alpha/entries', body: await request.json(), search: '' });
+      await delay(150);
+      return HttpResponse.json({ ...state.entry, id: 'new1', status: 'DRAFT' }, { status: 201 });
+    }));
+    open('/weblogs/alpha/entries/new');
+    await screen.findByLabelText('Category');
+    await userEvent.type(titleField(), 'Twice');
+    await userEvent.keyboard('{Control>}s{/Control}{Control>}s{/Control}');
+    await waitFor(() => { expect(state.requests.filter((r) => r.method === 'POST')).toHaveLength(1); });
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(state.requests.filter((r) => r.method === 'POST')).toHaveLength(1);
   });
 
   it('takes a new entry from the weblog locale and the first category, empty and not saved', async () => {

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
-import { API, makeServer, problem, writes, writing } from './pagesSupport';
+import { API, makeServer, me, problem, writes, writing } from './pagesSupport';
 
 const { server, start } = makeServer();
 start();
@@ -17,6 +17,7 @@ const SAVED = [
 
 const serve = (items: object[] = SAVED) => {
   server.use(
+    http.get(`${API}/me`, () => HttpResponse.json({ ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] })),
     http.get(`${API}/weblogs/:handle/menu`, () => HttpResponse.json({ items })),
     http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([
       { id: 'c1', name: 'Hotels', description: '' }, { id: 'c2', name: 'Trails', description: '' }])),

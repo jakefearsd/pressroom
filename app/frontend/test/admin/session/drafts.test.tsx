@@ -44,6 +44,33 @@ describe('useDraftKeeper', () => {
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}').text).toBe('lost work and more');
   });
 
+  it('keeps text typed inside the debounce window when the editor goes away (a click on the rail), once', () => {
+    vi.useFakeTimers();
+    const { rerender, unmount } = renderHook(({ value }) => useDraftKeeper('entry-1', value), { wrapper, initialProps: { value: 'loaded' } });
+    rerender({ value: 'typed a second ago' });
+    unmount();
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}')).toMatchObject({ text: 'typed a second ago' });
+  });
+
+  it('writes nothing on leaving when the text is what was loaded, was cleared by a save, or an offer is unanswered', () => {
+    vi.useFakeTimers();
+    const untouched = renderHook(() => useDraftKeeper('entry-1', 'loaded'), { wrapper });
+    untouched.unmount();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    const saved = renderHook(({ value }) => useDraftKeeper('entry-1', value), { wrapper, initialProps: { value: 'loaded' } });
+    saved.rerender({ value: 'typed' });
+    act(() => { saved.result.current.clear(); });
+    saved.unmount();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    window.localStorage.setItem(KEY, JSON.stringify({ text: 'lost work', at: Date.now() }));
+    const offered = renderHook(({ value }) => useDraftKeeper('entry-1', value), { wrapper, initialProps: { value: 'loaded' } });
+    offered.rerender({ value: 'edited meanwhile' });
+    offered.unmount();
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? '{}').text).toBe('lost work');
+  });
+
   it('does not overwrite an unanswered offer', () => {
     vi.useFakeTimers();
     window.localStorage.setItem(KEY, JSON.stringify({ text: 'lost work', at: Date.now() }));

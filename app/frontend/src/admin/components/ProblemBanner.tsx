@@ -13,9 +13,28 @@ interface Props {
   error?: unknown;
 }
 
-function lines(error: unknown, errors: readonly string[]): string[] {
+/** The API's `csrf.invalid` detail speaks to a script ("send it in the X-CSRF-TOKEN header"); a person is told what to do. */
+export const CSRF_INVALID = 'csrf.invalid';
+
+/** The wording `lines` needs that only a translation can give. */
+interface Words {
+  csrf: string;
+  /** A failure with nothing to read in it (a proxy's HTML 502): what happened, with its status. */
+  noDetail: (status: number) => string;
+  /** The browser's own "Failed to fetch": a dropped connection. */
+  network: string;
+}
+
+function lines(error: unknown, errors: readonly string[], words: Words): string[] {
   if (error instanceof ApiError) {
-    return [...errors, ...error.messages];
+    if (error.code === CSRF_INVALID) {
+      return [...errors, words.csrf];
+    }
+    // A refusal with no detail and no field message used to show nothing at all: a save that failed in silence.
+    return [...errors, ...(error.messages.length === 0 ? [words.noDetail(error.status)] : error.messages)];
+  }
+  if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+    return [...errors, words.network];
   }
   return error instanceof Error ? [...errors, error.message] : [...errors];
 }
@@ -52,7 +71,10 @@ function Alert({ id, tone, role, items, dismissAfterMs }: {
  * callers pass plain text. Each banner is keyed by its lines: new lines are a new banner.
  */
 export function ProblemBanner({ messages = [], errors = [], error }: Props) {
-  const errorLines = lines(error, errors);
+  const t = useT();
+  const errorLines = lines(error, errors, {
+    csrf: t('session.csrfStale'), noDetail: (status) => t('session.noDetail', status), network: t('session.noNetwork')
+  });
   return (
     <>
       {messages.length > 0 ? (

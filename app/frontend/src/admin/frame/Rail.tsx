@@ -59,7 +59,7 @@ export function Rail({ weblog, groups, active, counts }: {
   const t = useT();
   const { contextPath } = useBoot();
   return (
-    <nav className="rail" id="adminRail">
+    <nav className="rail" id="adminRail" aria-label={t('frame.nav.tools')}>
       <div className="rail-context">
         <UserStatus weblog={weblog} />
       </div>

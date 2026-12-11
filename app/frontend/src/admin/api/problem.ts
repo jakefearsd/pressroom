@@ -21,10 +21,10 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors;
   }
 
-  /** Every message a person should read: the detail, then each field's message. */
+  /** Every message a person should read: the detail, then each field's message, none twice (a one-field refusal's detail is its message). */
   get messages(): string[] {
     const fields = this.fieldErrors.map((e) => e.message).filter((m) => m !== '');
-    return [...(this.detail === '' ? [] : [this.detail]), ...fields];
+    return [...new Set([...(this.detail === '' ? [] : [this.detail]), ...fields])];
   }
 }
 

@@ -25,6 +25,7 @@ import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
 import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
+import { copyText } from '../../lib/clipboard';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -111,6 +112,9 @@ export function PageEditor() {
   const pageQuery = usePage(handle, id);
   const [messages, setMessages] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
+  // Once something was saved the form is rebuilt from the server's copy (the key below changes): the writer is still
+  // typing, so the cursor goes back to the text, not to the title the form starts in.
+  const [afterSave, setAfterSave] = useState(false);
   const queries = useQueryClient();
   const missing = pageQuery.error instanceof ApiError && pageQuery.error.status === 404;
   const page = pageQuery.data;
@@ -123,6 +127,7 @@ export function PageEditor() {
     void queries.invalidateQueries({ queryKey: ['page-revisions', handle, saved.id] });
     setMessages(said);
     setErrors(failed);
+    setAfterSave(true);
   };
 
   return (
@@ -133,14 +138,14 @@ export function PageEditor() {
                      {...(missing ? {} : { error: pageQuery.error })} />
       {id === undefined || page !== undefined ? (
         <PageForm key={`${id ?? 'new'}:${page?.contentHash ?? ''}:${page?.updateTime ?? ''}`}
-                  handle={handle} page={page} onSaved={onSaved} />
+                  handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} />
       ) : null}
     </>
   );
 }
 
-function PageForm({ handle, page, onSaved }: {
-  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void;
+function PageForm({ handle, page, onSaved, afterSave }: {
+  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void; afterSave: boolean;
 }) {
   const t = useT();
   const api = useApi();
@@ -161,6 +166,11 @@ function PageForm({ handle, page, onSaved }: {
   const [seoOpen, setSeoOpen] = useState(false);
   const [chooser, setChooser] = useState<null | 'insert' | 'ogImage'>(null);
   const editor = useRef<EditorHandle>(null);
+  useEffect(() => {
+    if (afterSave) {
+      editor.current?.focus();
+    }
+  }, [afterSave]);
   const { contextPath } = useBoot();
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -264,9 +274,17 @@ function PageForm({ handle, page, onSaved }: {
     onSettled: () => { setConfirmingTrash(false); }
   });
 
+  // One save at a time: Ctrl+S pressed again before the answer (a new page would be created twice) is ignored.
+  const saving = useRef(false);
+  const saveOnce = () => {
+    if (!saving.current) {
+      saving.current = true;
+      save.mutate(undefined, { onSettled: () => { saving.current = false; } });
+    }
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate();
+    saveOnce();
   };
   const published = page?.id !== undefined && page.status === 'PUBLISHED';
   // The server says where the page is served: a blog's front page is the blog root, the front door the site root.
@@ -276,9 +294,11 @@ function PageForm({ handle, page, onSaved }: {
     : `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewPage=${encodeURIComponent(page.id)}`;
   const copy = () => {
     if (publicUrl !== undefined) {
-      void navigator.clipboard.writeText(publicUrl).then(() => {
-        setCopied(true);
-        setTimeout(() => { setCopied(false); }, 1500);
+      void copyText(publicUrl).then((done) => {
+        if (done) {
+          setCopied(true);
+          setTimeout(() => { setCopied(false); }, 1500);
+        }
       });
     }
   };
@@ -295,7 +315,7 @@ function PageForm({ handle, page, onSaved }: {
                 setForm(restored);
               }
             }} />
-            <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus
+            <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
                       placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')} value={form.title}
                       onChange={(e) => { set('title', e.target.value); }} />
             <p className="editor-permalink" role="status" aria-live="polite">
@@ -318,7 +338,7 @@ function PageForm({ handle, page, onSaved }: {
             <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
                            text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
                            primaryActionKey="generic.save" saveActionKey="generic.save"
-                           onSave={() => { save.mutate(); }} onPublish={() => { save.mutate(); }}
+                           onSave={saveOnce} onPublish={saveOnce}
                            onChooseMedia={() => { setChooser('insert'); }} />
           </div>
 

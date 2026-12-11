@@ -101,8 +101,8 @@ export function Trash() {
                     <th scope="col" className="pressroomtable">{t('trash.column.title')}</th>
                     <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.trashed')}</th>
                     <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.category')}</th>
-                    <th scope="col" className="pressroomtable" style={{ width: '10%' }} />
-                    <th scope="col" className="pressroomtable" style={{ width: '10%' }} />
+                    <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
+                    <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
                   </tr>
                 </thead>
                 <tbody>

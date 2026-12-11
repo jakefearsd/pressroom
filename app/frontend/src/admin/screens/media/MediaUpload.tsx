@@ -10,6 +10,7 @@ import { useMeta } from '../../api/queries';
 import { useBoot } from '../../context';
 import { plainText, useT, type Translate } from '../../i18n/messages';
 import { formatSize, isImage, libraryPath, mediaKindOf, newEntryPath, splitTags, thumbnailUrl } from './shared';
+import { copyText } from '../../lib/clipboard';
 
 interface Row {
   file: File;
@@ -48,10 +49,12 @@ function LinkField({ id, value }: { id: string; value: string }) {
       <button className={`btn btn-secondary btn-sm clipbutton${copied ? ' copied' : ''}`} type="button"
               aria-label={t('generic.copyToClipboard')}
               onClick={() => {
-                void navigator.clipboard.writeText(value).then(() => {
-                  setCopied(true);
-                  setTimeout(() => { setCopied(false); }, 1500);
-                }, () => undefined);
+                void copyText(value).then((done) => {
+                  if (done) {
+                    setCopied(true);
+                    setTimeout(() => { setCopied(false); }, 1500);
+                  }
+                });
               }}>
         {t('generic.copy')}
       </button>

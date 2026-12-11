@@ -12,7 +12,7 @@ import { SessionExpiredBar } from '../session/SessionExpiredBar';
 import { Banner, type SwitcherOption } from './Banner';
 import { Footer } from './Footer';
 import { Rail, type RailWeblog } from './Rail';
-import { useState, type ComponentType } from 'react';
+import { Fragment, useState, type ComponentType } from 'react';
 
 /** Route `handle` data: which rail menu a screen shows (the JSP's desiredMenu); none for the main menu. */
 export interface FrameHandle {
@@ -40,7 +40,9 @@ export function Frame() {
   const scope = isFrameHandle(last?.handle) ? last.handle.scope : 'none';
   const handle = last?.params['handle'];
   const Sidebar = isFrameHandle(last?.handle) ? last.handle.sidebar : undefined;
-  const [railOpen, setRailOpen] = useState(false);
+  // On a phone the rail is a drawer, open for the screen it was opened on: choosing where to go closes it.
+  const [railOpenAt, setRailOpenAt] = useState<string | null>(null);
+  const railOpen = railOpenAt === location.pathname;
 
   const me = useMe();
   const meta = useMeta();
@@ -97,7 +99,7 @@ export function Frame() {
           <div className="col-md-3 pressroom-column-left">
             <button type="button" className="btn btn-secondary btn-sm d-md-none rail-toggle"
                     aria-expanded={railOpen} aria-controls="adminRailColumn"
-                    onClick={() => { setRailOpen((o) => !o); }}>
+                    onClick={() => { setRailOpenAt(railOpen ? null : location.pathname); }}>
               <span className="bi bi-list" aria-hidden="true" /> {t('adminRail.toggle')}
             </button>
             <div className={`collapse d-md-block${railOpen ? ' show' : ''}`} id="adminRailColumn">
@@ -110,7 +112,9 @@ export function Frame() {
             <div className="card">
               <div className={`card-body${scope === 'none' ? '' : ' pressroom-content-body'}`}>
                 <ProblemBanner messages={flash === undefined ? [] : [flash]} />
-                <Outlet />
+                {/* Keyed by weblog: the weblog switcher keeps the screen, and a screen's own state (an unsaved
+                    menu, a picked member change) must never reach the weblog it was not made for. */}
+                <Fragment key={handle ?? ''}><Outlet /></Fragment>
                 <ProblemBanner error={failure} />
               </div>
             </div>

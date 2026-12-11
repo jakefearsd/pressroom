@@ -75,7 +75,7 @@ export function CommentQueue() {
                     <th scope="col" className="pressroomtable">{t('comments.column.comment')}</th>
                     <th scope="col" className="pressroomtable">{t('comments.column.entry')}</th>
                     <th scope="col" className="pressroomtable">{t('comments.column.date')}</th>
-                    <th scope="col" className="pressroomtable" />
+                    <th scope="col" className="pressroomtable"><span className="visually-hidden">{t('mainPage.actions')}</span></th>
                   </tr>
                 </thead>
                 <tbody>

@@ -46,6 +46,33 @@ const groups = () => [...rail().querySelectorAll('.rail-group')].map((g) => ({
   links: [...g.querySelectorAll('a')].map((a) => a.textContent)
 }));
 
+describe('Frame on a phone', () => {
+  it('closes the rail and the top-bar menu once the person has chosen where to go', async () => {
+    server.use(
+      http.get(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ items: [], offset: 0, limit: 30, hasMore: false })),
+      http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])));
+    const { router } = renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
+    await screen.findByText('Create & edit');
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('link', { name: 'Entries' }));
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/entries'); });
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('Frame landmarks', () => {
+  it('tells the two navigations apart: the top bar and the rail carry distinct names', async () => {
+    renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
+    await screen.findByText('Create & edit');
+    const names = screen.getAllByRole('navigation').map((nav) => nav.getAttribute('aria-label'));
+    expect(names).toEqual(['Site', 'Tools']);
+  });
+});
+
 describe('Frame', () => {
   it('shows the one-shot message a screen handed over in router state {message}, above the screen', async () => {
     const router = createMemoryRouter(appRoutes, { initialEntries: [{ pathname: '/', state: { message: 'Saved <it>.' } }] });
@@ -109,9 +136,9 @@ describe('Frame', () => {
     expect(groups().map((g) => g.label)).toEqual(['Create & edit', 'Design', 'Preferences']);
   });
 
-  it('shows an editor nothing on the admin route', async () => {
+  it('shows an editor the not-found page on the admin route, and no admin rail', async () => {
     renderRoutes(appRoutes, '/admin', { boot: editorBoot });
-    await screen.findByRole('heading', { name: 'Server admin' });
+    await screen.findByText('That page does not exist.');
     await waitFor(() => { expect([...served].sort()).toEqual(['me', 'meta']); });
     await act(async () => undefined);
     expect(screen.queryByText('Configuration')).not.toBeInTheDocument();
@@ -262,7 +289,7 @@ describe('Banner', () => {
 
     it('lists them, marks the current one and sends the reader to entries on the target', async () => {
       renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-      const button = await screen.findByRole('button', { name: 'Switch weblog' });
+      const button = await screen.findByRole('button', { name: /Switch weblog/ });
       await waitFor(() => { expect(button).toHaveTextContent('Alpha Blog'); });
       const menu = document.querySelector('.dropdown-menu') as HTMLElement;
       expect(menu).not.toHaveClass('show');
@@ -274,6 +301,25 @@ describe('Banner', () => {
       expect(items[0]).toHaveClass('active');
       expect(items[1]).not.toHaveClass('active');
       expect(items[1]).toHaveAttribute('href', '/weblogs/beta/entries');
+    });
+
+    it('names itself with the visible weblog name first, then what it does (WCAG label in name)', async () => {
+      renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
+      const button = await screen.findByRole('button', { name: /Alpha Blog/ });
+      expect(button).toHaveAccessibleName('Alpha Blog Switch weblog');
+    });
+
+    it('closes once a weblog is chosen (the frame outlives the screen, so it stayed open over the new one)', async () => {
+      server.use(
+        http.get(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ items: [], offset: 0, limit: 30, hasMore: false })),
+        http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])));
+      const { router } = renderRoutes(appRoutes, '/weblogs/alpha/entries', { boot: editorBoot });
+      const button = await screen.findByRole('button', { name: /Switch weblog/ });
+      await userEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await userEvent.click(within(document.querySelector('.dropdown-menu') as HTMLElement).getByRole('link', { name: /beta/ }));
+      await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/beta/entries'); });
+      expect(screen.getByRole('button', { name: /Switch weblog/ })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('labels itself with the prompt where no weblog is in play, and closes on Escape and outside click', async () => {
@@ -302,7 +348,7 @@ describe('Banner', () => {
         const routes = [{ ...appRoutes[0], children: [
           { path: 'weblogs/:handle/traffic', element: <PageTitle>Traffic</PageTitle>, handle: { scope: 'weblog' } }] }];
         renderRoutes(routes as never, '/weblogs/alpha/traffic', { boot: editorBoot });
-        await userEvent.click(await screen.findByRole('button', { name: 'Switch weblog' }));
+        await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
         const beta = await screen.findByRole('link', { name: /Beta/ });
         expect(beta).toHaveAttribute('href', '/weblogs/beta/traffic');
       } finally {

@@ -15,6 +15,7 @@ import { useT } from '../i18n/messages';
 import { useCanAdminister } from '../routes/access';
 import { SiteLook, type SiteValues } from './SiteLook';
 import { known } from './siteLookLabels';
+import { copyText } from '../lib/clipboard';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -296,9 +297,11 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
               <button className={`clipbutton${copied ? ' copied' : ''}`} type="button"
                       aria-label={t('generic.copyToClipboard')}
                       onClick={() => {
-                        void navigator.clipboard.writeText(absolute).then(() => {
-                          setCopied(true);
-                          timer.current = setTimeout(() => { setCopied(false); }, 1500);
+                        void copyText(absolute).then((done) => {
+                          if (done) {
+                            setCopied(true);
+                            timer.current = setTimeout(() => { setCopied(false); }, 1500);
+                          }
                         });
                       }}>
                 <img src={`${contextPath}/pressroom-ui/images/clippy.svg`} alt="" style={{ width: '0.9em', height: '0.9em' }} />

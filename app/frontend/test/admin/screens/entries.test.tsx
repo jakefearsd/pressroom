@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { useNavigate } from 'react-router';
 import { Entries } from '../../../src/admin/screens/Entries';
 import { BLOG, meHandler, metaHandler, problem, renderScreen, server, useMockApi, whereIs } from './harness';
@@ -200,6 +200,15 @@ describe('Entries', () => {
     expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/weblogs/blog/entries');
   });
 
+  it('gives every column header a name, and the select-all box a label of its own, for a screen reader', async () => {
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    const headers = screen.getAllByRole('columnheader');
+    // The first header holds the select-all box, named below; every other one says what its column is.
+    expect(headers.filter((th) => th.querySelector('input') === null && (th.textContent ?? '').trim() === '')).toEqual([]);
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-label', 'Select all');
+  });
+
   it('duplicates an entry and goes to the copy in the editor', async () => {
     const user = userEvent.setup();
     server.use(http.post(`${BLOG}/entries/e1/duplicate`, () => HttpResponse.json({ id: 'copy', title: 'Copy of First post' }, { status: 201 })));
@@ -207,6 +216,21 @@ describe('Entries', () => {
     await user.click(await screen.findByRole('button', { name: 'Duplicate: First post' }));
     await waitFor(() => { expect(screen.getByText('the editor')).toBeInTheDocument(); });
     expect(await whereIs()).toBe('/weblogs/blog/entries/copy');
+  });
+
+  it('sends one duplicate for a double click: two copies otherwise', async () => {
+    let posted = 0;
+    server.use(http.post(`${BLOG}/entries/e1/duplicate`, async () => {
+      posted += 1;
+      await delay(100);
+      return HttpResponse.json({ id: 'copy', title: 'Copy of First post' }, { status: 201 });
+    }));
+    const user = userEvent.setup();
+    show();
+    await user.dblClick(await screen.findByRole('button', { name: 'Duplicate: First post' }));
+    await waitFor(() => { expect(posted).toBe(1); });
+    await new Promise((resolve) => { setTimeout(resolve, 250); });
+    expect(posted).toBe(1);
   });
 
   it('says why a duplicate was refused, in place', async () => {

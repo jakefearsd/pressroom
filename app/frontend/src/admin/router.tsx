@@ -27,6 +27,7 @@ import { Members } from './screens/people/Members';
 import { Stylesheet } from './screens/people/Stylesheet';
 import { TemplateEdit } from './screens/people/TemplateEdit';
 import { Templates } from './screens/people/Templates';
+import { RequireRouteLevel } from './lib/permission';
 import { RequireAdmin } from './routes/RequireAdmin';
 import { siteAdminRoutes } from './routes/siteRoutes';
 import { peopleRoutes } from './screens/people/routes';
@@ -45,23 +46,23 @@ export const appRoutes: RouteObject[] = [{
     { index: true, element: <Home />, ...scoped('none', HomeSidebar) },
     { path: 'comments', element: <CommentQueue />, ...scoped('none', HomeSidebar) },
     { path: 'weblogs/:handle', element: <WeblogHome />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/traffic', element: <WeblogTraffic />, ...scoped('weblog') },
+    { path: 'weblogs/:handle/traffic', element: <RequireRouteLevel level="admin"><WeblogTraffic /></RequireRouteLevel>, ...scoped('weblog') },
     { path: 'weblogs/:handle/entries', element: <Entries />, ...scoped('weblog') },
     { path: 'weblogs/:handle/trash', element: <Trash />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/comments', element: <Comments />, ...scoped('weblog') },
+    { path: 'weblogs/:handle/comments', element: <RequireRouteLevel level="post"><Comments /></RequireRouteLevel>, ...scoped('weblog') },
     { path: 'weblogs/:handle/categories', element: <Categories />, ...scoped('weblog') },
     { path: 'weblogs/:handle/entries/new', element: <EntryEditor />, ...scoped('weblog') },
     { path: 'weblogs/:handle/entries/:id', element: <EntryEditor />, ...scoped('weblog') },
     { path: 'weblogs/:handle/media', element: <MediaLibrary />, ...scoped('weblog') },
     { path: 'weblogs/:handle/media/upload', element: <MediaUpload />, ...scoped('weblog') },
     { path: 'weblogs/:handle/media/:id', element: <MediaEdit />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages', element: <PagesList />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/new', element: <PageEditor />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/trash', element: <PagesTrash />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/:id', element: <PageEditor />, ...scoped('weblog') },
+    { path: 'weblogs/:handle/pages', element: <RequireRouteLevel level="post"><PagesList /></RequireRouteLevel>, ...scoped('weblog') },
+    { path: 'weblogs/:handle/pages/new', element: <RequireRouteLevel level="post"><PageEditor /></RequireRouteLevel>, ...scoped('weblog') },
+    { path: 'weblogs/:handle/pages/trash', element: <RequireRouteLevel level="post"><PagesTrash /></RequireRouteLevel>, ...scoped('weblog') },
+    { path: 'weblogs/:handle/pages/:id', element: <RequireRouteLevel level="post"><PageEditor /></RequireRouteLevel>, ...scoped('weblog') },
     { path: 'weblogs/new', element: <CreateWeblog />, ...scoped('none') },
     { path: 'weblogs/:handle/settings', element: <WeblogSettings />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/menu', element: <Menu />, ...scoped('weblog') },
+    { path: 'weblogs/:handle/menu', element: <RequireRouteLevel level="admin"><Menu /></RequireRouteLevel>, ...scoped('weblog') },
     { path: 'weblogs/:handle/theme', element: <ThemeEdit />, ...scoped('weblog') },
     { path: 'weblogs/:handle/remove', element: <RemoveWeblog />, ...scoped('weblog') },
     { path: 'weblogs/:handle/templates', element: <Templates />, ...scoped('weblog') },
@@ -69,7 +70,7 @@ export const appRoutes: RouteObject[] = [{
     { path: 'weblogs/:handle/stylesheet', element: <Stylesheet />, ...scoped('weblog') },
     { path: 'weblogs/:handle/members', element: <Members />, ...scoped('weblog') },
     { path: 'weblogs/:handle/inbox', element: <Inbox />, ...scoped('weblog') },
-    { path: 'admin', element: <AdminHome />, ...scoped('admin') },
+    { path: 'admin', element: <RequireAdmin><AdminHome /></RequireAdmin>, ...scoped('admin') },
     { path: 'admin/traffic', element: <RequireAdmin><SiteTraffic /></RequireAdmin>, ...scoped('admin') },
     ...siteAdminRoutes,
     ...peopleRoutes,
