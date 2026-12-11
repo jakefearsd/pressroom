@@ -80,4 +80,36 @@ class SpringFirewallExceptionFilterTest {
         assertSame(boom, thrown);
         assertEquals(200, response.getStatus(), "the filter must not have answered for it");
     }
+
+    /**
+     * PostgreSQL cannot store a NUL character, so a query value holding one
+     * (cat=%00, tags=%00, entry=%00, a blog search's cat=%00) reached a query
+     * and surfaced as a 500 page. Tomcat already answers 400 for a NUL in the
+     * path; the query gets the same answer, before anything reads it.
+     */
+    @Test
+    void aNulByteInTheQueryIsAnswered400WithoutReachingTheChain() throws Exception {
+        for (String query : new String[] {"cat=%00", "page=1&tags=a%00b", "q=%00", "cat=%2500x%00"}) {
+            MockHttpServletRequest nul = new MockHttpServletRequest("GET", "/blog/");
+            nul.setQueryString(query);
+            MockHttpServletResponse out = new MockHttpServletResponse();
+            FilterChain untouched = mock(FilterChain.class);
+
+            filter.doFilter(nul, out, untouched);
+
+            assertEquals(400, out.getStatus(), query);
+            org.mockito.Mockito.verifyNoInteractions(untouched);
+        }
+    }
+
+    @Test
+    void anEncodedPercentFollowedByZerosIsNotANulByte() throws Exception {
+        MockHttpServletRequest literal = new MockHttpServletRequest("GET", "/blog/");
+        literal.setQueryString("q=%2500&r=100%25&s=%0A");
+
+        filter.doFilter(literal, response, chain);
+
+        verify(chain).doFilter(literal, response);
+        assertEquals(200, response.getStatus());
+    }
 }
