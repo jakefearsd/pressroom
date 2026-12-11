@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '../../../src/admin/api/problem';
+import { ApiError, toApiError } from '../../../src/admin/api/problem';
 import { ConfirmDialog } from '../../../src/admin/components/ConfirmDialog';
 import { DateTime, formatDateTime, TimeZoneContext } from '../../../src/admin/components/DateTime';
 import { EmptyState } from '../../../src/admin/components/EmptyState';
@@ -231,6 +231,17 @@ describe('ProblemBanner', () => {
     expect(container.querySelector('#messages')).toHaveAttribute('aria-live', 'polite');
     act(() => { vi.advanceTimersByTime(SUCCESS_DISMISS_MS); });
     expect(container.querySelector('#messages')).toBeNull();
+  });
+
+  it('never shows nothing for a failed call: a proxy 502 with an HTML body says it could not be completed, with the status', () => {
+    const { container } = renderInApp(<ProblemBanner error={toApiError(502, undefined)} />);
+    expect(container.querySelector('#errors')).toHaveTextContent('The request could not be completed (HTTP 502).');
+  });
+
+  it('puts a dropped connection in words, not the browser\'s "Failed to fetch"', () => {
+    const { container } = renderInApp(<ProblemBanner error={new TypeError('Failed to fetch')} />);
+    expect(container.querySelector('#errors')).toHaveTextContent('Could not reach the server.');
+    expect(container.querySelector('#errors')).not.toHaveTextContent('Failed to fetch');
   });
 
   it('says what a stale CSRF token means to a person (sign-in changed elsewhere: reload), not the API wording', () => {
