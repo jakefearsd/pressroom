@@ -334,7 +334,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
           <thead>
             <tr>
               <th scope="col" className="pressroomtable" style={{ width: '3%' }}>
-                <input type="checkbox" id="selectAllEntries" className="form-check-input" title={t('weblogEntryQuery.selectAll')}
+                <input type="checkbox" id="selectAllEntries" className="form-check-input" title={t('weblogEntryQuery.selectAll')} aria-label={t('weblogEntryQuery.selectAll')}
                        checked={allOn} onChange={(event) => {
                          setSelected(event.target.checked ? new Set(entries.flatMap((e) => (e.id === undefined ? [] : [e.id]))) : new Set());
                        }} />
@@ -345,8 +345,8 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
               <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogEdit.status')}</th>
               <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('weblogEntryQuery.category')}</th>
               {viewsColumn ? <th scope="col" className="pressroomtable n" style={{ width: '7%' }}>{t('entries.views30')}</th> : null}
-              <th scope="col" className="pressroomtable" style={{ width: '3%' }} />
-              <th scope="col" className="pressroomtable" style={{ width: '3%' }} />
+              <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
+              <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
             </tr>
           </thead>
           <tbody>

@@ -160,7 +160,7 @@ function CommentRows({ handle, status, comments: listed }: { handle: string; sta
           <thead>
             <tr>
               <th scope="col" className="pressroomtable" style={{ width: '3%' }}>
-                <input type="checkbox" id="selectAllComments" className="form-check-input" title={t('weblogEntryQuery.selectAll')}
+                <input type="checkbox" id="selectAllComments" className="form-check-input" title={t('weblogEntryQuery.selectAll')} aria-label={t('weblogEntryQuery.selectAll')}
                        checked={chosen.length === comments.length}
                        onChange={(event) => { setSelected(event.target.checked ? new Set(comments.flatMap((c) => (c.id === undefined ? [] : [c.id]))) : new Set()); }} />
               </th>
@@ -168,7 +168,7 @@ function CommentRows({ handle, status, comments: listed }: { handle: string; sta
               <th scope="col" className="pressroomtable">{t('comments.column.comment')}</th>
               <th scope="col" className="pressroomtable" style={{ width: '20%' }}>{t('comments.column.entry')}</th>
               <th scope="col" className="pressroomtable">{t('comments.column.date')}</th>
-              <th scope="col" className="pressroomtable" />
+              <th scope="col" className="pressroomtable"><span className="visually-hidden">{t('mainPage.actions')}</span></th>
             </tr>
           </thead>
           <tbody>

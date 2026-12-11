@@ -85,8 +85,8 @@ export function PagesTrash() {
                   <th scope="col" className="pressroomtable">{t('weblogEdit.title')}</th>
                   <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.trashed')}</th>
                   <th scope="col" className="pressroomtable" style={{ width: '20%' }}>{t('pages.trash.column.purged')}</th>
-                  <th scope="col" className="pressroomtable" style={{ width: '10%' }} />
-                  <th scope="col" className="pressroomtable" style={{ width: '10%' }} />
+                  <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
+                  <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>

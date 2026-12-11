@@ -200,6 +200,15 @@ describe('Entries', () => {
     expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute('href', '/weblogs/blog/entries');
   });
 
+  it('gives every column header a name, and the select-all box a label of its own, for a screen reader', async () => {
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    const headers = screen.getAllByRole('columnheader');
+    // The first header holds the select-all box, named below; every other one says what its column is.
+    expect(headers.filter((th) => th.querySelector('input') === null && (th.textContent ?? '').trim() === '')).toEqual([]);
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-label', 'Select all');
+  });
+
   it('duplicates an entry and goes to the copy in the editor', async () => {
     const user = userEvent.setup();
     server.use(http.post(`${BLOG}/entries/e1/duplicate`, () => HttpResponse.json({ id: 'copy', title: 'Copy of First post' }, { status: 201 })));

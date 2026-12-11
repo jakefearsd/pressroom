@@ -43,9 +43,11 @@ function WeblogSwitcher({ options, currentHandle, currentName }: {
   return (
     <div className="dropdown weblog-switcher" ref={root}>
       <button className="btn btn-secondary btn-sm dropdown-toggle" type="button" id="weblogSwitcher"
-              aria-expanded={open} aria-label={t('switcher.label')}
+              aria-expanded={open}
               onClick={() => { setOpen((o) => !o); }}>
         {currentName ?? t('switcher.label')}
+        {/* The accessible name starts with what is shown (WCAG 2.5.3), then says what the button does. */}
+        {currentName === undefined ? null : <>{' '}<span className="visually-hidden">{t('switcher.label')}</span></>}
       </button>
       <ul className={`dropdown-menu${open ? ' show' : ''}`} aria-labelledby="weblogSwitcher">
         {options.map((option) => (
@@ -77,7 +79,7 @@ export function Banner({ siteName, switcher, currentHandle, currentName }: {
   const { contextPath } = useBoot();
   const [open, setOpen] = useState(false);
   return (
-    <nav className="navbar navbar-expand-md pressroom-topbar">
+    <nav className="navbar navbar-expand-md pressroom-topbar" aria-label={t('frame.nav.site')}>
       <div className="container-fluid">
         <a className="navbar-brand" href={`${contextPath}/`}>{siteName}</a>
         {switcher.length > 0

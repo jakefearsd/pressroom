@@ -2,10 +2,15 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
-import { makeServer } from '../screens/pagesSupport';
+import { API, makeServer, me } from '../screens/pagesSupport';
+import { http, HttpResponse } from 'msw';
 
-const { start } = makeServer();
+const { server, start } = makeServer();
 start();
+beforeEach(() => {
+  // The Menu screen is for a weblog admin (the rail's Website group); the shared fixture's member is POST.
+  server.use(http.get(`${API}/me`, () => HttpResponse.json({ ...me, weblogs: ['alpha', 'beta'].map((handle) => ({ handle, name: handle, permission: 'ADMIN' })) })));
+});
 
 describe('Frame: switching weblog', () => {
   it('starts a screen afresh, so an unsaved menu draft is never carried to (and saved onto) the other weblog', async () => {
