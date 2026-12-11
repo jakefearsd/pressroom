@@ -97,18 +97,16 @@ public class MediaFileTest  {
 
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
 
-        try {
-            mfMgr.createMediaFileDirectory(testWeblog, "");
-            assertTrue(false);
-        } catch (WebloggerException e) {
-            assertTrue(true);
+        {
+            final Weblog refusedIn = testWeblog;
+            assertThrows(WebloggerException.class,
+                    () -> mfMgr.createMediaFileDirectory(refusedIn, ""));
         }
 
-        try {
-            mfMgr.createMediaFileDirectory(testWeblog, "default");
-            assertTrue(false);
-        } catch (WebloggerException e) {
-            assertTrue(true);
+        {
+            final Weblog refusedIn = testWeblog;
+            assertThrows(WebloggerException.class,
+                    () -> mfMgr.createMediaFileDirectory(refusedIn, "default"));
         }
 
         MediaFileDirectory newDirectory1 = mfMgr
@@ -128,11 +126,10 @@ public class MediaFileTest  {
         assertEquals("test2", newDirectory2ById.getName());
 
         // show throw error when creating directory that already exists
-        try {
-            mfMgr.createMediaFileDirectory(testWeblog, "test1");
-            assertTrue(false);
-        } catch (WebloggerException e) {
-            assertTrue(true);
+        {
+            final Weblog refusedIn = testWeblog;
+            assertThrows(WebloggerException.class,
+                    () -> mfMgr.createMediaFileDirectory(refusedIn, "test1"));
         }
 
         TestUtils.endSession(true);

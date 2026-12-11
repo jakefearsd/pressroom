@@ -666,6 +666,7 @@ public class LuceneIndexManager implements IndexManager {
                 pressroom.getThreadManager().executeInBackground(op);
             }
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.error("Error executing operation", e);
         }
     }
@@ -681,6 +682,7 @@ public class LuceneIndexManager implements IndexManager {
                 pressroom.getThreadManager().executeInForeground(op);
             }
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.error("Error executing operation", e);
         }
     }

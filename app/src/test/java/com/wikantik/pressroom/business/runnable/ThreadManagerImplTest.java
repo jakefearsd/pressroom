@@ -164,6 +164,22 @@ class ThreadManagerImplTest {
     }
 
     @Test
+    void shutdownOfAnInterruptedThreadKeepsTheInterruptFlag() throws Exception {
+        manager = new InMemoryThreadManager();
+        try (var _ = StaticConfigOverride.set("tasks.enabled", "")) {
+            manager.initialize();
+        }
+        Thread.currentThread().interrupt();
+        try {
+            manager.shutdown();
+            assertTrue(Thread.currentThread().isInterrupted(),
+                    "shutdown swallowed the InterruptedException without restoring the flag");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
     void shutdownBeforeInitializeIsHarmless() {
         manager = new InMemoryThreadManager();
         assertDoesNotThrow(manager::shutdown);

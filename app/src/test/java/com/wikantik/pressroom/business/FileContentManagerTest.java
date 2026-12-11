@@ -210,12 +210,9 @@ public class FileContentManagerTest  {
         FileContentManager fmgr = TestUtils.weblogger().getFileContentManager();
 
         // File should not exist initially
-        try {
-            FileContent fileContent = fmgr.getFileContent(testWeblog, "bookmarks-file-id");
-            assertTrue(false, "Non-existant file retrieved without any exception");
-        } catch (FileNotFoundException e) {
-            assertTrue(true, "Exception thrown for non-existant file as expected");
-        }
+        final Weblog lookedUpIn = testWeblog;
+        assertThrows(FileNotFoundException.class, () -> fmgr.getFileContent(lookedUpIn, "bookmarks-file-id"),
+                "a non-existent file must not be retrieved");
 
         // store a file
         InputStream is = getClass().getResourceAsStream("/bookmarks.opml");
@@ -230,12 +227,9 @@ public class FileContentManagerTest  {
         fmgr.deleteFile(testWeblog, "bookmarks-file-id");
 
         // File should not exist after delete
-        try {
-            FileContent fileContent = fmgr.getFileContent(testWeblog, "bookmarks-file-id");
-            assertTrue(false, "Non-existant file retrieved without any exception");
-        } catch (FileNotFoundException e) {
-            assertTrue(true, "Exception thrown for non-existant file as expected");
-        }
+        final Weblog lookedUpIn = testWeblog;
+        assertThrows(FileNotFoundException.class, () -> fmgr.getFileContent(lookedUpIn, "bookmarks-file-id"),
+                "a non-existent file must not be retrieved");
 
         TestUtils.endSession(true);
         TestUtils.teardownWeblog(testWeblog.getId());

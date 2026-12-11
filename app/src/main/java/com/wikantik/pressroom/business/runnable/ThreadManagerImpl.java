@@ -216,6 +216,7 @@ public abstract class ThreadManagerImpl implements ThreadManager {
         try {
             serviceScheduler.awaitTermination(GRACEFUL_SHUTDOWN_WAIT_IN_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             log.debug(e.getMessage(), e);
         }
 
@@ -227,6 +228,7 @@ public abstract class ThreadManagerImpl implements ThreadManager {
                 schedulerThread.join(GRACEFUL_SHUTDOWN_WAIT_IN_MILLISECONDS);
                 log.debug("Scheduler was stopped successfully");
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 log.debug(e.getMessage(), e);
             }
         }

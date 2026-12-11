@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayInputStream;
@@ -70,9 +71,11 @@ class SafeXmlTest {
             Document doc = builder.build(new ByteArrayInputStream(
                     XXE_PAYLOAD.getBytes(StandardCharsets.UTF_8)));
             String parsed = doc.getRootElement().getChildText("id");
+            assertEquals("", parsed == null ? "" : parsed.trim(),
+                    "external entity content leaked into the document");
             if (secret != null && !secret.isEmpty()) {
-                assertEquals("", parsed == null ? "" : parsed.trim(),
-                        "external entity content leaked into the document");
+                assertFalse(String.valueOf(parsed).contains(secret),
+                        "the host's file content reached the document");
             }
         } catch (JDOMException expected) {
             // Refused at the DOCTYPE, which is the desired outcome.
