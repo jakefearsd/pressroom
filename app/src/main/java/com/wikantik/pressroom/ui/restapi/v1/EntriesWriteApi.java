@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
@@ -746,7 +747,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         if (tags == null) {
             return;
         }
-        for (String tag : Utilities.splitStringAsTags(String.join(" ", tags))) {
+        for (String tag : Utilities.splitStringAsTags(joinTags(tags))) {
             ColumnLimits.requireMaxLength("tags", tag, ColumnLimits.TAG_NAME);
         }
     }
@@ -760,8 +761,13 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
      */
     private void applyTags(WeblogEntry entry, List<String> tags) throws WebloggerException {
         if (tags != null) {
-            entry.setTagsAsString(String.join(" ", tags));
+            entry.setTagsAsString(joinTags(tags));
         }
+    }
+
+    /** The tags as the entry's tag string; a JSON null is no tag ({@code String.join} would make it "null"). */
+    static String joinTags(List<String> tags) {
+        return tags.stream().filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
 
     private String permalink(WeblogEntry entry) {

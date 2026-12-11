@@ -236,7 +236,7 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
         MediaDtos.applyPatch(file, body, cleared, target != null ? target : file.getDirectory());
         weblogger.getMediaFileManager().updateMediaFile(weblog, file);
         if (body.tags() != null) {
-            MediaMetadata.setTags(weblogger.getMediaFileManager(), file, String.join(" ", body.tags()));
+            MediaMetadata.setTags(weblogger.getMediaFileManager(), file, EntriesWriteApi.joinTags(body.tags()));
         }
 
         if (target != null && (file.getDirectory() == null || !target.getId().equals(file.getDirectory().getId()))) {
