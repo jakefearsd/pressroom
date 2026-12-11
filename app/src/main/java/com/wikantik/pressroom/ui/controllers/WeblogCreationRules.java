@@ -33,6 +33,9 @@ public final class WeblogCreationRules {
 
     /** handle, name and tagline are varchar(255). */
     public static final int MAX_TEXT = 255;
+
+    /** A handle's longest length: it is the {@code objectid} (varchar(48)) of the owner's permission row. */
+    public static final int MAX_HANDLE = 48;
     /** The $site-wide aggregator theme; it breaks any weblog that adopts it. */
     private static final String SITEWIDE_ONLY_THEME_ID = "frontpage";
 
@@ -168,11 +171,11 @@ public final class WeblogCreationRules {
             found.add(new Violation("handle", "createWeblog.error.invalidHandle", "handle is required.", 400,
                     Reason.REQUIRED, List.of("handle")));
         } else if (!CharSetUtils.keep(handle, context.allowedChars()).equals(handle)
-                || handle.length() > MAX_TEXT) {
+                || handle.length() > MAX_HANDLE) {
             found.add(new Violation("handle", "createWeblog.error.invalidHandle",
-                    "handle may use only " + context.allowedChars() + ", at most " + MAX_TEXT + " characters.",
+                    "handle may use only " + context.allowedChars() + ", at most " + MAX_HANDLE + " characters.",
                     400, Reason.HANDLE_INVALID,
-                    List.of(String.valueOf(context.allowedChars()), Integer.toString(MAX_TEXT))));
+                    List.of(String.valueOf(context.allowedChars()), Integer.toString(MAX_HANDLE))));
         } else if (context.reservedPaths().contains(handle.toLowerCase(Locale.ROOT))) {
             found.add(new Violation("handle", "createWeblog.error.reservedHandle",
                     "handle \"" + handle + "\" is reserved for the site's own pages.", 400,
