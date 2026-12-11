@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
-import { API, makeServer, page, writes, writing } from './pagesSupport';
+import { API, makeServer, me, page, writes, writing } from './pagesSupport';
 
 const { server, start } = makeServer();
 start();
@@ -13,6 +13,7 @@ const kids = (n: number) => Array.from({ length: n }, (_v, i) =>
 
 const open = async (items: object[], extra: object[] = kids(2)) => {
   server.use(
+    http.get(`${API}/me`, () => HttpResponse.json({ ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] })),
     http.get(`${API}/weblogs/:handle/menu`, () => HttpResponse.json({ items })),
     http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])),
     http.get(`${API}/weblogs/:handle/pages`, ({ request }) => HttpResponse.json(

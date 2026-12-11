@@ -206,6 +206,7 @@ describe('weblog traffic', () => {
   });
 
   it('reads the site space through the site admin route, and names it without asking for a weblog', async () => {
+    server.use(http.get(`${API}/me`, () => HttpResponse.json({ userName: 'jake', screenName: 'Jake', kind: 'PERSON', globalAdmin: true, tokenScope: {}, weblogs: [] })));
     renderRoutes(appRoutes, '/weblogs/site-space/traffic?period=7d', { boot: adminBoot });
     await screen.findByText('Tom & Jerry');
     expect(requests).toEqual(['admin:site-space?period=7d']);
