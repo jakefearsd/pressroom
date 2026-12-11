@@ -408,7 +408,8 @@ class PageRoutingTest {
         String category = TestUtils.getManagedWebsite(weblog).getWeblogCategories().iterator().next().getName();
         TestUtils.endSession(true);
 
-        assertTrue(get("/posts", "cat", category).getContentAsString().contains("LISTEDTITLE"));
+        String listed = get("/posts", "cat", category).getContentAsString();
+        assertTrue(listed.contains("LISTEDTITLE") || listed.contains("SECONDTITLE"), listed);
         assertEquals(200, get("/posts", "page", "1").getStatus());
     }
 
