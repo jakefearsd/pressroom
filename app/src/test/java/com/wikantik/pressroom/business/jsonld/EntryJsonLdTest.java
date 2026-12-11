@@ -182,6 +182,27 @@ class EntryJsonLdTest {
         assertFalse(build(outOfRange).has("geo"), "120 degrees of latitude is not a place");
     }
 
+    @Test
+    void theGeoNodeAcceptsTheEdgesOfTheGlobeButNothingBeyond() {
+        double[][] valid = {{90, 180}, {-90, -180}, {0, 0}};
+        for (double[] point : valid) {
+            WeblogEntry entry = entry(JsonLdType.TOURIST_ATTRACTION);
+            entry.setGeoLatitude(point[0]);
+            entry.setGeoLongitude(point[1]);
+            JsonNode geo = build(entry).path("geo");
+            assertEquals(point[0], geo.path("latitude").asDouble(), point[0] + "," + point[1]);
+            assertEquals(point[1], geo.path("longitude").asDouble(), point[0] + "," + point[1]);
+        }
+        double[][] invalid = {{90.0001, 0}, {-90.0001, 0}, {0, 180.0001}, {0, -180.0001},
+                {Double.NaN, 0}, {0, Double.NaN}, {Double.POSITIVE_INFINITY, 0}, {0, Double.NEGATIVE_INFINITY}};
+        for (double[] point : invalid) {
+            WeblogEntry entry = entry(JsonLdType.TOURIST_ATTRACTION);
+            entry.setGeoLatitude(point[0]);
+            entry.setGeoLongitude(point[1]);
+            assertFalse(build(entry).has("geo"), point[0] + "," + point[1]);
+        }
+    }
+
     // ------------------------------------------------------------ TouristTrip
 
     @Test

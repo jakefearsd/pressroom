@@ -19,6 +19,7 @@ package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -253,10 +254,15 @@ public final class ShortcodeExpander {
 
         Matcher matcher = ShortcodeSyntax.OPEN_TAG.matcher(text);
         StringBuilder out = new StringBuilder(text.length());
+        Map<String, Integer> unclosedFrom = new HashMap<>();
+        // No tag reaches past the last close bracket, so the pattern is never offered the text past
+        // it: at each open bracket with no close bracket after it, the pattern read to the end of the
+        // text and failed, which made n such brackets cost n scans of the text.
+        int tagEnd = text.lastIndexOf(']') + 1;
         int last = 0;
         boolean expandedAnything = false;
 
-        while (last < text.length() && matcher.find(last)) {
+        while (last < tagEnd && matcher.region(last, tagEnd).find()) {
             String name = matcher.group(2).toLowerCase(Locale.ROOT);
             ShortcodeHandler handler = handlers.get(name);
             expandedAnything |= appendPlainText(out, text, last, matcher.start(), marking);
@@ -282,7 +288,7 @@ public final class ShortcodeExpander {
                 out.append('[');
             }
             int tagStart = matcher.start() + (doubledBracket ? 1 : 0);
-            Rendered rendered = render(content, text, reads, depth, matcher, name, handler, marking);
+            Rendered rendered = render(content, text, reads, depth, matcher, name, handler, marking, unclosedFrom);
             if (rendered.replacement() != null) {
                 int outFrom = out.length();
                 out.append(marking.mark(rendered.replacement(), tagStart));
@@ -318,7 +324,8 @@ public final class ShortcodeExpander {
      * the author wrote it.
      */
     private Rendered render(ShortcodeContext content, String text, ShortcodeReads reads, int depth,
-            Matcher matcher, String name, ShortcodeHandler handler, Marking marking) {
+            Matcher matcher, String name, ShortcodeHandler handler, Marking marking,
+            Map<String, Integer> unclosedFrom) {
         boolean selfClosing = ShortcodeSyntax.isSelfClosing(matcher.group(3), matcher.group(4));
         String attributeText = matcher.group(3);
         if (selfClosing) {
@@ -332,7 +339,7 @@ public final class ShortcodeExpander {
 
         String body = null;
         int consumedEnd = matcher.end();
-        int closerAt = selfClosing ? -1 : findMatchingCloser(text, name, matcher.end());
+        int closerAt = selfClosing ? -1 : closerOf(text, name, matcher.end(), unclosedFrom);
         if (closerAt >= 0) {
             body = expand(content, text.substring(matcher.end(), closerAt), reads, depth + 1,
                     marking.inner(matcher.end()));
@@ -349,6 +356,29 @@ public final class ShortcodeExpander {
             reads.readFrom(null);
             return new Rendered(null, consumedEnd);
         }
+    }
+
+    /**
+     * {@link #findMatchingCloser}, remembering where a name was found to have
+     * no closer at all. Past such a point none can exist either, so the next
+     * open tag of that name answers at once instead of scanning the rest of
+     * the text again: without this, a text of n unclosed tags cost n scans of
+     * up to n tags each, and an entry of 300,000 {@code [x]} (the entry text
+     * limit is a million characters) held a request thread for minutes.
+     *
+     * @param unclosedFrom per expansion of one text: name to the earliest body
+     *                     start from which a scan found no closer
+     */
+    private static int closerOf(String text, String name, int from, Map<String, Integer> unclosedFrom) {
+        Integer none = unclosedFrom.get(name);
+        if (none != null && from >= none) {
+            return -1;
+        }
+        int closerAt = findMatchingCloser(text, name, from);
+        if (closerAt < 0) {
+            unclosedFrom.merge(name, from, Math::min);
+        }
+        return closerAt;
     }
 
     /**
@@ -428,14 +458,15 @@ public final class ShortcodeExpander {
         String closer = "[/" + name + "]";
         CloserScan scan = new CloserScan();
         int pos = from;
+        int tagEnd = text.lastIndexOf(']') + 1;
 
         int idx;
-        while ((idx = text.indexOf('[', pos)) >= 0) {
+        while ((idx = text.indexOf('[', pos)) >= 0 && idx < tagEnd) {
             if (text.regionMatches(true, idx, closer, 0, closer.length())) {
                 pos = scan.closerAt(text, idx, closer.length());
                 continue;
             }
-            Matcher open = ShortcodeSyntax.OPEN_TAG.matcher(text).region(idx, text.length());
+            Matcher open = ShortcodeSyntax.OPEN_TAG.matcher(text).region(idx, tagEnd);
             if (!open.lookingAt()) {
                 pos = idx + 1;
                 continue;

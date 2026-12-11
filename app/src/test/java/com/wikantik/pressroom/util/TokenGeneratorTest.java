@@ -96,4 +96,14 @@ class TokenGeneratorTest {
         assertEquals(64, seen.size(),
                 "All 64 URL-safe Base64 symbols should appear across 8600 draws");
     }
+
+    @Test
+    void sha256HexIsTheLowercaseHexOfTheUtf8Digest() {
+        // FIPS 180-2 test vectors; a token's stored digest must match what other code computes
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                TokenGenerator.sha256Hex("abc"));
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                TokenGenerator.sha256Hex(""));
+        assertEquals(64, TokenGenerator.sha256Hex("\u00e9").length());
+    }
 }

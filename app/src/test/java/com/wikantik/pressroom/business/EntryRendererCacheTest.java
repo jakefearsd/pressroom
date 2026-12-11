@@ -307,6 +307,27 @@ class EntryRendererCacheTest {
     }
 
     @Test
+    void anEntryWithoutAnIdIsNeverCached() {
+        // the id is the slot's key: without one every such entry would share a slot
+        entry.setId(null);
+        renderer.cachedTransformedText(entry);
+        renderer.cachedTransformedText(entry);
+
+        assertEquals(2, probeRenders);
+    }
+
+    @Test
+    void aRendererWithoutAUrlStrategyNeverCaches() {
+        // the slot is keyed by the weblog's URL: with no strategy there is nothing to key on
+        EntryRenderer unkeyed = new EntryRenderer(new ShortcodeExpander(List.of(probe)), pluginManager, null,
+                new EntryHtmlCache(1024 * 1024, 64 * 1024, 3_600_000L, System::currentTimeMillis));
+        unkeyed.cachedTransformedText(entry);
+        unkeyed.cachedTransformedText(entry);
+
+        assertEquals(2, probeRenders);
+    }
+
+    @Test
     void nothingIsCachedWhileAnEntryPluginIsRegistered() throws Exception {
         // A plugin may read anything; the registry is empty in production.
         WeblogEntryPlugin plugin = mock(WeblogEntryPlugin.class);

@@ -164,4 +164,17 @@ public class CachedContentTest {
                     "and so must a negative one -- sizing a buffer at -1 throws");
         }
     }
+
+    @Test
+    public void lengthAndWriteToServeTheFlushedBytes() throws IOException {
+        try (CachedContent content = new CachedContent(64)) {
+            content.getCachedWriter().print("caf\u00e9");
+            content.flush();
+
+            assertEquals(5, content.length(), "length counts UTF-8 bytes, not characters");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            content.writeTo(out);
+            assertArrayEquals("caf\u00e9".getBytes(StandardCharsets.UTF_8), out.toByteArray());
+        }
+    }
 }

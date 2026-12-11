@@ -293,50 +293,65 @@ public final class Utilities {
         // now determine if the string fits within the limit limit
         // if it does, go straight to return, do not pass 'go' and collect $200
         if (str2.length() > limit) {
-            // the magic location int
-            int loc;
+            // the last space within the limit, if it is past the lower bound
+            // the string is cut there; otherwise at the limit itself
+            int loc = str2.lastIndexOf(' ', limit);
+            str2 = loc >= lower ? str2.substring(0, loc) : str2.substring(0, limit);
 
-            // first we determine where the next space appears after lower
-            loc = str2.lastIndexOf(' ', limit);
-
-            // now we'll see if the location is greater than the lower limit
-            if (loc >= lower) {
-                // yes it was, so we'll cut it off here
-                str2 = str2.substring(0, loc);
-            } else {
-                // no it wasnt, so we'll cut it off at the limit limit
-                str2 = str2.substring(0, limit);
-                loc = limit;
-            }
-
-            // HTML was removed from original str
+            // HTML was removed from original str: cut the original at the same
+            // visible character, then add back the tags that follow so none is
+            // left open. (The cut is located by walking the source, not by
+            // searching it for the last word: a word that markup splits, as in
+            // "wor</b>ld", is not in the source as one piece.)
             if (diff) {
-
-                // location of last space in truncated string
-                loc = str2.lastIndexOf(' ', loc);
-
-                // get last "word" in truncated string (add 1 to loc to
-                // eliminate space
-                String str3 = str2.substring(loc + 1);
-
-                // find this fragment in original str, from 'loc' position
-                loc = str.indexOf(str3, loc) + str3.length();
-
-                // get truncated string from original str, given new 'loc'
-                str2 = str.substring(0, loc);
-
-                // get all the HTML from original str after loc
-                str3 = extractHTML(str.substring(loc));
-
-                // append the appendToEnd String and
-                // add extracted HTML back onto truncated string
-                return str2 + appendToEnd + str3;
+                int end = sourceEnd(str, str2.length());
+                return str.substring(0, end) + appendToEnd + tagsOnly(str.substring(end));
             }
             // the string was truncated, so we append the appendToEnd String
             return str2 + appendToEnd;
         }
 
         return str;
+    }
+
+    /**
+     * The index in {@code str} just after the {@code count}th character of
+     * {@code removeHTML(str, false)}, which is trimmed: markup is skipped the
+     * way removeHTML skips it (a {@code <} up to the next {@code >}; one never
+     * closed is text), and so is the whitespace trim() takes off the front.
+     */
+    private static int sourceEnd(String str, int count) {
+        if (count <= 0) {
+            return 0;
+        }
+        boolean leading = true;
+        int seen = 0;
+        int i = 0;
+        while (i < str.length()) {
+            char c = str.charAt(i);
+            if (c == '<') {
+                int close = str.indexOf('>', i);
+                if (close >= 0) {
+                    i = close + 1;
+                    continue;
+                }
+            }
+            i++;
+            if (leading && c <= ' ') {
+                continue;
+            }
+            leading = false;
+            seen++;
+            if (seen == count) {
+                return i;
+            }
+        }
+        return str.length();
+    }
+
+    /** The tags of {@code str} and nothing else, none when it has none ({@link #extractHTML} would hand back the text). */
+    private static String tagsOnly(String str) {
+        return str.indexOf('<') < 0 ? "" : extractHTML(str);
     }
 
     public static String truncateText(String str, int lower, int upper,

@@ -404,4 +404,35 @@ class MapShortcodeTest {
         assertEquals("[map auto=\"trip\"]", rendered,
                 "null from the handler is the SPI's visible-failure signal");
     }
+
+    @Test
+    void theEntryCenterAcceptsTheEdgesOfTheGlobeButNothingBeyond() {
+        entry.setGeoLatitude(90.0);
+        entry.setGeoLongitude(180.0);
+        assertEquals("<div class=\"travel-map\" data-center=\"90.0,180.0\"></div>", render(Map.of(), null));
+        entry.setGeoLatitude(-90.0);
+        entry.setGeoLongitude(-180.0);
+        assertEquals("<div class=\"travel-map\" data-center=\"-90.0,-180.0\"></div>", render(Map.of(), null));
+
+        entry.setGeoLatitude(-90.0001);
+        entry.setGeoLongitude(0.0);
+        assertNull(render(Map.of(), null), "latitude past the south pole");
+        entry.setGeoLatitude(0.0);
+        entry.setGeoLongitude(180.0001);
+        assertNull(render(Map.of(), null), "longitude past the date line");
+        entry.setGeoLongitude(-180.0001);
+        assertNull(render(Map.of(), null), "longitude past the date line, west");
+    }
+
+    @Test
+    void aNonFiniteEntryCoordinateIsNotACenter() {
+        entry.setGeoLatitude(Double.NaN);
+        entry.setGeoLongitude(0.0);
+        assertNull(render(Map.of(), null));
+        entry.setGeoLatitude(0.0);
+        entry.setGeoLongitude(Double.POSITIVE_INFINITY);
+        assertNull(render(Map.of(), null));
+        entry.setGeoLongitude(null);
+        assertNull(render(Map.of(), null), "a latitude alone is not a center");
+    }
 }
