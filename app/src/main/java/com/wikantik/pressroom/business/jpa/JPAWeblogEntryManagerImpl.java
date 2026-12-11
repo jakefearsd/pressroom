@@ -45,6 +45,7 @@ import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.config.QueryHints;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -830,6 +831,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         queryString.append(")) AND ");
     }
 
+    private static final String LIKE_ESCAPE = " ESCAPE '!'";
+
+    /** {@code value} with the LIKE wildcards and {@link #LIKE_ESCAPE}'s own character made literal. */
+    static String likeLiteral(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
     /** By update time, trash time or (the default) publication time; newest first unless asked otherwise. */
     private static String orderClause(WeblogEntrySearchCriteria wesc) {
         String column;
@@ -927,10 +935,14 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 wesc.getLocale() == null ? null : wesc.getLocale() + '%');
 
         if (StringUtils.isNotEmpty(wesc.getText())) {
-            String text = params.bind('%' + wesc.getText() + '%');
-            queryString.append(" AND ( e.text LIKE ").append(text)
-                    .append("    OR e.summary LIKE ").append(text)
-                    .append("    OR e.title LIKE ").append(text)
+            // The title is stored HTML-escaped, the text and summary as typed: each is
+            // matched against the form it is stored in, and a % or _ typed is a character.
+            String typed = wesc.getText();
+            String text = params.bind('%' + likeLiteral(typed) + '%');
+            String title = params.bind('%' + likeLiteral(StringEscapeUtils.escapeHtml4(typed)) + '%');
+            queryString.append(" AND ( e.text LIKE ").append(text).append(LIKE_ESCAPE)
+                    .append("    OR e.summary LIKE ").append(text).append(LIKE_ESCAPE)
+                    .append("    OR e.title LIKE ").append(title).append(LIKE_ESCAPE)
                     .append(") ");
         }
 
