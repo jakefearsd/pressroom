@@ -217,17 +217,18 @@ public class ApiExceptionHandler {
 
     private static final String UNIQUE_VIOLATION = "23505";
 
+    /** How far down a cause chain the SQLSTATE is looked for; also ends a chain that loops. */
+    private static final int MAX_CAUSE_DEPTH = 20;
+
     /** SQLSTATE class 22: data exception. */
     private static final String DATA_EXCEPTION_CLASS = "22";
 
     /** The first SQLSTATE found in {@code ex}'s cause chain, or null. */
     private static String sqlStateOf(Throwable ex) {
-        for (Throwable t = ex; t != null; t = t.getCause()) {
+        Throwable t = ex;
+        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++, t = t.getCause()) {
             if (t instanceof SQLException sql && sql.getSQLState() != null) {
                 return sql.getSQLState();
-            }
-            if (t.getCause() == t) {
-                break;
             }
         }
         return null;
