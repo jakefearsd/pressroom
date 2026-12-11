@@ -1138,6 +1138,10 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
      * Japanese letter keeps its mark (it is part of the letter), and every
      * other script comes through as written, composed.
      */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Normalisation is the point: this builds a URL slug, it does not compare or "
+                    + "authorise a name, and a slug that differs from the title's letters is the intended result.")
     private static String plainSpelling(String text) {
         String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
         StringBuilder out = new StringBuilder(decomposed.length());
