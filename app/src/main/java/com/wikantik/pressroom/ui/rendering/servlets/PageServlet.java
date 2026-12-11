@@ -245,7 +245,8 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
             return null;
         }
 
-        if (isPastTheLastPage(pageRequest, model)) {
+        // the site-wide weblog (the front page theme) lists entries across weblogs, not its own
+        if (!isSiteWide && isPastTheLastPage(pageRequest, model)) {
             log.debug("page {} lists nothing: past the last page", pageRequest.getPageNum());
             redirectOrNotFound(pageRequest, weblog, request, response);
             return null;
