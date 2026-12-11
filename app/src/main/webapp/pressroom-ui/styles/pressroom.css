@@ -892,6 +892,11 @@ table.mm_table_actions td {
 }
 
 @media (max-width: 760px) {
+    /* A list table drops its secondary columns (the entry list: dates, category, views) so the title, which the
+       row's edit link is, stays on screen without sideways scrolling (ResponsiveTableCssTest). */
+    .hide-on-phone {
+        display: none;
+    }
     .editor-grid {
         grid-template-columns: 1fr;
     }

@@ -40,6 +40,21 @@ describe('Entries', () => {
     server.use(meHandler('POST'), metaHandler(), categories(), listHandler());
   });
 
+  it('marks the date, category and views columns to drop out on a phone, so the title is not pushed off-screen', async () => {
+    show();
+    const row = (await screen.findByRole('link', { name: 'First post' })).closest('tr') as HTMLElement;
+    const headers = Array.from(document.querySelectorAll('thead th'));
+    const hidden = (cell: Element) => cell.classList.contains('hide-on-phone');
+    const named = (name: string) => headers.find((th) => th.textContent === name) as Element;
+    for (const name of ['Published', 'Updated', 'Category']) {
+      expect(hidden(named(name))).toBe(true);
+    }
+    expect(hidden(named('Weblog entries'))).toBe(false);
+    expect(hidden(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'time' }).closest('td') as Element)).toBe(true);
+    expect(hidden(within(row).getByText('News').closest('td') as Element)).toBe(true);
+    expect(hidden(row.querySelector('.entry-cell') as Element)).toBe(false);
+  });
+
   it('lists the entries as the JSP table did: pill, category, editor link, view link and pinned marker', async () => {
     show();
     const row = (await screen.findByRole('link', { name: 'First post' })).closest('tr') as HTMLElement;

@@ -42,4 +42,16 @@ class ResponsiveTableCssTest {
         assertTrue(Pattern.compile("\\.table-responsive\\s*\\{[^}]*position:\\s*relative").matcher(css).find(),
                 "pressroom.css must give .table-responsive position: relative, or a .visually-hidden cell widens the page");
     }
+
+    /**
+     * The entry list keeps its dates ahead of the title, and the dates do not wrap, so at 375px the title sat past the
+     * right edge of the scroller. A column marked {@code .hide-on-phone} drops out under the phone breakpoint.
+     */
+    @Test
+    void aColumnMarkedHideOnPhoneIsHiddenOnANarrowScreen() throws IOException {
+        String css = Files.readString(Paths.get("src/main/webapp/pressroom-ui/styles/pressroom.css"), StandardCharsets.UTF_8);
+        assertTrue(Pattern.compile("@media\\s*\\(max-width:\\s*760px\\)\\s*\\{[^@]*?\\.hide-on-phone\\s*\\{\\s*display:\\s*none")
+                        .matcher(css).find(),
+                "pressroom.css must hide .hide-on-phone under max-width 760px, or the entry title is pushed off a phone screen");
+    }
 }
