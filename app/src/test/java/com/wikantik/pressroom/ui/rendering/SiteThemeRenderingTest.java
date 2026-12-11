@@ -375,7 +375,7 @@ class SiteThemeRenderingTest {
         assertTrue(html.contains("<body class=\"st st-pal-ember st-tp-gallery st-hd-minimal st-compact st-square"), html);
         assertTrue(html.contains("site-custom.css"), "the shell links the site stylesheet:\n" + html);
         assertTrue(html.contains("<article id=\"previewArticle\" class=\"st-prose pressroom-content\""), html);
-        assertTrue(html.contains("frame-ancestors 'self'"), html);
+        assertFalse(html.contains("frame-ancestors"), "a meta policy cannot carry it:\n" + html);
         assertFalse(html.contains("st-header"), "a shell, not a page:\n" + html);
         assertFalse(html.contains("$model.") || html.contains("$url."), html);
     }

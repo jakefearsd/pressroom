@@ -243,11 +243,11 @@ class PagePreviewShellRenderingTest {
 
     /**
      * The page shell previews under the policy the published page has: the theme's own {@code page.vm}
-     * policy (for the shared shell, the shared {@code page.vm}'s) with the one directive a framed
-     * document needs, {@code frame-ancestors 'self'} for {@code 'none'}.
+     * policy (for the shared shell, the shared {@code page.vm}'s) unchanged: framing is governed by the
+     * X-Frame-Options header, not by the meta policy.
      */
     @Test
-    void thePageShellCspMatchesThePageTemplateExceptFrameAncestors() throws Exception {
+    void thePageShellCspMatchesThePageTemplate() throws Exception {
         for (String theme : THEMED_PAGE_SHELLS) {
             switchTheme(theme);
             String themed = pageShell();
@@ -328,8 +328,8 @@ class PagePreviewShellRenderingTest {
     }
 
     private static String framed(String pagePolicy) {
-        assertTrue(pagePolicy.endsWith("frame-ancestors 'none'"), pagePolicy);
-        return pagePolicy.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+        assertFalse(pagePolicy.contains("frame-ancestors"), pagePolicy);
+        return pagePolicy;
     }
 
     /** Velocity is lenient: an unresolved reference prints as literal text (CLAUDE.md). */

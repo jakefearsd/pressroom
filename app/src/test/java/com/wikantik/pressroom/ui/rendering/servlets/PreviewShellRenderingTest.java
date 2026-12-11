@@ -95,10 +95,7 @@ class PreviewShellRenderingTest {
 
     /**
      * Journal's pinned permalink policy (see {@code JournalThemeRenderingTest}
-     * {@code CSP_JOURNAL}) with one directive changed: the shell is
-     * <em>meant</em> to be framed, by the editor on the same origin, so
-     * {@code frame-ancestors 'none'} becomes {@code 'self'}. Everything else
-     * is byte-identical on purpose -- a shell that relaxed anything further
+     * {@code CSP_JOURNAL}), byte-identical on purpose -- a shell that relaxed anything further
      * would preview content under a policy the published page does not have,
      * which is the one way a preview can lie.
      */
@@ -107,7 +104,7 @@ class PreviewShellRenderingTest {
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; font-src 'self'; base-uri 'self'; "
-                    + "connect-src 'self'; form-action 'self'; frame-ancestors 'self'\">";
+                    + "connect-src 'self'; form-action 'self'\">";
 
     /**
      * The same policy for travel and portfolio, which use system fonts only
@@ -121,7 +118,7 @@ class PreviewShellRenderingTest {
                     + "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     + "img-src * data:; media-src 'self'; frame-src https://www.youtube-nocookie.com "
                     + "https://player.vimeo.com; base-uri 'self'; "
-                    + "connect-src 'self'; form-action 'self'; frame-ancestors 'self'\">";
+                    + "connect-src 'self'; form-action 'self'\">";
 
     private User user;
     private Weblog weblog;
@@ -160,7 +157,7 @@ class PreviewShellRenderingTest {
                 "the article must carry journal's own prose class:\n" + html);
         assertTrue(html.contains(CSP_JOURNAL_PREVIEW),
                 "the shell's policy must be journal's permalink policy with "
-                        + "frame-ancestors 'self':\n" + html);
+                        + "nothing relaxed:\n" + html);
         assertTrue(html.contains("addEventListener('message'"),
                 "the shell listens for the editor's fragments:\n" + html);
         assertFalse(html.contains("qj-head"),
