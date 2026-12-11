@@ -100,7 +100,7 @@ public class TrashPurgeTask extends PressroomTaskWithLeasing {
 
             int retentionDays = WebloggerRuntimeConfig.getIntProperty(RETENTION_PROPERTY);
 
-            List<Weblog> weblogs = wmgr.getWeblogs(true, null, null, null, 0, -1);
+            List<Weblog> weblogs = wmgr.getWeblogs(null, null, null, null, 0, -1);
             log.debug("purging trash for {} weblogs at retention {} days",
                     weblogs.size(), retentionDays);
 
