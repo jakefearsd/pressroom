@@ -388,6 +388,21 @@ class LuceneIndexManagerSearchTest {
         assertEquals(List.of("title-1", "body-1"), idsOf(find("kitchen", "rankblog")));
     }
 
+    /**
+     * A title is stored HTML-escaped, and what a reader types is what the
+     * author typed: "Caf&eacute;" is found by "caf\u00e9", and "&amp;" is not the
+     * word "amp".
+     */
+    @Test
+    void aTitleStoredWithEntitiesIsFoundByTheWordsTheAuthorTyped() throws Exception {
+        manager.initialize();
+        Weblog blog = weblog("entityblog");
+        post("ent-1", blog, "Caf&eacute; Central &amp; Wien", "nothing relevant here", 5);
+
+        assertEquals(List.of("ent-1"), idsOf(find("caf\u00e9", "entityblog")));
+        assertEquals(0, find("amp", "entityblog").total(), "an entity name is not a word of the title");
+    }
+
     /** The weights reach the query the index runs, not just a constant. */
     @Test
     void theParsedQueryWeighsEachFieldAsSpecified() throws Exception {
