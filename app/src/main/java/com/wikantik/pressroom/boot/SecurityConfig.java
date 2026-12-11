@@ -25,6 +25,8 @@ import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import com.wikantik.pressroom.ui.core.security.LastLoginRecorder;
+import com.wikantik.pressroom.ui.core.security.LoginThrottle;
+import com.wikantik.pressroom.ui.core.security.LoginThrottleFilter;
 import com.wikantik.pressroom.ui.core.security.PressroomRememberMeAuthenticationProvider;
 import com.wikantik.pressroom.ui.core.security.PressroomRememberMeServices;
 import com.wikantik.pressroom.ui.core.security.PressroomUserDetailsService;
@@ -56,6 +58,9 @@ import org.springframework.security.config.annotation.web.configurers.SessionMan
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
@@ -101,6 +106,15 @@ public class SecurityConfig {
      * The admin shell is told this name in its bootstrap block.
      */
     public static final String CSRF_HEADER_NAME = "X-CSRF-TOKEN";
+
+    /** Where the password form posts. */
+    static final String LOGIN_PROCESSING_URL = "/pressroom_j_security_check";
+
+    /** The per-address block on repeated failed sign-ins (login.throttle.* in pressroom.properties). */
+    @Bean
+    public LoginThrottle loginThrottle() {
+        return new LoginThrottle();
+    }
 
     /**
      * Builds the {@link PasswordEncoder} here, during context refresh, because
@@ -235,7 +249,11 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http, AuthenticationManager authenticationManager,
             PressroomRememberMeServices rememberMeServices, ObjectProvider<SsoLogin> ssoLogin,
-            WebloggerProvider webloggerProvider) throws Exception {
+            WebloggerProvider webloggerProvider, LoginThrottle loginThrottle) throws Exception {
+
+        AuthenticationSuccessHandler signInSuccess = new ReturnPathLoginSuccessHandler();
+        AuthenticationFailureHandler signInFailure =
+                new SimpleUrlAuthenticationFailureHandler("/pressroom-ui/login.rol?error=true");
 
         http
             .authenticationManager(authenticationManager)
@@ -276,7 +294,7 @@ public class SecurityConfig {
                     SecurityConfig::isOneClickUnsubscribe))
             .formLogin(form -> form
                 .loginPage("/pressroom-ui/login.rol")
-                .loginProcessingUrl("/pressroom_j_security_check")
+                .loginProcessingUrl(LOGIN_PROCESSING_URL)
                 .usernameParameter("j_username")
                 .passwordParameter("j_password")
                 // Where a successful login lands when there is no saved
@@ -288,8 +306,20 @@ public class SecurityConfig {
                 // everyone (ReturnPathLoginSuccessHandler.DEFAULT_TARGET). A sign-in started from a page's
                 // Sign in link goes back to that page instead (the form posts
                 // it as "return"); ReturnPathLoginSuccessHandler holds both rules.
-                .successHandler(new ReturnPathLoginSuccessHandler())
-                .failureUrl("/pressroom-ui/login.rol?error=true"))
+                // A success forgets the address's failures; a failure counts
+                // toward its block (LoginThrottle), which the filter below enforces.
+                .successHandler((request, response, authentication) -> {
+                    loginThrottle.clear(request.getRemoteAddr());
+                    signInSuccess.onAuthenticationSuccess(request, response, authentication);
+                })
+                .failureHandler((request, response, exception) -> {
+                    loginThrottle.recordFailure(request.getRemoteAddr());
+                    signInFailure.onAuthenticationFailure(request, response, exception);
+                }))
+            // Before the form filter, so a blocked address is refused without
+            // its password being checked.
+            .addFilterBefore(new LoginThrottleFilter(loginThrottle, LOGIN_PROCESSING_URL),
+                    UsernamePasswordAuthenticationFilter.class)
             // Logout is handled entirely at the application level (/logout.rol forwards
             // to logout-redirect.jsp, which calls session.invalidate()).
             // Boot's default LogoutFilter must stay off, or a bare /logout

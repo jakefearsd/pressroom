@@ -110,6 +110,14 @@ class LoginPageIT extends PressroomIT {
         $("#errors").should(exist);
     }
 
+    /** A blocked address (3 failed attempts) is sent back with a message that does not name an account. */
+    @Test
+    void aBlockedSignInSaysSignInIsPaused() {
+        openPath(LOGIN + "?error=blocked");
+        $("#j_username").shouldBe(visible);
+        $("#errors").shouldHave(text("paused"));
+    }
+
     /** The third way in: a browser that last signed in with a password finds the form open. */
     @Test
     void aBrowserThatLastUsedAPasswordFindsTheFormOpen() {

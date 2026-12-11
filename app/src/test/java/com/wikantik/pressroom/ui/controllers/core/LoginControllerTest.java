@@ -80,6 +80,14 @@ class LoginControllerTest {
     }
 
     @Test
+    void comingBackBlockedSaysSignInIsPausedWithoutSayingWhyForWhom() {
+        String view = controller.execute(ControllerTestFixture.requestFor(null), model, "blocked", null, null, null);
+
+        assertEquals(".Login", view);
+        assertEquals(List.of("login.throttled"), ControllerTestFixture.errors(model));
+    }
+
+    @Test
     void theSignInPageIsReachableWithoutBeingSignedIn() {
         // Requiring a user here would make the login page unreachable.
         assertFalse(controller.isUserRequired());

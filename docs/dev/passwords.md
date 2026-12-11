@@ -140,3 +140,16 @@ hash or an unreadable hash).
   mismatch. An admin's own password is refused there (409 `user.ownPasswordUseProfile`): it goes through the
   profile route, which asks for the current one. A disabled account's sessions are refused by the enabled checks.
 - Tests: `MeProfileApiTest`, `AdminUsersSessionOnlyApiTest`.
+
+## Failed sign-in block
+
+The password form (`/pressroom_j_security_check`) refuses a client address for 5 minutes after its 3rd
+failed attempt (`LoginThrottle`, `LoginThrottleFilter`; `login.throttle.*` in `pressroom.properties`,
+startup-scoped). Keyed on `request.getRemoteAddr()` (Tomcat's `RemoteIpValve` resolves `X-Forwarded-For`),
+never on the account: a per-username block would let anyone lock the owner out. A blocked attempt is refused
+before the password is checked (so the right password does not get in), is redirected to
+`login.rol?error=blocked` with the `login.throttled` message, and is not counted, so hammering does not extend
+the block. The 5 minutes run from the failure that reached the threshold. A success clears the address. The
+table is a bounded LRU. SSO sign-in and the forgot-password form are not part of it. The browser ITs lift
+`login.throttle.threshold` in `pressroom-it.properties` (one shared admin account and address); the proof at the
+production defaults is `SecurityConfigTest` and `LoginThrottleTest`.

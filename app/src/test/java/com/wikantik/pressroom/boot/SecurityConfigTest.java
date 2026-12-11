@@ -73,6 +73,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -695,6 +696,88 @@ class SecurityConfigTest {
 
             verify(tier.userManager()).recordLogin("alice");
             assertEquals(1, tier.flushCount());
+        } finally {
+            reset(provider);
+        }
+    }
+
+    private static final String BAD = "wrong-" + TestUtils.TEST_PASSWORD;
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor from(String address) {
+        return request -> {
+            request.setRemoteAddr(address);
+            return request;
+        };
+    }
+
+    private static void signInAlice(WebloggerProvider provider, MockWeblogger tier) throws Exception {
+        User alice = new User();
+        alice.setUserName("alice");
+        alice.setPassword(TestUtils.TEST_PASSWORD_HASH);
+        when(tier.userManager().getUserByUserName("alice")).thenReturn(alice);
+        when(tier.userManager().getRoles(alice)).thenReturn(List.of("editor"));
+        when(provider.isBootstrapped()).thenReturn(true);
+        when(provider.getWeblogger()).thenReturn(tier.weblogger());
+    }
+
+    private void attempt(String address, String password, String expectedRedirect) throws Exception {
+        mockMvc.perform(post("/pressroom_j_security_check")
+                        .param("j_username", "alice").param("j_password", password)
+                        .with(org.springframework.security.test.web.servlet.request
+                                .SecurityMockMvcRequestPostProcessors.csrf())
+                        .with(from(address)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(expectedRedirect));
+    }
+
+    /**
+     * Brute-force defence, at the production defaults: after the third wrong
+     * password from one address the form refuses that address, the right
+     * password included, and says so without checking the password.
+     */
+    @Test
+    void theThirdWrongPasswordFromAnAddressBlocksItEvenForTheRightPassword() throws Exception {
+        WebloggerProvider provider = context.getBean(WebloggerProvider.class);
+        signInAlice(provider, MockWeblogger.create());
+        try {
+            for (int i = 0; i < 3; i++) {
+                attempt("203.0.113.7", BAD, "/pressroom-ui/login.rol?error=true");
+            }
+            attempt("203.0.113.7", TestUtils.TEST_PASSWORD, "/pressroom-ui/login.rol?error=blocked");
+            // Another address is untouched.
+            attempt("203.0.113.8", TestUtils.TEST_PASSWORD, "/pressroom-ui/app/");
+        } finally {
+            reset(provider);
+        }
+    }
+
+    @Test
+    void twoWrongPasswordsThenTheRightOneSignsInAndClearsTheCount() throws Exception {
+        WebloggerProvider provider = context.getBean(WebloggerProvider.class);
+        signInAlice(provider, MockWeblogger.create());
+        try {
+            attempt("203.0.113.20", BAD, "/pressroom-ui/login.rol?error=true");
+            attempt("203.0.113.20", BAD, "/pressroom-ui/login.rol?error=true");
+            attempt("203.0.113.20", TestUtils.TEST_PASSWORD, "/pressroom-ui/app/");
+            attempt("203.0.113.20", BAD, "/pressroom-ui/login.rol?error=true");
+            attempt("203.0.113.20", BAD, "/pressroom-ui/login.rol?error=true");
+            attempt("203.0.113.20", TestUtils.TEST_PASSWORD, "/pressroom-ui/app/");
+        } finally {
+            reset(provider);
+        }
+    }
+
+    /** A block on one address never stops a page view, only the sign-in POST. */
+    @Test
+    void aBlockedAddressCanStillReadTheLoginPage() throws Exception {
+        WebloggerProvider provider = context.getBean(WebloggerProvider.class);
+        signInAlice(provider, MockWeblogger.create());
+        try {
+            for (int i = 0; i < 3; i++) {
+                attempt("203.0.113.30", BAD, "/pressroom-ui/login.rol?error=true");
+            }
+            mockMvc.perform(get("/pressroom-ui/login.rol").with(from("203.0.113.30")))
+                    .andExpect(status().isOk());
         } finally {
             reset(provider);
         }

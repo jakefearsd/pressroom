@@ -85,7 +85,8 @@ public class LoginController extends BaseController {
 
         // set action error message if there was login error
         if (error != null) {
-            addError(model, "error.password.mismatch", request);
+            // error=blocked is LoginThrottleFilter's refusal; any other value is a failed password.
+            addError(model, "blocked".equals(error) ? "login.throttled" : "error.password.mismatch", request);
         }
 
         String ssoMessage = ssoCode == null ? null : SSO_MESSAGES.get(ssoCode);
