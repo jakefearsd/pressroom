@@ -233,6 +233,14 @@ describe('ProblemBanner', () => {
     expect(container.querySelector('#messages')).toBeNull();
   });
 
+  it('says what a stale CSRF token means to a person (sign-in changed elsewhere: reload), not the API wording', () => {
+    const stale = new ApiError(403, 'csrf.invalid', 'The CSRF token is missing or wrong. Read it again from the page and send it in the X-CSRF-TOKEN header.', []);
+    const { container } = renderInApp(<ProblemBanner error={stale} />);
+    const text = container.querySelector('#errors')?.textContent ?? '';
+    expect(text).toContain('Reload the page');
+    expect(text).not.toContain('X-CSRF-TOKEN');
+  });
+
   it('turns an ApiError into its detail and field messages, and any Error into its message', () => {
     const problem = new ApiError(422, 'request.invalidFields', 'Fix these.', [{ field: 'title', message: 'Too long' }]);
     const { container, rerender } = renderInApp(<ProblemBanner error={problem} />);

@@ -13,9 +13,12 @@ interface Props {
   error?: unknown;
 }
 
-function lines(error: unknown, errors: readonly string[]): string[] {
+/** The API's `csrf.invalid` detail speaks to a script ("send it in the X-CSRF-TOKEN header"); a person is told what to do. */
+export const CSRF_INVALID = 'csrf.invalid';
+
+function lines(error: unknown, errors: readonly string[], csrfText: string): string[] {
   if (error instanceof ApiError) {
-    return [...errors, ...error.messages];
+    return [...errors, ...(error.code === CSRF_INVALID ? [csrfText] : error.messages)];
   }
   return error instanceof Error ? [...errors, error.message] : [...errors];
 }
@@ -52,7 +55,8 @@ function Alert({ id, tone, role, items, dismissAfterMs }: {
  * callers pass plain text. Each banner is keyed by its lines: new lines are a new banner.
  */
 export function ProblemBanner({ messages = [], errors = [], error }: Props) {
-  const errorLines = lines(error, errors);
+  const t = useT();
+  const errorLines = lines(error, errors, t('session.csrfStale'));
   return (
     <>
       {messages.length > 0 ? (

@@ -264,9 +264,17 @@ function PageForm({ handle, page, onSaved }: {
     onSettled: () => { setConfirmingTrash(false); }
   });
 
+  // One save at a time: Ctrl+S pressed again before the answer (a new page would be created twice) is ignored.
+  const saving = useRef(false);
+  const saveOnce = () => {
+    if (!saving.current) {
+      saving.current = true;
+      save.mutate(undefined, { onSettled: () => { saving.current = false; } });
+    }
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate();
+    saveOnce();
   };
   const published = page?.id !== undefined && page.status === 'PUBLISHED';
   // The server says where the page is served: a blog's front page is the blog root, the front door the site root.
@@ -318,7 +326,7 @@ function PageForm({ handle, page, onSaved }: {
             <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
                            text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
                            primaryActionKey="generic.save" saveActionKey="generic.save"
-                           onSave={() => { save.mutate(); }} onPublish={() => { save.mutate(); }}
+                           onSave={saveOnce} onPublish={saveOnce}
                            onChooseMedia={() => { setChooser('insert'); }} />
           </div>
 
