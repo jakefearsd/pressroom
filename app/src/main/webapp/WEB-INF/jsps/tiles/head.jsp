@@ -10,6 +10,14 @@ mismatch 404s the asset on every page that includes this file.
 <%@ include file="/WEB-INF/jsps/taglibs-spring.jsp" %>
 <%@ page session="false" %>
 
+<%-- Every page built on a layout (sign-in, password reset, installer, reader
+     account, errors, the site directory) is kept out of search results. One
+     place, so a new page cannot forget; a controller that wants another
+     policy names it in the "robots" model attribute (SiteDirectoryController:
+     "noindex, follow"). robots.txt disallows most of these paths as well. --%>
+<c:set var="robotsPolicy" value="${empty robots ? 'noindex' : robots}"/>
+<meta name="robots" content="${fn:escapeXml(robotsPolicy)}">
+
 <%-- A public page a search engine reads sets metaDescription in its
      controller (SiteDirectoryController); admin-typed, so escaped. --%>
 <c:if test="${not empty metaDescription}">

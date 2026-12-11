@@ -107,6 +107,16 @@ class SeoControllerVirtualHostTest {
                 "robots.txt was: " + body);
     }
 
+    /** The custom domain gets the same policy, under the same context prefix. */
+    @Test
+    void robotsOnACustomDomainCarriesTheSamePolicyUnderTheContextPath() {
+        String body = controller.robots(onHost("vhost.example.com")).getBody();
+        assertTrue(body.contains("\nDisallow: /pressroom/pressroom-ui/authoring/\n"), body);
+        assertTrue(body.contains("\nDisallow: /pressroom/api/\n"), body);
+        assertTrue(body.contains("\nDisallow: /pressroom/search?\n"), body);
+        assertTrue(body.contains("User-agent: AhrefsBot\n"), body);
+    }
+
     /**
      * CHARACTERISATION: at the root context, robots.txt on a custom domain is
      * unchanged -- there is no prefix to add. The class's own setUp() pins a

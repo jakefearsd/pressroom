@@ -53,6 +53,14 @@ import org.springframework.web.bind.annotation.PathVariable;
  * index at {@code /sitemap.xml}, and one sitemap per weblog at
  * {@code /sitemap-<handle>.xml}.
  *
+ * <p>The robots policy keeps every crawler out of the admin, sign-in,
+ * account, API and search-result paths (see {@link #robots}), blocks the
+ * SEO-tool and backlink crawlers outright, and leaves search engines and AI
+ * crawlers unnamed -- admitting or refusing AI crawlers is a business
+ * decision, not a default. Sign-in, installer, account and password-reset
+ * pages also carry a noindex meta, and the site directory a
+ * {@code noindex, follow} one.
+ *
  * <p>{@code robots.txt} and the index are generated per request, uncached:
  * they read one small list. The per-weblog sitemap is not -- regenerating it
  * on every crawl grew linearly with the weblog and was measured at 42% of the
@@ -101,12 +109,59 @@ public class SeoController extends BaseController {
     }
 
     /**
-     * Allow-all robots policy that advertises the sitemap. On a custom
-     * domain this advertises THAT weblog's own sitemap -- crawlers arriving
-     * at a virtual host must be pointed at a document that host is actually
-     * allowed to serve; the site index lives elsewhere and, per the sitemap
-     * protocol, may only ever reference sitemaps on its own host (see
-     * {@link #sitemapIndex}).
+     * Paths no search engine should crawl, relative to the context path:
+     * the admin app and its legacy {@code .rol} screens, sign-in, sign-out,
+     * password reset, the installer, the reader account page, the form POST
+     * endpoints (comments, contact, reader state, newsletter), the form-login
+     * processing URL, the automation API and MCP, the legacy
+     * old-UI prefix (see DISALLOWED), the editor's preview, and search-result
+     * pages (a crawl trap: one URL per query).
+     *
+     * <p>Deliberately absent: everything a reader page needs to render
+     * ({@code /pressroom-ui/scripts}, {@code styles}, {@code images}, the
+     * theme, webjar and media resources) and the site directory, which is
+     * meant to be crawled -- its {@code noindex, follow} meta is only seen if
+     * the page is not disallowed.
+     */
+    private static final List<String> DISALLOWED = List.of(
+            "/pressroom-ui/app",
+            "/pressroom-ui/authoring/",
+            "/pressroom-ui/admin/",
+            "/pressroom-ui/login",
+            "/pressroom-ui/logout",
+            "/pressroom-ui/forgotPassword",
+            "/pressroom-ui/resetPassword",
+            "/pressroom-ui/account",
+            "/pressroom-ui/profile",
+            "/pressroom-ui/menu",
+            "/pressroom-ui/createWeblog",
+            "/pressroom-ui/setup",
+            "/pressroom-ui/install",
+            "/pressroom-ui/sso/",
+            "/pressroom-ui/unsubscribe",
+            "/pressroom-ui/rendering/comments",
+            "/pressroom-ui/rendering/contact",
+            "/pressroom-ui/rendering/reader",
+            "/pressroom_j_security_check",
+            "/roller-ui/", // rebrand:keep
+            "/api/",
+            "/newsletter/",
+            "/search?",
+            "/*/search?");
+
+    /** SEO-tool and backlink crawlers: load with no reader behind it. Search engines and AI crawlers are not named. */
+    private static final List<String> BLOCKED_BOTS = List.of(
+            "AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "BLEXBot", "PetalBot", "DataForSeoBot");
+
+    /**
+     * The crawl policy: every crawler is kept out of {@link #DISALLOWED}
+     * (each entry carries the context path, since robots paths are
+     * host-root-relative) and the SEO-tool crawlers out of the site, then the
+     * sitemap is advertised. On a custom domain this advertises THAT weblog's
+     * own sitemap -- crawlers arriving at a virtual host must be pointed at a
+     * document that host is actually allowed to serve; the site index lives
+     * elsewhere and, per the sitemap protocol, may only ever reference
+     * sitemaps on its own host (see {@link #sitemapIndex}).
      */
     @GetMapping("/robots.txt")
     public ResponseEntity<String> robots(HttpServletRequest request) {
@@ -115,13 +170,19 @@ public class SeoController extends BaseController {
         // Same webapp context reached under many hostnames -- the custom
         // domain still needs the context path, or a deployment under a
         // prefix advertises a sitemap url that 404s on that same deployment.
+        String context = WebloggerRuntimeConfig.getRelativeContextURL();
         String sitemapUrl = vhostHandle != null
-                ? "https://" + vhostHost + WebloggerRuntimeConfig.getRelativeContextURL() + "/sitemap.xml"
+                ? "https://" + vhostHost + context + "/sitemap.xml"
                 : absoluteContextURL() + "/sitemap.xml";
-        String body = "User-agent: *\n"
-                + "Disallow:\n"
-                + "\n"
-                + "Sitemap: " + sitemapUrl + "\n";
+        List<String> lines = new java.util.ArrayList<>();
+        lines.add("User-agent: *");
+        DISALLOWED.forEach(path -> lines.add("Disallow: " + context + path));
+        lines.add("");
+        BLOCKED_BOTS.forEach(bot -> lines.add("User-agent: " + bot));
+        lines.add("Disallow: /");
+        lines.add("");
+        lines.add("Sitemap: " + sitemapUrl);
+        String body = String.join("\n", lines) + "\n";
         return ResponseEntity.ok()
                 .contentType(new MediaType(MediaType.TEXT_PLAIN,
                         java.nio.charset.StandardCharsets.UTF_8))

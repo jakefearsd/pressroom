@@ -259,9 +259,12 @@ space (`GET /v1/admin/site-theme`).
   No audience assets (a `[contact]` or `[subscribe]` form would post unsaved
   text), and no colophon, skip link or favicon (`ThemeColophonTest`'s
   `NOT_A_PAGE`; the `isPreviewShell` exemptions in `ThemeAccessibilityTest` and
-  `ThemePolishTest`). Its Content-Security-Policy is its page template's with
-  `frame-ancestors 'self'` for `'none'`
-  (`PagePreviewShellRenderingTest.thePageShellCspMatchesThePageTemplateExceptFrameAncestors`).
+  `ThemePolishTest`). Its Content-Security-Policy is its page template's, byte for byte
+  (`PagePreviewShellRenderingTest.thePageShellCspMatchesThePageTemplate`). No meta
+  policy carries `frame-ancestors` (browsers ignore it there and log a console error;
+  `NavDropdownCspTest.noMetaPolicyCarriesFrameAncestors`): framing is governed by the
+  `X-Frame-Options: SAMEORIGIN` header from `SecurityConfig`, which is why the editor can
+  frame a preview and nobody else can frame a reader page.
   Links and forms in every shell are inert (the shell script cancels them).
   **A theme's page shell keeps the structural classes of its `page.vm`**: the
   opening tags from `page.vm`'s `main` to the element holding the page's text
