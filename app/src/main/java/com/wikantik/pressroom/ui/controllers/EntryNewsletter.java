@@ -20,10 +20,11 @@ package com.wikantik.pressroom.ui.controllers;
 
 import java.io.IOException;
 import java.sql.Timestamp;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
@@ -51,6 +52,15 @@ import com.wikantik.pressroom.pojos.WeblogEntry;
 public final class EntryNewsletter {
 
     private static final Logger log = LoggerFactory.getLogger(EntryNewsletter.class);
+
+    /**
+     * Entries whose campaign is being created right now. The stamp is written
+     * only after Listmonk answers, so alone it cannot stop a second request
+     * (a double click, the editor and an agent at once) that arrives while the
+     * first is still in flight: both would see an unstamped entry and mail
+     * every subscriber twice. Pressroom is one JVM, so a set is enough.
+     */
+    private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
     private EntryNewsletter() {
     }
@@ -106,7 +116,14 @@ public final class EntryNewsletter {
         if (!client.isCampaignConfigured()) {
             return Result.of(Outcome.NOT_CONFIGURED);
         }
-        return sendCampaign(weblogger, entry, listUuid, client, permalink);
+        if (!IN_FLIGHT.add(entry.getId())) {
+            return Result.of(Outcome.ALREADY_SENT);
+        }
+        try {
+            return sendCampaign(weblogger, entry, listUuid, client, permalink);
+        } finally {
+            IN_FLIGHT.remove(entry.getId());
+        }
     }
 
     /**
@@ -117,11 +134,13 @@ public final class EntryNewsletter {
      */
     private static Result sendCampaign(Weblogger weblogger, WeblogEntry entry, String listUuid,
                                        ListmonkClient client, String permalink) {
-        String html = "<h1>" + StringEscapeUtils.escapeHtml4(entry.getTitle()) + "</h1>\n"
+        // The stored title is already HTML-escaped: it goes into the heading as it is, and the
+        // subject (plain text) is what the author typed.
+        String html = "<h1>" + entry.getTitle() + "</h1>\n"
                 + weblogger.getEntryRenderer().transformedText(entry)
                 + "\n<p><a href=\"" + permalink + "\">Read on the site</a></p>";
         try {
-            client.sendCampaign(listUuid, entry.getTitle(), html);
+            client.sendCampaign(listUuid, EntryFieldRules.plainTitle(entry.getTitle()), html);
         } catch (IOException ex) {
             log.error("Error sending newsletter campaign for entry {}", entry.getId(), ex);
             return new Result(Outcome.SEND_FAILED, ex.getMessage());

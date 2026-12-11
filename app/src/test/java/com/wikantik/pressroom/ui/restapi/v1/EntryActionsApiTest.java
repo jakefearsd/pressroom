@@ -152,7 +152,7 @@ class EntryActionsApiTest {
 
         ResultActions result = send("e1/send-newsletter").andExpect(status().isOk());
 
-        verify(listmonk).sendCampaign(eq(LIST_UUID), eq("Rome &amp; Florence"), anyString());
+        verify(listmonk).sendCampaign(eq(LIST_UUID), eq("Rome & Florence"), anyString());
         assertNotNull(original.getNewsletterSentAt());
         verify(entries).saveWeblogEntry(original);
         verify(weblogger).flush();
