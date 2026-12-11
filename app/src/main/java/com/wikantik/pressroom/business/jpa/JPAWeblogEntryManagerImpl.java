@@ -760,7 +760,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
 		}
 
         JpqlParameters params = new JpqlParameters();
-        StringBuilder whereClause = new StringBuilder(128);
+        StringBuilder whereClause = new StringBuilder(192);
 
         whereClause.append("e.website = ").append(params.bind(current.getWebsite()))
                 .append(" AND e.status = ").append(params.bind(PubStatus.PUBLISHED));
