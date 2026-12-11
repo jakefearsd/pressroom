@@ -171,7 +171,7 @@ public class TokensApi {
         if (expiresAt == null) {
             return null;
         }
-        ProblemCode refusal = expiryRefusal(expiresAt);
+        ProblemCode refusal = expiryRefusalCode(expiresAt);
         if (refusal != null) {
             throw ApiException.problemOnField("expiresAt", refusal);
         }
@@ -182,7 +182,7 @@ public class TokensApi {
      * Why {@code expiresAt} is refused, or null: it must be in the future, and in a year the database and
      * {@link Timestamp} can hold (the ISO parser reads years of nine digits, which overflowed as a 500).
      */
-    static ProblemCode expiryRefusal(Instant expiresAt) {
+    static ProblemCode expiryRefusalCode(Instant expiresAt) {
         if (!expiresAt.isAfter(Instant.now())) {
             return ProblemCode.TOKEN_EXPIRY_NOT_IN_FUTURE;
         }

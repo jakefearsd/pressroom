@@ -185,9 +185,8 @@ public class AgentsApi extends BaseApiController implements UISecurityEnforced {
         } else if (!TokenPins.allows(weblogger, agent, pin)) {
             errors.add("weblog", ProblemCode.TOKEN_WEBLOG_NOT_MEMBER, pin);
         }
-        ProblemCode expiryRefusal = body.expiresAt() == null ? null : TokensApi.expiryRefusal(body.expiresAt());
-        if (expiryRefusal != null) {
-            errors.add("expiresAt", expiryRefusal);
+        if (body.expiresAt() != null && TokensApi.expiryRefusalCode(body.expiresAt()) != null) {
+            errors.add("expiresAt", TokensApi.expiryRefusalCode(body.expiresAt()));
         }
         errors.throwIfAny();
 
