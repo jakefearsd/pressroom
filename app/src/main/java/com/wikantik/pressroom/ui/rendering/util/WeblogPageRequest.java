@@ -18,6 +18,7 @@
 
 package com.wikantik.pressroom.ui.rendering.util;
 
+import java.time.YearMonth;
 import java.util.Collections;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -451,9 +452,22 @@ public class WeblogPageRequest extends WeblogRequest {
     }
 
     private boolean isValidDateString(String dateString) {
-        // string must be all numeric and 6 or 8 characters
-        return dateString != null && StringUtils.isNumeric(dateString) && (dateString
-                .length() == 6 || dateString.length() == 8);
+        // string must be 6 (yyyyMM) or 8 (yyyyMMdd) ASCII digits naming a
+        // month or day the calendar has: 20261301 and 20260231 are the shape
+        // of a date and no date, and answered an empty listing at an address
+        // of their own
+        if (dateString == null || !(dateString.length() == 6 || dateString.length() == 8)
+                || !dateString.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return false;
+        }
+        int year = Integer.parseInt(dateString.substring(0, 4));
+        int month = Integer.parseInt(dateString.substring(4, 6));
+        if (year < 1 || month < 1 || month > 12) {
+            return false;
+        }
+        return dateString.length() == 6
+                || Integer.parseInt(dateString.substring(6, 8)) <= YearMonth.of(year, month).lengthOfMonth()
+                && Integer.parseInt(dateString.substring(6, 8)) >= 1;
     }
 
     /** Whether this is {@code /<handle>/posts}, the post listing's own path. */

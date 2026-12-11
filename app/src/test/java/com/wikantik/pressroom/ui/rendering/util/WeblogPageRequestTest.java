@@ -299,6 +299,35 @@ class WeblogPageRequestTest {
                 "A date must be all digits");
     }
 
+    /**
+     * Eight digits is the shape of a date, not a date: month 13, February 31
+     * and 99999999 passed the shape check and answered 200 with an empty
+     * listing and a self-referencing canonical, an address for every number a
+     * crawler cares to try. A month or a day the calendar does not have is as
+     * unknown as a slug that does not exist.
+     */
+    @Test
+    void aDateTheCalendarDoesNotHaveIsRejected() {
+        for (String bad : new String[] {"20261301", "20260231", "20260000", "20260100", "99999999",
+                "00000000", "20250229", "202613", "202600", "200000", "999999"}) {
+            assertThrows(InvalidRequestException.class, () -> parse("/myblog/date/" + bad), bad);
+            assertThrows(InvalidRequestException.class, () -> parse(null, "date", bad), "?date=" + bad);
+        }
+    }
+
+    @Test
+    void aRealCalendarDateIsAccepted() throws Exception {
+        for (String good : new String[] {"20240229", "20261231", "20260101", "202612", "202601"}) {
+            assertEquals(good, parse("/myblog/date/" + good).getWeblogDate(), good);
+        }
+    }
+
+    /** {@code String.isNumeric} admits any script's digits; a date is written with 0-9. */
+    @Test
+    void aDateWrittenInOtherScriptsDigitsIsRejected() {
+        assertThrows(InvalidRequestException.class, () -> parse("/myblog/date/\u0662\u0660\u0662\u0664\u0660\u0661"));
+    }
+
     @Test
     void dateQueryParameterIsValidatedTheSameWayAsThePathForm() throws Exception {
         WeblogPageRequest valid = parse(null, "date", "20240115");
