@@ -23,13 +23,19 @@ public final class NulRejectingJsonModule extends SimpleModule {
 
     public NulRejectingJsonModule() {
         super("NulRejectingJsonModule");
-        setDeserializerModifier(new ValueDeserializerModifier() {
-            @Override
-            public ValueDeserializer<?> modifyDeserializer(DeserializationConfig config,
-                    BeanDescription.Supplier beanDesc, ValueDeserializer<?> deserializer) {
-                return deserializer instanceof StringDeserializer ? new NulRejecting(deserializer) : deserializer;
-            }
-        });
+        setDeserializerModifier(new Modifier());
+    }
+
+    /** Wraps the stock String deserializer. */
+    private static final class Modifier extends ValueDeserializerModifier {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public ValueDeserializer<?> modifyDeserializer(DeserializationConfig config,
+                BeanDescription.Supplier beanDesc, ValueDeserializer<?> deserializer) {
+            return deserializer instanceof StringDeserializer ? new NulRejecting(deserializer) : deserializer;
+        }
     }
 
     /** The stock String deserializer, whose result is refused when it holds a NUL. */
