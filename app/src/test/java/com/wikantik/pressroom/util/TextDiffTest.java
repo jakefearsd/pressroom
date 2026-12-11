@@ -257,4 +257,27 @@ class TextDiffTest {
         assertTrue(lines.stream().skip(3).noneMatch(l -> l.startsWith(" ")), "no line is claimed unchanged");
         assertEquals("+new " + (side - 1), lines.get(lines.size() - 1));
     }
+
+    @Test
+    void aRepeatedLineAtTheEndIsNotMatchedTwice() {
+        // prefix and suffix matching must not overlap on a line that is both
+        assertEquals(List.of(new Line(Kind.SAME, "a"), new Line(Kind.REMOVED, "a")),
+                TextDiff.diff("a\na", "a"));
+        assertEquals(List.of(new Line(Kind.SAME, "a"), new Line(Kind.ADDED, "a")),
+                TextDiff.diff("a", "a\na"));
+    }
+
+    @Test
+    void linesCommonToTheMiddleOfAChangedRegionStayUnchanged() {
+        List<Line> diff = TextDiff.diff("x\na\nb\nc\ny", "p\na\nb\nc\nq");
+
+        assertEquals(List.of(
+                new Line(Kind.REMOVED, "x"),
+                new Line(Kind.ADDED, "p"),
+                new Line(Kind.SAME, "a"),
+                new Line(Kind.SAME, "b"),
+                new Line(Kind.SAME, "c"),
+                new Line(Kind.REMOVED, "y"),
+                new Line(Kind.ADDED, "q")), diff);
+    }
 }

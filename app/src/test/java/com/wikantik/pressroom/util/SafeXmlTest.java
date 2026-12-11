@@ -86,4 +86,15 @@ class SafeXmlTest {
                 BENIGN.getBytes(StandardCharsets.UTF_8)));
         assertEquals("journal", doc.getRootElement().getChildText("id"));
     }
+
+    @Test
+    @DisplayName("a DOCTYPE is refused even when it declares nothing the parser would have to load")
+    void aHarmlessDoctypeIsStillRefused() {
+        // Without the disallow-doctype-decl feature this parses: the other
+        // features only stop entities being fetched, not the DOCTYPE itself.
+        String harmless = "<?xml version=\"1.0\"?><!DOCTYPE theme [ <!ELEMENT theme ANY> ]><theme/>";
+        assertThrows(JDOMException.class,
+                () -> SafeXml.saxBuilder().build(new ByteArrayInputStream(
+                        harmless.getBytes(StandardCharsets.UTF_8))));
+    }
 }
