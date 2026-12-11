@@ -40,7 +40,9 @@ export function Frame() {
   const scope = isFrameHandle(last?.handle) ? last.handle.scope : 'none';
   const handle = last?.params['handle'];
   const Sidebar = isFrameHandle(last?.handle) ? last.handle.sidebar : undefined;
-  const [railOpen, setRailOpen] = useState(false);
+  // On a phone the rail is a drawer, open for the screen it was opened on: choosing where to go closes it.
+  const [railOpenAt, setRailOpenAt] = useState<string | null>(null);
+  const railOpen = railOpenAt === location.pathname;
 
   const me = useMe();
   const meta = useMeta();
@@ -97,7 +99,7 @@ export function Frame() {
           <div className="col-md-3 pressroom-column-left">
             <button type="button" className="btn btn-secondary btn-sm d-md-none rail-toggle"
                     aria-expanded={railOpen} aria-controls="adminRailColumn"
-                    onClick={() => { setRailOpen((o) => !o); }}>
+                    onClick={() => { setRailOpenAt(railOpen ? null : location.pathname); }}>
               <span className="bi bi-list" aria-hidden="true" /> {t('adminRail.toggle')}
             </button>
             <div className={`collapse d-md-block${railOpen ? ' show' : ''}`} id="adminRailColumn">

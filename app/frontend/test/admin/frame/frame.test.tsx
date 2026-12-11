@@ -46,6 +46,24 @@ const groups = () => [...rail().querySelectorAll('.rail-group')].map((g) => ({
   links: [...g.querySelectorAll('a')].map((a) => a.textContent)
 }));
 
+describe('Frame on a phone', () => {
+  it('closes the rail and the top-bar menu once the person has chosen where to go', async () => {
+    server.use(
+      http.get(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ items: [], offset: 0, limit: 30, hasMore: false })),
+      http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])));
+    const { router } = renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
+    await screen.findByText('Create & edit');
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('link', { name: 'Entries' }));
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/entries'); });
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('Frame landmarks', () => {
   it('tells the two navigations apart: the top bar and the rail carry distinct names', async () => {
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
@@ -289,6 +307,19 @@ describe('Banner', () => {
       renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
       const button = await screen.findByRole('button', { name: /Alpha Blog/ });
       expect(button).toHaveAccessibleName('Alpha Blog Switch weblog');
+    });
+
+    it('closes once a weblog is chosen (the frame outlives the screen, so it stayed open over the new one)', async () => {
+      server.use(
+        http.get(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ items: [], offset: 0, limit: 30, hasMore: false })),
+        http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])));
+      const { router } = renderRoutes(appRoutes, '/weblogs/alpha/entries', { boot: editorBoot });
+      const button = await screen.findByRole('button', { name: /Switch weblog/ });
+      await userEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await userEvent.click(within(document.querySelector('.dropdown-menu') as HTMLElement).getByRole('link', { name: /beta/ }));
+      await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/beta/entries'); });
+      expect(screen.getByRole('button', { name: /Switch weblog/ })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('labels itself with the prompt where no weblog is in play, and closes on Escape and outside click', async () => {

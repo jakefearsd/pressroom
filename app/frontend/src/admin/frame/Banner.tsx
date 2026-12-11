@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { useBoot } from '../context';
 import { useT } from '../i18n/messages';
 import { CHROME_LINKS, type LinkTarget } from '../routes/railTable';
@@ -15,7 +16,11 @@ function WeblogSwitcher({ options, currentHandle, currentName }: {
   options: readonly SwitcherOption[]; currentHandle: string | undefined; currentName: string | undefined;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  // Open for the screen it was opened on: choosing a weblog goes somewhere, and the frame outlives the screen.
+  const where = useLocation().pathname;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === where;
+  const setOpen = (next: boolean) => { setOpenAt(next ? where : null); };
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,12 +29,12 @@ function WeblogSwitcher({ options, currentHandle, currentName }: {
     }
     const outside = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) {
-        setOpen(false);
+        setOpenAt(null);
       }
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        setOpenAt(null);
       }
     };
     document.addEventListener('mousedown', outside);
@@ -44,7 +49,7 @@ function WeblogSwitcher({ options, currentHandle, currentName }: {
     <div className="dropdown weblog-switcher" ref={root}>
       <button className="btn btn-secondary btn-sm dropdown-toggle" type="button" id="weblogSwitcher"
               aria-expanded={open}
-              onClick={() => { setOpen((o) => !o); }}>
+              onClick={() => { setOpen(!open); }}>
         {currentName ?? t('switcher.label')}
         {/* The accessible name starts with what is shown (WCAG 2.5.3), then says what the button does. */}
         {currentName === undefined ? null : <>{' '}<span className="visually-hidden">{t('switcher.label')}</span></>}
@@ -77,7 +82,10 @@ export function Banner({ siteName, switcher, currentHandle, currentName }: {
 }) {
   const t = useT();
   const { contextPath } = useBoot();
-  const [open, setOpen] = useState(false);
+  // The collapsed menu (Main menu, Sign out) is open for the screen it was opened on: going somewhere closes it.
+  const where = useLocation().pathname;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === where;
   return (
     <nav className="navbar navbar-expand-md pressroom-topbar" aria-label={t('frame.nav.site')}>
       <div className="container-fluid">
@@ -87,7 +95,7 @@ export function Banner({ siteName, switcher, currentHandle, currentName }: {
           : null}
         <button type="button" className={`navbar-toggler${open ? '' : ' collapsed'}`} aria-expanded={open}
                 aria-controls="navbar" aria-label={t('generic.toggle')}
-                onClick={() => { setOpen((o) => !o); }}>
+                onClick={() => { setOpenAt(open ? null : where); }}>
           <span className="visually-hidden">{t('generic.toggle')}</span>
           <span className="navbar-toggler-icon" />
         </button>
