@@ -160,4 +160,20 @@ class WeblogPreviewRequestTest {
 
         assertEquals(entry, request.getWeblogEntry());
     }
+
+    @Test
+    void aPreviewValueLongerThanItsColumnOrHoldingAControlCharacterIsRefused() throws Exception {
+        String atLimit = "a".repeat(WeblogPreviewRequest.MAX_PAGE_ID);
+
+        assertEquals(atLimit, parse("/myblog", "previewPage", atLimit).getPreviewPage());
+        assertThrows(InvalidRequestException.class,
+                () -> parse("/myblog", "previewPage", atLimit + "a"));
+        assertThrows(InvalidRequestException.class,
+                () -> parse("/myblog", "previewPage", "id\u0000x"), "a NUL would be a database error");
+        assertNull(parse("/myblog").getPreviewPage());
+        assertEquals("a".repeat(WeblogPreviewRequest.MAX_ANCHOR),
+                parse("/myblog", "previewEntry", "a".repeat(WeblogPreviewRequest.MAX_ANCHOR)).getPreviewEntry());
+        assertThrows(InvalidRequestException.class,
+                () -> parse("/myblog", "previewEntry", "a".repeat(WeblogPreviewRequest.MAX_ANCHOR + 1)));
+    }
 }

@@ -225,6 +225,19 @@ class CredentialStampFilterTest {
         assertFalse(session.isInvalid());
     }
 
+    /** A provider-only account has no password at all; its session must neither fail nor end. */
+    @Test
+    void anAccountWithNoPasswordStaysSignedInAcrossRequests() throws Exception {
+        when(tier.userManager().getUserByUserName("alice", null)).thenReturn(account("alice", null));
+        signedInAs("alice");
+
+        run();
+        run();
+
+        assertFalse(session.isInvalid());
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
     /** A check that could not run is not a check that passed. */
     @Test
     void aLookupThatFailsEndsTheSessionRatherThanVouchingForIt() throws Exception {

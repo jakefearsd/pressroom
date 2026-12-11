@@ -145,6 +145,8 @@ class EntryFieldRulesTest {
         assertTrue(EntryFieldRules.isValidAnchor("a".repeat(255)));
         assertFalse(EntryFieldRules.isValidAnchor("a".repeat(256)));
         assertFalse(EntryFieldRules.isValidAnchor(null));
+        assertTrue(EntryFieldRules.isValidAnchor("a".repeat(EntryFieldRules.ANCHOR_MAX_LENGTH)));
+        assertFalse(EntryFieldRules.isValidAnchor("a".repeat(EntryFieldRules.ANCHOR_MAX_LENGTH + 1)));
     }
 
     /**
@@ -164,5 +166,29 @@ class EntryFieldRulesTest {
             "/relative/path", "example.com", " "})
     void anythingElseIsNotACanonicalUrl(String url) {
         assertFalse(EntryFieldRules.isValidCanonicalUrl(url), url);
+    }
+
+    @Test
+    void aNegativeOffsetAndALowerCaseZNameTheirOwnInstant() {
+        TimeZone berlin = TimeZone.getTimeZone("Europe/Berlin");
+        Instant moment = Instant.parse("2026-08-02T14:30:00Z");
+
+        assertEquals(moment, EntryFieldRules.parsePubTime("2026-08-02T09:30-05:00", berlin).toInstant());
+        assertEquals(moment, EntryFieldRules.parsePubTime("2026-08-02T14:30:00z", berlin).toInstant());
+        assertThrows(DateTimeParseException.class,
+                () -> EntryFieldRules.parsePubTime("2026-08-02", berlin), "a date alone is not a time");
+    }
+
+    @Test
+    void aChosenAnchorIsLowerCaseLettersAndDigitsInWordsJoinedByOneSeparator() {
+        for (String valid : new String[] {"a", "z", "0", "9", "az09", "a-b", "a_b", "a-b_c-9", "post-2026"}) {
+            assertTrue(EntryFieldRules.isValidAnchor(valid), valid);
+        }
+        // the characters just outside each accepted range, and the usual suspects
+        for (String invalid : new String[] {"`", "{", "/", ":", "@", "[", "A", "Z", "a b", "a.b", "a--b", "a-_b",
+                "-a", "a-", "_a", "a_", "-", "", "caf\u00e9", "a/b", "a%20b"}) {
+            assertFalse(EntryFieldRules.isValidAnchor(invalid), invalid);
+        }
+        assertFalse(EntryFieldRules.isValidAnchor(null));
     }
 }

@@ -691,4 +691,12 @@ class WeblogPageRequestTest {
         assertFalse(request.resolveFrontDoor(), "a root never 404s: it falls back to the listing");
         assertNull(request.getPageSlug());
     }
+
+    @Test
+    void aPathSegmentIsAPageSlugOnlyWhenItIsUnreservedAndHasNoSlash() {
+        assertTrue(WeblogPageRequest.isPageSegment("about"));
+        assertFalse(WeblogPageRequest.isPageSegment("/about"), "a leading slash");
+        assertFalse(WeblogPageRequest.isPageSegment("a/b"));
+        assertFalse(WeblogPageRequest.isPageSegment(""), "blank is reserved");
+    }
 }

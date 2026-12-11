@@ -137,4 +137,18 @@ class LocaleSegmentTest {
         assertNull(LocaleSegment.toLocale(null),
                 "every caller reads null as \"fall back to the weblog's own locale\"");
     }
+
+    @Test
+    void onlyTwoLetterLanguageAndOptionalTwoLetterCountryAreLocales() {
+        assertTrue(LocaleSegment.isLocale("en"));
+        assertTrue(LocaleSegment.isLocale("en_US"));
+        assertFalse(LocaleSegment.isLocale("abc_d"), "a three-letter language");
+        assertFalse(LocaleSegment.isLocale("a_bcd"), "a one-letter language");
+        assertFalse(LocaleSegment.isLocale("ab_c_"), "a stray separator");
+        assertFalse(LocaleSegment.isLocale("ab__c"), "an empty middle part");
+        assertFalse(LocaleSegment.isLocale("_abcd"), "no language");
+        assertFalse(LocaleSegment.isLocale("abc"));
+        assertFalse(LocaleSegment.isLocale("abcd"));
+        assertFalse(LocaleSegment.isLocale(null));
+    }
 }
