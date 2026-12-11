@@ -751,8 +751,8 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `weblog.creationDisabled` | 403 | `forbidden` | The site does not let users create weblogs. |
 | `weblog.oneBlogLimit` | 403 | `forbidden` | The caller already has a weblog, and the site allows one. |
 | `weblog.emailRequired` | 400 | `invalid-request` | An agent created a weblog with no `emailAddress` on a site with no address to stand in. |
-| `locale.invalid` | 400 | `invalid-request` | `locale` is not one the settings form offers. |
-| `timeZone.invalid` | 400 | `invalid-request` | `timeZone` is not a time zone id. |
+| `locale.invalid` | 400 | `invalid-request` | `locale` is blank or not one the settings form offers. |
+| `timeZone.invalid` | 400 | `invalid-request` | `timeZone` is blank or not a time zone id. |
 | `handle.invalid` | 400 | `invalid-request` | `handle` uses a character the site does not allow, or is too long. |
 | `handle.reserved` | 400 | `invalid-request` | `handle` is a path the site reserves for its own pages. |
 | `handle.inUse` | 409 | `conflict` | Another weblog (of any status) has this `handle`. |
@@ -773,7 +773,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `businessType.unknown` | 400 | `invalid-request` | `businessType` is not `Organization`, `LocalBusiness` or `ProfessionalService`. |
 | `field.notPublicUrl` | 400 | `invalid-request` | A business link (`websiteUrl`, `logoUrl`) is not a public, absolute http(s) URL. |
 | `telephone.invalid` | 400 | `invalid-request` | A business's `telephone` is off the telephone pattern. |
-| `email.invalid` | 400 | `invalid-request` | A business's `email` is not a valid address. |
+| `email.invalid` | 400 | `invalid-request` | A business's `email`, or a weblog's `emailAddress`, is not a valid address. |
 | `sameAs.tooMany` | 400 | `invalid-request` | A business has more than 10 `sameAs` links. |
 | `sameAs.entryInvalid` | 400 | `invalid-request` | A `sameAs` link is not a public http(s) URL of at most 255 characters. |
 | `frontPage.invalid` | 400 | `invalid-request` | `frontPage` is not a published page of this weblog. |

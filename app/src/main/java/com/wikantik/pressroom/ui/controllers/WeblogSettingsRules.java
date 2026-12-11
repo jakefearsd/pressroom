@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.validator.routines.EmailValidator;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.WeblogManager;
@@ -93,7 +94,7 @@ public final class WeblogSettingsRules {
 
     /** What a {@link Violation} means, for the API's problem code. */
     public enum Reason {
-        ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, ENTRY_ORDER, PAGE_WIDTH, SITE_PALETTE, SITE_TYPE_PAIR, SITE_HEADER, SITE_DENSITY,
+        ENTRY_DISPLAY_COUNT, LOCALE_INVALID, TIME_ZONE_INVALID, EMAIL_INVALID, ENTRY_ORDER, PAGE_WIDTH, SITE_PALETTE, SITE_TYPE_PAIR, SITE_HEADER, SITE_DENSITY,
         SITE_IMAGES, SITE_LOGO, FAVICON, TOO_LONG, NOT_UUID,
         BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
@@ -128,15 +129,23 @@ public final class WeblogSettingsRules {
                     "entryDisplayCount must be between 1 and " + context.maxEntries() + ".",
                     Reason.ENTRY_DISPLAY_COUNT, Integer.toString(context.maxEntries())));
         }
+        // Blank is refused too: stored blank, a locale reads as the server's default
+        // and a time zone as GMT, so the blog would change silently.
         String locale = StringUtils.trimToNull(bean.getLocale());
-        if (locale != null && UIUtils.getLocales().stream().map(Locale::toString).noneMatch(locale::equals)) {
+        if (locale == null || UIUtils.getLocales().stream().map(Locale::toString).noneMatch(locale::equals)) {
             found.add(simple("locale", "websiteSettings.locale.invalid",
                     "locale must be one the settings form offers, for example en_US.", Reason.LOCALE_INVALID));
         }
         String zone = StringUtils.trimToNull(bean.getTimeZone());
-        if (zone != null && !UIUtils.getTimeZones().contains(zone)) {
+        if (zone == null || !UIUtils.getTimeZones().contains(zone)) {
             found.add(simple("timeZone", "websiteSettings.timeZone.invalid",
                     "timeZone must be a time zone id, for example Europe/Berlin.", Reason.TIME_ZONE_INVALID));
+        }
+        String email = StringUtils.trimToNull(bean.getEmailAddress());
+        if (email != null && (email.length() > MAX_TEXT
+                || !EmailValidator.getInstance().isValid(email))) {
+            found.add(simple("emailAddress", "personForm.error.email",
+                    "emailAddress must be an email address, for example owner@example.com.", Reason.EMAIL_INVALID));
         }
         if (EntryOrder.parse(bean.getEntryOrder()).isEmpty()) {
             found.add(simple("entryOrder", "weblogSettings.error.entryOrder",

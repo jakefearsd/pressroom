@@ -147,6 +147,39 @@ class WeblogSettingsRulesTest {
     }
 
     @Test
+    void aBlankLocaleOrTimeZoneIsRefusedRatherThanStored() {
+        // Stored blank, a time zone reads as GMT and a locale as the server's default:
+        // the blog changes silently instead of the request failing.
+        WeblogConfigBean blank = valid();
+        blank.setLocale("  ");
+        blank.setTimeZone("");
+        WeblogConfigBean absent = valid();
+        absent.setLocale(null);
+        absent.setTimeZone(null);
+        assertEquals(List.of("locale", "timeZone"), fieldsOf(blank));
+        assertEquals(List.of("locale", "timeZone"), fieldsOf(absent));
+    }
+
+    @Test
+    void anEmailAddressMustBeOneWhenGiven() {
+        WeblogConfigBean malformed = valid();
+        malformed.setEmailAddress("not an address");
+        WeblogConfigBean tooLong = valid();
+        tooLong.setEmailAddress("a".repeat(250) + "@example.com");
+        WeblogConfigBean fine = valid();
+        fine.setEmailAddress("owner@example.com");
+        WeblogConfigBean none = valid();
+        none.setEmailAddress("");
+
+        List<WeblogSettingsRules.Violation> found = WeblogSettingsRules.check(malformed, context);
+        assertEquals(List.of("emailAddress"), found.stream().map(WeblogSettingsRules.Violation::field).toList());
+        assertEquals(WeblogSettingsRules.Reason.EMAIL_INVALID, found.get(0).reason());
+        assertEquals(List.of("emailAddress"), fieldsOf(tooLong));
+        assertEquals(List.of(), fieldsOf(fine));
+        assertEquals(List.of(), fieldsOf(none));
+    }
+
+    @Test
     void iconAndAboutLongerThanTheirColumnAreRefusedWithTheirLabels() {
         WeblogConfigBean bean = valid();
         bean.setIcon("i".repeat(256));

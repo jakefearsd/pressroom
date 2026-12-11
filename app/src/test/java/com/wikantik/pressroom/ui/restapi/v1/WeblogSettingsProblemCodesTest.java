@@ -116,6 +116,12 @@ class WeblogSettingsProblemCodesTest {
                 "locale must be one the settings form offers, for example en_US.");
         oneField(refused("{\"timeZone\":\"Mars/Base\"}"), "timeZone", "timeZone.invalid",
                 "timeZone must be a time zone id, for example Europe/Berlin.");
+        oneField(refused("{\"locale\":\"\"}"), "locale", "locale.invalid",
+                "locale must be one the settings form offers, for example en_US.");
+        oneField(refused("{\"timeZone\":\" \"}"), "timeZone", "timeZone.invalid",
+                "timeZone must be a time zone id, for example Europe/Berlin.");
+        oneField(refused("{\"emailAddress\":\"not an address\"}"), "emailAddress", "email.invalid",
+                "email is not a valid address.");
         oneField(refused("{\"newsletterListUuid\":\"x\"}"), "newsletterListUuid", "field.notUuid",
                 "newsletterListUuid must be a UUID.");
     }

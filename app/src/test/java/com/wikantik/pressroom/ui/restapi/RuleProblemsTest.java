@@ -127,6 +127,7 @@ class RuleProblemsTest {
         everythingWrong.setEntryDisplayCount(0);
         everythingWrong.setLocale("xx_YY");
         everythingWrong.setTimeZone("Mars/Olympus_Mons");
+        everythingWrong.setEmailAddress("not an address");
         everythingWrong.setEntryOrder("SIDEWAYS");
         everythingWrong.setPageWidth("HUGE");
         everythingWrong.setSitePalette("neon");

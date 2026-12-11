@@ -45,6 +45,7 @@ public final class RuleProblems {
             case ENTRY_DISPLAY_COUNT -> ProblemCode.ENTRY_DISPLAY_COUNT_OUT_OF_RANGE;
             case LOCALE_INVALID -> ProblemCode.LOCALE_INVALID;
             case TIME_ZONE_INVALID -> ProblemCode.TIME_ZONE_INVALID;
+            case EMAIL_INVALID -> ProblemCode.EMAIL_INVALID;
             case ENTRY_ORDER -> ProblemCode.ENTRY_ORDER_INVALID;
             case PAGE_WIDTH -> ProblemCode.PAGE_WIDTH_INVALID;
             case SITE_PALETTE -> ProblemCode.SITE_PALETTE_INVALID;
