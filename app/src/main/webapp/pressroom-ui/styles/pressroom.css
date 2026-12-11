@@ -1651,6 +1651,14 @@ table.mm_table_actions td {
     transform: rotate(90deg);
 }
 
+/* A table scroller is the containing block of what sits absolutely inside it. A .visually-hidden header cell
+   (the revoke column of the token list) is position: absolute, and with no positioned ancestor below the page its
+   containing block was outside the scroller, which therefore did not clip it: the span sat at the table's far end and
+   the whole page scrolled sideways on a phone (ResponsiveTableCssTest). */
+.table-responsive {
+    position: relative;
+}
+
 /* ---- Tables: table.pressroomtable ----
    Bootstrap 5 themes tables through --bs-table-* custom properties, the
    same mechanism .btn uses above: .table's own rules read
