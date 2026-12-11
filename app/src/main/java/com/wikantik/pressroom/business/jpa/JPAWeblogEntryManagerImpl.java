@@ -765,9 +765,9 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         whereClause.append("e.website = ").append(params.bind(current.getWebsite()))
                 .append(" AND e.status = ").append(params.bind(PubStatus.PUBLISHED));
 
-        if (next) {
         // Chronological order is (pubTime, id): entries sharing a publication
         // time (an import, a batch) are neighbours of one another, not skipped.
+        if (next) {
             whereClause.append(" AND (e.pubTime > ").append(params.bind(current.getPubTime()))
                     .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
                     .append(" AND e.id > ").append(params.bind(current.getId())).append("))");
