@@ -13,6 +13,10 @@ resolves through the index at the end of `CLAUDE.md`.
   theme head) emits meta description, canonical, robots noindex, Open
   Graph/Twitter card and JSON-LD; `#showResponsiveImage` is the theme-side
   `<picture>`/srcset emitter.
+- **A noindex entry stays in the feeds** (subscribers read the blog), so every
+  feed response carries `X-Robots-Tag: noindex` (`FeedServlet#beforeKey`):
+  the feed document is never indexed, and a noindex entry cannot reach search
+  through it. The sitemap leaves noindex entries out.
 - **Every page has a description** (Bing's site scan, 2026-11-11). The SEO
   head macro uses what an author typed for search whole; otherwise a fallback
   fitted by `$utils.metaDescription` (`Excerpts.fit`: whole sentences within

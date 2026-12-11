@@ -101,6 +101,10 @@ public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
 
     @Override
     void beforeKey(HttpServletResponse response, WeblogFeedRequest feedRequest) {
+        // A feed lists every published entry, noindex ones included: its
+        // subscribers read the blog. The feed document itself is never
+        // indexed, or a noindex entry would reach search through it.
+        response.setHeader("X-Robots-Tag", "noindex");
         String contentType = negotiateContentType(feedRequest);
         if (contentType != null) {
             response.setContentType(contentType);

@@ -86,4 +86,21 @@ class FeedServletContentTypeTest {
         assertEquals(200, response.getStatus());
         assertTrue(response.getContentType().startsWith("application/atom+xml"), response.getContentType());
     }
+    /**
+     * A feed carries every published entry, the noindex ones included (its
+     * subscribers read the blog, they are not a search engine), so the feed
+     * document itself must never be indexed, or an entry its owner marked
+     * noindex would reach search through the feed. Both the rendered and the
+     * cached copy say so.
+     */
+    @Test
+    void theFeedDocumentIsNeverIndexedWhetherRenderedOrServedFromCache() throws Exception {
+        MockHttpServletResponse rendered = atom("application/atom+xml", "FeedReader/2.0");
+        MockHttpServletResponse cached = atom("application/atom+xml", "FeedReader/2.0");
+
+        assertEquals(200, rendered.getStatus());
+        assertEquals("noindex", rendered.getHeader("X-Robots-Tag"));
+        assertEquals(200, cached.getStatus());
+        assertEquals("noindex", cached.getHeader("X-Robots-Tag"));
+    }
 }
