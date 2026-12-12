@@ -637,6 +637,55 @@ class ProductionComposeTest {
     }
 
     /**
+     * The base images are pinned by digest, and upstream rebuilds them only
+     * now and then: caddy:2.11.9-alpine went a month without one while Alpine
+     * shipped OpenSSL, zlib and busybox fixes. Without an upgrade step at build
+     * time each release carries whatever the base had on the day it was
+     * pinned, and a CVE scan of the running images is the first anyone hears.
+     */
+    @Test
+    void bothRuntimeStagesUpgradeTheirOsPackagesAtBuildTime() throws IOException {
+        String caddy = lastStage(Files.readString(Paths.get("../deploy/caddy/Dockerfile"), StandardCharsets.UTF_8));
+        assertTrue(caddy.matches("(?s).*\\bapk upgrade --no-cache\\b.*"),
+                "the Caddy runtime stage must run apk upgrade --no-cache");
+        String app = lastStage(Files.readString(Paths.get("../Dockerfile"), StandardCharsets.UTF_8));
+        assertTrue(app.matches("(?s).*\\bapt-get upgrade -y\\b.*"),
+                "the app runtime stage must run apt-get upgrade -y");
+    }
+
+    /**
+     * Libraries compiled into the Caddy binary are not covered by the OS
+     * upgrade above; xcaddy takes whatever Caddy's go.mod names. These floors
+     * are the versions that closed GO-2026-6860, GO-2026-6866, GO-2026-7051
+     * (golang.org/x/net) and GHSA-fpmh-frq8-7rj8 (klauspost/compress) in
+     * 2.11.9's binary. They only move up.
+     */
+    @Test
+    void caddyBuildRaisesTheGoLibrariesThatHadAdvisories() throws IOException {
+        String text = Files.readString(Paths.get("../deploy/caddy/Dockerfile"), StandardCharsets.UTF_8);
+        assertAtLeast(text, "golang.org/x/net", new int[] {0, 64, 0});
+        assertAtLeast(text, "github.com/klauspost/compress", new int[] {1, 20, 2});
+    }
+
+    private static String lastStage(String dockerfile) {
+        int from = dockerfile.lastIndexOf("\nFROM ");
+        assertTrue(from >= 0, "no FROM line");
+        return dockerfile.substring(from);
+    }
+
+    private static void assertAtLeast(String dockerfile, String module, int[] floor) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("--replace\\s+" + java.util.regex.Pattern.quote(module) + "="
+                        + java.util.regex.Pattern.quote(module) + "@v(\\d+)\\.(\\d+)\\.(\\d+)\\s")
+                .matcher(dockerfile);
+        assertTrue(m.find(), "the xcaddy build must --replace " + module + "=" + module + "@vX.Y.Z");
+        int[] pinned = {Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))};
+        assertTrue(java.util.Arrays.compare(pinned, floor) >= 0,
+                module + " is pinned at " + java.util.Arrays.toString(pinned)
+                        + ", below the advisory floor " + java.util.Arrays.toString(floor));
+    }
+
+    /**
      * C1: the wildcard {@code *.{$VHOST_ZONE}} site block (per-weblog custom
      * domains) proxies to {@code app:8080} the same way the
      * {@code {$SITE_DOMAIN}} block does, but had no {@code handle_path

@@ -69,7 +69,7 @@ COPY bin/db/migrations bin/db/migrations
 RUN mvn -ntp -pl app -DskipTests package
 
 # ---- Stage 2: runtime -------------------------------------------------------
-FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d6318a02a4f893931658 AS runtime
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime
 
 # curl is not in the base JRE image; installed for container healthchecks
 # against the management port (docker exec ... curl 8090/actuator/health --
@@ -96,7 +96,15 @@ FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d
 # apt trusts it; gnupg is only there for that check and is removed again.
 # The versioned package on purpose: the unversioned postgresql-client is
 # Ubuntu's 18, and /usr/bin/pg_dump (pg_wrapper) runs the newest one installed.
-RUN apt-get update && apt-get install -y --no-install-recommends curl webp gnupg \
+#
+# OS_UPGRADE_KEY (the release workflow passes its run id) keeps a layer cache
+# from replaying an old upgrade: a new value reruns the upgrade below.
+ARG OS_UPGRADE_KEY=local
+#
+# apt-get upgrade: the base is pinned by digest and upstream rebuilds it only
+# now and then, so Ubuntu's security fixes are applied here, at every build.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends curl webp gnupg \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
         https://www.postgresql.org/media/keys/ACCC4CF8.asc \

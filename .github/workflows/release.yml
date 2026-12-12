@@ -133,6 +133,9 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          # New in every run, the same in both jobs of one run: the runtime stage's
+          # OS upgrade layer is rebuilt per release, everything else stays cached.
+          build-args: OS_UPGRADE_KEY=${{ github.run_id }}
           push: false
           cache-from: type=gha,scope=pressroom-app
           cache-to: type=gha,scope=pressroom-app,mode=max
@@ -142,6 +145,9 @@ jobs:
         with:
           context: .
           file: deploy/caddy/Dockerfile
+          # New in every run, the same in both jobs of one run: the runtime stage's
+          # OS upgrade layer is rebuilt per release, everything else stays cached.
+          build-args: OS_UPGRADE_KEY=${{ github.run_id }}
           push: false
           cache-from: type=gha,scope=pressroom-caddy
           cache-to: type=gha,scope=pressroom-caddy,mode=max
@@ -201,6 +207,9 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          # New in every run, the same in both jobs of one run: the runtime stage's
+          # OS upgrade layer is rebuilt per release, everything else stays cached.
+          build-args: OS_UPGRADE_KEY=${{ github.run_id }}
           push: true
           tags: |
             ghcr.io/${{ env.IMAGE_REPO }}:${{ steps.version.outputs.version }}
@@ -219,6 +228,9 @@ jobs:
         with:
           context: .
           file: deploy/caddy/Dockerfile
+          # New in every run, the same in both jobs of one run: the runtime stage's
+          # OS upgrade layer is rebuilt per release, everything else stays cached.
+          build-args: OS_UPGRADE_KEY=${{ github.run_id }}
           push: true
           tags: |
             ghcr.io/${{ env.IMAGE_REPO }}-caddy:${{ steps.version.outputs.version }}

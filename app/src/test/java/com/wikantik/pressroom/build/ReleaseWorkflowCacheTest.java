@@ -131,4 +131,30 @@ class ReleaseWorkflowCacheTest {
             assertEquals(Boolean.TRUE, with.get("push"), dockerfile(with));
         }
     }
+
+    /**
+     * Both runtime stages upgrade their OS packages at build time, and a layer
+     * cache would replay that upgrade from whichever run first filled it. A
+     * build argument new in every run, and the same in both jobs of one run
+     * (so the release job still reuses the images job's layers), makes each
+     * release fetch the fixes of its day.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void everyImageBuildPassesAFreshOsUpgradeKey() throws IOException {
+        for (String jobName : List.of("images", "release")) {
+            for (Map<String, Object> with : buildSteps((Map<String, Object>) jobs().get(jobName))) {
+                assertTrue(String.valueOf(with.get("build-args")).contains("OS_UPGRADE_KEY=${{ github.run_id }}"),
+                        jobName + "/" + dockerfile(with) + " must pass OS_UPGRADE_KEY=${{ github.run_id }}");
+            }
+        }
+        for (String file : List.of("Dockerfile", "deploy/caddy/Dockerfile")) {
+            String text = Files.readString(RELEASE.getParent().getParent().getParent().resolve(file));
+            String runtime = text.substring(text.lastIndexOf("\nFROM "));
+            int arg = runtime.indexOf("\nARG OS_UPGRADE_KEY");
+            int upgrade = Math.max(runtime.indexOf("RUN apk upgrade"), runtime.indexOf("RUN apt-get update && apt-get upgrade"));
+            assertTrue(arg >= 0 && upgrade > arg,
+                    file + ": the runtime stage must declare ARG OS_UPGRADE_KEY before its upgrade step");
+        }
+    }
 }

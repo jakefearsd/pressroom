@@ -352,6 +352,18 @@ based before a shared `PressroomIT` helper change breaks only there).
 - Image digests: no buildx here, so query registry-1.docker.io with curl (token
   from auth.docker.io) and read `JAVA_VERSION` in the config blob; the floating
   `25-jre` tag can be ahead of the newest numbered tag.
+- **CVE check of the images** (0.22.4). Grype runs from its image
+  (`anchore/grype:<pinned version>`, Docker socket mounted; its cache is
+  `/.cache`, not `/root/.cache`). Scan the tags production runs, and first
+  compare `RepoDigests` with docker1's. The base images are pinned by digest,
+  and upstream rebuilds them only now and then, so both runtime stages run
+  their OS upgrade (`apk upgrade` / `apt-get upgrade`) at build time behind
+  `ARG OS_UPGRADE_KEY`. The release workflow passes `github.run_id`, so the
+  layer cache never replays an old upgrade (`ReleaseWorkflowCacheTest`). Go
+  libraries inside the Caddy binary are raised with xcaddy `--replace`, with
+  floors in `ProductionComposeTest`. Drop a line once a Caddy release requires
+  that version itself. The otel family is left alone: its modules move
+  together, and only `tracing` reaches them.
 
 ## Profiling recipe
 

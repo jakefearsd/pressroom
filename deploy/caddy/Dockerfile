@@ -40,9 +40,28 @@ FROM caddy:2.11.9-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d6
 # The module is pinned like the base images: without @version xcaddy takes
 # whatever its newest tag is on the day of the build, so one release tag could
 # ship different code in the binary that holds the Cloudflare API token.
-RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4
+#
+# The --replace lines raise libraries compiled into the binary past
+# advisories that the pinned Caddy release still carries (x/net: GO-2026-6860,
+# GO-2026-6866, GO-2026-7051; klauspost/compress: GHSA-fpmh-frq8-7rj8).
+# --replace overrides the dependency without importing it as a plugin.
+# ProductionComposeTest holds the floors; drop a line once a Caddy release
+# requires that version or newer itself. The go.opentelemetry.io family
+# (GHSA-q7gw-24fr-5p69, GO-2026-6975) is left alone on purpose: its modules
+# must move together, and only the tracing directive, which the Caddyfile
+# does not use, reaches them.
+RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4 \
+    --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.5
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+
+# OS_UPGRADE_KEY (the release workflow passes its run id) keeps a layer cache
+# from replaying an old upgrade: a new value reruns the upgrade below.
+ARG OS_UPGRADE_KEY=local
+# The base is pinned by digest and upstream rebuilds it only now and then, so
+# Alpine's security fixes are applied here, at every build.
+RUN apk upgrade --no-cache
 
 COPY --from=builder /usr/bin/caddy /usr/bin/caddy
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile
