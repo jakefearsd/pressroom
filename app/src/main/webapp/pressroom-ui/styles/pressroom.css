@@ -2104,14 +2104,15 @@ span.button {
 
 /* "Not described yet" on an image in the media grid. A marker, not a scold:
    --warn on a quiet ground, lowercase, no icon. It says where the work is and
-   stops there. */
+   stops there. The ground is --surface: --warn on --paper is 4.46:1, under
+   AA for 11px text (MarkerContrastCssTest). */
 
 .media-alt-missing {
     display: inline-block;
     margin-top: 2px;
     padding: 1px 6px;
     border-radius: var(--radius);
-    background: var(--paper);
+    background: var(--surface);
     border: 1px solid var(--line);
     color: var(--warn);
     font-family: var(--font-ui);
