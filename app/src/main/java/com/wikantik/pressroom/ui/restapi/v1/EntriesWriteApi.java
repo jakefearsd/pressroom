@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -97,6 +98,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class EntriesWriteApi extends BaseApiController implements UISecurityEnforced {
 
     private static final Logger log = LoggerFactory.getLogger(EntriesWriteApi.class);
+
+    /**
+     * The most distinct tags an entry may hold (production's most was 16 when
+     * this was set). Unbounded, every tag is a row, an index document term
+     * and a tag-cloud weight.
+     */
+    static final int MAX_TAGS = 30;
 
     @Autowired
     RemoteImageFetcher imageFetcher;
@@ -743,12 +751,23 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
      * short; checking before the split measured the wrong thing and
      * over-rejected that case.
      */
-    private static void checkTags(List<String> tags) {
+    static void checkTags(List<String> tags) {
         if (tags == null) {
             return;
         }
+        Set<String> distinct = new HashSet<>();
         for (String tag : Utilities.splitStringAsTags(joinTags(tags))) {
             ColumnLimits.requireMaxLength("tags", tag, ColumnLimits.TAG_NAME);
+            // As setTagsAsString stores them, but lower-cased in the root
+            // locale rather than the weblog's: the two differ only for a
+            // dotless-i language, where this may count one tag fewer.
+            String stored = Utilities.normalizeTag(tag, Locale.ROOT);
+            if (!stored.isEmpty()) {
+                distinct.add(stored);
+            }
+        }
+        if (distinct.size() > MAX_TAGS) {
+            throw ApiException.problemOnField("tags", ProblemCode.TAGS_TOO_MANY, Integer.toString(MAX_TAGS));
         }
     }
 

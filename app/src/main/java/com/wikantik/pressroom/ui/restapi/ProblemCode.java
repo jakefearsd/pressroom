@@ -480,6 +480,8 @@ public enum ProblemCode {
     EMAIL_INVALID("email.invalid", ProblemType.INVALID_REQUEST, 0),
     /** {@code sameAs} holds more links than the arg allows. */
     SAME_AS_TOO_MANY("sameAs.tooMany", ProblemType.INVALID_REQUEST, 1),
+    /** An entry's `tags` hold more distinct tags than the limit. */
+    TAGS_TOO_MANY("tags.tooMany", ProblemType.INVALID_REQUEST, 1),
     /** A {@code sameAs} link, the arg, is not a public http(s) URL of at most 255 characters. */
     SAME_AS_ENTRY_INVALID("sameAs.entryInvalid", ProblemType.INVALID_REQUEST, 1),
     /** {@code frontPage} is not a published page of this weblog. */

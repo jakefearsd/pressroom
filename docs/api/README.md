@@ -776,6 +776,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `telephone.invalid` | 400 | `invalid-request` | A business's `telephone` is off the telephone pattern. |
 | `email.invalid` | 400 | `invalid-request` | A business's `email`, or a weblog's `emailAddress`, is not a valid address. |
 | `sameAs.tooMany` | 400 | `invalid-request` | A business has more than 10 `sameAs` links. |
+| `tags.tooMany` | 400 | `invalid-request` | An entry's `tags` hold more than 30 distinct tags, counted as stored (0.22.3). |
 | `sameAs.entryInvalid` | 400 | `invalid-request` | A `sameAs` link is not a public http(s) URL of at most 255 characters. |
 | `frontPage.invalid` | 400 | `invalid-request` | `frontPage` is not a published page of this weblog. |
 | `privacyPage.invalid` | 400 | `invalid-request` | `privacyPage` is not a published page of this weblog. |
@@ -1472,6 +1473,9 @@ either are the same 404 an unknown entry gets. Reading revisions needs
 Every other character (space and comma separate tags; `+ % & . '` and the rest) is dropped silently, so
 `s&p` is stored as `sp`, and a tag left empty is dropped. This keeps every tag addressable in a tag URL, where `+`
 means "and". It applies to entries and media alike.
+
+**An entry holds at most 30 tags** (0.22.3), counted as they are stored: after the split, the character rule and
+lower-casing, so `Harbour` and `harbour` are one. More is a 400 `tags.tooMany` on `tags`.
 
 ```
 GET    /api/v1/weblogs/{handle}/categories

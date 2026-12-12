@@ -278,6 +278,7 @@ class ProblemCodeCatalogTest {
                         "telephone.invalid",
                         "email.invalid",
                         "sameAs.tooMany",
+                        "tags.tooMany",
                         "sameAs.entryInvalid",
                         "frontPage.invalid",
                         "privacyPage.invalid",

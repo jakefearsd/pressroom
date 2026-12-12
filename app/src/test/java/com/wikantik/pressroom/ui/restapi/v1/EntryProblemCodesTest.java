@@ -180,6 +180,33 @@ class EntryProblemCodesTest {
 
     // ------------------------------------------------------------ fields
 
+    /**
+     * An entry holds at most 30 tags (production's most is 16). Counted as the
+     * save stores them: split, normalised and de-duplicated, so "Harbour" and
+     * "harbour" are one tag.
+     */
+    @Test
+    void moreThanThirtyTagsIsTagsTooMany() throws Exception {
+        List<String> tags = new ArrayList<>();
+        for (int i = 0; i <= EntriesWriteApi.MAX_TAGS; i++) {
+            tags.add("\"t" + i + "\"");
+        }
+        oneField(create("{\"title\":\"t\",\"text\":\"x\",\"tags\":[" + String.join(",", tags) + "]}"),
+                "tags", "tags.tooMany", "tags holds at most 30 tags.");
+    }
+
+    @Test
+    void theTagLimitCountsTagsAsTheSaveStoresThem() {
+        List<String> tags = new ArrayList<>();
+        for (int i = 0; i < EntriesWriteApi.MAX_TAGS; i++) {
+            tags.add("t" + i);
+        }
+        tags.add("T0");
+        tags.add("t1 t2,t3");
+        tags.add(null);
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> EntriesWriteApi.checkTags(tags));
+    }
+
     @Test
     void clearOnACreateIsFieldUpdateOnly() throws Exception {
         oneField(create("{\"title\":\"t\",\"text\":\"x\",\"clear\":[\"summary\"]}"),

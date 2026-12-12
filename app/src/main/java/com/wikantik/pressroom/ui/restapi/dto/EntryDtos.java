@@ -301,7 +301,8 @@ public final class EntryDtos {
             String pubTime,
             @Schema(description = "The entry's tags. On update, replaces the whole set. A tag holds only letters, digits, "
                     + "underscore and hyphen, lower-cased; any other character is dropped silently (\"s&p\" is stored as "
-                    + "\"sp\") and a tag left empty is dropped.")
+                    + "\"sp\") and a tag left empty is dropped. At most 30 distinct tags, counted as stored "
+                    + "(tags.tooMany).")
             List<String> tags,
             @Schema(description = "The search-result title: replaces the whole <title> and og:title. At most 60 characters, "
                     + "the length a search result shows; write one, not a copy of the title and not the title cut "
