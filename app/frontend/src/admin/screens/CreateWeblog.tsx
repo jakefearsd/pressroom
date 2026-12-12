@@ -99,7 +99,7 @@ export function CreateWeblog() {
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="name">{t('generic.name')}</label>
               <div className="col-sm-9">
-                <input type="text" autoFocus size={30} maxLength={30} required {...fields.props('name', 'form-control')} name="name"
+                <input type="text" autoFocus size={30} maxLength={255} required {...fields.props('name', 'form-control')} name="name"
                        value={name} onChange={(e) => { setName(e.target.value); }} />
                 <FieldFeedback message={fields.message('name')} />
               </div>
@@ -107,7 +107,7 @@ export function CreateWeblog() {
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="handle">{t('createWebsite.handle')}</label>
               <div className="col-sm-9">
-                <input type="text" size={30} maxLength={30} required {...fields.props('handle', 'form-control')} name="handle"
+                <input type="text" size={30} maxLength={48} required {...fields.props('handle', 'form-control')} name="handle"
                        value={handle} onChange={(e) => { setHandle(e.target.value); }} />
                 <FieldFeedback message={fields.message('handle')} />
               </div>

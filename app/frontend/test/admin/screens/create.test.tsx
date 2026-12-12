@@ -49,6 +49,12 @@ describe('CreateWeblog', () => {
     }
   });
 
+  it('lets the name and handle run as long as the server allows (255 and 48), not 30', async () => {
+    await open();
+    expect(screen.getByLabelText('Name')).toHaveAttribute('maxlength', '255');
+    expect(document.getElementById('handle')).toHaveAttribute('maxlength', '48');
+  });
+
   it('shows the JSP form: the handle preview, the theme with description and thumbnail, journal preselected', async () => {
     const user = userEvent.setup();
     await open();
