@@ -449,15 +449,32 @@ caller passes nothing and gets no og:image on such a view, as before.
         ## A site page belongs to the site, not to a blog: the site space's
         ## stored name is the placeholder "Site", so the block describes the
         ## site by its own name and description instead.
+        ## A blog's own page (not its front page, which stands for the blog
+        ## at its root and its slug alike) is a WebPage by its own title,
+        ## part of the blog.
+        #set($seoOwnPage = $seoPage && !$model.weblog.siteSpace
+            && !($model.weblog.hasFrontDoor() && $model.weblog.pojo.frontPageId == $seoPage.pojo.id))
         #if ($model.weblog.siteSpace)
         "@type": "WebSite",
         #if ($utils.isNotEmpty($config.siteDescription))"description": "$utils.escapeJson($config.siteDescription)",#end
+        #elseif ($seoOwnPage)
+        "@type": "WebPage",
+        #if ($seoDescription)"description": "$utils.escapeJson($seoDescription)",#end
         #else
         "@type": "Blog",
         #if ($seoDescription)"description": "$utils.escapeJson($seoDescription)",#end
         #end
         #if ($seoCanonical)"url": "$utils.escapeJson($seoCanonical)",#end
+        #if ($seoOwnPage)
+        "name": "$seoTitleJson",
+        "isPartOf": {
+            "@type": "Blog",
+            "name": "$utils.escapeJson($model.weblog.pojo.name)",
+            "url": "$utils.escapeJson($url.home)"
+        }
+        #else
         "name": "#if($model.weblog.siteSpace)$utils.escapeJson($config.siteName)#else$utils.escapeJson($model.weblog.pojo.name)#end"
+        #end
     }
     </script>
         ## The blog's business or place, as a second block. Reset first: a

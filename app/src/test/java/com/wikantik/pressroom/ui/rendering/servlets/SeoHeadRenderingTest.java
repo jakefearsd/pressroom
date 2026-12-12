@@ -450,9 +450,38 @@ class SeoHeadRenderingTest {
                 "og:title must fall back to the page title:\n" + body);
         assertTrue(body.contains("<meta property=\"og:url\" content=\"" + canonical + "\">"));
 
-        JsonNode blog = singleLdJson(body, "Blog");
-        assertEquals(canonical, blog.path("url").asString(),
+        // A page of a blog is a WebPage by its own title, part of the blog:
+        // calling it the Blog put the blog's name on the page's address.
+        JsonNode page = singleLdJson(body, "WebPage");
+        assertEquals(canonical, page.path("url").asString(),
                 "the page's own JSON-LD url must match its canonical:\n" + body);
+        assertEquals("About Us", page.path("name").asString());
+        JsonNode blog = page.path("isPartOf");
+        assertEquals("Blog", blog.path("@type").asString(), "isPartOf: " + page);
+        assertEquals("Test Weblog", blog.path("name").asString());
+        assertEquals(BASE + "/", blog.path("url").asString());
+    }
+
+    /** The front page stands for the blog itself, at its root or at its own slug (one cache entry serves both). */
+    @Test
+    void theFrontPageIsStillTheBlog() throws Exception {
+        WeblogPage front = savePage("welcome", "Welcome Home", null);
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setFrontPageId(front.getId());
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.endSession(true);
+        try {
+            for (String path : new String[] {"/" + HANDLE, "/" + HANDLE + "/welcome"}) {
+                RenderingTestSupport.clearRenderCaches();
+                JsonNode blog = singleLdJson(render(path), "Blog");
+                assertEquals("Test Weblog", blog.path("name").asString(), path);
+            }
+        } finally {
+            managed = TestUtils.getManagedWebsite(weblog);
+            managed.setFrontPageId(null);
+            TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+            TestUtils.endSession(true);
+        }
     }
 
     @Test

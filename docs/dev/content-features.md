@@ -17,6 +17,11 @@ resolves through the index at the end of `CLAUDE.md`.
   feed response carries `X-Robots-Tag: noindex` (`FeedServlet#beforeKey`):
   the feed document is never indexed, and a noindex entry cannot reach search
   through it. The sitemap leaves noindex entries out.
+- **JSON-LD `@type` by view**: a permalink is `BlogPosting` (plus its typed
+  block, if any); the site space is `WebSite`; a blog's own page is `WebPage`
+  named by its title with `isPartOf` the `Blog` (0.22.3; it used to call itself
+  the `Blog` under the blog's name); the blog's front page, at its root and at
+  its slug alike (one cache entry), and every listing are `Blog`.
 - **Every page has a description** (Bing's site scan, 2026-11-11). The SEO
   head macro uses what an author typed for search whole; otherwise a fallback
   fitted by `$utils.metaDescription` (`Excerpts.fit`: whole sentences within
