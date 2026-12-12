@@ -22,6 +22,7 @@ import com.wikantik.pressroom.ui.restapi.mcp.ApiDispatcher;
 import com.wikantik.pressroom.ui.restapi.mcp.ApiRouteTable;
 import com.wikantik.pressroom.ui.restapi.mcp.InProcessApiDispatcher;
 import com.wikantik.pressroom.ui.restapi.mcp.McpEndpointServlet;
+import com.wikantik.pressroom.ui.restapi.mcp.McpRequestGuard;
 import com.wikantik.pressroom.ui.restapi.mcp.McpInstructions;
 import com.wikantik.pressroom.ui.restapi.mcp.McpOriginValidator;
 import com.wikantik.pressroom.ui.restapi.mcp.McpToolCatalog;
@@ -123,7 +124,8 @@ public class McpServerConfig {
             tools.add(new SyncToolSpecification(spec.build(), (ctx, request) -> executor.call(
                     (HttpServletRequest) ctx.get(McpEndpointServlet.REQUEST_KEY), tool, request.arguments())));
         }
-        return McpServer.sync(mcpTransport)
+        // the guard answers params the SDK would throw on (McpRequestGuard)
+        return McpServer.sync(new McpRequestGuard(mcpTransport))
                 .serverInfo("pressroom", pressroomVersion())
                 .instructions(McpInstructions.TEXT)
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())

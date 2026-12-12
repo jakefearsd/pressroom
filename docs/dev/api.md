@@ -644,6 +644,12 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   `McpOriginValidator` refuses a foreign `Origin`. Each call logs one `pressroom.mcp` INFO line, with no
   argument values; the weblog appears only when it is handle-shaped (else `?`). That logger goes to
   the console appender, like `pressroom.redirects`, not to `pressroom.log`.
+- **`McpRequestGuard` sits between the SDK's transport and its handler.** The SDK reads params as
+  a record without checking they were sent, so `tools/call` with no tool name and `initialize`
+  with no params threw an NPE whose text named `McpSchema$...`. The guard answers those -32602
+  (HTTP 200, JSON-RPC `error`) before the SDK sees them, and replaces the text of any other -32603
+  with `Internal error`, logging the original. An SDK upgrade that adds a method reading params
+  belongs in `paramsProblem`.
 - **The `mcp_tool_called` event** (SA-21, wiki `SimpleAgilityAgentActivity`): each call also writes
   one ECS JSON line (`McpToolCalledEvent`), which jakemon's Agent activity dashboard and the weekly
   agent digest read from Loki with `| json`.

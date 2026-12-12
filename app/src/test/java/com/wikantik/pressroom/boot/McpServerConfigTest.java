@@ -163,7 +163,8 @@ class McpServerConfigTest {
         McpEndpointServlet servlet = config.mcpEndpointRegistration(transport,
                 config.mcpServer(transport, (request, call) -> fail("nothing is dispatched"), ROUTES), PROBLEMS)
                 .getServlet();
-        for (String body : new String[] {"{bad", rpc("tools/call", null)}) {
+        // a tools/call without params is answered before the SDK sees it: see the test below
+        for (String body : new String[] {"{bad", "42"}) {
             MockHttpServletResponse response = new MockHttpServletResponse();
 
             servlet.service(mcpRequest(body), response);
@@ -177,6 +178,46 @@ class McpServerConfigTest {
             }
             assertTrue(text.length() < 2000, "a short error, not a trace: " + text.length() + " characters");
         }
+    }
+
+    /**
+     * A tools/call with no params (or no tool name) is the caller's mistake: the SDK threw on it,
+     * and its transport answered 500 with a message naming the SDK's own record class. It is a
+     * JSON-RPC invalid-params error (-32602), answered as every JSON-RPC error is, in words that
+     * name no Java type.
+     */
+    @Test
+    void aToolCallWithoutAToolNameIsInvalidParamsNotAServerError() throws Exception {
+        String noName = rpc("tools/call", Map.of("arguments", Map.of()));
+        String blankName = rpc("tools/call", Map.of("name", " "));
+        String numberName = rpc("tools/call", Map.of("name", 7));
+        for (String body : new String[] {rpc("tools/call", null), rpc("tools/call", Map.of()), noName, blankName,
+                numberName, rpc("tools/call", List.of("whoami"))}) {
+            JsonNode answer = post(body, (request, call) -> fail("nothing is dispatched"));
+
+            String text = answer.toString();
+            assertEquals(-32602, answer.path("error").path("code").asInt(), body + " -> " + text);
+            assertFalse(text.contains("io.modelcontextprotocol"), text);
+            assertFalse(text.contains("McpSchema"), text);
+            assertTrue(answer.path("error").path("message").asString().contains("name"), text);
+        }
+    }
+
+    /** Arguments are optional: a tool that takes none is called with an empty set. */
+    @Test
+    void aToolCallWithoutArgumentsIsDispatched() throws Exception {
+        JsonNode answer = post(rpc("tools/call", Map.of("name", "whoami")),
+                (request, call) -> new ApiReply(200, "application/json", "{\"user\":\"maiia\"}"));
+
+        assertFalse(answer.has("error"), answer.toString());
+    }
+
+    @Test
+    void initializeWithoutParamsIsInvalidParamsNotAServerError() throws Exception {
+        JsonNode answer = post(rpc("initialize", null), (request, call) -> fail("nothing is dispatched"));
+
+        assertEquals(-32602, answer.path("error").path("code").asInt(), answer.toString());
+        assertFalse(answer.toString().contains("McpSchema"), answer.toString());
     }
 
     @Test
