@@ -96,6 +96,24 @@ class CategoryRulesTest {
         assertNull(CategoryRules.nameShapeProblem("Can't miss"));
     }
 
+    /**
+     * A category's page is /category/&lt;name&gt;, decoded once by the container and
+     * once more by WeblogPageRequest, and Spring's firewall refuses an encoded
+     * percent sign, semicolon or backslash: a name holding any of these four
+     * characters can be saved but its page never found.
+     */
+    @Test
+    void aNameItsOwnPageCouldNotBeFoundByIsInvalid() {
+        for (String bad : new String[] {"C+", "100%", "a;b", "a\\b"}) {
+            RuleViolation v = CategoryRules.nameShapeProblem(bad);
+            assertEquals(ProblemCode.CATEGORY_NAME_INVALID, v.code(), bad);
+            assertEquals("categoryForm.error.invalidName", v.messageKey());
+        }
+        for (String good : new String[] {"Travel / Food", "Why? How!", "C# notes", "Café-Bar (2026)", "a_b"}) {
+            assertNull(CategoryRules.nameShapeProblem(good), good);
+        }
+    }
+
     @Test
     void theLengthIsJudgedBeforeTheEscaping() {
         assertEquals(ProblemCode.FIELD_TOO_LONG, CategoryRules.nameShapeProblem("&".repeat(256)).code());

@@ -21,7 +21,6 @@ package com.wikantik.pressroom.ui.controllers;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.text.StringEscapeUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -45,15 +44,26 @@ public final class CategoryRules {
     public static final String DESCRIPTION = "description";
     public static final String MOVE_TO = "moveTo";
 
+    /**
+     * The characters a category name may not hold. The HTML markup characters
+     * {@code & < > "}, because a name is rendered into pages and the category
+     * list (an apostrophe is allowed, and so are accented letters, which an
+     * earlier {@code escapeHtml4} comparison refused by accident). And the
+     * characters that leave its page unreachable: /category/&lt;name&gt; is
+     * percent-decoded by the container and again by WeblogPageRequest, so a
+     * {@code +} arrives as a space and a lone {@code %} is refused, and
+     * Spring's firewall turns away an encoded {@code %}, {@code ;} or
+     * {@code \}.
+     */
+    static final String REFUSED = "&<>\"+%;\\";
+
     private CategoryRules() {
     }
 
     /**
      * The first rule {@code name} breaks on its own, without the store: not
-     * blank, at most {@link ColumnWidths#CATEGORY_NAME} characters, and
-     * unchanged by HTML escaping (a category name is rendered into pages and
-     * the category list; HTML 4 escaping leaves an apostrophe alone, so it
-     * passes). Null when it passes.
+     * blank, at most {@link ColumnWidths#CATEGORY_NAME} characters, and none
+     * of {@link #REFUSED}. Null when it passes.
      */
     public static RuleViolation nameShapeProblem(String name) {
         if (StringUtils.isBlank(name)) {
@@ -64,7 +74,7 @@ public final class CategoryRules {
             return RuleViolation.invalid(NAME, "categoryForm.error.nameTooLong", List.of(),
                     ProblemCode.FIELD_TOO_LONG, NAME, Integer.toString(ColumnWidths.CATEGORY_NAME));
         }
-        if (!name.equals(StringEscapeUtils.escapeHtml4(name))) {
+        if (StringUtils.containsAny(name, REFUSED)) {
             return RuleViolation.invalid(NAME, "categoryForm.error.invalidName", List.of(),
                     ProblemCode.CATEGORY_NAME_INVALID);
         }

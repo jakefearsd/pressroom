@@ -713,7 +713,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `category.notFound` | 404 | `not-found` | No category of the weblog has this id. |
 | `category.nameInUse` | 409 | `conflict` | The weblog already has a category with this `name`. |
 | `category.imageInvalid` | 400 | `invalid-request` | A category `image` is not an absolute `http` or `https` URL. |
-| `category.nameInvalid` | 400 | `invalid-request` | A category `name` contains a character HTML escaping would change (`&`, `<`, `>`, `"`). |
+| `category.nameInvalid` | 400 | `invalid-request` | A category `name` contains `&`, `<`, `>` or `"` (markup), or `+`, `%`, `;` or `\` (its page could not be found). Accented letters, `/`, `?`, `#` and an apostrophe are allowed. |
 | `category.lastOne` | 409 | `conflict` | The weblog's last category cannot be deleted. |
 | `category.moveToSelf` | 400 | `invalid-request` | A category delete's `moveTo` names the category itself. |
 | `category.moveTargetNotFound` | 404 | `not-found` | A category delete's `moveTo` names no category of the weblog. |
@@ -1506,6 +1506,13 @@ per-weblog tag cloud has never been large enough to need it.
 > name again is never refused for this, so a category created before the rule
 > (with an `&` in it) can still be edited. An apostrophe was never refused and
 > still is not.
+
+> **Changed in 0.22.3: four more characters, and accents allowed.** A category
+> `name` holding `+`, `%`, `;` or `\` is now refused with the same
+> `category.nameInvalid`: such a category could be saved, but its page could
+> not be reached. Accented letters (`Café`, `Schöneberg`), which the escaping
+> comparison refused by accident, are now allowed. The PATCH rule above still
+> lets an existing name through unchanged.
 
 ## Media
 

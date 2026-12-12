@@ -426,8 +426,11 @@ Cards `docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `fo
   255 (`dirNameTooLong`) and whitespace-only (`mediaFile.error.view.dirNameEmpty`) are refused on
   `newDirectoryName`; an inner slash and a taken name keep their unmarked messages. A file rename that is blank or
   over 255 is refused on `mfedit_bean_name` (`MediaFile.error.nameBlank`, `nameTooLong`); a taken name keeps
-  `MediaFile.error.duplicateName`, unmarked. Rules run in order blank, length, escaping, taken (a name over 255
-  holding `&` answers `nameTooLong`). `escapeHtml4` leaves an apostrophe alone, so a category name may hold one.
+  `MediaFile.error.duplicateName`, unmarked. Rules run in order blank, length, characters, taken (a name over 255
+  holding `&` answers `nameTooLong`). The refused characters are `CategoryRules.REFUSED`: `& < > "` (markup) and
+  `+ % ; \` (the `/category/<name>` page is decoded twice and Spring's firewall refuses an encoded `%`, `;` or `\`,
+  so such a category could be saved but never reached). An apostrophe and accented letters are allowed; an
+  `escapeHtml4` comparison refused accents until 0.22.3.
   A category edit that sends back the stored name is not judged again (`CategoryRules.keepsItsName`, the same
   predicate as the API's PATCH), so an old name holding `&` stays editable; a changed name, a case-only change
   included, meets every rule. An edit of an id this weblog does not own answers `categoryForm.error.notFound`

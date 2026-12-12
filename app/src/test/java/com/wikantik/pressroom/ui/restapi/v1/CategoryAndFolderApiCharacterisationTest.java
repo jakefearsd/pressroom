@@ -147,7 +147,8 @@ class CategoryAndFolderApiCharacterisationTest {
      */
     @Test
     void aCategoryNameHtmlEscapingWouldChangeIsRefusedOnCreateAndRename() throws Exception {
-        String detail = "A category name cannot contain an ampersand, an angle bracket or a double quote.";
+        String detail = "A category name cannot contain an ampersand, an angle bracket, a double quote, a plus sign,"
+                + " a percent sign, a semicolon or a backslash.";
         for (String bad : new String[] {"R&D", "a<b", "a>b", "a\\\"b"}) {
             oneField(answer(status().isBadRequest(), post(CATEGORIES), name(bad)),
                     "name", "category.nameInvalid", detail);
