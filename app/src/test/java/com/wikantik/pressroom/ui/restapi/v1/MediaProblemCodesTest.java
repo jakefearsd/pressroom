@@ -3,6 +3,7 @@ package com.wikantik.pressroom.ui.restapi.v1;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
+import com.wikantik.pressroom.business.DuplicateDirectoryNameException;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.fetch.FetchRefusal;
@@ -129,6 +130,20 @@ class MediaProblemCodesTest {
                 "name", "directory.nameReserved", "'default' is a reserved directory name.");
         oneField(json(status().isConflict(), post(MEDIA + "/directories"), "{\"name\":\"images\"}"),
                 "name", "directory.nameInUse", "A directory named 'images' already exists.");
+    }
+
+    /**
+     * The check above is unlocked; a create of the same name that commits
+     * after it is refused by the manager, under the weblog's folder lock.
+     * That is the same 409 on name, never a 500.
+     */
+    @Test
+    void aNameTakenByARaceAfterTheCheckIsTheSame409() throws Exception {
+        when(files.createMediaFileDirectory(weblog, "harbour"))
+                .thenThrow(new DuplicateDirectoryNameException("harbour"));
+
+        oneField(json(status().isConflict(), post(MEDIA + "/directories"), "{\"name\":\" /harbour \"}"),
+                "name", "directory.nameInUse", "A directory named 'harbour' already exists.");
     }
 
     @Test

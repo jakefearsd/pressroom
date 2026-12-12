@@ -17,6 +17,7 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.CropRefusedException;
+import com.wikantik.pressroom.business.DuplicateDirectoryNameException;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
@@ -383,7 +384,13 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
             ColumnLimits.requireMaxLength("description", body.description(), ColumnLimits.DIRECTORY_DESCRIPTION);
         }
 
-        MediaFileDirectory directory = weblogger.getMediaFileManager().createMediaFileDirectory(weblog, normalized);
+        MediaFileDirectory directory;
+        try {
+            directory = weblogger.getMediaFileManager().createMediaFileDirectory(weblog, normalized);
+        } catch (DuplicateDirectoryNameException e) {
+            // An overlapping create took the name after the check above.
+            throw ApiException.problemOnField("name", ProblemCode.DIRECTORY_NAME_IN_USE, e, normalized);
+        }
         if (body.description() != null) {
             directory.setDescription(body.description());
         }

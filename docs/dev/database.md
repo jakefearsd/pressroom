@@ -357,3 +357,16 @@ and a role `revokeRole` could never take away.
   actions; a category's duplicates renamed `<name> 2`, `<name> 3`, ... (the
   one with the most entries keeps the name), so no entry changes category
   (`UniqueGrantsMigrationTest`, `UniqueGrantsTest`).
+
+### Media folder names are unique per weblog (V067)
+
+`pressroom_mediafiledir (websiteid, name)` carries `pmfd_weblog_name_uq`.
+`createMediaFileDirectory` checks the name under the weblog's
+`mediafiledir.name:` advisory lock (held until commit) against the committed
+rows and the weblog's unflushed list, and throws
+`DuplicateDirectoryNameException`, which `MediaApi` answers as the same 409
+`directory.nameInUse` its unlocked check gives. Names compare case-sensitively,
+as `Weblog.hasMediaFileDirectory` does. V067 renames existing duplicates
+`<name> 2`, `<name> 3`, ... (the one holding the most files keeps the name),
+so no file moves; production had none (`MediaDirectoryNameMigrationTest`,
+`MediaDirectoryNameRaceTest`).

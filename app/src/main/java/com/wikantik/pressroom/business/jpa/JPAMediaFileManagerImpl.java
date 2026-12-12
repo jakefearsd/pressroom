@@ -41,6 +41,7 @@ import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.ContentHashes;
 import com.wikantik.pressroom.business.CropRefusedException;
+import com.wikantik.pressroom.business.DuplicateDirectoryNameException;
 import com.wikantik.pressroom.business.ExifSupport;
 import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.ImageDecoding;
@@ -81,6 +82,12 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
     private final Weblogger pressroom;
     private final JPAPersistenceStrategy strategy;
     private static final Logger log = LoggerFactory.getLogger(JPAMediaFileManagerImpl.class);
+
+    /** Advisory-lock key prefix for a weblog's folder names; see claimDirectoryName. */
+    private static final String DIRECTORY_LOCK_PREFIX = "mediafiledir.name:";
+
+    /** The longest wait for a weblog's folder lock, as for its menu's. */
+    private static final int DIRECTORY_LOCK_TIMEOUT_SECONDS = 10;
 
     /**
      * Creates a new instance of JPAMediaFileManagerImpl
@@ -175,19 +182,37 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
             throw new WebloggerException("Invalid name!");
         }
 
-        MediaFileDirectory newDirectory;
-
-        if (weblog.hasMediaFileDirectory(name)) {
-            throw new WebloggerException("Directory exists");
-        } else {
-            newDirectory = new MediaFileDirectory(weblog, name, null);
-            log.debug("Created new Directory {}", name);
-        }
+        claimDirectoryName(weblog, name);
+        MediaFileDirectory newDirectory = new MediaFileDirectory(weblog, name, null);
+        log.debug("Created new Directory {}", name);
 
         // update weblog last modified date. date updated by saveWeblog()
         pressroom.getWeblogManager().saveWeblog(weblog);
 
         return newDirectory;
+    }
+
+    /**
+     * Refuses a folder name the weblog already has. The INSERT happens only at
+     * commit, so two overlapping creates of one name both found it free and
+     * both stored a row. The check runs under a lock on the weblog's folder
+     * names, held until this transaction ends: the second waits, and its query
+     * (a fresh READ COMMITTED snapshot) sees the first. The weblog's own list
+     * covers a folder made earlier in this transaction, not yet flushed.
+     * {@code pmfd_weblog_name_uq} (V067) is the backstop.
+     */
+    private void claimDirectoryName(Weblog weblog, String name) throws WebloggerException {
+        if (!strategy.lockUntilCommit(DIRECTORY_LOCK_PREFIX + weblog.getId(), DIRECTORY_LOCK_TIMEOUT_SECONDS)) {
+            throw new WebloggerException("Gave up after " + DIRECTORY_LOCK_TIMEOUT_SECONDS
+                    + "s waiting for the folder lock of weblog " + weblog.getHandle());
+        }
+        TypedQuery<Long> stored = strategy.getDynamicQuery(
+                "SELECT COUNT(d) FROM MediaFileDirectory d WHERE d.weblog = ?1 AND d.name = ?2", Long.class);
+        stored.setParameter(1, weblog);
+        stored.setParameter(2, name);
+        if (weblog.hasMediaFileDirectory(name) || stored.getSingleResult() > 0) {
+            throw new DuplicateDirectoryNameException(name);
+        }
     }
 
     /**
