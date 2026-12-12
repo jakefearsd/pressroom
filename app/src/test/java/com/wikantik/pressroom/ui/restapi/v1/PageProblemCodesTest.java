@@ -203,6 +203,8 @@ class PageProblemCodesTest {
     void aBadSlugIsSlugReservedOrSlugHasSlash() throws Exception {
         oneField(update("{\"slug\":\"entry\"}"), "slug", "slug.reserved", "slug is blank or reserved: 'entry'.");
         oneField(update("{\"slug\":\"a/b\"}"), "slug", "slug.hasSlash", "slug may not contain '/': 'a/b'.");
+        oneField(update("{\"slug\":\"a;b\"}"), "slug", "slug.invalidCharacter",
+                "slug may not contain '+', '%', ';' or a backslash: 'a;b'.");
     }
 
     @Test

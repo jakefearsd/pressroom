@@ -30,6 +30,7 @@ import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
@@ -174,6 +175,9 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
         }
         if (slug.indexOf('/') >= 0) {
             return new WebloggerException("page slug may not contain '/': " + slug);
+        }
+        if (StringUtils.containsAny(slug, ReservedSlugs.UNREACHABLE_CHARACTERS)) {
+            return new WebloggerException("page slug may not contain '+', '%', ';' or '\\': " + slug);
         }
         if (ReservedSlugs.isReserved(slug)) {
             return new WebloggerException("page slug is reserved: " + slug);

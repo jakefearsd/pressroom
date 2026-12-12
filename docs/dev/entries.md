@@ -736,6 +736,10 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   controller type). The editors and `PagesApi`/`EntriesWriteApi` call them; the page editor judges the slug
   before the save and does not read `WebloggerException` text. Rules needing the store throw on a failed
   lookup (the API's opaque 500); the screens catch it and refuse.
+- **A slug may not hold `+`, `%`, `;` or `\`** (`ReservedSlugs.UNREACHABLE_CHARACTERS`; 0.22.3): a page's
+  address is decoded by the container and again by `WeblogPageRequest`, and Spring's firewall refuses an encoded
+  `%`, `;` or `\`, so such a page could be saved but never served. `PageRules` answers `slug.invalidCharacter`;
+  `JPAWeblogPageManagerImpl.slugRefusal` is the backstop. Categories have the same rule (`CategoryRules.REFUSED`).
 - **Full preview of a saved page**: `PreviewServlet` `?previewPage=<id>` (the editor rail's `#pageFullPreview`,
   any saved page; `#pageViewLink` is the published address). The saved text, never the editor's, in the
   theme's `_page` (else `templates/weblog/page.vm`), with the request given the page's slug, path and content

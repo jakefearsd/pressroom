@@ -101,6 +101,23 @@ class PageRulesTest {
                 Kind.INVALID, " a/b ");
     }
 
+    /**
+     * A page's address is decoded by the container and again by
+     * WeblogPageRequest, and Spring's firewall refuses an encoded percent
+     * sign, semicolon or backslash: a slug holding one of these four could be
+     * saved but its page never found.
+     */
+    @Test
+    void aSlugItsOwnPageCouldNotBeFoundByIsRefusedQuotingTheSlugAsSent() {
+        for (String bad : new String[] {"a;b", "a\\b", "c++", " 100% "}) {
+            is(PageRules.slugShapeProblem(bad), "pageEdit.error.slugCharacters",
+                    ProblemCode.SLUG_INVALID_CHARACTER, Kind.INVALID, bad);
+        }
+        for (String good : new String[] {"about-us", "über", "faq_2026", "a.b", "it's"}) {
+            assertNull(PageRules.slugShapeProblem(good), good);
+        }
+    }
+
     @Test
     void aSlugOverItsColumnIsTooLongOnceTrimmed() {
         RuleViolation tooLong = PageRules.slugShapeProblem("s".repeat(256));

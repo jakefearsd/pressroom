@@ -148,6 +148,7 @@ class ProblemCodeCatalogTest {
                         "navOrder.negative",
                         "slug.reserved",
                         "slug.hasSlash",
+                        "slug.invalidCharacter",
                         "slug.heldByTrashedPage",
                         "slug.inUse",
                         "parameter.aliasConflict",

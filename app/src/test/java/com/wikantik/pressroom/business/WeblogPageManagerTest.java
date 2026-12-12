@@ -341,6 +341,19 @@ class WeblogPageManagerTest {
                 () -> save(weblog, "   ", WeblogPage.PubStatus.PUBLISHED));
     }
 
+    /**
+     * The backstop for PageRules' character rule: a page's address is decoded
+     * twice and Spring's firewall refuses an encoded {@code %}, {@code ;} or
+     * {@code \}, so such a page could be saved but never served.
+     */
+    @Test
+    void aSlugItsPageCouldNotBeFoundByIsRefused() {
+        for (String bad : new String[] {"a;b", "a\\b", "c++", "100%"}) {
+            assertThrows(WebloggerException.class,
+                    () -> save(weblog, bad, WeblogPage.PubStatus.PUBLISHED), bad);
+        }
+    }
+
     @Test
     void aSlugWithASlashIsRefused() {
         assertThrows(WebloggerException.class,

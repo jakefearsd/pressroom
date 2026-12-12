@@ -20,6 +20,8 @@ package com.wikantik.pressroom.ui.controllers;
 
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.WeblogEntryManager;
@@ -85,7 +87,7 @@ public final class PageRules {
     /**
      * The first rule {@code slug} breaks on its own, without the store, in
      * the order the API judges them: blank or reserved (a protected name, or
-     * one that reads as a locale), a {@code /}, over {@link
+     * one that reads as a locale), a {@code /}, one of {@link ReservedSlugs#UNREACHABLE_CHARACTERS}, over {@link
      * ColumnWidths#PAGE_SLUG} characters. All are judged on the trimmed value
      * (what is stored), but the API's details quote the slug as sent. Null
      * when it passes.
@@ -104,6 +106,10 @@ public final class PageRules {
         if (trimmed.indexOf('/') >= 0) {
             return RuleViolation.invalid(SLUG, "pageEdit.error.slugInvalid", List.of(), ProblemCode.SLUG_HAS_SLASH,
                     slug);
+        }
+        if (StringUtils.containsAny(trimmed, ReservedSlugs.UNREACHABLE_CHARACTERS)) {
+            return RuleViolation.invalid(SLUG, "pageEdit.error.slugCharacters", List.of(),
+                    ProblemCode.SLUG_INVALID_CHARACTER, slug);
         }
         if (trimmed.length() > ColumnWidths.PAGE_SLUG) {
             return RuleViolation.invalid(SLUG, "pageEdit.error.slugTooLong", List.of(ColumnWidths.PAGE_SLUG),

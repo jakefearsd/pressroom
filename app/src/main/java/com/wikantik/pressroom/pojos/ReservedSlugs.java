@@ -41,6 +41,15 @@ public final class ReservedSlugs {
             "entry", "date", "category", "page", "tags",
             "feed", "search", "resource", "mediaresource", "media", "rsd", "posts");
 
+    /**
+     * Characters a slug may not hold: a page's address is percent-decoded by
+     * the container and again by {@code WeblogPageRequest}, so a {@code +}
+     * arrives as a space and a lone {@code %} is refused, and Spring's firewall
+     * turns away an encoded {@code %}, {@code ;} or {@code \}. Such a page
+     * could be saved but never served.
+     */
+    public static final String UNREACHABLE_CHARACTERS = "+%;\\";
+
     private ReservedSlugs() {
     }
 

@@ -216,6 +216,8 @@ public enum ProblemCode {
     SLUG_RESERVED("slug.reserved", ProblemType.INVALID_REQUEST, 1),
     /** `slug` contains a `/`. */
     SLUG_HAS_SLASH("slug.hasSlash", ProblemType.INVALID_REQUEST, 1),
+    /** `slug` contains a `+`, `%`, `;` or `\`, which leave its page unreachable. */
+    SLUG_INVALID_CHARACTER("slug.invalidCharacter", ProblemType.INVALID_REQUEST, 1),
     /** A trashed page holds the `slug`. */
     SLUG_HELD_BY_TRASH("slug.heldByTrashedPage", ProblemType.CONFLICT, 1),
     /** Another page holds the `slug`. */

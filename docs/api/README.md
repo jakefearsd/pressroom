@@ -638,6 +638,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `navOrder.negative` | 400 | `invalid-request` | `navOrder` is below 0. |
 | `slug.reserved` | 400 | `invalid-request` | `slug` is blank or a reserved name. |
 | `slug.hasSlash` | 400 | `invalid-request` | `slug` contains a `/`. |
+| `slug.invalidCharacter` | 400 | `invalid-request` | `slug` contains a `+`, `%`, `;` or `\`: the page could be saved but never reached (0.22.3). |
 | `slug.heldByTrashedPage` | 409 | `conflict` | A trashed page holds the `slug`. |
 | `slug.inUse` | 409 | `conflict` | Another page holds the `slug`. |
 | `parameter.aliasConflict` | 400 | `invalid-request` | A deprecated parameter alias (`{0}`) was sent with a different value than its current name (`{1}`). |
