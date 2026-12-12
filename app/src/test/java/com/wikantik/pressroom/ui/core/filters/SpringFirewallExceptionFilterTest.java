@@ -112,4 +112,62 @@ class SpringFirewallExceptionFilterTest {
         verify(chain).doFilter(literal, response);
         assertEquals(200, response.getStatus());
     }
+    /**
+     * The query check did not see a form's body: a NUL posted to the remaining
+     * JSP forms (login, password reset, the reader account, unsubscribe) or a
+     * reader comment reached a lookup or an insert and was a 500. A posted
+     * form gets the same 400, in a value or a name.
+     */
+    @Test
+    void aNulByteInAPostedFormIsAnswered400WithoutReachingTheChain() throws Exception {
+        String[][] forms = {{"username", "maiia\0"}, {"email", "a\0@b.c"}, {"bad\0name", "x"}};
+        for (String[] field : forms) {
+            MockHttpServletRequest nul = new MockHttpServletRequest("POST", "/pressroom-ui/login");
+            // a media type's name is case-insensitive
+            nul.setContentType(field[0].equals("email") ? "Application/X-WWW-Form-URLEncoded"
+                    : "application/x-www-form-urlencoded");
+            nul.addParameter("ok", "fine");
+            nul.addParameter(field[0], field[1]);
+            MockHttpServletResponse out = new MockHttpServletResponse();
+            FilterChain untouched = mock(FilterChain.class);
+
+            filter.doFilter(nul, out, untouched);
+
+            assertEquals(400, out.getStatus(), field[0]);
+            org.mockito.Mockito.verifyNoInteractions(untouched);
+        }
+    }
+
+    @Test
+    void aPostedFormWithoutANulPassesThrough() throws Exception {
+        MockHttpServletRequest form = new MockHttpServletRequest("POST", "/pressroom-ui/login");
+        form.setContentType("application/x-www-form-urlencoded; charset=UTF-8");
+        form.addParameter("username", "maiia");
+        form.addParameter("note", "100%00 sure", "line\nbreak");
+
+        filter.doFilter(form, response, chain);
+
+        verify(chain).doFilter(form, response);
+        assertEquals(200, response.getStatus());
+    }
+
+    /**
+     * Only a urlencoded form's parameters are read here: reading a multipart
+     * body's (an upload) this early would parse it before the multipart
+     * resolver, and a JSON body has none (NulRejectingJsonModule covers it).
+     */
+    @Test
+    void aBodyThatIsNotAUrlencodedFormIsNotRead() throws Exception {
+        for (String type : new String[] {"multipart/form-data; boundary=x", "application/json", null}) {
+            MockHttpServletRequest other = new MockHttpServletRequest("POST", "/api/v1/media");
+            other.setContentType(type);
+            other.addParameter("parsed-elsewhere", "a\0b");
+            MockHttpServletResponse out = new MockHttpServletResponse();
+            FilterChain passes = mock(FilterChain.class);
+
+            filter.doFilter(other, out, passes);
+
+            verify(passes).doFilter(other, out);
+        }
+    }
 }

@@ -133,6 +133,12 @@ recording inside a transaction stays hand-written).
   set with no user, weblog actions on a set with no weblog).
   `SecurityDeclarationSnapshotTest` pins every controller's answers, so a new
   controller adds a row there.
+- **NUL bytes** cannot be stored or compared by PostgreSQL, so they are refused
+  at the edge: Tomcat answers 400 for one in the path,
+  `SpringFirewallExceptionFilter` (order 30) for one in the query or in a
+  urlencoded form's names and values, and `NulRejectingJsonModule` for one in
+  a JSON body. The filter reads no other body type (a multipart upload is left
+  for the multipart resolver).
 - **CSRF Protection**: Spring Security built-in, automatic on all POST forms
 
 ### Database Schema
