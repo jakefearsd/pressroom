@@ -50,7 +50,7 @@ class WeblogCopyTest {
 
     /** Per-load / per-save bookkeeping that belongs to the original only. */
     private static final Set<String> ENTRY_EXCLUDED = Set.of(
-            "loadedContent", "loadedStatus", "loadedAnchor", "removedTags", "addedTags");
+            "loadedContent", "loadedStatus", "loadedAnchor", "loadedAsPin", "removedTags", "addedTags");
     private static final Set<String> WEBLOG_EXCLUDED = Set.of("mediaFileDirectories");
 
     @Test

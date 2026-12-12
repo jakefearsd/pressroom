@@ -23,6 +23,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.AnchorTakenException;
 import com.wikantik.pressroom.business.EntryPins;
 import com.wikantik.pressroom.business.EntryRenderer;
+import com.wikantik.pressroom.business.PinLimitException;
 import com.wikantik.pressroom.business.PreviewRendering;
 import com.wikantik.pressroom.business.SourceMarks;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
@@ -169,6 +170,8 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
             weblogger.getWeblogEntryManager().saveWeblogEntry(entry);
         } catch (AnchorTakenException taken) {
             throw anchorConflict(taken.getAnchor(), taken.getHolderStatus(), taken);
+        } catch (PinLimitException full) {
+            throw pinLimit(full);
         }
         weblogger.flush();
         notifyReviewers(entry, null);
@@ -233,7 +236,12 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         defaultFeaturedImage(entry, weblog, cleared, imports.importedIds());
         // The token's user made this save, so a revision it leaves names them,
         // and carries the note when one was sent.
-        weblogger.getWeblogEntryManager().saveWeblogEntry(entry, requireAuthenticatedUser(request), revisionNote);
+        try {
+            // The pin check above is unlocked; the save repeats it under the weblog's pin lock.
+            weblogger.getWeblogEntryManager().saveWeblogEntry(entry, requireAuthenticatedUser(request), revisionNote);
+        } catch (PinLimitException full) {
+            throw pinLimit(full);
+        }
         weblogger.flush();
         notifyReviewers(entry, before);
 
@@ -633,6 +641,16 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         if (full != null) {
             throw RuleProblems.problem(full, true);
         }
+    }
+
+    /**
+     * The save's own pin refusal: another pin committed between
+     * {@link #requirePinRoom}'s unlocked count and this save. The same answer
+     * as that check, which would have given it a moment later.
+     */
+    private static ApiException pinLimit(PinLimitException full) {
+        return ApiException.problemOnField(EntryPinRules.PINNED, ProblemCode.PINNED_TOO_MANY, full,
+                Integer.toString(EntryPins.MAX_PER_WEBLOG));
     }
 
     /**

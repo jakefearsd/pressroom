@@ -56,6 +56,7 @@ import com.wikantik.pressroom.business.DuplicateCategoryNameException;
 import com.wikantik.pressroom.business.EntryChangeListener;
 import com.wikantik.pressroom.business.EntryChanged;
 import com.wikantik.pressroom.business.EntryPins;
+import com.wikantik.pressroom.business.PinLimitException;
 import com.wikantik.pressroom.business.RevisionSweep;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.PressroomEvent;
@@ -100,7 +101,10 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     /** Advisory-lock key prefix for a weblog's category names; see claimCategoryName. */
     private static final String CATEGORY_LOCK_PREFIX = "weblogcategory.name:";
 
-    /** Startup property: the longest wait, in seconds, for a weblog's anchor (or category name) lock. */
+    /** Advisory-lock key prefix for a weblog's pins; see claimPin. */
+    private static final String PIN_LOCK_PREFIX = "weblogentry.pins:";
+
+    /** Startup property: the longest wait, in seconds, for a weblog's anchor (or category name, or pin) lock. */
     private static final String ANCHOR_LOCK_TIMEOUT = "weblogentry.anchor.lockTimeoutSeconds";
 
     private static final int DEFAULT_ANCHOR_LOCK_TIMEOUT = 10;
@@ -420,6 +424,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         }
         
         claimAnchor(entry);
+        claimPin(entry);
         
         // if the entry was published to future, set status as SCHEDULED
         // we only consider an entry future published if it is scheduled
@@ -698,12 +703,48 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     @Override
     public void restoreWeblogEntry(WeblogEntry entry) throws WebloggerException {
         trash.restore(entry, restoring -> {
-            // stored false: a trashed pin is not among the counted, so it comes back as a new one
-            if (restoring.getPinned()
-                    && EntryPins.wouldExceed(false, true, getPinnedEntryCount(restoring.getWebsite()))) {
+            // a trashed pin is not among the counted, so it comes back as a new one
+            if (restoring.getPinned() && !hasPinRoom(restoring)) {
                 restoring.setPinned(Boolean.FALSE);
             }
         });
+    }
+
+    /**
+     * Refuses a save that would pin one post more than
+     * {@link EntryPins#MAX_PER_WEBLOG}. The editor and the API check first,
+     * but unlocked, so two pins sent at once both found room and the blog
+     * ended with four; this repeats the count under the weblog's pin lock,
+     * held until the transaction ends, so the second waits for the first's
+     * commit and counts it. Only a new pin is checked: an entry that already
+     * counted (pinned, out of the trash) re-saves freely.
+     */
+    private void claimPin(WeblogEntry entry) throws WebloggerException {
+        if (entry.countsAsPin() && !entry.wasLoadedAsPin() && !hasPinRoom(entry)) {
+            throw new PinLimitException(entry.getWebsite().getHandle());
+        }
+    }
+
+    /**
+     * Whether the weblog has room for {@code entry} as one more pin: its pins
+     * other than this entry, counted under the weblog's pin lock (bounded as
+     * the anchor lock is; see claimAnchor). The lock is re-entrant within the
+     * transaction, so restore's check and the save after it take it once.
+     */
+    private boolean hasPinRoom(WeblogEntry entry) throws WebloggerException {
+        Weblog weblog = entry.getWebsite();
+        int timeout = WebloggerConfig.getIntProperty(ANCHOR_LOCK_TIMEOUT, DEFAULT_ANCHOR_LOCK_TIMEOUT);
+        if (!strategy.lockUntilCommit(PIN_LOCK_PREFIX + weblog.getId(), timeout)) {
+            throw new WebloggerException("Gave up after " + timeout
+                    + "s waiting for the pin lock of weblog " + weblog.getHandle());
+        }
+        TypedQuery<Long> q = strategy.getDynamicQuery(
+                "SELECT COUNT(e) FROM WeblogEntry e WHERE e.website = ?1 AND e.pinned = TRUE AND e.status <> ?2"
+                        + " AND e.id <> ?3", Long.class);
+        q.setParameter(1, weblog);
+        q.setParameter(2, PubStatus.TRASHED);
+        q.setParameter(3, entry.getId());
+        return !EntryPins.wouldExceed(false, true, q.getSingleResult());
     }
 
     /**

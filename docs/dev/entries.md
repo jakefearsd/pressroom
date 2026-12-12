@@ -663,6 +663,11 @@ the new dimension from spreading.
   before anything is applied: the editor as a field error on
   `entry_bean_pinned` (`weblogEdit.error.pinLimit`), the API in `checkWrite`
   (400, field `pinned`). A count that cannot be read refuses the pin.
+  That check is unlocked, so the save repeats it: `saveWeblogEntry` takes the
+  weblog's `weblogentry.pins:` advisory lock (until commit) for an entry that
+  counts as a pin now but did not as loaded (`WeblogEntry.wasLoadedAsPin`),
+  counts the others, and throws `PinLimitException`, which the API answers
+  as the same 400. Restore from the trash counts under the same lock.
 - **Who may pin**: `WeblogPermission.POST`. The editor renders the checkbox
   only for `userAnAuthor` and applies `bean.pinned` only for a POST user, so
   an EDIT_DRAFT author's save (no field) keeps a publisher's pin; never move

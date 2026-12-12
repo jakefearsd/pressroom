@@ -228,6 +228,11 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
      *  entry. A save claims an anchor only when it differs from this. */
     private transient String loadedAnchor;
 
+    /** Whether the entry counted toward its blog's pin limit as loaded (or
+     *  last saved): pinned and not in the trash. False for a new entry. A save
+     *  counts the blog's pins again only when this was false. */
+    private transient boolean loadedAsPin;
+
     /**
      * JPA {@code post-load} callback: remember the content as read from the
      * database. See WeblogEntry.orm.xml, which is where this is wired -- there
@@ -240,6 +245,7 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
         loadedContent = EntityIds.materialise(() -> WeblogEntryRevision.of(this, null));
         loadedStatus = getStatus();
         loadedAnchor = getAnchor();
+        loadedAsPin = countsAsPin();
         // what is loaded (or just saved) is the baseline the next save's tag
         // changes are measured from
         addedTags = new HashSet<>();
@@ -252,6 +258,16 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
 
     public String getLoadedAnchor() {
         return loadedAnchor;
+    }
+
+    /** Whether this entry counts toward its blog's pin limit: pinned and not in the trash. */
+    public boolean countsAsPin() {
+        return Boolean.TRUE.equals(getPinned()) && getStatus() != PubStatus.TRASHED;
+    }
+
+    /** {@link #countsAsPin()} as loaded or last saved; false for a new entry. */
+    public boolean wasLoadedAsPin() {
+        return loadedAsPin;
     }
 
     /**

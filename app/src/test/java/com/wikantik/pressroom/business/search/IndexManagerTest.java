@@ -272,6 +272,9 @@ public class IndexManagerTest {
             // V048 foreign key to pressroom_weblogpage refuses.
             entry.setStrandPageId(null);
             entry.setStrandPosition(null);
+            // A random pin on more than three of the ten would meet the pin
+            // limit, which the save enforces (EntryPinLimitTest).
+            entry.setPinned(Boolean.FALSE);
 
             entry.setLocale(testWeblog.getLocale());
 

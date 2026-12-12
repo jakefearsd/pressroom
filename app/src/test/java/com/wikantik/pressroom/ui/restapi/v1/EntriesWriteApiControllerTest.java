@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import java.util.List;
+import com.wikantik.pressroom.business.PinLimitException;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.URLStrategy;
@@ -23,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -462,6 +464,53 @@ class EntriesWriteApiControllerTest {
                 .andExpect(errorFieldIs("pinned"));
 
         verify(weblogger.getWeblogEntryManager(), never()).saveWeblogEntry(any());
+    }
+
+    /**
+     * The API's pin count is unlocked, so a pin sent beside another can pass
+     * it; the save counts again under the weblog's pin lock and refuses the
+     * second. That is the same 400 on pinned, never a 500.
+     */
+    @Test
+    void aPinRefusedByTheSaveIsTheSame400() throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        WeblogEntry entry = new WeblogEntry();
+        entry.setId("entry-1");
+        entry.setWebsite(weblog);
+        entry.setTitle("t");
+        entry.setText("b");
+        when(weblogger.getWeblogEntryManager().getWeblogEntry("entry-1")).thenReturn(entry);
+        when(weblogger.getWeblogEntryManager().getPinnedEntryCount(weblog)).thenReturn(2L);
+        WeblogEntryManager entries = weblogger.getWeblogEntryManager();
+        doThrow(new PinLimitException("myblog")).when(entries).saveWeblogEntry(any(), any(), any());
+
+        mockMvc(controllerFor(weblogger))
+                .perform(patch("/v1/weblogs/myblog/entries/{id}", "entry-1")
+                        .requestAttr("actionWeblog", weblog)
+                        .requestAttr("authenticatedUser", aUser("maiia"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(errorFieldIs("pinned"));
+    }
+
+    @Test
+    void aNewPinnedEntryRefusedByTheSaveIsThe400Too() throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        when(weblogger.getWeblogEntryManager().getPinnedEntryCount(weblog)).thenReturn(2L);
+        WeblogEntryManager entries = weblogger.getWeblogEntryManager();
+        doThrow(new PinLimitException("myblog")).when(entries).saveWeblogEntry(any());
+
+        mockMvc(controllerFor(weblogger))
+                .perform(post("/v1/weblogs/myblog/entries")
+                        .requestAttr("actionWeblog", weblog)
+                        .requestAttr("authenticatedUser", aUser("maiia"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"t\",\"text\":\"b\",\"pinned\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(errorFieldIs("pinned"));
     }
 
     /** Unpinning, and re-sending true for a post already pinned, never meet the limit. */
