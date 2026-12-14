@@ -10,7 +10,6 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { bannerError, useHandle } from '../people/shared';
-import { RequireLevel } from '../../lib/permission';
 
 /** ThemeTemplate.ComponentType's readable names, as the Action column printed them. */
 export const ACTION_NAMES: Readonly<Record<string, string>> = {
@@ -20,7 +19,7 @@ export const actionName = (action: string): string => ACTION_NAMES[action] ?? ac
 
 export function Templates() {
   const handle = useHandle();
-  return <RequireLevel level="admin" handle={handle}><TemplatesBody handle={handle} /></RequireLevel>;
+  return <TemplatesBody handle={handle} />;
 }
 
 function TemplatesBody({ handle }: { handle: string }) {

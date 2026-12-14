@@ -14,6 +14,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
 import { useBusy } from '../lib/useBusy';
+import { invalidateCategories, invalidateEntries } from '../api/invalidate';
 
 /** An absolute http(s) URL, the one kind a category image may be (what the dialog's isValidUrl checked). */
 function isValidUrl(value: string): boolean {
@@ -39,13 +40,13 @@ export function Categories() {
   const saved = (message: string) => {
     setEditing(null);
     setMessages([message]);
-    void queries.invalidateQueries({ queryKey: ['categories', handle] });
+    void invalidateCategories(queries, handle);
   };
   const removed = (name: string) => {
     setRemoving(null);
     setMessages([t('categoryForm.removed', name)]);
-    void queries.invalidateQueries({ queryKey: ['categories', handle] });
-    void queries.invalidateQueries({ queryKey: ['entries', handle] });
+    void invalidateCategories(queries, handle);
+    void invalidateEntries(queries, handle);
   };
 
   return (

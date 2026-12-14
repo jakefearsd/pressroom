@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../context';
 import { call } from './client';
 import type { components } from './schema';
+import { invalidateCounts, invalidateMembers, invalidateStylesheet, invalidateSubmissions, invalidateTemplates } from './invalidate';
 
 export type TemplateView = components['schemas']['TemplateView'];
 export type TemplateWrite = components['schemas']['TemplateWrite'];
@@ -36,7 +37,7 @@ export function useCreateTemplate(handle: string) {
   return useMutation({
     mutationFn: (body: { name: string; action: string }) =>
       call(api.POST('/v1/weblogs/{handle}/templates', { params: handlePath(handle), body })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['templates', handle] })
+    onSuccess: () => invalidateTemplates(queries, handle)
   });
 }
 
@@ -48,7 +49,7 @@ export function useUpdateTemplate(handle: string, id: string) {
       call(api.PATCH('/v1/weblogs/{handle}/templates/{id}', { params: { path: { handle, id } }, body })),
     onSuccess: (view) => {
       queries.setQueryData(['template', handle, id], view);
-      return queries.invalidateQueries({ queryKey: ['templates', handle] });
+      return invalidateTemplates(queries, handle);
     }
   });
 }
@@ -59,7 +60,7 @@ export function useDeleteTemplate(handle: string) {
   return useMutation({
     mutationFn: (id: string) =>
       call(api.DELETE('/v1/weblogs/{handle}/templates/{id}', { params: { path: { handle, id } } })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['templates', handle] })
+    onSuccess: () => invalidateTemplates(queries, handle)
   });
 }
 
@@ -94,7 +95,7 @@ export function useStylesheetActions(handle: string) {
     }),
     remove: useMutation({
       mutationFn: () => call(api.DELETE('/v1/weblogs/{handle}/stylesheet', { params: handlePath(handle) })),
-      onSuccess: () => queries.invalidateQueries({ queryKey: key })
+      onSuccess: () => invalidateStylesheet(queries, handle)
     })
   };
 }
@@ -124,7 +125,7 @@ export function useMembers(handle: string) {
 export function useMemberActions(handle: string) {
   const api = useApi();
   const queries = useQueryClient();
-  const refresh = () => queries.invalidateQueries({ queryKey: ['members', handle] });
+  const refresh = () => invalidateMembers(queries, handle);
   return {
     grant: useMutation({
       mutationFn: (body: { userName: string; permission: MemberPermission }) =>
@@ -160,7 +161,7 @@ export function useMarkSubmissionsRead(handle: string) {
     mutationFn: (ids: string[]) => call(api.POST('/v1/weblogs/{handle}/submissions/read', {
       params: handlePath(handle), body: { ids }
     })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['me', 'weblogs'] })
+    onSuccess: () => invalidateCounts(queries)
   });
 }
 
@@ -170,6 +171,6 @@ export function useSubmissionActions(handle: string) {
   return {
     remove: (id: string) =>
       call(api.DELETE('/v1/weblogs/{handle}/submissions/{id}', { params: { path: { handle, id } } })),
-    refresh: () => queries.invalidateQueries({ queryKey: ['submissions', handle] })
+    refresh: () => invalidateSubmissions(queries, handle)
   };
 }

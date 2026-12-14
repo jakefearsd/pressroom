@@ -10,7 +10,8 @@ import { Rich, escapeArg } from '../components/Rich';
 import { useApi, useBoot } from '../context';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
-import { useSiteAdminOrWeblogAdmin } from '../routes/access';
+import { useSiteSpaceAllowed } from '../routes/access';
+import { invalidateThemes, invalidateWeblog } from '../api/invalidate';
 
 type WeblogThemes = components['schemas']['WeblogThemes'];
 type Type = 'shared' | 'custom';
@@ -21,7 +22,7 @@ export function ThemeEdit() {
   const handle = useParams()['handle'];
   const boot = useBoot();
   const siteSpace = handle !== undefined && handle === boot.site.siteSpaceHandle;
-  const allowed = useSiteAdminOrWeblogAdmin(handle, siteSpace);
+  const allowed = useSiteSpaceAllowed(siteSpace);
   const themes = useWeblogThemes(handle, siteSpace);
   return (
     <>
@@ -92,10 +93,7 @@ function ThemeForm({ handle, data, siteSpace }: { handle: string; data: WeblogTh
       setProposedTheme('');
       setProposedType('');
       setImportTheme(false);
-      await Promise.all([
-        queries.invalidateQueries({ queryKey: ['weblogThemes', handle] }),
-        queries.invalidateQueries({ queryKey: ['weblog', handle] })
-      ]);
+      await Promise.all([invalidateThemes(queries, handle), invalidateWeblog(queries, handle)]);
     },
     onError: () => { setMessages([]); }
   });

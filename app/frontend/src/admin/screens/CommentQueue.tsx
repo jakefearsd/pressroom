@@ -12,6 +12,7 @@ import { useApi } from '../context';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
+import { invalidateComments } from '../api/invalidate';
 
 /** The comments waiting for approval on every blog the caller may moderate, with the blog named on each row. */
 export function CommentQueue() {
@@ -41,11 +42,7 @@ export function CommentQueue() {
     } finally {
       setBusy(false);
     }
-    await Promise.all([
-      queries.invalidateQueries({ queryKey: ['commentQueue'] }),
-      queries.invalidateQueries({ queryKey: ['comments', handle] }),
-      queries.invalidateQueries({ queryKey: ['me', 'weblogs'] })
-    ]);
+    await invalidateComments(queries, handle);
   };
   const setStatus = (to: 'PUBLISHED' | 'HIDDEN') => (handle: string, id: string) =>
     call(api.PATCH('/v1/weblogs/{handle}/comments/{id}', { params: { path: { handle, id } }, body: { status: to } }));

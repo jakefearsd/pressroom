@@ -9,6 +9,7 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { useAction } from '../../lib/useAction';
+import { invalidateUsers } from '../../api/invalidate';
 
 /** Request field -> control id (the JSP's bean_* ids). */
 export const AGENT_CONTROL: Record<string, string> = {
@@ -31,7 +32,7 @@ export function AgentCreate() {
         ...(form.notes === '' ? {} : { notes: form.notes })
       }
     }));
-    await queries.invalidateQueries({ queryKey: ['users'] });
+    await invalidateUsers(queries);
   });
   const fields = useFieldErrors(create.error, agentControl);
 

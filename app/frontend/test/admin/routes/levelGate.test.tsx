@@ -28,8 +28,9 @@ afterAll(() => { server.close(); });
 
 /** The screens the rail offers from a level up, which the server answers 403 below it: deep links get the not-found treatment. */
 describe('weblog screens that need more than EDIT_DRAFT', () => {
-  const NEEDS_POST = ['pages', 'pages/new', 'pages/p1', 'pages/trash', 'comments'];
-  const NEEDS_ADMIN = ['menu', 'traffic'];
+  const NEEDS_POST = ['pages', 'pages/new', 'pages/p1', 'pages/trash', 'comments', 'entries', 'trash', 'categories', 'media/upload',
+    'media/m1', 'inbox'];
+  const NEEDS_ADMIN = ['menu', 'traffic', 'settings', 'theme', 'remove', 'templates', 'templates/t1', 'stylesheet', 'members'];
 
   it.each([...NEEDS_POST, ...NEEDS_ADMIN])('shows a Limited member /weblogs/alpha/%s as not found, asking the API for nothing', async (path) => {
     renderRoutes(appRoutes, `/weblogs/alpha/${path}`, { boot: editorBoot });

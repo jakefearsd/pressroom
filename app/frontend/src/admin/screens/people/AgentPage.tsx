@@ -16,6 +16,7 @@ import { useAllWeblogs } from '../../api/siteQueries';
 import { TokenSection } from './tokens';
 import { useAction } from '../../lib/useAction';
 import { UserWeblogs } from './UserWeblogs';
+import { invalidateAgent } from '../../api/invalidate';
 
 /** An agent's page (Agent.jsp): details, status, weblogs, tokens. */
 export function AgentPage() {
@@ -51,7 +52,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
     ? (everyWeblog.data?.items ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
     : (memberships.data ?? []).map((m) => ({ handle: m.handle, name: m.name }));
 
-  const refresh = () => queries.invalidateQueries({ queryKey: ['agent', userName] });
+  const refresh = () => invalidateAgent(queries, userName);
   const save = useAction(async () => {
     await call(api.PATCH('/v1/admin/agents/{userName}', { params: { path: { userName } }, body: form }));
     await refresh();

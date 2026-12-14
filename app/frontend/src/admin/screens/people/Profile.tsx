@@ -15,6 +15,7 @@ import { useWeblogOptions } from '../../api/queries';
 import { useProfile } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
 import { browserStorage, countsMyVisits, setCountMyVisits } from '../../lib/staffDevice';
+import { invalidateMe, invalidateProfile } from '../../api/invalidate';
 
 /** Request field -> control id (the JSP's). */
 const CONTROL: Record<string, string> = { newPassword: 'passwordText' };
@@ -67,8 +68,8 @@ function ProfileForm({ profile, options }: {
       body: { screenName: form.screenName, fullName: form.fullName, emailAddress: form.emailAddress,
         locale: form.locale, timeZone: form.timeZone }
     }));
-    await queries.invalidateQueries({ queryKey: ['profile'] });
-    await queries.invalidateQueries({ queryKey: ['me'] });
+    await invalidateProfile(queries);
+    await invalidateMe(queries);
     if (form.passwordText !== '') {
       await call(api.PUT('/v1/me/password', { body: { currentPassword: form.currentPassword, newPassword: form.passwordText } }));
     }

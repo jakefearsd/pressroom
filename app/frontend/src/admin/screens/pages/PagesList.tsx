@@ -18,6 +18,7 @@ import { useHasMenu } from './useHasMenu';
 import {
   buildTree, childCount, MENU_CHILDREN_HINT_ABOVE, moveSibling, preorderRenumber, type TreeRow
 } from './pageTree';
+import { invalidatePages } from '../../api/invalidate';
 
 
 interface Progress {
@@ -86,7 +87,7 @@ export function PagesList() {
       }));
     }, (done) => { setProgress({ done, total: changed.length }); });
     setProgress(null);
-    await queries.invalidateQueries({ queryKey: ['pages', handle] });
+    await invalidatePages(queries, handle);
     if (failed.length === 0) {
       setMoved(null);
       setMessages([t('weblogPagesForm.orderSaved')]);
@@ -108,7 +109,7 @@ export function PagesList() {
       setMoved(null);
       setMessages([t('pages.trash.moved', page.slug ?? '')]);
       setErrors([]);
-      await queries.invalidateQueries({ queryKey: ['pages', handle] });
+      await invalidatePages(queries, handle);
     },
     onError: () => { setConfirming(null); }
   });

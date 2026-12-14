@@ -12,6 +12,7 @@ import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { flashState } from '../session/flash';
+import { invalidateMe, invalidateWeblogList } from '../api/invalidate';
 
 /** The create-weblog screen: CreateWeblog.jsp on POST /v1/weblogs; lands on the app home like the JSP did. */
 export function CreateWeblog() {
@@ -42,8 +43,8 @@ export function CreateWeblog() {
       }
     })),
     onSuccess: (view) => {
-      void queries.invalidateQueries({ queryKey: ['me'] });
-      void queries.invalidateQueries({ queryKey: ['weblogs'] });
+      void invalidateMe(queries);
+      void invalidateWeblogList(queries);
       void navigate('/', { state: flashState(t('createWebsite.created', view.handle ?? handle)) });
     }
   });

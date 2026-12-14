@@ -7,6 +7,7 @@ import { useT } from '../../i18n/messages';
 import { useMyTokens } from '../../api/peopleQueries';
 import { useAllWeblogs } from '../../api/siteQueries';
 import { TokenSection } from './tokens';
+import { invalidateMyTokens } from '../../api/invalidate';
 
 /** Profile -> API tokens (ProfileTokens.jsp): the signed-in account's own tokens. */
 export function ProfileTokens() {
@@ -28,7 +29,7 @@ export function ProfileTokens() {
       <TokenSection listHeading={t('apiTokens.live')} tokens={tokens.data} loadError={tokens.error} choices={choices}
                     mint={(body) => call(api.POST('/v1/tokens', { body }))}
                     revoke={(id) => call(api.DELETE('/v1/tokens/{id}', { params: { path: { id } } }))}
-                    onChanged={() => queries.invalidateQueries({ queryKey: ['myTokens'] })} />
+                    onChanged={() => invalidateMyTokens(queries)} />
     </div>
   );
 }

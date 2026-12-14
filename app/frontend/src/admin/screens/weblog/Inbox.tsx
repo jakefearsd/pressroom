@@ -13,13 +13,12 @@ import { SelectionBar } from '../../components/SelectionBar';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { bannerError, failureLine, useHandle } from '../people/shared';
-import { RequireLevel } from '../../lib/permission';
 
 const PREVIEW_LENGTH = 140;
 
 export function Inbox() {
   const handle = useHandle();
-  return <RequireLevel level="post" handle={handle}><InboxBody handle={handle} /></RequireLevel>;
+  return <InboxBody handle={handle} />;
 }
 
 function pageOf(raw: string | null): number {

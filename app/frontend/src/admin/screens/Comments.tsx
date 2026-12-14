@@ -17,6 +17,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
+import { invalidateComments } from '../api/invalidate';
 
 const TABS = ['PENDING', 'PUBLISHED', 'HIDDEN'] as const;
 type Tab = (typeof TABS)[number];
@@ -95,10 +96,7 @@ function CommentRows({ handle, status, comments: listed }: { handle: string; sta
   const bulk = useBulk<CommentView>();
 
   // The menu counts (rail badge, home row) follow every moderation.
-  const refresh = () => Promise.all([
-    queries.invalidateQueries({ queryKey: ['comments', handle] }),
-    queries.invalidateQueries({ queryKey: ['me', 'weblogs'] })
-  ]);
+  const refresh = () => invalidateComments(queries, handle);
   const path = (c: CommentView) => ({ params: { path: { handle, id: c.id ?? '' } } });
   const reset = () => { setMessages([]); setErrors([]); setError(null); };
   const chosen = comments.filter((c) => c.id !== undefined && selected.has(c.id));

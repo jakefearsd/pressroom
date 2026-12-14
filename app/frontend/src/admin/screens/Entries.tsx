@@ -20,6 +20,7 @@ import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
 import { useWeblogRights } from '../lib/permission';
+import { invalidateEntries } from '../api/invalidate';
 
 /** The status chips, in the JSP's order; the message keys are weblogEntryQuery.label.* (listed for MessageKeyTest). */
 const STATUS_CHIPS = [
@@ -207,10 +208,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   const [duplicating, setDuplicating] = useState(false);
   const bulk = useBulk<EntryView>();
 
-  const refresh = () => Promise.all([
-    queries.invalidateQueries({ queryKey: ['entries', handle] }),
-    queries.invalidateQueries({ queryKey: ['me', 'weblogs'] })
-  ]);
+  const refresh = () => invalidateEntries(queries, handle);
   const path = (id: string) => ({ params: { path: { handle, id } } });
   const reset = () => { setMessages([]); setErrors([]); setError(null); };
 

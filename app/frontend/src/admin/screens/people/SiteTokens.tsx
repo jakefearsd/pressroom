@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useSiteTokens } from '../../api/peopleQueries';
 import { roleLabel } from './tokens';
 import { useAction } from '../../lib/useAction';
+import { invalidateSiteTokens } from '../../api/invalidate';
 
 /** Admin -> API tokens (ApiTokens.jsp): every live token on the site; the toggle adds revoked and expired ones. */
 export function SiteTokens() {
@@ -25,7 +26,7 @@ export function SiteTokens() {
   const [messages, setMessages] = useState<string[]>([]);
   const revoke = useAction(async (id: string) => {
     await call(api.DELETE('/v1/admin/tokens/{id}', { params: { path: { id } } }));
-    await queries.invalidateQueries({ queryKey: ['siteTokens'] });
+    await invalidateSiteTokens(queries);
   });
   const rows = tokens.data ?? [];
 

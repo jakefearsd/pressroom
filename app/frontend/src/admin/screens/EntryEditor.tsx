@@ -20,7 +20,7 @@ import { RevisionsCard, type RevisionDiff } from '../editor/RevisionsCard';
 import { Markup, markupArg } from '../components/Markup';
 import { useLatest } from '../editor/useLatest';
 import { useCategories } from '../api/listQueries';
-import { entryKey, useCommentCounts, useEntry, useRevisions, revisionsKey, useStrands } from '../editor/queries';
+import { entryKey, useCommentCounts, useEntry, useRevisions, useStrands } from '../editor/queries';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
@@ -31,6 +31,7 @@ import { flashState } from '../session/flash';
 import { SessionExpiryBar } from '../session/SessionExpiryBar';
 import { useDraftKeeper } from '../session/useDraftKeeper';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
+import { invalidateEntries, invalidateEntryRevisions } from '../api/invalidate';
 
 
 type Notice =
@@ -279,11 +280,11 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     setSaveTick((n) => n + 1);
     setNotice(next);
     queries.setQueryData(entryKey(handle, view.id ?? ''), view);
-    void queries.invalidateQueries({ queryKey: revisionsKey(handle, view.id ?? '') });
+    void invalidateEntryRevisions(queries, handle, view.id ?? '');
   };
 
-  // Drafts, scheduled and last-published on the home and rail follow every save, publish and removal.
-  const refreshCounts = () => { void queries.invalidateQueries({ queryKey: ['me', 'weblogs'] }); };
+  // The entries list and trash, and the drafts, scheduled and last-published counts on the home and rail, follow every save, publish and removal.
+  const refreshEntries = () => { void invalidateEntries(queries, handle); };
 
   const save = (intent: 'draft' | 'publish') => run(async () => {
     const body = buildWrite(form, { isNew: server === undefined, intent, canPublish, siteAdmin, tz, now: Date.now(),
@@ -296,7 +297,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     if (server === undefined) {
       const created = await call(api.POST('/v1/weblogs/{handle}/entries', { params: { path: { handle } }, body }));
       keeper.clear();
-      refreshCounts();
+      refreshEntries();
       leave.allowNext();
       void navigate(`/weblogs/${encodeURIComponent(handle)}/entries/${encodeURIComponent(created.id ?? '')}`,
         { replace: true, state: { notice: 'saved', status: created.status ?? 'DRAFT' } satisfies RouteState });
@@ -306,7 +307,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       params: { path: { handle, id: server.id ?? '' } }, body
     }));
     adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' });
-    refreshCounts();
+    refreshEntries();
   });
 
   const sendNewsletter = () => run(async () => {
@@ -320,7 +321,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const trash = () => run(async () => {
     await call(api.DELETE('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: pathId } } }));
     keeper.clear();
-    refreshCounts();
+    refreshEntries();
     setDeleting(false);
     leave.allowNext();
     // The list shows the removed message above itself: the one flash channel, router state {message}.
@@ -344,6 +345,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       body: server?.contentHash === undefined ? {} : { expectedContentHash: server.contentHash }
     }));
     adopt(restored, { kind: 'restored' });
+    refreshEntries();
   });
   const keep = (revisionId: string, kept: boolean) => run(async () => {
     const path = { handle, id: pathId, revisionId };
@@ -351,7 +353,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       ? api.POST('/v1/weblogs/{handle}/entries/{id}/revisions/{revisionId}/keep', { params: { path } })
       : api.POST('/v1/weblogs/{handle}/entries/{id}/revisions/{revisionId}/unkeep', { params: { path } }));
     setNotice({ kind: kept ? 'kept' : 'unkept' });
-    await queries.invalidateQueries({ queryKey: revisionsKey(handle, pathId) });
+    await invalidateEntryRevisions(queries, handle, pathId);
   });
 
   const saveRef = useLatest(save);

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../context';
 import { call } from './client';
 import type { components } from './schema';
+import { invalidateAdminConfig, invalidateAdminRevisions, invalidateBusinesses, invalidateSiteConfig } from './invalidate';
 
 export type BusinessView = components['schemas']['BusinessView'];
 export type BusinessWrite = components['schemas']['BusinessWrite'];
@@ -33,7 +34,7 @@ export function useSaveBusiness(id: string | undefined) {
     mutationFn: (body: BusinessWrite) => id === undefined
       ? call(api.POST('/v1/admin/businesses', { body }))
       : call(api.PATCH('/v1/admin/businesses/{id}', { params: { path: { id } }, body })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['admin', 'businesses'] })
+    onSuccess: () => invalidateBusinesses(queries)
   });
 }
 
@@ -42,7 +43,7 @@ export function useDeleteBusiness() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => call(api.DELETE('/v1/admin/businesses/{id}', { params: { path: { id } } })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['admin', 'businesses'] })
+    onSuccess: () => invalidateBusinesses(queries)
   });
 }
 
@@ -129,7 +130,7 @@ export function useSweepRevisions() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: () => call(api.POST('/v1/admin/revisions/sweep', { body: { dryRun: false } })),
-    onSettled: () => queries.invalidateQueries({ queryKey: ['admin', 'revisions'] })
+    onSettled: () => invalidateAdminRevisions(queries)
   });
 }
 
@@ -191,10 +192,7 @@ export function useSaveConfig(sayNextSweep: (total: number | undefined) => strin
       }
       return messages;
     },
-    onSuccess: () => Promise.all([
-      queries.invalidateQueries({ queryKey: ['admin', 'config'] }),
-      queries.invalidateQueries({ queryKey: ['meta'] })
-    ])
+    onSuccess: () => invalidateSiteConfig(queries)
   });
 }
 
@@ -222,6 +220,6 @@ export function useSaveSettings() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, string>) => call(api.PATCH('/v1/admin/config', { body })),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['admin', 'config'] })
+    onSuccess: () => invalidateAdminConfig(queries)
   });
 }

@@ -77,7 +77,9 @@ describe('Media library browse', () => {
     open();
     expect(await screen.findByText('No photos yet.')).toBeInTheDocument();
     expect(screen.getByText('Photos you add here become available to every entry.')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Add a photo' })).toHaveAttribute('href', '/weblogs/alpha/media/upload?dir=d-default');
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Add a photo' })).toHaveAttribute('href', '/weblogs/alpha/media/upload?dir=d-default');
+    });
     expect(screen.queryByLabelText('Sort by')).toBeNull();
     expect(screen.getByLabelText('Folder')).toBeInTheDocument();
   });

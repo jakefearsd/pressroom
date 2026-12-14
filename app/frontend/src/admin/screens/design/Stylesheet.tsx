@@ -10,11 +10,10 @@ import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
 import { bannerError, useHandle } from '../people/shared';
-import { RequireLevel } from '../../lib/permission';
 
 export function Stylesheet() {
   const handle = useHandle();
-  return <RequireLevel level="admin" handle={handle}><StylesheetBody handle={handle} /></RequireLevel>;
+  return <StylesheetBody handle={handle} />;
 }
 
 type Pending = 'revert' | 'delete' | null;

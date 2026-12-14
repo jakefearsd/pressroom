@@ -27,6 +27,7 @@ import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
 import { copyText } from '../../lib/clipboard';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
+import { invalidatePageRevisions, invalidatePages } from '../../api/invalidate';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -123,9 +124,9 @@ export function PageEditor() {
 
   const onSaved = ({ page: saved, messages: said, errors: failed }: Saved) => {
     queries.setQueryData(['page', handle, saved.id], saved);
-    void queries.invalidateQueries({ queryKey: ['pages', handle] });
+    void invalidatePages(queries, handle);
     // A save that changed the text left a revision: the panel lists it without a reload.
-    void queries.invalidateQueries({ queryKey: ['page-revisions', handle, saved.id] });
+    void invalidatePageRevisions(queries, handle, saved.id ?? '');
     setMessages(said);
     setErrors(failed);
     setAfterSave(true);

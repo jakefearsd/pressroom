@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { Frame, type FrameHandle } from './frame/Frame';
 import { AdminHome, WeblogHome } from './screens/Placeholders';
@@ -28,12 +29,20 @@ import { Stylesheet } from './screens/design/Stylesheet';
 import { TemplateEdit } from './screens/design/TemplateEdit';
 import { Templates } from './screens/design/Templates';
 import { RequireRouteLevel } from './lib/permission';
+import { weblogRouteLevel } from './routes/railTable';
 import { RequireAdmin } from './routes/RequireAdmin';
 import { siteAdminRoutes } from './routes/siteRoutes';
 import { peopleRoutes } from './screens/people/routes';
 
 const scoped = (scope: FrameHandle['scope'], sidebar?: FrameHandle['sidebar']): { handle: FrameHandle } =>
   ({ handle: { scope, ...(sidebar === undefined ? {} : { sidebar }) } });
+
+/** A `weblogs/:handle/...` route, guarded at the level the rail table gives its path (routes/railTable.ts). */
+const weblogRoute = (path: string, element: ReactNode): RouteObject => ({
+  path,
+  element: <RequireRouteLevel level={weblogRouteLevel(path)}>{element}</RequireRouteLevel>,
+  ...scoped('weblog')
+});
 
 /**
  * The routes, all inside the frame. Placeholders.tsx stands in for the bare `weblogs/:handle` and `admin`
@@ -44,31 +53,31 @@ export const appRoutes: RouteObject[] = [{
   children: [
     { index: true, element: <Home />, ...scoped('none', HomeSidebar) },
     { path: 'comments', element: <CommentQueue />, ...scoped('none', HomeSidebar) },
-    { path: 'weblogs/:handle', element: <WeblogHome />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/traffic', element: <RequireRouteLevel level="admin"><WeblogTraffic /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/entries', element: <Entries />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/trash', element: <Trash />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/comments', element: <RequireRouteLevel level="post"><Comments /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/categories', element: <Categories />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/entries/new', element: <EntryEditor />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/entries/:id', element: <EntryEditor />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/media', element: <MediaLibrary />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/media/upload', element: <MediaUpload />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/media/:id', element: <MediaEdit />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages', element: <RequireRouteLevel level="post"><PagesList /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/new', element: <RequireRouteLevel level="post"><PageEditor /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/trash', element: <RequireRouteLevel level="post"><PagesTrash /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/pages/:id', element: <RequireRouteLevel level="post"><PageEditor /></RequireRouteLevel>, ...scoped('weblog') },
+    weblogRoute('weblogs/:handle', <WeblogHome />),
+    weblogRoute('weblogs/:handle/traffic', <WeblogTraffic />),
+    weblogRoute('weblogs/:handle/entries', <Entries />),
+    weblogRoute('weblogs/:handle/trash', <Trash />),
+    weblogRoute('weblogs/:handle/comments', <Comments />),
+    weblogRoute('weblogs/:handle/categories', <Categories />),
+    weblogRoute('weblogs/:handle/entries/new', <EntryEditor />),
+    weblogRoute('weblogs/:handle/entries/:id', <EntryEditor />),
+    weblogRoute('weblogs/:handle/media', <MediaLibrary />),
+    weblogRoute('weblogs/:handle/media/upload', <MediaUpload />),
+    weblogRoute('weblogs/:handle/media/:id', <MediaEdit />),
+    weblogRoute('weblogs/:handle/pages', <PagesList />),
+    weblogRoute('weblogs/:handle/pages/new', <PageEditor />),
+    weblogRoute('weblogs/:handle/pages/trash', <PagesTrash />),
+    weblogRoute('weblogs/:handle/pages/:id', <PageEditor />),
     { path: 'weblogs/new', element: <CreateWeblog />, ...scoped('none') },
-    { path: 'weblogs/:handle/settings', element: <WeblogSettings />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/menu', element: <RequireRouteLevel level="admin"><Menu /></RequireRouteLevel>, ...scoped('weblog') },
-    { path: 'weblogs/:handle/theme', element: <ThemeEdit />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/remove', element: <RemoveWeblog />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/templates', element: <Templates />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/templates/:id', element: <TemplateEdit />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/stylesheet', element: <Stylesheet />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/members', element: <Members />, ...scoped('weblog') },
-    { path: 'weblogs/:handle/inbox', element: <Inbox />, ...scoped('weblog') },
+    weblogRoute('weblogs/:handle/settings', <WeblogSettings />),
+    weblogRoute('weblogs/:handle/menu', <Menu />),
+    weblogRoute('weblogs/:handle/theme', <ThemeEdit />),
+    weblogRoute('weblogs/:handle/remove', <RemoveWeblog />),
+    weblogRoute('weblogs/:handle/templates', <Templates />),
+    weblogRoute('weblogs/:handle/templates/:id', <TemplateEdit />),
+    weblogRoute('weblogs/:handle/stylesheet', <Stylesheet />),
+    weblogRoute('weblogs/:handle/members', <Members />),
+    weblogRoute('weblogs/:handle/inbox', <Inbox />),
     { path: 'admin', element: <RequireAdmin><AdminHome /></RequireAdmin>, ...scoped('admin') },
     { path: 'admin/traffic', element: <RequireAdmin><SiteTraffic /></RequireAdmin>, ...scoped('admin') },
     ...siteAdminRoutes,

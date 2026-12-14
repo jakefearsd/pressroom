@@ -328,10 +328,10 @@ describe('WeblogSettings', () => {
     await waitFor(() => { expect(screen.getByLabelText('Business')).toHaveDisplayValue('None'); });
   });
 
-  it('shows a member who is not a weblog admin the refusal, not the form; a site admin gets the form', async () => {
+  it('shows a member who is not a weblog admin not-found, not the form; a site admin gets the form', async () => {
     who = me('POST');
     renderRoutes(appRoutes, '/weblogs/alpha/settings', { boot: editorBoot });
-    expect(await screen.findByText('Access denied.')).toBeInTheDocument();
+    expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Title')).toBeNull();
   });
 

@@ -11,7 +11,6 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
 import { bannerError, failureLine, useHandle } from '../people/shared';
-import { RequireLevel } from '../../lib/permission';
 
 type Choice = MemberPermission | 'REMOVE';
 
@@ -24,7 +23,7 @@ const LEVELS: readonly { value: MemberPermission; key: string }[] = [
 
 export function Members() {
   const handle = useHandle();
-  return <RequireLevel level="admin" handle={handle}><MembersBody handle={handle} /></RequireLevel>;
+  return <MembersBody handle={handle} />;
 }
 
 function MembersBody({ handle }: { handle: string }) {

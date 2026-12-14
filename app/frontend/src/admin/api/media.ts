@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../context';
 import { call, type ApiClient } from './client';
 import type { components, paths } from './schema';
+import { invalidateMedia } from './invalidate';
 
 export type MediaView = components['schemas']['MediaView'];
 export type MediaPatch = components['schemas']['MediaPatch'];
@@ -68,7 +69,7 @@ export function useMediaActions(handle: string) {
   const api = useApi();
   const queries = useQueryClient();
   return {
-    refresh: () => queries.invalidateQueries({ queryKey: mediaKey(handle) }),
+    refresh: () => invalidateMedia(queries, handle),
     update: (id: string, body: MediaPatch) =>
       call(api.PATCH('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } }, body })),
     remove: (id: string) =>

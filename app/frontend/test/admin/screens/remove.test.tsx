@@ -69,10 +69,10 @@ describe('RemoveWeblog', () => {
     expect(router.state.location.pathname).toBe('/weblogs/alpha/remove');
   });
 
-  it('refuses a member who is not a weblog admin, and a weblog that cannot be read', async () => {
+  it('shows a member who is not a weblog admin not-found, and refuses a weblog that cannot be read', async () => {
     who = me('POST');
     const view = renderRoutes(appRoutes, '/weblogs/alpha/remove', { boot: editorBoot });
-    expect(await screen.findByText('Access denied.')).toBeInTheDocument();
+    expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove weblog' })).toBeNull();
     view.unmount();
     who = me();

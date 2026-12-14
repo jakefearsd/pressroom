@@ -7,6 +7,7 @@ import { DateTime } from '../../components/DateTime';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useT } from '../../i18n/messages';
+import { invalidatePageRevisions } from '../../api/invalidate';
 
 const DIFF_COLOURS: Record<string, string> = {
   '+': 'color-mix(in srgb, var(--good) 15%, var(--surface))',
@@ -96,7 +97,7 @@ export function RevisionsPanel({ handle, page, onRestored }: {
   const [comparing, setComparing] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const path = (revisionId: string) => ({ params: { path: { handle, id: pageId, revisionId } } });
-  const refresh = () => queries.invalidateQueries({ queryKey: ['page-revisions', handle, pageId] });
+  const refresh = () => invalidatePageRevisions(queries, handle, pageId);
 
   const restore = useMutation({
     mutationFn: (revisionId: string) => call(api.POST('/v1/weblogs/{handle}/pages/{id}/revisions/{revisionId}/restore', {

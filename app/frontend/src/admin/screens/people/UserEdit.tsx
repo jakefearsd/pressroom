@@ -16,6 +16,7 @@ import { useMeta, useWeblogOptions } from '../../api/queries';
 import { useUser, type UserView } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
 import { UserWeblogs } from './UserWeblogs';
+import { invalidateUser, invalidateUsers } from '../../api/invalidate';
 
 /** Request field -> control id (the JSP's bean_* ids). */
 const CONTROL: Record<string, string> = {
@@ -127,8 +128,8 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
         }
       }));
     }
-    await queries.invalidateQueries({ queryKey: ['users'] });
-    await queries.invalidateQueries({ queryKey: ['user', form.userName] });
+    await invalidateUsers(queries);
+    await invalidateUser(queries, form.userName);
   });
   const sendLink = useAction(async () => {
     await call(api.POST('/v1/admin/users/{userName}/password-link', { params: { path: { userName: form.userName } } }));

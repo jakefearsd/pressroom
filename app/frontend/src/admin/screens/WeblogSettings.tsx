@@ -12,11 +12,11 @@ import { FieldFeedback, FormProblem } from '../forms/FormProblem';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
-import { useCanAdminister } from '../routes/access';
 import { SiteLook, type SiteValues } from './SiteLook';
 import { known } from './siteLookLabels';
 import { copyText } from '../lib/clipboard';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
+import { invalidateMe } from '../api/invalidate';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -180,14 +180,12 @@ function useCurrentSection(): string {
 export function WeblogSettings() {
   const t = useT();
   const handle = useParams()['handle'];
-  const allowed = useCanAdminister(handle);
   const weblog = useWeblog(handle);
   return (
     <>
       <PageTitle>{t('websiteSettings.title')}</PageTitle>
-      {allowed === false ? <ProblemBanner errors={[t('api.problem.auth.forbidden')]} /> : null}
-      {allowed === true && weblog.error !== null ? <ProblemBanner error={weblog.error} /> : null}
-      {allowed === true && weblog.data !== undefined && handle !== undefined
+      {weblog.error !== null ? <ProblemBanner error={weblog.error} /> : null}
+      {weblog.data !== undefined && handle !== undefined
         ? <SettingsForm key={handle} handle={handle} weblog={weblog.data} /> : null}
     </>
   );
@@ -221,7 +219,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
       setValues(valuesOf(view));
       setMessage([t('websiteSettings.savedChanges')]);
       queries.setQueryData(['weblog', handle], view);
-      void queries.invalidateQueries({ queryKey: ['me'] });
+      void invalidateMe(queries);
     },
     onError: () => { setMessage([]); }
   });

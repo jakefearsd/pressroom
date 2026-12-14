@@ -11,6 +11,7 @@ import { useMeta } from '../../api/queries';
 import { useUserWeblogs } from '../../api/peopleQueries';
 import { useAllWeblogs } from '../../api/siteQueries';
 import { useAction } from '../../lib/useAction';
+import { invalidateUserWeblogs } from '../../api/invalidate';
 
 type Level = 'ADMIN' | 'POST' | 'EDIT_DRAFT';
 
@@ -47,7 +48,7 @@ export function UserWeblogs({ userName }: { userName: string }) {
 
   const act = useAction(async (op: () => Promise<string>) => {
     const message = await op();
-    await queries.invalidateQueries({ queryKey: ['userWeblogs', userName] });
+    await invalidateUserWeblogs(queries, userName);
     return message;
   });
   const run = async (op: () => Promise<string>) => {

@@ -90,3 +90,32 @@ export function railTarget(id: string, handle: string | undefined): LinkTarget {
   }
   return entryTarget(entry, handle);
 }
+
+/**
+ * Weblog routes no rail entry names (the editors, the bare weblog page, the removal screen), and one that is
+ * deliberately open below its rail level: the media library is readable by a Limited member, who sees the files
+ * and none of the controls (MediaLibrary; the API's reads allow it), though the rail offers the entry from POST up.
+ */
+const ROUTE_LEVEL_EXCEPTIONS: Readonly<Record<string, WeblogLevel>> = {
+  'weblogs/:handle/media': 'edit_draft',
+  'weblogs/:handle': 'edit_draft',
+  'weblogs/:handle/entries/:id': 'edit_draft',
+  'weblogs/:handle/remove': 'admin'
+};
+
+/**
+ * The level a `weblogs/:handle/...` route needs, from the table above: its own rail entry, else the entry of the
+ * screen it belongs to (`media/upload` follows `media`, `templates/:id` follows `templates`), else a named exception.
+ * The router wraps every such route in `RequireRouteLevel` at this level; no screen guards itself.
+ */
+export function weblogRouteLevel(path: string): WeblogLevel {
+  const levelOf = (p: string): WeblogLevel | undefined => {
+    const entry = RAIL_ENTRIES.find((e) => e.path === `/${p}`);
+    return entry !== undefined && 'weblog' in entry.requires ? entry.requires.weblog : undefined;
+  };
+  const level = ROUTE_LEVEL_EXCEPTIONS[path] ?? levelOf(path) ?? levelOf(path.split('/').slice(0, 3).join('/'));
+  if (level === undefined) {
+    throw new Error(`No level for route ${path}: name it in the rail table`);
+  }
+  return level;
+}

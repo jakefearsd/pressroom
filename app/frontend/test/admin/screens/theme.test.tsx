@@ -191,10 +191,10 @@ describe('ThemeEdit', () => {
     expect(screen.getByText('retired', { selector: 'b' })).toBeInTheDocument();
   });
 
-  it('refuses a member who is not a weblog admin', async () => {
+  it('shows a member who is not a weblog admin not-found', async () => {
     who = me('POST');
     renderRoutes(appRoutes, '/weblogs/alpha/theme', { boot: editorBoot });
-    expect(await screen.findByText('Access denied.')).toBeInTheDocument();
+    expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
   });
 
   it('reports a theme list that cannot be read', async () => {
@@ -262,7 +262,7 @@ describe('ThemeEdit', () => {
     it('is a site admin\'s screen: a member who is no site admin is refused', async () => {
       who = me('ADMIN');
       renderRoutes(appRoutes, '/weblogs/site-space/theme', { boot: editorBoot });
-      expect(await screen.findByText('Access denied.')).toBeInTheDocument();
+      expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     });
   });
 });

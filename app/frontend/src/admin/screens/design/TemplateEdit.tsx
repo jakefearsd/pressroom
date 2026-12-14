@@ -11,7 +11,6 @@ import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
 import { bannerError, useHandle, weblogAddress } from '../people/shared';
-import { RequireLevel } from '../../lib/permission';
 
 const FIELD_IDS: Record<string, string> = {
   name: 'template_bean_name', link: 'template_bean_link', description: 'template_bean_description',
@@ -21,7 +20,7 @@ const FIELD_IDS: Record<string, string> = {
 export function TemplateEdit() {
   const handle = useHandle();
   const id = useParams()['id'] ?? '';
-  return <RequireLevel level="admin" handle={handle}><TemplateLoader handle={handle} id={id} /></RequireLevel>;
+  return <TemplateLoader handle={handle} id={id} />;
 }
 
 function TemplateLoader({ handle, id }: { handle: string; id: string }) {

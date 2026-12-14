@@ -13,6 +13,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
+import { invalidatePage, invalidatePages } from '../../api/invalidate';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,10 +32,7 @@ export function PagesTrash() {
   const [messages, setMessages] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<PageView | null>(null);
 
-  const refresh = () => Promise.all([
-    queries.invalidateQueries({ queryKey: ['pages', handle] }),
-    queries.invalidateQueries({ queryKey: ['page', handle] })
-  ]);
+  const refresh = () => Promise.all([invalidatePages(queries, handle), invalidatePage(queries, handle)]);
   const restore = useMutation({
     mutationFn: async (page: PageView) => {
       await call(api.POST('/v1/weblogs/{handle}/pages/{id}/restore', { params: { path: { handle, id: page.id ?? '' } } }));

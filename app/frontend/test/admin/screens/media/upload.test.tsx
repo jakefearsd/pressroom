@@ -10,6 +10,8 @@ beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
 afterEach(() => { server.resetHandlers(); });
 afterAll(() => { server.close(); });
 beforeEach(() => {
+  state.me = { userName: 'jake', screenName: 'Jake', kind: 'PERSON', globalAdmin: false, tokenScope: {},
+    weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'POST' }] };
   state.calls.length = 0;
   state.refusals.clear();
   state.uploadStatus = 'created';
@@ -75,7 +77,11 @@ describe('Media upload form', () => {
 
   it('takes dropped files and shows the drag highlight without flicker', async () => {
     open();
-    const zone = await waitFor(() => document.getElementById('mediaDropZone') as HTMLElement);
+    const zone = await waitFor(() => {
+      const found = document.getElementById('mediaDropZone');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
     fireEvent.dragEnter(zone);
     fireEvent.dragEnter(zone);
     fireEvent.dragOver(zone);
@@ -93,7 +99,11 @@ describe('Media upload form', () => {
 
   it('opens the file picker from a click anywhere in the zone, but not twice from the input', async () => {
     open();
-    const zone = await waitFor(() => document.getElementById('mediaDropZone') as HTMLElement);
+    const zone = await waitFor(() => {
+      const found = document.getElementById('mediaDropZone');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
     const input = document.getElementById('uploadedFiles') as HTMLInputElement;
     const click = vi.spyOn(input, 'click');
     fireEvent.click(zone.querySelector('.media-dropzone-hint') as HTMLElement);
@@ -104,7 +114,11 @@ describe('Media upload form', () => {
 
   it('opens the details when toggled and keeps what is typed', async () => {
     open();
-    const details = await waitFor(() => document.querySelector('details.editor-details') as HTMLDetailsElement);
+    const details = await waitFor(() => {
+      const found = document.querySelector('details.editor-details');
+      expect(found).not.toBeNull();
+      return found as HTMLDetailsElement;
+    });
     await userEvent.click(screen.getByText('Details'));
     expect(details.open).toBe(true);
     expect(screen.getByLabelText('Description')).toHaveAttribute('maxlength', '255');

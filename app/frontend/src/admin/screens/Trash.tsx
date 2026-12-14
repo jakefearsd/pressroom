@@ -16,6 +16,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
+import { invalidateEntries } from '../api/invalidate';
 
 function titleOf(entry: EntryView): string {
   return entry.title !== undefined && entry.title !== '' ? entry.title : (entry.anchor ?? entry.id ?? '');
@@ -41,10 +42,7 @@ export function Trash() {
   const entries = trash.data ?? [];
 
   const path = (entry: EntryView) => ({ params: { path: { handle, id: entry.id ?? '' } } });
-  const refresh = () => Promise.all([
-    queries.invalidateQueries({ queryKey: ['entries', handle] }),
-    queries.invalidateQueries({ queryKey: ['me', 'weblogs'] })
-  ]);
+  const refresh = () => invalidateEntries(queries, handle);
   const reset = () => { setMessages([]); setErrors([]); setError(null); };
 
   // One call at a time: every row button disables while one runs, and a dialog's confirm waits for its answer.
