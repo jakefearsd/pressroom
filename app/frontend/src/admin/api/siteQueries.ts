@@ -54,10 +54,11 @@ export type AnalyticsStatus = components['schemas']['AnalyticsStatusView'];
 export type SiteAction = 'flush-cache' | 'rebuild-index' | 'regenerate-renditions';
 
 /** Every weblog (all pages), for the pickers and the setup checklist's total. */
-export function useAllWeblogs() {
+export function useAllWeblogs(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: ['admin', 'weblogs'],
+    enabled,
     queryFn: async () => {
       const items: components['schemas']['WeblogView'][] = [];
       for (let offset = 0; ; offset += 200) {

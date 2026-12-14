@@ -7,8 +7,8 @@ import { useBoot } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { useT, type Translate } from '../../i18n/messages';
 import type { components } from '../../api/schema';
-import type { TokenView } from './queries';
-import { useAction } from './useAction';
+import type { TokenView } from '../../api/peopleQueries';
+import { useAction } from '../../lib/useAction';
 import { copyText } from '../../lib/clipboard';
 
 export type IssueRequest = components['schemas']['IssueRequest'];

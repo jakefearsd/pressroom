@@ -10,7 +10,7 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
-import { bannerError, failureLine, useHandle } from './shared';
+import { bannerError, failureLine, useHandle } from '../people/shared';
 import { RequireLevel } from '../../lib/permission';
 
 type Choice = MemberPermission | 'REMOVE';

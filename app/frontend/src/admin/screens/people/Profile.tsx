@@ -10,8 +10,9 @@ import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT, type Translate } from '../../i18n/messages';
-import { useProfile, useWeblogOptions } from './queries';
-import { useAction } from './useAction';
+import { useWeblogOptions } from '../../api/queries';
+import { useProfile } from '../../api/peopleQueries';
+import { useAction } from '../../lib/useAction';
 import { browserStorage, countsMyVisits, setCountMyVisits } from '../../lib/staffDevice';
 
 /** Request field -> control id (the JSP's). */

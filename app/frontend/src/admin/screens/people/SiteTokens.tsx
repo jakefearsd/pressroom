@@ -9,9 +9,9 @@ import { useApi } from '../../context';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { useState } from 'react';
-import { useSiteTokens } from './queries';
+import { useSiteTokens } from '../../api/peopleQueries';
 import { roleLabel } from './tokens';
-import { useAction } from './useAction';
+import { useAction } from '../../lib/useAction';
 
 /** Admin -> API tokens (ApiTokens.jsp): every live token on the site; the toggle adds revoked and expired ones. */
 export function SiteTokens() {

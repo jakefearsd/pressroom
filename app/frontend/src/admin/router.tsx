@@ -22,11 +22,11 @@ import { CreateWeblog } from './screens/CreateWeblog';
 import { RemoveWeblog } from './screens/RemoveWeblog';
 import { ThemeEdit } from './screens/ThemeEdit';
 import { WeblogSettings } from './screens/WeblogSettings';
-import { Inbox } from './screens/people/Inbox';
-import { Members } from './screens/people/Members';
-import { Stylesheet } from './screens/people/Stylesheet';
-import { TemplateEdit } from './screens/people/TemplateEdit';
-import { Templates } from './screens/people/Templates';
+import { Inbox } from './screens/weblog/Inbox';
+import { Members } from './screens/weblog/Members';
+import { Stylesheet } from './screens/design/Stylesheet';
+import { TemplateEdit } from './screens/design/TemplateEdit';
+import { Templates } from './screens/design/Templates';
 import { RequireRouteLevel } from './lib/permission';
 import { RequireAdmin } from './routes/RequireAdmin';
 import { siteAdminRoutes } from './routes/siteRoutes';
@@ -36,9 +36,8 @@ const scoped = (scope: FrameHandle['scope'], sidebar?: FrameHandle['sidebar']): 
   ({ handle: { scope, ...(sidebar === undefined ? {} : { sidebar }) } });
 
 /**
- * The routes, all inside the frame. `weblogs/:handle` and `admin` are placeholders so the
- * frame's weblog and site-admin rails are reachable; screens replace them wave by wave, and
- * each migrated screen also gets its `path` in routes/railTable.ts.
+ * The routes, all inside the frame. Placeholders.tsx stands in for the bare `weblogs/:handle` and `admin`
+ * paths; every other screen's route is named by its `path` in routes/railTable.ts.
  */
 export const appRoutes: RouteObject[] = [{
   element: <Frame />,

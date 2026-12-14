@@ -10,9 +10,10 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { agentControl } from './AgentCreate';
-import { useAgent, useAllWeblogs, useUserWeblogs, type AgentView } from './queries';
+import { useAgent, useUserWeblogs, type AgentView } from '../../api/peopleQueries';
+import { useAllWeblogs } from '../../api/siteQueries';
 import { TokenSection } from './tokens';
-import { useAction } from './useAction';
+import { useAction } from '../../lib/useAction';
 import { UserWeblogs } from './UserWeblogs';
 
 /** An agent's page (Agent.jsp): details, status, weblogs, tokens. */
@@ -44,7 +45,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
   const everyWeblog = useAllWeblogs(agent.siteAdmin);
   // A site-admin agent may pin any weblog, any other one it belongs to (TokenPins.choices).
   const choices = agent.siteAdmin
-    ? (everyWeblog.data ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
+    ? (everyWeblog.data?.items ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
     : (memberships.data ?? []).map((m) => ({ handle: m.handle, name: m.name }));
 
   const refresh = () => queries.invalidateQueries({ queryKey: ['agent', userName] });

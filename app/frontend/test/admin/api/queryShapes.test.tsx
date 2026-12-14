@@ -6,8 +6,8 @@ import { useComments, useEntryList, useTrash } from '../../../src/admin/api/list
 import { useMediaList } from '../../../src/admin/api/media';
 import { useMembers } from '../../../src/admin/api/people';
 import { usePage, usePageRevisions, usePages, useStrandCandidates } from '../../../src/admin/api/pages';
-import { useBusinesses } from '../../../src/admin/api/siteQueries';
-import { useAllWeblogs, useUsers } from '../../../src/admin/screens/people/queries';
+import { useAllWeblogs, useBusinesses } from '../../../src/admin/api/siteQueries';
+import { useUsers } from '../../../src/admin/api/peopleQueries';
 import { editorBoot } from '../support';
 
 /** What each query asks the server for: the request each hook builds from what the screen passes it. */
@@ -90,7 +90,7 @@ describe('reading every page of a long list', () => {
   it('asks for the weblogs and accounts 200 at a time, moving forward each page, and names only the filters given', async () => {
     const blogs = network((url) => ({ items: [{ handle: url.searchParams.get('offset') ?? '' }], hasMore: url.searchParams.get('offset') === '0' }));
     const all = renderHook(() => useAllWeblogs(), { wrapper: blogs.wrapper });
-    await waitFor(() => { expect(all.result.current.data).toEqual([{ handle: '0' }, { handle: '200' }]); });
+    await waitFor(() => { expect(all.result.current.data).toEqual({ items: [{ handle: '0' }, { handle: '200' }] }); });
 
     const users = network(() => ({ items: [], hasMore: false }));
     const { result } = renderHook(() => useUsers(undefined, ''), { wrapper: users.wrapper });

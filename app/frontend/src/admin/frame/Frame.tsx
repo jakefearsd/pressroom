@@ -86,7 +86,7 @@ export function Frame() {
   const switcher: SwitcherOption[] = memberships.length < 2 || switchTarget === undefined ? [] : memberships.map((w) => ({
     handle: w.handle,
     name: w.name === '' ? w.handle : w.name,
-    target: entryTarget(switchTarget, boot.contextPath, w.handle)
+    target: entryTarget(switchTarget, w.handle)
   }));
 
   const failure = [me.error, meta.error, weblogQuery.error].find((e) => e !== null && !(e instanceof ApiError && e.status === 401));

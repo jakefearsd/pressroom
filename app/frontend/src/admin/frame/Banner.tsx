@@ -68,11 +68,6 @@ function WeblogSwitcher({ options, currentHandle, currentName }: {
   );
 }
 
-function mainMenuTarget(contextPath: string): LinkTarget {
-  const { path, legacy } = CHROME_LINKS.mainMenu;
-  return path === undefined ? { kind: 'legacy', to: contextPath + legacy } : { kind: 'react', to: path };
-}
-
 /** The top bar of bannerStatus.jsp: brand, weblog switcher (two or more weblogs), main menu, sign out. */
 export function Banner({ siteName, switcher, currentHandle, currentName }: {
   siteName: string;
@@ -102,13 +97,13 @@ export function Banner({ siteName, switcher, currentHandle, currentName }: {
         <div id="navbar" className={`navbar-collapse collapse${open ? ' show' : ''}`}>
           <ul className="navbar-nav ms-auto">
             <li className="nav-item">
-              <AppLink className="nav-link" target={mainMenuTarget(contextPath)}>
+              <AppLink className="nav-link" target={{ to: '/' }}>
                 {t('mainPage.mainMenu')}
               </AppLink>
             </li>
             <li className="nav-item">
               {/* Sign-out also clears this browser's autosaved drafts (pressroom.js did it on the click). */}
-              <a className="nav-link" href={contextPath + CHROME_LINKS.logout.legacy} onClick={clearAllDrafts}>
+              <a className="nav-link" href={contextPath + CHROME_LINKS.logout} onClick={clearAllDrafts}>
                 {t('navigationBar.logout')}
               </a>
             </li>

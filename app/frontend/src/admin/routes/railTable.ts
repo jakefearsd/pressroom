@@ -1,7 +1,7 @@
 /**
  * The rail's single source: every tool group and entry, copied one-for-one from
- * editor-menu.xml and admin-menu.xml (a test parses the XML and compares). Migrating a
- * screen flips one field: give its entry a `path` and the rail links the React route.
+ * editor-menu.xml and admin-menu.xml (a test parses the XML and compares). Every entry
+ * names the React route it opens.
  */
 export type WeblogLevel = 'edit_draft' | 'post' | 'admin';
 export type Requirement = { global: 'admin' } | { weblog: WeblogLevel };
@@ -16,7 +16,7 @@ export interface RailGroup {
 }
 
 export interface RailEntry {
-  /** The legacy action name: `/pressroom-ui/{authoring|admin}/<id>.rol`. */
+  /** The action name the menu XML and the legacy admin redirects know the screen by. */
   id: string;
   messageKey: string;
   /** Key of the RailGroup it sits under. */
@@ -24,9 +24,9 @@ export interface RailEntry {
   requires: Requirement;
   /** The meta feature switch an enabledProperty gated the item on. */
   feature?: Feature;
-  /** React route pattern (under the app basename) once the screen has migrated; absent = legacy `.rol` link. */
-  path?: string;
-  /** In BaseController.SWITCHER_ACTIONS: the weblog switcher keeps this screen. */
+  /** React route pattern, under the app basename. */
+  path: string;
+  /** The weblog switcher keeps this screen when it changes weblog; any other entry sends it to the home page. */
   switchable?: boolean;
 }
 
@@ -67,30 +67,26 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { id: 'maintenance', messageKey: 'tabbedmenu.admin.maintenance', group: 'tabbedmenu.admin', requires: admin, path: '/admin/maintenance' }
 ];
 
-/** Chrome links outside the rail; `path` flips to a React route when the screen migrates. */
+/** Server-rendered pages the chrome links to with a full page load: sign-in and sign-out are not React screens. */
 export const CHROME_LINKS = {
-  mainMenu: { legacy: '/pressroom-ui/menu.rol', path: '/' as string | undefined },
-  profile: { legacy: '/pressroom-ui/profile.rol', path: '/profile' as string | undefined },
-  logout: { legacy: '/pressroom-ui/logout.rol', path: undefined as string | undefined },
-  login: { legacy: '/pressroom-ui/login.rol', path: undefined as string | undefined }
+  logout: '/pressroom-ui/logout.rol',
+  login: '/pressroom-ui/login.rol'
 } as const;
 
+/** Where a link goes: a React route, navigated client-side under the app basename. */
 export interface LinkTarget {
-  /** A React route (client-side navigation, under the basename) or a legacy URL (full page load). */
-  kind: 'react' | 'legacy';
   to: string;
 }
 
-export function entryTarget(entry: RailEntry, contextPath: string, handle: string | undefined): LinkTarget {
-  if (entry.path !== undefined) {
-    return { kind: 'react', to: entry.path.replace(':handle', encodeURIComponent(handle ?? '')) };
+export function entryTarget(entry: RailEntry, handle: string | undefined): LinkTarget {
+  return { to: entry.path.replace(':handle', encodeURIComponent(handle ?? '')) };
+}
+
+/** The target of the rail entry with this id (a screen that links to another screen by its rail identity). */
+export function railTarget(id: string, handle: string | undefined): LinkTarget {
+  const entry = RAIL_ENTRIES.find((e) => e.id === id);
+  if (entry === undefined) {
+    throw new Error(`No rail entry "${id}"`);
   }
-  const menu = RAIL_GROUPS.find((g) => g.key === entry.group)?.menu;
-  if (menu === 'weblog') {
-    return {
-      kind: 'legacy',
-      to: `${contextPath}/pressroom-ui/authoring/${entry.id}.rol?weblog=${encodeURIComponent(handle ?? '')}`
-    };
-  }
-  return { kind: 'legacy', to: `${contextPath}/pressroom-ui/admin/${entry.id}.rol` };
+  return entryTarget(entry, handle);
 }

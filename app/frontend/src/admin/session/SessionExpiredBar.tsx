@@ -4,7 +4,7 @@ import { CHROME_LINKS } from '../routes/railTable';
 
 /** The login page, returning here (ReturnPathLoginSuccessHandler's `return` is a path under the context). */
 export function signInHref(contextPath: string, here: Pick<Location, 'pathname' | 'search' | 'hash'>): string {
-  return `${contextPath}${CHROME_LINKS.login.legacy}?return=${encodeURIComponent(here.pathname + here.search + here.hash)}`;
+  return `${contextPath}${CHROME_LINKS.login}?return=${encodeURIComponent(here.pathname + here.search + here.hash)}`;
 }
 
 /**

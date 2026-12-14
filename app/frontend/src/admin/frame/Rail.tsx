@@ -1,6 +1,6 @@
 import { useBoot } from '../context';
 import { plainText, useT } from '../i18n/messages';
-import { entryTarget, CHROME_LINKS } from '../routes/railTable';
+import { entryTarget } from '../routes/railTable';
 import type { RailEntry } from '../routes/railTable';
 import type { VisibleGroup } from '../routes/visibility';
 import { AppLink } from './AppLink';
@@ -15,7 +15,7 @@ export interface RailWeblog {
 /** The rail's context header (userStatus.jsp): the weblog in play, else the signed-in user. */
 export function UserStatus({ weblog }: { weblog: RailWeblog | undefined }) {
   const t = useT();
-  const { contextPath, user } = useBoot();
+  const { user } = useBoot();
   if (weblog !== undefined) {
     return (
       <>
@@ -34,9 +34,7 @@ export function UserStatus({ weblog }: { weblog: RailWeblog | undefined }) {
     <>
       <span className="visually-hidden">{t('mainPage.loggedInAs')}:</span>
       <div className="rail-context-name">
-        {CHROME_LINKS.profile.path === undefined
-          ? <a href={contextPath + CHROME_LINKS.profile.legacy}>{user.userName}</a>
-          : <AppLink target={{ kind: 'react', to: CHROME_LINKS.profile.path }}>{user.userName}</AppLink>}
+        <AppLink target={{ to: '/profile' }}>{user.userName}</AppLink>
       </div>
     </>
   );
@@ -57,7 +55,6 @@ export function Rail({ weblog, groups, active, counts }: {
   counts?: Readonly<Record<string, number>>;
 }) {
   const t = useT();
-  const { contextPath } = useBoot();
   return (
     <nav className="rail" id="adminRail" aria-label={t('frame.nav.tools')}>
       <div className="rail-context">
@@ -74,7 +71,7 @@ export function Rail({ weblog, groups, active, counts }: {
             return (
               <AppLink key={entry.id} className={`rail-link${selected ? ' rail-active' : ''}`} current={selected}
                        {...(badged ? { label: plainText(t(badgeKey, count)) } : {})}
-                       target={entryTarget(entry, contextPath, weblog?.handle)}>
+                       target={entryTarget(entry, weblog?.handle)}>
                 {t(entry.messageKey)}
                 {badged ? <span className="rail-badge" aria-hidden="true">{count}</span> : null}
               </AppLink>

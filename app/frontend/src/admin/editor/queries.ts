@@ -22,15 +22,6 @@ export function useEntry(handle: string, id: string | undefined) {
   });
 }
 
-/** The weblog's categories, in the order the JSP's select listed them. */
-export function useCategories(handle: string) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ['categories', handle],
-    queryFn: () => call(api.GET('/v1/weblogs/{handle}/categories', { params: { path: { handle } } }))
-  });
-}
-
 /**
  * The weblog's strand pages, plus the entry's current strand when that page is in the trash
  * (the JSP listed it so the membership shows). Only publishers see the control, so only they ask.

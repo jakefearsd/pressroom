@@ -4,7 +4,8 @@ import { useMe } from '../../api/queries';
 import { useApi } from '../../context';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
-import { useAllWeblogs, useMyTokens } from './queries';
+import { useMyTokens } from '../../api/peopleQueries';
+import { useAllWeblogs } from '../../api/siteQueries';
 import { TokenSection } from './tokens';
 
 /** Profile -> API tokens (ProfileTokens.jsp): the signed-in account's own tokens. */
@@ -17,7 +18,7 @@ export function ProfileTokens() {
   const everyWeblog = useAllWeblogs(me.data?.globalAdmin === true);
   // A site admin may pin any weblog, anyone else one they belong to (TokenPins.choices).
   const choices = me.data?.globalAdmin === true
-    ? (everyWeblog.data ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
+    ? (everyWeblog.data?.items ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
     : (me.data?.weblogs ?? []).map((w) => ({ handle: w.handle, name: w.name }));
 
   return (

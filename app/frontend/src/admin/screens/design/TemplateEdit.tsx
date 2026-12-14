@@ -9,7 +9,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
-import { bannerError, useHandle, weblogAddress } from './shared';
+import { bannerError, useHandle, weblogAddress } from '../people/shared';
 import { RequireLevel } from '../../lib/permission';
 
 const FIELD_IDS: Record<string, string> = {

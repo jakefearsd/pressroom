@@ -8,8 +8,9 @@ import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useT } from '../../i18n/messages';
 import { useMeta } from '../../api/queries';
-import { useAllWeblogs, useUserWeblogs } from './queries';
-import { useAction } from './useAction';
+import { useUserWeblogs } from '../../api/peopleQueries';
+import { useAllWeblogs } from '../../api/siteQueries';
+import { useAction } from '../../lib/useAction';
 
 type Level = 'ADMIN' | 'POST' | 'EDIT_DRAFT';
 
@@ -59,7 +60,7 @@ export function UserWeblogs({ userName }: { userName: string }) {
 
   const rows = memberships.data ?? [];
   const held = new Set(rows.map((m) => m.handle));
-  const available = (everyWeblog.data ?? []).filter((w) => w.handle !== undefined && !held.has(w.handle));
+  const available = (everyWeblog.data?.items ?? []).filter((w) => w.handle !== undefined && !held.has(w.handle));
   const groupBlogging = meta.data?.features.groupBlogging === true;
   const chosen = addHandle !== undefined && available.some((w) => w.handle === addHandle) ? addHandle : available[0]?.handle;
 

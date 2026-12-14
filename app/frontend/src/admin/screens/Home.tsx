@@ -5,25 +5,13 @@ import { AppLink } from '../frame/AppLink';
 import { PageTitle } from '../frame/PageTitle';
 import { useBoot } from '../context';
 import { useT } from '../i18n/messages';
-import { RAIL_ENTRIES, entryTarget, type LinkTarget } from '../routes/railTable';
+import { railTarget, type LinkTarget } from '../routes/railTable';
 import { attentionOrder } from './homeOrder';
 
 type MyWeblog = components['schemas']['MyWeblog'];
 
-/**
- * An authoring screen of one weblog: its React route once it has migrated (the rail table says so),
- * else its legacy page (a full page load).
- */
-function authoring(contextPath: string, action: string, handle: string): LinkTarget {
-  const migrated = RAIL_ENTRIES.find((entry) => entry.id === action);
-  if (migrated !== undefined) {
-    return entryTarget(migrated, contextPath, handle);
-  }
-  return { kind: 'legacy', to: `${contextPath}/pressroom-ui/authoring/${action}.rol?weblog=${encodeURIComponent(handle)}` };
-}
-
 function react(to: string): LinkTarget {
-  return { kind: 'react', to };
+  return { to };
 }
 
 /** "Admin, Author": the permission actions the member's row holds, humanised (inviteMember.*). */
@@ -50,14 +38,14 @@ function ago(iso: string, locale: string): string {
 
 function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: boolean }) {
   const t = useT();
-  const { contextPath, uiLocale } = useBoot();
+  const { uiLocale } = useBoot();
   const { handle, name } = weblog;
   const admin = weblog.actions.includes('admin');
   const limited = weblog.actions.includes('edit_draft') && !weblog.actions.includes('post') && !admin;
   const enc = encodeURIComponent(handle);
   const themeTarget = weblog.theme === 'custom'
-    ? (customThemes ? authoring(contextPath, 'templates', handle) : undefined)
-    : authoring(contextPath, 'themeEdit', handle);
+    ? (customThemes ? railTarget('templates', handle) : undefined)
+    : railTarget('themeEdit', handle);
   return (
     <div className="weblog-row">
       <h2 className="mm_weblog_name section-head">
@@ -74,7 +62,7 @@ function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: b
           </AppLink>
         ) : null}
         {weblog.canModerate && weblog.newInquiries > 0 ? (
-          <AppLink className="status-pill status-pending" target={authoring(contextPath, 'submissions', handle)}>
+          <AppLink className="status-pill status-pending" target={railTarget('submissions', handle)}>
             {t('mainMenu.newInquiries', weblog.newInquiries)}
           </AppLink>
         ) : null}
@@ -95,11 +83,11 @@ function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: b
           : t('mainMenu.lastPublished', ago(weblog.lastPublished, uiLocale))}
       </p>
       <div className="weblog-actions" role="group" aria-label={name}>
-        <AppLink className="btn btn-primary btn-sm" target={authoring(contextPath, 'entryAdd', handle)}>
+        <AppLink className="btn btn-primary btn-sm" target={railTarget('entryAdd', handle)}>
           {t('yourWebsites.newEntry')}
         </AppLink>
         {weblog.actions.includes('edit_draft') ? null : (
-          <AppLink className="quiet-link" target={authoring(contextPath, 'entries', handle)}>
+          <AppLink className="quiet-link" target={railTarget('entries', handle)}>
             {t('yourWebsites.editEntries')} <span className="data">{weblog.entryCount}</span>
           </AppLink>
         )}
@@ -111,7 +99,7 @@ function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: b
             {themeTarget === undefined ? null : (
               <AppLink className="quiet-link" target={themeTarget}>{t('yourWebsites.theme')}</AppLink>
             )}
-            <AppLink className="quiet-link" target={authoring(contextPath, 'weblogConfig', handle)}>
+            <AppLink className="quiet-link" target={railTarget('weblogConfig', handle)}>
               {t('yourWebsites.manage')}
             </AppLink>
           </>
@@ -124,7 +112,6 @@ function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: b
 /** A site admin's way into the site's own pages: the three screens the interceptor lets reach the site space. */
 function SiteRow({ handle }: { handle: string }) {
   const t = useT();
-  const { contextPath } = useBoot();
   const label = t('mainMenu.site.title');
   return (
     <div className="weblog-row site-row">
@@ -133,9 +120,9 @@ function SiteRow({ handle }: { handle: string }) {
       </h2>
       <p>{t('mainMenu.site.desc')}</p>
       <div className="weblog-actions" role="group" aria-label={label}>
-        <AppLink className="quiet-link" target={authoring(contextPath, 'pages', handle)}>{t('mainMenu.site.pages')}</AppLink>
-        <AppLink className="quiet-link" target={authoring(contextPath, 'mediaFileView', handle)}>{t('mainMenu.site.media')}</AppLink>
-        <AppLink className="quiet-link" target={authoring(contextPath, 'themeEdit', handle)}>{t('mainMenu.site.theme')}</AppLink>
+        <AppLink className="quiet-link" target={railTarget('pages', handle)}>{t('mainMenu.site.pages')}</AppLink>
+        <AppLink className="quiet-link" target={railTarget('mediaFileView', handle)}>{t('mainMenu.site.media')}</AppLink>
+        <AppLink className="quiet-link" target={railTarget('themeEdit', handle)}>{t('mainMenu.site.theme')}</AppLink>
       </div>
     </div>
   );

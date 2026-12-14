@@ -4,7 +4,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useT } from '../../i18n/messages';
 import { PageTitle } from '../../frame/PageTitle';
-import { useUsers, type Kind, type UserView } from './queries';
+import { useUsers, type Kind, type UserView } from '../../api/peopleQueries';
 
 function kindOf(raw: string | null): Kind {
   return raw === 'people' || raw === 'agents' ? raw : undefined;

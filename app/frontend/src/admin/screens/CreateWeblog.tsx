@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { call } from '../api/client';
 import { ApiError } from '../api/problem';
 import { useMe, useMeta, useWeblogOptions } from '../api/queries';
-import { useProfile } from './people/queries';
+import { useProfile } from '../api/peopleQueries';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
 import { FieldFeedback, FormProblem } from '../forms/FormProblem';

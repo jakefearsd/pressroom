@@ -19,7 +19,8 @@ import { NewsletterCard } from '../editor/NewsletterCard';
 import { RevisionsCard, type RevisionDiff } from '../editor/RevisionsCard';
 import { Markup, markupArg } from '../components/Markup';
 import { useLatest } from '../editor/useLatest';
-import { entryKey, useCategories, useCommentCounts, useEntry, useRevisions, revisionsKey, useStrands } from '../editor/queries';
+import { useCategories } from '../api/listQueries';
+import { entryKey, useCommentCounts, useEntry, useRevisions, revisionsKey, useStrands } from '../editor/queries';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
@@ -385,7 +386,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     : keeper.savedAt !== null ? 'savedLocally' : 'unsaved';
 
   const settings = RAIL_ENTRIES.find((e) => e.id === 'weblogConfig');
-  const settingsHref = settings === undefined ? '#' : entryTarget(settings, contextPath, handle).to;
+  const settingsHref = settings === undefined ? '#' : entryTarget(settings, handle).to;
   const commentsHref = `/weblogs/${encodeURIComponent(handle)}/comments?entry=${encodeURIComponent(pathId)}`;
 
   const pageTitle = t(server === undefined ? 'weblogEdit.title.newEntry' : 'weblogEdit.title.editEntry');

@@ -94,7 +94,7 @@ describe('Frame', () => {
     expect(document.querySelector('.card-body')).not.toHaveClass('pressroom-content-body');
   });
 
-  it('shows an editor with POST on a weblog the JSP Create-and-edit tab only, linked to .rol', async () => {
+  it('shows an editor with POST on a weblog the JSP Create-and-edit tab only, with its screens linked', async () => {
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
     await screen.findByText('Create & edit');
     expect(groups()).toEqual([{
@@ -171,21 +171,15 @@ describe('Frame', () => {
   });
 
   it('marks the entry whose React route is active, and links migrated screens client-side', async () => {
-    const traffic = RAIL_ENTRIES.find((e) => e.id === 'traffic') as { path?: string };
-    traffic.path = '/weblogs/:handle/traffic';
-    try {
-      me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] };
-      const routes = [{ ...appRoutes[0], children: [...(appRoutes[0]?.children ?? []),
-        { path: 'weblogs/:handle/traffic', element: <PageTitle>Traffic</PageTitle>, handle: { scope: 'weblog' } }] }];
-      renderRoutes(routes as never, '/weblogs/alpha/traffic', { boot: editorBoot });
-      const link = await screen.findByRole('link', { name: 'Traffic' });
-      expect(link).toHaveClass('rail-link', 'rail-active');
-      expect(link).toHaveAttribute('aria-current', 'page');
-      expect(link).toHaveAttribute('href', '/weblogs/alpha/traffic');
-      expect(rail().querySelectorAll('.rail-active')).toHaveLength(1);
-    } finally {
-      delete traffic.path;
-    }
+    me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] };
+    const routes = [{ ...appRoutes[0], children: [...(appRoutes[0]?.children ?? []),
+      { path: 'weblogs/:handle/traffic', element: <PageTitle>Traffic</PageTitle>, handle: { scope: 'weblog' } }] }];
+    renderRoutes(routes as never, '/weblogs/alpha/traffic', { boot: editorBoot });
+    const link = await screen.findByRole('link', { name: 'Traffic' });
+    expect(link).toHaveClass('rail-link', 'rail-active');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveAttribute('href', '/weblogs/alpha/traffic');
+    expect(rail().querySelectorAll('.rail-active')).toHaveLength(1);
   });
 
   it('shows a 404 inside the frame', async () => {
@@ -341,19 +335,13 @@ describe('Banner', () => {
     });
 
     it('keeps the screen the reader is on when it is a rail screen', async () => {
-      const traffic = RAIL_ENTRIES.find((e) => e.id === 'traffic') as { path?: string };
-      traffic.path = '/weblogs/:handle/traffic';
-      try {
-        me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }, { handle: 'beta', name: 'Beta', permission: 'ADMIN' }] };
-        const routes = [{ ...appRoutes[0], children: [
-          { path: 'weblogs/:handle/traffic', element: <PageTitle>Traffic</PageTitle>, handle: { scope: 'weblog' } }] }];
-        renderRoutes(routes as never, '/weblogs/alpha/traffic', { boot: editorBoot });
-        await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
-        const beta = await screen.findByRole('link', { name: /Beta/ });
-        expect(beta).toHaveAttribute('href', '/weblogs/beta/traffic');
-      } finally {
-        delete traffic.path;
-      }
+      me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }, { handle: 'beta', name: 'Beta', permission: 'ADMIN' }] };
+      const routes = [{ ...appRoutes[0], children: [
+        { path: 'weblogs/:handle/traffic', element: <PageTitle>Traffic</PageTitle>, handle: { scope: 'weblog' } }] }];
+      renderRoutes(routes as never, '/weblogs/alpha/traffic', { boot: editorBoot });
+      await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
+      const beta = await screen.findByRole('link', { name: /Beta/ });
+      expect(beta).toHaveAttribute('href', '/weblogs/beta/traffic');
     });
   });
 });

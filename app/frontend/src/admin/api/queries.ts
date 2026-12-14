@@ -52,10 +52,10 @@ export function useSiteTraffic(period: string) {
   });
 }
 
-/** Themes, locales and time zones the create form offers. */
+/** Themes, locales and time zones the create and settings forms offer; fixed for the life of the server. */
 export function useWeblogOptions() {
   const api = useApi();
-  return useQuery({ queryKey: ['weblogOptions'], queryFn: () => call(api.GET('/v1/meta/weblog-options')) });
+  return useQuery({ queryKey: ['weblogOptions'], staleTime: Infinity, queryFn: () => call(api.GET('/v1/meta/weblog-options')) });
 }
 
 /**

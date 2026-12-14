@@ -3,7 +3,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { AppProviders } from '../../../src/admin/context';
 import { useWeblog, useWeblogBusinesses, useWeblogPages, useWeblogThemes } from '../../../src/admin/api/queries';
-import { useAgent, useAllWeblogs, useSiteTokens, useUser, useUserWeblogs, useUsers } from '../../../src/admin/screens/people/queries';
+import { useAllWeblogs } from '../../../src/admin/api/siteQueries';
+import { useAgent, useSiteTokens, useUser, useUserWeblogs, useUsers } from '../../../src/admin/api/peopleQueries';
 import { ApiError } from '../../../src/admin/api/problem';
 import { editorBoot } from '../support';
 
@@ -99,7 +100,7 @@ describe('account queries', () => {
     });
     expect(renderHook(() => useAllWeblogs(false), { wrapper: net.wrapper }).result.current.fetchStatus).toBe('idle');
     const { result } = renderHook(() => useAllWeblogs(), { wrapper: net.wrapper });
-    await waitFor(() => { expect(result.current.data).toEqual([{ handle: 'a' }, { handle: 'b' }]); });
+    await waitFor(() => { expect(result.current.data).toEqual({ items: [{ handle: 'a' }, { handle: 'b' }] }); });
     expect(net.seen).toHaveLength(2);
   });
 

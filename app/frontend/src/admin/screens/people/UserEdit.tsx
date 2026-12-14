@@ -11,9 +11,9 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useApi, useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
 import { inJspWords } from './problemText';
-import { useMeta } from '../../api/queries';
-import { useUser, useWeblogOptions, type UserView } from './queries';
-import { useAction } from './useAction';
+import { useMeta, useWeblogOptions } from '../../api/queries';
+import { useUser, type UserView } from '../../api/peopleQueries';
+import { useAction } from '../../lib/useAction';
 import { UserWeblogs } from './UserWeblogs';
 
 /** Request field -> control id (the JSP's bean_* ids). */

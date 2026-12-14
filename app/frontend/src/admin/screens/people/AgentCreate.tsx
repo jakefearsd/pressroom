@@ -8,7 +8,7 @@ import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
-import { useAction } from './useAction';
+import { useAction } from '../../lib/useAction';
 
 /** Request field -> control id (the JSP's bean_* ids). */
 export const AGENT_CONTROL: Record<string, string> = {

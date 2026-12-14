@@ -1,8 +1,8 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { call } from '../../api/client';
-import { ApiError } from '../../api/problem';
-import type { components } from '../../api/schema';
-import { useApi } from '../../context';
+import { call } from './client';
+import { ApiError } from './problem';
+import type { components } from './schema';
+import { useApi } from '../context';
 
 export type UserView = components['schemas']['UserView'];
 export type AgentView = components['schemas']['AgentView'];
@@ -59,35 +59,6 @@ export function useUserWeblogs(userName: string | undefined) {
     queryFn: userName === undefined ? skipToken : async () => (await call(api.GET('/v1/admin/users/{userName}/weblogs', {
       params: { path: { userName } }
     }))).items
-  });
-}
-
-/** Every weblog on the site (an admin sees all): the grant form's choices. */
-export function useAllWeblogs(enabled = true) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ['allWeblogs'],
-    enabled,
-    queryFn: async () => {
-      const items: WeblogView[] = [];
-      for (let offset = 0; ; offset += 200) {
-        const page = await call(api.GET('/v1/weblogs', { params: { query: { limit: 200, offset } } }));
-        items.push(...page.items);
-        if (!page.hasMore) {
-          return items;
-        }
-      }
-    }
-  });
-}
-
-/** The locale and time-zone lists every settings form offers. */
-export function useWeblogOptions() {
-  const api = useApi();
-  return useQuery({
-    queryKey: ['weblogOptions'],
-    staleTime: Infinity,
-    queryFn: () => call(api.GET('/v1/meta/weblog-options'))
   });
 }
 
