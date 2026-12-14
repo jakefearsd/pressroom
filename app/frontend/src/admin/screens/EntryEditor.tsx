@@ -5,6 +5,7 @@ import { ApiError } from '../api/problem';
 import { call } from '../api/client';
 import { useMe, useWeblog } from '../api/queries';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ConflictPanel, conflictHash } from '../components/ConflictPanel';
 import { formatDateTime } from '../components/DateTime';
 import { CSRF_INVALID, ProblemBanner, SUCCESS_DISMISS_MS } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
@@ -37,7 +38,7 @@ import { LoadingLine, retryFailed } from '../components/QueryBoundary';
 
 type Notice =
   | { kind: 'saved'; status: string }
-  | { kind: 'restored' | 'kept' | 'unkept' | 'newsletter' };
+  | { kind: 'restored' | 'kept' | 'unkept' | 'newsletter' | 'loadedTheirs' };
 
 /** What the route state may carry in: a just-created entry's save notice (the list's Duplicate sends `{message}`, shown by the frame). */
 interface RouteState {
@@ -149,6 +150,7 @@ function noticeText(notice: Notice, t: Translate, server: EntryView | undefined,
     case 'kept': return t('weblogEdit.revisionKept');
     case 'unkept': return t('weblogEdit.revisionUnkept');
     case 'newsletter': return t('newsletter.sent');
+    case 'loadedTheirs': return t('conflict.loaded');
   }
 }
 
@@ -287,9 +289,16 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   // The entries list and trash, and the drafts, scheduled and last-published counts on the home and rail, follow every save, publish and removal.
   const refreshEntries = () => { void invalidateEntries(queries, handle); };
 
-  const save = (intent: 'draft' | 'publish') => run(async () => {
+  // A save refused because the text changed elsewhere: its intent is kept so Save mine anyway repeats it.
+  const lastIntent = useRef<'draft' | 'publish'>('draft');
+  // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
+  const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
+    lastIntent.current = intent;
     const body = buildWrite(form, { isNew: server === undefined, intent, canPublish, siteAdmin, tz, now: Date.now(),
       ...(server === undefined ? {} : { original: server }) });
+    if (overwriteHash !== undefined) {
+      body.expectedContentHash = overwriteHash;
+    }
     try {
       window.localStorage.setItem(lastCategoryKey(contextPath, handle), form.category);
     } catch {
@@ -357,6 +366,17 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     await invalidateEntryRevisions(queries, handle, pathId);
   });
 
+  const currentHash = conflictHash(error, 'entry.changed');
+  const loadTheirs = () => run(async () => {
+    const theirs = await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: pathId } } }));
+    keeper.clear();
+    adopt(theirs, { kind: 'loadedTheirs' });
+  });
+  const compareTheirs = async () => {
+    const theirs = await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: pathId } } }));
+    return { theirs: theirs.text ?? '', mine: form.text };
+  };
+
   const saveRef = useLatest(save);
   const onShortcutSave = useCallback(() => { void saveRef.current(live ? 'publish' : 'draft'); }, [live, saveRef]);
   const onShortcutPublish = useCallback(() => { void saveRef.current('publish'); }, [saveRef]);
@@ -416,7 +436,10 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       <p className="subtitle"><Markup text={t(server === undefined ? 'weblogEdit.subtitle.newEntry' : 'weblogEdit.subtitle.editEntry', markupArg(handle))} /></p>
       {noticeBanner}
       <SessionExpiryBar />
-      <ProblemBanner error={error} />
+      {currentHash === undefined ? <ProblemBanner error={error} /> : (
+        <ConflictPanel busy={busy} onLoadTheirs={() => { void loadTheirs(); }} compare={compareTheirs}
+                       onOverwrite={() => { void save(lastIntent.current, currentHash); }} />
+      )}
       <div className="editor-grid">
         <form id="entry" method="post" className="form-stacked editor-form" onSubmit={(e) => { e.preventDefault(); }}>
           <div className="editor-main">

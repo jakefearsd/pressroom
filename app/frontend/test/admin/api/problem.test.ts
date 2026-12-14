@@ -30,3 +30,10 @@ describe('toApiError', () => {
     expect(toApiError(500, { errors: 'x' }).fieldErrors).toEqual([]);
   });
 });
+
+describe('currentContentHash', () => {
+  it('is carried from a stale-write 409 body', () => {
+    expect(toApiError(409, { code: 'entry.changed', detail: 'x', currentContentHash: 'h9' }).currentContentHash).toBe('h9');
+    expect(toApiError(409, { code: 'entry.changed' }).currentContentHash).toBeUndefined();
+  });
+});

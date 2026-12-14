@@ -216,6 +216,94 @@ describe('PageEditor: an existing page', () => {
     expect(screen.queryByText('Page saved.')).not.toBeInTheDocument();
   });
 
+  describe('a page changed elsewhere (409 with the current hash)', () => {
+    const staleOnce = () => {
+      let refused = false;
+      server.use(writing('patch', '/weblogs/alpha/pages/p2', () => {
+        if (refused) {
+          return HttpResponse.json(page({ title: 'Mine', contentHash: 'h6' }));
+        }
+        refused = true;
+        return HttpResponse.json({ status: 409, code: 'page.changed', detail: "The page's text changed after it was read.", currentContentHash: 'h5' },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } });
+      }));
+    };
+    const conflict = async () => {
+      withPage();
+      staleOnce();
+      const { user } = await open('/weblogs/alpha/pages/p2');
+      await screen.findByDisplayValue('About us');
+      put('page_bean_title', 'Mine');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('This was changed elsewhere since you opened it.');
+      return user;
+    };
+
+    it('shows the conflict panel instead of the generic banner and keeps the text', async () => {
+      await conflict();
+      expect(document.getElementById('errors')).toBeNull();
+      expect(input('page_bean_title')).toHaveValue('Mine');
+    });
+
+    it('Load theirs discards my edits and shows the server copy', async () => {
+      const user = await conflict();
+      server.use(http.get(`${API}/weblogs/:handle/pages/p2`, () => HttpResponse.json(page({ title: 'Theirs', text: 'Their text', contentHash: 'h5' }))));
+      await user.click(screen.getByRole('button', { name: 'Load theirs' }));
+      await waitFor(() => { expect(input('page_bean_title')).toHaveValue('Theirs'); });
+      expect(screen.queryByText('This was changed elsewhere since you opened it.')).toBeNull();
+      expect(screen.getByText('Loaded their version. Your edits were discarded.')).toBeInTheDocument();
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+    });
+
+    it('Compare shows the stored text against mine', async () => {
+      const user = await conflict();
+      server.use(http.get(`${API}/weblogs/:handle/pages/p2`, () => HttpResponse.json(page({ text: 'Their text', contentHash: 'h5' }))));
+      await user.click(screen.getByRole('button', { name: 'Compare' }));
+      expect(await screen.findByText('-Their text', { selector: '.diff-removed' })).toBeInTheDocument();
+      expect(screen.getByText('+Hello **world**', { selector: '.diff-added' })).toBeInTheDocument();
+    });
+
+    it('Save mine anyway re-sends against the current hash', async () => {
+      const user = await conflict();
+      await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+      expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+      const patches = writes.filter((w) => w.method === 'PATCH');
+      expect(patches.map((w) => (w.body as Record<string, unknown>)['expectedContentHash'])).toEqual(['h1', 'h5']);
+      expect(patches[1]?.body).toHaveProperty('title', 'Mine');
+    });
+  });
+
+  it('sends the strand parts only after the page save succeeded: a refused save sends none', async () => {
+    withPage({ strand: true, parts: [
+      { id: 'e1', title: 'First post', status: 'PUBLISHED' }, { id: 'e2', title: 'Second post', status: 'PUBLISHED' }] });
+    server.use(
+      http.get(`${API}/weblogs/alpha/entries`, () => HttpResponse.json({ hasMore: false, offset: 0, limit: 200, items: [] })),
+      writing('put', '/weblogs/alpha/pages/p2/parts', () => HttpResponse.json(page({ strand: true }))),
+      writing('patch', '/weblogs/alpha/pages/p2', () => problem(400, 'invalid.request', 'The page was not saved.')));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByText('First post');
+    await user.click(screen.getByRole('button', { name: 'Move down: First post' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('The page was not saved.');
+    expect(writes.map((w) => `${w.method} ${w.url}`)).toEqual(['PATCH /weblogs/alpha/pages/p2']);
+  });
+
+  it('sends reordered parts after the page save', async () => {
+    withPage({ strand: true, parts: [
+      { id: 'e1', title: 'First post', status: 'PUBLISHED' }, { id: 'e2', title: 'Second post', status: 'PUBLISHED' }] });
+    server.use(
+      http.get(`${API}/weblogs/alpha/entries`, () => HttpResponse.json({ hasMore: false, offset: 0, limit: 200, items: [] })),
+      writing('put', '/weblogs/alpha/pages/p2/parts', () => HttpResponse.json(page({ strand: true, contentHash: 'h2' }))),
+      writing('patch', '/weblogs/alpha/pages/p2', () => HttpResponse.json(page({ strand: true, contentHash: 'h2' }))));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByText('First post');
+    await user.click(screen.getByRole('button', { name: 'Move down: First post' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Page saved.');
+    expect(writes.map((w) => `${w.method} ${w.url}`)).toEqual(['PATCH /weblogs/alpha/pages/p2', 'PUT /weblogs/alpha/pages/p2/parts']);
+    expect(writes[1]?.body).toEqual({ entries: ['e2', 'e1'] });
+  });
+
   it('empties a strand and unticks it in the right order', async () => {
     withPage({ strand: true, parts: [{ id: 'e1', title: 'First post', status: 'PUBLISHED' }] });
     server.use(
@@ -239,6 +327,8 @@ describe('PageEditor: an existing page', () => {
     server.use(
       http.get(`${API}/weblogs/alpha/entries`, () => HttpResponse.json({ hasMore: false, offset: 0, limit: 200, items: [
         { id: 'e5', title: 'Spare post', status: 'DRAFT' }] })),
+      writing('patch', '/weblogs/alpha/pages/p2', () => HttpResponse.json(page({ strand: true, contentHash: 'h2',
+        parts: [{ id: 'e1', title: 'First post', status: 'PUBLISHED' }, { id: 'e2', title: 'Second post', status: 'DRAFT' }] }))),
       writing('put', '/weblogs/alpha/pages/p2/parts', () => problem(400, 'strand.postInAnotherStrand', "Post 'e5' is already in another strand.",
         [{ field: 'entries', message: "Post 'e5' is already in another strand." }])));
     const { user } = await open('/weblogs/alpha/pages/p2');
@@ -257,9 +347,9 @@ describe('PageEditor: an existing page', () => {
     fireEvent.drop(document.querySelectorAll('.strand-part')[0] as Element);
     expect(titles()).toEqual(['Spare post', 'First post', 'Second post']);
     await user.click(screen.getByRole('button', { name: 'Save' }));
+    // The page saved first; the refused list is reported and the parts stay as the server holds them.
     expect((await screen.findAllByText("Post 'e5' is already in another strand.")).length).toBeGreaterThan(0);
-    expect(document.getElementById('page_strand_parts')).toHaveClass('is-invalid');
-    expect(writes.map((w) => w.method)).toEqual(['PUT']);
+    expect(writes.map((w) => w.method)).toEqual(['PATCH', 'PUT']);
   });
 
   it('finds posts to add by searching, not by listing the first 200', async () => {

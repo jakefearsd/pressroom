@@ -8,6 +8,7 @@ import { ApiError } from '../../api/problem';
 import { useBoot } from '../../context';
 import type { SaveState } from '../../editor/EditorSurface';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ConflictPanel, conflictHash } from '../../components/ConflictPanel';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
@@ -218,22 +219,29 @@ function PageForm({ handle, page, onSaved, afterSave }: {
     .filter((c): c is PartInfo => c !== undefined && c.status !== 'TRASHED');
 
   const save = useMutation({
-    mutationFn: async (): Promise<Saved> => {
+    mutationFn: async (overwriteHash?: string): Promise<Saved> => {
       const storedStrand = page?.strand === true;
       const storedParts = (page?.parts ?? []).map((p) => p.id ?? '');
       const partsChanged = storedParts.join(',') !== form.parts.join(',');
       const wantsStrand = form.strand && !siteSpace;
-      // A strand that is going away (or being reordered) is emptied/replaced while it still is one.
-      if (page?.id !== undefined && storedStrand && partsChanged && (wantsStrand || form.parts.length === 0)) {
+      // The one parts write that must come first: emptying a strand that is being unticked. The API refuses
+      // `strand: false` while parts remain (strand.hasParts). Every other parts write follows the page save,
+      // so a refused page save leaves the parts as they were.
+      if (page?.id !== undefined && storedStrand && partsChanged && !wantsStrand && form.parts.length === 0) {
         await call(api.PUT('/v1/weblogs/{handle}/pages/{id}/parts', {
-          params: { path: { handle, id: page.id } }, body: { entries: wantsStrand ? form.parts : [] }
+          params: { path: { handle, id: page.id } }, body: { entries: [] }
         }));
       }
       const body = writeOf(form, page, siteSpace);
+      if (overwriteHash !== undefined) {
+        body.expectedContentHash = overwriteHash;
+      }
       const saved = page?.id === undefined
         ? await call(api.POST('/v1/weblogs/{handle}/pages', { params: { path: { handle } }, body }))
         : await call(api.PATCH('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page.id } }, body }));
-      if (wantsStrand && !storedStrand && form.parts.length > 0) {
+      const newParts = wantsStrand && !storedStrand && form.parts.length > 0;
+      const reordered = wantsStrand && storedStrand && partsChanged;
+      if (newParts || reordered) {
         try {
           return { page: await call(api.PUT('/v1/weblogs/{handle}/pages/{id}/parts', {
             params: { path: { handle, id: saved.id ?? '' } }, body: { entries: form.parts }
@@ -275,15 +283,33 @@ function PageForm({ handle, page, onSaved, afterSave }: {
 
   // One save at a time: Ctrl+S pressed again before the answer (a new page would be created twice) is ignored.
   const saving = useRef(false);
-  const saveOnce = () => {
+  const saveOnce = (overwriteHash?: string) => {
     if (!saving.current) {
       saving.current = true;
-      save.mutate(undefined, { onSettled: () => { saving.current = false; } });
+      save.mutate(overwriteHash, { onSettled: () => { saving.current = false; } });
     }
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     saveOnce();
+  };
+  const currentHash = conflictHash(save.error, 'page.changed');
+  const [loadingTheirs, setLoadingTheirs] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<unknown>(null);
+  const fetchTheirs = () => call(api.GET('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page?.id ?? '' } } }));
+  const compareTheirs = async () => ({ theirs: (await fetchTheirs()).text ?? '', mine: form.text });
+  const loadTheirs = async () => {
+    setLoadingTheirs(true);
+    try {
+      const theirs = await fetchTheirs();
+      keeper.clear();
+      setLoadFailure(null);
+      onSaved({ page: theirs, messages: [t('conflict.loaded')], errors: [] });
+    } catch (failure) {
+      setLoadFailure(failure);
+    } finally {
+      setLoadingTheirs(false);
+    }
   };
   const published = page?.id !== undefined && page.status === 'PUBLISHED';
   // The server says where the page is served: a blog's front page is the blog root, the front door the site root.
@@ -299,7 +325,11 @@ function PageForm({ handle, page, onSaved, afterSave }: {
 
   return (
     <>
-      <ProblemBanner error={save.error ?? trash.error} />
+      <ProblemBanner error={loadFailure} />
+      {currentHash === undefined ? <ProblemBanner error={save.error ?? trash.error} /> : (
+        <ConflictPanel busy={save.isPending || loadingTheirs} onLoadTheirs={() => { void loadTheirs(); }}
+                       compare={compareTheirs} onOverwrite={() => { saveOnce(currentHash); }} />
+      )}
       <div className="editor-grid">
         <form id="pageEditForm" className="form-stacked editor-form" onSubmit={submit} noValidate>
           <div className="editor-main">
@@ -333,7 +363,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
             <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
                            text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
                            primaryActionKey="generic.save" saveActionKey="generic.save"
-                           onSave={saveOnce} onPublish={saveOnce}
+                           onSave={() => { saveOnce(); }} onPublish={() => { saveOnce(); }}
                            onChooseMedia={() => { setChooser('insert'); }} />
           </div>
 

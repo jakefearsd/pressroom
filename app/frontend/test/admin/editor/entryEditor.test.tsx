@@ -387,6 +387,68 @@ describe('the entry editor: refusals', () => {
     expect(titleField()).toHaveValue('Rome trip');
   });
 
+  describe('a stale edit with the server\'s current hash', () => {
+    const stale = () => {
+      let refused = false;
+      server.use(http.patch(`${API}/weblogs/:handle/entries/:id`, async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        state.requests.push({ method: 'PATCH', path: '/weblogs/alpha/entries/e1', body, search: '' });
+        if (!refused) {
+          refused = true;
+          return HttpResponse.json({ status: 409, code: 'entry.changed', detail: "The entry's text changed after it was read.", currentContentHash: 'h5' },
+            { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+        }
+        return HttpResponse.json({ ...state.entry, ...body, contentHash: 'h6' });
+      }));
+    };
+    const conflict = async () => {
+      stale();
+      open('/weblogs/alpha/entries/e1');
+      await loaded();
+      await typeInEditor(' typed');
+      await click('Save draft');
+      return screen.findByText('This was changed elsewhere since you opened it.');
+    };
+
+    it('shows the conflict panel in place of the generic banner, keeping what was typed', async () => {
+      await conflict();
+      expect(document.getElementById('errors')).toBeNull();
+      expect(cm().state.doc.toString()).toBe('Hello **Rome** typed');
+      expect(screen.getByRole('button', { name: 'Load theirs' })).toBeInTheDocument();
+    });
+
+    it('Load theirs discards my edits and the local draft and shows the server copy', async () => {
+      await conflict();
+      state.entry = { ...state.entry, text: 'Their text', contentHash: 'h5' };
+      await click('Load theirs');
+      await waitFor(() => { expect(cm().state.doc.toString()).toBe('Their text'); });
+      expect(screen.queryByText('This was changed elsewhere since you opened it.')).toBeNull();
+      expect(screen.getByText('Loaded their version. Your edits were discarded.')).toBeInTheDocument();
+      expect(Object.keys(window.localStorage).filter((k) => k.startsWith(APP_DRAFT_PREFIX))).toEqual([]);
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+    });
+
+    it('Compare shows the stored text against mine', async () => {
+      await conflict();
+      state.entry = { ...state.entry, text: 'Their text', contentHash: 'h5' };
+      await click('Compare');
+      expect(await screen.findByText('-Their text', { selector: '.diff-removed' })).toBeInTheDocument();
+      expect(screen.getByText('+Hello **Rome** typed', { selector: '.diff-added' })).toBeInTheDocument();
+    });
+
+    it('Save mine anyway sends my version against the current hash', async () => {
+      await conflict();
+      await click('Save mine anyway');
+      expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+      const patches = state.requests.filter((r) => r.method === 'PATCH');
+      expect(patches).toHaveLength(2);
+      expect(patches[0]?.body).toHaveProperty('expectedContentHash', 'h1');
+      expect(patches[1]?.body).toHaveProperty('expectedContentHash', 'h5');
+      expect(patches[1]?.body).toHaveProperty('text', 'Hello **Rome** typed');
+      expect(screen.queryByText('This was changed elsewhere since you opened it.')).toBeNull();
+    });
+  });
+
   it('shows a stale edit (409) in place and keeps what was typed', async () => {
     server.use(http.patch(`${API}/weblogs/:handle/entries/:id`, () =>
       problem(409, 'entry.changed', "The entry's text changed after it was read; get the entry again and redo the change.")));
