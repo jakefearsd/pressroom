@@ -11,11 +11,15 @@ export function Diff({ text }: { text: string }) {
   if (text === '') {
     return <p className="revision-diff-same">{t('pageEdit.revisionSame')}</p>;
   }
+  const lines = text.split('\n');
+  const firstHunk = lines.findIndex((l) => l.startsWith('@@'));
+  const hunkStart = Math.max(firstHunk, 0);
   return (
     <pre style={{ whiteSpace: 'pre-wrap' }}>
-      {text.split('\n').map((line, index) => {
-        const sign = line.startsWith('+') && !line.startsWith('+++') ? '+'
-          : line.startsWith('-') && !line.startsWith('---') ? '-' : ' ';
+      {lines.map((line, index) => {
+        // Only the `---`/`+++` lines before the first hunk are file headers; a changed line may itself start `--` or `++`.
+        const header = index < hunkStart && (line.startsWith('---') || line.startsWith('+++'));
+        const sign = header ? ' ' : line.startsWith('+') ? '+' : line.startsWith('-') ? '-' : ' ';
         const colour = DIFF_COLOURS[sign];
         return (
           <span key={index} className={sign === '+' ? 'diff-added' : sign === '-' ? 'diff-removed' : 'diff-same'}
