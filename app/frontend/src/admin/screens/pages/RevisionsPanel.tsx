@@ -1,18 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { call } from '../../api/client';
 import { usePageRevisions, type PageView } from '../../api/pages';
-import { DateTime } from '../../components/DateTime';
 import { Diff } from '../../components/Diff';
 import { ProblemBanner } from '../../components/ProblemBanner';
+import { RevisionsCard } from '../../components/revisions/RevisionsCard';
 import { useApi } from '../../context';
 import { useT } from '../../i18n/messages';
 import { invalidatePageRevisions } from '../../api/invalidate';
 
-function DiffModal({ handle, pageId, revisionId, onClose }: {
-  handle: string; pageId: string; revisionId: string; onClose: () => void;
-}) {
+/** The page's compare body: the server's diff of one revision against the page as stored. */
+function DiffBody({ handle, pageId, revisionId }: { handle: string; pageId: string; revisionId: string }) {
   const t = useT();
   const api = useApi();
   const diff = useQuery({
@@ -21,36 +19,12 @@ function DiffModal({ handle, pageId, revisionId, onClose }: {
       { params: { path: { handle, id: pageId, revisionId } } })),
     staleTime: 0
   });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); };
-  }, [onClose]);
-  return createPortal(
+  return (
     <>
-      <div id="revision-diff-modal" className="modal fade show" style={{ display: 'block' }} tabIndex={-1} role="dialog"
-           aria-modal="true" aria-labelledby="revision-diff-modal-title">
-        <div className="modal-dialog modal-lg">
-          <div className="modal-content">
-            <div className="modal-header">
-              <p id="revision-diff-modal-title" className="modal-title">{t('weblogEdit.revisionCompare')}</p>
-              <button type="button" className="btn-close" aria-label={t('generic.close')} onClick={onClose} />
-            </div>
-            <div className="modal-body" id="revisionDiffBody">
-              {diff.isPending ? t('weblogEdit.previewLoading') : null}
-              {diff.isError ? t('weblogEdit.previewFailed') : null}
-              {diff.isSuccess ? <Diff text={diff.data.diff ?? ''} /> : null}
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="modal-backdrop fade show" />
-    </>,
-    document.body
+      {diff.isPending ? t('weblogEdit.previewLoading') : null}
+      {diff.isError ? t('weblogEdit.previewFailed') : null}
+      {diff.isSuccess ? <Diff text={diff.data.diff ?? ''} /> : null}
+    </>
   );
 }
 
@@ -67,7 +41,6 @@ export function RevisionsPanel({ handle, page, onRestored }: {
   const queries = useQueryClient();
   const pageId = page.id ?? '';
   const revisions = usePageRevisions(handle, pageId);
-  const [comparing, setComparing] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const path = (revisionId: string) => ({ params: { path: { handle, id: pageId, revisionId } } });
   const refresh = () => invalidatePageRevisions(queries, handle, pageId);
@@ -91,56 +64,12 @@ export function RevisionsPanel({ handle, page, onRestored }: {
     }
   });
 
-  const list = revisions.data ?? [];
-  if (list.length === 0) {
-    return null;
-  }
   return (
-    <div id="pageRevisionsCard" className="editor-box editor-rail-extra">
-      <p className="rail-group-label">{t('pageEdit.revisions')}</p>
-      <p className="pagetip">{t('pageEdit.revisionsTip')}</p>
+    <RevisionsCard kind="page" title={t('pageEdit.revisions')} tip={t('pageEdit.revisionsTip')} revisions={revisions.data ?? []}
+                   renderDiff={(id) => <DiffBody handle={handle} pageId={pageId} revisionId={id} />}
+                   onRestore={(id) => { restore.mutate(id); }}
+                   onKeep={(id, wanted) => { keep.mutate({ revisionId: id, kept: !wanted }); }}>
       <ProblemBanner messages={messages} error={restore.error ?? keep.error} />
-      <table className="table table-sm" id="pageRevisionsTable">
-        <tbody>
-          {list.flatMap((revision) => {
-            const id = revision.id ?? '';
-            const kept = revision.kept === true;
-            return [
-              <tr key={id}>
-                <td><DateTime value={revision.created} /></td>
-                <td>{revision.creator}</td>
-                <td>
-                  <button type="button" className="btn btn-link btn-sm revision-diff-button"
-                          onClick={() => { setComparing(id); }}>
-                    {t('weblogEdit.revisionCompare')}
-                  </button>
-                </td>
-                <td>
-                  <button type="button" className="btn btn-outline-secondary btn-sm revision-restore-button"
-                          onClick={() => { restore.mutate(id); }}>
-                    {t('weblogEdit.revisionRestore')}
-                  </button>
-                </td>
-                <td>
-                  {kept ? <><span className="status-pill revision-kept-marker">{t('weblogEdit.revisionKeptLabel')}</span>{' '}</> : null}
-                  <button type="button" className="btn btn-link btn-sm revision-keep-button"
-                          onClick={() => { keep.mutate({ revisionId: id, kept }); }}>
-                    {kept ? t('weblogEdit.revisionRelease') : t('weblogEdit.revisionKeep')}
-                  </button>
-                </td>
-              </tr>,
-              ...(revision.note === undefined || revision.note === '' ? [] : [
-                <tr key={`${id}:note`} className="revision-note-row">
-                  <td colSpan={5} className="revision-note">{revision.note}</td>
-                </tr>
-              ])
-            ];
-          })}
-        </tbody>
-      </table>
-      {comparing === null ? null : (
-        <DiffModal handle={handle} pageId={pageId} revisionId={comparing} onClose={() => { setComparing(null); }} />
-      )}
-    </div>
+    </RevisionsCard>
   );
 }

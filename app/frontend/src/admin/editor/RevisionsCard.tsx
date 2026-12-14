@@ -1,29 +1,14 @@
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { DateTime } from '../components/DateTime';
+import { useEffect, useState } from 'react';
+import { RevisionsCard as SharedRevisionsCard, type RevisionRow } from '../components/revisions/RevisionsCard';
 import { useT } from '../i18n/messages';
 
-export interface RevisionRow {
-  id?: string | undefined;
-  created?: string | undefined;
-  creator?: string | undefined;
-  note?: string | undefined;
-  kept?: boolean | undefined;
-}
+export type { RevisionRow };
 
 export interface RevisionDiff {
   /** Unified diff of the revision's text against the current text ('' when the same). */
   text: string;
   title: { before: string; after: string };
   summary: { before: string; after: string };
-}
-
-interface Props {
-  revisions: readonly RevisionRow[];
-  busy: boolean;
-  onDiff: (id: string) => Promise<RevisionDiff>;
-  onRestore: (id: string) => void;
-  onKeep: (id: string, kept: boolean) => void;
 }
 
 function lineKind(line: string): 'diff-added' | 'diff-removed' | 'diff-same' {
@@ -54,85 +39,42 @@ function Section({ label, lines }: { label: string; lines: string[] }) {
 
 const changed = (side: { before: string; after: string }) => (side.before === side.after ? [] : [`-${side.before}`, `+${side.after}`]);
 
-/**
- * Every content-changing save leaves a revision: compare (a server-computed diff against the
- * entry as stored, shown in a modal), restore (itself undoable), and keep/release (a kept
- * revision is exempt from every retention limit).
- */
+interface Props {
+  revisions: readonly RevisionRow[];
+  busy: boolean;
+  onDiff: (id: string) => Promise<RevisionDiff>;
+  onRestore: (id: string) => void;
+  onKeep: (id: string, kept: boolean) => void;
+}
+
+/** The entry's compare body: asks the editor for the server-computed diff against the entry as stored. */
+function EntryDiff({ id, onDiff }: { id: string; onDiff: (id: string) => Promise<RevisionDiff> }) {
+  const t = useT();
+  const [diff, setDiff] = useState<{ state: 'loading' } | { state: 'failed' } | { state: 'ready'; value: RevisionDiff }>({ state: 'loading' });
+  useEffect(() => {
+    let live = true;
+    onDiff(id).then(
+      (value) => { if (live) { setDiff({ state: 'ready', value }); } },
+      () => { if (live) { setDiff({ state: 'failed' }); } }
+    );
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one request per compared revision, whatever the host re-renders
+  }, [id]);
+  return (
+    <>
+      {diff.state === 'loading' ? t('weblogEdit.previewLoading') : null}
+      {diff.state === 'failed' ? t('weblogEdit.previewFailed') : null}
+      {diff.state === 'ready' ? <DiffBody value={diff.value} /> : null}
+    </>
+  );
+}
+
+/** The entry editor's revisions card: the shared list over the entry's diff. */
 export function RevisionsCard({ revisions, busy, onDiff, onRestore, onKeep }: Props) {
   const t = useT();
-  const [diff, setDiff] = useState<{ state: 'loading' } | { state: 'failed' } | { state: 'ready'; value: RevisionDiff } | null>(null);
-  const compare = (id: string) => {
-    setDiff({ state: 'loading' });
-    onDiff(id).then(
-      (value) => { setDiff({ state: 'ready', value }); },
-      () => { setDiff({ state: 'failed' }); }
-    );
-  };
-  if (revisions.length === 0) {
-    return null;
-  }
   return (
-    <div id="entryRevisionsCard" className="editor-box editor-rail-extra">
-      <p className="rail-group-label">{t('weblogEdit.revisions')}</p>
-      <p className="pagetip">{t('weblogEdit.revisionsTip')}</p>
-      <table className="table table-sm" id="entryRevisionsTable">
-        <tbody>
-          {revisions.flatMap((r) => {
-            const id = r.id ?? '';
-            return [
-              <tr key={id}>
-                <td><DateTime value={r.created} /></td>
-                <td>{r.creator}</td>
-                <td>
-                  <button type="button" className="btn btn-link btn-sm revision-diff-button" onClick={() => { compare(id); }}>
-                    {t('weblogEdit.revisionCompare')}
-                  </button>
-                </td>
-                <td>
-                  <button type="button" className="btn btn-outline-secondary btn-sm revision-restore-button" disabled={busy}
-                          onClick={() => { onRestore(id); }}>
-                    {t('weblogEdit.revisionRestore')}
-                  </button>
-                </td>
-                <td>
-                  {r.kept === true ? <span className="status-pill revision-kept-marker">{t('weblogEdit.revisionKeptLabel')}</span> : null}
-                  <button type="button" className="btn btn-link btn-sm revision-keep-button" disabled={busy}
-                          onClick={() => { onKeep(id, r.kept !== true); }}>
-                    {t(r.kept === true ? 'weblogEdit.revisionRelease' : 'weblogEdit.revisionKeep')}
-                  </button>
-                </td>
-              </tr>,
-              ...(r.note === undefined || r.note === '' ? [] : [
-                <tr key={`${id}-note`} className="revision-note-row"><td colSpan={5} className="revision-note">{r.note}</td></tr>
-              ])
-            ];
-          })}
-        </tbody>
-      </table>
-      {diff === null ? null : createPortal(
-        <>
-          <div id="revision-diff-modal" className="modal fade show" style={{ display: 'block' }} tabIndex={-1}
-               role="dialog" aria-modal="true" aria-labelledby="revision-diff-modal-title">
-            <div className="modal-dialog modal-lg">
-              <div className="modal-content">
-                <div className="modal-header">
-                  <p id="revision-diff-modal-title" className="modal-title">{t('weblogEdit.revisionCompare')}</p>
-                  <button type="button" className="btn-close" aria-label={t('generic.close')} onClick={() => { setDiff(null); }} />
-                </div>
-                <div className="modal-body" id="revisionDiffBody">
-                  {diff.state === 'loading' ? t('weblogEdit.previewLoading') : null}
-                  {diff.state === 'failed' ? t('weblogEdit.previewFailed') : null}
-                  {diff.state === 'ready' ? <DiffBody value={diff.value} /> : null}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="modal-backdrop fade show" />
-        </>,
-        document.body
-      )}
-    </div>
+    <SharedRevisionsCard kind="entry" title={t('weblogEdit.revisions')} tip={t('weblogEdit.revisionsTip')} revisions={revisions}
+                         busy={busy} renderDiff={(id) => <EntryDiff id={id} onDiff={onDiff} />} onRestore={onRestore} onKeep={onKeep} />
   );
 }
 

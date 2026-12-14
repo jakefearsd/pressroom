@@ -134,3 +134,12 @@ textarea.editor-title {
     overflow: hidden;
     field-sizing: content;
 }
+
+/* A unified diff (components/Diff): one block per line, added and removed lines tinted, the rest soft. */
+.diff-lines { white-space: pre-wrap; }
+.diff-lines .diff-added,
+.diff-lines .diff-removed,
+.diff-lines .diff-same { display: block; }
+.diff-lines .diff-added { background-color: color-mix(in srgb, var(--good) 15%, var(--surface)); }
+.diff-lines .diff-removed { background-color: color-mix(in srgb, var(--bad) 15%, var(--surface)); }
+.diff-lines .diff-same { color: var(--ink-soft); }
