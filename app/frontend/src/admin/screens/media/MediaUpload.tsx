@@ -194,7 +194,7 @@ function ImportForm({ handle, dir, directories, onFolder, onImported }: {
       <div className="row mb-3">
         <label className="col-sm-3 col-form-label" htmlFor="mediaImportUrl">{t('mediaFileAdd.import.url')}</label>
         <div className="col-sm-9">
-          <input type="url" name="url" {...fields.props('url', 'form-control')} required value={url}
+          <input type="text" inputMode="url" autoComplete="off" name="url" {...fields.props('url', 'form-control')} required value={url}
                  onChange={(e) => { setUrl(e.target.value); }} />
           <FieldFeedback message={fields.message('url')} />
         </div>

@@ -68,6 +68,20 @@ describe('Import from a URL on the upload screen', () => {
     expect(screen.queryByText('Your upload was successful')).toBeNull();
   });
 
+  it('sends an address without a scheme to the server, which judges it, instead of the browser blocking it', async () => {
+    state.refusals.set('POST import', problem(400, 'media.importRefused', 'The file could not be imported.',
+      [{ field: 'url', message: 'The address must start with http:// or https://.' }]));
+    const user = userEvent.setup();
+    open();
+    const f = await form();
+    const address = f.getByLabelText('Web address of the file');
+    expect(address).toHaveAttribute('inputmode', 'url');
+    await user.type(address, 'example.com/a.jpg');
+    await user.click(f.getByRole('button', { name: 'Import' }));
+    expect(await f.findByText('The address must start with http:// or https://.')).toHaveClass('invalid-feedback');
+    expect(imports()).toHaveLength(1);
+  });
+
   it('shows a refusal that names no field in the banner', async () => {
     state.refusals.set('POST import', problem(403, 'uploads.disabled', 'Uploads are switched off.'));
     const user = userEvent.setup();
