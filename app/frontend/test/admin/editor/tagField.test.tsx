@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -33,6 +33,10 @@ describe('currentTagFragment', () => {
     expect(currentTagFragment('food Tra')).toEqual({ head: 'food ', fragment: 'tra' });
     expect(currentTagFragment('a,b')).toEqual({ head: 'a,', fragment: 'b' });
     expect(currentTagFragment('a ')).toEqual({ head: 'a ', fragment: '' });
+  });
+
+  it('reads the text before the caret only', () => {
+    expect(currentTagFragment('food tra more', 8)).toEqual({ head: 'food ', fragment: 'tra' });
   });
 });
 
@@ -123,5 +127,43 @@ describe('TagsField', () => {
     await user.type(box(), 'tr');
     expect(box()).toHaveValue('tr');
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('ignores Enter while an input method is composing', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host />);
+    await user.type(box(), 'tr');
+    await screen.findByRole('listbox');
+    await user.keyboard('{ArrowDown}');
+    fireEvent.keyDown(box(), { key: 'Enter', isComposing: true });
+    expect(box()).toHaveValue('tr');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('completes the tag at the caret in place, keeps the text after it and puts the caret after the tag', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host start="tr food" />);
+    // Typing an 'a' at offset 2 leaves "tra food" with the caret after the fragment "tra".
+    await user.type(box(), 'a', { initialSelectionStart: 2, initialSelectionEnd: 2 });
+    await user.click(await screen.findByRole('option', { name: 'travel' }));
+    expect(box()).toHaveValue('travel food');
+    expect((box() as HTMLInputElement).selectionStart).toBe('travel'.length);
+  });
+
+  it('puts the caret after the inserted tag and its space when the tag was last', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host start="food tr" />);
+    await user.type(box(), 'a');
+    await user.click(await screen.findByRole('option', { name: 'travel' }));
+    expect(box()).toHaveValue('food travel ');
+    expect((box() as HTMLInputElement).selectionStart).toBe('food travel '.length);
+  });
+
+  it('does not offer a suggestion that would push the value past the field length', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host start={`${'x'.repeat(249)} t`} />);
+    await user.type(box(), 'r');
+    const options = await screen.findAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['trek']);
   });
 });
