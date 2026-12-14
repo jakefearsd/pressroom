@@ -1,8 +1,17 @@
 # Admin UI robustness and completeness wave (0.22.5)
 
-Status: approved by Jake 2026-12-14 (all five stages, in sequence; rail grouping
-Write / Appearance / Site / Admin with Trash off the rail; release 0.22.5 pushed
-and deployed to docker1 once the whole set passes end to end).
+Status: shipped in 0.22.5 (approved by Jake 2026-12-14: all five stages, in
+sequence; rail grouping Write / Appearance / Site / Admin with Trash off the
+rail; release pushed and deployed to docker1 once the whole set passed end to
+end).
+
+Deviations decided during the work: the media library, media upload, media
+file and entries list routes are guarded at `edit_draft`, not their rail
+level, because contributors use them (read-only library, own drafts, media
+writes the API allows); the trash stays `post`. The version check of 3.3 is
+read-then-write without the row lock the entry/page guard takes (follow-up).
+Emptying a strand while unticking it still sends the parts first (the API
+refuses `strand:false` while parts remain).
 
 Source: a read-only audit of `app/frontend/src/admin` on 2026-12-14 (robustness,
 completeness against `openapi.json`, simplification). Paths below are relative to

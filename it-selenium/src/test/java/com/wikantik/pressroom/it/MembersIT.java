@@ -178,7 +178,10 @@ class MembersIT extends PressroomIT {
         BrowserHealth.current().expectRefusal("/weblogs/" + handle + "/categories");
         openPath(AdminApp.entries(handle));
         BrowserHealth.current().settle();
-        $("#entries-list-marker").shouldHave(text("No such weblog."));
+        // The route guard draws the app's not-found treatment before the screen is built, so
+        // neither the list nor its marker appears and no API call is made from it.
+        $(".empty-state").shouldHave(text("That page does not exist."));
+        $("#entries-list-marker").shouldNot(exist);
         assertTrue($$("table.pressroomtable").isEmpty(), "a removed member still sees the weblog's entries");
         assertEquals(404, apiStatus("GET", "/api/v1/weblogs/" + handle + "/entries"),
                 "a removed member still reads the weblog's entries");
