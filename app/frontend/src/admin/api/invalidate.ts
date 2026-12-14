@@ -12,7 +12,12 @@ export const invalidateCounts = (qc: QueryClient) => qc.invalidateQueries({ quer
 
 /** The entries lists and the trash of a weblog, and the counts that follow them. */
 export function invalidateEntries(qc: QueryClient, handle: string) {
-  return Promise.all([qc.invalidateQueries({ queryKey: ['entries', handle] }), invalidateCounts(qc)]);
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ['entries', handle] }),
+    // A save can add a tag the suggestions should now offer.
+    qc.invalidateQueries({ queryKey: ['tags', handle] }),
+    invalidateCounts(qc)
+  ]);
 }
 
 /** Revisions of one entry. */

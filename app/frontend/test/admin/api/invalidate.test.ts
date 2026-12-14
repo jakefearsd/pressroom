@@ -13,10 +13,10 @@ function spied() {
 }
 
 describe('cache invalidation helpers (spec 2.3)', () => {
-  it('an entry write drops the entries lists, the trash and the counts', async () => {
+  it('an entry write drops the entries lists, the trash, the tag suggestions and the counts', async () => {
     const { qc, keys } = spied();
     await invalidateEntries(qc, 'alpha');
-    expect(keys).toEqual([['entries', 'alpha'], ['me', 'weblogs']]);
+    expect(keys).toEqual([['entries', 'alpha'], ['tags', 'alpha'], ['me', 'weblogs']]);
   });
 
   it('a page write drops the page list and the page pickers', async () => {

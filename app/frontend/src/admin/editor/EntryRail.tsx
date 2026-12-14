@@ -8,6 +8,7 @@ import { StatusPill } from '../components/StatusPill';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
 import type { EntryForm, EntryView } from './entryForm';
+import { TagsField } from './TagsField';
 
 /** SeoLimits.TITLE_MAX / DESCRIPTION_MAX / DESCRIPTION_MIN: not on any API route yet, so mirrored here (a test pins the Java). */
 export const SEO_TITLE_MAX = 60;
@@ -114,8 +115,8 @@ export function PublishBox(p: PublishProps) {
 }
 
 /** Organize box: category and tags (the locale rides along untouched in the form, as the JSP's hidden input did). */
-export function OrganizeBox({ form, set, errors, categories }: {
-  form: EntryForm; set: Setter; errors: FieldErrors; categories: readonly string[];
+export function OrganizeBox({ handle, form, set, errors, categories }: {
+  handle: string; form: EntryForm; set: Setter; errors: FieldErrors; categories: readonly string[];
 }) {
   const t = useT();
   return (
@@ -126,9 +127,7 @@ export function OrganizeBox({ form, set, errors, categories }: {
               onChange={(e) => { set('category', e.target.value); }}>
         {categories.map((name) => <option key={name} value={name}>{name}</option>)}
       </select>
-      <label className="editor-field-label" htmlFor="entry_bean_tagsAsString">{t('weblogEdit.tags')}</label>
-      <input type="text" {...errors.props('tags', 'form-control')} name="bean.tagsAsString" maxLength={255}
-             value={form.tags} onChange={(e) => { set('tags', e.target.value); }} />
+      <TagsField handle={handle} value={form.tags} onChange={(next) => { set('tags', next); }} errors={errors} field="tags" />
     </div>
   );
 }

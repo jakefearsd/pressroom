@@ -77,3 +77,17 @@ export function useCommentCounts(handle: string, id: string | undefined, enabled
     }
   });
 }
+
+/**
+ * The weblog's existing tags with their counts, for the tags field's suggestions. Idle until the writer
+ * types (`enabled`): an editor that never touches the field asks nothing. A failed read only means no suggestions.
+ */
+export function useTags(handle: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['tags', handle],
+    enabled,
+    retry: false,
+    queryFn: () => call(api.GET('/v1/weblogs/{handle}/tags', { params: { path: { handle } } }))
+  });
+}

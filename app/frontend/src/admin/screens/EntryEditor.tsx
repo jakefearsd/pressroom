@@ -497,7 +497,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                         entryId={entryId}
                         onSave={(intent) => { void save(intent); }}
                         onFullPreview={() => { window.open(`${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewEntry=${encodeURIComponent(server?.anchor ?? '')}`, 'pressroom-preview'); }} />
-            <OrganizeBox form={form} set={set} errors={errors} categories={categories} />
+            <OrganizeBox handle={handle} form={form} set={set} errors={errors} categories={categories} />
             <SeoDrawer form={form} set={set} errors={errors} handle={handle} weblogName={weblog.name ?? ''}
                        snippetUrl={snippetUrl} entry={server} commentsEnabled={weblog.commentsEnabled === true}
                        canModerate={canPublish} commentCounts={counts.data} commentsHref={commentsHref}
