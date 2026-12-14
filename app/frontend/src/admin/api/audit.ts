@@ -39,12 +39,13 @@ export function useMediaAudit(handle: string, enabled = true) {
 
 /**
  * One entry's full checks, body included. Run on demand (`refetch`), never on mount, and never kept: the findings
- * describe the text as saved when they were asked for.
+ * describe the text as saved when they were asked for, so `version` (the saved entry's hash and stamp) is part of
+ * the key: a save moves it and the old findings are no longer the card's.
  */
-export function useEntrySeoChecks(handle: string, id: string) {
+export function useEntrySeoChecks(handle: string, id: string, version: string) {
   const api = useApi();
   return useQuery({
-    queryKey: ['entries', handle, 'audit-entry', id],
+    queryKey: ['entries', handle, 'audit-entry', id, version],
     enabled: false,
     gcTime: 0,
     retry: false,

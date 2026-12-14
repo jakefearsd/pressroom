@@ -507,7 +507,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                          set(`${target}Id`, '');
                          setPickedUrls((urls) => ({ ...urls, [target]: undefined }));
                        }} />
-            {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} />}
+            {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} version={`${server.contentHash ?? ''}:${server.updateTime ?? ''}`} />}
           </div>
         </form>
         {server !== undefined && status === 'PUBLISHED' ? (

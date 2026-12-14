@@ -5,11 +5,11 @@ import { useT } from '../i18n/messages';
 /**
  * "SEO checks" in the entry rail: asks the server for every check on the saved entry (body included) when the
  * writer presses Run checks, and lists each finding's message and severity. Nothing runs on open, and the answer
- * is for the text as last saved, so the card says so.
+ * is for the text as last saved, so the card says so and drops it when `version` (the saved entry's hash and stamp) moves.
  */
-export function SeoChecksCard({ handle, entryId }: { handle: string; entryId: string }) {
+export function SeoChecksCard({ handle, entryId, version }: { handle: string; entryId: string; version: string }) {
   const t = useT();
-  const checks = useEntrySeoChecks(handle, entryId);
+  const checks = useEntrySeoChecks(handle, entryId, version);
   const findings = checks.data?.findings;
   const running = checks.isFetching;
   return (
