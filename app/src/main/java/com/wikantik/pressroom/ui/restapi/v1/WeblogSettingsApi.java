@@ -18,6 +18,7 @@ import com.wikantik.pressroom.ui.controllers.WeblogSettingsRules;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.RuleProblems;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
 import com.wikantik.pressroom.ui.restapi.auth.SessionOnly;
@@ -63,6 +64,7 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
     public AdminDtos.WeblogView update(HttpServletRequest request, @RequestBody AdminDtos.WeblogPatch body)
             throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
+        ResourceVersion.require(body.expectedVersion(), AdminDtos.settingsVersion(weblog), ProblemCode.WEBLOG_CHANGED);
         Set<String> cleared = AdminDtos.WEBLOG_CLEAR.validate(body.clear(), body);
         if (body.theme() != null) {
             requireOfferedTheme(weblog, body.theme());

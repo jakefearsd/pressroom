@@ -28,6 +28,7 @@ import com.wikantik.pressroom.ui.controllers.core.CreateWeblogBean;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.FieldErrors;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.ColumnLimits;
 import com.wikantik.pressroom.ui.restapi.Paging;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
@@ -326,7 +327,13 @@ public final class AdminDtos {
                               @Schema(description = "True, and present only then, when the custom domain is "
                                       + "outside the certificate zones the operator configured (vhost.cert.zones): "
                                       + "the domain is saved, but it has no wildcard certificate here.")
-                              Boolean customDomainOutsideCertZone) {
+                              Boolean customDomainOutsideCertZone,
+                              @Schema(description = "An opaque version of the settings a PATCH can change, "
+                                      + "not of the blog's content: it does not move when an entry is "
+                                      + "published. Send it back as expectedVersion on PATCH, and the PATCH is "
+                                      + "refused with 409 weblog.changed (carrying currentVersion) if the "
+                                      + "settings changed since.")
+                              String version) {
 
         /**
          * The view for a caller below weblog admin: the contact email, creator, business and place
@@ -340,7 +347,7 @@ public final class AdminDtos {
                     entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
                     siteImages, siteLogo, favicon, editorTheme, theme, null, customDomain, icon, about,
                     newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
-                    subscribeForm, customDomainOutsideCertZone);
+                    subscribeForm, customDomainOutsideCertZone, version);
         }
     }
 
@@ -466,7 +473,12 @@ public final class AdminDtos {
                                        + "newsletterListUuid, businessId, frontPage, privacyPage, siteLogo, favicon, "
                                        + "placeType, placeLocality, placeRegion, placeCountry, placeLat with "
                                        + "placeLng, bookingUrl. Null never removes anything.")
-                               List<String> clear) {
+                               List<String> clear,
+                               @Schema(description = "The version the weblog was read with. When the settings' "
+                                       + "version differs, someone changed them since: the request is a 409 "
+                                       + "weblog.changed whose currentVersion is the stored one, and nothing is "
+                                       + "saved. Without it, the write overwrites whatever is stored.")
+                               String expectedVersion) {
     }
 
     /** What {@code clear} may name on a weblog, and how each is cleared on the settings bean. */
@@ -541,7 +553,27 @@ public final class AdminDtos {
                 weblog.getBookingUrl(), absoluteUrl,
                 SubscribeFormStatus.of(weblog, ListmonkClient.isSiteConfigured()).getKey(),
                 CustomDomainRules.isOutsideCertZones(weblog.getCustomDomain(),
-                        WebloggerConfig.getProperty("vhost.cert.zones")) ? Boolean.TRUE : null);
+                        WebloggerConfig.getProperty("vhost.cert.zones")) ? Boolean.TRUE : null,
+                settingsVersion(weblog));
+    }
+
+    /**
+     * The weblog's {@code version}: a hash of exactly the settings {@link WeblogPatch} can change, as stored.
+     * Never {@code lastModified}, which every publish moves.
+     */
+    public static String settingsVersion(Weblog weblog) {
+        SiteSettings site = weblog.siteSettings();
+        return ResourceVersion.of(weblog.getName(), weblog.getTagline(), weblog.getCopyright(),
+                weblog.getEmailAddress(), weblog.getLocale(), weblog.getTimeZone(), weblog.getEntryDisplayCount(),
+                weblog.getActive(), weblog.getCommentsEnabled(), weblog.getCommentNotify(),
+                weblog.getShowMoreFromSite(), weblog.getShareRowEnabled(), weblog.entryOrder().name(),
+                weblog.pageWidth().name(), weblog.getFrontPageId(), weblog.getPrivacyPageId(),
+                site.palette().name(), site.typePair().name(), site.header().name(), site.density().name(),
+                site.images().name(), weblog.getSiteLogoId(), weblog.getFaviconId(), weblog.getEditorTheme(),
+                weblog.getCustomDomain(), weblog.getIconPath(), weblog.getAbout(), weblog.getNewsletterListUuid(),
+                weblog.getBusiness() == null ? null : weblog.getBusiness().getId(), weblog.getPlaceType(),
+                weblog.getPlaceLocality(), weblog.getPlaceRegion(), weblog.getPlaceCountry(), weblog.getPlaceLat(),
+                weblog.getPlaceLng(), weblog.getBookingUrl());
     }
 
     /**

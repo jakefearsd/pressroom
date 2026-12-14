@@ -77,6 +77,7 @@ final class EditableFieldManifest {
                 "favicon"),
                 new TreeMap<>(Map.of(
                         "theme", "The Theme page is its own screen; the settings form does not carry it.",
+                        "expectedVersion", CONCURRENCY,
                         "clear", CLEAR)));
     }
 
@@ -135,7 +136,7 @@ final class EditableFieldManifest {
     static Resource template() {
         return new Resource("template", TemplateDtos.TemplateWrite.class, sorted(
                 "name", "description", "link", "navbar", "hidden", "contents", "contentType"),
-                new TreeMap<>());
+                new TreeMap<>(Map.of("expectedVersion", CONCURRENCY)));
     }
 
     /** The media edit form (Wave 2 of the React admin migration). */

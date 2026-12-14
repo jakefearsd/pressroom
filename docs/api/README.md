@@ -48,6 +48,20 @@ printf '%s\n' "$PASSWORD" | bin/pressroom-api auth login \
     --url https://example.com/pressroom --user admin --password-stdin
 ```
 
+## Changes since 0.22.4
+
+Additions only; a write that omits the new field behaves as it did:
+
+- `GET` of a weblog, its menu, one template and the stylesheet answer a `version`: an opaque, server-computed hash
+  of exactly the fields the matching write replaces (a weblog's settings, never its `lastModified`, so publishing
+  an entry leaves it alone). `PATCH /weblogs/{handle}`, `PUT .../menu`, `PATCH .../templates/{id}` and
+  `PUT .../stylesheet` take an optional `expectedVersion`; when it is not the current version the write stores
+  nothing and answers 409 with the new problem codes `weblog.changed`, `menu.changed`, `template.changed` and
+  `stylesheet.changed` (type `conflict`), whose `currentVersion` member is the version now stored. Send that back as
+  `expectedVersion` to overwrite on purpose. See [Errors](#errors), [Menu](#menu) and
+  [Session-only](#session-only). MCP `weblogs` `update` and `set_menu` accept `expectedVersion`; the template and
+  stylesheet routes are session-only, so not MCP.
+
 ## Changes since 0.16.3
 
 Added for the React admin screens, which use the same routes as any other client (additions only; nothing that
@@ -548,6 +562,10 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `resource.conflict` | 409 | `conflict` | The request conflicts with the resource's current state. |
 | `entry.changed` | 409 | `entry-changed` | The entry's text changed after it was read (`currentContentHash`). |
 | `page.changed` | 409 | `page-changed` | The page's text changed after it was read (`currentContentHash`). |
+| `weblog.changed` | 409 | `conflict` | The weblog's settings changed after they were read (`currentVersion`). |
+| `menu.changed` | 409 | `conflict` | The menu changed after it was read (`currentVersion`). |
+| `template.changed` | 409 | `conflict` | The template changed after it was read (`currentVersion`). |
+| `stylesheet.changed` | 409 | `conflict` | The stylesheet changed after it was read (`currentVersion`). |
 | `request.tooLarge` | 413 | `too-large` | The JSON request body is over the size limit. |
 | `request.unsupportedMediaType` | 415 | `unsupported-media-type` | The body is not `application/json`. |
 | `request.throttled` | 429 | `throttled` | Too many requests in the throttle window (see below); wait `Retry-After` seconds. |
@@ -2224,7 +2242,9 @@ A weblog's menu: the ordered items its pages show as their nav. Both routes are 
 settings are (weblog `ADMIN`, an `ADMIN`-role token; the read too). Another weblog's menu, one your token is not
 pinned to, and the site space are a 404.
 
-Both answer, and `PUT` takes, `{"items": [...]}` in menu order. `PUT` replaces the whole menu; `{"items": []}`
+Both answer, and `PUT` takes, `{"items": [...]}` in menu order. The answer also carries `version`, an opaque hash of
+the stored items; send it back as `expectedVersion` on `PUT` and the write is refused with 409 `menu.changed`
+(carrying `currentVersion`, nothing stored) when the menu changed since you read it. Omitted, `PUT` overwrites. `PUT` replaces the whole menu; `{"items": []}`
 removes it, and the weblog shows its default nav again (its published nav pages, its posts and its categories).
 A saved menu changes the next render of every page. Each item:
 
@@ -2709,6 +2729,11 @@ but the site has no newsletter service) and `customDomainOutsideCertZone` (`true
 present only then, when the custom domain is saved but sits outside the operator's
 `vhost.cert.zones`, so it has no wildcard certificate here).
 
+**`version` and `expectedVersion`.** The weblog view carries `version`, an opaque hash of the settings `PATCH` can
+change (not of its content: `lastModified`, which every publish moves, is not part of it). Send it back as
+`expectedVersion` and the `PATCH` is a 409 `weblog.changed`, with `currentVersion` and nothing stored, if the
+settings changed since you read them. Omitted, the `PATCH` is unguarded as before.
+
 **`theme` switches the blog's shared theme**, by the rule the Theme page
 applies: an enabled theme, never `frontpage` (the site-wide aggregator
 theme) unless the blog is already on it. A theme that is not offered is a
@@ -3080,8 +3105,8 @@ call them. A caller who may not see the weblog still gets the 404 every weblog r
 | `DELETE /v1/weblogs/{handle}/members/{userName}` | Remove a member. 204. | admin |
 | `POST /v1/weblogs/{handle}/themes/custom` | Switch to a custom theme (one way), optionally importing a shared theme's templates: `{importTheme}`. | admin |
 | `GET`, `POST /v1/weblogs/{handle}/templates` | List the weblog's templates (with `availableActions`, the kinds that may be added now); add one: `{name, action}`, 201. | admin |
-| `GET`, `PATCH`, `DELETE /v1/weblogs/{handle}/templates/{id}` | Read one (with its `contents`), change `{contents, contentType, and, for a custom one, name, description, link, navbar, hidden}` (an empty `contentType` lets the engine choose), delete it (204). | admin |
-| `GET`, `PUT`, `DELETE /v1/weblogs/{handle}/stylesheet` | The weblog's own stylesheet: its state (`exists`, `customTheme`, `sharedThemeStylesheet`, `contents`), save `{contents}`, delete the copy (shared theme only). | admin |
+| `GET`, `PATCH`, `DELETE /v1/weblogs/{handle}/templates/{id}` | Read one (with its `contents`), change `{contents, contentType, and, for a custom one, name, description, link, navbar, hidden}` (an empty `contentType` lets the engine choose), delete it (204). A single read carries `version`; `PATCH` takes an optional `expectedVersion` (409 `template.changed` with `currentVersion` when stale). | admin |
+| `GET`, `PUT`, `DELETE /v1/weblogs/{handle}/stylesheet` | The weblog's own stylesheet: its state (`exists`, `customTheme`, `sharedThemeStylesheet`, `contents`, `version`), save `{contents, expectedVersion?}` (409 `stylesheet.changed` with `currentVersion` when `expectedVersion` is stale), delete the copy (shared theme only). | admin |
 | `POST /v1/weblogs/{handle}/stylesheet/copy-from-shared`, `/revert` | Copy the shared theme's stylesheet to edit it, or reset the copy to the theme's text (shared theme only). | admin |
 | `GET /v1/weblogs/{handle}/submissions[?offset=&limit=]` | The contact-form inbox, newest first (default page 30, at most 200): `{items, offset, limit, hasMore, total}`, each message `{id, name, email, subject, message, pageSlug, entryAnchor, created, unread}` (`unread` is true until the inbox has been opened with it on screen). | post |
 | `POST /v1/weblogs/{handle}/submissions/read` | Mark messages read for every member of the weblog: body `{"ids":[...]}`, 204. Ids that are not this weblog's are ignored, never an error. Session only. | post |

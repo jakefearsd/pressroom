@@ -12,6 +12,7 @@ import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.FieldErrors;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
 import com.wikantik.pressroom.ui.restapi.dto.MenuDtos;
 import com.wikantik.pressroom.util.cache.CacheManager;
@@ -51,7 +52,7 @@ public class MenuApi extends BaseApiController implements UISecurityEnforced {
     @Operation(operationId = "menuReplace",
             summary = "Replace the weblog's whole menu; an empty list removes it. Answers the stored menu.")
     @PutMapping("")
-    public MenuDtos.Menu replace(HttpServletRequest request, @RequestBody MenuDtos.Menu body)
+    public MenuDtos.Menu replace(HttpServletRequest request, @RequestBody MenuDtos.MenuWrite body)
             throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
         if (body.items() == null) {
@@ -65,6 +66,9 @@ public class MenuApi extends BaseApiController implements UISecurityEnforced {
         }
         errors.throwIfAny();
 
+        ResourceVersion.require(body.expectedVersion(),
+                MenuDtos.toView(weblogger.getWeblogMenuManager().getMenu(weblog)).version(),
+                ProblemCode.MENU_CHANGED);
         weblogger.getWeblogMenuManager().replaceMenu(weblog, MenuRules.rows(body.items()));
         weblogger.flush();
         CacheManager.invalidate(weblog);

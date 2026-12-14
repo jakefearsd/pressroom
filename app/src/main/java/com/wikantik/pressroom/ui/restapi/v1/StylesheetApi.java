@@ -10,6 +10,7 @@ import com.wikantik.pressroom.pojos.WeblogTemplate;
 import com.wikantik.pressroom.ui.controllers.ThemeStylesheets;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.auth.SessionOnly;
 import com.wikantik.pressroom.ui.restapi.dto.TemplateDtos;
 import org.springframework.http.ResponseEntity;
@@ -50,7 +51,10 @@ public class StylesheetApi extends WeblogAdminApi {
         if (body.contents() == null) {
             throw ApiException.problemOnField("contents", ProblemCode.FIELD_REQUIRED, "contents");
         }
-        ThemeStylesheets.save(weblogger, requireStylesheet(weblog), body.contents());
+        WeblogTemplate own = requireStylesheet(weblog);
+        ResourceVersion.require(body.expectedVersion(),
+                TemplateDtos.stylesheetVersion(ThemeStylesheets.contents(own)), ProblemCode.STYLESHEET_CHANGED);
+        ThemeStylesheets.save(weblogger, own, body.contents());
         return view(weblog);
     }
 
@@ -90,7 +94,8 @@ public class StylesheetApi extends WeblogAdminApi {
         boolean shared = ThemeStylesheets.sharedThemeHasStylesheet(weblogger, weblog);
         return new TemplateDtos.StylesheetView(own != null, ThemeStylesheets.isCustomTheme(weblog), shared,
                 own == null ? null : ThemeStylesheets.contents(own),
-                own == null || own.getLastModified() == null ? null : own.getLastModified().toInstant());
+                own == null || own.getLastModified() == null ? null : own.getLastModified().toInstant(),
+                own == null ? null : TemplateDtos.stylesheetVersion(ThemeStylesheets.contents(own)));
     }
 
     private WeblogTemplate requireStylesheet(Weblog weblog) throws WebloggerException {

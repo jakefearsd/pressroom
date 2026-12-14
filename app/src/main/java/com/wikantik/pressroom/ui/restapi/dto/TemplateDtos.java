@@ -7,6 +7,7 @@ import java.util.List;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.TemplateRendition.RenditionType;
 import com.wikantik.pressroom.pojos.WeblogTemplate;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 
 /** A weblog's own templates and stylesheet, for the session-only routes (SA-18). */
 public final class TemplateDtos {
@@ -37,7 +38,19 @@ public final class TemplateDtos {
             boolean required,
             Instant lastModified,
             @Schema(description = "The template's markup; present when one template is read, not in the list.")
-            String contents) {
+            String contents,
+            @Schema(description = "An opaque version of the fields a PATCH replaces (name, description, link, "
+                    + "flags, content type and markup); present when one template is read, not in the list. "
+                    + "Send it back as expectedVersion on PATCH, and the PATCH is refused with 409 "
+                    + "template.changed (carrying currentVersion) if the template changed since.")
+            String version) {
+    }
+
+    /** The template's version: a hash of everything {@link TemplateWrite} replaces, as stored. */
+    public static String version(WeblogTemplate t) throws WebloggerException {
+        var standard = t.getTemplateRendition(RenditionType.STANDARD);
+        return ResourceVersion.of(t.getName(), t.getDescription(), t.getLink(), t.isNavbar(), t.isHidden(),
+                t.getOutputContentType(), standard == null ? null : standard.getTemplate());
     }
 
     public static TemplateView toView(WeblogTemplate t, boolean withContents) throws WebloggerException {
@@ -48,7 +61,8 @@ public final class TemplateDtos {
         }
         return new TemplateView(t.getId(), t.getName(), t.getAction().name(), t.getDescription(), t.getLink(),
                 t.isNavbar(), t.isHidden(), t.getOutputContentType(), t.isRequired(),
-                t.getLastModified() == null ? null : t.getLastModified().toInstant(), contents);
+                t.getLastModified() == null ? null : t.getLastModified().toInstant(), contents,
+                withContents ? version(t) : null);
     }
 
     /** The Templates screen: the weblog's templates and the kinds it may add. */
@@ -83,7 +97,12 @@ public final class TemplateDtos {
             @Schema(description = "The template's markup.")
             String contents,
             @Schema(description = "The output content type; empty string lets the engine choose.")
-            String contentType) {
+            String contentType,
+            @Schema(description = "The version the template was read with. When its version differs, someone "
+                    + "changed the template since: the request is a 409 template.changed whose currentVersion "
+                    + "is the stored one, and nothing is saved. Without it, the write overwrites whatever is "
+                    + "stored.")
+            String expectedVersion) {
     }
 
     /** The Stylesheet screen's facts. */
@@ -100,12 +119,26 @@ public final class TemplateDtos {
             boolean sharedThemeStylesheet,
             @Schema(description = "The stylesheet's CSS; absent when the weblog has none of its own.")
             String contents,
-            Instant lastModified) {
+            Instant lastModified,
+            @Schema(description = "An opaque version of the stylesheet's CSS; absent when the weblog has none of "
+                    + "its own. Send it back as expectedVersion on PUT, and the PUT is refused with 409 "
+                    + "stylesheet.changed (carrying currentVersion) if the CSS changed since.")
+            String version) {
     }
 
     /** The CSS to store. */
     public record StylesheetWrite(
             @Schema(description = "The stylesheet's CSS. Required.")
-            String contents) {
+            String contents,
+            @Schema(description = "The version the stylesheet was read with. When its version differs, someone "
+                    + "changed the CSS since: the request is a 409 stylesheet.changed whose currentVersion is "
+                    + "the stored one, and nothing is saved. Without it, the write overwrites whatever is "
+                    + "stored.")
+            String expectedVersion) {
+    }
+
+    /** The stylesheet's version: a hash of the CSS, which is all a PUT replaces. */
+    public static String stylesheetVersion(String contents) {
+        return ResourceVersion.of(contents);
     }
 }

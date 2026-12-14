@@ -19,6 +19,7 @@ import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.body;
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.refused;
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -210,5 +211,47 @@ class StylesheetApiTest {
         JsonNode reverted = body(t.send(post(URL + "/revert"), null));
         assertTrue(reverted.path("exists").asBoolean());
         assertEquals("shared {}", reverted.path("contents").asString());
+    }
+
+    // ---- version / expectedVersion (admin UI robustness wave, 3.3)
+
+    private String sheetVersion() throws Exception {
+        return body(t.send(get(URL), null)).path("version").asString();
+    }
+
+    @Test
+    void theViewCarriesAVersionOnlyWhileTheWeblogHoldsACopyAndItFollowsTheCss() throws Exception {
+        assertTrue(body(t.send(get(URL), null)).path("version").isMissingNode(), "no copy, no version");
+        hasOwn();
+        String version = sheetVersion();
+        assertTrue(version.matches("[0-9a-f]{64}"), version);
+        assertEquals(version, sheetVersion());
+
+        t.send(put(URL), "{\"contents\":\"changed {}\"}");
+
+        assertNotEquals(version, sheetVersion());
+    }
+
+    @Test
+    void aMatchingExpectedVersionSavesAndAStaleOneIs409WithNothingStored() throws Exception {
+        hasOwn();
+        String version = sheetVersion();
+        assertEquals(200, status(t.send(put(URL), "{\"contents\":\"a {}\",\"expectedVersion\":\""
+                + version + "\"}")));
+        String current = sheetVersion();
+
+        var stale = t.send(put(URL), "{\"contents\":\"b {}\",\"expectedVersion\":\"" + version + "\"}");
+
+        refused(stale, 409, "stylesheet.changed");
+        assertEquals(current, body(stale).path("currentVersion").asString());
+        assertEquals("a {}", own.getTemplateRendition(RenditionType.STANDARD).getTemplate());
+        verify(weblogs, org.mockito.Mockito.times(1)).saveTemplate(own);
+    }
+
+    @Test
+    void anOmittedExpectedVersionSavesAsBefore() throws Exception {
+        hasOwn();
+        assertEquals(200, status(t.send(put(URL), "{\"contents\":\"z {}\"}")));
+        verify(weblogs).saveTemplate(own);
     }
 }

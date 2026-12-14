@@ -17,6 +17,7 @@ import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ColumnLimits;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
 import com.wikantik.pressroom.ui.restapi.ProblemMessages;
+import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.RuleProblems;
 import com.wikantik.pressroom.ui.restapi.auth.SessionOnly;
 import com.wikantik.pressroom.ui.restapi.dto.TemplateDtos;
@@ -92,6 +93,7 @@ public class TemplatesApi extends WeblogAdminApi {
             @RequestBody TemplateDtos.TemplateWrite body) throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
         WeblogTemplate template = requireTemplate(request, id);
+        ResourceVersion.require(body.expectedVersion(), TemplateDtos.version(template), ProblemCode.TEMPLATE_CHANGED);
 
         // The edit form's own bean carries the change, so the form's copyTo stores it.
         TemplateEditBean bean = new TemplateEditBean();

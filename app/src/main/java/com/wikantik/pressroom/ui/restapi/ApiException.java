@@ -47,6 +47,8 @@ public final class ApiException extends RuntimeException {
     private final boolean detailJoinsFields;
     /** The problem's currentContentHash extension member; null on every problem but entry- and page-changed. */
     private final String currentContentHash;
+    /** The problem's currentVersion extension member; null on every problem but the four whole-object *.changed. */
+    private final String currentVersion;
 
     /**
      * One field's problem: keyed (a code and its arguments) or a literal
@@ -83,6 +85,7 @@ public final class ApiException extends RuntimeException {
         this.fields = b.fields;
         this.detailJoinsFields = b.detailJoinsFields;
         this.currentContentHash = b.currentContentHash;
+        this.currentVersion = b.currentVersion;
     }
 
     /** The pieces of a problem, so each factory names only the ones it sets. */
@@ -96,6 +99,7 @@ public final class ApiException extends RuntimeException {
         private List<FieldProblem> fields;
         private boolean detailJoinsFields;
         private String currentContentHash;
+        private String currentVersion;
         private Throwable cause;
 
         private Builder(ProblemCode code) {
@@ -131,6 +135,11 @@ public final class ApiException extends RuntimeException {
 
         private Builder hash(String hash) {
             this.currentContentHash = hash;
+            return this;
+        }
+
+        private Builder version(String version) {
+            this.currentVersion = version;
             return this;
         }
 
@@ -345,6 +354,15 @@ public final class ApiException extends RuntimeException {
     }
 
     /**
+     * A 409 for a whole-object save (weblog settings, menu, template, stylesheet) whose {@code expectedVersion} is
+     * not the version now stored. {@code code} is that resource's {@code *.changed} code and {@code
+     * currentVersion} the version now stored, so a caller that means to overwrite can send it back.
+     */
+    public static ApiException versionChanged(ProblemCode code, String currentVersion) {
+        return new Builder(code).keyed().version(currentVersion).build();
+    }
+
+    /**
      * The opaque 500: fixed text, because an unexpected exception's message
      * routinely carries schema names, file paths and connection strings. The
      * cause belongs in the log, never in the body.
@@ -435,7 +453,7 @@ public final class ApiException extends RuntimeException {
         } else {
             detail = args == null ? getMessage() : renderer.render(code, args);
         }
-        return new ApiProblem(type, title, status, detail, instance, errors, currentContentHash, wireCode());
+        return new ApiProblem(type, title, status, detail, instance, errors, currentContentHash, currentVersion, wireCode());
     }
 
     /** One field error lends the problem its code; several make it {@code request.invalidFields}. */

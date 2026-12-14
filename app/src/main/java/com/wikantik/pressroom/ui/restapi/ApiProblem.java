@@ -9,7 +9,10 @@ import java.util.List;
  * carries no empty "errors": [] and no null detail. {@code
  * currentContentHash} is an extension member, set only on a 409
  * entry-changed or page-changed: the hash of the text now stored, which the
- * caller's {@code expectedContentHash} did not match.
+ * caller's {@code expectedContentHash} did not match. {@code currentVersion}
+ * is the same for the whole-object saves (weblog, menu, template, stylesheet):
+ * the version now stored, which the caller's {@code expectedVersion} did not
+ * match.
  *
  * <p>{@code code} is the extension member a client branches on (a {@link
  * ProblemCode}), never null on a body this API builds. It is the last member
@@ -40,6 +43,10 @@ public record ApiProblem(
         @Schema(description = "On an entry-changed or page-changed 409: the hash of the text now stored, which "
                 + "the request's expectedContentHash did not match.")
         String currentContentHash,
+        @Schema(description = "On a weblog.changed, menu.changed, template.changed or stylesheet.changed 409: the "
+                + "version now stored, which the request's expectedVersion did not match. Send it as "
+                + "expectedVersion to overwrite on purpose.")
+        String currentVersion,
         @Schema(description = CODE_DESCRIPTION, requiredMode = Schema.RequiredMode.REQUIRED)
         String code) {
 

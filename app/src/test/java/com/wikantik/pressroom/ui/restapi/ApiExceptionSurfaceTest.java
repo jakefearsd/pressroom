@@ -49,6 +49,8 @@ class ApiExceptionSurfaceTest {
                 // the hash is the currentContentHash extension member, not the detail
                 "entryChanged(String)",
                 "pageChanged(String)",
+                // the version is the currentVersion extension member, not the detail
+                "versionChanged(ProblemCode,String)",
                 "internalError()",
                 "unsupportedMediaType()",
                 "notAcceptable()")), factories);

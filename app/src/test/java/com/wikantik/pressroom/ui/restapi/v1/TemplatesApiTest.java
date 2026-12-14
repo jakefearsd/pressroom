@@ -19,6 +19,7 @@ import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.body;
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.refused;
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -267,5 +268,48 @@ class TemplatesApiTest {
 
         assertEquals("About us", view.path("name").asString());
         assertEquals("<p>new</p>", view.path("contents").asString());
+    }
+
+    // ---- version / expectedVersion (admin UI robustness wave, 3.3)
+
+    private String templateVersion() throws Exception {
+        return body(t.send(get(URL + "/tpl-1"), null)).path("version").asString();
+    }
+
+    @Test
+    void aTemplateCarriesAVersionThatFollowsWhatTheWriteReplaces() throws Exception {
+        String version = templateVersion();
+        assertTrue(version.matches("[0-9a-f]{64}"), version);
+        assertEquals(version, templateVersion(), "stable while nothing changes");
+        assertTrue(body(t.send(get(URL), null)).path("items").path(0).path("version").isMissingNode(),
+                "the list carries no markup, so no version");
+
+        t.send(patch(URL + "/tpl-1"), "{\"contents\":\"<p>new</p>\"}");
+
+        assertNotEquals(version, templateVersion());
+    }
+
+    @Test
+    void aMatchingExpectedVersionSavesAndAStaleOneIs409WithNothingStored() throws Exception {
+        String version = templateVersion();
+        var saved = t.send(patch(URL + "/tpl-1"), "{\"contents\":\"<p>a</p>\",\"expectedVersion\":\""
+                + version + "\"}");
+        assertEquals(200, status(saved));
+        String current = templateVersion();
+        assertNotEquals(version, current);
+
+        var stale = t.send(patch(URL + "/tpl-1"), "{\"contents\":\"<p>b</p>\",\"expectedVersion\":\""
+                + version + "\"}");
+
+        refused(stale, 409, "template.changed");
+        assertEquals(current, body(stale).path("currentVersion").asString());
+        assertEquals("<p>a</p>", custom.getTemplateRendition(RenditionType.STANDARD).getTemplate());
+        verify(weblogs, org.mockito.Mockito.times(1)).saveTemplate(custom);
+    }
+
+    @Test
+    void anOmittedExpectedVersionSavesAsBefore() throws Exception {
+        assertEquals(200, status(t.send(patch(URL + "/tpl-1"), "{\"contents\":\"<p>x</p>\"}")));
+        verify(weblogs).saveTemplate(custom);
     }
 }

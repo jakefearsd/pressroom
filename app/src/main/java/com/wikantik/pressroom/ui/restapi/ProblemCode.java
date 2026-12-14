@@ -45,6 +45,14 @@ public enum ProblemCode {
     RESOURCE_CONFLICT("resource.conflict", ProblemType.CONFLICT, 0),
     ENTRY_CHANGED("entry.changed", ProblemType.ENTRY_CHANGED, 0),
     PAGE_CHANGED("page.changed", ProblemType.PAGE_CHANGED, 0),
+    /** A weblog PATCH's {@code expectedVersion} is not the settings' version now ({@code currentVersion}). */
+    WEBLOG_CHANGED("weblog.changed", ProblemType.CONFLICT, 0),
+    /** A menu PUT's {@code expectedVersion} is not the menu's version now ({@code currentVersion}). */
+    MENU_CHANGED("menu.changed", ProblemType.CONFLICT, 0),
+    /** A template PATCH's {@code expectedVersion} is not the template's version now ({@code currentVersion}). */
+    TEMPLATE_CHANGED("template.changed", ProblemType.CONFLICT, 0),
+    /** A stylesheet PUT's {@code expectedVersion} is not the stylesheet's version now ({@code currentVersion}). */
+    STYLESHEET_CHANGED("stylesheet.changed", ProblemType.CONFLICT, 0),
     /** {0}: the byte limit, as digits. */
     REQUEST_TOO_LARGE("request.tooLarge", ProblemType.TOO_LARGE, 1),
     REQUEST_UNSUPPORTED_MEDIA_TYPE("request.unsupportedMediaType", ProblemType.UNSUPPORTED_MEDIA_TYPE, 0),
