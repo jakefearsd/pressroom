@@ -354,6 +354,18 @@ describe('Media library folders', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('A folder cannot be named default.');
   });
 
+  it('offers Try again for a read that failed, but not for a refused create (it would refetch, not retry the create)', async () => {
+    state.refusals.set('GET dirs', problem(409, 'library.unreadable', 'The folders could not be read.'));
+    state.refusals.set('POST dirs', problem(400, 'directory.nameReserved', 'A folder cannot be named default.', [{ field: 'name', message: 'reserved' }]));
+    open();
+    expect(await screen.findByText('The folders could not be read.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Folder name'), 'default');
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByText('A folder cannot be named default.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('offers no Delete folder on the default folder, even when it is empty', async () => {
     state.files = [];
     open();

@@ -258,7 +258,8 @@ export function MediaLibrary() {
     <>
       <PageTitle>{t('mediaFileView.title')}</PageTitle>
       <ProblemBanner messages={messages} errors={errors} error={problem ?? dirs.error ?? list.error}
-                     onRetry={dirs.data === undefined ? retryOf(dirs) : retryOf(list)} />
+                     // Try again only for a read's own error: after a refused write it would refetch a query, not retry the write.
+                     onRetry={problem !== null ? undefined : dirs.data === undefined ? retryOf(dirs) : retryOf(list)} />
       <PendingLine query={dirs} />
 
       <div className="media-tools">

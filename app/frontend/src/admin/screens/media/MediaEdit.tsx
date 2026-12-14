@@ -163,7 +163,7 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
       setError(failure);
       setSaving(false);
       if (replaced) {
-        await actions.refresh();
+        await actions.refresh().catch(() => undefined);
         setVersion((v) => v + 1);
       }
     }

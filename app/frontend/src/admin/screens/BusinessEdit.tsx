@@ -99,7 +99,7 @@ export function BusinessEdit() {
     <>
       {leave.dialog}
       <PageTitle>{t('businesses.title')}</PageTitle>
-      <ProblemBanner error={existing.error ?? save.error} onRetry={retryOf(existing)} />
+      <ProblemBanner error={existing.error ?? save.error} onRetry={existing.error === null ? undefined : retryOf(existing)} />
       <p className="subtitle">{editingId === undefined ? t('businesses.edit.titleNew') : t('businesses.edit.titleEdit')}</p>
       {/* No form until the stored business is here: a Save before it loaded sent every field empty (and cleared them), and for an
           unknown id there is nothing to save onto. */}

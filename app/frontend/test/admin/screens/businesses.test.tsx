@@ -176,6 +176,16 @@ describe('Business edit', () => {
     expect(screen.queryByText('Business saved.')).not.toBeInTheDocument();
   });
 
+  it('offers no Try again for a refused save: it would refetch a business, not retry the save', async () => {
+    server.use(http.post(`${API}/admin/businesses`, () => HttpResponse.json({ code: 'business.nameInUse', detail: 'That name is taken.' }, { status: 409 })));
+    const user = userEvent.setup({ delay: null });
+    renderRoutes(siteAdminRoutes, '/admin/businesses/new', { boot: adminBoot });
+    await user.type(await screen.findByLabelText('Name'), 'X');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findAllByText('That name is taken.')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('cancels back to the list', async () => {
     renderRoutes(siteAdminRoutes, '/admin/businesses/new', { boot: adminBoot });
     expect(await screen.findByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/admin/businesses');
