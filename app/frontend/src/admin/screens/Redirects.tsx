@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { call } from '../api/client';
 import { invalidateRedirects } from '../api/invalidate';
-import { ApiError } from '../api/problem';
 import { useRedirects, type RedirectView } from '../api/redirects';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DateTime } from '../components/DateTime';
@@ -18,25 +17,6 @@ import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
 import { useBusy } from '../lib/useBusy';
 import { useHandle } from './people/shared';
-
-/** The request field each refusal is about, for the refusals that come without a field entry of their own. */
-const REFUSED_FIELD: Readonly<Record<string, 'source' | 'target'>> = {
-  'redirect.sourceInUse': 'source',
-  'redirect.sourceIsTarget': 'source',
-  'redirect.targetIsSource': 'target',
-  'redirect.targetRedirected': 'target'
-};
-
-/** The refusal with its field named: a server refusal that names none gets the one its code is about. */
-function withField(error: unknown): unknown {
-  if (error instanceof ApiError && error.fieldErrors.length === 0) {
-    const field = REFUSED_FIELD[error.code];
-    if (field !== undefined) {
-      return new ApiError(error.status, error.code, error.detail, [{ field, message: error.detail }]);
-    }
-  }
-  return error;
-}
 
 /** A weblog's redirect rules: list, add (source and target), remove. There is no edit verb. */
 export function Redirects() {
@@ -129,8 +109,7 @@ function AddDialog({ handle, onAdded, onCancel }: { handle: string; onAdded: (so
   const [target, setTarget] = useState('');
   const [error, setError] = useState<unknown>(null);
   const saving = useBusy();
-  const shown = withField(error);
-  const fields = useFieldErrors(shown, (field) => (field === 'source' || field === 'target' ? IDS[field] : field));
+  const fields = useFieldErrors(error, (field) => (field === 'source' || field === 'target' ? IDS[field] : field));
 
   const save = () => saving.once(async () => {
     setError(null);
@@ -159,7 +138,7 @@ function AddDialog({ handle, onAdded, onCancel }: { handle: string; onAdded: (so
   return (
     <FormDialog title={t('redirects.add.title')} saveLabel={t('generic.save')} pending={saving.busy}
                 onSave={() => { void save(); }} onCancel={onCancel}
-                note={shown === null ? undefined : <p id="feedback-area-add" role="alert" style={{ color: 'var(--bad)' }}>{failureText(shown)}</p>}>
+                note={error === null ? undefined : <p id="feedback-area-add" role="alert" style={{ color: 'var(--bad)' }}>{failureText(error)}</p>}>
       <form id="redirectAddForm" className="form-stacked" onSubmit={(event) => { event.preventDefault(); }}>
         {field('source', t('redirects.source'), t('redirects.add.sourceHelp'), source, setSource)}
         {field('target', t('redirects.target'), t('redirects.add.targetHelp'), target, setTarget)}

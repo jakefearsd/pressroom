@@ -27,6 +27,8 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogRedirect;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -314,5 +316,54 @@ class RedirectsApiTest {
 
         org.junit.jupiter.api.Assertions.assertTrue(body.contains("field.tooLong") && body.contains("target"), body);
         verify(weblogger.getWeblogRedirectManager(), never()).saveRedirect(any());
+    }
+
+    /**
+     * Every refusal the manager makes about one of the two paths names that path's field, the way the missing and
+     * too-long refusals do, so a client marks the field without a table of codes of its own.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "PATH_REQUIRED, source, source", "PATH_REQUIRED, target, target",
+        "PATH_NOT_RELATIVE, source, source", "PATH_NOT_RELATIVE, target, target",
+        "PATH_HAS_QUERY, target, target", "PATH_HAS_BACKSLASH, source, source",
+        "PATH_HAS_CONTROL_CHARACTERS, target, target",
+        "SOURCE_EXISTS, source, source", "SOURCE_IS_TARGET, source, source",
+        "TARGET_IS_SOURCE, target, target", "TARGET_REDIRECTED, target, target"
+    })
+    void aRefusalNamesTheFieldItIsAbout(RedirectRefusedException.Reason reason, String label, String field)
+            throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        boolean pathReason = reason.name().startsWith("PATH_");
+        WeblogRedirectManager redirectManager = weblogger.getWeblogRedirectManager();
+        doThrow(new RedirectRefusedException("refused", reason, pathReason ? new String[] {label, "/x"} : new String[] {"/x"}))
+                .when(redirectManager).saveRedirect(any());
+
+        mockMvc(controllerFor(weblogger))
+                .perform(post("/v1/weblogs/myblog/redirects")
+                        .requestAttr("actionWeblog", weblog)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":\"/a\",\"target\":\"/b\"}"))
+                .andExpect(errorFieldIs(field));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"WEBLOG_REQUIRED", "PATH_REQUIRED"})
+    void aRefusalAboutNoFieldNamesNone(RedirectRefusedException.Reason reason) throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("myblog");
+        WeblogRedirectManager redirectManager = weblogger.getWeblogRedirectManager();
+        doThrow(new RedirectRefusedException("refused", reason))
+                .when(redirectManager).saveRedirect(any());
+
+        String body = mockMvc(controllerFor(weblogger))
+                .perform(post("/v1/weblogs/myblog/redirects")
+                        .requestAttr("actionWeblog", weblog)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\":\"/a\",\"target\":\"/b\"}"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertFalse(body.contains("\"errors\""), body);
     }
 }

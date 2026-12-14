@@ -103,7 +103,11 @@ public class RedirectsApi extends BaseApiController implements UISecurityEnforce
         try {
             weblogger.getWeblogRedirectManager().saveRedirect(rule);
         } catch (RedirectRefusedException refusal) {
-            throw ApiException.problem(code(refusal.reason()), refusal, refusal.args().toArray(String[]::new));
+            String[] args = refusal.args().toArray(String[]::new);
+            String field = field(refusal.reason(), args);
+            throw field == null
+                    ? ApiException.problem(code(refusal.reason()), refusal, args)
+                    : ApiException.problemOnField(field, code(refusal.reason()), refusal, args);
         }
         weblogger.flush();
 
@@ -137,6 +141,21 @@ public class RedirectsApi extends BaseApiController implements UISecurityEnforce
             throw ApiException.problem(ProblemCode.REDIRECT_NOT_FOUND);
         }
         return rule;
+    }
+
+    /**
+     * The request field a refusal is about, so it is reported on that field like the missing and too-long refusals;
+     * {@code null} for the one that is about neither ({@code WEBLOG_REQUIRED}). The path refusals carry which path
+     * ({@code source} or {@code target}) as their first argument.
+     */
+    private static String field(RedirectRefusedException.Reason reason, String[] args) {
+        return switch (reason) {
+            case WEBLOG_REQUIRED -> null;
+            case PATH_REQUIRED, PATH_NOT_RELATIVE, PATH_HAS_QUERY, PATH_HAS_BACKSLASH, PATH_HAS_CONTROL_CHARACTERS ->
+                    args.length > 0 && ("source".equals(args[0]) || "target".equals(args[0])) ? args[0] : null;
+            case SOURCE_EXISTS, SOURCE_IS_TARGET -> "source";
+            case TARGET_IS_SOURCE, TARGET_REDIRECTED -> "target";
+        };
     }
 
     /** The code of a refusal's reason: exhaustive, so a new reason does not compile without one. */

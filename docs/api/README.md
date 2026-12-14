@@ -2213,7 +2213,9 @@ query strings in either path, duplicate sources, and anything that would
 chain two rules together are refused as 400s (a duplicate source,
 `redirect.sourceInUse`, as a 409) with the reason in the body, each with its
 own `code` (`redirect.pathNotRelative`, `redirect.sourceInUse`, ...; see
-[Errors](#errors)). There is no update verb: delete and recreate.
+[Errors](#errors)). Each refusal about one of the two paths also carries an
+`errors` entry naming that field, `source` or `target`, so a client can mark
+the field without a table of codes. There is no update verb: delete and recreate.
 
 > **Changed in 0.16.0: a duplicate source is a 409, not a 400.**
 > `redirect.sourceInUse` now answers 409 Conflict, like every other `*.inUse`

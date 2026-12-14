@@ -71,7 +71,7 @@ describe('Redirects', () => {
 
   it('marks the source field for a refused duplicate and keeps the dialog open', async () => {
     const user = userEvent.setup();
-    server.use(http.post(`${BLOG}/redirects`, () => problem(409, 'redirect.sourceInUse', 'A redirect from /a already exists.')));
+    server.use(http.post(`${BLOG}/redirects`, () => problem(409, 'redirect.sourceInUse', 'A redirect from /a already exists.', [{ field: 'source', message: 'A redirect from /a already exists.' }])));
     show();
     await user.click(await screen.findByRole('button', { name: 'Add redirect' }));
     const dialog = screen.getByRole('dialog');
@@ -81,6 +81,20 @@ describe('Redirects', () => {
     expect(await within(dialog).findByText('A redirect from /a already exists.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Old path')).toHaveAttribute('aria-invalid', 'true');
     expect(within(dialog).getByLabelText('New path')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('marks the field a path refusal names, as the server reports it', async () => {
+    const user = userEvent.setup();
+    const detail = 'The target must start with a /.';
+    server.use(http.post(`${BLOG}/redirects`, () => problem(400, 'redirect.pathNotRelative', detail, [{ field: 'target', message: detail }])));
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Add redirect' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Old path'), '/a');
+    await user.type(within(dialog).getByLabelText('New path'), 'b');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(within(dialog).getByLabelText('New path')).toHaveAttribute('aria-invalid', 'true'); });
+    expect(within(dialog).getByLabelText('Old path')).not.toHaveAttribute('aria-invalid');
   });
 
   it('marks the target field for a refusal that names a field', async () => {
