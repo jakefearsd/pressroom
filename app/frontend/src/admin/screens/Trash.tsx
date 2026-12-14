@@ -6,9 +6,9 @@ import { useMeta } from '../api/queries';
 import { useTrash, type EntryView } from '../api/listQueries';
 import { BulkProgress } from '../components/BulkProgress';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RetentionTip, TrashTable } from '../components/TrashTable';
 import { useBusy } from '../lib/useBusy';
 import { DateTime } from '../components/DateTime';
-import { EmptyState } from '../components/EmptyState';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { Markup, markupArg } from '../components/Markup';
 import { useApi } from '../context';
@@ -16,6 +16,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
+import { useFeedback } from '../lib/useFeedback';
 import { invalidateEntries } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 
@@ -34,9 +35,7 @@ export function Trash() {
   const handle = useParams()['handle'] ?? '';
   const trash = useTrash(handle);
   const retention = useMeta().data?.trashRetentionDays;
-  const [messages, setMessages] = useState<string[]>([]);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [error, setError] = useState<unknown>(null);
+  const feedback = useFeedback();
   const [forever, setForever] = useState<EntryView | null>(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const bulk = useBulk<EntryView>();
@@ -44,39 +43,29 @@ export function Trash() {
 
   const path = (entry: EntryView) => ({ params: { path: { handle, id: entry.id ?? '' } } });
   const refresh = () => invalidateEntries(queries, handle);
-  const reset = () => { setMessages([]); setErrors([]); setError(null); };
 
   // One call at a time: every row button disables while one runs, and a dialog's confirm waits for its answer.
   const acting = useBusy();
-  const restore = (entry: EntryView) => acting.once(async () => {
-    reset();
-    try {
-      await call(api.POST('/v1/weblogs/{handle}/entries/{id}/restore', path(entry)));
-      setMessages([t('trash.restored', titleOf(entry))]);
-      await refresh();
-    } catch (failure) {
-      setError(failure);
-    }
-  });
+  const restore = (entry: EntryView) => acting.once(() => feedback.run(async () => {
+    await call(api.POST('/v1/weblogs/{handle}/entries/{id}/restore', path(entry)));
+    feedback.setMessages([t('trash.restored', titleOf(entry))]);
+    await refresh();
+  }));
 
   const deleteForever = (entry: EntryView) => acting.once(async () => {
-    reset();
-    try {
+    await feedback.run(async () => {
       await call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry)));
-      setMessages([t('trash.deletedForever', titleOf(entry))]);
+      feedback.setMessages([t('trash.deletedForever', titleOf(entry))]);
       await refresh();
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setForever(null);
-    }
+    });
+    setForever(null);
   });
 
   const empty = () => acting.once(async () => {
-    reset();
+    feedback.reset();
     const outcome = await bulk.run(entries, (entry) => call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry))));
-    setMessages(outcome.ok > 0 ? [t('trash.emptied', outcome.ok)] : []);
-    setErrors(outcome.failed.map((f) => t('bulk.itemFailed', titleOf(f.item), failureText(f.error))));
+    feedback.setMessages(outcome.ok > 0 ? [t('trash.emptied', outcome.ok)] : []);
+    feedback.setErrors(outcome.failed.map((f) => t('bulk.itemFailed', titleOf(f.item), failureText(f.error))));
     setConfirmEmpty(false);
     await refresh();
   });
@@ -85,65 +74,33 @@ export function Trash() {
     <>
       <PageTitle>{t('trash.title')}</PageTitle>
       <p className="subtitle"><Markup text={t('trash.subtitle', markupArg(handle))} /></p>
-      {retention === undefined ? null : (
-        <p className="pagetip">
-          {retention < 0 ? t('trash.retention.forever') : retention === 0 ? t('trash.retention.nextSweep') : t('trash.retention.days', retention)}
-        </p>
-      )}
+      <RetentionTip days={retention} forever={t('trash.retention.forever')} nextSweep={t('trash.retention.nextSweep')}
+                    inDays={(days) => t('trash.retention.days', days)} />
       <div id="trash-list-marker">
-        <ProblemBanner messages={messages} errors={errors} error={error ?? trash.error} onRetry={retryOf(trash)} />
+        <ProblemBanner {...feedback.banner} error={feedback.problem ?? trash.error} onRetry={retryOf(trash)} />
         <BulkProgress progress={bulk.progress} />
-        {trash.data === undefined ? <PendingLine query={trash} /> : entries.length === 0 ? (
-          <EmptyState title={t('trash.none.title')} body={t('trash.none.body')} />
-        ) : (
-          <>
-            <div className="table-responsive">
-              <table className="pressroomtable table table-striped" width="100%">
-                <thead>
-                  <tr>
-                    <th scope="col" className="pressroomtable">{t('trash.column.title')}</th>
-                    <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.trashed')}</th>
-                    <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.category')}</th>
-                    <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
-                    <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr key={entry.id}>
-                      <td>{titleOf(entry)}</td>
-                      <td className="data"><DateTime value={entry.trashedAt} /></td>
-                      <td>{entry.category}</td>
-                      <td>
-                        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={bulk.progress !== null || acting.busy}
-                                onClick={() => { void restore(entry); }}>
-                          {t('trash.restore')}
-                        </button>
-                      </td>
-                      <td>
-                        <button type="button" className="btn btn-link p-0 align-baseline border-0 text-danger"
-                                disabled={bulk.progress !== null || acting.busy} onClick={() => { setForever(entry); }}>
-                          {t('trash.deleteForever')}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        {trash.data === undefined ? <PendingLine query={trash} /> : (
+          <TrashTable rows={entries} loaded rowKey={(entry) => entry.id}
+                      columns={[
+                        { header: t('trash.column.title'), cell: titleOf },
+                        { header: t('trash.column.trashed'), width: '15%', className: 'data', cell: (entry) => <DateTime value={entry.trashedAt} /> },
+                        { header: t('trash.column.category'), width: '15%', cell: (entry) => entry.category }
+                      ]}
+                      restoreLabel={t('trash.restore')} foreverLabel={t('trash.deleteForever')}
+                      disabled={bulk.progress !== null || acting.busy}
+                      onRestore={(entry) => { void restore(entry); }} onDeleteForever={setForever}
+                      emptyTitle={t('trash.none.title')} emptyBody={t('trash.none.body')}
+                      confirming={forever} confirmTitle={() => t('trash.deleteForeverConfirm')}
+                      pending={acting.busy} onConfirm={(entry) => { void deleteForever(entry); }} onCancel={() => { setForever(null); }}>
             <div className="d-flex justify-content-end mb-3">
               <button type="button" className="btn btn-danger" disabled={bulk.progress !== null || acting.busy}
                       onClick={() => { setConfirmEmpty(true); }}>
                 {t('trash.empty')}
               </button>
             </div>
-          </>
+          </TrashTable>
         )}
       </div>
-      {forever === null ? null : (
-        <ConfirmDialog title={t('trash.deleteForeverConfirm')} confirmLabel={t('trash.deleteForever')}
-                       pending={acting.busy} onConfirm={() => { void deleteForever(forever); }} onCancel={() => { setForever(null); }} />
-      )}
       {confirmEmpty ? (
         <ConfirmDialog title={t('trash.emptyConfirm', entries.length)} confirmLabel={t('trash.empty')}
                        pending={acting.busy} onConfirm={() => { void empty(); }} onCancel={() => { setConfirmEmpty(false); }} />

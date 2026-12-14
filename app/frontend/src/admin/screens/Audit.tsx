@@ -3,6 +3,7 @@ import { AUDIT_PAGE, useMediaAudit, useSeoAudit, type MediaAudit, type SeoAudit 
 import { EmptyState } from '../components/EmptyState';
 import { Markup, markupArg } from '../components/Markup';
 import { Pager } from '../components/Pager';
+import { usePagedParams } from '../lib/usePagedParams';
 import { PendingLine, QueryBoundary } from '../components/QueryBoundary';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
@@ -41,24 +42,22 @@ export function Audit() {
 }
 
 function SeoTab({ handle, base }: { handle: string; base: string }) {
-  const [params] = useSearchParams();
-  const offset = Math.max(0, Number(params.get('offset') ?? 0) || 0);
+  const { offset, hrefFor } = usePagedParams(base);
   const query = useSeoAudit(handle, offset);
   return (
     <QueryBoundary query={query}>
-      {(audit) => <SeoList handle={handle} base={base} audit={audit} offset={offset} />}
+      {(audit) => <SeoList handle={handle} audit={audit} offset={offset} hrefFor={hrefFor} />}
     </QueryBoundary>
   );
 }
 
-function SeoList({ handle, base, audit, offset }: { handle: string; base: string; audit: SeoAudit; offset: number }) {
+function SeoList({ handle, audit, offset, hrefFor }: { handle: string; audit: SeoAudit; offset: number; hrefFor: (to: number) => string }) {
   const t = useT();
   const total = audit.total ?? audit.entries.length;
   const counts = Object.entries(audit.counts ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   if (audit.entries.length === 0 && offset === 0) {
     return <EmptyState title={t('audit.seo.empty.title')} body={t('audit.seo.empty.body')} />;
   }
-  const hrefFor = (to: number) => (to === 0 ? base : `${base}?offset=${String(to)}`);
   return (
     <>
       <p id="audit-seo-summary">{t('audit.seo.summary', total)}</p>

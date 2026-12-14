@@ -19,6 +19,8 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
+import { useFeedback } from '../lib/useFeedback';
+import { usePagedParams } from '../lib/usePagedParams';
 import { useWeblogRights } from '../lib/permission';
 import { invalidateEntries } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
@@ -62,6 +64,8 @@ export function Entries() {
   const handle = useParams()['handle'] ?? '';
   const [params, setParams] = useSearchParams();
   const search = params.toString();
+  const base = `/weblogs/${encodeURIComponent(handle)}/entries`;
+  const { offset, hrefFor } = usePagedParams(base);
   const filters = {
     status: params.get('status') ?? undefined,
     category: params.get('category') ?? undefined,
@@ -70,14 +74,13 @@ export function Entries() {
     startDate: params.get('startDate') ?? undefined,
     endDate: params.get('endDate') ?? undefined,
     sortBy: params.get('sortBy') ?? DEFAULT_SORT,
-    offset: Math.max(0, Number(params.get('offset') ?? 0) || 0)
+    offset
   };
   const { mayPublish } = useWeblogRights(handle);
   const meta = useMeta();
   const viewsColumn = meta.data?.features.analytics === true;
   const list = useEntryList(handle, filters, viewsColumn);
   const categories = useCategories(handle);
-  const base = `/weblogs/${encodeURIComponent(handle)}/entries`;
   const filtered = FILTER_PARAMS.some((name) => name === 'status'
     ? !['', 'ALL'].includes(params.get(name) ?? '') : (params.get(name) ?? '') !== '');
 
@@ -182,11 +185,11 @@ export function Entries() {
         {list.data === undefined ? <PendingLine query={list} /> : (
           <>
             <Pager offset={filters.offset} limit={ENTRIES_PAGE} hasMore={list.data.hasMore}
-                   hrefFor={(offset) => `${base}${withParam(params, 'offset', offset === 0 ? null : String(offset))}`} />
+                   hrefFor={hrefFor} />
             <EntryRows key={search} handle={handle} entries={list.data.items} filtered={filtered} base={base}
                        viewsColumn={viewsColumn} />
             <Pager offset={filters.offset} limit={ENTRIES_PAGE} hasMore={list.data.hasMore}
-                   hrefFor={(offset) => `${base}${withParam(params, 'offset', offset === 0 ? null : String(offset))}`} />
+                   hrefFor={hrefFor} />
           </>
         )}
       </div>
@@ -206,9 +209,8 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   const { isAuthor } = useWeblogRights(handle);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkTag, setBulkTag] = useState('');
-  const [messages, setMessages] = useState<string[]>([]);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [error, setError] = useState<unknown>(null);
+  const feedback = useFeedback();
+  const { setMessages, setErrors, setProblem, reset } = feedback;
   const [removing, setRemoving] = useState<EntryView | null>(null);
   const [confirmBulk, setConfirmBulk] = useState(false);
   // From the click until the editor opens on the copy (or the refusal shows): a second click would make a second copy.
@@ -217,7 +219,6 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
 
   const refresh = () => invalidateEntries(queries, handle);
   const path = (id: string) => ({ params: { path: { handle, id } } });
-  const reset = () => { setMessages([]); setErrors([]); setError(null); };
 
   const finish = async (outcome: { ok: number; failed: { item: EntryView; error: unknown }[] }, successKey: string) => {
     setMessages(outcome.ok > 0 ? [t(successKey, outcome.ok)] : []);
@@ -248,7 +249,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
         state: { message: t('weblogEdit.entryDuplicated', copy.title ?? '') }
       });
     } catch (failure) {
-      setError(failure);
+      setProblem(failure);
       setDuplicating(false);
     }
   };
@@ -262,7 +263,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       setMessages([t('weblogEdit.entryRemoved', titleOf(entry))]);
       await refresh();
     } catch (failure) {
-      setError(failure);
+      setProblem(failure);
     } finally {
       setRemoving(null);
     }
@@ -302,7 +303,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   if (entries.length === 0) {
     return (
       <>
-        <ProblemBanner messages={messages} errors={errors} error={error} />
+        <ProblemBanner {...feedback.banner} />
         {filtered ? (
           <EmptyState title={t('empty.entries.filtered.title')} body={t('empty.entries.filtered.body')}>
             <Link to={base} className="btn btn-secondary">{t('empty.entries.filtered.action')}</Link>
@@ -319,7 +320,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   const allOn = chosen.length === entries.length;
   return (
     <>
-      <ProblemBanner messages={messages} errors={errors} error={error} />
+      <ProblemBanner {...feedback.banner} />
       <SelectionBar count={chosen.length} formId="entriesBulkForm">
         <button type="button" className="btn btn-secondary" disabled={bulk.progress !== null} onClick={() => { void publish(); }}>
           {isAuthor ? t('weblogEntryQuery.bulkSubmit') : t('weblogEntryQuery.bulkPublish')}

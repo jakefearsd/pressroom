@@ -14,6 +14,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
 import { useBusy } from '../lib/useBusy';
+import { useFeedback } from '../lib/useFeedback';
 import { invalidateCategories, invalidateEntries } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 
@@ -35,7 +36,7 @@ export function Categories() {
   const queries = useQueryClient();
   const [editing, setEditing] = useState<CategoryView | 'new' | null>(null);
   const [removing, setRemoving] = useState<CategoryView | null>(null);
-  const [messages, setMessages] = useState<string[]>([]);
+  const { messages, setMessages } = useFeedback();
   const list = categories.data ?? [];
 
   const saved = (message: string) => {

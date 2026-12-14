@@ -4,9 +4,8 @@ import { Link, useParams } from 'react-router';
 import { call } from '../../api/client';
 import { useMeta } from '../../api/queries';
 import { usePages, type PageView } from '../../api/pages';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { RetentionTip, TrashTable } from '../../components/TrashTable';
 import { DateTime } from '../../components/DateTime';
-import { EmptyState } from '../../components/EmptyState';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { PageTitle } from '../../frame/PageTitle';
@@ -64,12 +63,8 @@ export function PagesTrash() {
     <>
       <PageTitle>{t('pages.trash.title')}</PageTitle>
       <p className="subtitle"><Markup text={subtitle} /></p>
-      {retention === undefined ? null : (
-        <p className="pagetip">
-          {retention < 0 ? t('pages.trash.retention.forever')
-            : retention === 0 ? t('pages.trash.retention.nextSweep') : t('pages.trash.retention.days', retention)}
-        </p>
-      )}
+      <RetentionTip days={retention} forever={t('pages.trash.retention.forever')} nextSweep={t('pages.trash.retention.nextSweep')}
+                    inDays={(days) => t('pages.trash.retention.days', days)} />
       <ProblemBanner messages={messages} error={trashQuery.error ?? restore.error ?? forever.error}
                      onRetry={retryOf(trashQuery)} />
       <div className="list-actions">
@@ -77,61 +72,28 @@ export function PagesTrash() {
       </div>
       <div id="pages-trash-list-marker">
         <PendingLine query={trashQuery} />
-        {pages.length > 0 ? (
-          <div className="table-responsive">
-            <table className="pressroomtable table table-striped" width="100%">
-              <thead>
-                <tr>
-                  <th scope="col" className="pressroomtable">{t('weblogPagesForm.slug')}</th>
-                  <th scope="col" className="pressroomtable">{t('weblogEdit.title')}</th>
-                  <th scope="col" className="pressroomtable" style={{ width: '15%' }}>{t('trash.column.trashed')}</th>
-                  <th scope="col" className="pressroomtable" style={{ width: '20%' }}>{t('pages.trash.column.purged')}</th>
-                  <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
-                  <th scope="col" className="pressroomtable" style={{ width: '10%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {pages.map((p) => (
-                  <tr key={p.id} className="trashed-page-row" data-page-slug={p.slug}>
-                    <td className="data">{`/${p.slug ?? ''}`}</td>
-                    <td>{p.title}</td>
-                    <td className="data"><DateTime value={p.trashedAt} /></td>
-                    <td className="data">
-                      {retention === undefined ? null : retention >= 0 && p.trashedAt !== undefined
-                        ? <DateTime value={new Date(p.trashedAt).getTime() + retention * DAY_MS} />
-                        : t('pages.trash.keptForever')}
-                    </td>
-                    <td>
-                      <button type="button" className="btn btn-outline-secondary btn-sm page-restore-btn"
-                              disabled={restore.isPending || forever.isPending} onClick={() => { restore.mutate(p); }}>
-                        {t('pages.trash.restore')}
-                      </button>
-                    </td>
-                    <td>
-                      <button type="button" className="btn btn-link p-0 align-baseline border-0 text-danger page-delete-forever-btn"
-                              disabled={restore.isPending || forever.isPending} onClick={() => { setConfirming(p); }}>
-                        {t('pages.trash.deleteForever')}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : trashQuery.isSuccess ? (
-          <EmptyState title={t('pages.trash.none.title')} body={t('pages.trash.none.body')} />
-        ) : null}
+        <TrashTable rows={pages} loaded={trashQuery.isSuccess} rowKey={(p) => p.id}
+                    rowProps={(p) => ({ className: 'trashed-page-row', 'data-page-slug': p.slug })}
+                    columns={[
+                      { header: t('weblogPagesForm.slug'), className: 'data', cell: (p) => `/${p.slug ?? ''}` },
+                      { header: t('weblogEdit.title'), cell: (p) => p.title },
+                      { header: t('trash.column.trashed'), width: '15%', className: 'data', cell: (p) => <DateTime value={p.trashedAt} /> },
+                      {
+                        header: t('pages.trash.column.purged'), width: '20%', className: 'data',
+                        cell: (p) => (retention === undefined ? null : retention >= 0 && p.trashedAt !== undefined
+                          ? <DateTime value={new Date(p.trashedAt).getTime() + retention * DAY_MS} />
+                          : t('pages.trash.keptForever'))
+                      }
+                    ]}
+                    restoreLabel={t('pages.trash.restore')} restoreClass="page-restore-btn"
+                    foreverLabel={t('pages.trash.deleteForever')} foreverClass="page-delete-forever-btn"
+                    disabled={restore.isPending || forever.isPending}
+                    onRestore={(p) => { restore.mutate(p); }} onDeleteForever={setConfirming}
+                    emptyTitle={t('pages.trash.none.title')} emptyBody={t('pages.trash.none.body')}
+                    confirming={confirming} confirmTitle={(p) => `${t('pages.trash.deleteForeverConfirm')}: '${p.title ?? ''}'?`}
+                    confirmChildren={(p) => (p.strand === true ? <p>{t('pages.trash.deleteForeverStrandConfirm')}</p> : null)}
+                    pending={forever.isPending} onConfirm={(p) => { forever.mutate(p); }} onCancel={() => { setConfirming(null); }} />
       </div>
-      {confirming === null ? null : (
-        <ConfirmDialog
-          title={`${t('pages.trash.deleteForeverConfirm')}: '${confirming.title ?? ''}'?`}
-          confirmLabel={t('pages.trash.deleteForever')}
-          pending={forever.isPending}
-          onConfirm={() => { forever.mutate(confirming); }}
-          onCancel={() => { setConfirming(null); }}>
-          {confirming.strand === true ? <p>{t('pages.trash.deleteForeverStrandConfirm')}</p> : null}
-        </ConfirmDialog>
-      )}
     </>
   );
 }

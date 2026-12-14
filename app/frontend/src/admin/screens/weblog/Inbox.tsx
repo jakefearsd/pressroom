@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
 import {
   SUBMISSIONS_PAGE_SIZE, useMarkSubmissionsRead, useSubmissionActions, useSubmissions, type SubmissionView
 } from '../../api/people';
@@ -7,6 +6,8 @@ import { runBulk } from '../../lib/bulk';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateTime } from '../../components/DateTime';
 import { EmptyState } from '../../components/EmptyState';
+import { Pager } from '../../components/Pager';
+import { usePagedParams } from '../../lib/usePagedParams';
 import { Markup, markupArg } from '../../components/Markup';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { SelectionBar } from '../../components/SelectionBar';
@@ -22,11 +23,6 @@ export function Inbox() {
   return <InboxBody handle={handle} />;
 }
 
-function pageOf(raw: string | null): number {
-  const page = Number.parseInt(raw ?? '', 10);
-  return Number.isFinite(page) && page > 0 ? page : 0;
-}
-
 function source(s: SubmissionView): string {
   if (s.entryAnchor !== undefined && s.entryAnchor !== '') {
     return s.entryAnchor;
@@ -36,8 +32,10 @@ function source(s: SubmissionView): string {
 
 function InboxBody({ handle }: { handle: string }) {
   const t = useT();
-  const [params] = useSearchParams();
-  const page = pageOf(params.get('page'));
+  const base = `/weblogs/${encodeURIComponent(handle)}/inbox`;
+  // The inbox pages by `?page=N` (bookmarks); the pager speaks items.
+  const { offset, hrefFor } = usePagedParams(base, { param: 'page', size: SUBMISSIONS_PAGE_SIZE });
+  const page = offset / SUBMISSIONS_PAGE_SIZE;
   const query = useSubmissions(handle, page);
   const actions = useSubmissionActions(handle);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -64,7 +62,6 @@ function InboxBody({ handle }: { handle: string }) {
     }
   }, [query.data, sendMarkRead]);
   const total = query.data?.total ?? 0;
-  const base = `/weblogs/${encodeURIComponent(handle)}/inbox`;
   const allChecked = items.length > 0 && items.every((s) => selected.has(s.id));
 
   const toggle = (id: string, on: boolean) => {
@@ -102,22 +99,7 @@ function InboxBody({ handle }: { handle: string }) {
       <PendingLine query={query} />
       <p className="subtitle"><Markup text={t('submissions.subtitle', markupArg(handle))} /></p>
 
-      {page > 0 || (page + 1) * SUBMISSIONS_PAGE_SIZE < total ? (
-        <nav aria-label={t('pager.label')}>
-          <div className="d-flex justify-content-between">
-            {page > 0 ? (
-              <Link to={`${base}?page=${String(page - 1)}`} className="btn btn-outline-secondary previous">
-                <span aria-hidden="true">&larr;</span> {t('pager.newer')}
-              </Link>
-            ) : null}
-            {(page + 1) * SUBMISSIONS_PAGE_SIZE < total ? (
-              <Link to={`${base}?page=${String(page + 1)}`} className="btn btn-outline-secondary next ms-auto">
-                {t('pager.older')} <span aria-hidden="true">&rarr;</span>
-              </Link>
-            ) : null}
-          </div>
-        </nav>
-      ) : null}
+      <Pager offset={offset} limit={SUBMISSIONS_PAGE_SIZE} hasMore={(page + 1) * SUBMISSIONS_PAGE_SIZE < total} hrefFor={hrefFor} />
 
       {query.data !== undefined && items.length === 0 ? (
         <EmptyState title={t('empty.inquiries.title')} body={t('empty.inquiries.body')} />
