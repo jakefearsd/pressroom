@@ -16,6 +16,8 @@ export interface LeaveCase {
   edit: (user: User) => Promise<void>;
   /** Saves it and resolves once the save is done. A save that itself navigates away is fine: it must not be blocked. */
   save: (user: User, router: Router) => Promise<void>;
+  /** Where a save that navigates itself ends up; when given, arrival there is asserted. */
+  savedPath?: string;
 }
 
 /** The leave-prompt criterion (2.1) for one screen: the four behaviours every edit screen shares. */
@@ -50,6 +52,12 @@ export function leavePromptTests(name: string, c: LeaveCase) {
       await c.save(user, router);
       // The router's state moves before React has swapped the screens: let the old one unmount first.
       await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+      if (c.savedPath !== undefined) {
+        const path = c.savedPath;
+        await waitFor(() => { expect(router.state.location.pathname).toBe(path); });
+        expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull();
+        return;
+      }
       if (!gone(router)) {
         await go(router);
       }

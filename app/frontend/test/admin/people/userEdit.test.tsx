@@ -267,6 +267,24 @@ describe('The account\'s weblogs', () => {
     expect(seen.find((s) => s.method === 'PATCH')?.body).toEqual({ permission: 'EDIT_DRAFT' });
   });
 
+  it('sends one level change for two clicks on Change', async () => {
+    const user = userEvent.setup({ delay: null });
+    server.use(http.patch(`${API}/admin/users/ada/weblogs/beta`, recording(async () => {
+      await delay(120);
+      return HttpResponse.json({ handle: 'beta', name: 'Beta', permission: 'EDIT_DRAFT' });
+    })));
+    renderPeople('/admin/users/ada');
+    const table = await screen.findByRole('table');
+    const row = within(table).getAllByRole('row')[2] as HTMLElement;
+    await user.selectOptions(within(row).getByLabelText('Level'), 'EDIT_DRAFT');
+    const change = within(row).getByRole('button', { name: 'Change' });
+    await user.click(change);
+    expect(change).toBeDisabled();
+    await user.click(change);
+    expect(await screen.findByRole('status')).toHaveTextContent('Changed the level on beta.');
+    expect(seen.filter((s) => s.method === 'PATCH')).toHaveLength(1);
+  });
+
   it('removes only after confirming, then refreshes', async () => {
     const user = userEvent.setup();
     server.use(http.delete(`${API}/admin/users/ada/weblogs/beta`, recording(() => {
@@ -351,6 +369,7 @@ describe('The account\'s weblogs', () => {
 });
 
 leavePromptTests('UserEdit', {
+  savedPath: '/admin/users',
   open: async () => {
     server.use(http.patch(`${API}/admin/users/ada`, recording(() => HttpResponse.json(ada))),
       http.get(`${API}/admin/users`, () => HttpResponse.json({ items: [ada], offset: 0, limit: 200, hasMore: false })));

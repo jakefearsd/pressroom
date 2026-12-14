@@ -15,6 +15,8 @@ function Edit() {
       <input aria-label="Name" value={value} onChange={(e) => { setValue(e.target.value); }} />
       <button type="button" onClick={() => { allowNext(); navigate('/saved'); }}>Save and go</button>
       <button type="button" onClick={() => { setValue(''); }}>Reset</button>
+      <button type="button" onClick={() => { allowNext(); }}>Arm</button>
+      <Link to="/edit">Here</Link>
       <Link to="/other">Other</Link>
       {dialog}
     </>
@@ -68,6 +70,27 @@ describe('useLeavePrompt', () => {
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     await user.click(screen.getByRole('link', { name: 'Other' }));
     expect(screen.getByText('other page')).toBeInTheDocument();
+  });
+
+  it('does not leave allowNext armed after a navigation that moved nowhere', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/edit');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Arm' }));
+    await user.click(screen.getByRole('link', { name: 'Here' }));
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+  });
+
+  it('proceeds a held navigation when the edit goes away meanwhile', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/edit');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('other page')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('asks the browser before the tab closes, only while dirty', async () => {

@@ -126,6 +126,8 @@ describe('Categories', () => {
     expect(sent).toEqual({ name: 'Headlines', description: 'What is new', image: '' });
   });
 
+  // Characterisation test: it passed against the code before the double-submit guard, because the
+  // dialog closes on the first click's response only after the second click has been dropped by `disabled`.
   it('sends one update for two clicks on Save', async () => {
     const user = userEvent.setup({ delay: null });
     let hits = 0;

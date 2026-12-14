@@ -204,6 +204,8 @@ describe('Trash', () => {
       await user.click(await screen.findByRole('button', { name: 'Empty trash' }));
       const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Empty trash' });
       await user.click(confirm);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(confirm).toBeDisabled();
       await user.click(confirm);
       await screen.findByText('Entries permanently deleted: 2.');
       expect(hits).toEqual(['t1 delete-forever', 't2 delete-forever']);

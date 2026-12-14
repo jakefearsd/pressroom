@@ -24,15 +24,22 @@ export function useLeavePrompt(dirty: boolean): LeavePrompt {
   useEffect(() => { bypass.current = false; }, [dirty]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    // allowNext covers at most one blocker check, whether or not it moves anywhere.
+    const allowed = bypass.current;
+    bypass.current = false;
     const moves = currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search;
     if (!dirty || !moves) {
       return false;
     }
-    // allowNext covers exactly one navigation.
-    const allowed = bypass.current;
-    bypass.current = false;
     return !allowed;
   });
+
+  // The edit went away (saved elsewhere, undone) while a navigation was held: let it through.
+  useEffect(() => {
+    if (!dirty && blocker.state === 'blocked') {
+      blocker.proceed();
+    }
+  }, [dirty, blocker]);
 
   useEffect(() => {
     if (!dirty) {
