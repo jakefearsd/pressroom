@@ -6,6 +6,16 @@ import { useLeavePrompt } from '../../../src/admin/lib/useLeavePrompt';
 import { Where } from '../screens/harness';
 import { renderRoutes } from '../support';
 
+function Keyed() {
+  const [generation, setGeneration] = useState(0);
+  return (
+    <>
+      <button type="button" onClick={() => { setGeneration((g) => g + 1); }}>Remount</button>
+      <Edit key={generation} />
+    </>
+  );
+}
+
 function Edit() {
   const [value, setValue] = useState('');
   const { dialog, allowNext } = useLeavePrompt(value !== '');
@@ -27,6 +37,7 @@ const routes: RouteObject[] = [{
   element: <><Where /><Outlet /></>,
   children: [
     { path: '/edit', element: <Edit /> },
+    { path: '/keyed', element: <Keyed /> },
     { path: '/other', element: <p>other page</p> },
     { path: '/saved', element: <p>saved page</p> }
   ]
@@ -91,6 +102,17 @@ describe('useLeavePrompt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(await screen.findByText('other page')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not proceed a held navigation just because a remounted form starts clean', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/keyed');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remount' }));
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(screen.queryByText('other page')).toBeNull();
   });
 
   it('asks the browser before the tab closes, only while dirty', async () => {

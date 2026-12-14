@@ -387,6 +387,14 @@ describe('the entry editor: refusals', () => {
     expect(titleField()).toHaveValue('Rome trip');
   });
 
+  it('sends a contributor to the entries list (not the post-level Trash) from an already-trashed entry', async () => {
+    state.me = { ...state.me as object, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'EDIT_DRAFT' }] };
+    state.entry = { ...state.entry, status: 'TRASHED' };
+    const { router } = open('/weblogs/alpha/entries/e1');
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/entries'); });
+    expect(await screen.findByText('Entry is trashed. Restore it before editing.')).toBeInTheDocument();
+  });
+
   describe('a stale edit with the server\'s current hash', () => {
     const stale = () => {
       let refused = false;
@@ -434,6 +442,15 @@ describe('the entry editor: refusals', () => {
       await click('Compare');
       expect(await screen.findByText('-Their text', { selector: '.diff-removed' })).toBeInTheDocument();
       expect(screen.getByText('+Hello **Rome** typed', { selector: '.diff-added' })).toBeInTheDocument();
+    });
+
+    it('Save mine anyway clears a field I emptied that the stored copy has since gained', async () => {
+      await conflict();
+      state.entry = { ...state.entry, summary: 'Theirs', contentHash: 'h5' };
+      await click('Save mine anyway');
+      await screen.findByText('Draft saved');
+      const patches = state.requests.filter((r) => r.method === 'PATCH');
+      expect(patches[1]?.body).toHaveProperty('clear', expect.arrayContaining(['summary']));
     });
 
     it('Save mine anyway sends my version against the current hash', async () => {

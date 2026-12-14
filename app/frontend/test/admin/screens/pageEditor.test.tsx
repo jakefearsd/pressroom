@@ -263,6 +263,15 @@ describe('PageEditor: an existing page', () => {
       expect(screen.getByText('+Hello **world**', { selector: '.diff-added' })).toBeInTheDocument();
     });
 
+    it('Save mine anyway clears a field I left empty that the stored copy has since gained', async () => {
+      const user = await conflict();
+      server.use(http.get(`${API}/weblogs/:handle/pages/p2`, () => HttpResponse.json(page({ metaTitle: 'Theirs', contentHash: 'h5' }))));
+      await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+      expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+      const patches = writes.filter((w) => w.method === 'PATCH');
+      expect(patches[1]?.body).toHaveProperty('clear', expect.arrayContaining(['metaTitle']));
+    });
+
     it('Save mine anyway re-sends against the current hash', async () => {
       const user = await conflict();
       await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));

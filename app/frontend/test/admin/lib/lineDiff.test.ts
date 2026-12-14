@@ -13,4 +13,13 @@ describe('lineDiff', () => {
     expect(lineDiff('a', 'a\nb')).toBe('@@\n a\n+b');
     expect(lineDiff('a\nb', '')).toBe('@@\n-a\n-b');
   });
+  it('keeps a huge differing middle bounded: all removed then all added, common ends kept', () => {
+    const theirs = ['top', ...Array.from({ length: 6000 }, (_, i) => `t${String(i)}`), 'bottom'].join('\n');
+    const mine = ['top', ...Array.from({ length: 6000 }, (_, i) => `m${String(i)}`), 'bottom'].join('\n');
+    const rows = lineDiff(theirs, mine).split('\n');
+    expect(rows.filter((r) => r.startsWith('-'))).toHaveLength(6000);
+    expect(rows.filter((r) => r.startsWith('+'))).toHaveLength(6000);
+    expect(rows[1]).toBe(' top');
+    expect(rows.at(-1)).toBe(' bottom');
+  });
 });

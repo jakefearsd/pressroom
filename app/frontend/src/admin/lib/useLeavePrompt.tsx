@@ -34,9 +34,14 @@ export function useLeavePrompt(dirty: boolean): LeavePrompt {
     return !allowed;
   });
 
-  // The edit went away (saved elsewhere, undone) while a navigation was held: let it through.
+  // The edit went away (saved elsewhere, undone) while a navigation was held: let it through. Only this
+  // instance's own dirty-to-clean transition counts: a form remounted clean (keyed on a reloaded page) has
+  // lost nothing, and the dialog stays for the author to answer.
+  const wasDirty = useRef(dirty);
   useEffect(() => {
-    if (!dirty && blocker.state === 'blocked') {
+    const cleaned = wasDirty.current && !dirty;
+    wasDirty.current = dirty;
+    if (cleaned && blocker.state === 'blocked') {
       blocker.proceed();
     }
   }, [dirty, blocker]);

@@ -25,7 +25,7 @@ import { entryKey, useCommentCounts, useEntry, useRevisions, useStrands } from '
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
-import { weblogLevel } from '../routes/visibility';
+import { RANK, weblogLevel } from '../routes/visibility';
 import { RAIL_ENTRIES, entryTarget } from '../routes/railTable';
 import { DraftBar } from '../session/DraftBar';
 import { flashState } from '../session/flash';
@@ -108,7 +108,11 @@ export function EntryEditor() {
   }
   if (entry.data?.status === 'TRASHED') {
     // The JSP sent a trashed entry to the Trash with a flash error; the editor cannot save it.
-    return <TrashedRedirect handle={handle} />;
+    if (me.data === undefined) {
+      return <LoadingLine />;
+    }
+    const level = weblogLevel({ globalAdmin: me.data.globalAdmin, membership: me.data.weblogs.find((w) => w.handle === handle)?.permission });
+    return <TrashedRedirect handle={handle} canOpenTrash={level >= RANK.post} message={t('api.problem.entry.trashed')} />;
   }
   const failure = [me.error, weblog.error, categories.error, entry.error, prefill.error].find((e) => e !== null);
   if (failure !== undefined) {
@@ -133,8 +137,10 @@ export function EntryEditor() {
   );
 }
 
-function TrashedRedirect({ handle }: { handle: string }) {
-  return <Navigate to={`/weblogs/${encodeURIComponent(handle)}/trash`} replace />;
+/** The Trash is a post-level screen; a contributor, who cannot open it, is told on the entries list instead. */
+function TrashedRedirect({ handle, canOpenTrash, message }: { handle: string; canOpenTrash: boolean; message: string }) {
+  const base = `/weblogs/${encodeURIComponent(handle)}`;
+  return canOpenTrash ? <Navigate to={`${base}/trash`} replace /> : <Navigate to={`${base}/entries`} replace state={flashState(message)} />;
 }
 
 function noticeText(notice: Notice, t: Translate, server: EntryView | undefined, tz: string | undefined): string {
@@ -253,7 +259,9 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
 
   /** Runs one server action: clears the last problem, shows a new one in place, and keeps unsaved text safe on a 401. */
   const running = useRef(false);
-  const run = async (action: () => Promise<void>) => {
+  // Only a refused save gets the conflict panel and its Save mine anyway; a refused restore must not resend the form (as a draft).
+  const [failedSave, setFailedSave] = useState(false);
+  const run = async (action: () => Promise<void>, kind: 'save' | 'other' = 'other') => {
     // One action at a time: Ctrl+S pressed again before the answer would create the entry twice.
     if (running.current) {
       return;
@@ -261,11 +269,13 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     running.current = true;
     setBusy(true);
     setError(null);
+    setFailedSave(false);
     setNotice(null);
     try {
       await action();
     } catch (failure) {
       setError(failure);
+      setFailedSave(kind === 'save');
       if (failure instanceof ApiError && (failure.status === 401 || failure.code === CSRF_INVALID)) {
         keeper.flush();
       }
@@ -290,12 +300,16 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const refreshEntries = () => { void invalidateEntries(queries, handle); };
 
   // A save refused because the text changed elsewhere: its intent is kept so Save mine anyway repeats it.
-  const lastIntent = useRef<'draft' | 'publish'>('draft');
+  const lastIntent = useRef<'draft' | 'publish'>(server !== undefined && server.status !== 'DRAFT' ? 'publish' : 'draft');
   // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
   const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
     lastIntent.current = intent;
+    // An overwrite diffs against the stored copy as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
+    const original = overwriteHash !== undefined && server !== undefined
+      ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))
+      : server;
     const body = buildWrite(form, { isNew: server === undefined, intent, canPublish, siteAdmin, tz, now: Date.now(),
-      ...(server === undefined ? {} : { original: server }) });
+      ...(original === undefined ? {} : { original }) });
     if (overwriteHash !== undefined) {
       body.expectedContentHash = overwriteHash;
     }
@@ -318,7 +332,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     }));
     adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' });
     refreshEntries();
-  });
+  }, 'save');
 
   const sendNewsletter = () => run(async () => {
     const sent = await call(api.POST('/v1/weblogs/{handle}/entries/{id}/send-newsletter', {
@@ -436,7 +450,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       <p className="subtitle"><Markup text={t(server === undefined ? 'weblogEdit.subtitle.newEntry' : 'weblogEdit.subtitle.editEntry', markupArg(handle))} /></p>
       {noticeBanner}
       <SessionExpiryBar />
-      {currentHash === undefined ? <ProblemBanner error={error} /> : (
+      {currentHash === undefined || !failedSave ? <ProblemBanner error={error} /> : (
         <ConflictPanel busy={busy} onLoadTheirs={() => { void loadTheirs(); }} compare={compareTheirs}
                        onOverwrite={() => { void save(lastIntent.current, currentHash); }} />
       )}

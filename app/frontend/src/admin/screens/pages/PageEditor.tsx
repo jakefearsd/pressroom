@@ -236,7 +236,11 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
           params: { path: { handle, id: page.id } }, body: { entries: [] }
         }));
       }
-      const body = writeOf(form, page, siteSpace);
+      // An overwrite diffs against the stored page as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
+      const stored = overwriteHash !== undefined && page?.id !== undefined
+        ? await call(api.GET('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page.id } } }))
+        : page;
+      const body = writeOf(form, stored, siteSpace);
       if (overwriteHash !== undefined) {
         body.expectedContentHash = overwriteHash;
       }

@@ -2,6 +2,41 @@ const CONTEXT = 3;
 
 const linesOf = (text: string): string[] => (text === '' ? [] : text.split('\n'));
 
+const MAX_CELLS = 4_000_000;
+
+type Row = { sign: string; line: string };
+
+/** Longest common subsequence of the differing middle (a flat table), as diff rows. */
+function middle(left: string[], right: string[]): Row[] {
+  const n = left.length;
+  const m = right.length;
+  const width = m + 1;
+  const lcs = new Int32Array((n + 1) * width);
+  const at = (i: number, j: number) => lcs[i * width + j] ?? 0;
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i * width + j] = left[i] === right[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  const out: Row[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && left[i] === right[j]) {
+      out.push({ sign: ' ', line: left[i] ?? '' });
+      i += 1;
+      j += 1;
+    } else if (j >= m || (i < n && at(i + 1, j) >= at(i, j + 1))) {
+      out.push({ sign: '-', line: left[i] ?? '' });
+      i += 1;
+    } else {
+      out.push({ sign: '+', line: right[j] ?? '' });
+      j += 1;
+    }
+  }
+  return out;
+}
+
 /**
  * A line diff of `theirs` against `mine` in the shape the shared diff view reads: `-` a line only in
  * theirs, `+` a line only in mine, a space an unchanged line (three of context around each change, `@@`
@@ -20,36 +55,17 @@ export function lineDiff(theirs: string, mine: string): string {
     endA -= 1;
     endB -= 1;
   }
-  // Longest common subsequence of the differing middle, as a flat table.
   const n = endA - start;
   const m = endB - start;
-  const width = m + 1;
-  const lcs = new Int32Array((n + 1) * width);
-  const at = (i: number, j: number) => lcs[i * width + j] ?? 0;
-  const left = (i: number) => a[start + i] ?? '';
-  const right = (j: number) => b[start + j] ?? '';
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      lcs[i * width + j] = left(i) === right(j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-    }
-  }
   const out: { sign: string; line: string }[] = a.slice(0, start).map((line) => ({ sign: ' ', line }));
-  let i = 0;
-  let j = 0;
-  while (i < n || j < m) {
-    if (i < n && j < m && left(i) === right(j)) {
-      out.push({ sign: ' ', line: left(i) });
-      i += 1;
-      j += 1;
-    } else if (j >= m || (i < n && at(i + 1, j) >= at(i, j + 1))) {
-      out.push({ sign: '-', line: left(i) });
-      i += 1;
-    } else {
-      out.push({ sign: '+', line: right(j) });
-      j += 1;
-    }
+  if (n * m > MAX_CELLS) {
+    // Too big for the table (5,000 x 5,000 lines is ~100 MB): show the middle as one removal then one addition.
+    a.slice(start, endA).forEach((line) => { out.push({ sign: '-', line }); });
+    b.slice(start, endB).forEach((line) => { out.push({ sign: '+', line }); });
+  } else {
+    middle(a.slice(start, endA), b.slice(start, endB)).forEach((row) => { out.push(row); });
   }
-  out.push(...a.slice(endA).map((line) => ({ sign: ' ', line })));
+  a.slice(endA).forEach((line) => { out.push({ sign: ' ', line }); });
   if (!out.some((o) => o.sign !== ' ')) {
     return '';
   }

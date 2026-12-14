@@ -93,6 +93,19 @@ describe('revisions', () => {
     expect(cm().state.doc.toString()).toBe('old');
   });
 
+  it('a restore refused as stale never offers Save mine anyway, so a published entry is never sent as a draft', async () => {
+    state.entry['status'] = 'PUBLISHED';
+    server.use(http.post(`${API}/weblogs/:handle/entries/:id/revisions/:rid/restore`, () =>
+      HttpResponse.json({ status: 409, code: 'entry.changed', detail: 'The entry changed.', currentContentHash: 'h9' },
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } })));
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Restore' }))[0] as HTMLElement);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The entry changed.');
+    expect(screen.queryByRole('button', { name: 'Save mine anyway' })).toBeNull();
+    expect(state.requests.filter((r) => r.method === 'PATCH')).toEqual([]);
+  });
+
   it('keeps and releases a revision', async () => {
     open('/weblogs/alpha/entries/e1');
     await ready();

@@ -61,7 +61,7 @@ export function ConflictPanel({ message, onLoadTheirs, onOverwrite, compare, bus
           {view.state === 'ready' ? (
             <>
               <p className="form-text">{t('conflict.compareKey')}</p>
-              <Diff text={view.diff} />
+              <Diff text={view.diff} headers={false} />
             </>
           ) : null}
         </div>

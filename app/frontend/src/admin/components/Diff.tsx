@@ -6,7 +6,7 @@ const DIFF_COLOURS: Record<string, string> = {
 };
 
 /** A unified diff, one block per line: added and removed lines tinted, the rest soft (as the JSP's modal). */
-export function Diff({ text }: { text: string }) {
+export function Diff({ text, headers = true }: { text: string; /** Lines before the first hunk may be `---`/`+++` file headers (a revisions diff); off for a generated diff, where they are content. */ headers?: boolean }) {
   const t = useT();
   if (text === '') {
     return <p className="revision-diff-same">{t('pageEdit.revisionSame')}</p>;
@@ -18,7 +18,7 @@ export function Diff({ text }: { text: string }) {
     <pre style={{ whiteSpace: 'pre-wrap' }}>
       {lines.map((line, index) => {
         // Only the `---`/`+++` lines before the first hunk are file headers; a changed line may itself start `--` or `++`.
-        const header = index < hunkStart && (line.startsWith('---') || line.startsWith('+++'));
+        const header = headers && index < hunkStart && (line.startsWith('---') || line.startsWith('+++'));
         const sign = header ? ' ' : line.startsWith('+') ? '+' : line.startsWith('-') ? '-' : ' ';
         const colour = DIFF_COLOURS[sign];
         return (

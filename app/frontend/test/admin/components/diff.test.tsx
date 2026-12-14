@@ -15,4 +15,10 @@ describe('Diff', () => {
     expect(container.querySelectorAll('.diff-added')).toHaveLength(1);
     expect(container.querySelectorAll('.diff-same')).toHaveLength(3);
   });
+
+  it('treats every line as content when headers is off (a removed --- line stays a removal)', () => {
+    const { container } = renderInApp(<Diff headers={false} text={'--- a\n+++ b\n@@\n-old'} />);
+    expect(container.querySelectorAll('.diff-removed')).toHaveLength(2);
+    expect(container.querySelectorAll('.diff-added')).toHaveLength(1);
+  });
 });
