@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { useParams } from 'react-router';
 import { call } from '../../api/client';
 import { ApiError } from '../../api/problem';
@@ -39,6 +40,8 @@ function AgentDetails({ agent }: { agent: AgentView }) {
   const queries = useQueryClient();
   const userName = agent.userName;
   const [form, setForm] = useState({ name: agent.name, notes: agent.notes ?? '', siteAdmin: agent.siteAdmin });
+  const [baseline, setBaseline] = useState(() => JSON.stringify(form));
+  const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
   const [messages, setMessages] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<'enable' | 'disable' | null>(null);
   const memberships = useUserWeblogs(userName);
@@ -72,6 +75,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
 
   return (
     <div id="agentPage">
+      {leave.dialog}
       <PageTitle>{t('agent.title')}</PageTitle>
       <ProblemBanner messages={messages} error={save.error ?? setEnabled.error} />
       <p className="subtitle">{t('agent.subtitle', userName)}</p>
@@ -82,7 +86,8 @@ function AgentDetails({ agent }: { agent: AgentView }) {
               event.preventDefault();
               setMessages([]);
               setEnabled.reset();
-              void save.run().then((outcome) => { if (outcome.ok) { setMessages([t('agent.saved')]); } });
+              const sent = JSON.stringify(form);
+              void save.run().then((outcome) => { if (outcome.ok) { setBaseline(sent); setMessages([t('agent.saved')]); } });
             }}>
         <div className="mb-3">
           <label htmlFor="agentUserName" className="form-label">{t('agent.userName')}</label>

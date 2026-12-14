@@ -8,13 +8,15 @@ import { useModal } from './useModal';
  * that is a form, a footer note for the form's own feedback, and a confirm that can be
  * disabled. Focus starts on the first field, Escape cancels, Tab stays inside, and focus returns afterwards.
  */
-export function FormDialog({ title, children, note, saveLabel, saveDisabled = false, onSave, onCancel }: {
+export function FormDialog({ title, children, note, saveLabel, saveDisabled = false, pending = false, onSave, onCancel }: {
   title: string;
   children: ReactNode;
   /** The feedback line in the footer (validation text, a refusal). */
   note?: ReactNode;
   saveLabel: string;
   saveDisabled?: boolean;
+  /** The save call is running: the confirm button is disabled so a second click sends nothing. */
+  pending?: boolean;
   onSave: () => void;
   onCancel: () => void;
 }) {
@@ -38,7 +40,7 @@ export function FormDialog({ title, children, note, saveLabel, saveDisabled = fa
             <div className="modal-footer">
               {note}
               <button type="button" className="btn btn-secondary" onClick={onCancel}>{t('generic.cancel')}</button>
-              <button type="button" className="btn btn-primary" disabled={saveDisabled} onClick={onSave}>{saveLabel}</button>
+              <button type="button" className="btn btn-primary" disabled={saveDisabled || pending} onClick={onSave}>{saveLabel}</button>
             </div>
           </div>
         </div>

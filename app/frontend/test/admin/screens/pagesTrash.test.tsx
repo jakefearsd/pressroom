@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
 import { API, makeServer, meta, page, problem, writes, writing } from './pagesSupport';
@@ -17,7 +17,7 @@ const withTrash = () => server.use(http.get(`${API}/weblogs/:handle/pages`, ({ r
 
 const open = (at = '/weblogs/alpha/pages/trash') => {
   const view = renderRoutes(appRoutes, at, { boot: editorBoot });
-  return { ...view, user: userEvent.setup() };
+  return { ...view, user: userEvent.setup({ delay: null }) };
 };
 
 const withRetention = (days: number) => server.use(
@@ -88,6 +88,29 @@ describe('PagesTrash', () => {
     await user.click(within(screen.getByText('Old page').closest('tr') as HTMLElement).getByRole('button', { name: 'Restore' }));
     expect(await screen.findByText(/Page "old" restored as a draft/)).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'POST', url: '/weblogs/alpha/pages/t1/restore', body: null }]);
+  });
+
+  it('sends one restore for two clicks, and one delete-forever for two clicks on its confirm', async () => {
+    withTrash();
+    server.use(
+      writing('post', '/weblogs/alpha/pages/t1/restore', async () => { await delay(120); return HttpResponse.json(page({ id: 't1' })); }),
+      writing('post', '/weblogs/alpha/pages/t2/delete-forever', async () => { await delay(120); return new HttpResponse(null, { status: 204 }); }));
+    const { user } = open();
+    await screen.findByText('Old page');
+    const restore = within(screen.getByText('Old page').closest('tr') as HTMLElement).getByRole('button', { name: 'Restore' });
+    await user.click(restore);
+    await user.click(restore);
+    await screen.findByText(/Page "old" restored as a draft/);
+    expect(writes).toHaveLength(1);
+    const forever = within(screen.getByText("Maiia's series").closest('tr') as HTMLElement).getByRole('button', { name: 'Delete forever' });
+    await waitFor(() => { expect(forever).toBeEnabled(); });
+    await user.click(forever);
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    await screen.findByText('Page "series" deleted permanently.');
+    expect(writes.map((w) => w.url)).toEqual(['/weblogs/alpha/pages/t1/restore', '/weblogs/alpha/pages/t2/delete-forever']);
   });
 
   it('shows a refused restore in place (an address someone else took)', async () => {

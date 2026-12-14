@@ -82,6 +82,15 @@ describe('DateTime', () => {
 });
 
 describe('ConfirmDialog', () => {
+  it('disables its confirm while pending, and can relabel Cancel', async () => {
+    const onConfirm = vi.fn();
+    renderInApp(<ConfirmDialog title="Sure?" confirmLabel="Yes" cancelLabel="Stay" pending onConfirm={onConfirm} onCancel={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Stay' })).toBeEnabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Yes' }));
+    expect(screen.getByRole('button', { name: 'Yes' })).toBeDisabled();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it('is the modal shape, focuses Cancel, and confirms or cancels', async () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

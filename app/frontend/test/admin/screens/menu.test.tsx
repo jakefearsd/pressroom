@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
+import { leavePromptTests } from './leavePrompt';
 import { API, makeServer, me, problem, writes, writing } from './pagesSupport';
 
 const { server, start } = makeServer();
@@ -217,4 +218,13 @@ describe('Menu', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Menu' })).toBeInTheDocument();
     expect(document.getElementById('menu-screen')).not.toBeNull();
   });
+});
+
+leavePromptTests('Menu', {
+  open: async () => { const { router } = await open(); await waitFor(() => { expect(rows()).toHaveLength(4); }); return router; },
+  edit: async (user) => { await user.type(within(row(3)).getByLabelText('Label'), 'x'); },
+  save: async (user) => {
+    await user.click(document.getElementById('menuSave') as HTMLElement);
+    await waitFor(() => { expect(document.getElementById('menuSave')).toHaveAttribute('hidden'); });
+  }
 });

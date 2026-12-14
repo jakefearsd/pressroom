@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { editorBoot } from '../support';
 import { API, fakeServer, handlers, problem, recording, renderPeople, seen, server } from './harness';
+import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
 const profile = { userName: 'jake', screenName: 'Jake', fullName: 'Jake Fear', emailAddress: 'jake@example.com',
@@ -176,4 +177,18 @@ describe('Profile', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign in.');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
+});
+
+leavePromptTests('Profile', {
+  open: async () => {
+    server.use(http.patch(`${API}/me/profile`, recording(() => HttpResponse.json(profile))));
+    const { router } = renderPeople('/profile', editorBoot);
+    await screen.findByDisplayValue('Jake');
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Screen name'), 'x'); },
+  save: async (user, router) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/'); });
+  }
 });

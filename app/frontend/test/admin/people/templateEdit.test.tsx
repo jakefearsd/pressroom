@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
+import { leavePromptTests } from '../screens/leavePrompt';
 
 const required = { id: 't1', name: 'Weblog', action: 'WEBLOG', description: 'The front page', required: true,
   hidden: false, navbar: false, contents: '<html>front</html>' };
@@ -141,4 +142,10 @@ describe('Template edit screen', () => {
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Template source')).toBeNull();
   });
+});
+
+leavePromptTests('TemplateEdit', {
+  open: async () => { const { router } = open('/weblogs/alpha/templates/t2'); await screen.findByLabelText('Template source'); return router; },
+  edit: async (user) => { await user.type(screen.getByLabelText('Template source'), 'x'); },
+  save: async (user) => { await user.click(screen.getByRole('button', { name: 'Save' })); await screen.findByText('Template "Side" updated.'); }
 });

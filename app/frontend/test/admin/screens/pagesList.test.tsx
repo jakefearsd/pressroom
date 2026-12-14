@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
 import { API, makeServer, page, problem, writes, writing } from './pagesSupport';
@@ -166,6 +166,19 @@ describe('PagesList', () => {
       expect(await screen.findByText('Page "home" moved to the trash.')).toBeInTheDocument();
       expect(writes).toEqual([{ method: 'DELETE', url: '/weblogs/alpha/pages/p1', body: null }]);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('sends one trash call for two clicks on the confirm', async () => {
+      server.use(writing('delete', '/weblogs/alpha/pages/p2', async () => { await delay(120); return new HttpResponse(null, { status: 204 }); }));
+      const { user } = await open();
+      await screen.findByText('Welcome');
+      await user.click(screen.getByRole('button', { name: 'Move to the trash: About us' }));
+      const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to the trash' });
+      await user.click(confirm);
+      expect(confirm).toBeDisabled();
+      await user.click(confirm);
+      await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
+      expect(writes).toHaveLength(1);
     });
 
     it('does nothing on cancel', async () => {

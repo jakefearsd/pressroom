@@ -237,7 +237,7 @@ export function PagesList() {
                       <Link to={edit} className="row-action" aria-label={`${t('generic.edit')}: ${title}`}>
                         <span className="bi bi-pencil-square" aria-hidden="true" title={t('generic.edit')} />
                       </Link>
-                      <button type="button" className="row-action row-action-danger page-delete-btn"
+                      <button type="button" className="row-action row-action-danger page-delete-btn" disabled={trash.isPending}
                               aria-label={`${t('pages.trash.move')}: ${title}`}
                               onClick={() => { setConfirming(p); }}>
                         <span className="bi bi-trash" aria-hidden="true" title={t('pages.trash.move')} />
@@ -256,6 +256,7 @@ export function PagesList() {
         <ConfirmDialog
           title={trashQuestion(t, confirming, frontPage === confirming.id, childCount(pages, confirming.id ?? ''))}
           confirmLabel={t('pages.trash.move')}
+          pending={trash.isPending}
           onConfirm={() => { trash.mutate(confirming); }}
           onCancel={() => { setConfirming(null); }} />
       )}

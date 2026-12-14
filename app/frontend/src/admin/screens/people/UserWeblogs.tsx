@@ -112,11 +112,11 @@ export function UserWeblogs({ userName }: { userName: string }) {
                               onChange={(event) => { setLevels({ ...levels, [m.handle]: event.target.value }); }}>
                         <LevelOptions />
                       </select>
-                      <button type="submit" className="btn btn-secondary btn-sm">{t('userWeblogs.change')}</button>
+                      <button type="submit" className="btn btn-secondary btn-sm" disabled={act.pending}>{t('userWeblogs.change')}</button>
                     </form>
                   </td>
                   <td>
-                    <button type="button" className="btn btn-secondary btn-sm"
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={act.pending}
                             onClick={() => { setRemoving(m.handle); }}>{t('userWeblogs.remove')}</button>
                   </td>
                 </tr>
@@ -150,14 +150,15 @@ export function UserWeblogs({ userName }: { userName: string }) {
               <LevelOptions />
             </select>
           </div>
-          <button type="submit" className="btn btn-secondary" id="userWeblogsAddButton">{t('userWeblogs.add')}</button>
+          <button type="submit" className="btn btn-secondary" id="userWeblogsAddButton" disabled={act.pending}>{t('userWeblogs.add')}</button>
         </form>
       )}
 
       {removing === null ? null : (
         <ConfirmDialog title={t('userWeblogs.remove.confirm', removing)} confirmLabel={t('userWeblogs.remove')}
                        onCancel={() => { setRemoving(null); }}
-                       onConfirm={() => { const handle = removing; setRemoving(null); void remove(handle); }} />
+                       pending={act.pending}
+                       onConfirm={() => { void remove(removing).then(() => { setRemoving(null); }); }} />
       )}
     </section>
   );

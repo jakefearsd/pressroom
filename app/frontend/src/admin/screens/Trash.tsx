@@ -6,6 +6,7 @@ import { useMeta } from '../api/queries';
 import { useTrash, type EntryView } from '../api/listQueries';
 import { BulkProgress } from '../components/BulkProgress';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useBusy } from '../lib/useBusy';
 import { DateTime } from '../components/DateTime';
 import { EmptyState } from '../components/EmptyState';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -46,7 +47,9 @@ export function Trash() {
   ]);
   const reset = () => { setMessages([]); setErrors([]); setError(null); };
 
-  const restore = async (entry: EntryView) => {
+  // One call at a time: every row button disables while one runs, and a dialog's confirm waits for its answer.
+  const acting = useBusy();
+  const restore = (entry: EntryView) => acting.once(async () => {
     reset();
     try {
       await call(api.POST('/v1/weblogs/{handle}/entries/{id}/restore', path(entry)));
@@ -55,10 +58,9 @@ export function Trash() {
     } catch (failure) {
       setError(failure);
     }
-  };
+  });
 
-  const deleteForever = async (entry: EntryView) => {
-    setForever(null);
+  const deleteForever = (entry: EntryView) => acting.once(async () => {
     reset();
     try {
       await call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry)));
@@ -66,17 +68,19 @@ export function Trash() {
       await refresh();
     } catch (failure) {
       setError(failure);
+    } finally {
+      setForever(null);
     }
-  };
+  });
 
-  const empty = async () => {
-    setConfirmEmpty(false);
+  const empty = () => acting.once(async () => {
     reset();
     const outcome = await bulk.run(entries, (entry) => call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry))));
     setMessages(outcome.ok > 0 ? [t('trash.emptied', outcome.ok)] : []);
     setErrors(outcome.failed.map((f) => t('bulk.itemFailed', titleOf(f.item), failureText(f.error))));
+    setConfirmEmpty(false);
     await refresh();
-  };
+  });
 
   return (
     <>
@@ -112,14 +116,14 @@ export function Trash() {
                       <td className="data"><DateTime value={entry.trashedAt} /></td>
                       <td>{entry.category}</td>
                       <td>
-                        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={bulk.progress !== null}
+                        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={bulk.progress !== null || acting.busy}
                                 onClick={() => { void restore(entry); }}>
                           {t('trash.restore')}
                         </button>
                       </td>
                       <td>
                         <button type="button" className="btn btn-link p-0 align-baseline border-0 text-danger"
-                                disabled={bulk.progress !== null} onClick={() => { setForever(entry); }}>
+                                disabled={bulk.progress !== null || acting.busy} onClick={() => { setForever(entry); }}>
                           {t('trash.deleteForever')}
                         </button>
                       </td>
@@ -129,7 +133,7 @@ export function Trash() {
               </table>
             </div>
             <div className="d-flex justify-content-end mb-3">
-              <button type="button" className="btn btn-danger" disabled={bulk.progress !== null}
+              <button type="button" className="btn btn-danger" disabled={bulk.progress !== null || acting.busy}
                       onClick={() => { setConfirmEmpty(true); }}>
                 {t('trash.empty')}
               </button>
@@ -139,11 +143,11 @@ export function Trash() {
       </div>
       {forever === null ? null : (
         <ConfirmDialog title={t('trash.deleteForeverConfirm')} confirmLabel={t('trash.deleteForever')}
-                       onConfirm={() => { void deleteForever(forever); }} onCancel={() => { setForever(null); }} />
+                       pending={acting.busy} onConfirm={() => { void deleteForever(forever); }} onCancel={() => { setForever(null); }} />
       )}
       {confirmEmpty ? (
         <ConfirmDialog title={t('trash.emptyConfirm', entries.length)} confirmLabel={t('trash.empty')}
-                       onConfirm={() => { void empty(); }} onCancel={() => { setConfirmEmpty(false); }} />
+                       pending={acting.busy} onConfirm={() => { void empty(); }} onCancel={() => { setConfirmEmpty(false); }} />
       ) : null}
     </>
   );

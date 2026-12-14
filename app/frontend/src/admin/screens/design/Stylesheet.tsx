@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { useStylesheet, useStylesheetActions, type StylesheetView } from '../../api/people';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Markup } from '../../components/Markup';
@@ -87,17 +88,21 @@ function StylesheetEditor({ handle, view, save, onAsk, onSaved, onSaving }: {
 }) {
   const t = useT();
   const [contents, setContents] = useState(view.contents ?? '');
+  const [baseline, setBaseline] = useState(contents);
+  const leave = useLeavePrompt(contents !== baseline);
   const keeper = useDraftKeeper(`stylesheet:${handle}`, contents);
   const fields = useFieldErrors(save.error, () => 'stylesheet_contentsStandard');
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSaving();
-    save.mutate(contents, { onSuccess: () => { keeper.clear(); onSaved(); } });
+    const sent = contents;
+    save.mutate(sent, { onSuccess: () => { keeper.clear(); setBaseline(sent); onSaved(); } });
   };
 
   return (
     <form id="stylesheetEditForm" onSubmit={submit}>
+      {leave.dialog}
       <DraftBar keeper={keeper} onRestore={setContents} />
       <div className="mb-3">
         <label htmlFor="stylesheet_contentsStandard" className="form-label">{t('stylesheetEdit.source')}</label>

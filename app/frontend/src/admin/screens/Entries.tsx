@@ -5,6 +5,7 @@ import { call } from '../api/client';
 import { useMeta } from '../api/queries';
 import { ENTRIES_PAGE, useCategories, useEntryList, type EntryView } from '../api/listQueries';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useBusy } from '../lib/useBusy';
 import { BulkProgress } from '../components/BulkProgress';
 import { DateTime } from '../components/DateTime';
 import { EmptyState } from '../components/EmptyState';
@@ -247,8 +248,9 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
     }
   };
 
-  const trashOne = async (entry: EntryView) => {
-    setRemoving(null);
+  // The dialog stays up, its confirm disabled, until the call answers: no second click sends a second delete.
+  const trashing = useBusy();
+  const trashOne = (entry: EntryView) => trashing.once(async () => {
     reset();
     try {
       await call(api.DELETE('/v1/weblogs/{handle}/entries/{id}', path(entry.id ?? '')));
@@ -256,8 +258,10 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       await refresh();
     } catch (failure) {
       setError(failure);
+    } finally {
+      setRemoving(null);
     }
-  };
+  });
 
   const publish = async () => {
     reset();
@@ -399,7 +403,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       </div>
       {removing === null ? null : (
         <ConfirmDialog title={t('weblogEntryRemove.removeWeblogEntry')} confirmLabel={t('weblogEntryRemove.moveToTrash')}
-                       onConfirm={() => { void trashOne(removing); }} onCancel={() => { setRemoving(null); }}>
+                       pending={trashing.busy} onConfirm={() => { void trashOne(removing); }} onCancel={() => { setRemoving(null); }}>
           <p><strong>{titleOf(removing)}</strong></p>
           <p>{t('weblogEntryRemove.areYouSure')}</p>
         </ConfirmDialog>

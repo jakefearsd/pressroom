@@ -102,13 +102,13 @@ export function PagesTrash() {
                     </td>
                     <td>
                       <button type="button" className="btn btn-outline-secondary btn-sm page-restore-btn"
-                              onClick={() => { restore.mutate(p); }}>
+                              disabled={restore.isPending || forever.isPending} onClick={() => { restore.mutate(p); }}>
                         {t('pages.trash.restore')}
                       </button>
                     </td>
                     <td>
                       <button type="button" className="btn btn-link p-0 align-baseline border-0 text-danger page-delete-forever-btn"
-                              onClick={() => { setConfirming(p); }}>
+                              disabled={restore.isPending || forever.isPending} onClick={() => { setConfirming(p); }}>
                         {t('pages.trash.deleteForever')}
                       </button>
                     </td>
@@ -125,6 +125,7 @@ export function PagesTrash() {
         <ConfirmDialog
           title={`${t('pages.trash.deleteForeverConfirm')}: '${confirming.title ?? ''}'?`}
           confirmLabel={t('pages.trash.deleteForever')}
+          pending={forever.isPending}
           onConfirm={() => { forever.mutate(confirming); }}
           onCancel={() => { setConfirming(null); }}>
           {confirming.strand === true ? <p>{t('pages.trash.deleteForeverStrandConfirm')}</p> : null}

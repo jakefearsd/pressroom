@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay } from 'msw';
 import { API, handlers, heading, problem, recording, renderPeople, seen, server, fakeServer } from './harness';
+import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
 
@@ -283,6 +285,24 @@ describe('The account\'s weblogs', () => {
     await waitFor(() => { expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2); });
   });
 
+  it('sends one removal for two clicks on the confirm', async () => {
+    const user = userEvent.setup({ delay: null });
+    server.use(http.delete(`${API}/admin/users/ada/weblogs/beta`, recording(async () => {
+      await delay(120);
+      held = [memberships[0] as (typeof memberships)[number]];
+      return new HttpResponse(null, { status: 204 });
+    })));
+    renderPeople('/admin/users/ada');
+    const table = await screen.findByRole('table');
+    await user.click(within(within(table).getAllByRole('row')[2] as HTMLElement).getByRole('button', { name: 'Remove' }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(await screen.findByRole('status')).toHaveTextContent('Removed from beta.');
+    expect(seen.filter((s) => s.method === 'DELETE')).toHaveLength(1);
+  });
+
   it('adds the account to a weblog it is not in, Author by default', async () => {
     const user = userEvent.setup();
     server.use(http.post(`${API}/admin/users/ada/weblogs`, recording(() => HttpResponse.json({ handle: 'gamma', name: 'Gamma', permission: 'POST' }, { status: 201 }))));
@@ -328,4 +348,19 @@ describe('The account\'s weblogs', () => {
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(seen).toEqual([]);
   });
+});
+
+leavePromptTests('UserEdit', {
+  open: async () => {
+    server.use(http.patch(`${API}/admin/users/ada`, recording(() => HttpResponse.json(ada))),
+      http.get(`${API}/admin/users`, () => HttpResponse.json({ items: [ada], offset: 0, limit: 200, hasMore: false })));
+    const { router } = renderPeople('/admin/users/ada');
+    await screen.findByDisplayValue('Ada L');
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Screen name'), 'x'); },
+  save: async (user, router) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/admin/users'); });
+  }
 });

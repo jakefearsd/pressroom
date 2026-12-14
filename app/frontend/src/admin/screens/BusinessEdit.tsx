@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useBusiness, useSaveBusiness, type BusinessView, type BusinessWrite } from '../api/siteQueries';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -71,13 +72,16 @@ export function BusinessEdit() {
   // What the person has typed, else what is stored (or nothing, for a new business).
   const form = edited ?? (existing.data === undefined ? EMPTY : fromView(existing.data));
 
+  const leave = useLeavePrompt(edited !== null
+    && JSON.stringify(edited) !== JSON.stringify(existing.data === undefined ? EMPTY : fromView(existing.data)));
+
   const set = (field: keyof Form) => (event: { target: { value: string } }) => {
     setEdited({ ...form, [field]: event.target.value });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(toWrite(form, editingId !== undefined), {
-      onSuccess: () => { void navigate('/admin/businesses', { state: flashState(t('businesses.saved')) }); }
+      onSuccess: () => { leave.allowNext(); void navigate('/admin/businesses', { state: flashState(t('businesses.saved')) }); }
     });
   };
   const text = (field: keyof Form, label: string, type: string, maxLength: number) => (
@@ -92,6 +96,7 @@ export function BusinessEdit() {
 
   return (
     <>
+      {leave.dialog}
       <PageTitle>{t('businesses.title')}</PageTitle>
       <ProblemBanner error={existing.error ?? save.error} />
       <p className="subtitle">{editingId === undefined ? t('businesses.edit.titleNew') : t('businesses.edit.titleEdit')}</p>

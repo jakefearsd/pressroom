@@ -13,6 +13,7 @@ import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
+import { useBusy } from '../lib/useBusy';
 
 /** An absolute http(s) URL, the one kind a category image may be (what the dialog's isValidUrl checked). */
 function isValidUrl(value: string): boolean {
@@ -180,7 +181,7 @@ function CategoryDialog({ handle, category, onSaved, onCancel }: {
 
   return (
     <FormDialog title={category === null ? t('categoryForm.add.title') : t('categoryForm.edit.title')}
-                saveLabel={t('generic.save')} saveDisabled={problem !== null || saving} onSave={() => { void save(); }} onCancel={onCancel}
+                saveLabel={t('generic.save')} saveDisabled={problem !== null} pending={saving} onSave={() => { void save(); }} onCancel={onCancel}
                 note={error !== null ? <p id="feedback-area-edit" role="alert" style={{ color: 'var(--bad)' }}>{failureText(error)}</p>
                   : problem !== null ? <p id="feedback-area-edit" style={{ color: 'var(--bad)' }}>{problem}</p> : <p id="feedback-area-edit" />}>
       <form id="categoryEditForm" className="form-stacked" onSubmit={(event) => { event.preventDefault(); }}>
@@ -202,7 +203,8 @@ function RemoveDialog({ handle, category, others, onRemoved, onCancel }: {
   const [error, setError] = useState<unknown>(null);
   const inUse = (category.entryCount ?? 0) > 0;
 
-  const remove = async () => {
+  const removing = useBusy();
+  const remove = () => removing.once(async () => {
     setError(null);
     try {
       await call(api.DELETE('/v1/weblogs/{handle}/categories/{id}', {
@@ -212,11 +214,11 @@ function RemoveDialog({ handle, category, others, onRemoved, onCancel }: {
     } catch (failure) {
       setError(failure);
     }
-  };
+  });
 
   return (
     <ConfirmDialog title={`${t('categoryDeleteOK.removeCategory')}: ${category.name ?? ''}`} confirmLabel={t('generic.delete')}
-                   onConfirm={() => { void remove(); }} onCancel={onCancel}>
+                   pending={removing.busy} onConfirm={() => { void remove(); }} onCancel={onCancel}>
       {inUse ? (
         <div id="category-in-use">
           <p>{t('categoryDeleteOK.warningCatInUse')} {t('categoryDeleteOK.youMustMoveEntries')}</p>

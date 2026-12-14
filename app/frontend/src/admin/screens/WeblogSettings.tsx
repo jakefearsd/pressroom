@@ -16,6 +16,7 @@ import { useCanAdminister } from '../routes/access';
 import { SiteLook, type SiteValues } from './SiteLook';
 import { known } from './siteLookLabels';
 import { copyText } from '../lib/clipboard';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -225,6 +226,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
     onError: () => { setMessage([]); }
   });
 
+  const leave = useLeavePrompt(buildPatch(valuesOf(saved), values) !== null);
   const error: unknown = local ?? save.error;
   const fields = useFieldErrors(error, idFor);
   const set = <K extends keyof Values>(key: K) => (value: Values[K]) => { setValues((v) => ({ ...v, [key]: value })); };
@@ -280,6 +282,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
 
   return (
     <>
+      {leave.dialog}
       <p className="subtitle"><Rich text={t('websiteSettings.subtitle', escapeArg(handle))} /></p>
       {message.length > 0 ? <ProblemBanner messages={message} /> : null}
       <FormProblem error={error} controls={(f) => document.getElementById(idFor(f)) !== null} />

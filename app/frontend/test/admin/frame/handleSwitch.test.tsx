@@ -19,7 +19,9 @@ describe('Frame: switching weblog', () => {
     await user.click(await screen.findByRole('button', { name: 'Add an item' }, { timeout: 5000 }));
     expect(document.querySelectorAll('#menu-screen li.menu-row')).toHaveLength(1);
 
+    // The unsaved draft is asked about first; leaving drops it rather than carrying it over.
     await act(async () => { await router.navigate('/weblogs/beta/menu'); });
+    await user.click(await screen.findByRole('button', { name: 'Leave' }));
     await screen.findByRole('button', { name: 'Add an item' }, { timeout: 5000 });
 
     expect(document.querySelectorAll('#menu-screen li.menu-row')).toHaveLength(0);

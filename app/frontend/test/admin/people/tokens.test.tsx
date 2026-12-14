@@ -1,9 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay } from 'msw';
 import { editorBoot } from '../support';
 import { API, cacheText, fakeServer, handlers, problem, recording, renderPeople, renderPeopleWithCache, seen, server } from './harness';
 
 const { http, HttpResponse } = handlers;
+
 
 const mine = [
   { id: 't1', label: 'CI script', scopeRole: 'POST', created: '2026-11-01T10:00:00Z', lastUsedAt: '2026-11-20T09:30:00Z' },
@@ -252,6 +254,20 @@ describe('Site tokens', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Token revoked.');
     expect(seen.some((s) => s.method === 'DELETE' && s.path === '/admin/tokens/a2')).toBe(true);
+  });
+
+  it('sends one revoke for two clicks on the confirm', async () => {
+    const user = userEvent.setup({ delay: null });
+    server.use(http.delete(`${API}/admin/tokens/a2`, recording(async () => { await delay(120); return new HttpResponse(null, { status: 204 }); })));
+    renderPeople('/admin/tokens');
+    const table = await screen.findByRole('table');
+    await user.click(within(within(table).getAllByRole('row')[2] as HTMLElement).getByRole('button', { name: 'Revoke' }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(await screen.findByRole('status')).toHaveTextContent('Token revoked.');
+    expect(seen.filter((s) => s.method === 'DELETE' && s.path === '/admin/tokens/a2')).toHaveLength(1);
   });
 
   it('shows the empty state, a refused list, and keeps a non-admin out', async () => {

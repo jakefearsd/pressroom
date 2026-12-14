@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useParams } from 'react-router';
 import { useTemplate, useUpdateTemplate, type TemplateView, type TemplateWrite } from '../../api/people';
 import { useWeblog } from '../../api/queries';
@@ -54,6 +55,9 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
   const [manualType, setManualType] = useState(template.contentType ?? '');
   const [advanced, setAdvanced] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
+  const snapshot = JSON.stringify([name, description, link, contents, hidden, navbar, autoType, manualType]);
+  const [baseline, setBaseline] = useState(snapshot);
+  const leave = useLeavePrompt(snapshot !== baseline);
   const keeper = useDraftKeeper(`template:${handle}:${template.id}`, contents);
   const fields = useFieldErrors(update.error, (field) => FIELD_IDS[field] ?? field);
 
@@ -80,6 +84,7 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
     update.mutate(body, {
       onSuccess: (view) => {
         keeper.clear();
+        setBaseline(snapshot);
         setSaved([t('pageForm.save.success', view.name)]);
       }
     });
@@ -93,6 +98,7 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
 
   return (
     <>
+      {leave.dialog}
       <PageTitle>{t('pagesForm.title')}</PageTitle>
       <ProblemBanner messages={saved} error={bannerError(update.error)} />
       <p className="subtitle"><Markup text={t('pageForm.subtitle', markupArg(template.name), markupArg(handle))} /></p>

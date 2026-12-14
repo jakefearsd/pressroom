@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { call } from '../api/client';
 import { useMenu, type MenuItem } from '../api/menu';
@@ -14,6 +14,7 @@ import { useApi } from '../context';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
 import { moveItem } from '../lib/reorder';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { childCount, MENU_CHILDREN_HINT_ABOVE } from './pages/pageTree';
 
 /*
@@ -150,14 +151,7 @@ export function Menu() {
   const sig = (rows: readonly Row[]) => JSON.stringify(rows.map(itemOf));
   const dirty = draft !== null && sig(draft) !== sig(saved);
 
-  useEffect(() => {
-    if (!dirty) {
-      return undefined;
-    }
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => { window.removeEventListener('beforeunload', warn); };
-  }, [dirty]);
+  const leave = useLeavePrompt(dirty);
 
   const edit = (rows: Row[]) => {
     setDraft(rows);
@@ -263,6 +257,7 @@ export function Menu() {
           </>
         ) : null}
       </div>
+      {leave.dialog}
       {removingRow === undefined ? null : (
         <ConfirmDialog
           title={t('weblogMenu.removeConfirm', itemName(t, removingRow))}

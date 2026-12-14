@@ -7,6 +7,7 @@ import { appRoutes } from '../../../src/admin/router';
 import { buildPatch, valuesOf } from '../../../src/admin/screens/WeblogSettings';
 import { adminBoot, editorBoot, renderRoutes } from '../support';
 import { API, alpha, me, meta, options, problem, record, type Seen } from './weblogFixtures';
+import { leavePromptTests } from './leavePrompt';
 
 let seen: Seen[];
 let current: Record<string, unknown>;
@@ -485,4 +486,19 @@ describe('buildPatch', () => {
   it('shows an unknown stored value as the default, never an unlabelled option', () => {
     expect(valuesOf({ sitePalette: 'MAUVE' } as never).sitePalette).toBe('CHALK');
   });
+});
+
+leavePromptTests('WeblogSettings', {
+  open: async () => {
+    server.use(http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })));
+    const { router } = renderRoutes(appRoutes, '/weblogs/alpha/settings', { boot: editorBoot });
+    await screen.findByLabelText('Title');
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Tagline'), ' more'); },
+  save: async (user) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(seen).toHaveLength(1); });
+    await screen.findByText('Settings saved.');
+  }
 });

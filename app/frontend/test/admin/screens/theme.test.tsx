@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node';
 import { appRoutes } from '../../../src/admin/router';
 import { adminBoot, editorBoot, renderRoutes } from '../support';
 import { API, alpha, me, meta, problem, record, themeChoices, type Seen } from './weblogFixtures';
+import { leavePromptTests } from './leavePrompt';
 
 let seen: Seen[];
 let who: object;
@@ -264,4 +265,17 @@ describe('ThemeEdit', () => {
       expect(await screen.findByText('Access denied.')).toBeInTheDocument();
     });
   });
+});
+
+leavePromptTests('ThemeEdit', {
+  open: async () => {
+    const { router } = renderRoutes(appRoutes, '/weblogs/alpha/theme', { boot: editorBoot });
+    await screen.findByRole('radio', { name: /Gaia/ });
+    return router;
+  },
+  edit: async (user) => { await user.click(screen.getByRole('radio', { name: /Gaia/ })); },
+  save: async (user) => {
+    await user.click(screen.getByRole('button', { name: 'Use this theme' }));
+    await waitFor(() => { expect(screen.queryByRole('button', { name: 'Use this theme' })).toBeNull(); });
+  }
 });

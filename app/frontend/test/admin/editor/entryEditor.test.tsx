@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 import { editorBoot } from '../support';
+import { leavePromptTests } from '../screens/leavePrompt';
 import { adminBoot, API, cm, lastRequest, open, problem, resetState, server, state, titleField, typeInEditor } from './harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
@@ -627,4 +628,10 @@ describe('the entry editor: documents', () => {
     expect(cm().state.doc.toString()).toBe('[file id="doc1"]');
     expect(cm().state.doc.toString()).not.toContain('<a ');
   });
+});
+
+leavePromptTests('EntryEditor', {
+  open: async () => { const { router } = open('/weblogs/alpha/entries/e1'); await loaded(); return router; },
+  edit: async (user) => { await user.type(titleField(), '!'); },
+  save: async () => { await click('Save draft'); await screen.findByText('Draft saved'); }
 });

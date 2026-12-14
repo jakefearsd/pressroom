@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
+import { leavePromptTests } from '../screens/leavePrompt';
 
 let view: Record<string, unknown>;
 const own = { exists: true, customTheme: false, sharedThemeStylesheet: true, contents: 'body{}', lastModified: '2026-01-01T00:00:00Z' };
@@ -132,4 +133,18 @@ describe('Stylesheet screen', () => {
     open('/weblogs/alpha/stylesheet');
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
   });
+});
+
+leavePromptTests('Stylesheet', {
+  open: async () => {
+    server.use(http.put(`${API}/weblogs/alpha/stylesheet`, async ({ request }) => {
+      const body = await request.json() as { contents: string };
+      return HttpResponse.json({ ...own, contents: body.contents });
+    }));
+    const { router } = open('/weblogs/alpha/stylesheet');
+    await screen.findByLabelText('Stylesheet source');
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Stylesheet source'), 'x'); },
+  save: async (user) => { await user.click(screen.getByRole('button', { name: 'Save' })); await screen.findByText('Stylesheet saved.'); }
 });

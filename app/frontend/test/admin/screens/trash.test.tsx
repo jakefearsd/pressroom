@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Trash } from '../../../src/admin/screens/Trash';
 import { BLOG, meHandler, metaHandler, problem, renderScreen, server, useMockApi } from './harness';
 
@@ -159,5 +159,54 @@ describe('Trash', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Empty trash' }));
     expect(await screen.findByText("Old news: Already gone.")).toBeInTheDocument();
     expect(screen.queryByText(/permanently deleted: /)).toBeNull();
+  });
+
+  describe('while a call runs (no double submit)', () => {
+    const slow = (hits: string[]) => http.post(`${BLOG}/entries/:id/:action`, async ({ params }) => {
+      hits.push(`${String(params['id'])} ${String(params['action'])}`);
+      await delay(120);
+      return params['action'] === 'restore' ? HttpResponse.json({ id: params['id'] }) : new HttpResponse(null, { status: 204 });
+    });
+
+    it('sends one restore for two clicks on the same row', async () => {
+      const user = userEvent.setup({ delay: null });
+      const hits: string[] = [];
+      server.use(slow(hits));
+      show();
+      const row = (await screen.findByText('Old news')).closest('tr') as HTMLElement;
+      const restore = within(row).getByRole('button', { name: 'Restore' });
+      await user.click(restore);
+      await user.click(restore);
+      await screen.findByText('Entry "Old news" restored');
+      expect(hits).toEqual(['t1 restore']);
+    });
+
+    it('sends one delete-forever for two clicks on the confirm', async () => {
+      const user = userEvent.setup({ delay: null });
+      const hits: string[] = [];
+      server.use(slow(hits));
+      show();
+      const row = (await screen.findByText('Old news')).closest('tr') as HTMLElement;
+      await user.click(within(row).getByRole('button', { name: 'Delete forever' }));
+      const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete forever' });
+      await user.click(confirm);
+      expect(confirm).toBeDisabled();
+      await user.click(confirm);
+      await screen.findByText('Entry "Old news" permanently deleted');
+      expect(hits).toEqual(['t1 delete-forever']);
+    });
+
+    it('sends each delete once for two clicks on the empty-trash confirm', async () => {
+      const user = userEvent.setup({ delay: null });
+      const hits: string[] = [];
+      server.use(slow(hits));
+      show();
+      await user.click(await screen.findByRole('button', { name: 'Empty trash' }));
+      const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Empty trash' });
+      await user.click(confirm);
+      await user.click(confirm);
+      await screen.findByText('Entries permanently deleted: 2.');
+      expect(hits).toEqual(['t1 delete-forever', 't2 delete-forever']);
+    });
   });
 });

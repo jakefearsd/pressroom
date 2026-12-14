@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { Link } from 'react-router';
 import { useAllWeblogs, useConfig, useConfigDefinitions, useSaveConfig, useSitePages, type ConfigPropertyDefinition } from '../api/siteQueries';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -74,6 +75,8 @@ export function GlobalConfig() {
   const [edits, setEdits] = useState<Values>({});
   const form = useMemo(() => ({ ...start, ...edits }), [start, edits]);
   const [saved, setSaved] = useState<string[]>([]);
+
+  const leave = useLeavePrompt(Object.keys(edits).some((name) => edits[name] !== start[name]));
 
   const groups = useMemo(() => definitions.data ?? [], [definitions.data]);
   const types = useMemo(() => Object.fromEntries(groups.flatMap((g) => g.properties.map((p) => [p.name, p.type ?? 'string']))), [groups]);
@@ -177,6 +180,7 @@ export function GlobalConfig() {
 
   return (
     <>
+      {leave.dialog}
       <PageTitle>{t('configForm.title')}</PageTitle>
       <ProblemBanner messages={saved} error={definitions.error ?? config.error ?? save.error} />
       <p className="subtitle">{t('configForm.subtitle')}</p>

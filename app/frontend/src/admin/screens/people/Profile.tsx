@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useNavigate } from 'react-router';
 import { flashState } from '../../session/flash';
 import { call } from '../../api/client';
@@ -58,6 +59,8 @@ function ProfileForm({ profile, options }: {
     screenName: profile.screenName ?? '', fullName: profile.fullName ?? '', emailAddress: profile.emailAddress ?? '',
     locale: profile.locale ?? '', timeZone: profile.timeZone ?? '', currentPassword: '', passwordText: '', passwordConfirm: ''
   });
+  const [baseline] = useState(() => JSON.stringify(form));
+  const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
   const [mismatch, setMismatch] = useState<ApiError | undefined>(undefined);
   const save = useAction(async () => {
     await call(api.PATCH('/v1/me/profile', {
@@ -82,6 +85,7 @@ function ProfileForm({ profile, options }: {
     setMismatch(undefined);
     if ((await save.run()).ok) {
       // The JSP redirected to the main menu (now the app home) with its "changes saved" message.
+      leave.allowNext();
       void navigate('/', { state: flashState(t('generic.changes.saved')) });
     }
   };
@@ -99,6 +103,7 @@ function ProfileForm({ profile, options }: {
 
   return (
     <>
+      {leave.dialog}
       <ProblemBanner error={error} />
       <p className="subtitle">{t('yourProfile.subtitle')}</p>
       <form className="form-stacked" onSubmit={(event) => { event.preventDefault(); void submit(); }}>

@@ -6,6 +6,7 @@ import { appRoutes } from '../../../src/admin/router';
 import { writeOf, type FormState } from '../../../src/admin/screens/pages/PageEditor';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 import { editorBoot, renderRoutes } from '../support';
+import { leavePromptTests } from './leavePrompt';
 import { API, makeServer, page, problem, writes, writing } from './pagesSupport';
 
 const { server, start } = makeServer();
@@ -689,4 +690,17 @@ describe('writeOf', () => {
     expect(writeOf(form, stored, true)).toMatchObject({ metaTitle: 'm', clear: ['searchDescription'], expectedContentHash: 'h1' });
     expect(writeOf(form, stored, true)).not.toHaveProperty('strand');
   });
+});
+
+leavePromptTests('PageEditor', {
+  open: async () => {
+    withPage();
+    server.use(http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })),
+      writing('patch', '/weblogs/alpha/pages/p2', () => HttpResponse.json(page({ title: 'About usX', contentHash: 'h2' }))));
+    const { router } = await open('/weblogs/alpha/pages/p2');
+    await waitFor(() => { expect(input('page_bean_title')).toHaveValue('About us'); });
+    return router;
+  },
+  edit: async (user) => { await user.type(input('page_bean_title'), 'X'); },
+  save: async (user) => { await user.click(screen.getByRole('button', { name: 'Save' })); await screen.findByText('Page saved.'); }
 });

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { siteAdminRoutes } from '../../../src/admin/routes/siteRoutes';
 import { adminBoot, editorBoot, renderRoutes } from '../support';
+import { leavePromptTests } from './leavePrompt';
 
 const API = 'http://pressroom.test/pressroom/api/v1';
 const acme = { id: 'b1', name: 'Acme <Travel>', businessType: 'LocalBusiness', weblogCount: 2, sameAs: [] };
@@ -204,4 +205,15 @@ describe('Business edit', () => {
     renderRoutes(siteAdminRoutes, '/admin/businesses/new', { boot: editorBoot });
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
   });
+});
+
+leavePromptTests('BusinessEdit', {
+  open: async () => {
+    server.use(http.patch(`${API}/admin/businesses/:id`, async ({ request }) => { await record(request); return HttpResponse.json(solo); }));
+    const { router } = renderRoutes(siteAdminRoutes, '/admin/businesses/b2', { boot: adminBoot });
+    await waitFor(() => { expect(screen.getByLabelText('Name')).toHaveValue('Solo'); });
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Name'), 'X'); },
+  save: async (user) => { await user.click(screen.getByRole('button', { name: 'Save' })); await screen.findByText(/A business is stored once/); }
 });

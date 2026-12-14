@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useDirectories, useMediaActions, useMediaFile, type MediaPatch, type MediaView } from '../../api/media';
 import { useReplacer } from '../../api/upload';
@@ -130,6 +131,7 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
   const [cropping, setCropping] = useState(false);
   const [cropped, setCropped] = useState<string[]>([]);
   const [version, setVersion] = useState(0);
+  const leave = useLeavePrompt(replacement !== null || Object.keys(patchFor(loaded, draft)).length > 0);
   const fields = useFieldErrors(error, (field) => CONTROL_IDS[field] ?? field);
 
   const image = isImage(loaded);
@@ -151,6 +153,7 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
         await actions.update(id, patch);
       }
       await actions.refresh();
+      leave.allowNext();
       void navigate(libraryPath(handle, draft.directoryId), { state: { message: t('mediaFile.update.success') } });
     } catch (failure) {
       setError(failure);
@@ -177,6 +180,7 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
 
   return (
     <>
+      {leave.dialog}
       <PageTitle>{t('mediaFile.edit.title')}</PageTitle>
       <ProblemBanner error={error ?? cropError} messages={cropped}
                      errors={cropError === null ? [] : [t('mediaFileEdit.crop.error')]} />

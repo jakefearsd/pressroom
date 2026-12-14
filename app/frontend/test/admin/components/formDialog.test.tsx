@@ -51,4 +51,13 @@ describe('FormDialog', () => {
     expect(() => { unmount(); }).not.toThrow();
     active.mockRestore();
   });
+
+  it('disables its confirm while the save is pending, so a second click sends nothing', async () => {
+    const onSave = vi.fn();
+    renderInApp(<FormDialog title="Add" saveLabel="Save it" pending onSave={onSave} onCancel={vi.fn()}><input aria-label="Name" /></FormDialog>);
+    const save = screen.getByRole('button', { name: 'Save it' });
+    expect(save).toBeDisabled();
+    await userEvent.setup().click(save);
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

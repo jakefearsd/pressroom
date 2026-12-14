@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { flashState } from '../../session/flash';
 import { call } from '../../api/client';
@@ -98,6 +99,8 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
     writer: account?.writer === true,
     passwordMode: 'link'
   });
+  const [baseline] = useState(() => JSON.stringify(form));
+  const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
   const mode = creating && !mailConfigured ? 'now' : form.passwordMode;
   const [notices, setNotices] = useState<string[]>([]);
   const [confirmLink, setConfirmLink] = useState(false);
@@ -143,6 +146,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
       const flash = creating
         ? (mode === 'link' ? t('userAdmin.userCreatedLinkSent') : t('createUser.add.success', form.userName))
         : t('userAdmin.userSaved');
+      leave.allowNext();
       void navigate('/admin/users', { state: flashState(flash) });
     }
   };
@@ -170,6 +174,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
 
   return (
     <>
+      {leave.dialog}
       <PageTitle>{t(creating ? 'userAdmin.title.createNewUser' : 'userAdmin.title.editUser')}</PageTitle>
       <ProblemBanner messages={notices} error={failure} />
       <p className="subtitle">

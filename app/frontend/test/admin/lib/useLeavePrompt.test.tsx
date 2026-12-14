@@ -1,0 +1,83 @@
+import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, Outlet, useNavigate, type RouteObject } from 'react-router';
+import { useState } from 'react';
+import { useLeavePrompt } from '../../../src/admin/lib/useLeavePrompt';
+import { Where } from '../screens/harness';
+import { renderRoutes } from '../support';
+
+function Edit() {
+  const [value, setValue] = useState('');
+  const { dialog, allowNext } = useLeavePrompt(value !== '');
+  const navigate = useNavigate();
+  return (
+    <>
+      <input aria-label="Name" value={value} onChange={(e) => { setValue(e.target.value); }} />
+      <button type="button" onClick={() => { allowNext(); navigate('/saved'); }}>Save and go</button>
+      <button type="button" onClick={() => { setValue(''); }}>Reset</button>
+      <Link to="/other">Other</Link>
+      {dialog}
+    </>
+  );
+}
+
+const routes: RouteObject[] = [{
+  element: <><Where /><Outlet /></>,
+  children: [
+    { path: '/edit', element: <Edit /> },
+    { path: '/other', element: <p>other page</p> },
+    { path: '/saved', element: <p>saved page</p> }
+  ]
+}];
+
+describe('useLeavePrompt', () => {
+  it('lets a clean screen navigate without a dialog', async () => {
+    renderRoutes(routes, '/edit');
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByText('other page')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('holds a dirty screen behind Stay / Leave', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/edit');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Name')).toHaveValue('x');
+    expect(screen.getByTestId('where')).toHaveTextContent('/edit');
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.getByText('other page')).toBeInTheDocument();
+  });
+
+  it('never blocks a navigation the screen starts after saving', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/edit');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save and go' }));
+    expect(screen.getByText('saved page')).toBeInTheDocument();
+  });
+
+  it('stops blocking once the edit is undone', async () => {
+    const user = userEvent.setup();
+    renderRoutes(routes, '/edit');
+    await user.type(screen.getByLabelText('Name'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    expect(screen.getByText('other page')).toBeInTheDocument();
+  });
+
+  it('asks the browser before the tab closes, only while dirty', async () => {
+    renderRoutes(routes, '/edit');
+    const clean = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'x' } });
+    const dirty = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+});

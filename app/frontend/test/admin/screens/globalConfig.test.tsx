@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { siteAdminRoutes } from '../../../src/admin/routes/siteRoutes';
 import { adminBoot, editorBoot, renderRoutes } from '../support';
+import { leavePromptTests } from './leavePrompt';
 
 const API = 'http://pressroom.test/pressroom/api/v1';
 const def = (name: string, key: string, type: string, extra: object = {}) => ({ name, key, type, defaultValue: '', rows: 5, cols: 25, ...extra });
@@ -312,4 +313,10 @@ describe('Global config', () => {
     renderRoutes(siteAdminRoutes, '/admin/config', { boot: editorBoot });
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
   });
+});
+
+leavePromptTests('GlobalConfig', {
+  open: async () => { accept(); const { router } = await openScreen(); return router; },
+  edit: async (user) => { await user.type(screen.getByLabelText('Site name (for the front page and feeds)'), ' x'); },
+  save: async (user) => { await save(user); await waitFor(() => { expect(patched).toHaveLength(1); }); await screen.findByText('Changes saved'); }
 });

@@ -4,6 +4,7 @@ import { patchFor } from '../../../../src/admin/screens/media/MediaEdit';
 import { appRoutes } from '../../../../src/admin/router';
 import { renderRoutes } from '../../support';
 import { file, mediaServer, problem } from './mediaServer';
+import { leavePromptTests } from '../leavePrompt';
 
 vi.mock('../../../../src/admin/screens/media/crop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../src/admin/screens/media/crop')>()),
@@ -337,4 +338,13 @@ describe('Crop', () => {
     await act(async () => { release(); await held; });
     expect(await screen.findByRole('button', { name: 'Apply crop' })).toBeEnabled();
   });
+});
+
+leavePromptTests('MediaEdit', {
+  open: async () => { const { router } = open(); await screen.findByLabelText('Alt text'); return router; },
+  edit: async (user) => { await user.type(screen.getByLabelText('Description'), ' day'); },
+  save: async (user, router) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/media'); });
+  }
 });

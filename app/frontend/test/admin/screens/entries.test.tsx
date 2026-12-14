@@ -275,6 +275,20 @@ describe('Entries', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('sends one delete for two clicks on the trash confirm', async () => {
+    const user = userEvent.setup({ delay: null });
+    let hits = 0;
+    server.use(http.delete(`${BLOG}/entries/e2`, async () => { hits += 1; await delay(120); return new HttpResponse(null, { status: 204 }); }));
+    show();
+    await user.click(await screen.findByRole('button', { name: "Delete: Maiia's trip" }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Trash' });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(await screen.findByRole('status')).toHaveTextContent('moved to Trash.');
+    expect(hits).toBe(1);
+  });
+
   it('shows a refused trash in place', async () => {
     const user = userEvent.setup();
     server.use(http.delete(`${BLOG}/entries/e2`, () => problem(403, 'entry.notChangeable', 'Not yours to change.')));

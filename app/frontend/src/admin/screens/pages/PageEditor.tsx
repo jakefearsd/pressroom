@@ -26,6 +26,7 @@ import { isSiteSpace } from './urls';
 import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
 import { copyText } from '../../lib/clipboard';
+import { useLeavePrompt } from '../../lib/useLeavePrompt';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -180,14 +181,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
   const dirty = snapshot !== JSON.stringify(formOf(page));
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => { setForm((f) => ({ ...f, [key]: value })); };
 
-  useEffect(() => {
-    if (!dirty) {
-      return undefined;
-    }
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => { window.removeEventListener('beforeunload', warn); };
-  }, [dirty]);
+  const leave = useLeavePrompt(dirty);
 
   const [strandSearch, setStrandSearch] = useState('');
   const searched = useDebounced(strandSearch, 250);
@@ -250,6 +244,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
     onSuccess: (result) => {
       keeper.clear();
       if (page?.id === undefined) {
+        leave.allowNext();
         void navigate(`../${result.page.id ?? ''}`, { replace: true, relative: 'path' });
       }
       onSaved(result);
@@ -269,6 +264,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
     mutationFn: () => call(api.DELETE('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page?.id ?? '' } } })),
     onSuccess: () => {
       keeper.clear();
+      leave.allowNext();
       void navigate('..', { relative: 'path', state: { message: t('pages.trash.moved', page?.slug ?? '') } });
     },
     onSettled: () => { setConfirmingTrash(false); }
@@ -504,9 +500,10 @@ function PageForm({ handle, page, onSaved, afterSave }: {
         )}
       </div>
 
+      {leave.dialog}
       {confirmingTrash && page !== undefined ? (
         <ConfirmDialog title={`${t('pages.trash.move')}: ${page.title ?? ''}`} confirmLabel={t('pages.trash.move')}
-                       onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
+                       pending={trash.isPending} onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
           {(page.parts?.length ?? 0) > 0 ? <p>{t('pages.deleteStrandConfirm', page.parts?.length ?? 0)}</p> : null}
           {liveChildren > 0 ? <p>{t('pages.deleteChildrenConfirm', liveChildren)}</p> : null}
         </ConfirmDialog>

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { useParams } from 'react-router';
 import { call } from '../api/client';
 import { useWeblog, useWeblogThemes } from '../api/queries';
@@ -56,6 +57,7 @@ function ThemeForm({ handle, data, siteSpace }: { handle: string; data: WeblogTh
   const changed = (proposedTheme !== '' && proposedTheme !== originalThemeId)
     || (proposedType !== '' && proposedType !== originalType);
   const currentName = currentCard?.name ?? data.current ?? weblog.data?.theme ?? '';
+  const leave = useLeavePrompt(changed);
   const nameOf = (id: string) => cards.find((c) => c.id === id)?.name ?? id;
 
   const reset = () => {
@@ -142,6 +144,7 @@ function ThemeForm({ handle, data, siteSpace }: { handle: string; data: WeblogTh
 
   return (
     <>
+      {leave.dialog}
       <p className="subtitle"><Rich text={t('themeEditor.subtitle', escapeArg(handle))} /></p>
       {messages.length > 0 ? <ProblemBanner messages={messages} /> : null}
       <ProblemBanner error={apply.error} />

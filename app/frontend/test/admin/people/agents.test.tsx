@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { editorBoot } from '../support';
 import { API, cacheText, fakeServer, handlers, problem, recording, renderPeople, renderPeopleWithCache, seen, server } from './harness';
+import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
 const SECRET = 'prtk_AGENT-SECRET-456';
@@ -201,4 +202,15 @@ describe('Agent page', () => {
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(seen).toEqual([]);
   });
+});
+
+leavePromptTests('AgentPage', {
+  open: async () => {
+    server.use(http.patch(`${API}/admin/agents/bot`, recording(() => HttpResponse.json({ ...agent, name: 'Poster Botx' }))));
+    const { router } = renderPeople('/admin/agents/bot');
+    await screen.findByDisplayValue('Poster Bot');
+    return router;
+  },
+  edit: async (user) => { await user.type(screen.getByLabelText('Name'), 'x'); },
+  save: async (user) => { await user.click(screen.getByRole('button', { name: 'Save' })); await screen.findByRole('status'); }
 });

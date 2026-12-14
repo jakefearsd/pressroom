@@ -30,6 +30,7 @@ import { DraftBar } from '../session/DraftBar';
 import { flashState } from '../session/flash';
 import { SessionExpiryBar } from '../session/SessionExpiryBar';
 import { useDraftKeeper } from '../session/useDraftKeeper';
+import { useLeavePrompt } from '../lib/useLeavePrompt';
 
 
 type Notice =
@@ -244,17 +245,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const live = canPublish && status === 'PUBLISHED';
 
   // Warn before leaving with unsaved edits; a local draft is a recovery aid, not a reason to stop telling.
-  useEffect(() => {
-    if (!dirty) {
-      return undefined;
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = t('weblogEdit.leaveWarning');
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => { window.removeEventListener('beforeunload', warn); };
-  }, [dirty, t]);
+  const leave = useLeavePrompt(dirty);
 
   /** Runs one server action: clears the last problem, shows a new one in place, and keeps unsaved text safe on a 401. */
   const running = useRef(false);
@@ -306,6 +297,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       const created = await call(api.POST('/v1/weblogs/{handle}/entries', { params: { path: { handle } }, body }));
       keeper.clear();
       refreshCounts();
+      leave.allowNext();
       void navigate(`/weblogs/${encodeURIComponent(handle)}/entries/${encodeURIComponent(created.id ?? '')}`,
         { replace: true, state: { notice: 'saved', status: created.status ?? 'DRAFT' } satisfies RouteState });
       return;
@@ -330,6 +322,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     keeper.clear();
     refreshCounts();
     setDeleting(false);
+    leave.allowNext();
     // The list shows the removed message above itself: the one flash channel, router state {message}.
     void navigate(`/weblogs/${encodeURIComponent(handle)}/entries`,
       { state: flashState(t('weblogEdit.entryRemoved', server?.title ?? form.title)) });
@@ -489,9 +482,10 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                   onClick={() => { setDeleting(true); }}>{t('weblogEdit.deleteEntry')}</button>
         )}
       </div>
+      {leave.dialog}
       {deleting ? (
         <ConfirmDialog title={t('weblogEntryRemove.removeWeblogEntry')} confirmLabel={t('weblogEntryRemove.moveToTrash')}
-                       onConfirm={() => { void trash(); }} onCancel={() => { setDeleting(false); }}>
+                       pending={busy} onConfirm={() => { void trash(); }} onCancel={() => { setDeleting(false); }}>
           <p><strong id="postTitleLabel">{form.title}</strong></p>
           <p className="mb-0">{t('weblogEntryRemove.areYouSure')}</p>
         </ConfirmDialog>

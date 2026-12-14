@@ -83,7 +83,7 @@ export function SiteTokens() {
                     ) : row.live !== true ? (
                       t('apiTokens.state.expired')
                     ) : (
-                      <button type="button" className="btn btn-secondary btn-sm"
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={revoke.pending}
                               onClick={() => { setRevoking(row.id ?? ''); }}>{t('apiTokens.revoke')}</button>
                     )}
                   </td>
@@ -98,12 +98,13 @@ export function SiteTokens() {
 
       {revoking === null ? null : (
         <ConfirmDialog title={t('apiTokens.revoke.confirm')} confirmLabel={t('apiTokens.revoke')}
-                       onCancel={() => { setRevoking(null); }}
+                       onCancel={() => { setRevoking(null); }} pending={revoke.pending}
                        onConfirm={() => {
-                         const id = revoking;
-                         setRevoking(null);
                          setMessages([]);
-                         void revoke.run(id).then((outcome) => { if (outcome.ok) { setMessages([t('apiTokens.revoked')]); } });
+                         void revoke.run(revoking).then((outcome) => {
+                           setRevoking(null);
+                           if (outcome.ok) { setMessages([t('apiTokens.revoked')]); }
+                         });
                        }} />
       )}
     </div>

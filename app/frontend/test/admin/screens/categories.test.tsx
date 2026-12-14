@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Categories } from '../../../src/admin/screens/Categories';
 import { BLOG, meHandler, problem, renderScreen, server, useMockApi } from './harness';
 
@@ -124,6 +124,34 @@ describe('Categories', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Category "Headlines" updated')).toBeInTheDocument();
     expect(sent).toEqual({ name: 'Headlines', description: 'What is new', image: '' });
+  });
+
+  it('sends one update for two clicks on Save', async () => {
+    const user = userEvent.setup({ delay: null });
+    let hits = 0;
+    server.use(http.patch(`${BLOG}/categories/c1`, async () => { hits += 1; await delay(120); return HttpResponse.json({ id: 'c1', name: 'News' }); }));
+    show();
+    await user.click(within(await rowOf('News')).getByRole('button', { name: 'Edit: News' }));
+    const save = within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' });
+    await user.click(save);
+    expect(save).toBeDisabled();
+    await user.click(save);
+    await screen.findByText('Category "News" updated');
+    expect(hits).toBe(1);
+  });
+
+  it('sends one delete for two clicks on the remove confirm', async () => {
+    const user = userEvent.setup({ delay: null });
+    let hits = 0;
+    server.use(http.delete(`${BLOG}/categories/c2`, async () => { hits += 1; await delay(120); return new HttpResponse(null, { status: 204 }); }));
+    show();
+    await user.click(within(await rowOf("Maiia's Portraits")).getByRole('button', { name: "Remove: Maiia's Portraits" }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    await screen.findByText('Category "Maiia\'s Portraits" deleted');
+    expect(hits).toBe(1);
   });
 
   it('cancels without saving', async () => {
