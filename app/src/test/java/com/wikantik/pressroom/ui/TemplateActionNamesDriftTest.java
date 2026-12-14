@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  */
 class TemplateActionNamesDriftTest {
 
-    private static final Path SCREEN = Path.of("frontend/src/admin/screens/people/Templates.tsx");
+    private static final Path SCREEN = Path.of("frontend/src/admin/screens/design/Templates.tsx");
 
     @Test
     void theScreensActionLabelsAreTheEnumsReadableNames() throws Exception {
