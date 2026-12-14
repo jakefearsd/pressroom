@@ -549,6 +549,29 @@ describe('a save refused because the settings changed elsewhere', () => {
   });
 });
 
+describe('Save mine anyway with nothing left to save', () => {
+  it('clears the conflict when my edits were put back to the stored values, and sends nothing', async () => {
+    const seen2: unknown[] = [];
+    current = { ...alpha, version: 'v1' };
+    server.use(http.patch(`${API}/weblogs/alpha`, () => {
+      seen2.push(1);
+      return HttpResponse.json({ status: 409, code: 'weblog.changed', detail: 'The weblog changed.', currentVersion: 'v2' },
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+    }));
+    await open();
+    const tagline = screen.getByLabelText('Tagline');
+    await userEvent.type(tagline, ' mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('These settings were changed elsewhere since you opened them.');
+    await userEvent.clear(tagline);
+    await userEvent.type(tagline, 'Hello');
+    await userEvent.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+    await waitFor(() => { expect(screen.queryByText('These settings were changed elsewhere since you opened them.')).toBeNull(); });
+    expect(screen.queryByRole('button', { name: 'Save mine anyway' })).toBeNull();
+    expect(seen2).toHaveLength(1);
+  });
+});
+
 leavePromptTests('WeblogSettings', {
   open: async () => {
     server.use(http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })));

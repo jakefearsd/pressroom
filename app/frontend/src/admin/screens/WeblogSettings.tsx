@@ -311,7 +311,11 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
                          onLoadTheirs={() => { loadTheirs.mutate(); }}
                          onOverwrite={() => {
                            const patch = buildPatch(valuesOf(saved), values);
-                           if (patch !== null) {
+                           if (patch === null) {
+                             // My edits equal the stored values: nothing to overwrite with, so the conflict is over.
+                             save.reset();
+                             setLocal(null);
+                           } else {
                              send(patch, currentVersion);
                            }
                          }} />

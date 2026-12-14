@@ -34,7 +34,8 @@ public final class McpToolCatalog {
                     action("list", "List every weblog on the site (site admins).", "GET /v1/weblogs"),
                     action("get", "One weblog's settings.", "GET " + W),
                     action("create", "Create a weblog; you become its owner.", "POST /v1/weblogs"),
-                    action("update", "Change a weblog's settings; name fields in clear to remove them.", "PATCH " + W),
+                    action("update", "Change a weblog's settings; name fields in clear to remove them; "
+                            + "expectedVersion (from get) refuses the change if the settings changed since read.", "PATCH " + W),
                     action("list_members", "List who holds a role on the weblog (its admin).", "GET " + W + "/members"),
                     action("list_businesses", "List the business profiles the weblog may point at; send one's id as "
                             + "businessId on update.", "GET " + W + "/businesses"),
@@ -42,7 +43,7 @@ public final class McpToolCatalog {
                             "GET " + W + "/menu"),
                     action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, and children true to "
                             + "show its subpages; POSTS, CATEGORY with category, URL with url and label; at most 50); "
-                            + "[] removes it.",
+                            + "[] removes it; expectedVersion (from get_menu) refuses the change if the menu changed since read.",
                             "PUT " + W + "/menu")),
             tool("entries", "Blog entries: write, revise, publish, trash and preview, and read or restore "
                     + "their earlier revisions.", false,
