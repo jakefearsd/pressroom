@@ -5,6 +5,7 @@ import { ProblemBanner } from '../../components/ProblemBanner';
 import { useT } from '../../i18n/messages';
 import { PageTitle } from '../../frame/PageTitle';
 import { useUsers, type Kind, type UserView } from '../../api/peopleQueries';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 function kindOf(raw: string | null): Kind {
   return raw === 'people' || raw === 'agents' ? raw : undefined;
@@ -28,7 +29,7 @@ export function UserList() {
   return (
     <div id="userListPage">
       <PageTitle>{t('userAdmin.title.searchUser')}</PageTitle>
-      <ProblemBanner error={users.error} />
+      <ProblemBanner error={users.error} onRetry={retryOf(users)} />
       <p className="subtitle">{t('userAdmin.subtitle.searchUser')}</p>
 
       <div className="d-flex flex-wrap gap-2 mb-3">
@@ -57,7 +58,7 @@ export function UserList() {
         <button type="submit" className="btn btn-secondary" id="userListFilterSubmit">{t('userList.filter.apply')}</button>
       </form>
 
-      {users.data === undefined ? null : users.data.length > 0 ? (
+      {users.data === undefined ? <PendingLine query={users} /> : users.data.length > 0 ? (
         <div className="table-responsive">
           <table className="pressroomtable table" id="userListTable">
             <tbody>

@@ -14,6 +14,7 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { useT } from '../../i18n/messages';
 import { useWeblogRights } from '../../lib/permission';
 import { isImage, newEntryPath, splitTags, thumbnailUrl } from './shared';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const SORTS = ['name', 'date_uploaded', 'type'] as const;
 const UNIT_BYTES: Record<string, number> = { bytes: 1, kb: 1024, mb: 1024 * 1024 };
@@ -256,7 +257,9 @@ export function MediaLibrary() {
   return (
     <>
       <PageTitle>{t('mediaFileView.title')}</PageTitle>
-      <ProblemBanner messages={messages} errors={errors} error={problem ?? dirs.error ?? list.error} />
+      <ProblemBanner messages={messages} errors={errors} error={problem ?? dirs.error ?? list.error}
+                     onRetry={dirs.data === undefined ? retryOf(dirs) : retryOf(list)} />
+      <PendingLine query={dirs} />
 
       <div className="media-tools">
         {canManage ? (

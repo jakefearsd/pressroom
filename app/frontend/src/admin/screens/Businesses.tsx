@@ -6,6 +6,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** Businesses.jsp: the site's business profiles, with edit and (when unused) delete. */
 export function Businesses() {
@@ -39,10 +40,10 @@ export function Businesses() {
     <>
       <PageTitle>{t('businesses.title')}</PageTitle>
       <ProblemBanner messages={deleted === undefined ? [] : [deleted]}
-                     error={list.error ?? remove.error} />
+                     error={list.error ?? remove.error} onRetry={retryOf(list)} />
       <p className="subtitle">{t('businesses.subtitle')}</p>
       <div id="businesses-list-marker">
-        {list.data === undefined ? null : businesses.length === 0 ? (
+        {list.data === undefined ? <PendingLine query={list} /> : businesses.length === 0 ? (
           <EmptyState title={t('businesses.empty')} body={t('businesses.empty.body')}>
             {newButton('btn btn-primary')}
           </EmptyState>

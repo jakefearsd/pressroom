@@ -7,6 +7,7 @@ import { useBoot } from '../context';
 import { useT } from '../i18n/messages';
 import { railTarget, type LinkTarget } from '../routes/railTable';
 import { attentionOrder } from './homeOrder';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 type MyWeblog = components['schemas']['MyWeblog'];
 
@@ -153,8 +154,8 @@ export function Home() {
   return (
     <>
       <PageTitle>{t('yourWebsites.title')}</PageTitle>
-      <ProblemBanner error={mine.error} />
-      {weblogs === undefined ? null : weblogs.length === 0 ? (
+      <ProblemBanner error={mine.error} onRetry={retryOf(mine)} />
+      {weblogs === undefined ? <PendingLine query={mine} /> : weblogs.length === 0 ? (
         <div className="empty-state">
           <p className="empty-state-title">{t('empty.weblogs.title')}</p>
           <p className="empty-state-body">{t('empty.weblogs.body')}</p>

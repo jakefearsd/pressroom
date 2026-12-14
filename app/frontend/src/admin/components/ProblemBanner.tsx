@@ -11,6 +11,8 @@ interface Props {
   errors?: readonly string[];
   /** A failed API call: its detail and field messages become the error lines. */
   error?: unknown;
+  /** When given, the error lines carry a Try again button that calls it (a failed read asks again). */
+  onRetry?: (() => void) | undefined;
 }
 
 /** The API's `csrf.invalid` detail speaks to a script ("send it in the X-CSRF-TOKEN header"); a person is told what to do. */
@@ -39,8 +41,8 @@ function lines(error: unknown, errors: readonly string[], words: Words): string[
   return error instanceof Error ? [...errors, error.message] : [...errors];
 }
 
-function Alert({ id, tone, role, items, dismissAfterMs }: {
-  id: string; tone: 'success' | 'danger'; role: string; items: readonly string[]; dismissAfterMs?: number;
+function Alert({ id, tone, role, items, dismissAfterMs, onRetry }: {
+  id: string; tone: 'success' | 'danger'; role: string; items: readonly string[]; dismissAfterMs?: number; onRetry?: (() => void) | undefined;
 }) {
   const t = useT();
   const [closed, setClosed] = useState(false);
@@ -62,6 +64,9 @@ function Alert({ id, tone, role, items, dismissAfterMs }: {
       <ul>
         {items.map((item, index) => <li key={`${String(index)}:${item}`}>{item}</li>)}
       </ul>
+      {onRetry === undefined ? null : (
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{t('query.retry')}</button>
+      )}
     </div>
   );
 }
@@ -70,7 +75,7 @@ function Alert({ id, tone, role, items, dismissAfterMs }: {
  * Errors and messages as tiles/messages.jsp renders them. React escapes the text, so
  * callers pass plain text. Each banner is keyed by its lines: new lines are a new banner.
  */
-export function ProblemBanner({ messages = [], errors = [], error }: Props) {
+export function ProblemBanner({ messages = [], errors = [], error, onRetry }: Props) {
   const t = useT();
   const errorLines = lines(error, errors, {
     csrf: t('session.csrfStale'), noDetail: (status) => t('session.noDetail', status), network: t('session.noNetwork')
@@ -82,7 +87,7 @@ export function ProblemBanner({ messages = [], errors = [], error }: Props) {
                dismissAfterMs={SUCCESS_DISMISS_MS} />
       ) : null}
       {errorLines.length > 0 ? (
-        <Alert key={errorLines.join('\n')} id="errors" tone="danger" role="alert" items={errorLines} />
+        <Alert key={errorLines.join('\n')} id="errors" tone="danger" role="alert" items={errorLines} onRetry={onRetry} />
       ) : null}
     </>
   );

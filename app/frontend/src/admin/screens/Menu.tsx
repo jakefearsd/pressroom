@@ -16,6 +16,7 @@ import { useT, type Translate } from '../i18n/messages';
 import { moveItem } from '../lib/reorder';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { childCount, MENU_CHILDREN_HINT_ABOVE } from './pages/pageTree';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -209,8 +210,9 @@ export function Menu() {
     <>
       <PageTitle>{t('weblogMenu.title')}</PageTitle>
       <p className="subtitle"><Markup text={t('weblogMenu.subtitle', markupArg(handle))} /></p>
-      <ProblemBanner messages={messages} errors={errors} error={menu.error} />
+      <ProblemBanner messages={messages} errors={errors} error={menu.error} onRetry={retryOf(menu)} />
       <div id="menu-screen">
+        <PendingLine query={menu} />
         {ready ? (
           <div className="list-actions">
             <button type="button" className="btn btn-outline-secondary btn-sm" disabled={current.length >= MAX_ITEMS}

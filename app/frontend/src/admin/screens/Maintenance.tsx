@@ -9,6 +9,7 @@ import { DateTime } from '../components/DateTime';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 interface Outcome {
   messages: string[];
@@ -57,7 +58,12 @@ function DiscoverySection({ report }: { report: (outcome: Outcome) => void }) {
     });
   };
   if (view === undefined) {
-    return <ProblemBanner error={status.error} />;
+    return (
+      <>
+        <ProblemBanner error={status.error} onRetry={retryOf(status)} />
+        <PendingLine query={status} />
+      </>
+    );
   }
   return (
     <Operation className="maintenance-discovery" title={t('maintenance.discovery.title')}>
@@ -108,7 +114,12 @@ function AnalyticsSection({ report }: { report: (outcome: Outcome) => void }) {
   const sync = useSyncAnalytics();
   const view = status.data;
   if (view === undefined) {
-    return <ProblemBanner error={status.error} />;
+    return (
+      <>
+        <ProblemBanner error={status.error} onRetry={retryOf(status)} />
+        <PendingLine query={status} />
+      </>
+    );
   }
   const run = () => {
     report(NONE);

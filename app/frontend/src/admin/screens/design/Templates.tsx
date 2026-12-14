@@ -10,6 +10,7 @@ import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { bannerError, useHandle } from '../people/shared';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 /** ThemeTemplate.ComponentType's readable names, as the Action column printed them. */
 export const ACTION_NAMES: Readonly<Record<string, string>> = {
@@ -64,7 +65,9 @@ function TemplatesBody({ handle }: { handle: string }) {
   return (
     <>
       <PageTitle>{t('pagesForm.title')}</PageTitle>
-      <ProblemBanner messages={notice} error={bannerError(create.error ?? remove.error ?? list.error)} />
+      <ProblemBanner messages={notice} error={bannerError(create.error ?? remove.error ?? list.error)}
+                     onRetry={retryOf(list)} />
+      <PendingLine query={list} />
       <p className="subtitle"><Markup text={t('pagesForm.subtitle', markupArg(handle))} /></p>
       <p className="pagetip">{t('pagesForm.tip')}</p>
       {weblog.data !== undefined && !customTheme && theme !== undefined

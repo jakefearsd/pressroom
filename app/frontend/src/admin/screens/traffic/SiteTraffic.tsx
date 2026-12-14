@@ -8,6 +8,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { DASH, figure, periodOf, siteTrafficView, type PostLine, type Row } from './model';
 import { Notice, PeriodNav } from './parts';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 function TopPosts({ posts, locale }: { posts: PostLine[]; locale: string }) {
   const t = useT();
@@ -73,8 +74,8 @@ export function SiteTraffic() {
       <div id="siteTrafficPage">
             <p className="subtitle">{t('siteTraffic.subtitle')}</p>
       <PeriodNav period={period} keep={{}} />
-      <ProblemBanner error={traffic.error} />
-      {view === undefined ? null : (
+      <ProblemBanner error={traffic.error} onRetry={retryOf(traffic)} />
+      {view === undefined ? <PendingLine query={traffic} /> : (
         <>
           <Notice view={view} />
           {view.showBody ? (

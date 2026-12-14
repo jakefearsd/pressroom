@@ -6,6 +6,7 @@ import { Markup } from '../components/Markup';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
+import { LoadingLine, retryFailed, stillLoading } from '../components/QueryBoundary';
 
 const BLOG = 'site.frontpage.weblog.handle';
 const AGGREGATED = 'site.frontpage.weblog.aggregated';
@@ -47,9 +48,10 @@ export function Setup() {
       <PageTitle>{t('index.heading')}</PageTitle>
       <ProblemBanner messages={saved ? [t('frontpageConfig.values.saved')] : []}
                      errors={weblogs.isError ? [t('frontpageConfig.weblogs.error')] : []}
-                     error={accounts.error ?? config.error ?? save.error} />
+                     error={accounts.error ?? config.error ?? save.error}
+                     onRetry={retryFailed(accounts, config)} />
       <p className="pagetip">{t('index.prompt')}</p>
-      {!loaded ? null : (
+      {!loaded ? (stillLoading(accounts) ? <LoadingLine /> : null) : (
         <>
           <div className="card">
             <div className="card-header">

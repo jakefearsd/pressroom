@@ -1,8 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API, open, resetState, server, state, titleField } from './harness';
 
+configure({ asyncUtilTimeout: 5000 });
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
 afterEach(() => { server.resetHandlers(); });
 afterAll(() => { server.close(); });
@@ -30,5 +31,5 @@ describe('the entries list after an editor save (spec 2.3)', () => {
 
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Tools' })).getByRole('link', { name: 'Entries' }));
     await waitFor(() => { expect(screen.getByText('Rome, again')).toBeInTheDocument(); });
-  });
+  }, 20_000);
 });

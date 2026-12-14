@@ -11,6 +11,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
 import { bannerError, failureLine, useHandle } from '../people/shared';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 type Choice = MemberPermission | 'REMOVE';
 
@@ -117,7 +118,9 @@ function MembersBody({ handle }: { handle: string }) {
   return (
     <>
       <PageTitle>{t('memberPermissions.title')}</PageTitle>
-      <ProblemBanner messages={notice} errors={problems} error={bannerError(actions.grant.error ?? members.error)} />
+      <ProblemBanner messages={notice} errors={problems} error={bannerError(actions.grant.error ?? members.error)}
+                     onRetry={retryOf(members)} />
+      <PendingLine query={members} />
       <p className="subtitle"><Markup text={t('memberPermissions.subtitle', markupArg(handle))} /></p>
       <p>{t('memberPermissions.description')}</p>
 

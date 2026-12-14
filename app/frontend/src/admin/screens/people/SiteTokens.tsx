@@ -13,6 +13,7 @@ import { useSiteTokens } from '../../api/peopleQueries';
 import { roleLabel } from './tokens';
 import { useAction } from '../../lib/useAction';
 import { invalidateSiteTokens } from '../../api/invalidate';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 /** Admin -> API tokens (ApiTokens.jsp): every live token on the site; the toggle adds revoked and expired ones. */
 export function SiteTokens() {
@@ -33,7 +34,7 @@ export function SiteTokens() {
   return (
     <div id="apiTokensPage">
       <PageTitle>{t('apiTokens.admin.title')}</PageTitle>
-      <ProblemBanner messages={messages} error={revoke.error ?? tokens.error} />
+      <ProblemBanner messages={messages} error={revoke.error ?? tokens.error} onRetry={retryOf(tokens)} />
       <p className="subtitle">{t('apiTokens.admin.subtitle')}</p>
       <p>
         {showAll
@@ -41,7 +42,7 @@ export function SiteTokens() {
           : <Link to="/admin/tokens?all=true" id="apiTokensToggle">{t('apiTokens.admin.showAll')}</Link>}
       </p>
 
-      {tokens.data === undefined ? null : rows.length > 0 ? (
+      {tokens.data === undefined ? <PendingLine query={tokens} /> : rows.length > 0 ? (
         <div className="table-responsive">
           <table className="pressroomtable table" id="apiTokensTable">
             <tbody>

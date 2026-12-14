@@ -32,6 +32,7 @@ import { SessionExpiryBar } from '../session/SessionExpiryBar';
 import { useDraftKeeper } from '../session/useDraftKeeper';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { invalidateEntries, invalidateEntryRevisions } from '../api/invalidate';
+import { LoadingLine, retryFailed } from '../components/QueryBoundary';
 
 
 type Notice =
@@ -110,11 +111,11 @@ export function EntryEditor() {
   }
   const failure = [me.error, weblog.error, categories.error, entry.error, prefill.error].find((e) => e !== null);
   if (failure !== undefined) {
-    return <ProblemBanner error={failure} />;
+    return <ProblemBanner error={failure} onRetry={retryFailed(me, weblog, categories, entry, prefill)} />;
   }
   if (me.data === undefined || weblog.data === undefined || categories.data === undefined
     || (id !== undefined && entry.data === undefined) || (id === undefined && mediaIds.length > 0 && prefill.data === undefined)) {
-    return null;
+    return <LoadingLine />;
   }
   return (
     <EntryEditorForm

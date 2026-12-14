@@ -17,6 +17,7 @@ import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
 import { invalidateEntries } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 function titleOf(entry: EntryView): string {
   return entry.title !== undefined && entry.title !== '' ? entry.title : (entry.anchor ?? entry.id ?? '');
@@ -90,9 +91,9 @@ export function Trash() {
         </p>
       )}
       <div id="trash-list-marker">
-        <ProblemBanner messages={messages} errors={errors} error={error ?? trash.error} />
+        <ProblemBanner messages={messages} errors={errors} error={error ?? trash.error} onRetry={retryOf(trash)} />
         <BulkProgress progress={bulk.progress} />
-        {trash.data === undefined ? null : entries.length === 0 ? (
+        {trash.data === undefined ? <PendingLine query={trash} /> : entries.length === 0 ? (
           <EmptyState title={t('trash.none.title')} body={t('trash.none.body')} />
         ) : (
           <>

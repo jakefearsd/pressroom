@@ -17,6 +17,7 @@ import { known } from './siteLookLabels';
 import { copyText } from '../lib/clipboard';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { invalidateMe } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -184,7 +185,8 @@ export function WeblogSettings() {
   return (
     <>
       <PageTitle>{t('websiteSettings.title')}</PageTitle>
-      {weblog.error !== null ? <ProblemBanner error={weblog.error} /> : null}
+      {weblog.error !== null ? <ProblemBanner error={weblog.error} onRetry={retryOf(weblog)} /> : null}
+      <PendingLine query={weblog} />
       {weblog.data !== undefined && handle !== undefined
         ? <SettingsForm key={handle} handle={handle} weblog={weblog.data} /> : null}
     </>

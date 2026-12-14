@@ -14,6 +14,7 @@ import { useT } from '../../i18n/messages';
 import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
 import { invalidatePage, invalidatePages } from '../../api/invalidate';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -69,11 +70,13 @@ export function PagesTrash() {
             : retention === 0 ? t('pages.trash.retention.nextSweep') : t('pages.trash.retention.days', retention)}
         </p>
       )}
-      <ProblemBanner messages={messages} error={trashQuery.error ?? restore.error ?? forever.error} />
+      <ProblemBanner messages={messages} error={trashQuery.error ?? restore.error ?? forever.error}
+                     onRetry={retryOf(trashQuery)} />
       <div className="list-actions">
         <Link to=".." relative="path" className="btn btn-outline-secondary btn-sm">{t('pages.trash.backToPages')}</Link>
       </div>
       <div id="pages-trash-list-marker">
+        <PendingLine query={trashQuery} />
         {pages.length > 0 ? (
           <div className="table-responsive">
             <table className="pressroomtable table table-striped" width="100%">

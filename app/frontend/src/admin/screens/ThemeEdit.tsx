@@ -12,6 +12,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useSiteSpaceAllowed } from '../routes/access';
 import { invalidateThemes, invalidateWeblog } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 type WeblogThemes = components['schemas']['WeblogThemes'];
 type Type = 'shared' | 'custom';
@@ -28,7 +29,8 @@ export function ThemeEdit() {
     <>
       <PageTitle>{t('themeEditor.title')}</PageTitle>
       {allowed === false ? <ProblemBanner errors={[t('api.problem.auth.forbidden')]} /> : null}
-      {allowed === true && themes.error !== null ? <ProblemBanner error={themes.error} /> : null}
+      {allowed === true && themes.error !== null ? <ProblemBanner error={themes.error} onRetry={retryOf(themes)} /> : null}
+      {allowed === true ? <PendingLine query={themes} /> : null}
       {allowed === true && themes.data !== undefined && handle !== undefined
         ? <ThemeForm key={handle} handle={handle} data={themes.data} siteSpace={siteSpace} /> : null}
     </>

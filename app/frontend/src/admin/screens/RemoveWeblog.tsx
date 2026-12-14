@@ -9,6 +9,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { flashState } from '../session/flash';
 import { invalidateMe, invalidateWeblog, invalidateWeblogList } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** WeblogRemoveConfirm.jsp on DELETE /v1/weblogs/{handle}: the page is the confirmation; success lands on the app home. */
 export function RemoveWeblog() {
@@ -35,7 +36,8 @@ export function RemoveWeblog() {
     <>
       <PageTitle>{t('websiteRemove.title')}</PageTitle>
       <ProblemBanner error={remove.error} errors={remove.error === null ? [] : [t('websiteRemove.error', name)]} />
-      {weblog.error !== null ? <ProblemBanner error={weblog.error} /> : null}
+      {weblog.error !== null ? <ProblemBanner error={weblog.error} onRetry={retryOf(weblog)} /> : null}
+      <PendingLine query={weblog} />
       {weblog.data !== undefined ? (
         <>
           <p className="subtitle">{t('websiteRemove.subtitle')}</p>

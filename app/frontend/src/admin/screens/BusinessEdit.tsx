@@ -7,6 +7,7 @@ import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { flashState } from '../session/flash';
 import { useT } from '../i18n/messages';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** BusinessRules.MAX_SAME_AS, as the JSP showed it in the help line. */
 const MAX_SAME_AS = 10;
@@ -98,11 +99,11 @@ export function BusinessEdit() {
     <>
       {leave.dialog}
       <PageTitle>{t('businesses.title')}</PageTitle>
-      <ProblemBanner error={existing.error ?? save.error} />
+      <ProblemBanner error={existing.error ?? save.error} onRetry={retryOf(existing)} />
       <p className="subtitle">{editingId === undefined ? t('businesses.edit.titleNew') : t('businesses.edit.titleEdit')}</p>
       {/* No form until the stored business is here: a Save before it loaded sent every field empty (and cleared them), and for an
           unknown id there is nothing to save onto. */}
-      {editingId !== undefined && existing.data === undefined ? null : <form onSubmit={submit} className="form-stacked">
+      {editingId !== undefined && existing.data === undefined ? <PendingLine query={existing} /> : <form onSubmit={submit} className="form-stacked">
         {text('name', t('businesses.name'), 'text', 255)}
         <div className="row mb-3">
           <label className="col-sm-3 col-form-label" htmlFor="bean_businessType">{t('businesses.type')}</label>

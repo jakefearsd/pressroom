@@ -6,6 +6,7 @@ import { flashState } from '../../session/flash';
 import { call } from '../../api/client';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PasswordField } from '../../components/PasswordFields';
+import { LoadingLine, retryFailed, stillLoading } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
@@ -48,8 +49,13 @@ export function UserEdit() {
   const options = useWeblogOptions();
 
   if (userName === undefined) {
-    return options.data === undefined ? <PageTitle>{t('userAdmin.title.createNewUser')}</PageTitle>
-      : <UserForm options={options.data} />;
+    return options.data === undefined ? (
+      <>
+        <PageTitle>{t('userAdmin.title.createNewUser')}</PageTitle>
+        <ProblemBanner error={options.error} onRetry={retryFailed(options)} />
+        {stillLoading(options) ? <LoadingLine /> : null}
+      </>
+    ) : <UserForm options={options.data} />;
   }
   if (user.data === null) {
     return (
@@ -66,7 +72,8 @@ export function UserEdit() {
     return (
       <>
         <PageTitle>{t('userAdmin.title.editUser')}</PageTitle>
-        <ProblemBanner error={user.error ?? options.error} />
+        <ProblemBanner error={user.error ?? options.error} onRetry={retryFailed(user, options)} />
+        {stillLoading(user, options) ? <LoadingLine /> : null}
       </>
     );
   }

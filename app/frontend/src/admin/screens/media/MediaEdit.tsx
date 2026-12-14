@@ -13,6 +13,7 @@ import type { CropRect } from './crop';
 import { FocalPicker, type Focal } from './FocalPicker';
 import { isCroppable, isImage, libraryPath, splitTags, thumbnailUrl } from './shared';
 import { copyText } from '../../lib/clipboard';
+import { LoadingLine, retryOf } from '../../components/QueryBoundary';
 
 const CONTROL_IDS: Record<string, string> = {
   name: 'mfedit_bean_name', description: 'mfedit_bean_description', altText: 'mfedit_bean_altText',
@@ -107,12 +108,17 @@ export function MediaEdit() {
     return (
       <>
         <PageTitle>{t('mediaFile.edit.title')}</PageTitle>
-        <ProblemBanner error={file.error} />
+        <ProblemBanner error={file.error} onRetry={retryOf(file)} />
       </>
     );
   }
   if (file.data === undefined) {
-    return <PageTitle>{t('mediaFile.edit.title')}</PageTitle>;
+    return (
+      <>
+        <PageTitle>{t('mediaFile.edit.title')}</PageTitle>
+        <LoadingLine />
+      </>
+    );
   }
   return <EditForm handle={handle} id={id} loaded={file.data} />;
 }

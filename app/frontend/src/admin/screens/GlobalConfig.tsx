@@ -7,6 +7,7 @@ import { Markup } from '../components/Markup';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
+import { LoadingLine, retryFailed, stillLoading } from '../components/QueryBoundary';
 
 const FRONT_BLOG = 'site.frontpage.weblog.handle';
 const FRONT_PAGE = 'site.frontpage.page';
@@ -182,10 +183,11 @@ export function GlobalConfig() {
     <>
       {leave.dialog}
       <PageTitle>{t('configForm.title')}</PageTitle>
-      <ProblemBanner messages={saved} error={definitions.error ?? config.error ?? save.error} />
+      <ProblemBanner messages={saved} error={definitions.error ?? config.error ?? save.error}
+                     onRetry={retryFailed(definitions, config)} />
       <p className="subtitle">{t('configForm.subtitle')}</p>
       <Markup text={t('configForm.prompt')} />
-      {definitions.data === undefined || config.data === undefined ? null : (
+      {definitions.data === undefined || config.data === undefined ? (stillLoading(definitions, config) ? <LoadingLine /> : null) : (
         <form onSubmit={submit} className="settings-grid form-stacked">
           <div>
             {groups.map((g) => (

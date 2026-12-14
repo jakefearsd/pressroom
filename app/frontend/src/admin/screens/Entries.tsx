@@ -21,6 +21,7 @@ import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
 import { useWeblogRights } from '../lib/permission';
 import { invalidateEntries } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** The status chips, in the JSP's order; the message keys are weblogEntryQuery.label.* (listed for MessageKeyTest). */
 const STATUS_CHIPS = [
@@ -171,8 +172,8 @@ export function Entries() {
       </form>
 
       <div id="entries-list-marker">
-        {list.error !== null ? <ProblemBanner error={list.error} /> : null}
-        {list.data === undefined ? null : (
+        {list.error !== null ? <ProblemBanner error={list.error} onRetry={retryOf(list)} /> : null}
+        {list.data === undefined ? <PendingLine query={list} /> : (
           <>
             <Pager offset={filters.offset} limit={ENTRIES_PAGE} hasMore={list.data.hasMore}
                    hrefFor={(offset) => `${base}${withParam(params, 'offset', offset === 0 ? null : String(offset))}`} />

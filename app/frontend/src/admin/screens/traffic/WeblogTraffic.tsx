@@ -9,6 +9,7 @@ import { Notice, PeriodNav, usePageLink } from './parts';
 import {
   DASH, TABS, figure, periodOf, sortOf, tabOf, trafficView, type Period, type Sort, type Tab, type TrafficView
 } from './model';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const SORT_COLUMNS = ['views', 'visitors', 'trend'] as const;
 const SPEED_METRICS = ['lcp', 'inp', 'cls', 'fcp', 'ttfb'];
@@ -162,8 +163,8 @@ export function WeblogTraffic() {
       <div id="trafficPage">
       <p className="subtitle">{t('traffic.subtitle', name)}</p>
       <PeriodNav period={period} keep={{ tab, sort }} />
-      <ProblemBanner error={traffic.error} />
-      {view === undefined ? null : (
+      <ProblemBanner error={traffic.error} onRetry={retryOf(traffic)} />
+      {view === undefined ? <PendingLine query={traffic} /> : (
         <>
           <Notice view={view} />
           {view.notRegisteredError === null ? null : (

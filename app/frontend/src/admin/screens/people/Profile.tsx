@@ -6,6 +6,7 @@ import { flashState } from '../../session/flash';
 import { call } from '../../api/client';
 import { ApiError } from '../../api/problem';
 import { PasswordField } from '../../components/PasswordFields';
+import { LoadingLine, retryFailed, stillLoading } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
@@ -42,7 +43,12 @@ export function Profile() {
     <>
       <PageTitle>{t('yourProfile.title')}</PageTitle>
       {profile.data === undefined || options.data === undefined
-        ? <ProblemBanner error={profile.error ?? options.error} />
+        ? (
+          <>
+            <ProblemBanner error={profile.error ?? options.error} onRetry={retryFailed(profile, options)} />
+            {stillLoading(profile, options) ? <LoadingLine /> : null}
+          </>
+        )
         : <ProfileForm profile={profile.data} options={options.data} />}
     </>
   );

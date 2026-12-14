@@ -28,6 +28,7 @@ import { childCount, validParents } from './pageTree';
 import { copyText } from '../../lib/clipboard';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { invalidatePageRevisions, invalidatePages } from '../../api/invalidate';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -137,7 +138,8 @@ export function PageEditor() {
       <PageTitle>{id === undefined ? t('pageEdit.title.new') : t('pageEdit.title')}</PageTitle>
       <p className="subtitle"><Markup text={subtitle} /></p>
       <ProblemBanner messages={messages} errors={missing ? [t('pageEdit.notFound'), ...errors] : errors}
-                     {...(missing ? {} : { error: pageQuery.error })} />
+                     {...(missing ? {} : { error: pageQuery.error, onRetry: retryOf(pageQuery) })} />
+      {id !== undefined && page === undefined ? <PendingLine query={pageQuery} /> : null}
       {id === undefined || page !== undefined ? (
         <PageForm key={`${id ?? 'new'}:${page?.contentHash ?? ''}:${page?.updateTime ?? ''}`}
                   handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} />

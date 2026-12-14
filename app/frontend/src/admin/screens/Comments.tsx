@@ -18,6 +18,7 @@ import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
 import { invalidateComments } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 const TABS = ['PENDING', 'PUBLISHED', 'HIDDEN'] as const;
 type Tab = (typeof TABS)[number];
@@ -68,8 +69,8 @@ export function Comments() {
       </nav>
       {status === 'HIDDEN' ? null : <p className="form-text">{t('comments.hideVsDelete')}</p>}
       <div id="comments-list-marker">
-        {list.error !== null ? <ProblemBanner error={list.error} /> : null}
-        {list.data === undefined ? null : (
+        {list.error !== null ? <ProblemBanner error={list.error} onRetry={retryOf(list)} /> : null}
+        {list.data === undefined ? <PendingLine query={list} /> : (
           <>
             <Pager offset={offset} limit={COMMENTS_PAGE} hasMore={list.data.hasMore} hrefFor={hrefFor} />
             <CommentRows key={params.toString()} handle={handle} status={status} comments={list.data.items} />

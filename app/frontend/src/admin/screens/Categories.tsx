@@ -15,6 +15,7 @@ import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
 import { useBusy } from '../lib/useBusy';
 import { invalidateCategories, invalidateEntries } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** An absolute http(s) URL, the one kind a category image may be (what the dialog's isValidUrl checked). */
 function isValidUrl(value: string): boolean {
@@ -53,7 +54,7 @@ export function Categories() {
     <>
       <PageTitle>{t('categoriesForm.rootTitle')}</PageTitle>
       <p className="subtitle"><Markup text={t('categoriesForm.subtitle', markupArg(handle))} /></p>
-      <ProblemBanner messages={messages} error={categories.error} />
+      <ProblemBanner messages={messages} error={categories.error} onRetry={retryOf(categories)} />
       <p className="pagetip">{t('categoriesForm.rootPrompt')}</p>
       {list.length > 0 ? (
         <div className="list-actions">
@@ -62,6 +63,7 @@ export function Categories() {
           </button>
         </div>
       ) : null}
+      <PendingLine query={categories} />
       <div className="table-responsive">
         <table id="category-table" className="pressroomtable table table-striped" width="100%">
           {list.length === 0 ? null : (

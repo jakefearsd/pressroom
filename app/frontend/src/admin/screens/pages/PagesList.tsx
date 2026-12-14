@@ -19,6 +19,7 @@ import {
   buildTree, childCount, MENU_CHILDREN_HINT_ABOVE, moveSibling, preorderRenumber, type TreeRow
 } from './pageTree';
 import { invalidatePages } from '../../api/invalidate';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 
 interface Progress {
@@ -123,7 +124,7 @@ export function PagesList() {
       <PageTitle>{t('weblogPagesForm.title')}</PageTitle>
       <p className="subtitle"><Markup text={subtitle} /></p>
       <ProblemBanner messages={messages} errors={errors}
-                     error={pagesQuery.error ?? trash.error} />
+                     error={pagesQuery.error ?? trash.error} onRetry={retryOf(pagesQuery)} />
       <div className="list-actions">
         {pages.length > 0 ? (
           <>
@@ -147,6 +148,7 @@ export function PagesList() {
       )}
 
       <div id="pages-list-marker">
+      <PendingLine query={pagesQuery} />
       {pages.length === 0 ? (
         pagesQuery.isSuccess ? (
           <EmptyState title={t('empty.pages.title')} body={t('empty.pages.body')}>

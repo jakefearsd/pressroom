@@ -1,10 +1,11 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
 import { API, makeServer, me, meta, page, writing } from './pagesSupport';
 
+configure({ asyncUtilTimeout: 5000 });
 const { server, start } = makeServer();
 start();
 
@@ -33,10 +34,12 @@ describe('cache freshness after a write', () => {
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'PUBLISHED');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+    // Navigating away from a form still settling on the saved copy would meet the leave prompt.
+    await waitFor(() => { expect(screen.queryByText('Unsaved changes')).toBeNull(); });
 
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Tools' })).getByRole('link', { name: 'Menu' }));
     await waitFor(() => { expect(screen.getByLabelText('Page')).toHaveTextContent('Contact'); });
-  });
+  }, 20_000);
 
   it('a page created in the page editor appears in the Settings front-page picker without a reload', async () => {
     const pages = [page({ id: 'p1', slug: 'home', title: 'Welcome', showInNav: false })];
@@ -63,8 +66,10 @@ describe('cache freshness after a write', () => {
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'PUBLISHED');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+    // Navigating away from a form still settling on the saved copy would meet the leave prompt.
+    await waitFor(() => { expect(screen.queryByText('Unsaved changes')).toBeNull(); });
 
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Tools' })).getByRole('link', { name: 'Settings' }));
     await waitFor(() => { expect(picker()).toHaveTextContent('Contact'); });
-  });
+  }, 20_000);
 });

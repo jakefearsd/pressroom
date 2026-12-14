@@ -13,6 +13,7 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { failureText } from '../lib/errors';
 import { invalidateComments } from '../api/invalidate';
+import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /** The comments waiting for approval on every blog the caller may moderate, with the blog named on each row. */
 export function CommentQueue() {
@@ -54,8 +55,8 @@ export function CommentQueue() {
     <>
       <PageTitle>{t('commentQueue.title')}</PageTitle>
       <div id="comment-queue-marker">
-        <ProblemBanner messages={done} errors={failed} error={list.error} />
-        {list.data === undefined ? null : items.length === 0 ? (
+        <ProblemBanner messages={done} errors={failed} error={list.error} onRetry={retryOf(list)} />
+        {list.data === undefined ? <PendingLine query={list} /> : items.length === 0 ? (
           <>
             <Pager offset={offset} limit={COMMENTS_PAGE} hasMore={false} hrefFor={hrefFor} />
             <EmptyState title={t('comments.none')} body={t('commentQueue.none')} />

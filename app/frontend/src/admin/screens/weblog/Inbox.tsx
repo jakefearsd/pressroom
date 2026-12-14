@@ -13,6 +13,7 @@ import { SelectionBar } from '../../components/SelectionBar';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { bannerError, failureLine, useHandle } from '../people/shared';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const PREVIEW_LENGTH = 140;
 
@@ -97,7 +98,8 @@ function InboxBody({ handle }: { handle: string }) {
   return (
     <>
       <PageTitle>{t('submissions.title')}</PageTitle>
-      <ProblemBanner messages={notice} errors={problems} error={bannerError(query.error)} />
+      <ProblemBanner messages={notice} errors={problems} error={bannerError(query.error)} onRetry={retryOf(query)} />
+      <PendingLine query={query} />
       <p className="subtitle"><Markup text={t('submissions.subtitle', markupArg(handle))} /></p>
 
       {page > 0 || (page + 1) * SUBMISSIONS_PAGE_SIZE < total ? (

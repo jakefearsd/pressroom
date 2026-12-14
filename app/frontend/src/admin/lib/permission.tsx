@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { useMe } from '../api/queries';
 import { RANK, weblogLevel } from '../routes/visibility';
 import type { WeblogLevel } from '../routes/railTable';
+import { LoadingLine } from '../components/QueryBoundary';
 import { NotFound } from '../screens/NotFound';
 
 /**
@@ -27,7 +28,7 @@ export function useWeblogRights(handle: string | undefined) {
 export function RequireLevel({ level, handle, children }: { level: WeblogLevel; handle: string; children: ReactNode }) {
   const me = useMe();
   if (me.data === undefined) {
-    return null;
+    return <LoadingLine />;
   }
   const membership = me.data.weblogs.find((w) => w.handle === handle)?.permission;
   return weblogLevel({ globalAdmin: me.data.globalAdmin, membership }) >= RANK[level] ? <>{children}</> : <NotFound />;

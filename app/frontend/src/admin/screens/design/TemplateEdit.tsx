@@ -11,6 +11,7 @@ import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
 import { bannerError, useHandle, weblogAddress } from '../people/shared';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const FIELD_IDS: Record<string, string> = {
   name: 'template_bean_name', link: 'template_bean_link', description: 'template_bean_description',
@@ -30,7 +31,8 @@ function TemplateLoader({ handle, id }: { handle: string; id: string }) {
     return (
       <>
         <PageTitle>{t('pagesForm.title')}</PageTitle>
-        <ProblemBanner error={query.error} />
+        <ProblemBanner error={query.error} onRetry={retryOf(query)} />
+        <PendingLine query={query} />
       </>
     );
   }

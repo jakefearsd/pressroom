@@ -5,6 +5,7 @@ import { useParams } from 'react-router';
 import { call } from '../../api/client';
 import { ApiError } from '../../api/problem';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { PendingLine, retryOf } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
@@ -28,7 +29,8 @@ export function AgentPage() {
       <>
         <PageTitle>{t('agent.title')}</PageTitle>
         <ProblemBanner {...(agent.error instanceof ApiError && agent.error.status === 404
-          ? { errors: [t('userAdmin.error.userNotFound')] } : { error: agent.error })} />
+          ? { errors: [t('userAdmin.error.userNotFound')] } : { error: agent.error, onRetry: retryOf(agent) })} />
+        <PendingLine query={agent} />
       </>
     );
   }
