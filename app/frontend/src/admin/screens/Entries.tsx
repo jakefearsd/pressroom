@@ -72,6 +72,7 @@ export function Entries() {
     sortBy: params.get('sortBy') ?? DEFAULT_SORT,
     offset: Math.max(0, Number(params.get('offset') ?? 0) || 0)
   };
+  const { mayPublish } = useWeblogRights(handle);
   const meta = useMeta();
   const viewsColumn = meta.data?.features.analytics === true;
   const list = useEntryList(handle, filters, viewsColumn);
@@ -139,6 +140,11 @@ export function Entries() {
               </Link>
             );
           })}
+          {mayPublish ? (
+            <Link to={`/weblogs/${encodeURIComponent(handle)}/trash`} className="quiet-link align-self-center ms-auto entries-trash-link">
+              {t('entries.trash.link')}
+            </Link>
+          ) : null}
         </nav>
         <div id="entries-more-fields" className="entries-more-fields" hidden={!moreOpen}>
           <div className="mb-3">

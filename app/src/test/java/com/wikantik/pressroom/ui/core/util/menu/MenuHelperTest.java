@@ -156,15 +156,15 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals(List.of("tabbedmenu.weblog", "tabbedmenu.design", "tabbedmenu.website"),
+        assertEquals(List.of("tabbedmenu.write", "tabbedmenu.appearance", "tabbedmenu.site"),
                 tabKeys(menu),
                 "A weblog administrator on an installation with custom themes enabled should "
                         + "see all three tabs.");
-        assertEquals(List.of("entryAdd", "entries", "trash", "submissions", "comments", "categories", "pages",
-                        "mediaFileView", "audit", "traffic"),
+        assertEquals(List.of("entryAdd", "entries", "pages", "mediaFileView", "comments", "submissions",
+                        "categories", "audit"),
                 itemActions(menu.getTabs().get(0)),
                 "A weblog administrator should see every content screen.");
-        assertEquals(List.of("weblogConfig", "weblogMenu", "members", "redirects"),
+        assertEquals(List.of("weblogConfig", "members", "redirects", "traffic"),
                 itemActions(menu.getTabs().get(2)),
                 "A weblog administrator should see every settings screen. Maintenance is no "
                         + "longer one of them -- it moved to Global Admin.");
@@ -184,7 +184,7 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), "pages");
 
-        assertEquals(List.of("tabbedmenu.weblog", "tabbedmenu.design"), tabKeys(menu));
+        assertEquals(List.of("tabbedmenu.write", "tabbedmenu.appearance"), tabKeys(menu));
         assertEquals(List.of("pages", "mediaFileView"), itemActions(menu.getTabs().get(0)));
         assertEquals("pages", menu.getTabs().get(0).getAction(), "the tab links its first offered screen");
         assertEquals(List.of("themeEdit"), itemActions(menu.getTabs().get(1)));
@@ -205,7 +205,7 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals(List.of("tabbedmenu.weblog"), tabKeys(menu),
+        assertEquals(List.of("tabbedmenu.write"), tabKeys(menu),
                 "Design and settings both require weblog admin rights, so a draft-only "
                         + "contributor must not see either tab.");
         assertEquals(List.of("entryAdd"), itemActions(menu.getTabs().get(0)),
@@ -258,15 +258,15 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals(List.of("tabbedmenu.weblog", "tabbedmenu.design", "tabbedmenu.website"),
+        assertEquals(List.of("tabbedmenu.write", "tabbedmenu.appearance", "tabbedmenu.site"),
                 tabKeys(menu),
                 "With themes.customtheme.allowed switched off the Design tab must stay -- "
                         + "selecting a shared theme is always safe.");
-        assertEquals(List.of("themeEdit"), itemActions(tabNamed(menu, "tabbedmenu.design")),
+        assertEquals(List.of("themeEdit", "weblogMenu"), itemActions(tabNamed(menu, "tabbedmenu.appearance")),
                 "Only theme selection is left; the stylesheet editor and template list only "
                         + "matter once a weblog has been customised, so they must go with the "
                         + "flag switched off.");
-        assertEquals("themeEdit", tabNamed(menu, "tabbedmenu.design").getAction(),
+        assertEquals("themeEdit", tabNamed(menu, "tabbedmenu.appearance").getAction(),
                 "With stylesheetEdit and templates hidden, the Design tab's own link must fall "
                         + "back to the item that is left.");
     }
@@ -278,8 +278,8 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals(List.of("weblogConfig", "weblogMenu", "redirects"),
-                itemActions(tabNamed(menu, "tabbedmenu.website")),
+        assertEquals(List.of("weblogConfig", "redirects", "traffic"),
+                itemActions(tabNamed(menu, "tabbedmenu.site")),
                 "With group blogging switched off the Members screen must go, and the rest of "
                         + "the settings tab must stay.");
     }
@@ -296,7 +296,7 @@ class MenuHelperTest {
 
         assertEquals(List.of("categories"), selectedItemActions(menu),
                 "The Categories screen must highlight the Categories item, and only it.");
-        assertEquals(List.of("tabbedmenu.weblog"), selectedTabKeys(menu),
+        assertEquals(List.of("tabbedmenu.write"), selectedTabKeys(menu),
                 "The tab containing the current screen must be highlighted, and only it.");
     }
 
@@ -602,11 +602,11 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals("templates", tabNamed(menu, "tabbedmenu.design").getAction(),
+        assertEquals("templates", tabNamed(menu, "tabbedmenu.appearance").getAction(),
                 "A blog on a custom theme has nothing to choose on the theme screen, so the "
                         + "Design tab is meant to open straight on Templates.");
-        assertEquals(List.of("themeEdit", "stylesheetEdit", "templates"),
-                itemActions(tabNamed(menu, "tabbedmenu.design")),
+        assertEquals(List.of("themeEdit", "stylesheetEdit", "templates", "weblogMenu"),
+                itemActions(tabNamed(menu, "tabbedmenu.appearance")),
                 "The override changes where the tab points, not which items it lists.");
     }
 
@@ -617,7 +617,7 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals("themeEdit", tabNamed(menu, "tabbedmenu.design").getAction(),
+        assertEquals("themeEdit", tabNamed(menu, "tabbedmenu.appearance").getAction(),
                 "A blog on a shared theme should open the Design tab on theme selection -- "
                         + "the first item, as usual.");
     }
@@ -630,7 +630,7 @@ class MenuHelperTest {
 
         ParsedMenu config = MenuFixture.parse("""
                 <menu-bar>
-                  <menu name="tabbedmenu.design">
+                  <menu name="tabbedmenu.appearance">
                     <menu-item action="themeEdit" name="item.theme"/>
                     <menu-item action="templates" name="item.templates"/>
                   </menu>
@@ -668,14 +668,14 @@ class MenuHelperTest {
         try (RuntimeConfigAttachment _ = businessTier(properties)) {
             Menu menu = MenuHelper.getMenu("editor", "categories", user, weblog, userManager);
 
-            assertEquals(List.of("tabbedmenu.weblog", "tabbedmenu.design", "tabbedmenu.website"),
+            assertEquals(List.of("tabbedmenu.write", "tabbedmenu.appearance", "tabbedmenu.site"),
                     tabKeys(menu),
                     "A weblog administrator should get all three tabs from the real entry "
                             + "point, just as from buildMenu.");
             assertEquals(List.of("categories"), selectedItemActions(menu),
                     "The current action must still be highlighted when the menu is built "
                             + "through getMenu.");
-            assertTrue(itemActions(tabNamed(menu, "tabbedmenu.website")).contains("members"),
+            assertTrue(itemActions(tabNamed(menu, "tabbedmenu.site")).contains("members"),
                     "groupblogging.enabled is true in pressroom.properties, so with no runtime "
                             + "override the Members screen must be shown. Missing here means "
                             + "the fall-through from runtime to static configuration is broken "
@@ -700,11 +700,11 @@ class MenuHelperTest {
         try (RuntimeConfigAttachment _ = businessTier(properties)) {
             Menu menu = MenuHelper.getMenu("editor", null, user, weblog, userManager);
 
-            assertTrue(tabKeys(menu).contains("tabbedmenu.design"),
+            assertTrue(tabKeys(menu).contains("tabbedmenu.appearance"),
                     "themes.customtheme.allowed is set in neither configuration, so it must "
                             + "read as false, but the Design tab itself must stay -- theme "
                             + "selection is not gated on it. Tabs present: " + tabKeys(menu));
-            assertEquals(List.of("themeEdit"), itemActions(tabNamed(menu, "tabbedmenu.design")),
+            assertEquals(List.of("themeEdit", "weblogMenu"), itemActions(tabNamed(menu, "tabbedmenu.appearance")),
                     "With the property unknown (false), stylesheetEdit and templates must be "
                             + "hidden; only theme selection remains.");
         }
@@ -721,11 +721,11 @@ class MenuHelperTest {
         try (RuntimeConfigAttachment _ = businessTier(properties)) {
             Menu menu = MenuHelper.getMenu("editor", null, user, weblog, userManager);
 
-            assertTrue(tabKeys(menu).contains("tabbedmenu.design"),
+            assertTrue(tabKeys(menu).contains("tabbedmenu.appearance"),
                     "An administrator switched custom themes off at runtime, but the Design "
                             + "tab must still be there -- selecting a shared theme is always "
                             + "safe. Tabs present: " + tabKeys(menu));
-            assertEquals(List.of("themeEdit"), itemActions(tabNamed(menu, "tabbedmenu.design")),
+            assertEquals(List.of("themeEdit", "weblogMenu"), itemActions(tabNamed(menu, "tabbedmenu.appearance")),
                     "With custom themes switched off at runtime, stylesheetEdit and templates "
                             + "must be hidden; only theme selection remains.");
         }

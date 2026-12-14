@@ -39,7 +39,7 @@ export async function loadMessages(url: string, fetchImpl: typeof fetch = fetch)
   return (await response.json()) as Messages;
 }
 
-/** Message values written for JSP carry HTML entities (tabbedmenu.weblog is "Create &amp; edit"). */
+/** Message values written for JSP carry HTML entities (a message like "Create &amp; edit"). */
 export function plainText(value: string): string {
   return value
     .replace(/&#(\d+);/g, (_m, code: string) => String.fromCodePoint(Number(code)))

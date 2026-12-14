@@ -285,7 +285,7 @@ public final class MenuHelper {
 
         // the url for the tab is the url of the first tab item
         if (tab.getItems().isEmpty()) {
-            if (customThemeOverride && "tabbedmenu.design".equals(tab.getKey())) {
+            if (customThemeOverride && "tabbedmenu.appearance".equals(tab.getKey())) {
                 tab.withAction("templates");
             } else {
                 tab.withAction(tabItem.getAction());

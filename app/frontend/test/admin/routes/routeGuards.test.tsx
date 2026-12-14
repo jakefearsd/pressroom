@@ -2,7 +2,7 @@ import { isValidElement, type ReactNode } from 'react';
 import type { RouteObject } from 'react-router';
 import { RequireRouteLevel } from '../../../src/admin/lib/permission';
 import { appRoutes } from '../../../src/admin/router';
-import { RAIL_ENTRIES, type WeblogLevel } from '../../../src/admin/routes/railTable';
+import { OFF_RAIL_ROUTES, RAIL_ENTRIES, type WeblogLevel } from '../../../src/admin/routes/railTable';
 import { RANK } from '../../../src/admin/routes/visibility';
 
 /** Every route the frame holds, flattened to its full path. */
@@ -15,6 +15,10 @@ function flatten(routes: readonly RouteObject[], prefix = ''): { path: string; e
 }
 
 const railLevel = (path: string): WeblogLevel | undefined => {
+  const off = OFF_RAIL_ROUTES.find((r) => r.path === `/${path}`);
+  if (off !== undefined) {
+    return off.level;
+  }
   const entry = RAIL_ENTRIES.find((e) => e.path === `/${path}`);
   return entry !== undefined && 'weblog' in entry.requires ? entry.requires.weblog : undefined;
 };

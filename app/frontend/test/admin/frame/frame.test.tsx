@@ -56,7 +56,7 @@ describe('Frame on a phone', () => {
       http.get(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ items: [], offset: 0, limit: 30, hasMore: false })),
       http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([])));
     const { router } = renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-    await screen.findByText('Create & edit');
+    await screen.findByText('Write');
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }));
     await userEvent.click(screen.getByRole('button', { name: 'Toggle' }));
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true');
@@ -71,7 +71,7 @@ describe('Frame on a phone', () => {
 describe('Frame landmarks', () => {
   it('tells the two navigations apart: the top bar and the rail carry distinct names', async () => {
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-    await screen.findByText('Create & edit');
+    await screen.findByText('Write');
     const names = screen.getAllByRole('navigation').map((nav) => nav.getAttribute('aria-label'));
     expect(names).toEqual(['Site', 'Tools']);
   });
@@ -100,10 +100,10 @@ describe('Frame', () => {
 
   it('shows an editor with POST on a weblog the JSP Create-and-edit tab only, with its screens linked', async () => {
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-    await screen.findByText('Create & edit');
+    await screen.findByText('Write');
     expect(groups()).toEqual([{
-      label: 'Create & edit',
-      links: ['New entry', 'Entries', 'Trash', 'Inquiries', 'Comments', 'Categories', 'Pages', 'Media files', 'Audit']
+      label: 'Write',
+      links: ['New entry', 'Entries', 'Pages', 'Media files', 'Comments', 'Inquiries', 'Categories', 'Audit']
     }]);
     expect(screen.getByRole('link', { name: 'Entries' })).toHaveAttribute('href', '/weblogs/alpha/entries');
     expect(screen.getByRole('link', { name: 'Pages' })).toHaveAttribute('href', '/weblogs/alpha/pages');
@@ -114,11 +114,11 @@ describe('Frame', () => {
     me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] };
     meta = { ...meta, features: { customThemes: false, groupBlogging: true } };
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-    await screen.findByText('Design');
-    expect(groups().map((g) => g.label)).toEqual(['Create & edit', 'Design', 'Preferences']);
-    expect(groups()[0]?.links).toContain('Traffic');
-    expect(groups()[1]?.links).toEqual(['Theme']);
-    expect(groups()[2]?.links).toEqual(['Settings', 'Menu', 'Members', 'Redirects']);
+    await screen.findByText('Appearance');
+    expect(groups().map((g) => g.label)).toEqual(['Write', 'Appearance', 'Site']);
+    expect(groups()[0]?.links).not.toContain('Trash');
+    expect(groups()[1]?.links).toEqual(['Theme', 'Menu']);
+    expect(groups()[2]?.links).toEqual(['Settings', 'Members', 'Redirects', 'Traffic']);
   });
 
   it('shows a site admin the Server admin group on the admin route, and the weblog menu without membership', async () => {
@@ -136,8 +136,8 @@ describe('Frame', () => {
   it('shows a site admin who is no member the full weblog menu', async () => {
     me = { ...me, globalAdmin: true, weblogs: [] };
     renderRoutes(appRoutes, '/weblogs/beta', { boot: adminBoot });
-    await screen.findByText('Preferences');
-    expect(groups().map((g) => g.label)).toEqual(['Create & edit', 'Design', 'Preferences']);
+    await screen.findByText('Site');
+    expect(groups().map((g) => g.label)).toEqual(['Write', 'Appearance', 'Site']);
   });
 
   it('shows an editor the not-found page on the admin route, and no admin rail', async () => {
@@ -241,8 +241,8 @@ describe('Frame', () => {
     renderRoutes(appRoutes, '/weblogs/site-space', { boot: adminBoot });
     await screen.findByRole('link', { name: 'Pages' });
     expect(groups()).toEqual([
-      { label: 'Create & edit', links: ['Pages', 'Media files'] },
-      { label: 'Design', links: ['Theme'] }
+      { label: 'Write', links: ['Pages', 'Media files'] },
+      { label: 'Appearance', links: ['Theme'] }
     ]);
     expect(rail().querySelector('.rail-context-name')).toHaveTextContent('Site');
     expect(rail().querySelector('.rail-context-name a')).toBeNull();
@@ -276,7 +276,7 @@ describe('Banner', () => {
 
   it('offers no switcher with one weblog', async () => {
     renderRoutes(appRoutes, '/weblogs/alpha', { boot: editorBoot });
-    await screen.findByText('Create & edit');
+    await screen.findByText('Write');
     expect(document.querySelector('.weblog-switcher')).toBeNull();
   });
 
@@ -346,6 +346,16 @@ describe('Banner', () => {
       await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
       const beta = await screen.findByRole('link', { name: /Beta/ });
       expect(beta).toHaveAttribute('href', '/weblogs/beta/traffic');
+    });
+
+    it('keeps the trash screen, which has no rail row, and marks Entries as the place it belongs to', async () => {
+      me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }, { handle: 'beta', name: 'Beta', permission: 'ADMIN' }] };
+      const routes = [{ ...appRoutes[0], children: [
+        { path: 'weblogs/:handle/trash', element: <PageTitle>Trash</PageTitle>, handle: { scope: 'weblog' } }] }];
+      renderRoutes(routes as never, '/weblogs/alpha/trash', { boot: editorBoot });
+      await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
+      expect(await screen.findByRole('link', { name: /Beta/ })).toHaveAttribute('href', '/weblogs/beta/trash');
+      expect(rail().querySelector('.rail-active')).toHaveTextContent('Entries');
     });
   });
 });

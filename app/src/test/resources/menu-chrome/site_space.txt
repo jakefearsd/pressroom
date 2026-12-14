@@ -1,2 +1,2 @@
-tabbedmenu.weblog|pages|S {tabbedmenu.pages|pages|S; tabbedmenu.weblog.mediaFiles|mediaFileView|-}
-tabbedmenu.design|themeEdit|- {tabbedmenu.website.themes|themeEdit|-}
+tabbedmenu.write|pages|S {tabbedmenu.pages|pages|S; tabbedmenu.weblog.mediaFiles|mediaFileView|-}
+tabbedmenu.appearance|themeEdit|- {tabbedmenu.website.themes|themeEdit|-}

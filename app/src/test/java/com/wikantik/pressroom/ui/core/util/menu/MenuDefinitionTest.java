@@ -62,7 +62,7 @@ class MenuDefinitionTest {
     void theEditorMenuHasTheThreeBloggerTabsInOrder() {
         List<String> tabNames = names(MenuHelper.getParsedMenu("editor").getTabs());
 
-        assertEquals(List.of("tabbedmenu.weblog", "tabbedmenu.design", "tabbedmenu.website"),
+        assertEquals(List.of("tabbedmenu.write", "tabbedmenu.appearance", "tabbedmenu.site"),
                 tabNames,
                 "The blogger's tabs, and their left-to-right order, come straight from "
                         + "editor-menu.xml. Reordering or renaming a tab here changes what every "
@@ -71,10 +71,10 @@ class MenuDefinitionTest {
 
     @Test
     void theWeblogTabListsTheContentManagementActions() {
-        ParsedTab weblogTab = tab("editor", "tabbedmenu.weblog");
+        ParsedTab weblogTab = tab("editor", "tabbedmenu.write");
 
-        assertEquals(List.of("entryAdd", "entries", "trash", "submissions", "comments", "categories", "pages",
-                        "mediaFileView", "audit", "traffic"),
+        assertEquals(List.of("entryAdd", "entries", "pages", "mediaFileView", "comments", "submissions",
+                        "categories", "audit"),
                 actions(weblogTab),
                 "These are the actions the Weblog tab offers, in order. The first of them is "
                         + "also the tab's own link, so the order is user-visible.");
@@ -82,7 +82,7 @@ class MenuDefinitionTest {
 
     @Test
     void theDesignTabIsOpenButCustomisationStaysGuardedByTheCustomThemeProperty() {
-        ParsedTab designTab = tab("editor", "tabbedmenu.design");
+        ParsedTab designTab = tab("editor", "tabbedmenu.appearance");
 
         assertNull(designTab.getEnabledProperty(),
                 "Picking among the shared themes is safe and must always be available to a "
@@ -92,17 +92,17 @@ class MenuDefinitionTest {
                 "Only a weblog administrator may redesign a blog.");
         assertEquals(List.of("login"), designTab.getGlobalPermissionActions(),
                 "The Design tab requires a logged-in user.");
-        assertEquals(List.of("themeEdit", "stylesheetEdit", "templates"), actions(designTab),
+        assertEquals(List.of("themeEdit", "stylesheetEdit", "templates", "weblogMenu"), actions(designTab),
                 "The Design tab's items come from editor-menu.xml.");
 
-        assertNull(item("editor", "tabbedmenu.design", "themeEdit").getEnabledProperty(),
+        assertNull(item("editor", "tabbedmenu.appearance", "themeEdit").getEnabledProperty(),
                 "Selecting a shared theme is reversible and must never be gated.");
         assertEquals("themes.customtheme.allowed",
-                item("editor", "tabbedmenu.design", "stylesheetEdit").getEnabledProperty(),
+                item("editor", "tabbedmenu.appearance", "stylesheetEdit").getEnabledProperty(),
                 "Editing a custom theme's stylesheet only makes sense once a weblog has been "
                         + "converted, so it stays behind the flag.");
         assertEquals("themes.customtheme.allowed",
-                item("editor", "tabbedmenu.design", "templates").getEnabledProperty(),
+                item("editor", "tabbedmenu.appearance", "templates").getEnabledProperty(),
                 "Editing a custom theme's templates only makes sense once a weblog has been "
                         + "converted, so it stays behind the flag.");
     }
@@ -115,7 +115,7 @@ class MenuDefinitionTest {
     @Test
     void themeSelectionIsNotGatedOnTheCustomThemeFlag() {
         String xml = menuXml();
-        int designIdx = xml.indexOf("tabbedmenu.design");
+        int designIdx = xml.indexOf("tabbedmenu.appearance");
         String group = xml.substring(designIdx, xml.indexOf("</menu>", designIdx));
         assertFalse(group.substring(0, group.indexOf("themeEdit")).contains("themes.customtheme.allowed"),
                 "the Design group and its themeEdit item must not be gated on the custom-theme flag");
@@ -123,7 +123,7 @@ class MenuDefinitionTest {
 
     @Test
     void theMembersItemIsGuardedByTheGroupBloggingProperty() {
-        ParsedTabItem members = item("editor", "tabbedmenu.website", "members");
+        ParsedTabItem members = item("editor", "tabbedmenu.site", "members");
 
         assertEquals("groupblogging.enabled", members.getEnabledProperty(),
                 "Sharing a weblog with a second account must be hidden on single-user "
@@ -135,30 +135,30 @@ class MenuDefinitionTest {
 
     @Test
     void permissionsOnTheWeblogTabAndItsItemsAreParsed() {
-        ParsedTab weblogTab = tab("editor", "tabbedmenu.weblog");
+        ParsedTab weblogTab = tab("editor", "tabbedmenu.write");
 
         assertEquals(List.of("edit_draft"), weblogTab.getWeblogPermissionActions(),
                 "The Weblog tab is open to anyone who can at least draft a post.");
         assertEquals(List.of("login"), weblogTab.getGlobalPermissionActions(),
                 "The Weblog tab requires a logged-in user.");
         assertEquals(List.of("edit_draft"),
-                item("editor", "tabbedmenu.weblog", "entryAdd").getWeblogPermissionActions(),
+                item("editor", "tabbedmenu.write", "entryAdd").getWeblogPermissionActions(),
                 "Drafting a new entry needs only the draft permission.");
     }
 
     @Test
     void subActionsKeepTheParentItemSelected() {
         assertEquals(Set.of("entryEdit", "entryRemove"),
-                item("editor", "tabbedmenu.weblog", "entryAdd").getSubActions(),
+                item("editor", "tabbedmenu.write", "entryAdd").getSubActions(),
                 "Editing or removing an entry must keep the New Entry item highlighted.");
         assertEquals(Set.of("categoryAdd", "categoryEdit", "categoryRemove"),
-                item("editor", "tabbedmenu.weblog", "categories").getSubActions(),
+                item("editor", "tabbedmenu.write", "categories").getSubActions(),
                 "The category screens must keep the Categories item highlighted.");
         assertEquals(
                 Set.of("templateAdd", "templateEdit", "templateRemove", "templatesRemove"),
-                item("editor", "tabbedmenu.design", "templates").getSubActions(),
+                item("editor", "tabbedmenu.appearance", "templates").getSubActions(),
                 "The template screens must keep the Templates item highlighted.");
-        assertNull(item("editor", "tabbedmenu.design", "themeEdit").getSubActions(),
+        assertNull(item("editor", "tabbedmenu.appearance", "themeEdit").getSubActions(),
                 "An item with no subactions attribute must leave the set null rather than "
                         + "inventing an empty one, which is how MenuHelper tells them apart.");
     }

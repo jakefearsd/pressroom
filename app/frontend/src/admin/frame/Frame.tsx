@@ -5,7 +5,7 @@ import { TimeZoneContext } from '../components/DateTime';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { useBoot } from '../context';
 import { plainText, useT } from '../i18n/messages';
-import { RAIL_ENTRIES, entryTarget } from '../routes/railTable';
+import { OFF_RAIL_ROUTES, RAIL_ENTRIES, entryTarget } from '../routes/railTable';
 import { visibleGroups } from '../routes/visibility';
 import { useFlash } from '../session/flash';
 import { SessionExpiredBar } from '../session/SessionExpiredBar';
@@ -57,7 +57,10 @@ export function Frame() {
   const counts = row === undefined ? undefined : { comments: row.pendingComments, submissions: row.newInquiries };
 
   const membership = me.data?.weblogs.find((w) => w.handle === handle);
-  const active = RAIL_ENTRIES.find((e) => e.path !== undefined && matchPath({ path: e.path, end: false }, location.pathname));
+  const offRail = OFF_RAIL_ROUTES.find((r) => matchPath({ path: r.path, end: false }, location.pathname));
+  const active = offRail !== undefined
+    ? RAIL_ENTRIES.find((e) => e.id === offRail.parent)
+    : RAIL_ENTRIES.find((e) => e.path !== undefined && matchPath({ path: e.path, end: false }, location.pathname));
   const groups = me.data !== undefined && meta.data !== undefined && scope !== 'none'
     ? visibleGroups(scope, {
       globalAdmin: me.data.globalAdmin,
@@ -81,7 +84,8 @@ export function Frame() {
   }
 
   // The switcher keeps the screen the reader is on when it is a rail screen; else it lands on entries.
-  const switchTarget = active?.switchable === true ? active : RAIL_ENTRIES.find((e) => e.id === 'entries');
+  const switchTarget = offRail?.switchable === true ? offRail
+    : active?.switchable === true ? active : RAIL_ENTRIES.find((e) => e.id === 'entries');
   const memberships = me.data?.weblogs ?? [];
   const switcher: SwitcherOption[] = memberships.length < 2 || switchTarget === undefined ? [] : memberships.map((w) => ({
     handle: w.handle,

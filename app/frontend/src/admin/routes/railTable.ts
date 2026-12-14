@@ -34,32 +34,31 @@ const weblog = (level: WeblogLevel): Requirement => ({ weblog: level });
 const admin: Requirement = { global: 'admin' };
 
 export const RAIL_GROUPS: readonly RailGroup[] = [
-  { key: 'tabbedmenu.weblog', menu: 'weblog', requires: weblog('edit_draft') },
-  { key: 'tabbedmenu.design', menu: 'weblog', requires: weblog('admin') },
-  { key: 'tabbedmenu.website', menu: 'weblog', requires: weblog('admin') },
+  { key: 'tabbedmenu.write', menu: 'weblog', requires: weblog('edit_draft') },
+  { key: 'tabbedmenu.appearance', menu: 'weblog', requires: weblog('admin') },
+  { key: 'tabbedmenu.site', menu: 'weblog', requires: weblog('admin') },
   { key: 'tabbedmenu.admin', menu: 'admin', requires: admin }
 ];
 
 export const RAIL_ENTRIES: readonly RailEntry[] = [
-  { id: 'entryAdd', messageKey: 'tabbedmenu.weblog.newEntry', group: 'tabbedmenu.weblog', requires: weblog('edit_draft'), path: '/weblogs/:handle/entries/new' },
-  { id: 'entries', messageKey: 'tabbedmenu.weblog.archives', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/entries' },
-  { id: 'trash', messageKey: 'tabbedmenu.trash', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/trash' },
-  { id: 'submissions', messageKey: 'tabbedmenu.submissions', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/inbox' },
-  { id: 'comments', messageKey: 'tabbedmenu.comments', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/comments' },
-  { id: 'categories', messageKey: 'tabbedmenu.weblog.categories', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/categories' },
-  { id: 'pages', messageKey: 'tabbedmenu.pages', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/pages' },
-  { id: 'mediaFileView', messageKey: 'tabbedmenu.weblog.mediaFiles', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/media' },
-  { id: 'audit', messageKey: 'tabbedmenu.weblog.audit', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/audit' },
-  { id: 'traffic', messageKey: 'tabbedmenu.weblog.traffic', group: 'tabbedmenu.weblog', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/traffic' },
+  { id: 'entryAdd', messageKey: 'tabbedmenu.weblog.newEntry', group: 'tabbedmenu.write', requires: weblog('edit_draft'), path: '/weblogs/:handle/entries/new' },
+  { id: 'entries', messageKey: 'tabbedmenu.weblog.archives', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/entries' },
+  { id: 'pages', messageKey: 'tabbedmenu.pages', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/pages' },
+  { id: 'mediaFileView', messageKey: 'tabbedmenu.weblog.mediaFiles', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/media' },
+  { id: 'comments', messageKey: 'tabbedmenu.comments', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/comments' },
+  { id: 'submissions', messageKey: 'tabbedmenu.submissions', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/inbox' },
+  { id: 'categories', messageKey: 'tabbedmenu.weblog.categories', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/categories' },
+  { id: 'audit', messageKey: 'tabbedmenu.weblog.audit', group: 'tabbedmenu.write', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/audit' },
 
-  { id: 'themeEdit', messageKey: 'tabbedmenu.website.themes', group: 'tabbedmenu.design', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/theme' },
-  { id: 'stylesheetEdit', messageKey: 'tabbedmenu.design.stylesheet', group: 'tabbedmenu.design', requires: weblog('admin'), feature: 'customThemes', path: '/weblogs/:handle/stylesheet' },
-  { id: 'templates', messageKey: 'tabbedmenu.website.pages', group: 'tabbedmenu.design', requires: weblog('admin'), feature: 'customThemes', path: '/weblogs/:handle/templates' },
+  { id: 'themeEdit', messageKey: 'tabbedmenu.website.themes', group: 'tabbedmenu.appearance', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/theme' },
+  { id: 'stylesheetEdit', messageKey: 'tabbedmenu.design.stylesheet', group: 'tabbedmenu.appearance', requires: weblog('admin'), feature: 'customThemes', path: '/weblogs/:handle/stylesheet' },
+  { id: 'templates', messageKey: 'tabbedmenu.website.pages', group: 'tabbedmenu.appearance', requires: weblog('admin'), feature: 'customThemes', path: '/weblogs/:handle/templates' },
+  { id: 'weblogMenu', messageKey: 'tabbedmenu.website.menu', group: 'tabbedmenu.appearance', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/menu' },
 
-  { id: 'weblogConfig', messageKey: 'tabbedmenu.website.settings', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/settings' },
-  { id: 'weblogMenu', messageKey: 'tabbedmenu.website.menu', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/menu' },
-  { id: 'members', messageKey: 'tabbedmenu.website.members', group: 'tabbedmenu.website', requires: weblog('admin'), feature: 'groupBlogging', switchable: true, path: '/weblogs/:handle/members' },
-  { id: 'redirects', messageKey: 'tabbedmenu.website.redirects', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/redirects' },
+  { id: 'weblogConfig', messageKey: 'tabbedmenu.website.settings', group: 'tabbedmenu.site', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/settings' },
+  { id: 'members', messageKey: 'tabbedmenu.website.members', group: 'tabbedmenu.site', requires: weblog('admin'), feature: 'groupBlogging', switchable: true, path: '/weblogs/:handle/members' },
+  { id: 'redirects', messageKey: 'tabbedmenu.website.redirects', group: 'tabbedmenu.site', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/redirects' },
+  { id: 'traffic', messageKey: 'tabbedmenu.weblog.traffic', group: 'tabbedmenu.site', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/traffic' },
 
   { id: 'globalConfig', messageKey: 'tabbedmenu.admin.config', group: 'tabbedmenu.admin', requires: admin, path: '/admin/config' },
   { id: 'userAdmin', messageKey: 'tabbedmenu.admin.userAdmin', group: 'tabbedmenu.admin', requires: admin, path: '/admin/users' },
@@ -67,6 +66,24 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { id: 'apiTokens', messageKey: 'tabbedmenu.admin.apiTokens', group: 'tabbedmenu.admin', requires: admin, path: '/admin/tokens' },
   { id: 'siteTraffic', messageKey: 'tabbedmenu.admin.siteTraffic', group: 'tabbedmenu.admin', requires: admin, path: '/admin/traffic' },
   { id: 'maintenance', messageKey: 'tabbedmenu.admin.maintenance', group: 'tabbedmenu.admin', requires: admin, path: '/admin/maintenance' }
+];
+
+/**
+ * A screen reached from another screen, not from the rail (the entry trash, linked from Entries). It keeps what its
+ * rail row had: the level the route needs, whether the weblog switcher keeps it, and the rail entry that stays
+ * highlighted while it is open.
+ */
+export interface OffRailRoute {
+  id: string;
+  path: string;
+  level: WeblogLevel;
+  switchable: boolean;
+  /** Id of the rail entry the rail marks while this screen is open. */
+  parent: string;
+}
+
+export const OFF_RAIL_ROUTES: readonly OffRailRoute[] = [
+  { id: 'trash', path: '/weblogs/:handle/trash', level: 'post', switchable: true, parent: 'entries' }
 ];
 
 /** Server-rendered pages the chrome links to with a full page load: sign-in and sign-out are not React screens. */
@@ -80,7 +97,7 @@ export interface LinkTarget {
   to: string;
 }
 
-export function entryTarget(entry: RailEntry, handle: string | undefined): LinkTarget {
+export function entryTarget(entry: { path: string }, handle: string | undefined): LinkTarget {
   return { to: entry.path.replace(':handle', encodeURIComponent(handle ?? '')) };
 }
 
@@ -98,7 +115,7 @@ export function railTarget(id: string, handle: string | undefined): LinkTarget {
  * deliberately open below its rail level: the media library is readable by a Limited member, who sees the files
  * and none of the controls (MediaLibrary; the API's reads allow it), though the rail offers the entry from POST up. Likewise the
  * entries list, media upload and a media file stay open to a contributor (Entries' "submit for review" branch, the editor's
- * after-trash hop, the library's open-a-file link, a contributor's media writes); the trash stays post (restore needs publish rights).
+ * after-trash hop, the library's open-a-file link, a contributor's media writes); the trash (an off-rail route) stays post (restore needs publish rights).
  */
 const ROUTE_LEVEL_EXCEPTIONS: Readonly<Record<string, WeblogLevel>> = {
   'weblogs/:handle/media': 'edit_draft',
@@ -117,6 +134,10 @@ const ROUTE_LEVEL_EXCEPTIONS: Readonly<Record<string, WeblogLevel>> = {
  */
 export function weblogRouteLevel(path: string): WeblogLevel {
   const levelOf = (p: string): WeblogLevel | undefined => {
+    const off = OFF_RAIL_ROUTES.find((r) => r.path === `/${p}`);
+    if (off !== undefined) {
+      return off.level;
+    }
     const entry = RAIL_ENTRIES.find((e) => e.path === `/${p}`);
     return entry !== undefined && 'weblog' in entry.requires ? entry.requires.weblog : undefined;
   };

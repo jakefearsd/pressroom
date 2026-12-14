@@ -55,6 +55,19 @@ describe('Entries', () => {
     expect(hidden(row.querySelector('.entry-cell') as Element)).toBe(false);
   });
 
+  it('links to the trash, which has no rail row, for someone who may open it', async () => {
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    expect(screen.getByRole('link', { name: 'Trash' })).toHaveAttribute('href', '/weblogs/blog/trash');
+  });
+
+  it('offers a contributor no trash link: the trash needs post', async () => {
+    server.use(meHandler('EDIT_DRAFT'));
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    expect(screen.queryByRole('link', { name: 'Trash' })).toBeNull();
+  });
+
   it('lists the entries as the JSP table did: pill, category, editor link, view link and pinned marker', async () => {
     show();
     const row = (await screen.findByRole('link', { name: 'First post' })).closest('tr') as HTMLElement;

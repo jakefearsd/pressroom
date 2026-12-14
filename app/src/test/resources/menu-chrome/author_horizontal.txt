@@ -1,19 +1,18 @@
 
-                <a href="/pressroom-ui/authoring/entryAdd.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.newEntry)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/entries.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.archives)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/trash.rol">T(tabbedmenu.weblog):T(tabbedmenu.trash)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/submissions.rol">T(tabbedmenu.weblog):T(tabbedmenu.submissions)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/comments.rol">T(tabbedmenu.weblog):T(tabbedmenu.comments)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/categories.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.categories)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/pages.rol">T(tabbedmenu.weblog):T(tabbedmenu.pages)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/mediaFileView.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.mediaFiles)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/audit.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.audit)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/traffic.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.traffic)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/themeEdit.rol">T(tabbedmenu.design):T(tabbedmenu.website.themes)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/stylesheetEdit.rol">T(tabbedmenu.design):T(tabbedmenu.design.stylesheet)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/templates.rol">T(tabbedmenu.design):T(tabbedmenu.website.pages)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.website):T(tabbedmenu.website.settings)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.website):T(tabbedmenu.website.menu)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.website):T(tabbedmenu.website.members)</a>
-&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/redirects.rol">T(tabbedmenu.website):T(tabbedmenu.website.redirects)</a>
+                <a href="/pressroom-ui/authoring/entryAdd.rol">T(tabbedmenu.write):T(tabbedmenu.weblog.newEntry)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/entries.rol">T(tabbedmenu.write):T(tabbedmenu.weblog.archives)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/pages.rol">T(tabbedmenu.write):T(tabbedmenu.pages)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/mediaFileView.rol">T(tabbedmenu.write):T(tabbedmenu.weblog.mediaFiles)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/comments.rol">T(tabbedmenu.write):T(tabbedmenu.comments)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/submissions.rol">T(tabbedmenu.write):T(tabbedmenu.submissions)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/categories.rol">T(tabbedmenu.write):T(tabbedmenu.weblog.categories)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/audit.rol">T(tabbedmenu.write):T(tabbedmenu.weblog.audit)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/themeEdit.rol">T(tabbedmenu.appearance):T(tabbedmenu.website.themes)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/stylesheetEdit.rol">T(tabbedmenu.appearance):T(tabbedmenu.design.stylesheet)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/templates.rol">T(tabbedmenu.appearance):T(tabbedmenu.website.pages)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.appearance):T(tabbedmenu.website.menu)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.site):T(tabbedmenu.website.settings)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.site):T(tabbedmenu.website.members)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/redirects.rol">T(tabbedmenu.site):T(tabbedmenu.website.redirects)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/traffic.rol">T(tabbedmenu.site):T(tabbedmenu.weblog.traffic)</a>
 

@@ -32,12 +32,17 @@ server-rendered is listed under "What stays JSP, and why".
 - **One route table for the rail**: `routes/railTable.ts` holds the groups and entries (copied from
   `editor-menu.xml` / `admin-menu.xml`; `rail.test.ts` parses the XML and fails on drift, so the XML stays while the
   Velocity theme API `showAuthorMenu` / `MenuModel` still reads it). `routes/visibility.ts` applies the menu rules
-  from `/v1/me` (`globalAdmin`, membership level) and `/v1/meta` (`features`).
+  from `/v1/me` (`globalAdmin`, membership level) and `/v1/meta` (`features`). The weblog rail has three groups:
+  **Write** (New entry, Entries, Pages, Media files, Comments, Inquiries, Categories, Audit; edit_draft), **Appearance**
+  (Theme, Stylesheet, Templates, Menu; weblog admin) and **Site** (Settings, Members, Redirects, Traffic; weblog admin),
+  then the global **Server admin** group. The entry trash has no rail row: Entries links to it (post and up), and it lives
+  in `OFF_RAIL_ROUTES` (its level, `switchable`, and the rail entry, Entries, that stays marked while it is open), so
+  the route guard, the weblog switcher and the highlight still know it. The page trash is linked from Pages.
 - **Not on `/api`, so in the bootstrap block**: `site.name`, `site.shortName`, `site.siteSpaceHandle` (the API never
   serves the site space; on that handle the frame fetches no weblog and the rail shows only Pages, Media files and
   Theme), `sessionTimeoutSeconds` and `colophon` (what `footer.jsp` prints, from `Colophon.of`).
 - **`t(key, ...args)`** (`i18n/`): no arguments returns the value verbatim, arguments run MessageFormat, exactly
-  like the server's `alwaysUseMessageFormat=false`. Bundle values may carry HTML entities (`tabbedmenu.weblog` is
+  like the server's `alwaysUseMessageFormat=false`. Bundle values may carry HTML entities (a value like
   `Create &amp; edit`): decode with `plainText`. New message keys go into all eight bundles (English until
   translated); a key composed at run time is listed whole in a header comment of its file (`MessageKeyTest`).
 - **Drafts** live under `pressroom.appdraft.v1:`; signing out clears them (`clearAllDrafts`, and the
@@ -221,7 +226,7 @@ button and checks the icon font loaded).
   (refused with `business.inUse` while any weblog uses it); `Routes` pins `#businesses-list-marker` and the create
   form's `#bean_name`. Blog owners choose a business in Settings, section `#settings-business`. Saving a business
   touches `lastModified` of every weblog using it (content-features.md).
-- **Menu** (`/weblogs/:handle/menu`, rail entry `weblogMenu` under the Website group, admin only, not offered on
+- **Menu** (`/weblogs/:handle/menu`, rail entry `weblogMenu` under the Appearance group, admin only, not offered on
   the site space): the blog's navigation items over `GET`/`PUT /v1/weblogs/{handle}/menu` (api.md, "A weblog's
   menu"). Add, edit, up/down and drag reorder (`lib/reorder.ts`), remove behind `ConfirmDialog`; Save sends the
   whole list. Only the grip (`.menu-handle`) is draggable, never the row: a draggable `<li>` turns a press in its

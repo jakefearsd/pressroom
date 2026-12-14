@@ -27,7 +27,7 @@ Each menu or menu item is governed by four attributes:
     
     <!--  if we already have checked globalPerms="login" we should -->
     <!--  not need to recheck on each tab item as they are the same -->
-    <menu name="tabbedmenu.weblog" weblogPerms="edit_draft" globalPerms="login" >
+    <menu name="tabbedmenu.write" weblogPerms="edit_draft" globalPerms="login" >
         
         <!-- globalPerms="login" -->
         <menu-item action="entryAdd" 
@@ -39,28 +39,7 @@ Each menu or menu item is governed by four attributes:
         <menu-item action="entries"
                    name="tabbedmenu.weblog.archives"
                    weblogPerms="post"
-                   subactions="entryRemoveViaList" />
-
-        <!-- globalPerms="login" -->
-        <menu-item action="trash"
-                   name="tabbedmenu.trash"
-                   weblogPerms="post" />
-
-        <!-- globalPerms="login" -->
-        <menu-item action="submissions"
-                   name="tabbedmenu.submissions"
-                   weblogPerms="post"/>
-
-        <!-- globalPerms="login" -->
-        <menu-item action="comments"
-                   name="tabbedmenu.comments"
-                   weblogPerms="post"/>
-
-        <!-- globalPerms="login" -->
-        <menu-item action="categories"
-                   name="tabbedmenu.weblog.categories"
-                   weblogPerms="post"
-                   subactions="categoryAdd,categoryEdit,categoryRemove" />
+                   subactions="entryRemoveViaList,trash" />
 
         <!-- globalPerms="login" -->
         <menu-item action="pages"
@@ -74,15 +53,26 @@ Each menu or menu item is governed by four attributes:
                    weblogPerms="post"
                    subactions="mediaFileAdd,mediaFileSearch" />
 
+        <!-- globalPerms="login" -->
+        <menu-item action="comments"
+                   name="tabbedmenu.comments"
+                   weblogPerms="post"/>
+
+        <!-- globalPerms="login" -->
+        <menu-item action="submissions"
+                   name="tabbedmenu.submissions"
+                   weblogPerms="post"/>
+
+        <!-- globalPerms="login" -->
+        <menu-item action="categories"
+                   name="tabbedmenu.weblog.categories"
+                   weblogPerms="post"
+                   subactions="categoryAdd,categoryEdit,categoryRemove" />
+
         <!-- globalPerms="login": the SEO and image-description work list -->
         <menu-item action="audit"
                    name="tabbedmenu.weblog.audit"
                    weblogPerms="post"/>
-
-        <!-- globalPerms="login": blog admins only, the numbers are the blog's whole audience -->
-        <menu-item action="traffic"
-                   name="tabbedmenu.weblog.traffic"
-                   weblogPerms="admin"/>
 
     </menu>
     
@@ -96,7 +86,7 @@ Each menu or menu item is governed by four attributes:
           themes.customtheme.allowed, same as before. ThemeEditController
           enforces the actual conversion server-side regardless of what this
           menu shows. -->
-    <menu name="tabbedmenu.design" weblogPerms="admin" globalPerms="login">
+    <menu name="tabbedmenu.appearance" weblogPerms="admin" globalPerms="login">
 
         <!-- globalPerms="login" weblogPerms="admin" -->
         <menu-item action="themeEdit"
@@ -112,22 +102,22 @@ Each menu or menu item is governed by four attributes:
                    name="tabbedmenu.website.pages"
                    subactions="templateAdd,templateEdit,templateRemove,templatesRemove"
                    enabledProperty="themes.customtheme.allowed" />
+
+        <!-- globalPerms="login" weblogPerms="admin" -->
+        <menu-item action="weblogMenu"
+                   name="tabbedmenu.website.menu" />
     </menu>
     
     
     <!--  if we already have checked weblogPerms="admin" globalPerms="login" we should -->
     <!--  not need to recheck on each tab item as they are the same -->
-    <menu name="tabbedmenu.website" weblogPerms="admin" globalPerms="login">
+    <menu name="tabbedmenu.site" weblogPerms="admin" globalPerms="login">
         
         <!-- globalPerms="login" weblogPerms="admin" -->
         <menu-item action="weblogConfig"
                    name="tabbedmenu.website.settings" 
                    subactions="weblogRemove" />
         
-        <!-- globalPerms="login" weblogPerms="admin" -->
-        <menu-item action="weblogMenu"
-                   name="tabbedmenu.website.menu" />
-
         <!-- globalPerms="login" weblogPerms="admin" -->
         <menu-item action="members"
                    name="tabbedmenu.website.members"
@@ -136,6 +126,10 @@ Each menu or menu item is governed by four attributes:
         <!-- globalPerms="login" weblogPerms="admin" -->
         <menu-item action="redirects"
                    name="tabbedmenu.website.redirects" />
+
+        <!-- globalPerms="login": blog admins only, the numbers are the blog's whole audience -->
+        <menu-item action="traffic"
+                   name="tabbedmenu.weblog.traffic"/>
     </menu>
     
 </menu-bar>

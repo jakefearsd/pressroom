@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { RAIL_ENTRIES, RAIL_GROUPS, entryTarget, railTarget, type Feature, type Menu, type RailEntry } from '../../../src/admin/routes/railTable';
+import { OFF_RAIL_ROUTES, RAIL_ENTRIES, RAIL_GROUPS, entryTarget, railTarget, type Feature, type Menu, type RailEntry } from '../../../src/admin/routes/railTable';
 import { visibleGroups, weblogLevel } from '../../../src/admin/routes/visibility';
 
 const MENU_DIR = '../src/main/resources/com/wikantik/pressroom/ui/menu/';
@@ -100,8 +100,13 @@ describe('the switcher set', () => {
   it('is the weblog-scoped rail tabs', () => {
     expect(RAIL_ENTRIES.filter((e) => e.switchable === true).map((e) => e.id).sort()).toEqual([
       'audit', 'categories', 'comments', 'entries', 'mediaFileView', 'members', 'pages', 'redirects', 'submissions', 'themeEdit',
-      'traffic', 'trash', 'weblogConfig', 'weblogMenu'
+      'traffic', 'weblogConfig', 'weblogMenu'
     ]);
+  });
+
+  it('keeps the trash screen too, though it has no rail row', () => {
+    expect(OFF_RAIL_ROUTES.filter((r) => r.switchable).map((r) => r.id)).toEqual(['trash']);
+    expect(RAIL_ENTRIES.some((e) => e.id === 'trash')).toBe(false);
   });
 });
 
@@ -125,7 +130,7 @@ describe('entryTarget', () => {
 
   it('names the React route of every screen', () => {
     const migrated = RAIL_ENTRIES.filter((e) => e.path !== undefined).map((e) => [e.id, e.path]);
-    expect(migrated).toEqual(expect.arrayContaining([['entryAdd', '/weblogs/:handle/entries/new'], ['entries', '/weblogs/:handle/entries'], ['trash', '/weblogs/:handle/trash'], ['comments', '/weblogs/:handle/comments'], ['categories', '/weblogs/:handle/categories'], ['globalConfig', '/admin/config'], ['userAdmin', '/admin/users'], ['businesses', '/admin/businesses'], ['apiTokens', '/admin/tokens'], ['maintenance', '/admin/maintenance'], ['pages', '/weblogs/:handle/pages'], ['mediaFileView', '/weblogs/:handle/media'], ['traffic', '/weblogs/:handle/traffic'], ['siteTraffic', '/admin/traffic']]));
+    expect(migrated).toEqual(expect.arrayContaining([['entryAdd', '/weblogs/:handle/entries/new'], ['entries', '/weblogs/:handle/entries'], ['comments', '/weblogs/:handle/comments'], ['categories', '/weblogs/:handle/categories'], ['globalConfig', '/admin/config'], ['userAdmin', '/admin/users'], ['businesses', '/admin/businesses'], ['apiTokens', '/admin/tokens'], ['maintenance', '/admin/maintenance'], ['pages', '/weblogs/:handle/pages'], ['mediaFileView', '/weblogs/:handle/media'], ['traffic', '/weblogs/:handle/traffic'], ['siteTraffic', '/admin/traffic']]));
   });
 
   it('links the wave 3 screens (settings, theme, stylesheet, templates, members, inbox) to their React routes', () => {
@@ -140,8 +145,8 @@ describe('entryTarget', () => {
   it('offers the site space only the screens the interceptor lets reach it, and drops a tab left empty', () => {
     const site = visibleGroups('weblog', { globalAdmin: true, membership: null, features: { customThemes: true, groupBlogging: true }, siteSpace: true });
     expect(site.map((g) => [g.key, g.entries.map((e) => e.id)])).toEqual([
-      ['tabbedmenu.weblog', ['pages', 'mediaFileView']],
-      ['tabbedmenu.design', ['themeEdit']]
+      ['tabbedmenu.write', ['pages', 'mediaFileView']],
+      ['tabbedmenu.appearance', ['themeEdit']]
     ]);
   });
 });
