@@ -1,3 +1,4 @@
+import type { EditorHandle } from './CodeMirrorField';
 import type { MediaChoice } from '../screens/media/MediaChooser';
 import { mediaKindOf } from '../screens/media/shared';
 
@@ -17,4 +18,17 @@ export function mediaInsertText(media: Pick<MediaChoice, 'id' | 'isImage' | 'con
   const kind = mediaKindOf(media.contentType, media.name);
   if (kind === 'captions') return null;
   return `[${kind ?? 'file'} id="${media.id}"]`;
+}
+
+/**
+ * Puts what a chosen file stands for into the text at the caret. When there is nothing to insert (a captions file), a
+ * slash-menu "/query" armed for this pick must not wait for the next insert, so it is disarmed.
+ */
+export function insertChosenMedia(editor: Pick<EditorHandle, 'insert' | 'replaceOnInsert'> | null, media: MediaChoice): void {
+  const text = mediaInsertText(media);
+  if (text !== null) {
+    editor?.insert(text);
+  } else {
+    editor?.replaceOnInsert(null);
+  }
 }

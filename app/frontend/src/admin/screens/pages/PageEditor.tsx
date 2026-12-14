@@ -8,17 +8,17 @@ import { ApiError } from '../../api/problem';
 import { useBoot } from '../../context';
 import type { SaveState } from '../../editor/EditorSurface';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { ConflictPanel, conflictHash } from '../../components/ConflictPanel';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
-import { DraftBar } from '../../session/DraftBar';
-import { useDraftKeeper } from '../../session/useDraftKeeper';
+import { EditorShell } from '../../editor/EditorShell';
+import { EditorConflict } from '../../editor/EditorConflict';
+import { useEditorSession } from '../../editor/useEditorSession';
 import { MediaChooser } from '../media/MediaChooser';
 import { EditorSurface } from '../../editor/EditorSurface';
-import { mediaInsertText } from '../../editor/mediaInsert';
+import { insertChosenMedia } from '../../editor/mediaInsert';
 import type { EditorHandle } from '../../editor/CodeMirrorField';
 import { RevisionsPanel } from './RevisionsPanel';
 import { StrandParts, type PartInfo } from './StrandParts';
@@ -26,7 +26,6 @@ import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
 import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
-import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { invalidatePageRevisions, invalidatePages } from '../../api/invalidate';
 import { PendingLine, retryOf } from '../../components/QueryBoundary';
 import { useCopy } from '../../lib/useCopy';
@@ -185,11 +184,10 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const { copy: copyUrl, copied, note: copyNote } = useCopy();
   const snapshot = JSON.stringify(form);
   const saveState: SaveState = !dirty0(snapshot, page) ? (page === undefined ? 'notSaved' : 'saved') : 'unsaved';
-  const keeper = useDraftKeeper(`${handle}:pageEdit:${page?.id ?? 'new'}`, snapshot);
   const dirty = snapshot !== JSON.stringify(formOf(page));
+  const session = useEditorSession(`${handle}:pageEdit:${page?.id ?? 'new'}`, snapshot, dirty);
+  const { keeper, leave } = session;
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => { setForm((f) => ({ ...f, [key]: value })); };
-
-  const leave = useLeavePrompt(dirty);
 
   const [strandSearch, setStrandSearch] = useState('');
   const searched = useDebounced(strandSearch, 250);
@@ -304,7 +302,6 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
     event.preventDefault();
     saveOnce();
   };
-  const currentHash = conflictHash(save.error, 'page.changed');
   const [loadingTheirs, setLoadingTheirs] = useState(false);
   const [loadFailure, setLoadFailure] = useState<unknown>(null);
   const fetchTheirs = () => call(api.GET('/v1/weblogs/{handle}/pages/{id}', { params: { path: { handle, id: page?.id ?? '' } } }));
@@ -337,236 +334,224 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   return (
     <>
       <ProblemBanner error={loadFailure} />
-      {currentHash === undefined ? <ProblemBanner error={save.error ?? trash.error} /> : (
-        <ConflictPanel busy={save.isPending || loadingTheirs} onLoadTheirs={() => { void loadTheirs(); }}
-                       compare={compareTheirs} onOverwrite={() => { saveOnce(currentHash); }} />
-      )}
-      <div className="editor-grid">
-        <form id="pageEditForm" className="form-stacked editor-form" onSubmit={submit} noValidate>
-          <div className="editor-main">
-            <DraftBar keeper={keeper} onRestore={(text) => {
-              const restored = parseSnapshot(text);
-              if (restored !== null) {
-                setForm(restored);
-              }
-            }} />
-            <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
-                      placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')} value={form.title}
-                      onChange={(e) => { set('title', e.target.value); }} />
-            <p className="editor-permalink" role="status" aria-live="polite">
-              <span className="editor-slug-prefix">{base ?? ''}</span>
-              <input type="text" {...field('slug', 'editor-slug')} name="bean.slug" value={form.slug} maxLength={255}
-                     aria-label={t('weblogPagesForm.slug')} onChange={(e) => { set('slug', e.target.value); }} />
-              {published && publicUrl !== undefined ? (
-                <>
-                  {' · '}
-                  <button className={`clipbutton editor-permalink-copy${copied() ? ' copied' : ''}`} type="button"
-                          aria-label={t('generic.copyToClipboard')} onClick={copy}>
-                    {t('weblogEdit.copyPermalink')}
-                  </button>
-                  {copyNote}
-                </>
-              ) : null}
-            </p>
-            {page?.frontDoor === true && page.absoluteUrl !== undefined ? (
-              <p className="form-text editor-permalink-note">{t('pageEdit.frontDoorNote', page.absoluteUrl)}</p>
-            ) : null}
-            <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
-                           text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
-                           primaryActionKey="generic.save" saveActionKey="generic.save"
-                           onSave={() => { saveOnce(); }} onPublish={() => { saveOnce(); }}
-                           onChooseMedia={() => { setChooser('insert'); }} />
-          </div>
-
-          <div className="editor-rail">
-            <div className="editor-box">
-              <p className="rail-group-label">{t('weblogEdit.publishGroup')}</p>
-              <label className="editor-field-label" htmlFor="page_bean_status">{t('weblogEdit.status')}</label>
-              <select {...field('status', 'form-select')} name="bean.status" value={form.status}
-                      onChange={(e) => { set('status', e.target.value === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'); }}>
-                <option value="DRAFT">{t('weblogEdit.draft')}</option>
-                <option value="PUBLISHED">{t('weblogEdit.published')}</option>
-              </select>
-              <div className="editor-btnrow">
-                <button type="submit" id="pageSaveButton" className="btn btn-primary" disabled={save.isPending}>
-                  {t('generic.save')}
+      <EditorConflict error={save.error} bannerError={save.error ?? trash.error} code="page.changed"
+                      busy={save.isPending || loadingTheirs} onLoadTheirs={() => { void loadTheirs(); }}
+                      compare={compareTheirs} onOverwrite={(hash) => { saveOnce(hash); }} />
+      <EditorShell formId="pageEditForm" formProps={{ noValidate: true }} session={session} onSubmit={submit}
+        onRestoreDraft={(text) => {
+          const restored = parseSnapshot(text);
+          if (restored !== null) {
+            setForm(restored);
+          }
+        }}
+        main={<>
+          <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
+                    placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')} value={form.title}
+                    onChange={(e) => { set('title', e.target.value); }} />
+          <p className="editor-permalink" role="status" aria-live="polite">
+            <span className="editor-slug-prefix">{base ?? ''}</span>
+            <input type="text" {...field('slug', 'editor-slug')} name="bean.slug" value={form.slug} maxLength={255}
+                   aria-label={t('weblogPagesForm.slug')} onChange={(e) => { set('slug', e.target.value); }} />
+            {published && publicUrl !== undefined ? (
+              <>
+                {' · '}
+                <button className={`clipbutton editor-permalink-copy${copied() ? ' copied' : ''}`} type="button"
+                        aria-label={t('generic.copyToClipboard')} onClick={copy}>
+                  {t('weblogEdit.copyPermalink')}
                 </button>
-              </div>
-              {fullPreviewUrl === undefined ? null : (
-                <a id="pageFullPreview" className="editor-preview-link" target="pressroom-preview" href={fullPreviewUrl}>
-                  {t('weblogEdit.fullPreviewMode')}
-                </a>
-              )}
-              {publicUrl === undefined ? null : (
-                <a id="pageViewLink" className="editor-preview-link" target="_blank" rel="noopener" href={publicUrl}>{t('pageEdit.viewPage')}</a>
-              )}
+                {copyNote}
+              </>
+            ) : null}
+          </p>
+          {page?.frontDoor === true && page.absoluteUrl !== undefined ? (
+            <p className="form-text editor-permalink-note">{t('pageEdit.frontDoorNote', page.absoluteUrl)}</p>
+          ) : null}
+          <EditorSurface editorRef={editor} handle={handle} entryId={page?.id} kind="page" title={form.title} contextPath={contextPath}
+                         text={form.text} onTextChange={(text) => { set('text', text); }} saveState={saveState}
+                         primaryActionKey="generic.save" saveActionKey="generic.save"
+                         onSave={() => { saveOnce(); }} onPublish={() => { saveOnce(); }}
+                         onChooseMedia={() => { setChooser('insert'); }} />
+        </>}
+        rail={<>
+          <div className="editor-box">
+            <p className="rail-group-label">{t('weblogEdit.publishGroup')}</p>
+            <label className="editor-field-label" htmlFor="page_bean_status">{t('weblogEdit.status')}</label>
+            <select {...field('status', 'form-select')} name="bean.status" value={form.status}
+                    onChange={(e) => { set('status', e.target.value === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'); }}>
+              <option value="DRAFT">{t('weblogEdit.draft')}</option>
+              <option value="PUBLISHED">{t('weblogEdit.published')}</option>
+            </select>
+            <div className="editor-btnrow">
+              <button type="submit" id="pageSaveButton" className="btn btn-primary" disabled={save.isPending}>
+                {t('generic.save')}
+              </button>
             </div>
-
-            <div className="editor-box">
-              <p className="rail-group-label">{t('pageEdit.navigationGroup')}</p>
-              <label className="editor-field-label" htmlFor="page_bean_parent">{t('pageEdit.parent')}</label>
-              <select {...field('parent', 'form-select')} name="bean.parent" value={form.parent}
-                      disabled={hasChildren} {...(fields.invalid('parent') ? { 'aria-describedby': 'page_bean_parent-error' } : {})}
-                      onChange={(e) => { set('parent', e.target.value); }}>
-                <option value="">{t('pageEdit.parent.none')}</option>
-                {form.parent === '' || parents.some((p) => p.id === form.parent) ? null : (
-                  <option value={form.parent}>{t('pageEdit.parent.trashed')}</option>
-                )}
-                {parents.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.status === 'PUBLISHED' ? p.title : t('pageEdit.parent.draft', p.title ?? '')}
-                  </option>
-                ))}
-              </select>
-              {fields.invalid('parent') ? (
-                <div id="page_bean_parent-error" className="invalid-feedback d-block">{fields.message('parent')}</div>
-              ) : null}
-              {hasChildren ? <div className="form-text">{t('pageEdit.parent.hasChildren')}</div> : null}
-              {address === undefined ? null : (
-                <div id="page_parent_address" className="form-text">{t('pageEdit.parent.address', address)}</div>
-              )}
-              {hasMenu ? (
-                <p id="pageNavMenuLine" className="form-text">
-                  {t('pageEdit.nav.menuDecides')}{' '}
-                  <Link to={`/weblogs/${handle}/menu`}>{t('pageEdit.nav.menuLink')}</Link>
-                </p>
-              ) : (
-                <div className="form-check editor-quiet-check">
-                  <label className="form-check-label">
-                    <input type="checkbox" className="form-check-input" name="bean.showInNav" checked={form.showInNav}
-                           onChange={(e) => { set('showInNav', e.target.checked); }} />
-                    {' '}{t('weblogPagesForm.showInNav')}
-                  </label>
-                </div>
-              )}
-            </div>
-
-            {siteSpace ? null : (
-              <div className="editor-box">
-                <p className="rail-group-label">{t('pageEdit.parts')}</p>
-                <div className="form-check editor-quiet-check">
-                  <label className="form-check-label">
-                    <input type="checkbox" {...field('strand', 'form-check-input')} name="bean.strand" checked={form.strand}
-                           onChange={(e) => { set('strand', e.target.checked); }} />
-                    {' '}{t('pageEdit.strand')}
-                  </label>
-                </div>
-                <div className="form-text">{t('pageEdit.strand.help')}</div>
-                {form.strand ? (
-                  <StrandParts parts={form.parts} info={info} candidates={candidates}
-                               search={strandSearch} onSearch={setStrandSearch}
-                               invalid={fields.invalid('entries')} onChange={changeParts} />
-                ) : null}
-              </div>
+            {fullPreviewUrl === undefined ? null : (
+              <a id="pageFullPreview" className="editor-preview-link" target="pressroom-preview" href={fullPreviewUrl}>
+                {t('weblogEdit.fullPreviewMode')}
+              </a>
             )}
-
-            <div className="editor-box">
-              <button type="button" className={`editor-drawer${seoOpen ? '' : ' collapsed'}`} aria-expanded={seoOpen}
-                      aria-controls="collapseSeo" onClick={() => { setSeoOpen((o) => !o); }}>
-                {t('weblogEdit.seoSettings')}
-              </button>
-              <div id="collapseSeo" className={`collapse${seoOpen ? ' show' : ''}`}>
-                <div className="editor-drawer-body">
-                  <div className="row mb-3">
-                    <label className="col-sm-3 col-form-label" htmlFor="seo_metaTitle">{t('weblogEdit.metaTitle')}</label>
-                    <div className="col-sm-9">
-                      <input type="text" {...field('metaTitle', 'form-control')} name="bean.metaTitle" maxLength={255}
-                             value={form.metaTitle} onChange={(e) => { set('metaTitle', e.target.value); }} />
-                    </div>
-                  </div>
-                  <div className="row mb-3">
-                    <label className="col-sm-3 col-form-label" htmlFor="seo_metaDescription">{t('weblogEdit.metaDescription')}</label>
-                    <div className="col-sm-9">
-                      <input type="text" {...field('searchDescription', 'form-control')} name="bean.searchDescription"
-                             maxLength={255} value={form.searchDescription}
-                             onChange={(e) => { set('searchDescription', e.target.value); }} />
-                    </div>
-                  </div>
-                  <div className="row mb-3" role="group" aria-labelledby="seo_ogImage_label">
-                    <span className="col-sm-3 col-form-label" id="seo_ogImage_label">{t('weblogEdit.ogImage')}</span>
-                    <div className="col-sm-9">
-                      {form.ogImageId === '' ? null : (
-                        <div className="mb-2">
-                          <OgImagePreview handle={handle} imageId={form.ogImageId} />
-                        </div>
-                      )}
-                      <button type="button" className="btn btn-secondary btn-sm" id="seo_ogImage_choose"
-                              onClick={() => { setChooser('ogImage'); }}>
-                        {t('weblogEdit.chooseImage')}
-                      </button>
-                      {form.ogImageId === '' ? null : (
-                        <button type="button" {...field('ogImageId', 'btn btn-outline-danger btn-sm')}
-                                onClick={() => { set('ogImageId', ''); }}>
-                          {t('weblogEdit.clearImage')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="row mb-3">
-                    <label className="col-sm-3 col-form-label" htmlFor="seo_canonicalUrl">{t('weblogEdit.canonicalUrl')}</label>
-                    <div className="col-sm-9">
-                      <input type="text" {...field('canonicalUrl', 'form-control')} name="bean.canonicalUrl" maxLength={255}
-                             value={form.canonicalUrl} onChange={(e) => { set('canonicalUrl', e.target.value); }} />
-                    </div>
-                  </div>
-                  <div className="row mb-3">
-                    <div className="offset-sm-3 col-sm-9">
-                      <div className="form-check">
-                        <label className="form-check-label">
-                          <input type="checkbox" {...field('noindex', 'form-check-input')} name="bean.noindex"
-                                 checked={form.noindex} onChange={(e) => { set('noindex', e.target.checked); }} />
-                          {' '}{t('weblogEdit.noindex')}
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {page?.id === undefined ? null : (
-              <button type="button" id="deletePageButton" className="delete-link"
-                      aria-label={`${t('pages.trash.move')}: ${page.title ?? ''}`}
-                      onClick={() => { setConfirmingTrash(true); }}>
-                {t('pages.trash.move')}
-              </button>
+            {publicUrl === undefined ? null : (
+              <a id="pageViewLink" className="editor-preview-link" target="_blank" rel="noopener" href={publicUrl}>{t('pageEdit.viewPage')}</a>
             )}
           </div>
-        </form>
 
-        {page?.id === undefined ? null : (
+          <div className="editor-box">
+            <p className="rail-group-label">{t('pageEdit.navigationGroup')}</p>
+            <label className="editor-field-label" htmlFor="page_bean_parent">{t('pageEdit.parent')}</label>
+            <select {...field('parent', 'form-select')} name="bean.parent" value={form.parent}
+                    disabled={hasChildren} {...(fields.invalid('parent') ? { 'aria-describedby': 'page_bean_parent-error' } : {})}
+                    onChange={(e) => { set('parent', e.target.value); }}>
+              <option value="">{t('pageEdit.parent.none')}</option>
+              {form.parent === '' || parents.some((p) => p.id === form.parent) ? null : (
+                <option value={form.parent}>{t('pageEdit.parent.trashed')}</option>
+              )}
+              {parents.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.status === 'PUBLISHED' ? p.title : t('pageEdit.parent.draft', p.title ?? '')}
+                </option>
+              ))}
+            </select>
+            {fields.invalid('parent') ? (
+              <div id="page_bean_parent-error" className="invalid-feedback d-block">{fields.message('parent')}</div>
+            ) : null}
+            {hasChildren ? <div className="form-text">{t('pageEdit.parent.hasChildren')}</div> : null}
+            {address === undefined ? null : (
+              <div id="page_parent_address" className="form-text">{t('pageEdit.parent.address', address)}</div>
+            )}
+            {hasMenu ? (
+              <p id="pageNavMenuLine" className="form-text">
+                {t('pageEdit.nav.menuDecides')}{' '}
+                <Link to={`/weblogs/${handle}/menu`}>{t('pageEdit.nav.menuLink')}</Link>
+              </p>
+            ) : (
+              <div className="form-check editor-quiet-check">
+                <label className="form-check-label">
+                  <input type="checkbox" className="form-check-input" name="bean.showInNav" checked={form.showInNav}
+                         onChange={(e) => { set('showInNav', e.target.checked); }} />
+                  {' '}{t('weblogPagesForm.showInNav')}
+                </label>
+              </div>
+            )}
+          </div>
+
+          {siteSpace ? null : (
+            <div className="editor-box">
+              <p className="rail-group-label">{t('pageEdit.parts')}</p>
+              <div className="form-check editor-quiet-check">
+                <label className="form-check-label">
+                  <input type="checkbox" {...field('strand', 'form-check-input')} name="bean.strand" checked={form.strand}
+                         onChange={(e) => { set('strand', e.target.checked); }} />
+                  {' '}{t('pageEdit.strand')}
+                </label>
+              </div>
+              <div className="form-text">{t('pageEdit.strand.help')}</div>
+              {form.strand ? (
+                <StrandParts parts={form.parts} info={info} candidates={candidates}
+                             search={strandSearch} onSearch={setStrandSearch}
+                             invalid={fields.invalid('entries')} onChange={changeParts} />
+              ) : null}
+            </div>
+          )}
+
+          <div className="editor-box">
+            <button type="button" className={`editor-drawer${seoOpen ? '' : ' collapsed'}`} aria-expanded={seoOpen}
+                    aria-controls="collapseSeo" onClick={() => { setSeoOpen((o) => !o); }}>
+              {t('weblogEdit.seoSettings')}
+            </button>
+            <div id="collapseSeo" className={`collapse${seoOpen ? ' show' : ''}`}>
+              <div className="editor-drawer-body">
+                <div className="row mb-3">
+                  <label className="col-sm-3 col-form-label" htmlFor="seo_metaTitle">{t('weblogEdit.metaTitle')}</label>
+                  <div className="col-sm-9">
+                    <input type="text" {...field('metaTitle', 'form-control')} name="bean.metaTitle" maxLength={255}
+                           value={form.metaTitle} onChange={(e) => { set('metaTitle', e.target.value); }} />
+                  </div>
+                </div>
+                <div className="row mb-3">
+                  <label className="col-sm-3 col-form-label" htmlFor="seo_metaDescription">{t('weblogEdit.metaDescription')}</label>
+                  <div className="col-sm-9">
+                    <input type="text" {...field('searchDescription', 'form-control')} name="bean.searchDescription"
+                           maxLength={255} value={form.searchDescription}
+                           onChange={(e) => { set('searchDescription', e.target.value); }} />
+                  </div>
+                </div>
+                <div className="row mb-3" role="group" aria-labelledby="seo_ogImage_label">
+                  <span className="col-sm-3 col-form-label" id="seo_ogImage_label">{t('weblogEdit.ogImage')}</span>
+                  <div className="col-sm-9">
+                    {form.ogImageId === '' ? null : (
+                      <div className="mb-2">
+                        <OgImagePreview handle={handle} imageId={form.ogImageId} />
+                      </div>
+                    )}
+                    <button type="button" className="btn btn-secondary btn-sm" id="seo_ogImage_choose"
+                            onClick={() => { setChooser('ogImage'); }}>
+                      {t('weblogEdit.chooseImage')}
+                    </button>
+                    {form.ogImageId === '' ? null : (
+                      <button type="button" {...field('ogImageId', 'btn btn-outline-danger btn-sm')}
+                              onClick={() => { set('ogImageId', ''); }}>
+                        {t('weblogEdit.clearImage')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="row mb-3">
+                  <label className="col-sm-3 col-form-label" htmlFor="seo_canonicalUrl">{t('weblogEdit.canonicalUrl')}</label>
+                  <div className="col-sm-9">
+                    <input type="text" {...field('canonicalUrl', 'form-control')} name="bean.canonicalUrl" maxLength={255}
+                           value={form.canonicalUrl} onChange={(e) => { set('canonicalUrl', e.target.value); }} />
+                  </div>
+                </div>
+                <div className="row mb-3">
+                  <div className="offset-sm-3 col-sm-9">
+                    <div className="form-check">
+                      <label className="form-check-label">
+                        <input type="checkbox" {...field('noindex', 'form-check-input')} name="bean.noindex"
+                               checked={form.noindex} onChange={(e) => { set('noindex', e.target.checked); }} />
+                        {' '}{t('weblogEdit.noindex')}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {page?.id === undefined ? null : (
+            <button type="button" id="deletePageButton" className="delete-link"
+                    aria-label={`${t('pages.trash.move')}: ${page.title ?? ''}`}
+                    onClick={() => { setConfirmingTrash(true); }}>
+              {t('pages.trash.move')}
+            </button>
+          )}
+        </>}
+        below={page?.id === undefined ? null : (
           <RevisionsPanel handle={handle} page={page}
                           onRestored={(restored) => { onSaved({ page: restored, messages: [t('pageEdit.revisionRestored')], errors: [] }); }} />
         )}
-      </div>
-
-      {leave.dialog}
-      {confirmingTrash && page !== undefined ? (
-        <ConfirmDialog title={`${t('pages.trash.move')}: ${page.title ?? ''}`} confirmLabel={t('pages.trash.move')}
-                       pending={trash.isPending} onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
-          {(page.parts?.length ?? 0) > 0 ? <p>{t('pages.deleteStrandConfirm', page.parts?.length ?? 0)}</p> : null}
-          {liveChildren > 0 ? <p>{t('pages.deleteChildrenConfirm', liveChildren)}</p> : null}
-        </ConfirmDialog>
-      ) : null}
-      {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser === 'ogImage'} hideCaptions
-                      onSelect={(media) => {
-                        const target = chooser;
-                        setChooser(null);
-                        if (target === 'ogImage') {
-                          set('ogImageId', media.id);
-                        } else {
-                          const text = mediaInsertText(media);
-                          if (text !== null) {
-                            editor.current?.insert(text);
-                          } else {
-                            // Nothing to insert: a slash-menu "/query" armed for this pick must not wait for the next insert.
-                            editor.current?.replaceOnInsert(null);
-                          }
-                        }
-                      }}
-                      onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
-      )}
+        dialogs={<>
+          {confirmingTrash && page !== undefined ? (
+            <ConfirmDialog title={`${t('pages.trash.move')}: ${page.title ?? ''}`} confirmLabel={t('pages.trash.move')}
+                           pending={trash.isPending} onConfirm={() => { trash.mutate(); }} onCancel={() => { setConfirmingTrash(false); }}>
+              {(page.parts?.length ?? 0) > 0 ? <p>{t('pages.deleteStrandConfirm', page.parts?.length ?? 0)}</p> : null}
+              {liveChildren > 0 ? <p>{t('pages.deleteChildrenConfirm', liveChildren)}</p> : null}
+            </ConfirmDialog>
+          ) : null}
+          {chooser === null ? null : (
+            <MediaChooser handle={handle} imagesOnly={chooser === 'ogImage'} hideCaptions
+                          onSelect={(media) => {
+                            const target = chooser;
+                            setChooser(null);
+                            if (target === 'ogImage') {
+                              set('ogImageId', media.id);
+                            } else {
+                              insertChosenMedia(editor.current, media);
+                            }
+                          }}
+                          onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
+          )}
+        </>} />
     </>
   );
 }

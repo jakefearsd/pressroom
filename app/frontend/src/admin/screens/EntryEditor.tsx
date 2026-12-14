@@ -5,7 +5,6 @@ import { ApiError } from '../api/problem';
 import { call } from '../api/client';
 import { useMe, useWeblog } from '../api/queries';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ConflictPanel, conflictHash } from '../components/ConflictPanel';
 import { formatDateTime } from '../components/DateTime';
 import { CSRF_INVALID, ProblemBanner, SUCCESS_DISMISS_MS } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
@@ -13,7 +12,10 @@ import { CONTROL_IDS, OrganizeBox, PublishBox, SEO_FIELDS, SeoDrawer, type Sette
 import { buildWrite, emptyForm, formFromEntry, type EntryForm, type EntryView } from '../editor/entryForm';
 import { EditorSurface, type SaveState } from '../editor/EditorSurface';
 import type { EditorHandle } from '../editor/CodeMirrorField';
-import { mediaInsertText } from '../editor/mediaInsert';
+import { insertChosenMedia, mediaInsertText } from '../editor/mediaInsert';
+import { EditorShell } from '../editor/EditorShell';
+import { EditorConflict } from '../editor/EditorConflict';
+import { useEditorSession } from '../editor/useEditorSession';
 import { MediaChooser, type MediaChoice } from './media/MediaChooser';
 import { isImage } from './media/shared';
 import { NewsletterCard } from '../editor/NewsletterCard';
@@ -28,11 +30,8 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
 import { RANK, weblogLevel } from '../routes/visibility';
 import { RAIL_ENTRIES, entryTarget } from '../routes/railTable';
-import { DraftBar } from '../session/DraftBar';
 import { flashState } from '../session/flash';
 import { SessionExpiryBar } from '../session/SessionExpiryBar';
-import { useDraftKeeper } from '../session/useDraftKeeper';
-import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { invalidateEntries, invalidateEntryRevisions } from '../api/invalidate';
 import { LoadingLine, retryFailed } from '../components/QueryBoundary';
 
@@ -233,14 +232,9 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const pathId = entryId ?? '';
   const json = JSON.stringify(form);
   const dirty = json !== baseline;
-  const keeper = useDraftKeeper(`${handle}:${entryId ?? 'new'}`, json);
-  const keeperRef = useLatest(keeper);
-  useEffect(() => {
-    // After a save the text on screen is what the server has: nothing is left to recover.
-    if (saveTick > 0) {
-      keeperRef.current.clear();
-    }
-  }, [saveTick, keeperRef]);
+  // Warn before leaving with unsaved edits; after a save the text on screen is what the server has, so no draft is kept.
+  const session = useEditorSession(`${handle}:${entryId ?? 'new'}`, json, dirty, saveTick);
+  const { keeper, leave } = session;
 
   const errors = useFieldErrors(error, idFor);
   const failedFields = error instanceof ApiError ? error.fieldErrors.flatMap((e) => (e.field === undefined ? [] : [e.field])) : [];
@@ -254,9 +248,6 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
 
   const status = server?.status ?? 'UNSAVED';
   const live = canPublish && status === 'PUBLISHED';
-
-  // Warn before leaving with unsaved edits; a local draft is a recovery aid, not a reason to stop telling.
-  const leave = useLeavePrompt(dirty);
 
   /** Runs one server action: clears the last problem, shows a new one in place, and keeps unsaved text safe on a 401. */
   const running = useRef(false);
@@ -381,7 +372,6 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     await invalidateEntryRevisions(queries, handle, pathId);
   });
 
-  const currentHash = conflictHash(error, 'entry.changed');
   const loadTheirs = () => run(async () => {
     const theirs = await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: pathId } } }));
     keeper.clear();
@@ -403,13 +393,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       set(`${target}Id`, media.id);
       setPickedUrls((urls) => ({ ...urls, [target]: `${media.url}?t=true` }));
     } else {
-      const text = mediaInsertText(media);
-      if (text !== null) {
-        editor.current?.insert(text);
-      } else {
-        // Nothing to insert: a slash-menu "/query" armed for this pick must not wait for the next insert.
-        editor.current?.replaceOnInsert(null);
-      }
+      insertChosenMedia(editor.current, media);
     }
   };
 
@@ -451,90 +435,90 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       <p className="subtitle"><Markup text={t(server === undefined ? 'weblogEdit.subtitle.newEntry' : 'weblogEdit.subtitle.editEntry', markupArg(handle))} /></p>
       {noticeBanner}
       <SessionExpiryBar />
-      {currentHash === undefined || !failedSave ? <ProblemBanner error={error} /> : (
-        <ConflictPanel busy={busy} onLoadTheirs={() => { void loadTheirs(); }} compare={compareTheirs}
-                       onOverwrite={() => { void save(lastIntent.current, currentHash); }} />
-      )}
-      <div className="editor-grid">
-        <form id="entry" method="post" className="form-stacked editor-form" onSubmit={(e) => { e.preventDefault(); }}>
-          <div className="editor-main">
-            <DraftBar keeper={keeper} onRestore={(text) => { setForm(parseDraft(text, form)); }} />
-            <textarea ref={titleBox} {...errors.props('title', 'editor-title')} name="bean.title" rows={1} maxLength={255}
-                      autoFocus placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')}
-                      value={form.title}
-                      onChange={(e) => { set('title', e.target.value.replace(/\s*[\r\n]+\s*/g, ' ')); }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) {
-                          e.preventDefault();
-                          editor.current?.focus();
-                        }
-                      }} />
-            {server === undefined ? null : (
-              <p className="editor-permalink" title={t('weblogEdit.permaLink')} role="status" aria-live="polite">
-                {status === 'PUBLISHED' ? (
-                  <a id="entry_bean_permalink" href={server.permalink}><span id="entry_bean_permalink_text">{server.permalink}</span></a>
-                ) : <span id="entry_bean_permalink_text">{server.permalink}</span>}
-                {status === 'PUBLISHED' ? (
-                  <>
-                    {' '}&#183;{' '}
-                    <button type="button" className={`editor-permalink-copy${copied ? ' copied' : ''}`} onClick={copyPermalink}>
-                      {t(copied ? 'weblogEdit.copiedPermalink' : 'weblogEdit.copyPermalink')}
-                    </button>
-                  </>
-                ) : null}
-              </p>
-            )}
-            <SummaryField form={form} set={set} />
-            <EditorSurface editorRef={editor} handle={handle} entryId={entryId} contextPath={contextPath} text={form.text}
-                           onTextChange={(text) => { set('text', text); }} saveState={saveState}
-                           primaryActionKey="weblogEdit.post" saveActionKey={live ? 'weblogEdit.update' : 'weblogEdit.save'}
-                           onSave={onShortcutSave} onPublish={onShortcutPublish}
-                           onChooseMedia={() => { setChooser('insert'); }} />
-          </div>
-          <div className="editor-rail">
-            <PublishBox form={form} set={set} errors={errors} status={status} updateTime={server?.updateTime}
-                        canPublish={canPublish} siteAdmin={siteAdmin} strands={strands.data ?? []} saving={busy} tz={tz}
-                        entryId={entryId}
-                        onSave={(intent) => { void save(intent); }}
-                        onFullPreview={() => { window.open(`${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewEntry=${encodeURIComponent(server?.anchor ?? '')}`, 'pressroom-preview'); }} />
-            <OrganizeBox handle={handle} form={form} set={set} errors={errors} categories={categories} />
-            <SeoDrawer form={form} set={set} errors={errors} handle={handle} weblogName={weblog.name ?? ''}
-                       snippetUrl={snippetUrl} entry={server} commentsEnabled={weblog.commentsEnabled === true}
-                       canModerate={canPublish} commentCounts={counts.data} commentsHref={commentsHref}
-                       forcedOpen={seoForced} pickedUrls={pickedUrls}
-                       onPick={setChooser}
-                       onClearPick={(target) => {
-                         set(`${target}Id`, '');
-                         setPickedUrls((urls) => ({ ...urls, [target]: undefined }));
-                       }} />
-            {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} version={`${server.contentHash ?? ''}:${server.updateTime ?? ''}`} />}
-          </div>
-        </form>
-        {server !== undefined && status === 'PUBLISHED' ? (
-          <NewsletterCard sentAt={server.newsletterSentAt} listConfigured={(weblog.newsletterListUuid ?? '') !== ''}
-                          settingsHref={settingsHref} sending={busy} onSend={sendNewsletter} />
-        ) : null}
-        {server === undefined ? null : (
-          <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }}
-                         onKeep={(r, kept) => { void keep(r, kept); }} />
-        )}
-        {server === undefined ? null : (
-          <button type="button" id="deleteEntryButton" className="delete-link editor-rail-extra"
-                  aria-label={`${t('weblogEdit.deleteEntry')}: ${form.title}`}
-                  onClick={() => { setDeleting(true); }}>{t('weblogEdit.deleteEntry')}</button>
-        )}
-      </div>
-      {leave.dialog}
-      {deleting ? (
-        <ConfirmDialog title={t('weblogEntryRemove.removeWeblogEntry')} confirmLabel={t('weblogEntryRemove.moveToTrash')}
-                       pending={busy} onConfirm={() => { void trash(); }} onCancel={() => { setDeleting(false); }}>
-          <p><strong id="postTitleLabel">{form.title}</strong></p>
-          <p className="mb-0">{t('weblogEntryRemove.areYouSure')}</p>
-        </ConfirmDialog>
-      ) : null}
-      {chooser === null ? null : (
-        <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} hideCaptions onSelect={choose} onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
-      )}
+      <EditorConflict error={error} code="entry.changed" saveRefused={failedSave} busy={busy}
+                      onLoadTheirs={() => { void loadTheirs(); }} compare={compareTheirs}
+                      onOverwrite={(hash) => { void save(lastIntent.current, hash); }} />
+      <EditorShell formId="entry" formProps={{ method: 'post' }} session={session}
+                   onRestoreDraft={(text) => { setForm(parseDraft(text, form)); }}
+                   onSubmit={(e) => { e.preventDefault(); }}
+        main={<>
+          <textarea ref={titleBox} {...errors.props('title', 'editor-title')} name="bean.title" rows={1} maxLength={255}
+                    autoFocus placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')}
+                    value={form.title}
+                    onChange={(e) => { set('title', e.target.value.replace(/\s*[\r\n]+\s*/g, ' ')); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) {
+                        e.preventDefault();
+                        editor.current?.focus();
+                      }
+                    }} />
+          {server === undefined ? null : (
+            <p className="editor-permalink" title={t('weblogEdit.permaLink')} role="status" aria-live="polite">
+              {status === 'PUBLISHED' ? (
+                <a id="entry_bean_permalink" href={server.permalink}><span id="entry_bean_permalink_text">{server.permalink}</span></a>
+              ) : <span id="entry_bean_permalink_text">{server.permalink}</span>}
+              {status === 'PUBLISHED' ? (
+                <>
+                  {' '}&#183;{' '}
+                  <button type="button" className={`editor-permalink-copy${copied ? ' copied' : ''}`} onClick={copyPermalink}>
+                    {t(copied ? 'weblogEdit.copiedPermalink' : 'weblogEdit.copyPermalink')}
+                  </button>
+                </>
+              ) : null}
+            </p>
+          )}
+          <SummaryField form={form} set={set} />
+          <EditorSurface editorRef={editor} handle={handle} entryId={entryId} contextPath={contextPath} text={form.text}
+                         onTextChange={(text) => { set('text', text); }} saveState={saveState}
+                         primaryActionKey="weblogEdit.post" saveActionKey={live ? 'weblogEdit.update' : 'weblogEdit.save'}
+                         onSave={onShortcutSave} onPublish={onShortcutPublish}
+                         onChooseMedia={() => { setChooser('insert'); }} />
+        </>}
+        rail={<>
+          <PublishBox form={form} set={set} errors={errors} status={status} updateTime={server?.updateTime}
+                      canPublish={canPublish} siteAdmin={siteAdmin} strands={strands.data ?? []} saving={busy} tz={tz}
+                      entryId={entryId}
+                      onSave={(intent) => { void save(intent); }}
+                      onFullPreview={() => { window.open(`${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewEntry=${encodeURIComponent(server?.anchor ?? '')}`, 'pressroom-preview'); }} />
+          <OrganizeBox handle={handle} form={form} set={set} errors={errors} categories={categories} />
+          <SeoDrawer form={form} set={set} errors={errors} handle={handle} weblogName={weblog.name ?? ''}
+                     snippetUrl={snippetUrl} entry={server} commentsEnabled={weblog.commentsEnabled === true}
+                     canModerate={canPublish} commentCounts={counts.data} commentsHref={commentsHref}
+                     forcedOpen={seoForced} pickedUrls={pickedUrls}
+                     onPick={setChooser}
+                     onClearPick={(target) => {
+                       set(`${target}Id`, '');
+                       setPickedUrls((urls) => ({ ...urls, [target]: undefined }));
+                     }} />
+          {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} version={`${server.contentHash ?? ''}:${server.updateTime ?? ''}`} />}
+        </>}
+        below={<>
+          {server !== undefined && status === 'PUBLISHED' ? (
+            <NewsletterCard sentAt={server.newsletterSentAt} listConfigured={(weblog.newsletterListUuid ?? '') !== ''}
+                            settingsHref={settingsHref} sending={busy} onSend={sendNewsletter} />
+          ) : null}
+          {server === undefined ? null : (
+            <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }}
+                           onKeep={(r, kept) => { void keep(r, kept); }} />
+          )}
+          {server === undefined ? null : (
+            <button type="button" id="deleteEntryButton" className="delete-link editor-rail-extra"
+                    aria-label={`${t('weblogEdit.deleteEntry')}: ${form.title}`}
+                    onClick={() => { setDeleting(true); }}>{t('weblogEdit.deleteEntry')}</button>
+          )}
+        </>}
+        dialogs={<>
+          {deleting ? (
+            <ConfirmDialog title={t('weblogEntryRemove.removeWeblogEntry')} confirmLabel={t('weblogEntryRemove.moveToTrash')}
+                           pending={busy} onConfirm={() => { void trash(); }} onCancel={() => { setDeleting(false); }}>
+              <p><strong id="postTitleLabel">{form.title}</strong></p>
+              <p className="mb-0">{t('weblogEntryRemove.areYouSure')}</p>
+            </ConfirmDialog>
+          ) : null}
+          {chooser === null ? null : (
+            <MediaChooser handle={handle} imagesOnly={chooser !== 'insert'} hideCaptions onSelect={choose} onCancel={() => { setChooser(null); editor.current?.replaceOnInsert(null); }} />
+          )}
+        </>} />
     </>
   );
 }
