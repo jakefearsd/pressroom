@@ -22,6 +22,7 @@ server-rendered is listed under "What stays JSP, and why".
   widgets), `editor/` (the writing surface), `api/` (the typed client and TanStack Query hooks; `schema.d.ts` is
   generated from `openapi.json`), `lib/`, `forms/`, `i18n/`, `session/`.
 - **Routes** (all under `/pressroom-ui/app`): `/` (main menu), `/profile`, `/profile/tokens`, `/weblogs/new`,
+  `/weblogs/:handle` (the blog overview, `#weblog-overview`), `/admin` (the site admin overview, `#admin-overview`),
   `/weblogs/:handle/{entries,entries/new,entries/:id,trash,comments,categories,media,media/upload,media/:id,pages,
   pages/new,pages/trash,pages/:id,settings,menu,theme,remove,templates,templates/:id,stylesheet,members,inbox,traffic,redirects,
   audit}`
@@ -264,6 +265,18 @@ Current facts about screens, by area.
   `topLevel=true`. Emptying the publish time sends `clear: ["pubTime"]`. The category dialogs are one
   `CategoryDialog` (POST or PATCH) and `RemoveDialog` (a category in use needs a `moveTo`). `editor.preview.*` labels
   are composed; the keys are listed in `EditorSurface.tsx`'s header.
+- **Overviews**: `WeblogOverview` (`/weblogs/:handle`, guarded at `edit_draft`) shows the address, what waits (the counts Home
+  shows, from `/v1/me/weblogs`) and the screens `visibleGroups('weblog', ...)` gives the member, so it cannot disagree with the
+  rail; on the site space only its three screens. `AdminOverview` (`/admin`) shows discovery, revision and analytics status through
+  `components/siteStatus.tsx` (the same `*Facts` pieces Maintenance renders around its buttons), the `/v1/meta` features with a
+  sentence each when off (`overview.feature.*.off`: set in the server's configuration), and a link to every admin rail entry.
+  `Placeholders.tsx` is gone. The frame tests stub the two pages (`test/admin/frame/pageStubs.tsx`) so their links stay out of
+  rail queries.
+- **Tag suggestions and import**: the entry editor's tags field is `editor/TagsField` (combobox over a listbox, `GET .../tags`
+  asked only once the writer types, prefix of the tag after the last space or comma, Arrow/Enter/Tab/Escape; id
+  `entry_bean_tagsAsString` unchanged; `invalidateEntries` also drops `['tags', handle]`). The media upload screen's
+  `ImportForm` (`#mediaImportForm`) posts `media/imports` (url, optional name, the upload's folder choice), shows a refusal
+  on its field, and adds the file to the same results list as an upload, each with an Edit link.
 - **Pages and media**: the strand "Add posts" control is a search over the entries `text` search (20 results); the
   page trash shows the retention from `meta.pageTrashRetentionDays`; uploads share description, copyright and tags
   by PATCH afterwards; search sends `q`, `type`, `largerThan` (bytes), `tags`; Delete folder is offered for an

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { Frame, type FrameHandle } from './frame/Frame';
-import { AdminHome, WeblogHome } from './screens/Placeholders';
+import { AdminOverview } from './screens/AdminOverview';
+import { WeblogOverview } from './screens/WeblogOverview';
 import { CommentQueue } from './screens/CommentQueue';
 import { Home, HomeSidebar } from './screens/Home';
 import { SiteTraffic } from './screens/traffic/SiteTraffic';
@@ -47,15 +48,15 @@ const weblogRoute = (path: string, element: ReactNode): RouteObject => ({
 });
 
 /**
- * The routes, all inside the frame. Placeholders.tsx stands in for the bare `weblogs/:handle` and `admin`
- * paths; every other screen's route is named by its `path` in routes/railTable.ts.
+ * The routes, all inside the frame. The bare `weblogs/:handle` and `admin` paths are the overviews; every other
+ * screen's route is named by its `path` in routes/railTable.ts.
  */
 export const appRoutes: RouteObject[] = [{
   element: <Frame />,
   children: [
     { index: true, element: <Home />, ...scoped('none', HomeSidebar) },
     { path: 'comments', element: <CommentQueue />, ...scoped('none', HomeSidebar) },
-    weblogRoute('weblogs/:handle', <WeblogHome />),
+    weblogRoute('weblogs/:handle', <WeblogOverview />),
     weblogRoute('weblogs/:handle/traffic', <WeblogTraffic />),
     weblogRoute('weblogs/:handle/entries', <Entries />),
     weblogRoute('weblogs/:handle/trash', <Trash />),
@@ -82,7 +83,7 @@ export const appRoutes: RouteObject[] = [{
     weblogRoute('weblogs/:handle/stylesheet', <Stylesheet />),
     weblogRoute('weblogs/:handle/members', <Members />),
     weblogRoute('weblogs/:handle/inbox', <Inbox />),
-    { path: 'admin', element: <RequireAdmin><AdminHome /></RequireAdmin>, ...scoped('admin') },
+    { path: 'admin', element: <RequireAdmin><AdminOverview /></RequireAdmin>, ...scoped('admin') },
     { path: 'admin/traffic', element: <RequireAdmin><SiteTraffic /></RequireAdmin>, ...scoped('admin') },
     ...siteAdminRoutes,
     ...peopleRoutes,

@@ -305,6 +305,10 @@ public final class Routes {
             // which holds because seed-it-data.sql grants it_admin one on it_weblog.
             new Route("/pressroom-ui/app/", Role.EDITOR, "", "h2.mm_weblog_name"),
 
+            // The overviews (admin UI robustness wave, stage 4): a blog's own page and the site admin's first screen.
+            new Route("/pressroom-ui/app/weblogs/it_weblog", Role.EDITOR, "", "#weblog-overview"),
+            new Route("/pressroom-ui/app/admin", Role.ADMIN, "", "#admin-overview"),
+
             // A blog's Traffic page: the page root is emitted whatever the state (not configured, no data yet,
             // or numbers), so the marker is the page's own wrapper.
             new Route("/pressroom-ui/app/weblogs/it_weblog/traffic", Role.EDITOR, "", "#trafficPage"),

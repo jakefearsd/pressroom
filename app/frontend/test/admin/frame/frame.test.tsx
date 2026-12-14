@@ -10,6 +10,10 @@ import { RAIL_ENTRIES } from '../../../src/admin/routes/railTable';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 import { adminBoot, editorBoot, realMessages, renderInApp, renderRoutes } from '../support';
 
+// These tests are about the frame and its rail, not the page on the bare routes; a stand-in keeps the page's own links out of the queries.
+vi.mock('../../../src/admin/screens/WeblogOverview', async () => ({ WeblogOverview: (await import('./pageStubs')).WeblogPageStub }));
+vi.mock('../../../src/admin/screens/AdminOverview', async () => ({ AdminOverview: (await import('./pageStubs')).AdminPageStub }));
+
 const API = 'http://pressroom.test/pressroom/api/v1';
 let me: object;
 let meta: object;

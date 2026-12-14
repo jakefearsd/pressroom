@@ -4,6 +4,10 @@ import { setupServer } from 'msw/node';
 import { appRoutes } from '../../../src/admin/router';
 import { editorBoot, renderRoutes } from '../support';
 
+// These tests are about the frame and its rail, not the page on the bare routes; a stand-in keeps the page's own links out of the queries.
+vi.mock('../../../src/admin/screens/WeblogOverview', async () => ({ WeblogOverview: (await import('./pageStubs')).WeblogPageStub }));
+vi.mock('../../../src/admin/screens/AdminOverview', async () => ({ AdminOverview: (await import('./pageStubs')).AdminPageStub }));
+
 const API = 'http://pressroom.test/pressroom/api/v1';
 let rows: object[];
 
