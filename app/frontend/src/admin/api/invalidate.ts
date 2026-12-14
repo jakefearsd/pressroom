@@ -49,6 +49,8 @@ export function invalidateComments(qc: QueryClient, handle: string) {
 export const invalidateCategories = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['categories', handle] });
 export const invalidateTemplates = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['templates', handle] });
 export const invalidateStylesheet = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['stylesheet', handle] });
+/** A weblog's redirect rules. */
+export const invalidateRedirects = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['redirects', handle] });
 export const invalidateMembers = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['members', handle] });
 export const invalidateSubmissions = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['submissions', handle] });
 export const invalidateThemes = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['weblogThemes', handle] });

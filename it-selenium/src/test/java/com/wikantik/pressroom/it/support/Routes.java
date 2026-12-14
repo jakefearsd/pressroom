@@ -320,6 +320,10 @@ public final class Routes {
             // Sites phase 1: the menu screen wraps its list, or the empty invitation, in #menu-screen.
             new Route("/pressroom-ui/app/weblogs/it_weblog/menu", Role.EDITOR, "", "#menu-screen"),
 
+            // Redirects and Audit (admin UI robustness wave): each screen wraps all of its states in one marker.
+            new Route("/pressroom-ui/app/weblogs/it_weblog/redirects", Role.EDITOR, "", "#redirects-screen"),
+            new Route("/pressroom-ui/app/weblogs/it_weblog/audit", Role.EDITOR, "", "#audit-screen"),
+
             // Theme: the card grid, whichever state block the screen lands on.
             new Route("/pressroom-ui/app/weblogs/it_weblog/theme", Role.EDITOR, "", ".theme-cards"),
 

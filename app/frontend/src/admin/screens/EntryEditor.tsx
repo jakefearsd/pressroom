@@ -17,6 +17,7 @@ import { mediaInsertText } from '../editor/mediaInsert';
 import { MediaChooser, type MediaChoice } from './media/MediaChooser';
 import { isImage } from './media/shared';
 import { NewsletterCard } from '../editor/NewsletterCard';
+import { SeoChecksCard } from '../editor/SeoChecksCard';
 import { RevisionsCard, type RevisionDiff } from '../editor/RevisionsCard';
 import { Markup, markupArg } from '../components/Markup';
 import { useLatest } from '../editor/useLatest';
@@ -506,6 +507,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                          set(`${target}Id`, '');
                          setPickedUrls((urls) => ({ ...urls, [target]: undefined }));
                        }} />
+            {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} />}
           </div>
         </form>
         {server !== undefined && status === 'PUBLISHED' ? (

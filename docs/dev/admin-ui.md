@@ -23,7 +23,8 @@ server-rendered is listed under "What stays JSP, and why".
   generated from `openapi.json`), `lib/`, `forms/`, `i18n/`, `session/`.
 - **Routes** (all under `/pressroom-ui/app`): `/` (main menu), `/profile`, `/profile/tokens`, `/weblogs/new`,
   `/weblogs/:handle/{entries,entries/new,entries/:id,trash,comments,categories,media,media/upload,media/:id,pages,
-  pages/new,pages/trash,pages/:id,settings,theme,remove,templates,templates/:id,stylesheet,members,inbox,traffic}`
+  pages/new,pages/trash,pages/:id,settings,menu,theme,remove,templates,templates/:id,stylesheet,members,inbox,traffic,redirects,
+  audit}`
   and `/admin/{config,setup,businesses,businesses/new,businesses/:id,maintenance,traffic,users,users/new,
   users/:userName,agents/new,agents/:userName,tokens}`. The site space is `weblogs/site-space/{pages,media,theme}`.
   Scopes (`none`, `weblog`, `admin`) say what the frame loads and shows.

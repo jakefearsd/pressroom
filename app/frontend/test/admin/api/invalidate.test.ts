@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages
+  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects
 } from '../../../src/admin/api/invalidate';
 
 function spied() {
@@ -46,5 +46,13 @@ describe('inline invalidation', () => {
     const offenders = sources('src/admin')
       .filter((path) => !path.endsWith('api/invalidate.ts') && readFileSync(path, 'utf8').includes('invalidateQueries'));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('redirects', () => {
+  it('a redirect write drops the weblog\'s redirect list', async () => {
+    const { qc, keys } = spied();
+    await invalidateRedirects(qc, 'alpha');
+    expect(keys).toEqual([['redirects', 'alpha']]);
   });
 });

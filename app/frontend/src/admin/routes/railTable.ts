@@ -49,6 +49,7 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { id: 'categories', messageKey: 'tabbedmenu.weblog.categories', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/categories' },
   { id: 'pages', messageKey: 'tabbedmenu.pages', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/pages' },
   { id: 'mediaFileView', messageKey: 'tabbedmenu.weblog.mediaFiles', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/media' },
+  { id: 'audit', messageKey: 'tabbedmenu.weblog.audit', group: 'tabbedmenu.weblog', requires: weblog('post'), switchable: true, path: '/weblogs/:handle/audit' },
   { id: 'traffic', messageKey: 'tabbedmenu.weblog.traffic', group: 'tabbedmenu.weblog', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/traffic' },
 
   { id: 'themeEdit', messageKey: 'tabbedmenu.website.themes', group: 'tabbedmenu.design', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/theme' },
@@ -58,6 +59,7 @@ export const RAIL_ENTRIES: readonly RailEntry[] = [
   { id: 'weblogConfig', messageKey: 'tabbedmenu.website.settings', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/settings' },
   { id: 'weblogMenu', messageKey: 'tabbedmenu.website.menu', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/menu' },
   { id: 'members', messageKey: 'tabbedmenu.website.members', group: 'tabbedmenu.website', requires: weblog('admin'), feature: 'groupBlogging', switchable: true, path: '/weblogs/:handle/members' },
+  { id: 'redirects', messageKey: 'tabbedmenu.website.redirects', group: 'tabbedmenu.website', requires: weblog('admin'), switchable: true, path: '/weblogs/:handle/redirects' },
 
   { id: 'globalConfig', messageKey: 'tabbedmenu.admin.config', group: 'tabbedmenu.admin', requires: admin, path: '/admin/config' },
   { id: 'userAdmin', messageKey: 'tabbedmenu.admin.userAdmin', group: 'tabbedmenu.admin', requires: admin, path: '/admin/users' },

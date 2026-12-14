@@ -99,7 +99,7 @@ describe('Frame', () => {
     await screen.findByText('Create & edit');
     expect(groups()).toEqual([{
       label: 'Create & edit',
-      links: ['New entry', 'Entries', 'Trash', 'Inquiries', 'Comments', 'Categories', 'Pages', 'Media files']
+      links: ['New entry', 'Entries', 'Trash', 'Inquiries', 'Comments', 'Categories', 'Pages', 'Media files', 'Audit']
     }]);
     expect(screen.getByRole('link', { name: 'Entries' })).toHaveAttribute('href', '/weblogs/alpha/entries');
     expect(screen.getByRole('link', { name: 'Pages' })).toHaveAttribute('href', '/weblogs/alpha/pages');
@@ -114,7 +114,7 @@ describe('Frame', () => {
     expect(groups().map((g) => g.label)).toEqual(['Create & edit', 'Design', 'Preferences']);
     expect(groups()[0]?.links).toContain('Traffic');
     expect(groups()[1]?.links).toEqual(['Theme']);
-    expect(groups()[2]?.links).toEqual(['Settings', 'Menu', 'Members']);
+    expect(groups()[2]?.links).toEqual(['Settings', 'Menu', 'Members', 'Redirects']);
   });
 
   it('shows a site admin the Server admin group on the admin route, and the weblog menu without membership', async () => {

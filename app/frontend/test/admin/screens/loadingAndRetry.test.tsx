@@ -30,7 +30,7 @@ const SCREENS = [
   '/weblogs/alpha/entries', '/weblogs/alpha/trash', '/weblogs/alpha/comments', '/weblogs/alpha/categories', '/weblogs/alpha/entries/e1',
   '/weblogs/alpha/media/m1', '/weblogs/alpha/pages', '/weblogs/alpha/pages/trash', '/weblogs/alpha/pages/p1', '/weblogs/alpha/menu',
   '/weblogs/alpha/theme', '/weblogs/alpha/settings', '/weblogs/alpha/templates', '/weblogs/alpha/templates/t1',
-  '/weblogs/alpha/stylesheet', '/weblogs/alpha/members', '/weblogs/alpha/inbox', '/weblogs/alpha/remove',
+  '/weblogs/alpha/stylesheet', '/weblogs/alpha/members', '/weblogs/alpha/inbox', '/weblogs/alpha/remove', '/weblogs/alpha/redirects', '/weblogs/alpha/audit',
   '/comments', '/admin/businesses', '/admin/businesses/b1', '/admin/users', '/admin/users/jake', '/admin/tokens',
   '/admin/config', '/admin/agents/helper', '/profile', '/', '/admin/setup', '/admin/maintenance', '/admin/traffic', '/weblogs/alpha/traffic'
 ];

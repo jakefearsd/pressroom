@@ -161,10 +161,10 @@ class MenuHelperTest {
                 "A weblog administrator on an installation with custom themes enabled should "
                         + "see all three tabs.");
         assertEquals(List.of("entryAdd", "entries", "trash", "submissions", "comments", "categories", "pages",
-                        "mediaFileView", "traffic"),
+                        "mediaFileView", "audit", "traffic"),
                 itemActions(menu.getTabs().get(0)),
                 "A weblog administrator should see every content screen.");
-        assertEquals(List.of("weblogConfig", "weblogMenu", "members"),
+        assertEquals(List.of("weblogConfig", "weblogMenu", "members", "redirects"),
                 itemActions(menu.getTabs().get(2)),
                 "A weblog administrator should see every settings screen. Maintenance is no "
                         + "longer one of them -- it moved to Global Admin.");
@@ -278,7 +278,7 @@ class MenuHelperTest {
 
         Menu menu = build("editor", MenuHelper.getParsedMenu("editor"), null);
 
-        assertEquals(List.of("weblogConfig", "weblogMenu"),
+        assertEquals(List.of("weblogConfig", "weblogMenu", "redirects"),
                 itemActions(tabNamed(menu, "tabbedmenu.website")),
                 "With group blogging switched off the Members screen must go, and the rest of "
                         + "the settings tab must stay.");

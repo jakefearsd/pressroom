@@ -74,6 +74,11 @@ Each menu or menu item is governed by four attributes:
                    weblogPerms="post"
                    subactions="mediaFileAdd,mediaFileSearch" />
 
+        <!-- globalPerms="login": the SEO and image-description work list -->
+        <menu-item action="audit"
+                   name="tabbedmenu.weblog.audit"
+                   weblogPerms="post"/>
+
         <!-- globalPerms="login": blog admins only, the numbers are the blog's whole audience -->
         <menu-item action="traffic"
                    name="tabbedmenu.weblog.traffic"
@@ -127,6 +132,10 @@ Each menu or menu item is governed by four attributes:
         <menu-item action="members"
                    name="tabbedmenu.website.members"
                    enabledProperty="groupblogging.enabled"/>
+
+        <!-- globalPerms="login" weblogPerms="admin" -->
+        <menu-item action="redirects"
+                   name="tabbedmenu.website.redirects" />
     </menu>
     
 </menu-bar>

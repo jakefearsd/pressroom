@@ -7,6 +7,7 @@
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/categories.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.categories)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/pages.rol">T(tabbedmenu.weblog):T(tabbedmenu.pages)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/mediaFileView.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.mediaFiles)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/audit.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.audit)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/traffic.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.traffic)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/themeEdit.rol">T(tabbedmenu.design):T(tabbedmenu.website.themes)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/stylesheetEdit.rol">T(tabbedmenu.design):T(tabbedmenu.design.stylesheet)</a>
@@ -14,4 +15,5 @@
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.website):T(tabbedmenu.website.settings)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.website):T(tabbedmenu.website.menu)</a>
 &nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.website):T(tabbedmenu.website.members)</a>
+&nbsp;|&nbsp;                <a href="/pressroom-ui/authoring/redirects.rol">T(tabbedmenu.website):T(tabbedmenu.website.redirects)</a>
 

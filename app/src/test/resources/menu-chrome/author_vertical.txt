@@ -8,6 +8,7 @@
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/categories.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.categories)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/pages.rol">T(tabbedmenu.weblog):T(tabbedmenu.pages)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/mediaFileView.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.mediaFiles)</a></li>
+                <li class="rMenuItem"><a href="/pressroom-ui/authoring/audit.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.audit)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/traffic.rol">T(tabbedmenu.weblog):T(tabbedmenu.weblog.traffic)</a></li>
             </ul>
             <ul class="rMenu">
@@ -19,5 +20,6 @@
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/weblogConfig.rol">T(tabbedmenu.website):T(tabbedmenu.website.settings)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/weblogMenu.rol">T(tabbedmenu.website):T(tabbedmenu.website.menu)</a></li>
                 <li class="rMenuItem"><a href="/pressroom-ui/authoring/members.rol">T(tabbedmenu.website):T(tabbedmenu.website.members)</a></li>
+                <li class="rMenuItem"><a href="/pressroom-ui/authoring/redirects.rol">T(tabbedmenu.website):T(tabbedmenu.website.redirects)</a></li>
             </ul>
 

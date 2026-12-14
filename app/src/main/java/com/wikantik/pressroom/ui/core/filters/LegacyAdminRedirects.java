@@ -64,6 +64,9 @@ public record LegacyAdminRedirects(String legacyPath, String reactPath, Map<Stri
             weblogScreen("members", "members"),
             // Sites phase 1: the blog menu has no JSP past; the row lets the rail find its React route.
             weblogScreen("weblogMenu", "menu"),
+            // The redirects and audit screens are new in React; the rows only let the rail find their routes.
+            weblogScreen("redirects", "redirects"),
+            weblogScreen("audit", "audit"),
             new LegacyAdminRedirects("/pressroom-ui/authoring/submissions.rol", "/weblogs/{weblog}/inbox",
                     Map.of("weblog", "weblog"), List.of("page")),
             weblogScreen("weblogRemove", "remove"),

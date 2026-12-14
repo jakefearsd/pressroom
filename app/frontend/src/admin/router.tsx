@@ -16,6 +16,8 @@ import { MediaEdit } from './screens/media/MediaEdit';
 import { MediaLibrary } from './screens/media/MediaLibrary';
 import { MediaUpload } from './screens/media/MediaUpload';
 import { Menu } from './screens/Menu';
+import { Audit } from './screens/Audit';
+import { Redirects } from './screens/Redirects';
 import { PageEditor } from './screens/pages/PageEditor';
 import { PagesList } from './screens/pages/PagesList';
 import { PagesTrash } from './screens/pages/PagesTrash';
@@ -71,6 +73,8 @@ export const appRoutes: RouteObject[] = [{
     { path: 'weblogs/new', element: <CreateWeblog />, ...scoped('none') },
     weblogRoute('weblogs/:handle/settings', <WeblogSettings />),
     weblogRoute('weblogs/:handle/menu', <Menu />),
+    weblogRoute('weblogs/:handle/redirects', <Redirects />),
+    weblogRoute('weblogs/:handle/audit', <Audit />),
     weblogRoute('weblogs/:handle/theme', <ThemeEdit />),
     weblogRoute('weblogs/:handle/remove', <RemoveWeblog />),
     weblogRoute('weblogs/:handle/templates', <Templates />),
