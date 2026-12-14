@@ -1083,12 +1083,12 @@ table.mm_table_actions td {
     right: 0;
     margin: 2px 0 0;
     padding: 2px 0;
-    background: var(--bs-body-bg, #fff);
-    border: 1px solid var(--bs-border-color, #ccc);
+    background: var(--surface);
+    border: 1px solid var(--line);
     border-radius: 4px;
 }
 .tags-suggestions li { padding: 3px 10px; cursor: pointer; font-size: 13px; }
-.tags-suggestions li.active, .tags-suggestions li:hover { background: var(--bs-tertiary-bg, #eee); font-weight: 600; }
+.tags-suggestions li.active, .tags-suggestions li:hover { background: var(--accent-quiet); font-weight: 600; }
 
 .editor-field-label {
     display: block;

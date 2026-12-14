@@ -159,6 +159,25 @@ describe('TagsField', () => {
     expect((box() as HTMLInputElement).selectionStart).toBe('food travel '.length);
   });
 
+  it('replaces the rest of the word under the caret when a suggestion is accepted mid-word', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host start="tvel food" />);
+    // Typing "ra" at offset 1 leaves "travel food" with the caret after "tra"; "vel" is the rest of the word.
+    await user.type(box(), 'ra', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+    await user.click(await screen.findByRole('option', { name: 'train' }));
+    expect(box()).toHaveValue('train food');
+  });
+
+  it('ignores a key that Safari reports as composing by key code 229', async () => {
+    const user = userEvent.setup();
+    renderInApp(<Host />);
+    await user.type(box(), 'tr');
+    await screen.findByRole('listbox');
+    await user.keyboard('{ArrowDown}');
+    fireEvent.keyDown(box(), { key: 'Enter', keyCode: 229 });
+    expect(box()).toHaveValue('tr');
+  });
+
   it('does not offer a suggestion that would push the value past the field length', async () => {
     const user = userEvent.setup();
     renderInApp(<Host start={`${'x'.repeat(249)} t`} />);

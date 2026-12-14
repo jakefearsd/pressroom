@@ -43,7 +43,8 @@ export function TagsField({ handle, value, onChange, errors, field }: {
   // Where the writer is typing: the caret, which may be mid-text; the end when it has not been read yet.
   const caret = Math.min(caretAt ?? value.length, value.length);
   const { head, fragment } = currentTagFragment(value, caret);
-  const tail = value.slice(caret);
+  // What follows the caret once the rest of the word under it is dropped: accepting a suggestion replaces the word.
+  const tail = value.slice(caret).replace(/^[^\s,]+/, '');
   // A completion ends in a space unless a separator already follows it.
   const after = (name: string) => `${/^[\s,]/.test(tail) ? '' : ' '}${tail}`.length + name.length;
   const taken = new Set(splitTags(head).map((tag) => tag.toLowerCase()));
@@ -76,8 +77,8 @@ export function TagsField({ handle, value, onChange, errors, field }: {
   const follow = (event: SyntheticEvent<HTMLInputElement>) => { setCaretAt(event.currentTarget.selectionStart); };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // The Enter or Tab that commits an input method's composition is not ours to take.
-    if (event.nativeEvent.isComposing) {
+    // The Enter or Tab that commits an input method's composition is not ours to take (Safari reports it as 229).
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
       return;
     }
     switch (event.key) {
