@@ -349,6 +349,8 @@ describe('PageEditor: an existing page', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     // The page saved first; the refused list is reported and the parts stay as the server holds them.
     expect((await screen.findAllByText("Post 'e5' is already in another strand.")).length).toBeGreaterThan(0);
+    // The form is rebuilt from the saved page, yet the parts panel still says the list was refused.
+    await waitFor(() => { expect(document.getElementById('page_strand_parts')).toHaveClass('is-invalid'); });
     expect(writes.map((w) => w.method)).toEqual(['PATCH', 'PUT']);
   });
 

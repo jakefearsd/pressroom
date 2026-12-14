@@ -96,6 +96,8 @@ interface Saved {
   page: PageView;
   messages: string[];
   errors: string[];
+  /** The refused parts write (the page itself saved): marks the parts panel in the rebuilt form. */
+  partsRefusal?: ApiError;
 }
 
 /** `value`, but only once it has stopped changing for `ms`. */
@@ -119,12 +121,14 @@ export function PageEditor() {
   // Once something was saved the form is rebuilt from the server's copy (the key below changes): the writer is still
   // typing, so the cursor goes back to the text, not to the title the form starts in.
   const [afterSave, setAfterSave] = useState(false);
+  const [partsRefusal, setPartsRefusal] = useState<ApiError | undefined>(undefined);
   const queries = useQueryClient();
   const missing = pageQuery.error instanceof ApiError && pageQuery.error.status === 404;
   const page = pageQuery.data;
   const subtitle = isSiteSpace(handle) ? t('weblogPagesForm.subtitle.site') : t('weblogPagesForm.subtitle', markupArg(handle));
 
-  const onSaved = ({ page: saved, messages: said, errors: failed }: Saved) => {
+  const onSaved = ({ page: saved, messages: said, errors: failed, partsRefusal: refused }: Saved) => {
+    setPartsRefusal(refused);
     queries.setQueryData(['page', handle, saved.id], saved);
     void invalidatePages(queries, handle);
     // A save that changed the text left a revision: the panel lists it without a reload.
@@ -143,14 +147,14 @@ export function PageEditor() {
       {id !== undefined && page === undefined ? <PendingLine query={pageQuery} /> : null}
       {id === undefined || page !== undefined ? (
         <PageForm key={`${id ?? 'new'}:${page?.contentHash ?? ''}:${page?.updateTime ?? ''}`}
-                  handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} />
+                  handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} partsRefusal={partsRefusal} />
       ) : null}
     </>
   );
 }
 
-function PageForm({ handle, page, onSaved, afterSave }: {
-  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void; afterSave: boolean;
+function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
+  handle: string; page: PageView | undefined; onSaved: (saved: Saved) => void; afterSave: boolean; partsRefusal: ApiError | undefined;
 }) {
   const t = useT();
   const api = useApi();
@@ -247,7 +251,10 @@ function PageForm({ handle, page, onSaved, afterSave }: {
             params: { path: { handle, id: saved.id ?? '' } }, body: { entries: form.parts }
           })), messages: [t('pageEdit.saved')], errors: [] };
         } catch (error) {
-          return { page: saved, messages: [], errors: error instanceof ApiError ? error.messages : [String(error)] };
+          return {
+            page: saved, messages: [], errors: error instanceof ApiError ? error.messages : [String(error)],
+            ...(error instanceof ApiError ? { partsRefusal: error } : {})
+          };
         }
       }
       return { page: saved, messages: [t('pageEdit.saved')], errors: [] };
@@ -261,7 +268,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
       onSaved(result);
     }
   });
-  const fields = useFieldErrors(save.error, (field) => CONTROL_IDS[field] ?? field);
+  const fields = useFieldErrors(save.error ?? partsRefusal, (field) => CONTROL_IDS[field] ?? field);
   const field = (name: string, baseClass = '') => fields.props(name, baseClass);
   const liveChildren = page?.id === undefined ? 0 : childCount(livePages, page.id);
   const hasChildren = page?.id !== undefined && liveChildren + childCount(trashedPages, page.id) > 0;
