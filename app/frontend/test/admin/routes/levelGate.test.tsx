@@ -28,14 +28,22 @@ afterAll(() => { server.close(); });
 
 /** The screens the rail offers from a level up, which the server answers 403 below it: deep links get the not-found treatment. */
 describe('weblog screens that need more than EDIT_DRAFT', () => {
-  const NEEDS_POST = ['pages', 'pages/new', 'pages/p1', 'pages/trash', 'comments', 'entries', 'trash', 'categories', 'media/upload',
-    'media/m1', 'inbox'];
+  const NEEDS_POST = ['pages', 'pages/new', 'pages/p1', 'pages/trash', 'comments', 'trash', 'categories', 'inbox'];
+  // Open to a contributor on purpose: Entries (its "submit for review" wording), media upload and a media file (the API lets a
+  // contributor write media), reached from the editor and the library. Trash stays POST: restore and delete-forever need publish rights.
+  const OPEN_TO_CONTRIBUTORS = ['entries', 'media/upload', 'media/m1'];
   const NEEDS_ADMIN = ['menu', 'traffic', 'settings', 'theme', 'remove', 'templates', 'templates/t1', 'stylesheet', 'members'];
 
   it.each([...NEEDS_POST, ...NEEDS_ADMIN])('shows a Limited member /weblogs/alpha/%s as not found, asking the API for nothing', async (path) => {
     renderRoutes(appRoutes, `/weblogs/alpha/${path}`, { boot: editorBoot });
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(asked).toEqual([]);
+  });
+
+  it.each(OPEN_TO_CONTRIBUTORS)('lets a Limited member open /weblogs/alpha/%s', async (path) => {
+    renderRoutes(appRoutes, `/weblogs/alpha/${path}`, { boot: editorBoot });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText('That page does not exist.')).toBeNull();
   });
 
   it.each(NEEDS_ADMIN)('shows an author (POST) /weblogs/alpha/%s as not found', async (path) => {

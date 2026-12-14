@@ -24,7 +24,10 @@ function required(path: string): WeblogLevel | undefined {
   const exceptions: Record<string, WeblogLevel> = {
     'weblogs/:handle': 'edit_draft', 'weblogs/:handle/entries/:id': 'edit_draft', 'weblogs/:handle/remove': 'admin',
     // Deliberate: a Limited member browses the library read-only (MediaLibrary, "a contributor sees the files, none of the controls").
-    'weblogs/:handle/media': 'edit_draft'
+    'weblogs/:handle/media': 'edit_draft',
+    // A contributor (edit_draft) uses these: Entries has its own "submit for review" branch, the editor sends them there after a
+    // trash, MediaLibrary opens a file, and the API lets a contributor write media. Trash stays post (restore needs publish rights).
+    'weblogs/:handle/entries': 'edit_draft', 'weblogs/:handle/media/upload': 'edit_draft', 'weblogs/:handle/media/:id': 'edit_draft'
   };
   const direct = exceptions[path] ?? railLevel(path);
   if (direct !== undefined) {

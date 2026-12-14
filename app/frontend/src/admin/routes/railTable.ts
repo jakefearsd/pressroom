@@ -94,10 +94,15 @@ export function railTarget(id: string, handle: string | undefined): LinkTarget {
 /**
  * Weblog routes no rail entry names (the editors, the bare weblog page, the removal screen), and one that is
  * deliberately open below its rail level: the media library is readable by a Limited member, who sees the files
- * and none of the controls (MediaLibrary; the API's reads allow it), though the rail offers the entry from POST up.
+ * and none of the controls (MediaLibrary; the API's reads allow it), though the rail offers the entry from POST up. Likewise the
+ * entries list, media upload and a media file stay open to a contributor (Entries' "submit for review" branch, the editor's
+ * after-trash hop, the library's open-a-file link, a contributor's media writes); the trash stays post (restore needs publish rights).
  */
 const ROUTE_LEVEL_EXCEPTIONS: Readonly<Record<string, WeblogLevel>> = {
   'weblogs/:handle/media': 'edit_draft',
+  'weblogs/:handle/media/upload': 'edit_draft',
+  'weblogs/:handle/media/:id': 'edit_draft',
+  'weblogs/:handle/entries': 'edit_draft',
   'weblogs/:handle': 'edit_draft',
   'weblogs/:handle/entries/:id': 'edit_draft',
   'weblogs/:handle/remove': 'admin'
