@@ -10,7 +10,7 @@ import { useMeta } from '../../api/queries';
 import { useBoot } from '../../context';
 import { plainText, useT, type Translate } from '../../i18n/messages';
 import { formatSize, isImage, libraryPath, mediaKindOf, newEntryPath, splitTags, thumbnailUrl } from './shared';
-import { copyText } from '../../lib/clipboard';
+import { useCopy } from '../../lib/useCopy';
 
 interface Row {
   file: File;
@@ -41,23 +41,17 @@ function refusal(t: Translate, name: string, bytes: number): string {
 /** A readonly URL with a Copy button, the MediaFileAddSuccess idiom. */
 function LinkField({ id, value }: { id: string; value: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, note } = useCopy();
   return (
     <p>
       <input type="text" className="form-control-plaintext d-inline-block w-auto" id={id} size={57} value={value} readOnly
              aria-label={t('mediaFileSuccess.link')} />
-      <button className={`btn btn-secondary btn-sm clipbutton${copied ? ' copied' : ''}`} type="button"
+      <button className={`btn btn-secondary btn-sm clipbutton${copied() ? ' copied' : ''}`} type="button"
               aria-label={t('generic.copyToClipboard')}
-              onClick={() => {
-                void copyText(value).then((done) => {
-                  if (done) {
-                    setCopied(true);
-                    setTimeout(() => { setCopied(false); }, 1500);
-                  }
-                });
-              }}>
+              onClick={() => { copy(value); }}>
         {t('generic.copy')}
       </button>
+      {note}
     </p>
   );
 }

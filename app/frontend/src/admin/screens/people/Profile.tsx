@@ -193,16 +193,21 @@ function ProfileForm({ profile, options }: {
 function CountMyVisits() {
   const t = useT();
   const [counted, setCounted] = useState(() => countsMyVisits(browserStorage(window)));
+  const [kept, setKept] = useState(true);
   return (
     <div className="form-check mt-4">
       <input type="checkbox" className="form-check-input" id="countMyVisits" checked={counted}
              aria-describedby="countMyVisitsTip"
              onChange={(event) => {
-               setCountMyVisits(browserStorage(window), event.target.checked);
-               setCounted(event.target.checked);
+               const stored = setCountMyVisits(browserStorage(window), event.target.checked);
+               setKept(stored);
+               if (stored) {
+                 setCounted(event.target.checked);
+               }
              }} />
       <label className="form-check-label" htmlFor="countMyVisits">{t('yourProfile.countMyVisits')}</label>
       <div className="form-text" id="countMyVisitsTip">{t('yourProfile.countMyVisits.tip')}</div>
+      {kept ? null : <div className="form-text text-danger" role="alert">{t('yourProfile.countMyVisits.failed')}</div>}
     </div>
   );
 }

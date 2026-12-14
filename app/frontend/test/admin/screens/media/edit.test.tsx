@@ -128,6 +128,22 @@ describe('Media edit', () => {
     expect(router.state.location.pathname).toBe('/weblogs/alpha/media/a');
   });
 
+  it('refreshes the file after a replacement the metadata change then fails behind, and does not upload it twice', async () => {
+    state.refusals.set('PATCH file', problem(409, 'media.nameInUse', 'A file with that name is already in the folder.',
+      [{ field: 'name', message: 'A file with that name is already in the folder.' }]));
+    open();
+    await userEvent.upload(await screen.findByLabelText('Replace file'), new File([new Uint8Array(8)], 'new.jpg', { type: 'image/jpeg' }));
+    await userEvent.type(screen.getByLabelText('Description'), ' day');
+    const reads = () => state.calls.filter((c) => c.method === 'GET' && c.path === '/media/a').length;
+    const before = reads();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findAllByText(/already in the folder/)).length).toBeGreaterThan(0);
+    await waitFor(() => { expect(reads()).toBeGreaterThan(before); });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(patches()).toHaveLength(2); });
+    expect(state.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+  });
+
   it('saves with no call when nothing changed', async () => {
     const { router } = open();
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
@@ -259,6 +275,33 @@ describe('Focal point', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/media'); });
     expect(patches()[0]?.body).toEqual({ clear: ['focalX'] });
+  });
+});
+
+describe('Crop merges into the draft as it is now', () => {
+  it('keeps what was typed while the crop ran', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => { release = r; });
+    const { http, HttpResponse } = await import('msw');
+    server.use(http.post('http://pressroom.test/pressroom/api/v1/weblogs/alpha/media/a/crop', async () => {
+      await held;
+      return HttpResponse.json(state.files[0]);
+    }));
+    open();
+    await screen.findByText('Crop image');
+    const canvas = await waitFor(() => { const el = document.getElementById('cropCanvas'); expect(el).not.toBeNull(); return el as HTMLElement; });
+    const box = (left: number, top: number, width: number, height: number) => () =>
+      ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+    canvas.getBoundingClientRect = box(0, 0, 500, 360);
+    (document.getElementById('cropImage') as HTMLElement).getBoundingClientRect = box(50, 0, 400, 300);
+    Object.assign(document.getElementById('cropSelection') as HTMLElement, { x: 60, y: 20, width: 100, height: 50 });
+    await userEvent.click(screen.getByRole('button', { name: 'Apply crop' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apply crop' }));
+    await screen.findByRole('button', { name: 'Cropping...' });
+    await userEvent.type(screen.getByLabelText('Description'), ' typed meanwhile');
+    await act(async () => { release(); await held; });
+    await screen.findByRole('button', { name: 'Apply crop' });
+    expect(screen.getByLabelText('Description')).toHaveValue('Sunny typed meanwhile');
   });
 });
 

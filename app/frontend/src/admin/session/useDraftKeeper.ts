@@ -18,6 +18,8 @@ export interface DraftKeeper {
   flush(): void;
   /** When the text was last written to storage; null until it has been (the editor's "Draft saved locally"). */
   savedAt: number | null;
+  /** The last write was refused by the browser: nothing is being kept, and the editor says so. */
+  failed: boolean;
 }
 
 /**
@@ -35,6 +37,14 @@ export function useDraftKeeper(key: string, value: string): DraftKeeper {
     return found !== null && found.text !== value ? found : null;
   });
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const store = (key: string, text: string, at: number) => {
+    const kept = writeDraft(key, { text, at });
+    setFailed(!kept);
+    if (kept) {
+      setSavedAt(at);
+    }
+  };
   const pending = offer !== null;
 
   useEffect(() => {
@@ -44,9 +54,7 @@ export function useDraftKeeper(key: string, value: string): DraftKeeper {
     const timer = setTimeout(() => {
       // clear() after a save moves `initial` to the saved text: a timer from before it must not write.
       if (value !== initial.current) {
-        const at = Date.now();
-        writeDraft(storageKey, { text: value, at });
-        setSavedAt(at);
+        store(storageKey, value, Date.now());
       }
     }, DRAFT_DEBOUNCE_MS);
     return () => { clearTimeout(timer); };
@@ -76,14 +84,13 @@ export function useDraftKeeper(key: string, value: string): DraftKeeper {
     initial.current = value;
     setOffer(null);
     setSavedAt(null);
+    setFailed(false);
   }, [storageKey, value]);
   const flush = useCallback(() => {
     if (!pending && value !== initial.current) {
-      const at = Date.now();
-      writeDraft(storageKey, { text: value, at });
-      setSavedAt(at);
+      store(storageKey, value, Date.now());
     }
   }, [pending, storageKey, value]);
 
-  return { offer, restore, discard, clear, flush, savedAt };
+  return { offer, restore, discard, clear, flush, savedAt, failed };
 }

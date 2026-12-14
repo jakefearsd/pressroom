@@ -25,10 +25,10 @@ import { Markup, markupArg } from '../../components/Markup';
 import { isSiteSpace } from './urls';
 import { useHasMenu } from './useHasMenu';
 import { childCount, validParents } from './pageTree';
-import { copyText } from '../../lib/clipboard';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { invalidatePageRevisions, invalidatePages } from '../../api/invalidate';
 import { PendingLine, retryOf } from '../../components/QueryBoundary';
+import { useCopy } from '../../lib/useCopy';
 
 /** Everything the form edits; its JSON is the unsaved-text snapshot and the dirty check. */
 export interface FormState {
@@ -177,7 +177,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
   }, [afterSave]);
   const { contextPath } = useBoot();
   const [confirmingTrash, setConfirmingTrash] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copy: copyUrl, copied, note: copyNote } = useCopy();
   const snapshot = JSON.stringify(form);
   const saveState: SaveState = !dirty0(snapshot, page) ? (page === undefined ? 'notSaved' : 'saved') : 'unsaved';
   const keeper = useDraftKeeper(`${handle}:pageEdit:${page?.id ?? 'new'}`, snapshot);
@@ -293,12 +293,7 @@ function PageForm({ handle, page, onSaved, afterSave }: {
     : `${contextPath}/pressroom-ui/authoring/preview/${encodeURIComponent(handle)}/?previewPage=${encodeURIComponent(page.id)}`;
   const copy = () => {
     if (publicUrl !== undefined) {
-      void copyText(publicUrl).then((done) => {
-        if (done) {
-          setCopied(true);
-          setTimeout(() => { setCopied(false); }, 1500);
-        }
-      });
+      copyUrl(publicUrl);
     }
   };
 
@@ -324,10 +319,11 @@ function PageForm({ handle, page, onSaved, afterSave }: {
               {published && publicUrl !== undefined ? (
                 <>
                   {' · '}
-                  <button className={`clipbutton editor-permalink-copy${copied ? ' copied' : ''}`} type="button"
+                  <button className={`clipbutton editor-permalink-copy${copied() ? ' copied' : ''}`} type="button"
                           aria-label={t('generic.copyToClipboard')} onClick={copy}>
                     {t('weblogEdit.copyPermalink')}
                   </button>
+                  {copyNote}
                 </>
               ) : null}
             </p>

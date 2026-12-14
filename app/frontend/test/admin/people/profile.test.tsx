@@ -35,6 +35,19 @@ describe('Profile', () => {
     expect(seen.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
+  it('says so in place when the browser will not keep the choice, and leaves the box as it was', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPeople('/profile', editorBoot);
+    const box = await screen.findByRole('checkbox', { name: 'Count my visits in this browser' });
+    const wasChecked = (box as HTMLInputElement).checked;
+    vi.spyOn(window, 'localStorage', 'get').mockReturnValue({ getItem: () => null, setItem: () => { throw new Error('full'); },
+      removeItem: () => undefined } as unknown as Storage);
+    await user.click(box);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This browser would not keep that choice');
+    expect((box as HTMLInputElement).checked).toBe(wasChecked);
+    vi.restoreAllMocks();
+  });
+
   it('shows the signed-in account as the JSP form does, for an editor too', async () => {
     renderPeople('/profile', editorBoot);
     expect(await screen.findByText('Your name, email, password and time zone.')).toHaveClass('subtitle');

@@ -40,6 +40,12 @@ describe('staffDevice', () => {
     expect(countsMyVisits(window.localStorage)).toBe(false);
   });
 
+  it('says whether the choice was stored (spec 2.6)', () => {
+    expect(setCountMyVisits(window.localStorage, true)).toBe(true);
+    expect(setCountMyVisits(blocked, true)).toBe(false);
+    expect(setCountMyVisits(null, false)).toBe(false);
+  });
+
   it('never breaks the app when storage is blocked or absent', () => {
     expect(() => { markStaffDevice(blocked); }).not.toThrow();
     expect(() => { setCountMyVisits(blocked, true); }).not.toThrow();

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { call } from '../api/client';
 import { ApiError } from '../api/problem';
@@ -14,10 +14,10 @@ import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { SiteLook, type SiteValues } from './SiteLook';
 import { known } from './siteLookLabels';
-import { copyText } from '../lib/clipboard';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { invalidateMe } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
+import { useCopy } from '../lib/useCopy';
 
 /*
  * Message keys built at run time, listed whole for MessageKeyTest:
@@ -207,10 +207,8 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const [values, setValues] = useState<Values>(() => valuesOf(weblog));
   const [message, setMessage] = useState<string[]>([]);
   const [local, setLocal] = useState<ApiError | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, note: copyNote } = useCopy();
   const section = useCurrentSection();
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { clearTimeout(timer.current); }, []);
 
   const save = useMutation({
     mutationFn: (patch: WeblogPatch) => call(api.PATCH('/v1/weblogs/{handle}', {
@@ -297,18 +295,12 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
             <span className="col-sm-3 col-form-label">{t('websiteSettings.weblogUrl')}</span>
             <div className="col-sm-9">
               <a id="weblogAbsoluteUrl" href={absolute} target="_blank" rel="noopener noreferrer">{absolute}</a>
-              <button className={`clipbutton${copied ? ' copied' : ''}`} type="button"
+              <button className={`clipbutton${copied() ? ' copied' : ''}`} type="button"
                       aria-label={t('generic.copyToClipboard')}
-                      onClick={() => {
-                        void copyText(absolute).then((done) => {
-                          if (done) {
-                            setCopied(true);
-                            timer.current = setTimeout(() => { setCopied(false); }, 1500);
-                          }
-                        });
-                      }}>
+                      onClick={() => { copy(absolute); }}>
                 <img src={`${contextPath}/pressroom-ui/images/clippy.svg`} alt="" style={{ width: '0.9em', height: '0.9em' }} />
               </button>
+              {copyNote}
             </div>
           </div>
           )}

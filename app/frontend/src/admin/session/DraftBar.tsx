@@ -7,8 +7,9 @@ import type { DraftKeeper } from './useDraftKeeper';
 export function DraftBar({ keeper, onRestore }: { keeper: DraftKeeper; onRestore: (text: string) => void }) {
   const t = useT();
   const zone = useContext(TimeZoneContext);
+  const note = keeper.failed ? <p className="form-text draft-storage-failed" role="alert">{t('draft.storageFailed')}</p> : null;
   if (keeper.offer === null) {
-    return null;
+    return note;
   }
   const restore = () => {
     const text = keeper.restore();
@@ -17,6 +18,8 @@ export function DraftBar({ keeper, onRestore }: { keeper: DraftKeeper; onRestore
     }
   };
   return (
+    <>
+    {note}
     <div id="draftRecoveryBar" className="draft-bar" role="status" aria-live="polite">
       <span className="draft-bar-text">
         {t('weblogEdit.draftRecovery.message', formatDateTime(keeper.offer.at, zone))}
@@ -29,5 +32,6 @@ export function DraftBar({ keeper, onRestore }: { keeper: DraftKeeper; onRestore
         {t('weblogEdit.draftRecovery.discard')}
       </button>
     </div>
+    </>
   );
 }

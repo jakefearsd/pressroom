@@ -153,7 +153,7 @@ describe('useDraftKeeper: the cases around an unanswered offer and a save', () =
 
 describe('DraftBar', () => {
   it('does not hand the editor anything when there is nothing to restore', () => {
-    const keeper: DraftKeeper = { offer: { text: 'x', at: Date.now() }, restore: () => null, discard: vi.fn(), clear: vi.fn(), flush: vi.fn(), savedAt: null };
+    const keeper: DraftKeeper = { offer: { text: 'x', at: Date.now() }, restore: () => null, discard: vi.fn(), clear: vi.fn(), flush: vi.fn(), savedAt: null, failed: false };
     const onRestore = vi.fn();
     renderInApp(<DraftBar keeper={keeper} onRestore={onRestore} />);
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));

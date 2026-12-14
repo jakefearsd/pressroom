@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { TimeZoneContext } from '../../../src/admin/components/DateTime';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
@@ -42,5 +42,40 @@ describe('DraftBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(screen.getByTestId('text')).toHaveTextContent('server text');
     expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+function TypingEditor() {
+  const [text, setText] = useState('server text');
+  const keeper = useDraftKeeper('entry-9', text);
+  return (
+    <>
+      <DraftBar keeper={keeper} onRestore={setText} />
+      <input aria-label="body" value={text} onChange={(event) => { setText(event.target.value); }} />
+    </>
+  );
+}
+
+describe('DraftBar when the browser cannot keep the text (spec 2.6)', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('says so in place once a write fails', async () => {
+    const full = { length: 0, key: () => null, getItem: () => null, removeItem: () => undefined,
+      setItem: () => { throw new DOMException('full', 'QuotaExceededError'); } };
+    vi.spyOn(window, 'localStorage', 'get').mockReturnValue(full as unknown as Storage);
+    vi.useFakeTimers();
+    renderInApp(<TypingEditor />);
+    fireEvent.change(screen.getByLabelText('body'), { target: { value: 'typed' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(screen.getByRole('alert')).toHaveTextContent('This browser cannot keep your unsaved text. Save before you leave.');
+  });
+
+  it('says nothing while writes work', async () => {
+    vi.useFakeTimers();
+    renderInApp(<TypingEditor />);
+    fireEvent.change(screen.getByLabelText('body'), { target: { value: 'typed' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toContain('typed');
   });
 });

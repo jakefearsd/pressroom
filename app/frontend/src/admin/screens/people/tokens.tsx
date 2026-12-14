@@ -9,7 +9,7 @@ import { useT, type Translate } from '../../i18n/messages';
 import type { components } from '../../api/schema';
 import type { TokenView } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
-import { copyText } from '../../lib/clipboard';
+import { useCopy } from '../../lib/useCopy';
 
 export type IssueRequest = components['schemas']['IssueRequest'];
 export type IssuedToken = components['schemas']['IssuedToken'];
@@ -159,17 +159,10 @@ export function TokenForm({ choices, mint, onIssued }: {
 export function TokenReveal({ secret, label, onDone }: { secret: string; label: string; onDone: () => void }) {
   const t = useT();
   const boot = useBoot();
-  const [copied, setCopied] = useState<string | null>(null);
+  const { copy: copyIt, copied, note } = useCopy();
   const mcpUrl = new URL(`${boot.contextPath}/api/mcp`, window.location.href).href;
   const snippet = `claude mcp add --transport http pressroom ${mcpUrl} --header "Authorization: Bearer ${secret}"`;
-  const copy = (which: string, text: string) => {
-    void copyText(text).then((done) => {
-      if (done) {
-        setCopied(which);
-        setTimeout(() => { setCopied(null); }, 1500);
-      }
-    });
-  };
+  const copy = (which: string, text: string) => { copyIt(text, which); };
   return (
     <div id="tokenRevealPage">
       <p className="subtitle">{t('apiTokens.reveal.once')}</p>
@@ -178,15 +171,16 @@ export function TokenReveal({ secret, label, onDone }: { secret: string; label: 
         <label htmlFor="revealedToken" className="form-label">{t('apiTokens.reveal.token')}</label>
         <div className="input-group">
           <input type="text" className="form-control data" id="revealedToken" readOnly autoComplete="off" value={secret} />
-          <button type="button" className={`btn btn-secondary clipbutton${copied === 'token' ? ' copied' : ''}`}
+          <button type="button" className={`btn btn-secondary clipbutton${copied('token') ? ' copied' : ''}`}
                   onClick={() => { copy('token', secret); }}>{t('apiTokens.reveal.copy')}</button>
         </div>
       </div>
       <div className="mb-3">
         <label htmlFor="mcpSnippet" className="form-label">{t('apiTokens.reveal.mcp')}</label>
         <textarea className="form-control data" id="mcpSnippet" rows={3} readOnly value={snippet} />
-        <button type="button" className={`btn btn-secondary clipbutton mt-2${copied === 'mcp' ? ' copied' : ''}`}
+        <button type="button" className={`btn btn-secondary clipbutton mt-2${copied('mcp') ? ' copied' : ''}`}
                 onClick={() => { copy('mcp', snippet); }}>{t('apiTokens.reveal.copy')}</button>
+        {note}
       </div>
       <p className="mt-3">
         <button type="button" className="btn btn-primary" id="tokenRevealDone" onClick={onDone}>{t('apiTokens.reveal.done')}</button>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useDirectories, useMediaActions, useMediaFile, type MediaPatch, type MediaView } from '../../api/media';
@@ -12,8 +12,8 @@ import { CropEditor } from './CropEditor';
 import type { CropRect } from './crop';
 import { FocalPicker, type Focal } from './FocalPicker';
 import { isCroppable, isImage, libraryPath, splitTags, thumbnailUrl } from './shared';
-import { copyText } from '../../lib/clipboard';
 import { LoadingLine, retryOf } from '../../components/QueryBoundary';
+import { useCopy } from '../../lib/useCopy';
 
 const CONTROL_IDS: Record<string, string> = {
   name: 'mfedit_bean_name', description: 'mfedit_bean_description', altText: 'mfedit_bean_altText',
@@ -79,22 +79,16 @@ export function patchFor(file: MediaView, draft: Draft): MediaPatch {
 
 function CopyField({ id, value, label }: { id: string; value: string; label: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) {
-      return undefined;
-    }
-    const timer = setTimeout(() => { setCopied(false); }, 1500);
-    return () => { clearTimeout(timer); };
-  }, [copied]);
+  const { copy, copied, note } = useCopy();
   return (
     <>
       <input type="text" id={id} size={57} value={value} readOnly />
-      <button className={`btn btn-secondary btn-sm clipbutton${copied ? ' copied' : ''}`} type="button"
+      <button className={`btn btn-secondary btn-sm clipbutton${copied() ? ' copied' : ''}`} type="button"
               aria-label={t('generic.copyToClipboard')}
-              onClick={() => { void copyText(value).then((done) => { if (done) { setCopied(true); } }); }}>
+              onClick={() => { copy(value); }}>
         {label}
       </button>
+      {note}
     </>
   );
 }
@@ -149,10 +143,14 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
     event.preventDefault();
     setSaving(true);
     setError(null);
+    let replaced = false;
     try {
       // The new bytes first: a refused replacement (size, quota, type) stops before anything else changes.
       if (replacement !== null) {
         await replace(handle, id, replacement);
+        // The bytes are in: a refused metadata change below must neither lose that nor upload them a second time.
+        replaced = true;
+        setReplacement(null);
       }
       const patch = patchFor(loaded, draft);
       if (Object.keys(patch).length > 0) {
@@ -164,6 +162,10 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
     } catch (failure) {
       setError(failure);
       setSaving(false);
+      if (replaced) {
+        await actions.refresh();
+        setVersion((v) => v + 1);
+      }
     }
   };
 
@@ -174,8 +176,9 @@ function EditForm({ handle, id, loaded }: { handle: string; id: string; loaded: 
     try {
       const updated = await actions.crop(id, { ...rect, expectedWidth: loaded.width ?? 0, expectedHeight: loaded.height ?? 0 });
       await actions.refresh();
-      setDraft({ ...draft, focal: updated.focalX !== undefined && updated.focalY !== undefined
-        ? { x: updated.focalX, y: updated.focalY } : null });
+      // A functional update: the person may have typed while the crop ran, and `draft` here is the one from before it.
+      setDraft((current) => ({ ...current, focal: updated.focalX !== undefined && updated.focalY !== undefined
+        ? { x: updated.focalX, y: updated.focalY } : null }));
       setVersion((v) => v + 1);
       setCropped([t('mediaFileEdit.crop.success')]);
     } catch (failure) {

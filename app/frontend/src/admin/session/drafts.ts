@@ -42,11 +42,17 @@ export function readDraft(key: string, now: number): StoredDraft | null {
   }
 }
 
-export function writeDraft(key: string, draft: StoredDraft): void {
+/** Stores unsaved text; false when the browser would not keep it (storage full, blocked or absent), for the editor to say so. */
+export function writeDraft(key: string, draft: StoredDraft): boolean {
   try {
-    storage()?.setItem(key, JSON.stringify(draft));
+    const store = storage();
+    if (store === null) {
+      return false;
+    }
+    store.setItem(key, JSON.stringify(draft));
+    return true;
   } catch {
-    /* storage full or blocked: no autosave, as the JSP editors' */
+    return false;
   }
 }
 

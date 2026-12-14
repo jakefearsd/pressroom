@@ -49,17 +49,22 @@ export function markStaffDevice(store: Store): void {
   }
 }
 
-/** The profile's switch: count this browser's visits, or stop counting them again. */
-export function setCountMyVisits(store: Store, count: boolean): void {
+/** The profile's switch: count this browser's visits, or stop counting them again. False when the choice could not be stored. */
+export function setCountMyVisits(store: Store, count: boolean): boolean {
+  if (store === null || store === undefined) {
+    return false;
+  }
   try {
     if (count) {
-      store?.setItem(COUNT_MY_VISITS, '1');
-      store?.removeItem(UMAMI_DISABLED);
+      store.setItem(COUNT_MY_VISITS, '1');
+      store.removeItem(UMAMI_DISABLED);
     } else {
-      store?.removeItem(COUNT_MY_VISITS);
-      store?.setItem(UMAMI_DISABLED, '1');
+      store.removeItem(COUNT_MY_VISITS);
+      store.setItem(UMAMI_DISABLED, '1');
     }
+    return true;
   } catch {
-    // Storage blocked: nothing to remember the choice in.
+    // Storage blocked: the caller tells the person their choice was not kept.
+    return false;
   }
 }

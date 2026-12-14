@@ -137,6 +137,14 @@ describe('draft storage', () => {
     expect(() => { writeDraft(KEY, { text: 't', at: 1 }); removeDraft(KEY); clearAllDrafts(); }).not.toThrow();
   });
 
+  it('tells the caller whether the browser kept the text', () => {
+    expect(writeDraft(KEY, { text: 't', at: 1 })).toBe(true);
+    vi.spyOn(window, 'localStorage', 'get').mockReturnValue({ setItem: () => { throw new Error('full'); } } as unknown as Storage);
+    expect(writeDraft(KEY, { text: 't', at: 1 })).toBe(false);
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('blocked'); });
+    expect(writeDraft(KEY, { text: 't', at: 1 })).toBe(false);
+  });
+
   it('survives a store that throws on read, write and remove', () => {
     const broken = {
       length: 1, key: () => { throw new Error('no'); }, getItem: () => { throw new Error('no'); },
