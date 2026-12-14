@@ -1,15 +1,19 @@
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useDirectories, useMediaActions, type MediaView } from '../../api/media';
 import { ApiError } from '../../api/problem';
 import { useUploader } from '../../api/upload';
 import { runBulk } from '../../lib/bulk';
 import { ProblemBanner } from '../../components/ProblemBanner';
+import { FieldFeedback, FormProblem } from '../../forms/FormProblem';
+import { useFieldErrors } from '../../forms/useFieldErrors';
+import { useAction } from '../../lib/useAction';
+import { useBusy } from '../../lib/useBusy';
 import { PageTitle } from '../../frame/PageTitle';
 import { useMeta } from '../../api/queries';
 import { useBoot } from '../../context';
 import { plainText, useT, type Translate } from '../../i18n/messages';
-import { formatSize, isImage, libraryPath, mediaKindOf, newEntryPath, splitTags, thumbnailUrl } from './shared';
+import { formatSize, isImage, libraryPath, mediaEditPath, mediaKindOf, newEntryPath, splitTags, thumbnailUrl } from './shared';
 import { useCopy } from '../../lib/useCopy';
 
 interface Row {
@@ -84,6 +88,7 @@ function Uploaded({ handle, dir, created, onMore }: { handle: string; dir: strin
         <b>{t('mediaFileSuccess.size')}</b> {f.length} {t('mediaFileSuccess.bytes')}
         {withPixels ? <>, {f.width} x {f.height} {t('mediaFileSuccess.pixels')}</> : null}
       </p>
+      <p><Link to={mediaEditPath(handle, f.id ?? '')}>{t('mediaFileSuccess.edit')}</Link></p>
       <p><b>{t('mediaFileSuccess.link')}</b></p>
     </>
   );
@@ -145,6 +150,77 @@ function Uploaded({ handle, dir, created, onMore }: { handle: string; dir: strin
         </div>
       </div>
     </>
+  );
+}
+
+const IMPORT_IDS: Readonly<Record<string, string>> = { url: 'mediaImportUrl', name: 'mediaImportName', directoryId: 'mediaImportDirectory' };
+
+/**
+ * "Import from a URL": the server fetches one public file and stores it as an upload would. The folder is the
+ * upload form's own choice (one state, two selects), the server's refusals show on the field they name, and the
+ * imported file lands in the same results list an upload does.
+ */
+function ImportForm({ handle, dir, directories, onFolder, onImported }: {
+  handle: string; dir: string; directories: readonly { id?: string | undefined; name?: string | undefined }[];
+  onFolder: (id: string) => void; onImported: (file: MediaView) => void;
+}) {
+  const t = useT();
+  const actions = useMediaActions(handle);
+  const [url, setUrl] = useState('');
+  const [name, setName] = useState('');
+  const importing = useAction(actions.importUrl);
+  const guard = useBusy();
+  const fields = useFieldErrors(importing.error, (field) => IMPORT_IDS[field] ?? field);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void guard.once(async () => {
+      const body = { url: url.trim(), ...(name.trim() === '' ? {} : { name: name.trim() }), ...(dir === '' ? {} : { directoryId: dir }) };
+      const outcome = await importing.run(body);
+      if (outcome.ok) {
+        await actions.refresh();
+        setUrl('');
+        setName('');
+        onImported(outcome.value);
+      }
+    });
+  };
+
+  return (
+    <form id="mediaImportForm" className="form-stacked media-import" aria-labelledby="mediaImportTitle" onSubmit={submit}>
+      <h2 className="section-head" id="mediaImportTitle">{t('mediaFileAdd.import.title')}</h2>
+      <p className="pagetip">{t('mediaFileAdd.import.tip')}</p>
+      <FormProblem error={importing.error} controls={(field) => field in IMPORT_IDS} />
+      <div className="row mb-3">
+        <label className="col-sm-3 col-form-label" htmlFor="mediaImportUrl">{t('mediaFileAdd.import.url')}</label>
+        <div className="col-sm-9">
+          <input type="url" name="url" {...fields.props('url', 'form-control')} required value={url}
+                 onChange={(e) => { setUrl(e.target.value); }} />
+          <FieldFeedback message={fields.message('url')} />
+        </div>
+      </div>
+      <div className="row mb-3">
+        <label className="col-sm-3 col-form-label" htmlFor="mediaImportName">{t('mediaFileAdd.import.name')}</label>
+        <div className="col-sm-9">
+          <input type="text" name="name" {...fields.props('name', 'form-control')} maxLength={255} value={name}
+                 onChange={(e) => { setName(e.target.value); }} />
+          <FieldFeedback message={fields.message('name')} />
+        </div>
+      </div>
+      <div className="row mb-3">
+        <label className="col-sm-3 col-form-label" htmlFor="mediaImportDirectory">{t('mediaFileAdd.import.directory')}</label>
+        <div className="col-sm-9">
+          <select name="directoryId" {...fields.props('directoryId', 'form-select')} value={dir}
+                  onChange={(e) => { onFolder(e.target.value); }}>
+            {directories.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+          <FieldFeedback message={fields.message('directoryId')} />
+        </div>
+      </div>
+      <button type="submit" className="btn btn-secondary" disabled={url.trim() === '' || importing.pending || guard.busy}>
+        {importing.pending ? t('mediaFileAdd.import.importing') : t('mediaFileAdd.import.button')}
+      </button>
+    </form>
   );
 }
 
@@ -357,6 +433,9 @@ export function MediaUpload() {
         {' '}
         <Link className="btn btn-secondary" to={libraryPath(handle, dir)}>{t('generic.cancel')}</Link>
       </form>
+
+      <ImportForm handle={handle} dir={dir} directories={directories} onFolder={setChosenDir}
+                  onImported={(file) => { setCreated((now) => [...(now ?? []), file]); }} />
     </>
   );
 }

@@ -101,6 +101,14 @@ export function mediaServer(initial: { me?: object } = {}) {
       state.files.push(made);
       return HttpResponse.json({ created: 1, failed: 0, results: [{ fileName: made.name, status: 'created', file: made }] }, { status: 201 });
     })),
+    http.post(`${API}/weblogs/alpha/media/imports`, guarded('POST import', async (r) => {
+      const body = (await r.clone().json()) as { url?: string; name?: string; directoryId?: string };
+      const made = file(`imp${String(state.files.length + 1)}`, {
+        name: body.name === undefined || body.name === '' ? 'fetched.jpg' : `${body.name}.jpg`, directory: body.directoryId ?? 'd-default'
+      });
+      state.files.push(made);
+      return HttpResponse.json(made, { status: 201 });
+    })),
     http.post(`${API}/weblogs/alpha/media/:id/crop`, guarded('POST crop', async (r, p) => {
       const body = (await r.clone().json()) as { width: number; height: number };
       const found = find(p['id']);

@@ -25,6 +25,10 @@ export function formatSize(bytes: number): string {
 export const libraryPath = (handle: string, directoryId?: string): string =>
   `/weblogs/${encodeURIComponent(handle)}/media${directoryId === undefined || directoryId === '' ? '' : `?dir=${encodeURIComponent(directoryId)}`}`;
 
+/** One file's edit screen. */
+export const mediaEditPath = (handle: string, id: string): string =>
+  `/weblogs/${encodeURIComponent(handle)}/media/${encodeURIComponent(id)}`;
+
 /** A new entry seeded from these media files: the React editor reads `mediaId` (what entryAddWithMediaFile.rol took as selectedImages). */
 export const newEntryPath = (handle: string, mediaIds: Iterable<string>): string =>
   `/weblogs/${encodeURIComponent(handle)}/entries/new${[...mediaIds].map((id, i) => `${i === 0 ? '?' : '&'}mediaId=${encodeURIComponent(id)}`).join('')}`;

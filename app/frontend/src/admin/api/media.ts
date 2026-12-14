@@ -8,6 +8,7 @@ export type MediaView = components['schemas']['MediaView'];
 export type MediaPatch = components['schemas']['MediaPatch'];
 export type MediaCrop = components['schemas']['MediaCrop'];
 export type DirectoryView = components['schemas']['DirectoryView'];
+export type MediaImport = components['schemas']['MediaImport'];
 export type UploadResponse = components['schemas']['UploadResponse'];
 
 /** What GET .../media can be asked: a folder, name prefix, type (image, video, audio, other, captions), sort. */
@@ -72,6 +73,8 @@ export function useMediaActions(handle: string) {
     refresh: () => invalidateMedia(queries, handle),
     update: (id: string, body: MediaPatch) =>
       call(api.PATCH('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } }, body })),
+    /** Fetches one public file by its address and stores it as an upload would (201 a new file, 200 the same bytes already there). */
+    importUrl: (body: MediaImport) => call(api.POST('/v1/weblogs/{handle}/media/imports', { params: { path: { handle } }, body })),
     remove: (id: string) =>
       call(api.DELETE('/v1/weblogs/{handle}/media/{id}', { params: { path: { handle, id } } })),
     crop: (id: string, body: MediaCrop) =>
