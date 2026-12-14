@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { API, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
+import { API, calls, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
 import { leavePromptTests } from '../screens/leavePrompt';
+import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 
 const required = { id: 't1', name: 'Weblog', action: 'WEBLOG', description: 'The front page', required: true,
   hidden: false, navbar: false, contents: '<html>front</html>' };
@@ -141,6 +142,78 @@ describe('Template edit screen', () => {
     open('/weblogs/alpha/templates/t2');
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Template source')).toBeNull();
+  });
+});
+
+describe('Template edit: a save refused because the template changed elsewhere', () => {
+  let refused: boolean;
+  const conflict = async () => {
+    const user = userEvent.setup();
+    current = { ...custom, version: 'v1' };
+    refused = false;
+    server.use(http.patch(`${API}/weblogs/alpha/templates/:id`, async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      if (!refused) {
+        refused = true;
+        return HttpResponse.json({ status: 409, code: 'template.changed', detail: 'The template changed.', currentVersion: 'v2' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      return HttpResponse.json({ ...current, ...body, version: 'v3' });
+    }));
+    open('/weblogs/alpha/templates/t2');
+    const source = await screen.findByLabelText('Template source');
+    await user.clear(source);
+    await user.type(source, 'mine');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('This template was changed elsewhere since you opened it.');
+    return user;
+  };
+  const patches = () => calls.filter((c) => c.method === 'PATCH').map((c) => c.body as Record<string, unknown>);
+
+  it('sends the version the template was read with', async () => {
+    const user = userEvent.setup();
+    current = { ...custom, version: 'v1' };
+    open('/weblogs/alpha/templates/t2');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await screen.findByText('Template "Side" updated.');
+    expect(writes()[0]?.body).toMatchObject({ expectedVersion: 'v1' });
+  });
+
+  it('shows the conflict panel in place of the banner and keeps what was typed', async () => {
+    await conflict();
+    expect(screen.getByLabelText('Template source')).toHaveValue('mine');
+    expect(screen.queryByText('The template changed.')).toBeNull();
+  });
+
+  it('Compare sets the stored markup against mine', async () => {
+    const user = await conflict();
+    current = { ...custom, contents: '<aside>theirs</aside>', version: 'v2' };
+    await user.click(screen.getByRole('button', { name: 'Compare' }));
+    expect(await screen.findByText('-<aside>theirs</aside>', { selector: '.diff-removed' })).toBeInTheDocument();
+    expect(screen.getByText('+mine', { selector: '.diff-added' })).toBeInTheDocument();
+  });
+
+  it('Load theirs shows the stored template, dropping my edit and the local draft', async () => {
+    const user = await conflict();
+    current = { ...custom, contents: '<aside>theirs</aside>', version: 'v2' };
+    await user.click(screen.getByRole('button', { name: 'Load theirs' }));
+    await waitFor(() => { expect(screen.getByLabelText('Template source')).toHaveValue('<aside>theirs</aside>'); });
+    expect(screen.queryByText('This template was changed elsewhere since you opened it.')).toBeNull();
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith(APP_DRAFT_PREFIX))).toEqual([]);
+    expect(patches()).toHaveLength(1);
+    // Clean again: the next save sends the new version.
+    await user.type(screen.getByLabelText('Template source'), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Template "Side" updated.');
+    expect(patches()[1]).toMatchObject({ contents: '<aside>theirs</aside>!', expectedVersion: 'v2' });
+  });
+
+  it('Save mine anyway sends my change again against the version now stored', async () => {
+    const user = await conflict();
+    await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+    await screen.findByText('Template "Side" updated.');
+    expect(patches()[1]).toMatchObject({ contents: 'mine', expectedVersion: 'v2' });
+    expect(screen.queryByText('This template was changed elsewhere since you opened it.')).toBeNull();
   });
 });
 

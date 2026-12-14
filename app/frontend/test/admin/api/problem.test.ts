@@ -37,3 +37,10 @@ describe('currentContentHash', () => {
     expect(toApiError(409, { code: 'entry.changed' }).currentContentHash).toBeUndefined();
   });
 });
+
+describe('currentVersion', () => {
+  it('is the stored version a whole-object save was refused against', () => {
+    expect(toApiError(409, { code: 'menu.changed', detail: 'x', currentVersion: 'v9' }).currentVersion).toBe('v9');
+    expect(toApiError(409, { code: 'menu.changed' }).currentVersion).toBeUndefined();
+  });
+});

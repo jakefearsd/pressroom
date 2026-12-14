@@ -1,9 +1,13 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
+import { call } from '../../api/client';
 import { useStylesheet, useStylesheetActions, type StylesheetView } from '../../api/people';
+import { ConflictPanel, conflictVersion } from '../../components/ConflictPanel';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Markup } from '../../components/Markup';
 import { ProblemBanner } from '../../components/ProblemBanner';
+import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
@@ -27,7 +31,9 @@ function StylesheetBody({ handle }: { handle: string }) {
   const [pending, setPending] = useState<Pending>(null);
   const view = query.data;
 
-  const failure = actions.save.error ?? actions.copy.error ?? actions.revert.error ?? actions.remove.error ?? query.error;
+  // A stale save is the editor's conflict panel, never the generic banner.
+  const saveError = conflictVersion(actions.save.error, 'stylesheet.changed') === undefined ? actions.save.error : null;
+  const failure = saveError ?? actions.copy.error ?? actions.revert.error ?? actions.remove.error ?? query.error;
   const say = (key: string) => { setNotice([t(key)]); };
   /** A new action starts clean: an old refusal must not hide the new one. */
   const clear = () => {
@@ -59,7 +65,7 @@ function StylesheetBody({ handle }: { handle: string }) {
           <Markup text={t('stylesheetEdit.youCanCustomize')} />
           <StylesheetEditor key={view.lastModified ?? 'new'} handle={handle} view={view} save={actions.save}
                             onAsk={setPending} onSaved={() => { say('stylesheetEdit.save.success'); }}
-                            onSaving={clear} />
+                            onSaving={clear} onLoaded={() => { say('conflict.loaded'); }} />
         </>
       ) : !view.customTheme ? (
         view.sharedThemeStylesheet ? (
@@ -84,24 +90,57 @@ function StylesheetBody({ handle }: { handle: string }) {
   );
 }
 
-function StylesheetEditor({ handle, view, save, onAsk, onSaved, onSaving }: {
-  handle: string; view: StylesheetView; save: ReturnType<typeof useStylesheetActions>['save']; onAsk: (what: 'revert' | 'delete') => void; onSaved: () => void; onSaving: () => void;
+function StylesheetEditor({ handle, view, save, onAsk, onSaved, onSaving, onLoaded }: {
+  handle: string; view: StylesheetView; save: ReturnType<typeof useStylesheetActions>['save']; onAsk: (what: 'revert' | 'delete') => void; onSaved: () => void; onSaving: () => void; onLoaded: () => void;
 }) {
   const t = useT();
+  const api = useApi();
+  const queries = useQueryClient();
   const [contents, setContents] = useState(view.contents ?? '');
   const [baseline, setBaseline] = useState(contents);
+  // The version the CSS was read with; a save sends it, so it is refused if someone changed the CSS since.
+  const [version, setVersion] = useState(view.version);
+  const readTheirs = () => call(api.GET('/v1/weblogs/{handle}/stylesheet', { params: { path: { handle } } }));
+  // Discards what is typed (and the local draft) and shows the CSS as it is stored now.
+  const loadTheirs = useMutation({
+    mutationFn: readTheirs,
+    onSuccess: (theirs) => {
+      save.reset();
+      keeper.clear();
+      queries.setQueryData(['stylesheet', handle], theirs);
+      setContents(theirs.contents ?? '');
+      setBaseline(theirs.contents ?? '');
+      setVersion(theirs.version);
+      onLoaded();
+    }
+  });
   const leave = useLeavePrompt(contents !== baseline);
   const keeper = useDraftKeeper(`stylesheet:${handle}`, contents);
-  const fields = useFieldErrors(save.error, () => 'stylesheet_contentsStandard');
+  const stale = conflictVersion(save.error, 'stylesheet.changed');
+  const fields = useFieldErrors(stale === undefined ? save.error : null, () => 'stylesheet_contentsStandard');
+
+  const send = (expectedVersion: string | undefined) => {
+    const sent = contents;
+    save.mutate(expectedVersion === undefined ? { contents: sent } : { contents: sent, expectedVersion }, {
+      onSuccess: (stored) => { keeper.clear(); setBaseline(sent); setVersion(stored.version); onSaved(); }
+    });
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSaving();
-    const sent = contents;
-    save.mutate(sent, { onSuccess: () => { keeper.clear(); setBaseline(sent); onSaved(); } });
+    send(version);
   };
 
   return (
+    <>
+      <ProblemBanner error={loadTheirs.error} />
+      {stale === undefined ? null : (
+        <ConflictPanel message={t('conflict.stylesheet')} busy={save.isPending || loadTheirs.isPending}
+                       onLoadTheirs={() => { loadTheirs.mutate(); }}
+                       compare={async () => ({ theirs: (await readTheirs()).contents ?? '', mine: contents })}
+                       onOverwrite={() => { send(stale); }} />
+      )}
     <form id="stylesheetEditForm" onSubmit={submit}>
       {leave.dialog}
       <DraftBar keeper={keeper} onRestore={setContents} />
@@ -129,5 +168,6 @@ function StylesheetEditor({ handle, view, save, onAsk, onSaved, onSaving }: {
         </>
       ) : null}
     </form>
+    </>
   );
 }

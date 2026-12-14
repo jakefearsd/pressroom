@@ -80,8 +80,9 @@ export function useStylesheetActions(handle: string) {
   const keep = (view: StylesheetView) => { queries.setQueryData(key, view); };
   return {
     save: useMutation({
-      mutationFn: (contents: string) =>
-        call(api.PUT('/v1/weblogs/{handle}/stylesheet', { params: handlePath(handle), body: { contents } })),
+      // `expectedVersion`, when the view carried one, refuses the save if the CSS changed since it was read.
+      mutationFn: (body: { contents: string; expectedVersion?: string }) =>
+        call(api.PUT('/v1/weblogs/{handle}/stylesheet', { params: handlePath(handle), body })),
       onSuccess: keep
     }),
     copy: useMutation({

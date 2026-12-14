@@ -488,6 +488,67 @@ describe('buildPatch', () => {
   });
 });
 
+describe('a save refused because the settings changed elsewhere', () => {
+  const stale = () => {
+    let refused = false;
+    server.use(http.patch(`${API}/weblogs/alpha`, async ({ request }) => {
+      await record(seen, request);
+      if (!refused) {
+        refused = true;
+        return HttpResponse.json({ status: 409, code: 'weblog.changed', detail: 'The weblog changed.', currentVersion: 'v2' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      return HttpResponse.json({ ...current, version: 'v3' });
+    }));
+  };
+  const conflict = async () => {
+    current = { ...alpha, version: 'v1' };
+    stale();
+    const title = await open();
+    await userEvent.type(screen.getByLabelText('Tagline'), ' mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('These settings were changed elsewhere since you opened them.');
+    return title;
+  };
+
+  it('sends the version it was read with, and only the fields that changed', async () => {
+    current = { ...alpha, version: 'v1' };
+    await open();
+    await userEvent.type(screen.getByLabelText('Tagline'), ' mine');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Settings saved.');
+    expect(seen[0]?.body).toEqual({ tagline: 'Hello mine', expectedVersion: 'v1' });
+  });
+
+  it('shows the conflict panel in place of the banner, keeping what was typed', async () => {
+    await conflict();
+    expect(screen.getByLabelText('Tagline')).toHaveValue('Hello mine');
+    expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
+  });
+
+  it('Load theirs reads the weblog again and shows it, dropping my edits', async () => {
+    await conflict();
+    current = { ...alpha, tagline: 'Theirs', version: 'v2' };
+    await userEvent.click(screen.getByRole('button', { name: 'Load theirs' }));
+    await waitFor(() => { expect(screen.getByLabelText('Tagline')).toHaveValue('Theirs'); });
+    expect(screen.queryByText('These settings were changed elsewhere since you opened them.')).toBeNull();
+    expect(seen).toHaveLength(1);
+    // Nothing is dirty now: the next save sends the new version and only a new change.
+    await userEvent.type(screen.getByLabelText('Copyright notice'), '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Settings saved.');
+    expect(seen[1]?.body).toEqual({ copyright: '(c) me!', expectedVersion: 'v2' });
+  });
+
+  it('Save mine anyway sends my change again against the version now stored', async () => {
+    await conflict();
+    await userEvent.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+    await screen.findByText('Settings saved.');
+    expect(seen[1]?.body).toEqual({ tagline: 'Hello mine', expectedVersion: 'v2' });
+    expect(screen.queryByText('These settings were changed elsewhere since you opened them.')).toBeNull();
+  });
+});
+
 leavePromptTests('WeblogSettings', {
   open: async () => {
     server.use(http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })));

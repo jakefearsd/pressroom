@@ -74,3 +74,11 @@ export function ConflictPanel({ message, onLoadTheirs, onOverwrite, compare, bus
 export function conflictHash(error: unknown, code: 'entry.changed' | 'page.changed'): string | undefined {
   return error instanceof ApiError && error.status === 409 && error.code === code ? error.currentContentHash : undefined;
 }
+
+/** The whole-object saves (a weblog's settings, its menu, a template, the stylesheet) that answer a stale `expectedVersion`. */
+export type VersionConflict = 'weblog.changed' | 'menu.changed' | 'template.changed' | 'stylesheet.changed';
+
+/** The server's current version when `error` is the given stale whole-object save; otherwise undefined. */
+export function conflictVersion(error: unknown, code: VersionConflict): string | undefined {
+  return error instanceof ApiError && error.status === 409 && error.code === code ? error.currentVersion : undefined;
+}

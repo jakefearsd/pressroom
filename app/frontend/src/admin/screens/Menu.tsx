@@ -7,6 +7,7 @@ import { usePages } from '../api/pages';
 import { useCategories } from '../api/listQueries';
 import { ApiError } from '../api/problem';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ConflictPanel, conflictVersion } from '../components/ConflictPanel';
 import { EmptyState } from '../components/EmptyState';
 import { Markup, markupArg } from '../components/Markup';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -143,6 +144,11 @@ export function Menu() {
   const [errors, setErrors] = useState<string[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // The version the draft was started from, kept while the draft lives: a background refresh of the menu must not
+  // move it, or the save would overwrite the change it was meant to catch.
+  const [base, setBase] = useState<string | undefined>(undefined);
+  // The version now stored, after a save the server refused because the menu changed elsewhere.
+  const [stale, setStale] = useState<string | null>(null);
 
   const current = draft ?? saved;
   const parents = useMemo(
@@ -155,6 +161,9 @@ export function Menu() {
   const leave = useLeavePrompt(dirty);
 
   const edit = (rows: Row[]) => {
+    if (draft === null) {
+      setBase(menu.data?.version);
+    }
     setDraft(rows);
     setMessages([]);
     setErrors([]);
@@ -164,7 +173,8 @@ export function Menu() {
     edit(current.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   };
 
-  const save = async () => {
+  // `overwrite` is the stored version from a conflict: sending it makes this write the one that wins.
+  const save = async (overwrite?: string) => {
     const found = new Map<number, RowErrors>();
     current.forEach((row, index) => {
       const refused = checkRow(t, row);
@@ -179,23 +189,51 @@ export function Menu() {
       return;
     }
     setSaving(true);
+    setStale(null);
     try {
+      const expectedVersion = overwrite ?? base ?? menu.data?.version;
       const stored = await call(api.PUT('/v1/weblogs/{handle}/menu', {
-        params: { path: { handle } }, body: { items: current.map(itemOf) }
+        params: { path: { handle } },
+        body: { items: current.map(itemOf), ...(expectedVersion === undefined ? {} : { expectedVersion }) }
       }));
       queries.setQueryData(['menu', handle], stored);
       setDraft(null);
+      setBase(undefined);
       setRowErrors(new Map());
       setErrors([]);
       setMessages([t('weblogMenu.saved')]);
     } catch (error) {
-      if (error instanceof ApiError) {
+      const newer = conflictVersion(error, 'menu.changed');
+      if (newer !== undefined) {
+        setRowErrors(new Map());
+        setErrors([]);
+        setStale(newer);
+      } else if (error instanceof ApiError) {
         const sorted = sortProblem(error, current.length);
         setRowErrors(sorted.byRow);
         setErrors(sorted.byRow.size > 0 ? [t('weblogMenu.problems'), ...sorted.rest] : sorted.rest);
       } else {
         setErrors([error instanceof Error ? error.message : String(error)]);
       }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Discards the draft and shows the menu as it is stored now.
+  const loadTheirs = async () => {
+    setSaving(true);
+    try {
+      const theirs = await call(api.GET('/v1/weblogs/{handle}/menu', { params: { path: { handle } } }));
+      queries.setQueryData(['menu', handle], theirs);
+      setDraft(null);
+      setBase(undefined);
+      setStale(null);
+      setRowErrors(new Map());
+      setErrors([]);
+      setMessages([t('conflict.loaded')]);
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : String(error)]);
     } finally {
       setSaving(false);
     }
@@ -211,6 +249,11 @@ export function Menu() {
       <PageTitle>{t('weblogMenu.title')}</PageTitle>
       <p className="subtitle"><Markup text={t('weblogMenu.subtitle', markupArg(handle))} /></p>
       <ProblemBanner messages={messages} errors={errors} error={menu.error} onRetry={retryOf(menu)} />
+      {stale === null ? null : (
+        <ConflictPanel message={t('conflict.menu')} busy={saving}
+                       onLoadTheirs={() => { void loadTheirs(); }}
+                       onOverwrite={() => { void save(stale); }} />
+      )}
       <div id="menu-screen">
         <PendingLine query={menu} />
         {ready ? (

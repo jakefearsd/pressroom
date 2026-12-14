@@ -5,6 +5,7 @@ import { call } from '../api/client';
 import { ApiError } from '../api/problem';
 import { useMeta, useWeblog, useWeblogBusinesses, useWeblogOptions, useWeblogPages } from '../api/queries';
 import type { components } from '../api/schema';
+import { ConflictPanel, conflictVersion } from '../components/ConflictPanel';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { Rich, escapeArg } from '../components/Rich';
 import { useApi, useBoot } from '../context';
@@ -224,8 +225,22 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
     onError: () => { setMessage([]); }
   });
 
+  // A stale save: re-read the weblog and show it, dropping what was typed.
+  const loadTheirs = useMutation({
+    mutationFn: () => call(api.GET('/v1/weblogs/{handle}', { params: { path: { handle } } })),
+    onSuccess: (view) => {
+      save.reset();
+      setLocal(null);
+      setSaved(view);
+      setValues(valuesOf(view));
+      setMessage([t('conflict.loaded')]);
+      queries.setQueryData(['weblog', handle], view);
+    }
+  });
+
   const leave = useLeavePrompt(buildPatch(valuesOf(saved), values) !== null);
-  const error: unknown = local ?? save.error;
+  const error: unknown = local ?? save.error ?? loadTheirs.error;
+  const currentVersion = conflictVersion(error, 'weblog.changed');
   const fields = useFieldErrors(error, idFor);
   const set = <K extends keyof Values>(key: K) => (value: Values[K]) => { setValues((v) => ({ ...v, [key]: value })); };
   const bind = (key: keyof Values & string, baseClass = 'form-control') => ({
@@ -253,6 +268,12 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const siteSpace = handle === boot.site.siteSpaceHandle;
   const maxEntries = meta.data?.maxEntriesPerPage;
 
+  // The version the form was read with rides along (omitted only when the server sent none), so a save over
+  // someone else's change is refused instead of overwriting it; Save mine anyway sends the stored one.
+  const send = (patch: WeblogPatch, expectedVersion: string | undefined) => {
+    save.mutate(expectedVersion === undefined ? patch : { ...patch, expectedVersion });
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setLocal(null);
@@ -272,7 +293,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
       setMessage([t('websiteSettings.savedChanges')]);
       return;
     }
-    save.mutate(patch);
+    send(patch, saved.version);
   };
 
   // What readers get is about the stored blog, never about what is typed but not yet saved.
@@ -283,7 +304,18 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
       {leave.dialog}
       <p className="subtitle"><Rich text={t('websiteSettings.subtitle', escapeArg(handle))} /></p>
       {message.length > 0 ? <ProblemBanner messages={message} /> : null}
-      <FormProblem error={error} controls={(f) => document.getElementById(idFor(f)) !== null} />
+      {currentVersion === undefined
+        ? <FormProblem error={error} controls={(f) => document.getElementById(idFor(f)) !== null} />
+        : (
+          <ConflictPanel message={t('conflict.weblog')} busy={save.isPending || loadTheirs.isPending}
+                         onLoadTheirs={() => { loadTheirs.mutate(); }}
+                         onOverwrite={() => {
+                           const patch = buildPatch(valuesOf(saved), values);
+                           if (patch !== null) {
+                             send(patch, currentVersion);
+                           }
+                         }} />
+        )}
       {businessesUnavailable ? <ProblemBanner errors={[t('websiteSettings.business.listUnavailable')]} /> : null}
       {!siteSpace && frontPagesUnavailable ? <ProblemBanner errors={[t('weblogSettings.frontDoor.unavailable')]} /> : null}
       <form className="settings-grid form-stacked" onSubmit={submit} noValidate>

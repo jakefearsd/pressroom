@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ConflictPanel, conflictHash } from '../../../src/admin/components/ConflictPanel';
+import { ConflictPanel, conflictHash, conflictVersion } from '../../../src/admin/components/ConflictPanel';
 import { ApiError } from '../../../src/admin/api/problem';
 import { renderInApp } from '../support';
 
@@ -49,5 +49,16 @@ describe('conflictHash', () => {
     expect(conflictHash(new ApiError(409, 'entry.changed', 'changed', []), 'entry.changed')).toBeUndefined();
     expect(conflictHash(new Error('x'), 'entry.changed')).toBeUndefined();
     expect(conflictHash(null, 'entry.changed')).toBeUndefined();
+  });
+});
+
+describe('conflictVersion', () => {
+  it('returns the current version only for the named whole-object conflict code', () => {
+    const menu = new ApiError(409, 'menu.changed', 'changed', [], undefined, 'v9');
+    expect(conflictVersion(menu, 'menu.changed')).toBe('v9');
+    expect(conflictVersion(menu, 'weblog.changed')).toBeUndefined();
+    expect(conflictVersion(new ApiError(409, 'menu.changed', 'changed', []), 'menu.changed')).toBeUndefined();
+    expect(conflictVersion(new Error('x'), 'menu.changed')).toBeUndefined();
+    expect(conflictVersion(null, 'menu.changed')).toBeUndefined();
   });
 });

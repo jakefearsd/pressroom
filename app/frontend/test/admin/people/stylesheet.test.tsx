@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { API, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
+import { API, calls, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
 import { leavePromptTests } from '../screens/leavePrompt';
+import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
 
 let view: Record<string, unknown>;
 const own = { exists: true, customTheme: false, sharedThemeStylesheet: true, contents: 'body{}', lastModified: '2026-01-01T00:00:00Z' };
@@ -132,6 +133,74 @@ describe('Stylesheet screen', () => {
     world.permission = 'POST';
     open('/weblogs/alpha/stylesheet');
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
+  });
+});
+
+describe('Stylesheet: a save refused because the stylesheet changed elsewhere', () => {
+  let refused: boolean;
+  const conflict = async () => {
+    const user = userEvent.setup();
+    view = { ...own, version: 'v1' };
+    refused = false;
+    server.use(http.put(`${API}/weblogs/alpha/stylesheet`, async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      if (!refused) {
+        refused = true;
+        return HttpResponse.json({ status: 409, code: 'stylesheet.changed', detail: 'The stylesheet changed.', currentVersion: 'v2' },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+      }
+      return HttpResponse.json({ ...own, contents: body['contents'], version: 'v3', lastModified: '2026-04-04T00:00:00Z' });
+    }));
+    open('/weblogs/alpha/stylesheet');
+    const source = await screen.findByLabelText('Stylesheet source');
+    await user.clear(source);
+    await user.type(source, 'p{{}');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('This stylesheet was changed elsewhere since you opened it.');
+    return user;
+  };
+  const puts = () => calls.filter((c) => c.method === 'PUT').map((c) => c.body as Record<string, unknown>);
+
+  it('sends the version the stylesheet was read with', async () => {
+    const user = userEvent.setup();
+    view = { ...own, version: 'v1' };
+    server.use(http.put(`${API}/weblogs/alpha/stylesheet`, () => HttpResponse.json({ ...own, version: 'v2' })));
+    open('/weblogs/alpha/stylesheet');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await screen.findByText('Stylesheet saved.');
+    expect(writes()[0]?.body).toEqual({ contents: 'body{}', expectedVersion: 'v1' });
+  });
+
+  it('shows the conflict panel in place of the banner and keeps what was typed', async () => {
+    await conflict();
+    expect(screen.getByLabelText('Stylesheet source')).toHaveValue('p{}');
+    expect(screen.queryByText('The stylesheet changed.')).toBeNull();
+  });
+
+  it('Compare sets the stored CSS against mine', async () => {
+    const user = await conflict();
+    view = { ...own, contents: 'theirs{}', version: 'v2' };
+    await user.click(screen.getByRole('button', { name: 'Compare' }));
+    expect(await screen.findByText('-theirs{}', { selector: '.diff-removed' })).toBeInTheDocument();
+    expect(screen.getByText('+p{}', { selector: '.diff-added' })).toBeInTheDocument();
+  });
+
+  it('Load theirs shows the stored CSS, dropping my edit and the local draft', async () => {
+    const user = await conflict();
+    view = { ...own, contents: 'theirs{}', version: 'v2', lastModified: '2026-05-05T00:00:00Z' };
+    await user.click(screen.getByRole('button', { name: 'Load theirs' }));
+    await waitFor(() => { expect(screen.getByLabelText('Stylesheet source')).toHaveValue('theirs{}'); });
+    expect(screen.queryByText('This stylesheet was changed elsewhere since you opened it.')).toBeNull();
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith(APP_DRAFT_PREFIX))).toEqual([]);
+    expect(puts()).toHaveLength(1);
+  });
+
+  it('Save mine anyway sends my CSS again against the version now stored', async () => {
+    const user = await conflict();
+    await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+    await screen.findByText('Stylesheet saved.');
+    expect(puts()[1]).toEqual({ contents: 'p{}', expectedVersion: 'v2' });
+    expect(screen.queryByText('This stylesheet was changed elsewhere since you opened it.')).toBeNull();
   });
 });
 

@@ -13,8 +13,11 @@ export class ApiError extends Error {
   readonly fieldErrors: readonly FieldError[];
   /** On an entry-changed or page-changed 409: the hash of the text now stored (the next write's expectedContentHash). */
   readonly currentContentHash: string | undefined;
+  /** On a weblog.changed, menu.changed, template.changed or stylesheet.changed 409: the version now stored (the next write's expectedVersion). */
+  readonly currentVersion: string | undefined;
 
-  constructor(status: number, code: string, detail: string, fieldErrors: readonly FieldError[], currentContentHash?: string) {
+  constructor(status: number, code: string, detail: string, fieldErrors: readonly FieldError[], currentContentHash?: string,
+    currentVersion?: string) {
     super(detail === '' ? `${code} (${String(status)})` : detail);
     this.name = 'ApiError';
     this.status = status;
@@ -22,6 +25,7 @@ export class ApiError extends Error {
     this.detail = detail;
     this.fieldErrors = fieldErrors;
     this.currentContentHash = currentContentHash;
+    this.currentVersion = currentVersion;
   }
 
   /** Every message a person should read: the detail, then each field's message, none twice (a one-field refusal's detail is its message). */
@@ -58,5 +62,5 @@ function fieldErrors(value: unknown): FieldError[] {
 export function toApiError(status: number, body: unknown): ApiError {
   const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   return new ApiError(status, text(record['code']) || `http.${String(status)}`, text(record['detail']),
-    fieldErrors(record['errors']), text(record['currentContentHash']) || undefined);
+    fieldErrors(record['errors']), text(record['currentContentHash']) || undefined, text(record['currentVersion']) || undefined);
 }

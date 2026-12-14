@@ -1,10 +1,14 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useParams } from 'react-router';
 import { useTemplate, useUpdateTemplate, type TemplateView, type TemplateWrite } from '../../api/people';
+import { call } from '../../api/client';
 import { useWeblog } from '../../api/queries';
+import { ConflictPanel, conflictVersion } from '../../components/ConflictPanel';
 import { Markup, markupArg } from '../../components/Markup';
 import { ProblemBanner } from '../../components/ProblemBanner';
+import { useApi } from '../../context';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
@@ -41,6 +45,8 @@ function TemplateLoader({ handle, id }: { handle: string; id: string }) {
 
 function TemplateForm({ handle, template }: { handle: string; template: TemplateView }) {
   const t = useT();
+  const api = useApi();
+  const queries = useQueryClient();
   const update = useUpdateTemplate(handle, template.id);
   const weblog = useWeblog(handle);
   const custom = template.action === 'CUSTOM';
@@ -58,9 +64,36 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
   const [saved, setSaved] = useState<string[]>([]);
   const snapshot = JSON.stringify([name, description, link, contents, hidden, navbar, autoType, manualType]);
   const [baseline, setBaseline] = useState(snapshot);
+  // The version the template was read with; a save sends it, so it is refused if someone changed the template since.
+  const [version, setVersion] = useState(template.version);
   const leave = useLeavePrompt(snapshot !== baseline);
   const keeper = useDraftKeeper(`template:${handle}:${template.id}`, contents);
-  const fields = useFieldErrors(update.error, (field) => FIELD_IDS[field] ?? field);
+  const stale = conflictVersion(update.error, 'template.changed');
+  const fields = useFieldErrors(stale === undefined ? update.error : null, (field) => FIELD_IDS[field] ?? field);
+
+  const readTheirs = () => call(api.GET('/v1/weblogs/{handle}/templates/{id}', { params: { path: { handle, id: template.id } } }));
+  // Discards what is typed (and the local draft) and shows the template as it is stored now.
+  const loadTheirs = useMutation({
+    mutationFn: readTheirs,
+    onSuccess: (theirs) => {
+      update.reset();
+      keeper.clear();
+      queries.setQueryData(['template', handle, template.id], theirs);
+      const type = theirs.contentType ?? '';
+      setName(theirs.name);
+      setDescription(theirs.description ?? '');
+      setLink(theirs.link ?? '');
+      setContents(theirs.contents ?? '');
+      setHidden(theirs.hidden);
+      setNavbar(theirs.navbar);
+      setAutoType(type === '');
+      setManualType(type);
+      setBaseline(JSON.stringify([theirs.name, theirs.description ?? '', theirs.link ?? '', theirs.contents ?? '',
+        theirs.hidden, theirs.navbar, type === '', type]));
+      setVersion(theirs.version);
+      setSaved([t('conflict.loaded')]);
+    }
+  });
 
   const advancedOpen = advanced || fields.invalid('contentType');
   const address = weblogAddress(weblog.data?.absoluteUrl);
@@ -68,6 +101,10 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
 
   const save = (event: FormEvent) => {
     event.preventDefault();
+    send(version);
+  };
+
+  const send = (expectedVersion: string | undefined) => {
     setSaved([]);
     const body: TemplateWrite = { contents };
     if (!required) {
@@ -82,10 +119,14 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
       body.navbar = navbar;
       body.contentType = autoType ? '' : manualType;
     }
+    if (expectedVersion !== undefined) {
+      body.expectedVersion = expectedVersion;
+    }
     update.mutate(body, {
       onSuccess: (view) => {
         keeper.clear();
         setBaseline(snapshot);
+        setVersion(view.version);
         setSaved([t('pageForm.save.success', view.name)]);
       }
     });
@@ -101,7 +142,13 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
     <>
       {leave.dialog}
       <PageTitle>{t('pagesForm.title')}</PageTitle>
-      <ProblemBanner messages={saved} error={bannerError(update.error)} />
+      <ProblemBanner messages={saved} error={bannerError(stale === undefined ? update.error ?? loadTheirs.error : loadTheirs.error)} />
+      {stale === undefined ? null : (
+        <ConflictPanel message={t('conflict.template')} busy={update.isPending || loadTheirs.isPending}
+                       onLoadTheirs={() => { loadTheirs.mutate(); }}
+                       compare={async () => ({ theirs: (await readTheirs()).contents ?? '', mine: contents })}
+                       onOverwrite={() => { send(stale); }} />
+      )}
       <p className="subtitle"><Markup text={t('pageForm.subtitle', markupArg(template.name), markupArg(handle))} /></p>
       <p className="pagetip">{required ? t('pageForm.tip.required') : t('pageForm.tip')}</p>
       <form id="template" className="form-stacked" onSubmit={save}>

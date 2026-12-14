@@ -16,10 +16,14 @@ const SAVED = [
   { kind: 'URL', label: 'Booking', url: 'https://book.example.com/' }
 ];
 
+/** What GET .../menu answers now: a test changes it to play someone else saving first. */
+let served: { items: object[]; version?: string } = { items: SAVED };
+
 const serve = (items: object[] = SAVED) => {
+  served = { ...served, items };
   server.use(
     http.get(`${API}/me`, () => HttpResponse.json({ ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }] })),
-    http.get(`${API}/weblogs/:handle/menu`, () => HttpResponse.json({ items })),
+    http.get(`${API}/weblogs/:handle/menu`, () => HttpResponse.json(served)),
     http.get(`${API}/weblogs/:handle/categories`, () => HttpResponse.json([
       { id: 'c1', name: 'Hotels', description: '' }, { id: 'c2', name: 'Trails', description: '' }])),
     writing('put', '/weblogs/alpha/menu', async (request) => HttpResponse.json(await request.json()))
@@ -217,6 +221,61 @@ describe('Menu', () => {
     renderRoutes(appRoutes, '/weblogs/alpha/menu', { boot: editorBoot });
     expect(await screen.findByRole('heading', { level: 1, name: 'Menu' })).toBeInTheDocument();
     expect(document.getElementById('menu-screen')).not.toBeNull();
+  });
+});
+
+describe('Menu: a save refused because the menu changed elsewhere', () => {
+  let refused: boolean;
+  beforeEach(() => { served = { items: SAVED, version: 'v1' }; refused = false; });
+  const stale = () => server.use(writing('put', '/weblogs/alpha/menu', async (request) => {
+    if (!refused) {
+      refused = true;
+      return HttpResponse.json({ status: 409, code: 'menu.changed', detail: 'The menu changed.', currentVersion: 'v2' },
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } });
+    }
+    return HttpResponse.json({ ...(await request.json() as object), version: 'v3' });
+  }));
+  const conflict = async () => {
+    const { user } = await open();
+    stale();
+    await waitFor(() => { expect(rows()).toHaveLength(4); });
+    await user.type(within(row(3)).getByLabelText('Label'), 'x');
+    await user.click(document.getElementById('menuSave') as HTMLElement);
+    await screen.findByText('This menu was changed elsewhere since you opened it.');
+    return user;
+  };
+
+  it('sends the version the menu was read with', async () => {
+    const { user } = await open();
+    await waitFor(() => { expect(rows()).toHaveLength(4); });
+    await user.type(within(row(3)).getByLabelText('Label'), 'x');
+    await user.click(document.getElementById('menuSave') as HTMLElement);
+    await screen.findByText('Menu saved.');
+    expect(sentBody()[0]).toMatchObject({ expectedVersion: 'v1' });
+  });
+
+  it('shows the conflict panel in place of the banner and keeps the edit', async () => {
+    await conflict();
+    expect(within(row(3)).getByLabelText('Label')).toHaveValue('Bookingx');
+    expect(screen.getByRole('button', { name: 'Save mine anyway' })).toBeInTheDocument();
+  });
+
+  it('Load theirs reads the menu again and drops my edit', async () => {
+    const user = await conflict();
+    served = { items: [{ kind: 'POSTS' }], version: 'v2' };
+    await user.click(screen.getByRole('button', { name: 'Load theirs' }));
+    await waitFor(() => { expect(rows()).toHaveLength(1); });
+    expect(screen.queryByText('This menu was changed elsewhere since you opened it.')).toBeNull();
+    expect(document.getElementById('menuSave')).toHaveAttribute('hidden');
+    expect(sentBody()).toHaveLength(1);
+  });
+
+  it('Save mine anyway sends the same items against the version now stored', async () => {
+    const user = await conflict();
+    await user.click(screen.getByRole('button', { name: 'Save mine anyway' }));
+    await screen.findByText('Menu saved.');
+    expect(sentBody()[1]).toEqual({ items: sentBody()[0]?.items, expectedVersion: 'v2' });
+    expect(screen.queryByText('This menu was changed elsewhere since you opened it.')).toBeNull();
   });
 });
 
