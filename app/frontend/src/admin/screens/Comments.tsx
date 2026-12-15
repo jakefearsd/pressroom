@@ -159,7 +159,7 @@ function CommentRows({ handle, status, comments: listed }: { handle: string; sta
                           {c.reply !== undefined && c.reply !== '' ? (
                             <div className="ms-3 mt-2">
                               <span className="status-pill">{t('comments.author')}</span>{' '}
-                              <span style={{ whiteSpace: 'pre-wrap' }}>{replyBodies.get(id) ?? ''}</span>
+                              <span style={{ whiteSpace: 'pre-wrap' }}>{c.replyBody ?? replyBodies.get(id) ?? ''}</span>
                             </div>
                           ) : null}
                           {c.status === 'PUBLISHED' && c.replyTo === undefined && (c.reply === undefined || c.reply === '') ? (

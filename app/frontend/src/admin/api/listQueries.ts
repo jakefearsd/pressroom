@@ -102,6 +102,8 @@ export function useComments(handle: string, filters: CommentFilters) {
         path: { handle },
         query: {
           status: filters.status,
+          // The reply's text rides on its parent (replyBody); a reply row of its own would only shrink the page.
+          topLevel: true,
           ...(present(filters.entryId) === undefined ? {} : { entryId: filters.entryId as string }),
           offset: filters.offset,
           limit: COMMENTS_PAGE

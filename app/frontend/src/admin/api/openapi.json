@@ -7598,6 +7598,10 @@
           },
           "reply" : {
             "type" : "string"
+          },
+          "replyBody" : {
+            "type" : "string",
+            "description" : "The text of the reply named by reply, so a screen can show it without the reply being in the same list (a hidden parent, another page); absent when there is no reply."
           }
         }
       },
@@ -9569,6 +9573,10 @@
           },
           "reply" : {
             "type" : "string"
+          },
+          "replyBody" : {
+            "type" : "string",
+            "description" : "The text of the reply named by reply; absent when there is no reply."
           },
           "weblog" : {
             "$ref" : "#/components/schemas/QueueWeblog",

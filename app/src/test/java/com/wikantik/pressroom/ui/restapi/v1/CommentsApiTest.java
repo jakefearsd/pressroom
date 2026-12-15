@@ -260,6 +260,7 @@ class CommentsApiTest {
         assertEquals("Rea der", v.get("authorDisplayName").asString());
         assertFalse(v.get("authorIsOwner").asBoolean());
         assertEquals("c2", v.get("reply").asString(), "a reply of any status is named");
+        assertEquals("thanks", v.get("replyBody").asString(), "and its text rides along, whatever list the reply is in");
         assertTrue(v.hasNonNull("created"));
         assertTrue(v.hasNonNull("statusChanged"));
         assertEquals("c1", json(ok(get(BASE + "/c2").requestAttr("actionWeblog", weblog))).get("replyTo").asString());

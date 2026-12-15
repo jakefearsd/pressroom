@@ -44,7 +44,10 @@ public final class CommentDtos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CommentView(String id, String entryId, String entryTitle, String status, String body,
             Instant created, Instant statusChanged, String authorUserName,
-            String authorDisplayName, boolean authorIsOwner, String replyTo, String reply) {
+            String authorDisplayName, boolean authorIsOwner, String replyTo, String reply,
+            @Schema(description = "The text of the reply named by reply, so a screen can show it without the reply "
+                    + "being in the same list (a hidden parent, another page); absent when there is no reply.")
+            String replyBody) {
     }
 
     public record CommentPage(
@@ -75,6 +78,8 @@ public final class CommentDtos {
     public record QueueComment(String id, String entryId, String entryTitle, String status, String body,
             Instant created, Instant statusChanged, String authorUserName,
             String authorDisplayName, boolean authorIsOwner, String replyTo, String reply,
+            @Schema(description = "The text of the reply named by reply; absent when there is no reply.")
+            String replyBody,
             @Schema(description = "The blog the comment is on.", requiredMode = Schema.RequiredMode.REQUIRED)
             QueueWeblog weblog, String entryPermalink) {
     }
@@ -117,14 +122,15 @@ public final class CommentDtos {
                 author == null ? null : author.getScreenName(),
                 c.isAuthorIsOwner(),
                 c.getReplyTo() == null ? null : c.getReplyTo().getId(),
-                c.getReply() == null ? null : c.getReply().getId());
+                c.getReply() == null ? null : c.getReply().getId(),
+                c.getReply() == null ? null : (c.getReply().getBody() == null ? "" : c.getReply().getBody()));
     }
 
     public static QueueComment toQueue(ReaderComment c, String weblogName, String entryPermalink) {
         CommentView v = toView(c);
         return new QueueComment(v.id(), v.entryId(), v.entryTitle(), v.status(), v.body(), v.created(),
                 v.statusChanged(), v.authorUserName(), v.authorDisplayName(), v.authorIsOwner(), v.replyTo(),
-                v.reply(), new QueueWeblog(c.getEntry().getWebsite().getHandle(), weblogName), entryPermalink);
+                v.reply(), v.replyBody(), new QueueWeblog(c.getEntry().getWebsite().getHandle(), weblogName), entryPermalink);
     }
 
     private static Instant instant(Date date) {

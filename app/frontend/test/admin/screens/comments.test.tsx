@@ -5,7 +5,7 @@ import { useMyWeblogs } from '../../../src/admin/api/queries';
 import { Comments } from '../../../src/admin/screens/Comments';
 import { BLOG, meHandler, problem, renderScreen, server, useMockApi, whereIs } from './harness';
 
-const COMMENTS = [
+const COMMENTS: Array<Record<string, unknown>> = [
   { id: 'c1', entryId: 'e1', entryTitle: 'First post', status: 'PENDING', body: 'Nice <b>post</b>\nsecond line',
     created: '2026-03-01T09:30:00Z', authorUserName: 'reader1', authorDisplayName: 'Rita Reader', authorIsOwner: false },
   { id: 'c2', entryId: 'e2', entryTitle: 'Other', status: 'PUBLISHED', body: 'Published one',
@@ -33,6 +33,15 @@ const rowOf = async (name: string) => (await screen.findByText(name)).closest('t
 describe('Comments', () => {
   useMockApi();
   beforeEach(() => { requests.length = 0; server.use(meHandler('POST'), list()); });
+
+  it('shows a reply from the comment itself when the reply row is in no list (a hidden parent, another page)', async () => {
+    server.use(list([{ id: 'h1', entryId: 'e1', entryTitle: 'First post', status: 'HIDDEN', body: 'Parent', reply: 'r1',
+      replyBody: 'Answer from the owner', created: '2026-03-01T09:30:00Z', authorUserName: 'a', authorDisplayName: 'Hidden Parent', authorIsOwner: false }]));
+    show('/weblogs/blog/comments?status=HIDDEN');
+    const row = await rowOf('Hidden Parent');
+    expect(within(row).getByText('Answer from the owner')).toBeInTheDocument();
+    expect(requests[0]?.searchParams.get('topLevel')).toBe('true');
+  });
 
   it('emits its list marker with comments and without (the browser route sweep waits for it)', async () => {
     show();
