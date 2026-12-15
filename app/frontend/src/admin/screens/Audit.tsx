@@ -55,7 +55,7 @@ function SeoList({ handle, audit, offset, hrefFor }: { handle: string; audit: Se
   const t = useT();
   const total = audit.total ?? audit.entries.length;
   const counts = Object.entries(audit.counts ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  if (audit.entries.length === 0 && offset === 0) {
+  if (audit.entries.length === 0) {
     return <EmptyState title={t('audit.seo.empty.title')} body={t('audit.seo.empty.body')} />;
   }
   return (
