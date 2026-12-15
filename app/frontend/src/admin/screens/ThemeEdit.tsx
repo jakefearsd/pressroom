@@ -11,7 +11,7 @@ import { useApi, useBoot } from '../context';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
 import { useSiteSpaceAllowed } from '../routes/access';
-import { invalidateThemes, invalidateWeblog } from '../api/invalidate';
+import { invalidateMe, invalidateThemes, invalidateWeblog } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 type WeblogThemes = components['schemas']['WeblogThemes'];
@@ -95,7 +95,7 @@ function ThemeForm({ handle, data, siteSpace }: { handle: string; data: WeblogTh
       setProposedTheme('');
       setProposedType('');
       setImportTheme(false);
-      await Promise.all([invalidateThemes(queries, handle), invalidateWeblog(queries, handle)]);
+      await Promise.all([invalidateThemes(queries, handle), invalidateWeblog(queries, handle), invalidateMe(queries)]);
     },
     onError: () => { setMessages([]); }
   });

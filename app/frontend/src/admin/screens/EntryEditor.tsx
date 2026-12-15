@@ -277,12 +277,24 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     }
   };
 
-  const adopt = (view: EntryView, next: Notice) => {
+  const latestForm = useLatest(form);
+  /**
+   * `sent` is the form a save posted. Every field takes the server's reply except those the author changed since the
+   * send: their typing stays (and stays unsaved), while what the server derived (a stamped publish time) is adopted.
+   */
+  const adopt = (view: EntryView, next: Notice, sent?: EntryForm) => {
     const fresh = formFromEntry(view, tz);
+    const live = latestForm.current;
+    const merged: EntryForm = sent === undefined ? fresh : Object.fromEntries(Object.keys(fresh).map((key) => {
+      const k = key as keyof EntryForm;
+      return [k, JSON.stringify(live[k]) === JSON.stringify(sent[k]) ? fresh[k] : live[k]];
+    })) as unknown as EntryForm;
     setServer(view);
-    setForm(fresh);
     setBaseline(JSON.stringify(fresh));
-    setSaveTick((n) => n + 1);
+    setForm(merged);
+    if (JSON.stringify(merged) === JSON.stringify(fresh)) {
+      setSaveTick((n) => n + 1);
+    }
     setNotice(next);
     queries.setQueryData(entryKey(handle, view.id ?? ''), view);
     void invalidateEntryRevisions(queries, handle, view.id ?? '');
@@ -296,6 +308,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
   const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
     lastIntent.current = intent;
+    const sentForm = form;
     // An overwrite diffs against the stored copy as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
     const original = overwriteHash !== undefined && server !== undefined
       ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))
@@ -322,7 +335,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     const updated = await call(api.PATCH('/v1/weblogs/{handle}/entries/{id}', {
       params: { path: { handle, id: server.id ?? '' } }, body
     }));
-    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' });
+    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' }, sentForm);
     refreshEntries();
   }, 'save');
 
@@ -498,7 +511,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                             settingsHref={settingsHref} sending={busy} onSend={sendNewsletter} />
           ) : null}
           {server === undefined ? null : (
-            <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }}
+            <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }} dirty={dirty}
                            onKeep={(r, kept) => { void keep(r, kept); }} />
           )}
           {server === undefined ? null : (

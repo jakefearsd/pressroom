@@ -76,6 +76,13 @@ describe('Audit', () => {
     expect(await screen.findByText('Nothing to fix.')).toBeInTheDocument();
   });
 
+  it('says nothing needs fixing, not an empty table, when the page asked for is past the last entry', async () => {
+    server.use(http.get(`${BLOG}/audit/seo`, () => HttpResponse.json({ ...SEO, total: 25, entries: [], counts: {}, offset: 30, hasMore: false })));
+    show('/weblogs/blog/audit?offset=30');
+    expect(await screen.findByText('Nothing to fix.')).toBeInTheDocument();
+    expect(document.querySelector('#audit-seo-table')).toBeNull();
+  });
+
   it('shows a refused read with Try again', async () => {
     server.use(http.get(`${BLOG}/audit/seo`, () => problem(409, 'test.refused', 'Refused read')));
     show();

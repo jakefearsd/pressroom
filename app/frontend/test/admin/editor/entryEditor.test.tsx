@@ -174,6 +174,56 @@ describe('the entry editor: saving', () => {
     await waitFor(() => { expect(bodyOf('PATCH')['expectedContentHash']).toBe('h2'); });
   });
 
+  it('keeps what was typed while a save was on its way, and leaves the editor unsaved', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.patch(`${API}/weblogs/:handle/entries/:id`, async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      await gate;
+      return HttpResponse.json({ ...state.entry, ...body, contentHash: 'h2' });
+    }));
+    open('/weblogs/alpha/entries/e1');
+    await loaded();
+    await click('Save draft');
+    await typeInEditor(' more');
+    release();
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+    expect(cm().state.doc.toString()).toBe('Hello **Rome** more');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('after a publish answered while the author typed, takes the server\'s fields but keeps the typing, so the next save sends no clear of the publish time', async () => {
+    delete state.entry['pubTime'];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let calls = 0;
+    server.use(http.patch(`${API}/weblogs/:handle/entries/:id`, async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      calls += 1;
+      state.requests.push({ method: 'PATCH', path: '/weblogs/alpha/entries/e1', body, search: '' });
+      if (calls === 1) {
+        await gate;
+      }
+      return HttpResponse.json({ ...state.entry, ...body, status: 'PUBLISHED', pubTime: '2026-04-01T10:00:00Z', contentHash: `h${String(calls + 1)}` });
+    }));
+    open('/weblogs/alpha/entries/e1');
+    await loaded();
+    await click('Publish');
+    await typeInEditor(' more');
+    release();
+    await screen.findByRole('button', { name: 'Update' });
+    expect(cm().state.doc.toString()).toBe('Hello **Rome** more');
+    expect(screen.getByLabelText('Publish time')).toHaveValue('2026-04-01T12:00');
+    await click('Update');
+    await waitFor(() => { expect(calls).toBe(2); });
+    const second = bodyOf('PATCH');
+    expect(second['clear']).toBeUndefined();
+    expect(second).toMatchObject({ status: 'PUBLISHED', pubTime: '2026-04-01T12:00', text: 'Hello **Rome** more', expectedContentHash: 'h2' });
+    // Nothing is left unsaved once the second save is answered.
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(Object.keys(window.localStorage).filter((k) => k.includes(APP_DRAFT_PREFIX))).toEqual([]);
+  });
+
   it.each(['Save draft', 'Publish'])('refreshes the menu counts after %s, so drafts, scheduled and last published follow', async (button) => {
     open('/weblogs/alpha/entries/e1');
     await loaded();

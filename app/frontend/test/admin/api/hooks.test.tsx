@@ -1,9 +1,10 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { AppProviders } from '../../../src/admin/context';
 import { useWeblog, useWeblogBusinesses, useWeblogPages, useWeblogThemes } from '../../../src/admin/api/queries';
-import { useAllWeblogs } from '../../../src/admin/api/siteQueries';
+import { useMediaFile } from '../../../src/admin/api/media';
+import { useAllWeblogs, useSiteAction } from '../../../src/admin/api/siteQueries';
 import { useAgent, useSiteTokens, useUser, useUserWeblogs, useUsers } from '../../../src/admin/api/peopleQueries';
 import { ApiError } from '../../../src/admin/api/problem';
 import { editorBoot } from '../support';
@@ -109,5 +110,20 @@ describe('account queries', () => {
     const { result } = renderHook(() => useSiteTokens(true), { wrapper: net.wrapper });
     await waitFor(() => { expect(result.current.data).toEqual([]); });
     expect(net.seen[0]).toContain('all=true');
+  });
+});
+
+
+describe('site actions', () => {
+  it('regenerating renditions refreshes the weblog\'s media, so a crop is not sent with the old dimensions', async () => {
+    let reads = 0;
+    const net = network({
+      '/weblogs/alpha/media/m1': () => { reads += 1; return { body: { id: 'm1' } }; },
+      '/admin/weblogs/alpha/actions/regenerate-renditions': () => ({ status: 200, body: { count: 1 } })
+    });
+    const { result } = renderHook(() => ({ file: useMediaFile('alpha', 'm1'), action: useSiteAction() }), { wrapper: net.wrapper });
+    await waitFor(() => { expect(result.current.file.data).toBeDefined(); });
+    await act(async () => { await result.current.action.mutateAsync({ handle: 'alpha', action: 'regenerate-renditions' }); });
+    await waitFor(() => { expect(reads).toBe(2); });
   });
 });

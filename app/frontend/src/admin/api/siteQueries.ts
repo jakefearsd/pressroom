@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../context';
 import { call } from './client';
 import type { components } from './schema';
-import { invalidateAdminConfig, invalidateAdminRevisions, invalidateBusinesses, invalidateSiteConfig } from './invalidate';
+import { invalidateAdminConfig, invalidateAdminRevisions, invalidateBusinesses, invalidateMedia, invalidateSiteConfig } from './invalidate';
 
 export type BusinessView = components['schemas']['BusinessView'];
 export type BusinessWrite = components['schemas']['BusinessWrite'];
@@ -92,7 +92,10 @@ export function useAnalyticsStatus() {
 /** Flush the cache, rebuild the index or regenerate renditions on one weblog (each answers 202). */
 export function useSiteAction() {
   const api = useApi();
+  const queries = useQueryClient();
   return useMutation({
+    // Regenerated renditions change file dimensions: a crop sent with the old ones is refused as stale.
+    onSuccess: (_answer, { handle, action }) => action === 'regenerate-renditions' ? invalidateMedia(queries, handle) : undefined,
     mutationFn: ({ handle, action }: { handle: string; action: SiteAction }) => {
       const params = { params: { path: { handle } } };
       switch (action) {

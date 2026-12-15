@@ -45,6 +45,21 @@ describe('modal dialogs: focus', () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  it('cancels only the innermost dialog on Escape', async () => {
+    const user = userEvent.setup();
+    const outer = vi.fn();
+    const inner = vi.fn();
+    renderInApp(
+      <>
+        <ConfirmDialog title="Outer?" confirmLabel="Outer" onConfirm={vi.fn()} onCancel={outer} />
+        <ConfirmDialog title="Inner?" confirmLabel="Inner" onConfirm={vi.fn()} onCancel={inner} />
+      </>
+    );
+    await user.keyboard('{Escape}');
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
   it('keeps Tab inside the dialog: from the last button to the first, and back with Shift+Tab', async () => {
     const user = userEvent.setup();
     renderInApp(

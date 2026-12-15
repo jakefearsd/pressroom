@@ -130,6 +130,19 @@ describe('ThemeEdit', () => {
     expect(await screen.findByText('This weblog is using a custom theme.')).toBeInTheDocument();
   });
 
+  it('re-reads the account after a theme change, so the home links follow a custom theme', async () => {
+    let meReads = 0;
+    server.use(http.get(`${API}/me`, () => { meReads += 1; return HttpResponse.json(who); }));
+    const user = userEvent.setup();
+    await open();
+    await waitFor(() => { expect(meReads).toBeGreaterThan(0); });
+    const before = meReads;
+    await user.click(await screen.findByRole('radio', { name: /Custom theme/ }));
+    await user.click(screen.getByRole('button', { name: 'Use this theme' }));
+    await screen.findByText('This weblog is now using a custom theme.');
+    await waitFor(() => { expect(meReads).toBeGreaterThan(before); });
+  });
+
   it('with templates already there, importing is a choice (and not importing is the default)', async () => {
     const user = userEvent.setup();
     themes = { ...themes, firstCustomization: false };

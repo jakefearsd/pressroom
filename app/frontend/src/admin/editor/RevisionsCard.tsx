@@ -44,6 +44,8 @@ interface Props {
   busy: boolean;
   onDiff: (id: string) => Promise<RevisionDiff>;
   onRestore: (id: string) => void;
+  /** Unsaved edits a restore would replace: it asks first. */
+  dirty: boolean;
   onKeep: (id: string, kept: boolean) => void;
 }
 
@@ -70,11 +72,11 @@ function EntryDiff({ id, onDiff }: { id: string; onDiff: (id: string) => Promise
 }
 
 /** The entry editor's revisions card: the shared list over the entry's diff. */
-export function RevisionsCard({ revisions, busy, onDiff, onRestore, onKeep }: Props) {
+export function RevisionsCard({ revisions, busy, onDiff, onRestore, dirty, onKeep }: Props) {
   const t = useT();
   return (
     <SharedRevisionsCard kind="entry" title={t('weblogEdit.revisions')} tip={t('weblogEdit.revisionsTip')} revisions={revisions}
-                         busy={busy} renderDiff={(id) => <EntryDiff id={id} onDiff={onDiff} />} onRestore={onRestore} onKeep={onKeep} />
+                         busy={busy} renderDiff={(id) => <EntryDiff id={id} onDiff={onDiff} />} onRestore={onRestore} confirmRestore={dirty} onKeep={onKeep} />
   );
 }
 

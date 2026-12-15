@@ -206,6 +206,34 @@ describe('Media upload', () => {
     expect(await screen.findByText('Your upload was successful')).toBeInTheDocument();
   });
 
+  it('does not offer the URL import while an upload runs, so neither result replaces the other', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => { release = r; });
+    server.use(http.post(`${API}/weblogs/alpha/media`, async () => {
+      await held;
+      return HttpResponse.json({ created: 1, failed: 0, results: [{ status: 'created', file: file('up9') }] }, { status: 201 });
+    }));
+    open();
+    await choose(png('one.png'));
+    await userEvent.type(screen.getByLabelText('Web address of the file'), 'https://example.com/a.jpg');
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await screen.findByRole('button', { name: 'Uploading...' });
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
+    await act(async () => { release(); await held; });
+    expect(await screen.findByText('Your upload was successful')).toBeInTheDocument();
+  });
+
+  it('keeps the files picked when a URL is imported and the author uploads more', async () => {
+    open();
+    await choose(png('one.png'));
+    await userEvent.type(screen.getByLabelText('Web address of the file'), 'https://example.com/a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await screen.findByText('Your upload was successful');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload more' }));
+    await waitFor(() => { expect(document.getElementById('mediaChosenFiles')).toHaveTextContent('one.png'); });
+  });
+
   it('says which file the server refused and keeps the form for another try', async () => {
     state.uploadStatus = 'quota_exceeded';
     open();

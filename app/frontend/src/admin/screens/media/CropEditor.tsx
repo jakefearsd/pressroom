@@ -24,6 +24,7 @@ export function CropEditor({ src, width, height, busy, onApply }: {
   const setSelection = useCallback((el: HTMLElement | null) => { selection.current = el as (HTMLElement & SelectionElement) | null; }, []);
   const [ready, setReady] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [noSelection, setNoSelection] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -60,16 +61,18 @@ export function CropEditor({ src, width, height, busy, onApply }: {
 
   const apply = () => {
     const found = rect();
-    if (found !== null && found.width > 0 && found.height > 0) {
-      setConfirming(true);
-    }
+    const drawn = found !== null && found.width > 0 && found.height > 0;
+    setNoSelection(!drawn);
+    setConfirming(drawn);
   };
 
   const confirm = () => {
     setConfirming(false);
     const found = rect();
-    if (found !== null) {
+    if (found !== null && found.width > 0 && found.height > 0) {
       onApply(found);
+    } else {
+      setNoSelection(true);
     }
   };
 
@@ -92,6 +95,7 @@ export function CropEditor({ src, width, height, busy, onApply }: {
         </cropper-canvas>
       ) : null}
       <form id="cropForm" className="mt-2" onSubmit={(event) => { event.preventDefault(); apply(); }}>
+        {noSelection ? <p className="text-danger" role="alert">{t('mediaFileEdit.crop.noSelection')}</p> : null}
         <button type="submit" id="cropButton" className="btn btn-danger" disabled={busy}>
           {busy ? t('mediaFileEdit.crop.applying') : t('mediaFileEdit.crop.apply')}
         </button>

@@ -351,6 +351,8 @@ describe('Crop', () => {
     Object.assign(selection, { width: 0, height: 0 });
     await userEvent.click(screen.getByRole('button', { name: 'Apply crop' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('Drag a selection over the image first.');
+    expect(state.calls.some((c) => c.path === '/media/a/crop')).toBe(false);
   });
 
   it('shows a refused crop in place with the server detail', async () => {

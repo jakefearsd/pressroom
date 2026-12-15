@@ -28,7 +28,11 @@ export const invalidateEntryRevisions = (qc: QueryClient, handle: string, id: st
 export function invalidatePages(qc: QueryClient, handle: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: ['pages', handle] }),
-    qc.invalidateQueries({ queryKey: ['weblogPages', handle] })
+    qc.invalidateQueries({ queryKey: ['weblogPages', handle] }),
+    // Unpublishing or trashing the front or privacy page clears it on the weblog, and its settings version moves.
+    invalidateWeblog(qc, handle),
+    // Deleting a page for good removes the menu rows that pointed at it.
+    invalidateMenu(qc, handle)
   ]);
 }
 
@@ -40,7 +44,11 @@ export const invalidatePageRevisions = (qc: QueryClient, handle: string, pageId:
   qc.invalidateQueries({ queryKey: ['page-revisions', handle, pageId] });
 
 /** Media lists, folders and files of a weblog. */
-export const invalidateMedia = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['media', handle] });
+export const invalidateMedia = (qc: QueryClient, handle: string) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['media', handle] }),
+  // A deleted file used as the logo or favicon is cleared on the weblog, and its settings version moves.
+  invalidateWeblog(qc, handle)
+]);
 
 /** Reader comments: the moderation queue, the weblog's comments and the counts. */
 export function invalidateComments(qc: QueryClient, handle: string) {
@@ -51,7 +59,12 @@ export function invalidateComments(qc: QueryClient, handle: string) {
   ]);
 }
 
-export const invalidateCategories = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['categories', handle] });
+/** A weblog's menu (the database drops the rows of a deleted page or category). */
+export const invalidateMenu = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['menu', handle] });
+export const invalidateCategories = (qc: QueryClient, handle: string) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['categories', handle] }),
+  invalidateMenu(qc, handle)
+]);
 export const invalidateTemplates = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['templates', handle] });
 export const invalidateStylesheet = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['stylesheet', handle] });
 /** A weblog's redirect rules. */
@@ -66,16 +79,25 @@ export const invalidateWeblog = (qc: QueryClient, handle: string, refetch = true
 
 /** The signed-in account and its weblogs (a weblog created, removed or its settings saved). */
 export const invalidateMe = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['me'] });
-export const invalidateWeblogList = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['weblogs'] });
+/** Every weblog of the site, as the admin's pickers list them (site admin reads). */
+export const invalidateWeblogList = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['admin', 'weblogs'] });
 
 export const invalidateProfile = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['profile'] });
 export const invalidateMyTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['myTokens'] });
-export const invalidateUsers = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['users'] });
+export const invalidateUsers = (qc: QueryClient) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['users'] }),
+  // Setup's "create a user" step counts accounts.
+  qc.invalidateQueries({ queryKey: ['admin', 'accountCount'] })
+]);
 export const invalidateUser = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['user', userName] });
 export const invalidateUserWeblogs = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['userWeblogs', userName] });
 export const invalidateAgent = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['agent', userName] });
 export const invalidateSiteTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['siteTokens'] });
-export const invalidateBusinesses = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['admin', 'businesses'] });
+export const invalidateBusinesses = (qc: QueryClient) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['admin', 'businesses'] }),
+  // The weblog settings' business picker.
+  qc.invalidateQueries({ queryKey: ['weblogBusinesses'] })
+]);
 export const invalidateAdminRevisions = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['admin', 'revisions'] });
 
 /** The site configuration and the meta the chrome reads from it. */

@@ -79,7 +79,7 @@ describe('Profile', () => {
       screenName: 'Jake F', fullName: 'Jake Fear', emailAddress: 'jake@example.com', locale: 'de', timeZone: 'Europe/London' } }]);
   });
 
-  it('changes the password with the current one after saving the fields', async () => {
+  it('changes the password with the current one before saving the fields, so a refusal saves nothing', async () => {
     const user = userEvent.setup({ delay: null });
     server.use(
       http.patch(`${API}/me/profile`, recording(() => HttpResponse.json(profile))),
@@ -92,7 +92,7 @@ describe('Profile', () => {
     expect(screen.getByText('Passwords match')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => { expect(router.state.location.pathname).toBe('/'); });
-    expect(seen.filter((s) => s.method !== 'GET').map((s) => s.method)).toEqual(['PATCH', 'PUT']);
+    expect(seen.filter((s) => s.method !== 'GET').map((s) => s.method)).toEqual(['PUT', 'PATCH']);
     expect(seen.find((s) => s.method === 'PUT')?.body).toEqual({ currentPassword: 'oldpassword', newPassword: 'newpassword1' });
   });
 
@@ -135,10 +135,10 @@ describe('Profile', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
   });
 
-  it('shows a wrong current password on its field in the JSP wording, after the fields were saved', async () => {
+  it('shows a wrong current password on its field in the JSP wording, and saves no other field', async () => {
     const user = userEvent.setup({ delay: null });
     server.use(
-      http.patch(`${API}/me/profile`, () => HttpResponse.json(profile)),
+      http.patch(`${API}/me/profile`, recording(() => HttpResponse.json(profile))),
       http.put(`${API}/me/password`, () => problem(403, 'profile.currentPasswordWrong', 'The current password is not correct.'))
     );
     renderPeople('/profile', editorBoot);
@@ -152,6 +152,7 @@ describe('Profile', () => {
     await waitFor(() => { expect(current).toHaveFocus(); });
     expect(screen.getByRole('alert')).toHaveTextContent('To change your password, enter your current password correctly.');
     expect(screen.queryByRole('status')).toBeNull();
+    expect(seen.filter((s) => s.method === 'PATCH')).toEqual([]);
   });
 
   it('puts a too-short new password on the password field', async () => {

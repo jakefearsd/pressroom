@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { diffLines } from '../../../src/admin/editor/RevisionsCard';
 import { SEO_DESCRIPTION_MAX, SEO_DESCRIPTION_MIN, SEO_TITLE_MAX } from '../../../src/admin/editor/EntryRail';
 import { SHORTCODE_CARDS } from '../../../src/admin/editor/shortcodeCards';
-import { API, cm, lastRequest, open, problem, resetState, server, state } from './harness';
+import { API, cm, lastRequest, open, problem, resetState, server, state, typeInEditor } from './harness';
 
 beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
 afterEach(() => { server.resetHandlers(); });
@@ -90,6 +90,24 @@ describe('revisions', () => {
     expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/e1/revisions/r1/restore');
     expect(lastRequest('POST')?.body).toEqual({ expectedContentHash: 'h1' });
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Old title');
+    expect(cm().state.doc.toString()).toBe('old');
+  });
+
+  it('asks before a restore replaces unsaved edits, and touches nothing until the author agrees', async () => {
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await typeInEditor(' unsaved');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Restore' }))[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Your unsaved changes in the editor will be replaced by this revision.');
+    expect(state.requests.filter((r) => r.method === 'POST')).toEqual([]);
+    expect(cm().state.doc.toString()).toBe('Hello **Rome** unsaved');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(state.requests.filter((r) => r.method === 'POST')).toEqual([]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Restore' }))[0] as HTMLElement);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByText(/Restored\. The version you replaced is now itself a revision/)).toBeInTheDocument();
     expect(cm().state.doc.toString()).toBe('old');
   });
 
