@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConflictPanel, conflictHash, conflictVersion } from '../../../src/admin/components/ConflictPanel';
 import { ApiError } from '../../../src/admin/api/problem';
@@ -26,6 +26,18 @@ describe('ConflictPanel', () => {
     expect(screen.getByText('+mine', { selector: '.diff-added' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hide comparison' }));
     expect(screen.queryByText('-theirs', { selector: '.diff-removed' })).toBeNull();
+  });
+
+  it('does not reopen the comparison when it was hidden while still loading', async () => {
+    const user = userEvent.setup();
+    let resolve: (t: { theirs: string; mine: string }) => void = () => undefined;
+    const compare = () => new Promise<{ theirs: string; mine: string }>((r) => { resolve = r; });
+    renderInApp(<ConflictPanel {...props()} compare={compare} />);
+    await user.click(screen.getByRole('button', { name: 'Compare' }));
+    await user.click(screen.getByRole('button', { name: 'Hide comparison' }));
+    await act(async () => { resolve({ theirs: 'a', mine: 'b' }); await Promise.resolve(); });
+    expect(screen.queryByText('-a', { selector: '.diff-removed' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Compare' })).toBeInTheDocument();
   });
 
   it('says so when the server text cannot be read', async () => {

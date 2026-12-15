@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/problem';
 import { useT } from '../i18n/messages';
 import { lineDiff } from '../lib/lineDiff';
@@ -31,15 +31,18 @@ interface Props {
 export function ConflictPanel({ message, onLoadTheirs, onOverwrite, compare, busy = false }: Props) {
   const t = useT();
   const [view, setView] = useState<{ state: 'loading' } | { state: 'failed' } | { state: 'ready'; diff: string } | null>(null);
+  // Which Compare the answer belongs to: Hide moves it on, so a late answer is dropped.
+  const request = useRef(0);
   const toggle = () => {
+    const mine = ++request.current;
     if (view !== null) {
       setView(null);
       return;
     }
     setView({ state: 'loading' });
     compare?.().then(
-      (texts) => { setView({ state: 'ready', diff: lineDiff(texts.theirs, texts.mine) }); },
-      () => { setView({ state: 'failed' }); }
+      (texts) => { if (request.current === mine) { setView({ state: 'ready', diff: lineDiff(texts.theirs, texts.mine) }); } },
+      () => { if (request.current === mine) { setView({ state: 'failed' }); } }
     );
   };
   return (

@@ -44,7 +44,9 @@ export function useModal(root: RefObject<HTMLElement | null>, onCancel: () => vo
     (start.current() ?? root.current?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        cancel.current();
+        if (open[open.length - 1] === token) {
+          cancel.current();
+        }
       } else if (event.key === 'Tab' && open[open.length - 1] === token && root.current !== null) {
         trapTab(event, root.current);
       }
