@@ -114,7 +114,12 @@ RUN apt-get update && apt-get upgrade -y \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update && apt-get install -y --no-install-recommends postgresql-client-19 \
     && apt-get purge -y --auto-remove gnupg \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/pebble
+
+# /usr/bin/pebble is a Go binary the eclipse-temurin base ships, unused here
+# and owned by no package; Grype reports Go standard-library CVEs in it, so it
+# is deleted in the layer above (ProductionComposeTest pins the removal).
 
 # DECLARED rather than buried in a regular expression's bounds, so
 # PostgresMajorPinTest can check it against the major the compose files

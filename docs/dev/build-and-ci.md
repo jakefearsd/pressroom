@@ -362,8 +362,11 @@ based before a shared `PressroomIT` helper change breaks only there).
   layer cache never replays an old upgrade (`ReleaseWorkflowCacheTest`). Go
   libraries inside the Caddy binary are raised with xcaddy `--replace`, with
   floors in `ProductionComposeTest`. Drop a line once a Caddy release requires
-  that version itself. The otel family is left alone: its modules move
-  together, and only `tracing` reaches them.
+  that version itself. The otel family is raised through the three
+  contrib entry points Caddy imports (`autoexport`, `otelhttp`, `autoprop`),
+  which pull the matching otel modules by MVS; the core `otel` line is pinned
+  too, and all of them move together. The runtime image also deletes the
+  unused `/usr/bin/pebble` Go binary the temurin base ships.
 
 ## Profiling recipe
 

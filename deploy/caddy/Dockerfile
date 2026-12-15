@@ -46,13 +46,21 @@ FROM caddy:2.11.9-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d6
 # GO-2026-6866, GO-2026-7051; klauspost/compress: GHSA-fpmh-frq8-7rj8).
 # --replace overrides the dependency without importing it as a plugin.
 # ProductionComposeTest holds the floors; drop a line once a Caddy release
-# requires that version or newer itself. The go.opentelemetry.io family
-# (GHSA-q7gw-24fr-5p69, GO-2026-6975) is left alone on purpose: its modules
-# must move together, and only the tracing directive, which the Caddyfile
-# does not use, reaches them.
+# requires that version or newer itself.
+#
+# The go.opentelemetry.io family (GHSA-q7gw-24fr-5p69, GO-2026-6975: sdk and
+# trace below 1.47.0) must move together. Caddy reaches it only through three
+# contrib modules, autoexport, otelhttp and autoprop, so those are the entry
+# points raised here; Go's minimal version selection then lifts every
+# matching otel module they require to 1.47.0, and the otel line pins the
+# core itself. Raise all four together.
 RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4 \
     --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
-    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.5
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.5 \
+    --replace go.opentelemetry.io/otel=go.opentelemetry.io/otel@v1.47.0 \
+    --replace go.opentelemetry.io/contrib/exporters/autoexport=go.opentelemetry.io/contrib/exporters/autoexport@v0.72.0 \
+    --replace go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp=go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0 \
+    --replace go.opentelemetry.io/contrib/propagators/autoprop=go.opentelemetry.io/contrib/propagators/autoprop@v0.72.0
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 

@@ -667,6 +667,36 @@ class ProductionComposeTest {
         assertAtLeast(text, "github.com/klauspost/compress", new int[] {1, 20, 2});
     }
 
+    /**
+     * GHSA-q7gw-24fr-5p69 and GO-2026-6975 (otel sdk/trace below 1.47.0). The
+     * otel modules are raised through the three contrib entry points Caddy
+     * imports, which pull the matching otel modules by minimal version
+     * selection; {@code go.opentelemetry.io/otel} itself is pinned too. They
+     * move together and only up.
+     */
+    @Test
+    void caddyBuildRaisesTheOtelFamilyThroughItsEntryPoints() throws IOException {
+        String text = Files.readString(Paths.get("../deploy/caddy/Dockerfile"), StandardCharsets.UTF_8);
+        assertAtLeast(text, "go.opentelemetry.io/otel", new int[] {1, 47, 0});
+        assertAtLeast(text, "go.opentelemetry.io/contrib/exporters/autoexport", new int[] {0, 72, 0});
+        assertAtLeast(text, "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp", new int[] {0, 72, 0});
+        assertAtLeast(text, "go.opentelemetry.io/contrib/propagators/autoprop", new int[] {0, 72, 0});
+    }
+
+    /**
+     * The eclipse-temurin base ships an unused Go binary, /usr/bin/pebble (no
+     * package owns it), and Grype reports Go standard-library CVEs in it. The
+     * runtime stage deletes it, in the same layer as the OS upgrade.
+     */
+    @Test
+    void appRuntimeStageDeletesTheUnusedPebbleBinary() throws IOException {
+        String app = lastStage(Files.readString(Paths.get("../Dockerfile"), StandardCharsets.UTF_8));
+        assertTrue(app.matches("(?s).*\\brm -f /usr/bin/pebble\\b.*"),
+                "the app runtime stage must delete /usr/bin/pebble");
+        assertTrue(app.indexOf("rm -f /usr/bin/pebble") > app.indexOf("apt-get upgrade -y"),
+                "pebble is removed after the upgrade, so a package refresh cannot bring it back");
+    }
+
     private static String lastStage(String dockerfile) {
         int from = dockerfile.lastIndexOf("\nFROM ");
         assertTrue(from >= 0, "no FROM line");
