@@ -504,7 +504,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                             settingsHref={settingsHref} sending={busy} onSend={sendNewsletter} />
           ) : null}
           {server === undefined ? null : (
-            <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }}
+            <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }} dirty={dirty}
                            onKeep={(r, kept) => { void keep(r, kept); }} />
           )}
           {server === undefined ? null : (

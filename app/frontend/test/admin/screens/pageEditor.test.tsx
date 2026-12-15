@@ -621,6 +621,27 @@ describe('PageEditor: revisions', () => {
     await waitFor(() => { expect(document.querySelector('.cm-content')).toHaveTextContent('Restored body'); });
   });
 
+  it('asks before a restore replaces unsaved edits, and touches nothing until the author agrees', async () => {
+    setup();
+    server.use(
+      writing('post', '/weblogs/alpha/pages/p2/revisions/r1/restore', () => HttpResponse.json(page({ title: 'Restored title', contentHash: 'h9', updateTime: '2026-11-25T12:00:00Z' }))));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByText('Revisions');
+    put('page_bean_title', 'Unsaved title');
+    const restore = () => within(document.getElementById('pageRevisionsTable') as HTMLElement).getAllByRole('button', { name: 'Restore' })[1] as HTMLElement;
+    await user.click(restore());
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Your unsaved changes in the editor will be replaced by this revision.');
+    expect(writes).toEqual([]);
+    expect(input('page_bean_title')).toHaveValue('Unsaved title');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(restore());
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByText(/Restored\. The version you replaced/)).toBeInTheDocument();
+    expect(input('page_bean_title')).toHaveValue('Restored title');
+  });
+
   it('shows a refused restore (someone changed the page) in place', async () => {
     setup();
     server.use(writing('post', '/weblogs/alpha/pages/p2/revisions/r1/restore', () => problem(409, 'page.changed', 'The page changed.')));

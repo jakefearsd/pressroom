@@ -546,7 +546,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
           )}
         </>}
         below={page?.id === undefined ? null : (
-          <RevisionsPanel handle={handle} page={page}
+          <RevisionsPanel handle={handle} page={page} dirty={dirty}
                           onRestored={(restored) => { onSaved({ page: restored, messages: [t('pageEdit.revisionRestored')], errors: [] }); }} />
         )}
         dialogs={<>
