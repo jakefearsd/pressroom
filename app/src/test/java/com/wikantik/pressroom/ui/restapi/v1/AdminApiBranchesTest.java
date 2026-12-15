@@ -3,6 +3,7 @@ package com.wikantik.pressroom.ui.restapi.v1;
 import java.util.Map;
 import com.wikantik.pressroom.business.PropertiesManager;
 import com.wikantik.pressroom.business.UserManager;
+import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.config.WebloggerConfig;
@@ -28,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -69,6 +71,8 @@ class AdminApiBranchesTest {
         when(weblogger.getUserManager()).thenReturn(mock(UserManager.class));
         when(weblogger.getPropertiesManager()).thenReturn(mock(PropertiesManager.class));
         when(weblogger.getDiscoveryManager()).thenReturn(mock(DiscoveryManager.class));
+        // site.pages.maxEntries expires every cached page, which walks the weblogs (none here).
+        when(weblogger.getWeblogManager()).thenReturn(mock(WeblogManager.class));
         return weblogger;
     }
 
@@ -209,7 +213,8 @@ class AdminApiBranchesTest {
         assertEquals("12", saved.getValue().get("site.pages.maxEntries").getValue());
         assertEquals("1.5", saved.getValue().get("uploads.file.maxsize").getValue());
         assertEquals("FALSE", saved.getValue().get("groupblogging.enabled").getValue());
-        verify(weblogger).flush();
+        // Once for the properties, once for the weblogs site.pages.maxEntries expires.
+        verify(weblogger, times(2)).flush();
     }
 
     @Test

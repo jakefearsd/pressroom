@@ -3,10 +3,13 @@ package com.wikantik.pressroom.ui.restapi.v1;
 import java.util.Date;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.URLStrategy;
+import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
+import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import com.wikantik.pressroom.util.cache.CacheManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,10 +46,14 @@ class WeblogSettingsVersionTest {
     private MockMvc mvc;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         when(weblogger.getWeblogManager()).thenReturn(weblogs);
         when(weblogger.getUrlStrategy()).thenReturn(mock(URLStrategy.class));
         when(weblogger.getBusinessManager()).thenReturn(mock(BusinessManager.class));
+        // The version is an admin-only field (a lower role's view leaves it out), so the reads come from a weblog admin.
+        UserManager users = mock(UserManager.class);
+        when(weblogger.getUserManager()).thenReturn(users);
+        when(users.checkPermission(any(WeblogPermission.class), any(User.class))).thenReturn(true);
         weblog.setId("myblog-id");
         weblog.setHandle("myblog");
         weblog.setName("My Blog");
@@ -73,7 +80,7 @@ class WeblogSettingsVersionTest {
     private JsonNode read() throws Exception {
         try (var _ = siteConfig()) {
             return new ObjectMapper().readTree(mvc.perform(get("/v1/weblogs/myblog")
-                    .requestAttr("actionWeblog", weblog)).andReturn().getResponse().getContentAsString());
+                    .requestAttr("actionWeblog", weblog).requestAttr("authenticatedUser", new User())).andReturn().getResponse().getContentAsString());
         }
     }
 
