@@ -184,6 +184,27 @@ class MembersApiWriteTest {
         verify(users).grantWeblogPermission(weblog, carol, List.of("edit_draft"));
     }
 
+    /** A merged grant leaves "post,admin" on one row; the member is an admin, so Author is a change. */
+    @Test
+    void changeLowersAMemberWhoseRowHoldsSeveralLevels() throws Exception {
+        User carol = account("carol");
+        java.util.concurrent.atomic.AtomicBoolean changed = new java.util.concurrent.atomic.AtomicBoolean();
+        when(users.getWeblogPermissions(weblog)).thenAnswer(call -> changed.get()
+                ? List.of(holds("owen", "admin"), holds("carol", "post"))
+                : List.of(holds("owen", "admin"), holds("carol", "post", "admin")));
+        org.mockito.Mockito.doAnswer(call -> {
+            changed.set(true);
+            return null;
+        }).when(users).grantWeblogPermission(weblog, carol, List.of("post"));
+
+        ResultActions result = send(patch(URL + "/carol"), "{\"permission\":\"POST\"}");
+
+        result.andExpect(status().isOk());
+        assertEquals("POST", body(result).path("permission").asString());
+        verify(users).revokeWeblogPermission(weblog, carol, WeblogPermission.ALL_ACTIONS);
+        verify(users).grantWeblogPermission(weblog, carol, List.of("post"));
+    }
+
     @Test
     void changeToTheLevelHeldChangesNothing() throws Exception {
         account("carol");

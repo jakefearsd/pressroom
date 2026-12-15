@@ -142,7 +142,8 @@ public class MembersApi extends BaseApiController implements UISecurityEnforced 
         errors.throwIfAny();
         refuseLockOut(users, weblog, actor, current, action);
 
-        if (!current.hasAction(action)) {
+        // The strongest level, not list membership: a merged grant leaves "post,admin" on one row.
+        if (!Memberships.strongestLevel(current).equals(body.permission())) {
             Memberships.change(users, weblog, actor, target, action);
             weblogger.flush();
         }
