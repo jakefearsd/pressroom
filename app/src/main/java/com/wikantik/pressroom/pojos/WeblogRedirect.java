@@ -77,6 +77,23 @@ public class WeblogRedirect implements Serializable {
     }
 
     /**
+     * The path with its percent-escapes decoded once (UTF-8; a {@code +} stays a plus), or unchanged
+     * when it holds none or one that does not decode. The form a rule is stored in, so a spelling
+     * pasted from a browser's address bar ({@code /caf%C3%A9}) and a typed one ({@code /caf\u00e9})
+     * are the same rule.
+     */
+    public static String decodeOnce(String path) {
+        if (path == null || path.indexOf('%') < 0) {
+            return path;
+        }
+        try {
+            return org.springframework.web.util.UriUtils.decode(path, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ex) {
+            return path;
+        }
+    }
+
+    /**
      * Database surrogate key.
      */
     public String getId() {

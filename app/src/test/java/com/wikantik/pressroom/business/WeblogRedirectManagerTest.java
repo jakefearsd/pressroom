@@ -97,6 +97,18 @@ class WeblogRedirectManagerTest {
         assertNull(found.getLastHitAt());
     }
 
+    /** A source pasted from a browser's address bar is stored in the decoded form the page seam asks in. */
+    @Test
+    void anEncodedSourceIsStoredDecodedAndSoIsItsTarget() throws Exception {
+        save(weblog, "/caf%C3%A9", "/p%C3%A2t%C3%A9");
+
+        WeblogRedirect found = manager().resolve(managed(weblog), "/caf\u00e9");
+
+        assertNotNull(found);
+        assertEquals("/caf\u00e9", found.getSourcePath());
+        assertEquals("/p\u00e2t\u00e9", found.getTargetPath());
+    }
+
     @Test
     void resolutionIsScopedToItsWeblog() throws Exception {
         save(weblog, "/old-page", "/new-page");

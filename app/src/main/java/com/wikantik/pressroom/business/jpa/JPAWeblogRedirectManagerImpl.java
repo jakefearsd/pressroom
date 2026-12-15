@@ -261,7 +261,8 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
      */
     private static String validatedPath(String label, String path)
             throws WebloggerException {
-        String normalized = WeblogRedirect.normalizePath(path);
+        // Stored decoded (see WeblogRedirect.decodeOnce); the checks below see the decoded form too.
+        String normalized = WeblogRedirect.normalizePath(WeblogRedirect.decodeOnce(path));
         if (normalized == null || normalized.isBlank()) {
             throw new RedirectRefusedException("redirect " + label + " is required",
                     RedirectRefusedException.Reason.PATH_REQUIRED, label);

@@ -130,6 +130,38 @@ class RedirectResponderTest {
                 response.getHeader("Location"));
     }
 
+    /** A header carries ASCII: a spaced or non-ASCII target goes out percent-encoded, an encoded one as it is. */
+    @Test
+    void theTargetIsPercentEncodedOnceInTheLocation() throws Exception {
+        for (String[] pair : new String[][] {
+                {"/my page", "/my%20page"},
+                {"/caf\u00e9", "/caf%C3%A9"},
+                {"/caf%C3%A9", "/caf%C3%A9"},
+                {"/\u043f\u0430\u0440\u0438\u0436", "/%D0%BF%D0%B0%D1%80%D0%B8%D0%B6"}}) {
+            when(redirects.resolve(weblog, "/old-page")).thenReturn(rule("/old-page", pair[0]));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            assertTrue(responder.answer(weblog, "/old-page",
+                    new MockHttpServletRequest("GET", "/pressroom/testblog/old-page"), response));
+
+            assertEquals("https://example.com/pressroom/testblog" + pair[1], response.getHeader("Location"));
+        }
+    }
+
+    /**
+     * The mapper hands over the still-encoded path, the page servlet the decoded one; a rule stored
+     * either way must fire from both.
+     */
+    @Test
+    void aSourceMatchesWhetherTheAskedPathIsEncodedOrDecoded() throws Exception {
+        when(redirects.resolve(weblog, "/caf\u00e9")).thenReturn(rule("/caf\u00e9", "/new-page"));
+
+        assertTrue(responder.answer(weblog, "/caf%C3%A9",
+                new MockHttpServletRequest("GET", "/pressroom/testblog/caf%C3%A9"), new MockHttpServletResponse()));
+        assertTrue(responder.answer(weblog, "/caf\u00e9",
+                new MockHttpServletRequest("GET", "/pressroom/testblog/caf%C3%A9"), new MockHttpServletResponse()));
+    }
+
     @Test
     void theQueryStringSurvivesTheRedirect() throws Exception {
         when(redirects.resolve(weblog, "/old-page")).thenReturn(rule("/old-page", "/new-page"));

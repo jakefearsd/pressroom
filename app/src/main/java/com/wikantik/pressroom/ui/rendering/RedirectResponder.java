@@ -28,6 +28,8 @@ import com.wikantik.pressroom.business.WeblogRedirectManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogRedirect;
+import java.nio.charset.StandardCharsets;
+import org.springframework.web.util.UriUtils;
 
 /**
  * The one implementation of the redirect consultation: resolve a
@@ -83,8 +85,14 @@ public class RedirectResponder {
 
         WeblogRedirect rule;
         try {
+            // Rules are stored decoded. The page servlet asks with the decoded path, the mapper's
+            // decline seam with the raw one, so ask as given, then decoded once.
             rule = weblogger.getWeblogRedirectManager()
                     .resolve(weblog, weblogRelativePath);
+            String decoded = WeblogRedirect.decodeOnce(weblogRelativePath);
+            if (rule == null && decoded != null && !decoded.equals(weblogRelativePath)) {
+                rule = weblogger.getWeblogRedirectManager().resolve(weblog, decoded);
+            }
         } catch (Exception ex) {
             log.warn("Could not consult redirect rules for weblog {} path {}",
                     weblog.getHandle(), weblogRelativePath, ex);
@@ -110,7 +118,9 @@ public class RedirectResponder {
         }
 
         String query = originalQueryString(request);
-        String location = root + rule.getTargetPath()
+        // A header holds ASCII: encode the stored (decoded, or legacy-encoded) target exactly once.
+        String location = root
+                + UriUtils.encodePath(WeblogRedirect.decodeOnce(rule.getTargetPath()), StandardCharsets.UTF_8)
                 + (query != null ? "?" + query : "");
 
         response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
