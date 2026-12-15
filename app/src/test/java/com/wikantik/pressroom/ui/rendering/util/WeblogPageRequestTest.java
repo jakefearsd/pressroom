@@ -728,4 +728,13 @@ class WeblogPageRequestTest {
         assertFalse(WeblogPageRequest.isPageSegment("a/b"));
         assertFalse(WeblogPageRequest.isPageSegment(""), "blank is reserved");
     }
+
+    /**
+     * {@code ?cat=%2500x} reaches the parser as the text {@code %00x} (the container decodes once); the
+     * second decode would put a NUL into a database query, which PostgreSQL refuses: a 500, not a 404.
+     */
+    @Test
+    void aCategoryDecodingToAControlCharacterIsRejected() {
+        assertThrows(InvalidRequestException.class, () -> parse("/myblog", "cat", "x%00y"));
+    }
 }

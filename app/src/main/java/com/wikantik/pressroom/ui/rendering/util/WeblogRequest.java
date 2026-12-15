@@ -167,11 +167,21 @@ public class WeblogRequest extends ParsedRequest {
      * classes are documented to expect InvalidRequestException for any input
      * they cannot parse, so translate it here rather than letting an unchecked
      * exception escape the constructor.
+     *
+     * <p>A result holding a control character is refused the same way: the
+     * query string is decoded by the container first, so {@code ?cat=%2500x}
+     * arrives as {@code %00x} and would decode to a NUL, which PostgreSQL
+     * rejects (a 500 for an anonymous request, where a 404 is right). No
+     * stored name, slug, tag or term holds one.
      */
     static String decodeOrReject(String value, HttpServletRequest request)
             throws InvalidRequestException {
         try {
-            return URLDecoder.decode(value, StandardCharsets.UTF_8);
+            String decoded = URLDecoder.decode(value, StandardCharsets.UTF_8);
+            if (decoded.chars().anyMatch(Character::isISOControl)) {
+                throw new InvalidRequestException("control character in request, " + request.getRequestURL());
+            }
+            return decoded;
         } catch (IllegalArgumentException ex) {
             throw new InvalidRequestException("invalid URL encoding in request, "
                     + request.getRequestURL(), ex);
