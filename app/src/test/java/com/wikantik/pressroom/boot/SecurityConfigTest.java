@@ -791,6 +791,31 @@ class SecurityConfigTest {
         }
     }
 
+    /**
+     * A percent-encoded login URL ({@code %5F} for the underscore) is decoded
+     * by the container and still reaches the form-login filter, so the
+     * throttle must decide on the decoded path as well.
+     */
+    @Test
+    void aPercentEncodedLoginUrlIsThrottledLikeThePlainOne() throws Exception {
+        WebloggerProvider provider = context.getBean(WebloggerProvider.class);
+        signInAlice(provider, MockWeblogger.create());
+        try {
+            for (int i = 0; i < 3; i++) {
+                attempt("203.0.113.40", BAD, "/pressroom-ui/login.rol?error=true");
+            }
+            mockMvc.perform(post(java.net.URI.create("/pressroom%5Fj_security_check"))
+                            .param("j_username", "alice").param("j_password", TestUtils.TEST_PASSWORD)
+                            .with(org.springframework.security.test.web.servlet.request
+                                    .SecurityMockMvcRequestPostProcessors.csrf())
+                            .with(from("203.0.113.40")))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/pressroom-ui/login.rol?error=blocked"));
+        } finally {
+            reset(provider);
+        }
+    }
+
     @Test
     void twoWrongPasswordsThenTheRightOneSignsInAndClearsTheCount() throws Exception {
         WebloggerProvider provider = context.getBean(WebloggerProvider.class);

@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Refuses a password sign-in from a blocked address ({@link LoginThrottle})
@@ -48,8 +49,11 @@ public final class LoginThrottleFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        // The DECODED path, as the form-login matcher sees it: the raw request
+        // URI would let "/pressroom%5Fj_security_check" past the throttle and
+        // still be signed in.
         return !"POST".equals(request.getMethod())
-                || !(request.getContextPath() + processingUrl).equals(request.getRequestURI());
+                || !processingUrl.equals(UrlPathHelper.defaultInstance.getPathWithinApplication(request));
     }
 
     @Override
