@@ -337,7 +337,7 @@ public final class AdminDtos {
 
         /**
          * The view for a caller below weblog admin: the contact email, creator, business and place
-         * fields and the booking link, which only an admin could read before the weblog read was opened
+         * fields, the booking link and the settings version (a hash over them), which only an admin could read before the weblog read was opened
          * to members, are null (and so absent from the JSON). What the admin frame, rail and entry editor
          * read stays.
          */
@@ -347,7 +347,7 @@ public final class AdminDtos {
                     entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
                     siteImages, siteLogo, favicon, editorTheme, theme, null, customDomain, icon, about,
                     newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
-                    subscribeForm, customDomainOutsideCertZone, version);
+                    subscribeForm, customDomainOutsideCertZone, null);
         }
     }
 
