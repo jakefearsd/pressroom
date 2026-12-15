@@ -203,6 +203,25 @@ describe('Categories', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('This category has entries.');
   });
 
+  it('after has-entries (the only entries are in the trash) offers the move-to choice and retries with it', async () => {
+    const user = userEvent.setup();
+    const urls: string[] = [];
+    server.use(http.delete(`${BLOG}/categories/c2`, ({ request }) => {
+      urls.push(request.url);
+      return new URL(request.url).searchParams.has('moveTo') ? new HttpResponse(null, { status: 204 })
+        : problem(409, 'category.hasEntries', 'This category has entries.');
+    }));
+    show();
+    await user.click(within(await rowOf("Maiia's Portraits")).getByRole('button', { name: "Remove: Maiia's Portraits" }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    const select = await within(dialog).findByLabelText('Move its entries to');
+    await user.selectOptions(select, 'Travel');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await screen.findByText('Category "Maiia\'s Portraits" deleted');
+    expect(new URL(urls[1] ?? '').searchParams.get('moveTo')).toBe('c3');
+  });
+
   it('shows a failed list in place', async () => {
     server.use(http.get(`${BLOG}/categories`, () => problem(403, 'auth.forbidden', 'No.')));
     show();

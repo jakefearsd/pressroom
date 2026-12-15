@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../api/problem';
 import { call } from '../api/client';
 import { useCategories, type CategoryView } from '../api/listQueries';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -205,7 +206,9 @@ function RemoveDialog({ handle, category, others, onRemoved, onCancel }: {
   const api = useApi();
   const [target, setTarget] = useState(others[0]?.id ?? '');
   const [error, setError] = useState<unknown>(null);
-  const inUse = (category.entryCount ?? 0) > 0;
+  // The count skips the trash; the server counts every entry. A refusal for entries means they are there after all.
+  const [hasTrashed, setHasTrashed] = useState(false);
+  const inUse = (category.entryCount ?? 0) > 0 || hasTrashed;
 
   const removing = useBusy();
   const remove = () => removing.once(async () => {
@@ -217,6 +220,9 @@ function RemoveDialog({ handle, category, others, onRemoved, onCancel }: {
       onRemoved(category.name ?? '');
     } catch (failure) {
       setError(failure);
+      if (failure instanceof ApiError && failure.code === 'category.hasEntries') {
+        setHasTrashed(true);
+      }
     }
   });
 
