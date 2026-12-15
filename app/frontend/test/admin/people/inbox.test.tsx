@@ -65,6 +65,21 @@ describe('Inbox screen', () => {
     expect(screen.getByRole('link', { name: /Newer/ })).toHaveAttribute('href', expect.stringContaining('?page=1'));
   });
 
+  it('clears the selection when the page changes, so the count never names rows that are not shown', async () => {
+    all = make(70);
+    const user = userEvent.setup();
+    const { router } = open('/weblogs/alpha/inbox');
+    await screen.findByText('Sender 0');
+    await user.click(screen.getByRole('checkbox', { name: 'Subject 1' }));
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Older/ }));
+    await screen.findByText('Sender 30');
+    expect(document.querySelector('.selection-bar')).toHaveAttribute('hidden');
+    await router.navigate('/weblogs/alpha/inbox');
+    await screen.findByText('Sender 0');
+    expect(screen.getByRole('checkbox', { name: 'Subject 1' })).not.toBeChecked();
+  });
+
   it('shows the empty state', async () => {
     all = [];
     open('/weblogs/alpha/inbox');

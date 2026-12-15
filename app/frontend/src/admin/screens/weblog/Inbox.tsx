@@ -39,6 +39,12 @@ function InboxBody({ handle }: { handle: string }) {
   const query = useSubmissions(handle, page);
   const actions = useSubmissionActions(handle);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // A selection belongs to the page it was made on: paging clears it, so the count and the delete name the same rows.
+  const [selectedOn, setSelectedOn] = useState(page);
+  if (selectedOn !== page) {
+    setSelectedOn(page);
+    setSelected(new Set());
+  }
   const [confirming, setConfirming] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<string[]>([]);
