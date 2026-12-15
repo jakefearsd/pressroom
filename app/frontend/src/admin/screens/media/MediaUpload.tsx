@@ -160,9 +160,11 @@ const IMPORT_IDS: Readonly<Record<string, string>> = { url: 'mediaImportUrl', na
  * upload form's own choice (one state, two selects), the server's refusals show on the field they name, and the
  * imported file lands in the same results list an upload does.
  */
-function ImportForm({ handle, dir, directories, onFolder, onImported }: {
+function ImportForm({ handle, dir, directories, onFolder, onImported, blocked }: {
   handle: string; dir: string; directories: readonly { id?: string | undefined; name?: string | undefined }[];
   onFolder: (id: string) => void; onImported: (file: MediaView) => void;
+  /** An upload is running: its results land in the same list, so the two take turns. */
+  blocked: boolean;
 }) {
   const t = useT();
   const actions = useMediaActions(handle);
@@ -217,7 +219,7 @@ function ImportForm({ handle, dir, directories, onFolder, onImported }: {
           <FieldFeedback message={fields.message('directoryId')} />
         </div>
       </div>
-      <button type="submit" className="btn btn-secondary" disabled={url.trim() === '' || importing.pending || guard.busy}>
+      <button type="submit" className="btn btn-secondary" disabled={url.trim() === '' || importing.pending || guard.busy || blocked}>
         {importing.pending ? t('mediaFileAdd.import.importing') : t('mediaFileAdd.import.button')}
       </button>
     </form>
@@ -330,7 +332,10 @@ export function MediaUpload() {
     setErrors(failed);
     setProblem(refused);
     if (landed.length > 0) {
-      setCreated(landed);
+      // What an earlier import put in the list stays beside the upload's files; the picks are spent.
+      setCreated((now) => [...(now ?? []), ...landed]);
+      setFiles([]);
+      setRows([]);
     }
   };
 
@@ -340,7 +345,7 @@ export function MediaUpload() {
         <PageTitle>{t('mediaFileAdd.title')}</PageTitle>
         <ProblemBanner errors={errors} />
         <Uploaded handle={handle} dir={dir} created={created}
-                  onMore={() => { setCreated(null); setFiles([]); setRows([]); setErrors([]); }} />
+                  onMore={() => { setCreated(null); setErrors([]); }} />
       </>
     );
   }
@@ -434,7 +439,7 @@ export function MediaUpload() {
         <Link className="btn btn-secondary" to={libraryPath(handle, dir)}>{t('generic.cancel')}</Link>
       </form>
 
-      <ImportForm handle={handle} dir={dir} directories={directories} onFolder={setChosenDir}
+      <ImportForm handle={handle} dir={dir} directories={directories} onFolder={setChosenDir} blocked={busy}
                   onImported={(file) => { setCreated((now) => [...(now ?? []), file]); }} />
     </>
   );
