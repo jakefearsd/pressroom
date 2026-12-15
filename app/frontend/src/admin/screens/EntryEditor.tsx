@@ -278,14 +278,21 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   };
 
   const latestForm = useLatest(form);
-  /** `sent` is the form a save posted: text typed since stays on screen (and unsaved) instead of being replaced by the reply. */
-  const adopt = (view: EntryView, next: Notice, sent?: string) => {
+  /**
+   * `sent` is the form a save posted. Every field takes the server's reply except those the author changed since the
+   * send: their typing stays (and stays unsaved), while what the server derived (a stamped publish time) is adopted.
+   */
+  const adopt = (view: EntryView, next: Notice, sent?: EntryForm) => {
     const fresh = formFromEntry(view, tz);
-    const typedSince = sent !== undefined && JSON.stringify(latestForm.current) !== sent;
+    const live = latestForm.current;
+    const merged: EntryForm = sent === undefined ? fresh : Object.fromEntries(Object.keys(fresh).map((key) => {
+      const k = key as keyof EntryForm;
+      return [k, JSON.stringify(live[k]) === JSON.stringify(sent[k]) ? fresh[k] : live[k]];
+    })) as unknown as EntryForm;
     setServer(view);
     setBaseline(JSON.stringify(fresh));
-    if (!typedSince) {
-      setForm(fresh);
+    setForm(merged);
+    if (JSON.stringify(merged) === JSON.stringify(fresh)) {
       setSaveTick((n) => n + 1);
     }
     setNotice(next);
@@ -301,7 +308,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
   const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
     lastIntent.current = intent;
-    const sentForm = JSON.stringify(form);
+    const sentForm = form;
     // An overwrite diffs against the stored copy as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
     const original = overwriteHash !== undefined && server !== undefined
       ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))

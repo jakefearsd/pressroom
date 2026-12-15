@@ -224,6 +224,36 @@ describe('PageEditor: an existing page', () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
+  it('after a save answered while the author typed, takes the server\'s fields but keeps the typing, and the next save is guarded by the saved copy', async () => {
+    withPage({ status: 'DRAFT' });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let calls = 0;
+    server.use(writing('patch', '/weblogs/alpha/pages/p2', async () => {
+      calls += 1;
+      if (calls === 1) {
+        await gate;
+      }
+      return HttpResponse.json(page({ title: 'About them', slug: 'about-them', status: 'PUBLISHED', contentHash: `h${String(calls + 1)}`, updateTime: '2026-11-25T11:00:00Z' }));
+    }));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    put('page_bean_title', 'About them');
+    put('page_bean_status', 'PUBLISHED');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(writes).toHaveLength(1); });
+    put('page_bean_title', 'About them too');
+    release();
+    expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+    expect(input('page_bean_title')).toHaveValue('About them too');
+    expect(input('page_bean_slug')).toHaveValue('about-them');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(writes).toHaveLength(2); });
+    expect(writes[1]?.body).toMatchObject({ title: 'About them too', slug: 'about-them', status: 'PUBLISHED', expectedContentHash: 'h2' });
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(Object.keys(window.localStorage).filter((k) => k.includes(APP_DRAFT_PREFIX))).toEqual([]);
+  });
+
   it('keeps what was typed when the page is read again with a changed copy (another tab, a reconnect)', async () => {
     withPage();
     vi.useFakeTimers({ toFake: ['Date'] });

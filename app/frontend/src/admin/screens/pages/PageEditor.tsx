@@ -195,8 +195,8 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const { copy: copyUrl, copied, note: copyNote } = useCopy();
   const snapshot = JSON.stringify(form);
-  const latestSnapshot = useLatest(snapshot);
-  const sentSnapshot = useRef(snapshot);
+  const latestForm = useLatest(form);
+  const sentForm = useRef(form);
   const saveState: SaveState = !dirty0(snapshot, page) ? (page === undefined ? 'notSaved' : 'saved') : 'unsaved';
   const dirty = snapshot !== JSON.stringify(formOf(page));
   const session = useEditorSession(`${handle}:pageEdit:${page?.id ?? 'new'}`, snapshot, dirty);
@@ -276,9 +276,18 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
       return { page: saved, messages: [t('pageEdit.saved')], errors: [] };
     },
     onSuccess: (result) => {
-      // Text typed since the save was sent is unsaved: it stays, and so does its local draft.
-      const reseed = latestSnapshot.current === sentSnapshot.current;
-      if (reseed) {
+      // Every field takes the server's copy except those typed since the send: that text is unsaved, and stays with its local draft.
+      const fresh = formOf(result.page);
+      const live = latestForm.current;
+      const sent = sentForm.current;
+      const merged = Object.fromEntries(Object.keys(fresh).map((key) => {
+        const k = key as keyof FormState;
+        return [k, JSON.stringify(live[k]) === JSON.stringify(sent[k]) ? fresh[k] : live[k]];
+      })) as unknown as FormState;
+      const reseed = JSON.stringify(merged) === JSON.stringify(fresh);
+      if (!reseed) {
+        setForm(merged);
+      } else {
         keeper.clear();
       }
       if (page?.id === undefined) {
@@ -313,7 +322,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const saveOnce = (overwriteHash?: string) => {
     if (!saving.current) {
       saving.current = true;
-      sentSnapshot.current = snapshot;
+      sentForm.current = form;
       save.mutate(overwriteHash, { onSettled: () => { saving.current = false; } });
     }
   };
