@@ -70,15 +70,16 @@ function ProfileForm({ profile, options }: {
   const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
   const [mismatch, setMismatch] = useState<ApiError | undefined>(undefined);
   const save = useAction(async () => {
+    // The call a person can get wrong (the current password) goes first: a refusal then leaves the profile as it was.
+    if (form.passwordText !== '') {
+      await call(api.PUT('/v1/me/password', { body: { currentPassword: form.currentPassword, newPassword: form.passwordText } }));
+    }
     await call(api.PATCH('/v1/me/profile', {
       body: { screenName: form.screenName, fullName: form.fullName, emailAddress: form.emailAddress,
         locale: form.locale, timeZone: form.timeZone }
     }));
     await invalidateProfile(queries);
     await invalidateMe(queries);
-    if (form.passwordText !== '') {
-      await call(api.PUT('/v1/me/password', { body: { currentPassword: form.currentPassword, newPassword: form.passwordText } }));
-    }
   });
   const error = mismatch ?? profileProblem(save.error, t);
   const fields = useFieldErrors(error, controlId);
