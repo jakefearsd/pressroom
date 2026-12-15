@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects, invalidateWeblogList
+  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects, invalidateWeblogList, invalidateCategories, invalidateBusinesses, invalidateUsers
 } from '../../../src/admin/api/invalidate';
 
 function spied() {
@@ -22,7 +22,20 @@ describe('cache invalidation helpers (spec 2.3)', () => {
   it('a page write drops the page list, the page pickers and the weblog record (the server clears a front or privacy page it unpublishes)', async () => {
     const { qc, keys } = spied();
     await invalidatePages(qc, 'alpha');
-    expect(keys).toEqual([['pages', 'alpha'], ['weblogPages', 'alpha'], ['weblog', 'alpha']]);
+    expect(keys).toEqual([['pages', 'alpha'], ['weblogPages', 'alpha'], ['weblog', 'alpha'], ['menu', 'alpha']]);
+  });
+
+  it('a category delete drops the categories and the menu rows the database cascades away', async () => {
+    const { qc, keys } = spied();
+    await invalidateCategories(qc, 'alpha');
+    expect(keys).toEqual([['categories', 'alpha'], ['menu', 'alpha']]);
+  });
+
+  it('businesses and users also drop the pickers and counts that read them', async () => {
+    const { qc, keys } = spied();
+    await invalidateBusinesses(qc);
+    await invalidateUsers(qc);
+    expect(keys).toEqual([['admin', 'businesses'], ['weblogBusinesses'], ['users'], ['admin', 'accountCount']]);
   });
 
   it('the list of all weblogs is the one the site pickers read', async () => {
