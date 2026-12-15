@@ -16,6 +16,7 @@ import { useT } from '../../i18n/messages';
 import { EditorShell } from '../../editor/EditorShell';
 import { EditorConflict } from '../../editor/EditorConflict';
 import { useEditorSession } from '../../editor/useEditorSession';
+import { useLatest } from '../../editor/useLatest';
 import { MediaChooser } from '../media/MediaChooser';
 import { EditorSurface } from '../../editor/EditorSurface';
 import { insertChosenMedia } from '../../editor/mediaInsert';
@@ -97,6 +98,8 @@ interface Saved {
   errors: string[];
   /** The refused parts write (the page itself saved): marks the parts panel in the rebuilt form. */
   partsRefusal?: ApiError;
+  /** False when the author typed after the save was sent: the form keeps their text instead of taking the server's copy. */
+  reseed?: boolean;
 }
 
 /** `value`, but only once it has stopped changing for `ms`. */
@@ -123,11 +126,20 @@ export function PageEditor() {
   const [partsRefusal, setPartsRefusal] = useState<ApiError | undefined>(undefined);
   const queries = useQueryClient();
   const missing = pageQuery.error instanceof ApiError && pageQuery.error.status === 404;
-  const page = pageQuery.data;
+  // The copy the form was seeded from: read once, then only a save, Load theirs or a restore replaces it. A later read
+  // of the page (another tab's edit, a reconnect) must neither rebuild the form under the author nor move the
+  // hash their save is guarded by; a stale hash is what the conflict panel is for.
+  const pageKey = id ?? 'new';
+  const [held, setHeld] = useState<{ key: string; page: PageView | undefined; generation: number } | null>(null);
+  if (pageQuery.data !== undefined && held?.key !== pageKey) {
+    setHeld({ key: pageKey, page: pageQuery.data, generation: 0 });
+  }
+  const page = held?.key === pageKey ? held.page : undefined;
   const subtitle = isSiteSpace(handle) ? t('weblogPagesForm.subtitle.site') : t('weblogPagesForm.subtitle', markupArg(handle));
 
-  const onSaved = ({ page: saved, messages: said, errors: failed, partsRefusal: refused }: Saved) => {
+  const onSaved = ({ page: saved, messages: said, errors: failed, partsRefusal: refused, reseed = true }: Saved) => {
     setPartsRefusal(refused);
+    setHeld((was) => ({ key: pageKey, page: saved, generation: (was?.generation ?? 0) + (reseed ? 1 : 0) }));
     queries.setQueryData(['page', handle, saved.id], saved);
     void invalidatePages(queries, handle);
     // A save that changed the text left a revision: the panel lists it without a reload.
@@ -145,7 +157,7 @@ export function PageEditor() {
                      {...(missing ? {} : { error: pageQuery.error, onRetry: retryOf(pageQuery) })} />
       {id !== undefined && page === undefined ? <PendingLine query={pageQuery} /> : null}
       {id === undefined || page !== undefined ? (
-        <PageForm key={`${id ?? 'new'}:${page?.contentHash ?? ''}:${page?.updateTime ?? ''}`}
+        <PageForm key={`${pageKey}:${held?.generation ?? 0}`}
                   handle={handle} page={page} onSaved={onSaved} afterSave={afterSave} partsRefusal={partsRefusal} />
       ) : null}
     </>
@@ -183,6 +195,8 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const [confirmingTrash, setConfirmingTrash] = useState(false);
   const { copy: copyUrl, copied, note: copyNote } = useCopy();
   const snapshot = JSON.stringify(form);
+  const latestSnapshot = useLatest(snapshot);
+  const sentSnapshot = useRef(snapshot);
   const saveState: SaveState = !dirty0(snapshot, page) ? (page === undefined ? 'notSaved' : 'saved') : 'unsaved';
   const dirty = snapshot !== JSON.stringify(formOf(page));
   const session = useEditorSession(`${handle}:pageEdit:${page?.id ?? 'new'}`, snapshot, dirty);
@@ -262,12 +276,16 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
       return { page: saved, messages: [t('pageEdit.saved')], errors: [] };
     },
     onSuccess: (result) => {
-      keeper.clear();
+      // Text typed since the save was sent is unsaved: it stays, and so does its local draft.
+      const reseed = latestSnapshot.current === sentSnapshot.current;
+      if (reseed) {
+        keeper.clear();
+      }
       if (page?.id === undefined) {
         leave.allowNext();
         void navigate(`../${result.page.id ?? ''}`, { replace: true, relative: 'path' });
       }
-      onSaved(result);
+      onSaved({ ...result, reseed });
     }
   });
   const fields = useFieldErrors(save.error ?? partsRefusal, (field) => CONTROL_IDS[field] ?? field);
@@ -295,6 +313,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const saveOnce = (overwriteHash?: string) => {
     if (!saving.current) {
       saving.current = true;
+      sentSnapshot.current = snapshot;
       save.mutate(overwriteHash, { onSettled: () => { saving.current = false; } });
     }
   };

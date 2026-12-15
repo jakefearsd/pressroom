@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onlineManager } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { appRoutes } from '../../../src/admin/router';
 import { writeOf, type FormState } from '../../../src/admin/screens/pages/PageEditor';
@@ -201,6 +202,42 @@ describe('PageEditor: an existing page', () => {
     // The saved page is what the form shows now.
     expect(input('page_bean_title')).toHaveValue('About them');
     expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('keeps what was typed while a save was on its way, and leaves the form unsaved', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    withPage();
+    server.use(writing('patch', '/weblogs/alpha/pages/p2', async () => {
+      await gate;
+      return HttpResponse.json(page({ title: 'About them', contentHash: 'h2', updateTime: '2026-11-25T11:00:00Z' }));
+    }));
+    const { user } = await open('/weblogs/alpha/pages/p2');
+    await screen.findByDisplayValue('About us');
+    put('page_bean_title', 'About them');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(writes).toHaveLength(1); });
+    put('page_bean_title', 'About them too');
+    release();
+    expect(await screen.findByText('Page saved.')).toBeInTheDocument();
+    expect(input('page_bean_title')).toHaveValue('About them too');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('keeps what was typed when the page is read again with a changed copy (another tab, a reconnect)', async () => {
+    withPage();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await open('/weblogs/alpha/pages/p2');
+      await screen.findByDisplayValue('About us');
+      put('page_bean_title', 'Typed here');
+      server.use(http.get(`${API}/weblogs/:handle/pages/p2`, () => HttpResponse.json(page({ title: 'Elsewhere', contentHash: 'h7', updateTime: '2026-11-26T11:00:00Z' }))));
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await act(async () => { onlineManager.setOnline(false); onlineManager.setOnline(true); await delay(100); });
+      expect(input('page_bean_title')).toHaveValue('Typed here');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the page-changed conflict in place and keeps the author\'s text', async () => {
