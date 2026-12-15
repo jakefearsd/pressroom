@@ -86,8 +86,8 @@ limitations under the License.
         <tomcat.security.version>11.0.30</tomcat.security.version>
         <!-- postgresql's override was deleted when Boot 4.1.1's BOM reached
              the 42.7.13 floor; DependencySecurityFloorTest still asserts it. -->
-        <jackson2.security.version>2.23.0</jackson2.security.version>
-        <jackson3.security.version>3.3.0</jackson3.security.version>
+        <jackson2.security.version>2.23.1</jackson2.security.version>
+        <jackson3.security.version>3.3.1</jackson3.security.version>
 
         <!-- Ahead of the BOM, for currency rather than security: newer
              releases than Spring Boot 4.2.0's BOM manages (postgresql 42.7.14,

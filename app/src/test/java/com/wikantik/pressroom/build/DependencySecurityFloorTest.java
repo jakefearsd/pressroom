@@ -65,9 +65,10 @@ class DependencySecurityFloorTest {
                     + "SCRAM-SHA-256-PLUS to SCRAM-SHA-256, losing MitM protection, when the "
                     + "server certificate's signature algorithm has no tls-server-end-point hash. "
                     + "Affects 42.7.4-42.7.11. Boot 4.1.0's BOM pins 42.7.11."),
-            new Floor(tools.jackson.databind.ObjectMapper.class, "jackson-databind", "3.1.6",
-                    "CVE-2026-59889 on the Jackson 3 line (tools.jackson), same @JsonUnwrapped "
-                    + "@JsonView bypass. Boot 4.1.0's BOM pins 3.1.4."),
+            new Floor(tools.jackson.databind.ObjectMapper.class, "jackson-databind", "3.3.1",
+                    "Jackson 3 (tools.jackson) security release 3.3.1 (the 0.22.6 scan), on top of "
+                    + "CVE-2026-59889 (@JsonUnwrapped @JsonView bypass, fixed in 3.1.6). The "
+                    + "jackson3.security.version property in app/pom.xml carries it."),
             new Floor(org.apache.logging.log4j.core.LoggerContext.class, "log4j-core", "2.25.5",
                     "CVE-2026-49844: MapMessage.asJson() emits bare NaN/Infinity tokens, which "
                     + "RFC 8259 forbids, so a conformant parser rejects the log document. "
