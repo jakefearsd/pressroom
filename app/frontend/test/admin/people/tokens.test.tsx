@@ -90,6 +90,20 @@ describe('My tokens', () => {
     expect(days).toBeLessThan(30.01);
   });
 
+  it('refreshes the token list as soon as a token is minted, not only on Done', async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    server.use(
+      http.get(`${API}/tokens`, () => { reads += 1; return HttpResponse.json(live); }),
+      http.post(`${API}/tokens`, () => HttpResponse.json({ token: SECRET, info: { id: 't3', label: 'Deploy' } }, { status: 201 })));
+    renderPeople('/profile/tokens', editorBoot);
+    await user.type(await screen.findByLabelText('Label'), 'Deploy');
+    await waitFor(() => { expect(reads).toBe(1); });
+    await user.click(screen.getByRole('button', { name: 'Create token' }));
+    await screen.findByLabelText('Token');
+    await waitFor(() => { expect(reads).toBe(2); });
+  });
+
   it('omits the expiry for never and the pin for all weblogs', async () => {
     const user = userEvent.setup();
     server.use(http.post(`${API}/tokens`, recording(() => HttpResponse.json({ token: SECRET, info: { id: 't3' } }, { status: 201 }))));

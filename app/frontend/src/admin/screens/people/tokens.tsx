@@ -226,6 +226,8 @@ export function TokenSection({ listHeading, tokens, loadError, choices, mint, re
       <h2 className="section-head">{t('apiTokens.new')}</h2>
       <TokenForm choices={choices} mint={mint} onIssued={(issued, label) => {
         setRevealed({ secret: issued.token ?? '', label });
+        // The token is live from now: the list must not wait for Done (leaving the reveal otherwise serves a cached list without it).
+        void onChanged();
       }} />
     </>
   );
