@@ -390,6 +390,25 @@ class CommentsControllerTest {
         }
     }
 
+    @Test
+    void theSessionAnswers404ForAnEntryOfADeactivatedBlog() throws Exception {
+        Weblog w = TestUtils.getManagedWebsite(blog);
+        w.setActive(false);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(w);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        try {
+            assertEquals(404, perform(get(SESSION).param("entry", entry.getId()).with(as(reader)))
+                    .getResponse().getStatus());
+        } finally {
+            w = TestUtils.getManagedWebsite(blog);
+            w.setActive(true);
+            TestUtils.weblogger().getWeblogManager().saveWeblog(w);
+            TestUtils.weblogger().flush();
+            TestUtils.endSession(true);
+        }
+    }
+
     /**
      * Review Focus 3. With {@code weblogAdminsUntrusted} on (the shipped
      * default) the entity strips tags from a screen name as it is set; with it
@@ -613,6 +632,10 @@ class CommentsControllerTest {
     void withoutACsrfTokenOnTheRequestTheFormIsNotOffered() throws Exception {
         WeblogEntry published = new WeblogEntry();
         published.setStatus(PubStatus.PUBLISHED);
+        Weblog shown = new Weblog();
+        shown.setActive(true);
+        shown.setVisible(true);
+        published.setWebsite(shown);
         Weblogger tier = mock(Weblogger.class);
         WeblogEntryManager entries = mock(WeblogEntryManager.class);
         when(tier.getWeblogEntryManager()).thenReturn(entries);

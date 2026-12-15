@@ -34,6 +34,7 @@ import com.wikantik.pressroom.business.CommentManager;
 import com.wikantik.pressroom.business.comments.CommentOutcome;
 import com.wikantik.pressroom.business.comments.CommentRefusal;
 import com.wikantik.pressroom.business.comments.CommentService;
+import com.wikantik.pressroom.business.reader.ReaderVisibility;
 import com.wikantik.pressroom.pojos.ReaderComment;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -251,13 +252,14 @@ public class CommentsController extends BaseController {
 
     // ------------------------------------------------------------- helpers
 
-    /** The entry when it exists and is published, else null. */
+    /** The entry when it exists, is published and its blog is one readers can see, else null. */
     private WeblogEntry publishedEntry(String entryId) throws WebloggerException {
         if (StringUtils.isBlank(entryId)) {
             return null;
         }
         WeblogEntry entry = weblogger.getWeblogEntryManager().getWeblogEntry(entryId);
-        return entry != null && entry.getStatus() == PubStatus.PUBLISHED ? entry : null;
+        return entry != null && entry.getStatus() == PubStatus.PUBLISHED
+                && ReaderVisibility.isVisible(entry.getWebsite()) ? entry : null;
     }
 
     /**

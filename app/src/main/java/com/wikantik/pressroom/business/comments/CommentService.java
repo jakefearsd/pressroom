@@ -35,6 +35,7 @@ import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.ReaderComment;
 import com.wikantik.pressroom.pojos.ReaderComment.Status;
 import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.business.reader.ReaderVisibility;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
@@ -137,7 +138,7 @@ public class CommentService {
      * Why this account may not post a top-level comment on this entry, or null
      * when it may. The account is re-read, so one disabled since sign-in is
      * refused. The checks run in this order: signed in, enabled, the global
-     * {@code comment} action, the entry published, comments on, no custom
+     * {@code comment} action, the entry published on a blog readers can see, comments on, no custom
      * domain, the entry open.
      */
     public CommentRefusal whyNot(User user, WeblogEntry entry) throws WebloggerException {
@@ -152,7 +153,8 @@ public class CommentService {
         if (account != null) {
             return account;
         }
-        if (entry == null || entry.getStatus() != PubStatus.PUBLISHED) {
+        if (entry == null || entry.getStatus() != PubStatus.PUBLISHED
+                || !ReaderVisibility.isVisible(entry.getWebsite())) {
             return CommentRefusal.NOT_FOUND;
         }
         Weblog weblog = entry.getWebsite();

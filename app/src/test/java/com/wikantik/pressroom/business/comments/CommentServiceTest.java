@@ -283,6 +283,19 @@ class CommentServiceTest {
         assertEquals("x".repeat(CommentRules.MAX_BODY), fetch(longest.comment()).getBody(), "stored trimmed");
     }
 
+    /** A deactivated blog answers 404 on every page, so a comment on its entry is NOT_FOUND too. */
+    @Test
+    void anEntryOfADeactivatedBlogIsNotFoundAndStoresNothing() throws Exception {
+        setActive(a, false);
+        try {
+            assertSame(CommentRefusal.NOT_FOUND, post(reader, ea, BODY).refusal());
+            assertSame(CommentRefusal.NOT_FOUND, service.whyNot(reader, TestUtils.getManagedWeblogEntry(ea)));
+            assertEquals(0, countOn(a));
+        } finally {
+            setActive(a, true);
+        }
+    }
+
     @Test
     void notFoundClosedOffAndCustomDomainAreRefusedAndStoreNothing() throws Exception {
         Weblog wa = TestUtils.getManagedWebsite(a);
@@ -1048,6 +1061,14 @@ class CommentServiceTest {
 
     private static long countOn(Weblog weblog) throws Exception {
         return mgr().countComments(TestUtils.getManagedWebsite(weblog), null);
+    }
+
+    private static void setActive(Weblog weblog, boolean on) throws Exception {
+        Weblog w = TestUtils.getManagedWebsite(weblog);
+        w.setActive(on);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(w);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
     }
 
     private static void setCommentsEnabled(Weblog weblog, boolean on) throws Exception {
