@@ -837,6 +837,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `menuItem.fieldNotForKind` | 400 | `invalid-request` | A menu item carries a target its kind does not use (a `PAGE` item with a `url`). |
 | `menuItem.pageUnknown` | 400 | `invalid-request` | A menu item's `page` is not the id of a page of this weblog. |
 | `menuItem.categoryUnknown` | 400 | `invalid-request` | A menu item's `category` is not the id of a category of this weblog. |
+| `maintenance.running` | 409 | `conflict` | A rendition regeneration for this weblog is already running (`regenerate-renditions`); try again when it has finished. |
 | `menuItem.childrenNotPage` | 400 | `invalid-request` | A menu item that is not a `PAGE` one carries `children: true`. |
 | `menuItem.urlInvalid` | 400 | `invalid-request` | A menu item's `url` is not an absolute `http`, `https` or `mailto` address, or carries a user name or password. |
 | `parent.invalid` | 400 | `invalid-request` | A page's `parent` is not a live page of this weblog it may sit under: unknown, another weblog's, in the trash, the page itself, or a page whose own slug breaks today's rules. One body for every case. |
@@ -3006,7 +3007,9 @@ rebuilding the index and regenerating renditions are asynchronous
 background work that has only just started when the response returns, and
 flushing the cache — while synchronous — shares the same status code so a
 caller never has to special-case one of the three. `regenerate-renditions` also answers
-`count`, the number of media files it processed.
+`count`, the number of media files it processed. One regeneration runs per weblog at a time: a
+second request while one is in progress is a 409 `maintenance.running`. (The run itself is still
+carried out within the request.)
 
 ### Discovery and analytics status
 

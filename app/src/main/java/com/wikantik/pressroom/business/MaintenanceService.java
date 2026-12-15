@@ -41,6 +41,9 @@ import com.wikantik.pressroom.util.cache.CacheManager;
  */
 public class MaintenanceService {
 
+    /** Ids of the weblogs whose renditions are being regenerated now; the service is built per call. */
+    private static final java.util.Set<String> REGENERATING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private final Weblogger weblogger;
 
     public MaintenanceService(Weblogger weblogger) {
@@ -69,7 +72,24 @@ public class MaintenanceService {
      */
     public int regenerateRenditions(Weblog weblog) throws WebloggerException {
         requireWeblog(weblog);
-        return weblogger.getMediaFileManager().regenerateRenditions(weblog);
+        // One run per weblog: two at once delete and rewrite the same derived files under each other.
+        if (!REGENERATING.add(weblog.getId())) {
+            throw new AlreadyRunningException("renditions of weblog " + weblog.getHandle() + " are being regenerated");
+        }
+        try {
+            return weblogger.getMediaFileManager().regenerateRenditions(weblog);
+        } finally {
+            REGENERATING.remove(weblog.getId());
+        }
+    }
+
+    /** A regeneration for this weblog is already in progress. */
+    public static final class AlreadyRunningException extends WebloggerException {
+        private static final long serialVersionUID = 1L;
+
+        AlreadyRunningException(String message) {
+            super(message);
+        }
     }
 
     private static void requireWeblog(Weblog weblog) {

@@ -335,6 +335,7 @@ class ProblemCodeCatalogTest {
                         "parent.invalid",
                         "parent.tooDeep",
                         "menuItem.childrenNotPage",
+                        "maintenance.running",
                         "user.ownPasswordUseProfile",
                         "http.error"),
                 Arrays.stream(ProblemCode.values()).map(ProblemCode::code).collect(Collectors.toSet()));

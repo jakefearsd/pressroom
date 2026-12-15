@@ -117,6 +117,47 @@ class AdminActionsApiTest {
     }
 
     /**
+     * A second regeneration for a weblog whose run is still going would delete the renditions the first
+     * one just wrote: refused with 409 maintenance.running, and the weblog is free again afterwards.
+     */
+    @Test
+    void aSecondRegenerationWhileOneRunsIsRefused() throws Exception {
+        Weblogger weblogger = mockedWeblogger();
+        Weblog weblog = aWeblog("busyblog");
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        when(weblogger.getMediaFileManager().regenerateRenditions(weblog)).thenAnswer(call -> {
+            started.countDown();
+            release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return 1;
+        });
+        org.springframework.test.web.servlet.MockMvc mvc = mockMvc(controllerFor(weblogger));
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<Integer> first = pool.submit(() -> mvc
+                    .perform(post("/v1/admin/weblogs/busyblog/actions/regenerate-renditions")
+                            .requestAttr("actionWeblog", weblog))
+                    .andReturn().getResponse().getStatus());
+            assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+            String refused = mvc.perform(post("/v1/admin/weblogs/busyblog/actions/regenerate-renditions")
+                            .requestAttr("actionWeblog", weblog))
+                    .andExpect(status().isConflict())
+                    .andReturn().getResponse().getContentAsString();
+            assertTrue(refused.contains("maintenance.running"), refused);
+
+            release.countDown();
+            assertEquals(202, first.get(10, java.util.concurrent.TimeUnit.SECONDS));
+            mvc.perform(post("/v1/admin/weblogs/busyblog/actions/regenerate-renditions")
+                            .requestAttr("actionWeblog", weblog))
+                    .andExpect(status().isAccepted());
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    /**
      * No {@code actionWeblog} attribute is what a real interceptor leaves
      * behind for an unknown or blank handle -- {@code
      * BaseApiController.requireActionWeblog} must turn that into a clean

@@ -11,6 +11,8 @@ import com.wikantik.pressroom.business.MaintenanceService;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
+import com.wikantik.pressroom.ui.restapi.ApiException;
+import com.wikantik.pressroom.ui.restapi.ProblemCode;
 import com.wikantik.pressroom.ui.restapi.dto.AdminDtos;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
 import org.springframework.http.HttpStatus;
@@ -75,11 +77,18 @@ public class AdminActionsApi extends BaseApiController implements UISecurityEnfo
 
     @Operation(operationId = "maintenanceRegenerateRenditions")
     @ApiResponse(responseCode = "202", description = "Started; the work finishes after the response.")
+    @ApiResponse(responseCode = "409", description = "A regeneration for this weblog is already running "
+            + "(maintenance.running); try again when it has finished.")
     @PostMapping("/regenerate-renditions")
     public ResponseEntity<AdminDtos.MaintenanceAccepted> regenerateRenditions(HttpServletRequest request)
             throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
-        int count = new MaintenanceService(weblogger).regenerateRenditions(weblog);
+        int count;
+        try {
+            count = new MaintenanceService(weblogger).regenerateRenditions(weblog);
+        } catch (MaintenanceService.AlreadyRunningException ex) {
+            throw ApiException.problem(ProblemCode.MAINTENANCE_RUNNING, ex);
+        }
         return accepted("regenerate-renditions", weblog, count);
     }
 
