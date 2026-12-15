@@ -348,6 +348,17 @@ describe('Banner', () => {
       expect(beta).toHaveAttribute('href', '/weblogs/beta/traffic');
     });
 
+    it('sends the reader to entries on a weblog where their role cannot open the screen they are on', async () => {
+      me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }, { handle: 'beta', name: 'Beta', permission: 'POST' },
+        { handle: 'gamma', name: 'Gamma', permission: 'ADMIN' }] };
+      const routes = [{ ...appRoutes[0], children: [
+        { path: 'weblogs/:handle/settings', element: <PageTitle>Settings</PageTitle>, handle: { scope: 'weblog' } }] }];
+      renderRoutes(routes as never, '/weblogs/alpha/settings', { boot: editorBoot });
+      await userEvent.click(await screen.findByRole('button', { name: /Switch weblog/ }));
+      expect(await screen.findByRole('link', { name: /Beta/ })).toHaveAttribute('href', '/weblogs/beta/entries');
+      expect(screen.getByRole('link', { name: /Gamma/ })).toHaveAttribute('href', '/weblogs/gamma/settings');
+    });
+
     it('keeps the trash screen, which has no rail row, and marks Entries as the place it belongs to', async () => {
       me = { ...me, weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'ADMIN' }, { handle: 'beta', name: 'Beta', permission: 'ADMIN' }] };
       const routes = [{ ...appRoutes[0], children: [

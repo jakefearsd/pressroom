@@ -5,14 +5,22 @@ import { TimeZoneContext } from '../components/DateTime';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { useBoot } from '../context';
 import { plainText, useT } from '../i18n/messages';
-import { OFF_RAIL_ROUTES, RAIL_ENTRIES, entryTarget } from '../routes/railTable';
-import { visibleGroups } from '../routes/visibility';
+import { OFF_RAIL_ROUTES, RAIL_ENTRIES, entryTarget, type Requirement, type WeblogLevel } from '../routes/railTable';
+import { RANK, visibleGroups, weblogLevel } from '../routes/visibility';
 import { useFlash } from '../session/flash';
 import { SessionExpiredBar } from '../session/SessionExpiredBar';
 import { Banner, type SwitcherOption } from './Banner';
 import { Footer } from './Footer';
 import { Rail, type RailWeblog } from './Rail';
 import { Fragment, useState, type ComponentType } from 'react';
+
+/** The weblog level a rail entry or off-rail route needs; an entry for admins only needs none here. */
+function levelNeeded(target: { level: WeblogLevel } | { requires: Requirement }): WeblogLevel {
+  if ('level' in target) {
+    return target.level;
+  }
+  return 'weblog' in target.requires ? target.requires.weblog : 'edit_draft';
+}
 
 /** Route `handle` data: which rail menu a screen shows (the JSP's desiredMenu); none for the main menu. */
 export interface FrameHandle {
@@ -87,11 +95,13 @@ export function Frame() {
   const switchTarget = offRail?.switchable === true ? offRail
     : active?.switchable === true ? active : RAIL_ENTRIES.find((e) => e.id === 'entries');
   const memberships = me.data?.weblogs ?? [];
-  const switcher: SwitcherOption[] = memberships.length < 2 || switchTarget === undefined ? [] : memberships.map((w) => ({
-    handle: w.handle,
-    name: w.name === '' ? w.handle : w.name,
-    target: entryTarget(switchTarget, w.handle)
-  }));
+  const entriesEntry = RAIL_ENTRIES.find((e) => e.id === 'entries');
+  const switcher: SwitcherOption[] = memberships.length < 2 || switchTarget === undefined || me.data === undefined ? [] : memberships.map((w) => {
+    // A role that cannot open the screen on the other weblog is sent to entries there, not to a page that is not found.
+    const held = weblogLevel({ globalAdmin: me.data.globalAdmin, membership: w.permission });
+    const target = held >= RANK[levelNeeded(switchTarget)] ? switchTarget : entriesEntry ?? switchTarget;
+    return { handle: w.handle, name: w.name === '' ? w.handle : w.name, target: entryTarget(target, w.handle) };
+  });
 
   const failure = [me.error, meta.error, weblogQuery.error].find((e) => e !== null && !(e instanceof ApiError && e.status === 401));
 
