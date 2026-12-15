@@ -40,11 +40,12 @@ public final class SiteSettingsEffects {
 
     /**
      * The settings a rendered page's footer link, header or the front door
-     * depend on: a change to any of them must expire every cached page.
+     * depend on, and the page and feed lengths: a change to any of them must expire every cached page.
      */
     public static final List<String> RENDERED_PAGE_INPUTS = List.of(SiteSettingsRules.PRIVACY_PAGE,
             SiteSettingsRules.FRONT_DOOR_BLOG, SiteSettingsRules.FRONT_DOOR_PAGE, "site.absoluteurl",
-            "site.name", "site.shortName", "site.description", "site.verification.bing");
+            "site.name", "site.shortName", "site.description", "site.verification.bing",
+            "site.pages.maxEntries", "site.newsfeeds.defaultEntries", "site.newsfeeds.history.enabled");
 
     private SiteSettingsEffects() {
     }

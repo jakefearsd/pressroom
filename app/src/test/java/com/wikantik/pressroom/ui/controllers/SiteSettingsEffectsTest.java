@@ -79,6 +79,17 @@ class SiteSettingsEffectsTest {
         }
     }
 
+    /**
+     * Page length, feed length and the feed history flag are read per request and cached under
+     * weblog.lastModified, so a change to one must expire every cached page and feed.
+     */
+    @Test
+    void thePageAndFeedLengthSettingsExpireCachedPages() {
+        org.junit.jupiter.api.Assertions.assertTrue(SiteSettingsEffects.RENDERED_PAGE_INPUTS.containsAll(
+                List.of("site.pages.maxEntries", "site.newsfeeds.defaultEntries",
+                        "site.newsfeeds.history.enabled")));
+    }
+
     @Test
     void theWeblogsAreSavedAndFlushedBeforeTheCacheIsCleared() throws Exception {
         try (MockedStatic<CacheManager> cache = mockStatic(CacheManager.class)) {
