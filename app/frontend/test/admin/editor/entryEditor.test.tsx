@@ -174,6 +174,24 @@ describe('the entry editor: saving', () => {
     await waitFor(() => { expect(bodyOf('PATCH')['expectedContentHash']).toBe('h2'); });
   });
 
+  it('keeps what was typed while a save was on its way, and leaves the editor unsaved', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.patch(`${API}/weblogs/:handle/entries/:id`, async ({ request }) => {
+      const body = await request.json() as Record<string, unknown>;
+      await gate;
+      return HttpResponse.json({ ...state.entry, ...body, contentHash: 'h2' });
+    }));
+    open('/weblogs/alpha/entries/e1');
+    await loaded();
+    await click('Save draft');
+    await typeInEditor(' more');
+    release();
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+    expect(cm().state.doc.toString()).toBe('Hello **Rome** more');
+    expect(screen.getByText(/Not saved|Unsaved|Draft kept/i)).toBeInTheDocument();
+  });
+
   it.each(['Save draft', 'Publish'])('refreshes the menu counts after %s, so drafts, scheduled and last published follow', async (button) => {
     open('/weblogs/alpha/entries/e1');
     await loaded();

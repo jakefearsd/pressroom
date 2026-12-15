@@ -277,12 +277,17 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     }
   };
 
-  const adopt = (view: EntryView, next: Notice) => {
+  const latestForm = useLatest(form);
+  /** `sent` is the form a save posted: text typed since stays on screen (and unsaved) instead of being replaced by the reply. */
+  const adopt = (view: EntryView, next: Notice, sent?: string) => {
     const fresh = formFromEntry(view, tz);
+    const typedSince = sent !== undefined && JSON.stringify(latestForm.current) !== sent;
     setServer(view);
-    setForm(fresh);
     setBaseline(JSON.stringify(fresh));
-    setSaveTick((n) => n + 1);
+    if (!typedSince) {
+      setForm(fresh);
+      setSaveTick((n) => n + 1);
+    }
     setNotice(next);
     queries.setQueryData(entryKey(handle, view.id ?? ''), view);
     void invalidateEntryRevisions(queries, handle, view.id ?? '');
@@ -296,6 +301,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
   const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
     lastIntent.current = intent;
+    const sentForm = JSON.stringify(form);
     // An overwrite diffs against the stored copy as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
     const original = overwriteHash !== undefined && server !== undefined
       ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))
@@ -322,7 +328,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     const updated = await call(api.PATCH('/v1/weblogs/{handle}/entries/{id}', {
       params: { path: { handle, id: server.id ?? '' } }, body
     }));
-    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' });
+    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' }, sentForm);
     refreshEntries();
   }, 'save');
 
