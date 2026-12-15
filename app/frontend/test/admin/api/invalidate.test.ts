@@ -19,10 +19,10 @@ describe('cache invalidation helpers (spec 2.3)', () => {
     expect(keys).toEqual([['entries', 'alpha'], ['tags', 'alpha'], ['me', 'weblogs']]);
   });
 
-  it('a page write drops the page list and the page pickers', async () => {
+  it('a page write drops the page list, the page pickers and the weblog record (the server clears a front or privacy page it unpublishes)', async () => {
     const { qc, keys } = spied();
     await invalidatePages(qc, 'alpha');
-    expect(keys).toEqual([['pages', 'alpha'], ['weblogPages', 'alpha']]);
+    expect(keys).toEqual([['pages', 'alpha'], ['weblogPages', 'alpha'], ['weblog', 'alpha']]);
   });
 
   it('media, comments and counts have their own helper', async () => {
@@ -30,7 +30,7 @@ describe('cache invalidation helpers (spec 2.3)', () => {
     await invalidateMedia(qc, 'alpha');
     await invalidateComments(qc, 'alpha');
     await invalidateCounts(qc);
-    expect(keys).toEqual([['media', 'alpha'], ['commentQueue'], ['comments', 'alpha'], ['me', 'weblogs'], ['me', 'weblogs']]);
+    expect(keys).toEqual([['media', 'alpha'], ['weblog', 'alpha'], ['commentQueue'], ['comments', 'alpha'], ['me', 'weblogs'], ['me', 'weblogs']]);
   });
 });
 

@@ -28,7 +28,9 @@ export const invalidateEntryRevisions = (qc: QueryClient, handle: string, id: st
 export function invalidatePages(qc: QueryClient, handle: string) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: ['pages', handle] }),
-    qc.invalidateQueries({ queryKey: ['weblogPages', handle] })
+    qc.invalidateQueries({ queryKey: ['weblogPages', handle] }),
+    // Unpublishing or trashing the front or privacy page clears it on the weblog, and its settings version moves.
+    invalidateWeblog(qc, handle)
   ]);
 }
 
@@ -40,7 +42,11 @@ export const invalidatePageRevisions = (qc: QueryClient, handle: string, pageId:
   qc.invalidateQueries({ queryKey: ['page-revisions', handle, pageId] });
 
 /** Media lists, folders and files of a weblog. */
-export const invalidateMedia = (qc: QueryClient, handle: string) => qc.invalidateQueries({ queryKey: ['media', handle] });
+export const invalidateMedia = (qc: QueryClient, handle: string) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['media', handle] }),
+  // A deleted file used as the logo or favicon is cleared on the weblog, and its settings version moves.
+  invalidateWeblog(qc, handle)
+]);
 
 /** Reader comments: the moderation queue, the weblog's comments and the counts. */
 export function invalidateComments(qc: QueryClient, handle: string) {
