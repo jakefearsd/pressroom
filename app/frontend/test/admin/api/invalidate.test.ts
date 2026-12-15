@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects
+  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects, invalidateWeblogList
 } from '../../../src/admin/api/invalidate';
 
 function spied() {
@@ -23,6 +23,12 @@ describe('cache invalidation helpers (spec 2.3)', () => {
     const { qc, keys } = spied();
     await invalidatePages(qc, 'alpha');
     expect(keys).toEqual([['pages', 'alpha'], ['weblogPages', 'alpha'], ['weblog', 'alpha']]);
+  });
+
+  it('the list of all weblogs is the one the site pickers read', async () => {
+    const { qc, keys } = spied();
+    await invalidateWeblogList(qc);
+    expect(keys).toEqual([['admin', 'weblogs']]);
   });
 
   it('media, comments and counts have their own helper', async () => {

@@ -72,7 +72,8 @@ export const invalidateWeblog = (qc: QueryClient, handle: string, refetch = true
 
 /** The signed-in account and its weblogs (a weblog created, removed or its settings saved). */
 export const invalidateMe = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['me'] });
-export const invalidateWeblogList = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['weblogs'] });
+/** Every weblog of the site, as the admin's pickers list them (site admin reads). */
+export const invalidateWeblogList = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['admin', 'weblogs'] });
 
 export const invalidateProfile = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['profile'] });
 export const invalidateMyTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['myTokens'] });

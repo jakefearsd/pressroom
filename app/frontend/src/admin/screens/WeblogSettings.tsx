@@ -22,7 +22,7 @@ import { LanguageSection } from './settings/LanguageSection';
 import { LookSection } from './settings/LookSection';
 import { NewsletterSection } from './settings/NewsletterSection';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
-import { invalidateMe } from '../api/invalidate';
+import { invalidateMe, invalidateWeblogList } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 
 /*
@@ -112,6 +112,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
       setMessage([t('websiteSettings.savedChanges')]);
       queries.setQueryData(['weblog', handle], view);
       void invalidateMe(queries);
+      void invalidateWeblogList(queries);
     },
     onError: () => { setMessage([]); }
   });
