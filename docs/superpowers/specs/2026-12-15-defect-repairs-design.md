@@ -1,7 +1,37 @@
 # Defect repairs from the 2026-12-15 hunt
 
-Status: planned (rulings by Jake 2026-12-15). Plan:
-`docs/superpowers/plans/2026-12-15-defect-repairs.md`.
+Status: implemented, unreleased (rulings by Jake 2026-12-15). Commits
+`0faca1392..9d84c0cc0` on `master`; release notes in `docs/releases/0.22.7.md`.
+
+Decided during the work, beyond the text below:
+
+- DR-4: a question is one line of inline Markdown. A question Markdown would
+  turn into a list or a heading (`1. How do I get there?`, `# Tip`) is shown
+  as written, so existing numbered questions keep their look. Answers render
+  as full Markdown.
+- DR-8: regenerating renditions now leaves a photo's stored details alone
+  when the stored file yields no EXIF at all. A crop replaces the original
+  with a re-encode that has none, and the upgrade note asks every operator to
+  regenerate, which would otherwise have blanked a cropped photo's camera
+  details. A photo cropped before this release has lost its location for good.
+- DR-5: reading time is computed in whole numbers (the same rule, exact).
+- DR-3: `BlogStandingTest` now writes its not-yet-due row directly, since a
+  save can no longer produce one.
+- The API description of a weblog's `active` field said "False takes the
+  weblog offline"; it now states the ruling.
+
+Found during the work and not fixed (none is in this spec's scope):
+
+- The by-letter blog directory (`Weblog.getByLetterOrderByHandle`,
+  `Weblog.orm.xml:23`, used by `WeblogsPager`) filters on neither `active`
+  nor `visible`, so it lists unlisted blogs.
+- `getWeblogEntriesPinnedToMain` (`WeblogEntry.orm.xml:17`, the `frontpage`
+  theme) filters on neither flag.
+- The admin rail shows its dot only for a blog with `active=true`
+  (`app/frontend/src/admin/frame/Frame.tsx:89`); it now means "listed".
+- `PageRulesParentTest.corruptChainFailsClosed` failed once in three full
+  builds (expected `PARENT_INVALID`, got `PARENT_TOO_DEEP`) and passes alone:
+  an intermittent test of code this work did not touch.
 
 Source: a read-only hunt of `master` at 0.22.6. Eight defects, each traced in
 the code; DR-2, DR-4 and DR-5 were also confirmed with probes of the functions
