@@ -157,6 +157,34 @@ class FeedServletRenderingTest {
         dbf.newDocumentBuilder().parse(new org.xml.sax.InputSource(new java.io.StringReader(body)));
     }
 
+    /**
+     * The feeds declare XML 1.0, which forbids control characters even as
+     * character references; one pasted into a title must not make the whole
+     * feed unparseable. The title is set on the stored entity directly, as
+     * the other fixtures here do, so the test does not depend on the save path.
+     */
+    @Test
+    void aFeedWithAControlCharacterInATitleIsWellFormed() throws Exception {
+        com.wikantik.pressroom.pojos.WeblogEntry entry =
+                TestUtils.setupWeblogEntry("control-char-entry", weblog, user);
+        com.wikantik.pressroom.pojos.WeblogEntry managed = TestUtils.weblogger()
+                .getWeblogEntryManager().getWeblogEntry(entry.getId());
+        managed.setTitle("Deck\u000Bview");
+        TestUtils.weblogger().getWeblogEntryManager().saveWeblogEntry(managed);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+
+        String body = feed("entries/atom").getContentAsString();
+
+        javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+        dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        org.w3c.dom.Document doc = dbf.newDocumentBuilder()
+                .parse(new org.xml.sax.InputSource(new java.io.StringReader(body)));
+        org.w3c.dom.Element first = (org.w3c.dom.Element) doc.getElementsByTagName("entry").item(0);
+        assertEquals("Deckview",
+                first.getElementsByTagName("title").item(0).getTextContent());
+    }
+
     private static String between(String body, String start, String end) {
         int from = body.indexOf(start);
         assertTrue(from >= 0, "no " + start + " in:\n" + body);

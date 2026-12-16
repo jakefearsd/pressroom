@@ -434,8 +434,15 @@ public class UtilitiesModel implements Model {
         return Excerpts.fit(text, SeoLimits.DESCRIPTION_MAX);
     }
     
+    /**
+     * Escapes text for XML output. Uses the XML 1.0 escaper because the feeds
+     * declare {@code <?xml version="1.0"}: the 1.1 escaper writes a control
+     * character such as U+000B as a reference ({@code &#11;}) that XML 1.0
+     * forbids, so one pasted into a title made the whole feed unparseable.
+     * The 1.0 escaper drops such characters and unpaired surrogates.
+     */
     public String escapeXML(String str) {
-        return StringEscapeUtils.escapeXml11(str);
+        return StringEscapeUtils.escapeXml10(str);
     }
     
     public String unescapeXML(String str) {

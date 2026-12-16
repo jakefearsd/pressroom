@@ -188,6 +188,15 @@ class UtilitiesModelTest {
                         + "like an entity is decoded a second time by the browser.");
     }
 
+    @Test
+    void escapeXmlDropsWhatXml10Forbids() {
+        UtilitiesModel model = model();
+        assertEquals("abcd", model.escapeXML("a\u0008b\u000Bc\u0001d"));
+        assertEquals("a\tb\nc\rd", model.escapeXML("a\tb\nc\rd"));
+        assertEquals("ab", model.escapeXML("a\uD83Db"));
+        assertEquals("&lt;a&gt; &amp; &quot;b&quot;", model.escapeXML("<a> & \"b\""));
+    }
+
     /**
      * Documents a sharp edge rather than blessing it: commons-text's HTML 4
      * escaper has no entity for the apostrophe, so {@code escapeHTML} leaves it
