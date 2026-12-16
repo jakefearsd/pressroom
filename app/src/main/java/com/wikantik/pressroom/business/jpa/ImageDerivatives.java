@@ -126,7 +126,13 @@ final class ImageDerivatives {
      * by the on-disk file each time it's called) and encodes a BlurHash
      * placeholder from the smallest available rendition. Records the
      * GPS coordinates with the rest (the {@code [map]} shortcode's photo pins
-     * read them); the original file on disk is never modified. Never throws: unreadable EXIF leaves the fields empty.
+     * read them); the original file on disk is never modified. Never throws.
+     *
+     * <p>When the stored file yields no EXIF field at all (extraction threw, or
+     * every field is null) the media file's stored fields are left as they are:
+     * a crop replaces the file with a re-encode that has no EXIF block, and
+     * regenerating must not blank the details the upload recorded. When it
+     * yields any field, all fields are written.
      */
     private static void extractExif(MediaFile mediaFile, FileContent fc)
 {
@@ -135,6 +141,12 @@ final class ImageDerivatives {
             exif = ExifSupport.extract(fc.getInputStream());
         } catch (Exception e) {
             log.debug("Could not extract EXIF metadata for media file {}", mediaFile.getId(), e);
+        }
+
+        if (exif.camera == null && exif.lens == null && exif.exposure == null && exif.aperture == null
+                && exif.iso == null && exif.focalLength == null && exif.taken == null
+                && exif.gpsLatitude == null && exif.gpsLongitude == null) {
+            return;
         }
 
         mediaFile.setExifCamera(exif.camera);

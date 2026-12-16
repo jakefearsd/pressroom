@@ -55,16 +55,21 @@ public final class FaqBlocks {
     private static final ShortcodeExpander WALKER = new ShortcodeExpander(List.of(new FaqShortcode()));
 
     /**
-     * One question/answer pair, in entry-source order. Both sides are raw
-     * entry HTML, trimmed but unescaped -- every emitter escapes for its own
-     * context (the sanitizer gates the rendered {@code <dl>}, JSON escaping
-     * gates the {@code FAQPage} emission).
+     * One question/answer pair, in entry-source order. Both sides are the
+     * author's text (Markdown, possibly with inline HTML), trimmed but not
+     * rendered or escaped here: {@link #questionHtml()} and {@link #answerHtml()}
+     * render them for the page, and each emitter escapes for its own context
+     * (the sanitizer gates the rendered {@code <dl>}, JSON escaping gates the
+     * {@code FAQPage} emission).
      */
     public record Qa(String question, String answer) {
 
-        /** The question as Markdown renders it: one paragraph's inline markup, no wrapping {@code <p>}. */
+        /**
+         * The question as one line: a paragraph's inline markup with no wrapping {@code <p>}, or, when
+         * Markdown would make anything else of it (a numbered list, a heading), the text as written, escaped.
+         */
         public String questionHtml() {
-            return BlockMarkup.inlineBody(question);
+            return BlockMarkup.inline(question);
         }
 
         /** The answer as Markdown renders it; one paragraph loses its {@code <p>}, several keep theirs. */

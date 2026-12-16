@@ -8232,7 +8232,7 @@
           },
           "active" : {
             "type" : "boolean",
-            "description" : "False takes the weblog offline."
+            "description" : "False leaves the weblog out of community listings (discovery, site search, sitemap, the site-wide feed); it stays readable at its own address."
           },
           "customDomain" : {
             "type" : "string",

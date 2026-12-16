@@ -357,6 +357,15 @@ class EntryJsonLdTest {
     }
 
     @Test
+    void aNumberedFaqQuestionKeepsItsNumber() {
+        WeblogEntry entry = entry(JsonLdType.FAQ_PAGE);
+        entry.setText("[faq][q]1. How do I get there?[/q][a]By train.[/a][/faq]");
+
+        assertEquals("1. How do I get there?",
+                build(entry).path("mainEntity").get(0).path("name").asString());
+    }
+
+    @Test
     void faqStructuredDataCarriesRenderedWordsNotMarkup() {
         WeblogEntry entry = entry(JsonLdType.FAQ_PAGE);
         entry.setText("[faq][q]Is it *ok*?[/q][a]**Yes**, see [docs](https://x.y/z).[/a][/faq]");

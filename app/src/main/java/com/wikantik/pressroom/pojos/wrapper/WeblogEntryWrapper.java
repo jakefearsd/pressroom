@@ -358,10 +358,14 @@ public final class WeblogEntryWrapper {
      * {@link #UNSPACED_CHARS_PER_MINUTE} and ends the word before it.
      */
     static int readingMinutes(String plainText) {
-        int words = 0;
-        int chars = 0;
+        if (plainText == null) {
+            return 1;
+        }
+        long words = 0;
+        long chars = 0;
         boolean inWord = false;
-        for (int i = 0; plainText != null && i < plainText.length(); ) {
+        int i = 0;
+        while (i < plainText.length()) {
             int cp = plainText.codePointAt(i);
             i += Character.charCount(cp);
             if (isUnspaced(cp)) {
@@ -374,8 +378,10 @@ public final class WeblogEntryWrapper {
                 words++;
             }
         }
-        return Math.max(1, (int) Math.ceil((double) words / WORDS_PER_MINUTE
-                + (double) chars / UNSPACED_CHARS_PER_MINUTE));
+        // words/230 + chars/500 over the common denominator, rounded up, exactly
+        long perMinute = (long) WORDS_PER_MINUTE * UNSPACED_CHARS_PER_MINUTE;
+        long minutes = (words * UNSPACED_CHARS_PER_MINUTE + chars * WORDS_PER_MINUTE + perMinute - 1) / perMinute;
+        return (int) Math.max(1, minutes);
     }
 
     private static boolean isUnspaced(int codePoint) {

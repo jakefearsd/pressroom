@@ -1598,6 +1598,52 @@ public class MediaFileTest  {
         }
     }
 
+    /**
+     * A crop replaces the stored file with a re-encode that has no EXIF block; regenerating
+     * renditions must not blank the details the upload recorded.
+     */
+    @Test
+    public void regeneratingRenditionsKeepsTheDetailsOfACroppedPhoto() throws Exception {
+        User testUser = TestUtils.setupUser("exifTestUser2c");
+        Weblog testWeblog = TestUtils.setupWeblog("exifTestWeblog2c", testUser);
+        MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
+        MediaFileDirectory rootDirectory = mfMgr.getDefaultMediaFileDirectory(testWeblog);
+        TestUtils.endSession(true);
+
+        testWeblog = TestUtils.getManagedWebsite(testWeblog);
+        rootDirectory = mfMgr.getMediaFileDirectory(rootDirectory.getId());
+        MediaFile mediaFile = uploadImage(testWeblog, rootDirectory, "exif-crop.jpg", EXIF_IMAGE);
+        String id = mediaFile.getId();
+        TestUtils.endSession(true);
+
+        try {
+            MediaFile before = mfMgr.getMediaFile(id);
+            String camera = before.getExifCamera();
+            java.sql.Timestamp taken = before.getExifTaken();
+            assertNotNull(camera);
+            assertNotNull(taken);
+            assertNotNull(before.getGpsLatitude());
+
+            testWeblog = TestUtils.getManagedWebsite(testWeblog);
+            mfMgr.cropMediaFile(testWeblog, mfMgr.getMediaFile(id), 5, 5, 488, 300);
+            TestUtils.endSession(true);
+
+            assertEquals(1, mfMgr.regenerateRenditions(TestUtils.getManagedWebsite(testWeblog)));
+            TestUtils.weblogger().flush();
+            TestUtils.endSession(true);
+
+            MediaFile after = mfMgr.getMediaFile(id);
+            assertEquals(camera, after.getExifCamera());
+            assertEquals(taken, after.getExifTaken());
+            assertEquals(37.8199, after.getGpsLatitude(), 0.001);
+            assertEquals(-122.4783, after.getGpsLongitude(), 0.001);
+        } finally {
+            TestUtils.endSession(true);
+            TestUtils.teardownWeblog(testWeblog.getId());
+            TestUtils.teardownUser(testUser.getUserName());
+        }
+    }
+
     @Test
     public void testCreateMediaFileWithNoExifYieldsNullExifFieldsButStillBlurhashes() throws Exception {
         User testUser = TestUtils.setupUser("exifTestUser3");

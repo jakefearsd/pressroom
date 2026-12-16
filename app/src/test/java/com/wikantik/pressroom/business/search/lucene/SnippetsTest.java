@@ -177,6 +177,14 @@ class SnippetsTest {
         assertTrue(length >= 120 && length <= 170, "window of about 160, was " + length);
     }
 
+    /** A pin: passes against the code as it stands; a "whitespace seen" flag in the fallback would break it. */
+    @Test
+    void aLatinWordSetOffBySpacesInUnspacedTextStillGetsAWindow() throws Exception {
+        String html = html("漢字".repeat(100) + " quokka " + "漢字".repeat(100), "quokka", 160);
+        assertTrue(html.contains("<mark>quokka</mark>"), html);
+        assertTrue(unmarked(html).length() >= 120, html);
+    }
+
     @Test
     void aWindowNeverCutsASurrogatePair() throws Exception {
         String html = html("😀".repeat(150) + "quokka" + "😀".repeat(150), "quokka", 161);
@@ -185,7 +193,7 @@ class SnippetsTest {
         assertFalse(Character.isHighSurrogate(plain.charAt(plain.length() - 1)), plain);
     }
 
-    /** With a quarter of 164 odd, the first cut lands inside a pair at both ends. */
+    /** At 164 only the start cut lands inside a pair; the end cut lands between pairs. */
     @Test
     void aWindowCutInsideAPairAtBothEndsMovesOffIt() throws Exception {
         String plain = unmarked(html("😀".repeat(150) + "quokka" + "😀".repeat(150), "quokka", 164));

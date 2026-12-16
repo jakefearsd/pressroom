@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Unit tests for {@link ExifSupport} against fixtures directly on the
  * classpath -- no database, no {@code MediaFileManager} -- the JPA-backed
- * end-to-end path (upload through the business layer, GPS-strip config,
+ * end-to-end path (upload through the business layer, GPS always recorded,
  * blurhash interaction) lives in {@link MediaFileTest}.
  */
 class ExifSupportTest {

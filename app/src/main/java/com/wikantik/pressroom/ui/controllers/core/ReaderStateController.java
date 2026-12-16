@@ -85,7 +85,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * checked), 400 for an unknown action, a missing field or an unreadable body,
  * 415 for a body that is not JSON, 404 for an entry or weblog a reader may not
  * see. {@code unfollow} answers {@code 200 {following:false}} for any handle,
- * known or not: a hidden or inactive weblog's handle cannot be told from an
+ * known or not: a hidden weblog's handle cannot be told from an
  * unknown one, and a follow made before a weblog went hidden can always be
  * removed.
  *

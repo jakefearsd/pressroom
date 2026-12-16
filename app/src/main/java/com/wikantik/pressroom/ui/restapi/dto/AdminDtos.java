@@ -400,7 +400,7 @@ public final class AdminDtos {
                                @Schema(description = "How many entries a page of the weblog shows: at least 1, "
                                        + "at most the site's limit.")
                                Integer entryDisplayCount,
-                               @Schema(description = "False takes the weblog offline.") Boolean active,
+                               @Schema(description = "False leaves the weblog out of community listings (discovery, site search, sitemap, the site-wide feed); it stays readable at its own address.") Boolean active,
                                @Schema(description = "A hostname the weblog is served at, such as "
                                        + "blog.example.com; an empty string or clear removes it.")
                                String customDomain,

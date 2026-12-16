@@ -418,9 +418,23 @@ class ReaderStateControllerTest {
                 .getResponse().getStatus(), "a hidden blog cannot be followed");
     }
 
+    /** Not listed is not hidden: an unlisted blog is followed as a listed one is. */
+    @Test
+    void followAnUnlistedWeblogAnswersAsForAListedOne() throws Exception {
+        Weblog unlisted = newWeblog("rcunlisted");
+        setActive(unlisted, false);
+        assertEquals(200, postAs(as(reader), Map.of("action", "follow", "weblog", "rcunlisted"))
+                .getResponse().getStatus());
+        assertTrue(readers().isFollowing(reader, unlisted.getId()));
+        Weblog hidden = newWeblog("rchidden");
+        setVisible(hidden, false);
+        assertEquals(404, postAs(as(reader), Map.of("action", "follow", "weblog", "rchidden"))
+                .getResponse().getStatus(), "a hidden handle answers as an unknown one");
+    }
+
     /**
      * Review minor 1, ruled: unfollow answers 200 {following:false} for any
-     * handle, so a hidden or inactive blog's handle cannot be told from an
+     * handle, so a hidden blog's handle cannot be told from an
      * unknown one, and a follow made before a blog went hidden can always be
      * removed (the account page lists it by handle).
      */

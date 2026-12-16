@@ -280,7 +280,7 @@ making anonymous pages per-visitor.
 - **The endpoint** `GET/POST /pressroom-ui/rendering/reader.rol`
   (`ReaderStateController`, `no-store`): the page script's only server call.
 - **The visibility rule** (`ReaderVisibility`): published, `pubTime <= now`,
-  not trashed, on an active, visible weblog. Nothing else is saved, followed
+  not trashed, on a visible weblog (listed or not). Nothing else is saved, followed
   or recorded, and every list repeats the rule.
 - **The history switch**: "Keep my reading history" (`pressroom_user.keep_history`,
   V057, on by default) on the account page's Reading history section. Off

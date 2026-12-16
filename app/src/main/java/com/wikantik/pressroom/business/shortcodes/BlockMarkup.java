@@ -64,10 +64,6 @@ final class BlockMarkup {
     /** One class name a block may emit. */
     private static final Pattern CLASS_TOKEN = Pattern.compile("[a-z0-9-]+");
 
-    /** A start tag of a block element, which a single paragraph's text cannot hold. */
-    private static final Pattern BLOCK_START = Pattern.compile(
-            "<(?:p|div|ul|ol|li|dl|pre|blockquote|table|h[1-6]|hr|figure)[\\s>/]");
-
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private BlockMarkup() {
@@ -96,20 +92,39 @@ final class BlockMarkup {
     }
 
     /**
-     * {@link #body} for a place that holds phrasing content (a {@code <dt>} or
-     * {@code <dd>}): when the rendered body is exactly one paragraph, the
-     * wrapping {@code <p>}..{@code </p>} is removed; anything else (two
-     * paragraphs, a list, a code block, nothing) is returned as {@link #body}
-     * returns it.
+     * {@link #body} for a place that holds phrasing content (a {@code <dd>}):
+     * the rendered body with its wrapping {@code <p>}..{@code </p>} removed
+     * when the result is exactly one paragraph; anything else (two
+     * paragraphs, a list, a code block, nothing) as {@link #body} returns it.
      */
     static String inlineBody(String body) {
         String html = body(body);
+        String single = onlyParagraph(html);
+        return single == null ? html : single;
+    }
+
+    /**
+     * Text for a place that holds one line of phrasing content (a {@code <dt>}):
+     * the one paragraph Markdown renders, unwrapped. When Markdown renders anything
+     * else (a list, a heading, a quote, two paragraphs) the text as the author
+     * wrote it, stripped and escaped, so "1. How do I get there?" stays a
+     * question rather than becoming a list. Blank is {@code ""}.
+     */
+    static String inline(String text) {
+        if (StringUtils.isBlank(text)) {
+            return "";
+        }
+        String single = onlyParagraph(body(text));
+        return single == null ? esc(text.strip()) : single;
+    }
+
+    /** The inside of {@code html} when it is exactly one {@code <p>}..{@code </p>}, else null. */
+    private static String onlyParagraph(String html) {
         if (html.startsWith("<p>") && html.endsWith("</p>")
-                && html.indexOf("<p>", 1) < 0 && html.indexOf("</p>") == html.length() - 4
-                && !BLOCK_START.matcher(html.substring(3, html.length() - 4)).find()) {
+                && html.indexOf("<p>", 1) < 0 && html.indexOf("</p>") == html.length() - 4) {
             return html.substring(3, html.length() - 4);
         }
-        return html;
+        return null;
     }
 
     /**

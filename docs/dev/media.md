@@ -14,8 +14,10 @@ resolves through the index at the end of `CLAUDE.md`.
 - Upload extracts EXIF (`ExifSupport`) and a BlurHash placeholder onto
   `MediaFile`; the GPS coordinates are always recorded
   (the `[map]` shortcode's photo pins read them; DR-8 removed the strip
-  setting, migration V068). The original file on disk is never modified, so
-  it keeps its GPS block, and a private directory's photos never reach a
+  setting, migration V068). Upload and regeneration never modify the original, so
+  it keeps its GPS block; a crop is the exception: it replaces the original with
+  a re-encode that has no EXIF block, and the stored details are kept
+  (regenerating leaves the fields alone when the file yields none), and a private directory's photos never reach a
   public map (`MapShortcode` refuses the directory).
 - **Decoding is bounded** (`ImageDecoding.read`): the header's width and
   height are read first and an image over 64 megapixels is refused before

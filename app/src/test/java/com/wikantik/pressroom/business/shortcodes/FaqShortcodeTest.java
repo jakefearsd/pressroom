@@ -125,4 +125,42 @@ class FaqShortcodeTest {
         assertEquals("[faq][q]dangling question[/q][/faq]", rendered,
                 "null from the handler is the SPI's visible-failure signal");
     }
+
+    @Test
+    void aNumberedQuestionStaysOneLineInItsDt() {
+        String html = render("[q]1. How do I get there?[/q][a]By train.[/a]");
+        assertTrue(html.contains("<dt>1. How do I get there?</dt>"), html);
+    }
+
+    @Test
+    void anAnswerWithAFencedCodeBlockHoldingABlankLineStaysOneList() {
+        String html = com.wikantik.pressroom.business.MarkdownRenderer.render(
+                render("[q]How?[/q][a]Run:\n\n```\nline one\n\nline two\n```[/a]"));
+        assertEquals(1, count(html, "<dl"), html);
+        assertEquals(1, count(html, "</dl>"), html);
+        assertTrue(html.indexOf("</pre>") < html.indexOf("</dd>"), html);
+        String pre = html.substring(html.indexOf("<pre"), html.indexOf("</pre>"));
+        assertTrue(pre.contains("line one") && pre.contains("line two"), html);
+    }
+
+    /** [cta] stands in for [image], which needs a media fixture this class cannot provide. */
+    @Test
+    void anAnswerWithANestedBlockStaysOneList() {
+        String expanded = BuiltInExpanders.withMocks().expand(new WeblogEntry(),
+                "[faq][q]Where?[/q][a]Here:\n\n[cta href=\"https://example.com/book\" label=\"Book now\"][/a][/faq]");
+        String html = com.wikantik.pressroom.business.MarkdownRenderer.render(expanded);
+        assertEquals(1, count(html, "<dl"), html);
+        assertEquals(1, count(html, "</dl>"), html);
+        int dd = html.indexOf("<dd>");
+        int cta = html.indexOf("Book now");
+        assertTrue(dd >= 0 && cta > dd && cta < html.indexOf("</dd>"), html);
+    }
+
+    private static int count(String text, String needle) {
+        int n = 0;
+        for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
+            n++;
+        }
+        return n;
+    }
 }

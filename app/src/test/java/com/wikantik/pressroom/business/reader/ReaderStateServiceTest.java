@@ -399,6 +399,19 @@ class ReaderStateServiceTest {
     }
 
     @Test
+    void aReaderCanFollowAndSaveOnAnAlreadyUnlistedBlog() throws Exception {
+        setActive(a, false);
+
+        service.follow(reader, managed(a));
+        service.save(reader, managed(a1));
+        TestUtils.endSession(true);
+
+        ReaderLists lists = service.lists(reader, EnumSet.of(ReaderList.FOLLOWING, ReaderList.SAVED), 50);
+        assertEquals(List.of(a.getId()), weblogIdsOf(lists.following()));
+        assertEquals(List.of(a1.getId()), ids(lists.saved()));
+    }
+
+    @Test
     void cascadesOnEntryWeblogAndUserDelete() throws Exception {
         User second = newReader("reader-rsreader2");
         for (User who : List.of(reader, second)) {

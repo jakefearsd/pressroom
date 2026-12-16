@@ -198,4 +198,20 @@ class BlockMarkupTest {
         assertEquals("<p>One.</p>\n<p>Two.</p>", BlockMarkup.inlineBody("One.\n\nTwo."));
         assertEquals("", BlockMarkup.inlineBody(" "));
     }
+
+    @Test
+    void inlineBodyKeepsAParagraphFollowedByAList() {
+        String html = BlockMarkup.inlineBody("Take:\n\n- a\n- b");
+        assertTrue(html.startsWith("<p>Take:</p>"), html);
+        assertTrue(html.contains("<li>a</li>"), html);
+    }
+
+    @Test
+    void inlineKeepsOneParagraphInlineAndEverythingElseAsWritten() {
+        assertEquals("1. How do I get there?", BlockMarkup.inline("1. How do I get there?"));
+        assertEquals("# Tip", BlockMarkup.inline("# Tip"));
+        assertEquals("Is it <em>ok</em>?", BlockMarkup.inline("Is it *ok*?"));
+        assertEquals("a &lt; b", BlockMarkup.inline("a < b"));
+        assertEquals("", BlockMarkup.inline("  "));
+    }
 }

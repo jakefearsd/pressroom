@@ -219,8 +219,8 @@ authors included.
   of work, so the shared cache never holds a row a cascade removed.
 - **`ReaderStateService`** (`business.reader`, inside the security-boundary
   coverage rule) holds every rule and is the only writer. `ReaderVisibility`
-  is the one visibility rule: published, `pubTime <= now`, not trashed, on an
-  active, visible weblog. Save, follow and read refuse anything else
+  is the one visibility rule: published, `pubTime <= now`, not trashed, on a
+  visible weblog (listed or not). Save, follow and read refuse anything else
   (`ReaderStateRefusal.NOT_VISIBLE`, a 404 on the wire). Every list repeats
   the rule in SQL, so its limit counts only visible rows, and checks each row
   again. A row whose entry or blog is hidden later stays, and shows again

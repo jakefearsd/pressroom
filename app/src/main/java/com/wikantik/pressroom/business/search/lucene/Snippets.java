@@ -158,7 +158,7 @@ public final class Snippets {
             }
             if (from == firstStart && cutFrom < firstStart) {
                 // no whitespace before the match (Chinese, Japanese, Thai): keep the first cut
-                from = cutFrom > 0 && Character.isLowSurrogate(content.charAt(cutFrom)) ? cutFrom + 1 : cutFrom;
+                from = Character.isLowSurrogate(content.charAt(cutFrom)) ? cutFrom + 1 : cutFrom;
             }
             int cutTo = Math.min(content.length(), Math.max(from + maxChars, firstEnd));
             int to = cutTo;
