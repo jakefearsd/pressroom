@@ -357,9 +357,8 @@ class MapShortcodeTest {
 
     @Test
     void aDirectoryWithZeroGpsBearingImagesIsLeftAsWritten() {
-        // the shipped default strips GPS at upload (uploads.exif.stripGps),
-        // so this is the common case on existing installs
-        photo("stripped.jpg", null, null);
+        // photos without a GPS block (a screenshot, an AI-generated image)
+        photo("no-gps.jpg", null, null);
         assertNull(render(Map.of("auto", "trip"), null));
     }
 

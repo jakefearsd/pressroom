@@ -34,7 +34,6 @@ import com.wikantik.pressroom.business.ExifSupport;
 import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.ImageDecoding;
 import com.wikantik.pressroom.business.RenditionSupport;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.FileContent;
 import com.wikantik.pressroom.pojos.MediaFile;
 
@@ -125,10 +124,9 @@ final class ImageDerivatives {
      * Reads EXIF/GPS metadata from the stored original ({@code fc}, re-opened
      * -- {@link FileContent#getInputStream()} returns a fresh stream backed
      * by the on-disk file each time it's called) and encodes a BlurHash
-     * placeholder from the smallest available rendition. Applies the
-     * {@code uploads.exif.stripGps} site setting by nulling the GPS fields
-     * before they are ever persisted -- the original file on disk is never
-     * touched either way. Never throws: unreadable EXIF leaves the fields empty.
+     * placeholder from the smallest available rendition. Records the
+     * GPS coordinates with the rest (the {@code [map]} shortcode's photo pins
+     * read them); the original file on disk is never modified. Never throws: unreadable EXIF leaves the fields empty.
      */
     private static void extractExif(MediaFile mediaFile, FileContent fc)
 {
@@ -147,9 +145,8 @@ final class ImageDerivatives {
         mediaFile.setExifFocalLength(exif.focalLength);
         mediaFile.setExifTaken(exif.taken);
 
-        boolean stripGps = WebloggerRuntimeConfig.getBooleanProperty("uploads.exif.stripGps");
-        mediaFile.setGpsLatitude(stripGps ? null : exif.gpsLatitude);
-        mediaFile.setGpsLongitude(stripGps ? null : exif.gpsLongitude);
+        mediaFile.setGpsLatitude(exif.gpsLatitude);
+        mediaFile.setGpsLongitude(exif.gpsLongitude);
     }
 
     /**

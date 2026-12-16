@@ -556,8 +556,7 @@ public class MediaFile implements Serializable {
 
     /**
      * GPS latitude read from EXIF, decimal degrees. Null if the image carried
-     * no GPS block, or if {@code uploads.exif.stripGps} removed it at upload
-     * time for privacy.
+     * no GPS block.
      */
     public Double getGpsLatitude() {
         return gpsLatitude;
@@ -569,8 +568,7 @@ public class MediaFile implements Serializable {
 
     /**
      * GPS longitude read from EXIF, decimal degrees. Null if the image
-     * carried no GPS block, or if {@code uploads.exif.stripGps} removed it
-     * at upload time for privacy.
+     * carried no GPS block.
      */
     public Double getGpsLongitude() {
         return gpsLongitude;

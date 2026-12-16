@@ -280,7 +280,7 @@ public final class MediaFileWrapper {
         return this.pojo.getExifTaken();
     }
 
-    /** Null whenever GPS was absent from the source image or stripped by {@code uploads.exif.stripGps}. */
+    /** Null whenever GPS was absent from the source image. */
     public Double getGpsLatitude() {
         return this.pojo.getGpsLatitude();
     }

@@ -146,9 +146,8 @@ class TravelShortcodeRenderingTest {
         mgr.createMediaFile(managed, mediaFile, new PressroomMessages());
         TestUtils.weblogger().flush();
 
-        // create-time EXIF extraction honours uploads.exif.stripGps (default
-        // true) and this synthetic jpeg has no EXIF anyway, so the GPS
-        // coordinates go on afterwards, the way an admin edit would
+        // this synthetic jpeg has no EXIF, so the GPS coordinates go on
+        // afterwards, the way an admin edit would
         MediaFile stored = mgr.getMediaFile(mediaFile.getId());
         stored.setGpsLatitude(lat);
         stored.setGpsLongitude(lng);

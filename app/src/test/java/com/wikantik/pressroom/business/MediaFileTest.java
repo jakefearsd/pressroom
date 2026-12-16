@@ -1485,12 +1485,6 @@ public class MediaFileTest  {
     /** 300x200, narrower than the 480 ladder rung, and carries no EXIF at all. */
     private static final String SMALL_NO_EXIF_IMAGE = "/small-photo.jpg";
 
-    private void setStripGps(boolean strip) throws Exception {
-        Map<String, RuntimeConfigProperty> config = TestUtils.weblogger()
-                .getPropertiesManager().getProperties();
-        config.get("uploads.exif.stripGps").setValue(Boolean.toString(strip));
-    }
-
     private MediaFile uploadImage(Weblog weblog, MediaFileDirectory dir, String name, String resource)
             throws Exception {
         MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
@@ -1505,7 +1499,7 @@ public class MediaFileTest  {
     }
 
     @Test
-    public void testCreateMediaFileExtractsExifMetadataWithGpsStrippedByDefault() throws Exception {
+    public void testCreateMediaFileExtractsExifMetadata() throws Exception {
         User testUser = TestUtils.setupUser("exifTestUser1");
         Weblog testWeblog = TestUtils.setupWeblog("exifTestWeblog1", testUser);
         MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
@@ -1515,7 +1509,6 @@ public class MediaFileTest  {
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
         rootDirectory = mfMgr.getMediaFileDirectory(rootDirectory.getId());
 
-        // uploads.exif.stripGps defaults to true -- no override needed here.
         MediaFile mediaFile = uploadImage(testWeblog, rootDirectory, "exif.jpg", EXIF_IMAGE);
         String id = mediaFile.getId();
         TestUtils.endSession(true);
@@ -1533,9 +1526,6 @@ public class MediaFileTest  {
                 new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss").parse("2024:06:15 10:30:00").getTime()),
                 stored.getExifTaken());
 
-        // GPS was present in the source file but must be stripped by default.
-        assertNull(stored.getGpsLatitude());
-        assertNull(stored.getGpsLongitude());
 
         TestUtils.endSession(true);
         TestUtils.teardownWeblog(testWeblog.getId());
@@ -1543,12 +1533,11 @@ public class MediaFileTest  {
     }
 
     @Test
-    public void testCreateMediaFileKeepsGpsWhenStrippingIsDisabled() throws Exception {
+    public void anUploadKeepsItsGpsCoordinates() throws Exception {
         User testUser = TestUtils.setupUser("exifTestUser2");
         Weblog testWeblog = TestUtils.setupWeblog("exifTestWeblog2", testUser);
         MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
         MediaFileDirectory rootDirectory = mfMgr.getDefaultMediaFileDirectory(testWeblog);
-        setStripGps(false);
         TestUtils.endSession(true);
 
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
@@ -1565,7 +1554,44 @@ public class MediaFileTest  {
             assertEquals(37.8199, stored.getGpsLatitude(), 0.001);
             assertEquals(-122.4783, stored.getGpsLongitude(), 0.001);
         } finally {
-            setStripGps(true);
+            TestUtils.endSession(true);
+            TestUtils.teardownWeblog(testWeblog.getId());
+            TestUtils.teardownUser(testUser.getUserName());
+        }
+    }
+
+    @Test
+    public void regeneratingRenditionsFillsInCoordinatesMissingFromAnOlderUpload() throws Exception {
+        User testUser = TestUtils.setupUser("exifTestUser2b");
+        Weblog testWeblog = TestUtils.setupWeblog("exifTestWeblog2b", testUser);
+        MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
+        MediaFileDirectory rootDirectory = mfMgr.getDefaultMediaFileDirectory(testWeblog);
+        TestUtils.endSession(true);
+
+        testWeblog = TestUtils.getManagedWebsite(testWeblog);
+        rootDirectory = mfMgr.getMediaFileDirectory(rootDirectory.getId());
+        MediaFile mediaFile = uploadImage(testWeblog, rootDirectory, "exif-old.jpg", EXIF_IMAGE);
+        String id = mediaFile.getId();
+        TestUtils.endSession(true);
+
+        try {
+            // an upload made while the strip setting was on: both columns empty
+            MediaFile older = mfMgr.getMediaFile(id);
+            older.setGpsLatitude(null);
+            older.setGpsLongitude(null);
+            TestUtils.weblogger().flush();
+            TestUtils.endSession(true);
+            assertNull(mfMgr.getMediaFile(id).getGpsLatitude());
+            TestUtils.endSession(true);
+
+            mfMgr.regenerateRenditions(TestUtils.getManagedWebsite(testWeblog));
+            TestUtils.weblogger().flush();
+            TestUtils.endSession(true);
+
+            MediaFile stored = mfMgr.getMediaFile(id);
+            assertEquals(37.8199, stored.getGpsLatitude(), 0.001);
+            assertEquals(-122.4783, stored.getGpsLongitude(), 0.001);
+        } finally {
             TestUtils.endSession(true);
             TestUtils.teardownWeblog(testWeblog.getId());
             TestUtils.teardownUser(testUser.getUserName());
@@ -1672,11 +1698,8 @@ public class MediaFileTest  {
         Weblog testWeblog = TestUtils.setupWeblog("exifStripTestWeblog1", testUser);
         MediaFileManager mfMgr = TestUtils.weblogger().getMediaFileManager();
         MediaFileDirectory rootDirectory = mfMgr.getDefaultMediaFileDirectory(testWeblog);
-        // Even with site-wide GPS stripping off, the rendition re-encode itself
-        // (thumbnailator -> ImageIO) must never carry EXIF/GPS through --
-        // that's a property of the re-encode, independent of the stored-field
-        // stripping tested above.
-        setStripGps(false);
+        // The rendition re-encode itself (thumbnailator -> ImageIO) must never
+        // carry EXIF/GPS through, though the stored coordinates are kept.
         TestUtils.endSession(true);
 
         testWeblog = TestUtils.getManagedWebsite(testWeblog);
@@ -1703,7 +1726,6 @@ public class MediaFileTest  {
             assertTrue(renditionMetadata.getDirectoriesOfType(ExifIFD0Directory.class).isEmpty(),
                     "renditions must not carry EXIF metadata forward");
         } finally {
-            setStripGps(true);
             TestUtils.endSession(true);
             TestUtils.teardownWeblog(testWeblog.getId());
             TestUtils.teardownUser(testUser.getUserName());

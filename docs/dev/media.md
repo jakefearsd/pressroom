@@ -12,8 +12,11 @@ resolves through the index at the end of `CLAUDE.md`.
   `MediaResourceServlet` serves them via `?w=<width>` + `Accept: image/webp`
   negotiation. Renditions are excluded from upload quotas.
 - Upload extracts EXIF (`ExifSupport`) and a BlurHash placeholder onto
-  `MediaFile`; `uploads.exif.stripGps` (default on) nulls GPS coordinates
-  before persist. The original file on disk is never modified.
+  `MediaFile`; the GPS coordinates are always recorded
+  (the `[map]` shortcode's photo pins read them; DR-8 removed the strip
+  setting, migration V068). The original file on disk is never modified, so
+  it keeps its GPS block, and a private directory's photos never reach a
+  public map (`MapShortcode` refuses the directory).
 - **Decoding is bounded** (`ImageDecoding.read`): the header's width and
   height are read first and an image over 64 megapixels is refused before
   any pixel is decoded (a 1.5 MB PNG can declare 20000x20000, 1.6 GB of

@@ -52,8 +52,7 @@ import com.wikantik.pressroom.util.HTMLSanitizer;
  *       so the expander hands the body over with the pin tags intact.</li>
  *   <li><b>Auto map</b> -- {@code [map auto="DirName"]}: resolves the named
  *       media directory exactly like {@code [gallery dir=..]}, keeps the
- *       image files that retained GPS coordinates (off by default:
- *       {@code uploads.exif.stripGps}), orders them with
+ *       image files that carry GPS coordinates, orders them with
  *       {@link GalleryMarkup#GALLERY_ORDER} so pins match the gallery's
  *       visual order, and labels each pin with the file's description (or
  *       name). The body is ignored in this form.</li>
@@ -302,8 +301,8 @@ public class MapShortcode implements ShortcodeHandler {
             return null;
         }
         if (pins.isEmpty()) {
-            // GPS is stripped at upload by default (uploads.exif.stripGps);
-            // an empty map would just be confusing, so stay visible instead.
+            // none of the photos carries a GPS block; an empty map would just be
+            // confusing, so stay visible instead.
             log.debug("[map] shortcode auto directory \"{}\" holds no GPS-bearing images;"
                     + " leaving it as written", directoryName);
             return null;
