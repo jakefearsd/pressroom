@@ -46,7 +46,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
             Date next(Date current, Calendar cal) {
                 cal.setTime(current);
                 cal.add(Calendar.DAY_OF_MONTH, 1);
-                cal.set(Calendar.HOUR, 0);
+                cal.set(Calendar.HOUR_OF_DAY, 0);
                 cal.set(Calendar.MINUTE, 0);
                 cal.set(Calendar.SECOND, 0);
                 return cal.getTime();
@@ -56,7 +56,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
             Date prev(Date current, Calendar cal) {
                 cal.setTime(current);
                 cal.add(Calendar.DAY_OF_MONTH, -1);
-                cal.set(Calendar.HOUR, 23);
+                cal.set(Calendar.HOUR_OF_DAY, 23);
                 cal.set(Calendar.MINUTE, 59);
                 cal.set(Calendar.SECOND, 59);
                 return cal.getTime();
