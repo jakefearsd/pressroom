@@ -640,4 +640,14 @@ class WeblogEntryWrapperTest {
         verify(preview, never()).cachedOpening(any());
         verify(preview, never()).cachedPlainText(any());
     }
+
+    @Test
+    void readingMinutesCountUnspacedScriptsByCharacter() {
+        assertEquals(2, WeblogEntryWrapper.readingMinutes("字".repeat(501)));
+        assertEquals(1, WeblogEntryWrapper.readingMinutes("字".repeat(500)));
+        assertEquals(2, WeblogEntryWrapper.readingMinutes("word ".repeat(230) + "ก".repeat(10)));
+        assertEquals(1, WeblogEntryWrapper.readingMinutes("word ".repeat(115) + "かな".repeat(125)));
+        assertEquals(2, WeblogEntryWrapper.readingMinutes("word\n".repeat(231)));
+        assertEquals(1, WeblogEntryWrapper.readingMinutes(null));
+    }
 }

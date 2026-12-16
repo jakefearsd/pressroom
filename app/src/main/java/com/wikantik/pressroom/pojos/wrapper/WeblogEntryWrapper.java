@@ -340,14 +340,49 @@ public final class WeblogEntryWrapper {
     /** Words a reader reads in a minute, for {@link #getReadingMinutes()}. */
     static final int WORDS_PER_MINUTE = 230;
 
+    /** Characters a reader reads in a minute in a script written without spaces. */
+    static final int UNSPACED_CHARS_PER_MINUTE = 500;
+
     /**
-     * How long the post takes to read, for a "N min read" line: the words of
-     * the rendered post at {@link #WORDS_PER_MINUTE}, rounded up, never under one.
+     * How long the post takes to read, for a "N min read" line: see
+     * {@link #readingMinutes(String)}.
      */
     public int getReadingMinutes() {
-        String text = plainText(weblogger.getEntryRenderer());
-        int words = text == null ? 0 : text.split(" ").length;
-        return Math.max(1, (words + WORDS_PER_MINUTE - 1) / WORDS_PER_MINUTE);
+        return readingMinutes(plainText(weblogger.getEntryRenderer()));
+    }
+
+    /**
+     * Minutes to read the text, rounded up, never under one. Words separated by
+     * whitespace count at {@link #WORDS_PER_MINUTE}; each character of a script
+     * written without spaces (Han, kana, Thai, Lao, Khmer, Myanmar) counts at
+     * {@link #UNSPACED_CHARS_PER_MINUTE} and ends the word before it.
+     */
+    static int readingMinutes(String plainText) {
+        int words = 0;
+        int chars = 0;
+        boolean inWord = false;
+        for (int i = 0; plainText != null && i < plainText.length(); ) {
+            int cp = plainText.codePointAt(i);
+            i += Character.charCount(cp);
+            if (isUnspaced(cp)) {
+                chars++;
+                inWord = false;
+            } else if (Character.isWhitespace(cp)) {
+                inWord = false;
+            } else if (!inWord) {
+                inWord = true;
+                words++;
+            }
+        }
+        return Math.max(1, (int) Math.ceil((double) words / WORDS_PER_MINUTE
+                + (double) chars / UNSPACED_CHARS_PER_MINUTE));
+    }
+
+    private static boolean isUnspaced(int codePoint) {
+        return switch (Character.UnicodeScript.of(codePoint)) {
+            case HAN, HIRAGANA, KATAKANA, THAI, LAO, KHMER, MYANMAR -> true;
+            default -> false;
+        };
     }
 
     public String getFeaturedImageId() {

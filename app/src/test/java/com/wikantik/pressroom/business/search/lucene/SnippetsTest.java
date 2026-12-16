@@ -163,4 +163,45 @@ class SnippetsTest {
         assertEquals("<mark>Bridges</mark> and a <mark>bridge</mark>; the <mark>river</mark> runs under.",
                 html("Bridges and a bridge; the river runs under.", "bridge river", 160));
     }
+
+    private static String unmarked(String html) {
+        return html.replace("<mark>", "").replace("</mark>", "");
+    }
+
+    @Test
+    void aMatchInTextWithoutSpacesStillGetsAWindow() throws Exception {
+        String text = "漢字".repeat(200) + "quokka" + "漢字".repeat(200);
+        String html = html(text, "quokka", 160);
+        assertTrue(html.contains("<mark>quokka</mark>"), html);
+        int length = unmarked(html).length();
+        assertTrue(length >= 120 && length <= 170, "window of about 160, was " + length);
+    }
+
+    @Test
+    void aWindowNeverCutsASurrogatePair() throws Exception {
+        String html = html("😀".repeat(150) + "quokka" + "😀".repeat(150), "quokka", 161);
+        String plain = unmarked(html);
+        assertTrue(Character.isHighSurrogate(plain.charAt(0)) || plain.startsWith("quokka"), plain);
+        assertFalse(Character.isHighSurrogate(plain.charAt(plain.length() - 1)), plain);
+    }
+
+    /** With a quarter of 164 odd, the first cut lands inside a pair at both ends. */
+    @Test
+    void aWindowCutInsideAPairAtBothEndsMovesOffIt() throws Exception {
+        String plain = unmarked(html("😀".repeat(150) + "quokka" + "😀".repeat(150), "quokka", 164));
+        assertTrue(Character.isHighSurrogate(plain.charAt(0)), plain);
+        assertTrue(Character.isLowSurrogate(plain.charAt(plain.length() - 1)), plain);
+    }
+
+    @Test
+    void aMatchAtTheStartAndAtTheEndOfUnspacedTextIsShown() throws Exception {
+        assertTrue(html("quokka" + "漢字".repeat(200), "quokka", 160).startsWith("<mark>quokka</mark>"));
+        assertTrue(html("漢字".repeat(200) + "quokka", "quokka", 160).endsWith("<mark>quokka</mark>"));
+    }
+
+    @Test
+    void aMatchNearTheStartOfUnspacedTextKeepsTheWholeBeginning() throws Exception {
+        String plain = unmarked(html("漢字漢字quokka" + "漢字".repeat(200), "quokka", 160));
+        assertTrue(plain.startsWith("漢字漢字quokka"), plain);
+    }
 }

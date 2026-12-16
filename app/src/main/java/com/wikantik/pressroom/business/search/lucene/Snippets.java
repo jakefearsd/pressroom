@@ -150,15 +150,26 @@ public final class Snippets {
             int firstStart = passage.getMatchStarts()[0];
             int firstEnd = passage.getMatchEnds()[0];
 
-            int from = Math.max(0, firstStart - maxChars / 4);
+            int cutFrom = Math.max(0, firstStart - maxChars / 4);
+            int from = cutFrom;
             // from a word's start, not its middle
             while (from > 0 && from < firstStart && !Character.isWhitespace(content.charAt(from - 1))) {
                 from++;
             }
-            int to = Math.min(content.length(), Math.max(from + maxChars, firstEnd));
+            if (from == firstStart && cutFrom < firstStart) {
+                // no whitespace before the match (Chinese, Japanese, Thai): keep the first cut
+                from = cutFrom > 0 && Character.isLowSurrogate(content.charAt(cutFrom)) ? cutFrom + 1 : cutFrom;
+            }
+            int cutTo = Math.min(content.length(), Math.max(from + maxChars, firstEnd));
+            int to = cutTo;
             // to a word's end, not its middle
             while (to < content.length() && to > firstEnd && !Character.isWhitespace(content.charAt(to))) {
                 to--;
+            }
+            if (to == firstEnd && cutTo > firstEnd) {
+                // no whitespace after the match: keep the first cut
+                // to == firstEnd < cutTo, so cutTo is inside the text
+                to = Character.isLowSurrogate(content.charAt(cutTo)) ? cutTo - 1 : cutTo;
             }
             return render(passage, content, from, to);
         }
