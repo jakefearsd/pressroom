@@ -428,7 +428,10 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         
         // if the entry was published to future, set status as SCHEDULED
         // we only consider an entry future published if it is scheduled
-        // more than 1 minute into the future
+        // more than 1 minute into the future; within that minute (a client
+        // clock running fast) it stays PUBLISHED with pubTime = now, because
+        // listings ask for pubTime <= now and nothing expires a cached page
+        // when the minute passes
         entry.scheduleIfFuture(new Timestamp(System.currentTimeMillis()));
 
         // A tag counts once for every PUBLISHED entry carrying it. Every tag

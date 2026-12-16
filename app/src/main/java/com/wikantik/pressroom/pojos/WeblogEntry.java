@@ -769,11 +769,21 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
 
     /**
      * A PUBLISHED entry whose pubTime is more than a minute after {@code now}
-     * becomes SCHEDULED; anything else is left alone.
+     * becomes SCHEDULED. One whose pubTime is after {@code now} by no more
+     * than a minute (a client clock running slightly fast) stays PUBLISHED and
+     * is stored as {@code now}: listings and feeds ask for {@code pubtime <=
+     * now}, and nothing expires a cached page when that moment arrives, so a
+     * post kept a few seconds ahead would be missing from any page rendered
+     * meanwhile. Anything else is left alone.
      */
     public void scheduleIfFuture(Timestamp now) {
-        if (isPublished() && pubTime.getTime() > now.getTime() + PressroomConstants.MIN_IN_MS) {
+        if (!isPublished() || pubTime.getTime() <= now.getTime()) {
+            return;
+        }
+        if (pubTime.getTime() > now.getTime() + PressroomConstants.MIN_IN_MS) {
             this.status = PubStatus.SCHEDULED;
+        } else {
+            this.pubTime = new Timestamp(now.getTime());
         }
     }
 

@@ -69,21 +69,34 @@ class WeblogEntryTransitionsTest {
     }
 
     @Test
-    void publishedWithinAMinuteStaysPublished() {
+    void publishedWithinAMinuteIsPublishedNow() {
         WeblogEntry e = new WeblogEntry();
         e.setStatus(PubStatus.PUBLISHED);
         e.setPubTime(new Timestamp(NOW.getTime() + 59_000L));
         e.scheduleIfFuture(NOW);
         assertEquals(PubStatus.PUBLISHED, e.getStatus());
+        assertEquals(NOW, e.getPubTime());
+    }
+
+    @Test
+    void aPastPubTimeIsNotMoved() {
+        WeblogEntry e = new WeblogEntry();
+        e.setStatus(PubStatus.PUBLISHED);
+        Timestamp past = new Timestamp(NOW.getTime() - 86_400_000L);
+        e.setPubTime(past);
+        e.scheduleIfFuture(NOW);
+        assertEquals(past, e.getPubTime());
     }
 
     @Test
     void aDraftInTheFutureStaysADraft() {
         WeblogEntry e = new WeblogEntry();
         e.setStatus(PubStatus.DRAFT);
-        e.setPubTime(new Timestamp(NOW.getTime() + 3_600_000L));
+        Timestamp later = new Timestamp(NOW.getTime() + 3_600_000L);
+        e.setPubTime(later);
         e.scheduleIfFuture(NOW);
         assertEquals(PubStatus.DRAFT, e.getStatus());
+        assertEquals(later, e.getPubTime());
     }
 
     @Test
