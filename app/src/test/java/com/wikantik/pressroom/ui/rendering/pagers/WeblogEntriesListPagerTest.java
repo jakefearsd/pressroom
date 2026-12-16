@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -168,6 +169,24 @@ class WeblogEntriesListPagerTest {
         assertEquals(WeblogEntry.PubStatus.PUBLISHED, criteria.getValue().getStatus(),
                 "A public listing must only show published entries; drafts would leak");
         assertEquals("en", criteria.getValue().getLocale());
+    }
+
+    @Test
+    void withNoWeblogThePagerAsksForListedEntriesOnly() throws Exception {
+        WeblogEntryManager manager = mock(WeblogEntryManager.class);
+        when(manager.getWeblogEntries(any())).thenReturn(List.of());
+
+        withEntryManager(manager, () -> {
+            new WeblogEntriesListPager(urlStrategy, weblogger, BASE_URL, null, null, null,
+                    null, "en", -1, 0, LENGTH);
+            pager(0, -1);
+        });
+
+        ArgumentCaptor<WeblogEntrySearchCriteria> criteria =
+                ArgumentCaptor.forClass(WeblogEntrySearchCriteria.class);
+        verify(manager, times(2)).getWeblogEntries(criteria.capture());
+        assertTrue(criteria.getAllValues().get(0).isListedOnly(), "the site-wide list is listed-only");
+        assertFalse(criteria.getAllValues().get(1).isListedOnly(), "a weblog's own list is not");
     }
 
     @Test

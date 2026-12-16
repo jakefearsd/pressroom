@@ -68,6 +68,10 @@ moderation page, the account page, the API. Nothing else saves a
   (`COMMENTS_OFF`), no custom domain (`CUSTOM_DOMAIN`), not `comments_closed`
   (`CLOSED`). The other refusals are `EMPTY_BODY`, `BODY_TOO_LONG`,
   `BAD_REPLY`, `RATE_LIMITED`.
+- A blog's `visible` flag, not `active`, decides whether comments are taken:
+  `NOT_FOUND` covers an entry that is not published or sits on a hidden blog.
+  An unlisted (`active=false`) blog is still readable and takes comments
+  (DR-1; `docs/dev/discovery.md`, "What `active` means").
 - `post`, `reply` (owner only, to a PUBLISHED top-level comment without a
   reply), `setStatus`, `delete`, `deleteOwn`, `isOwner`, `expire(weblog)`,
   `expireAll`, `expireWhereShown(author)`. Post and reply results are a

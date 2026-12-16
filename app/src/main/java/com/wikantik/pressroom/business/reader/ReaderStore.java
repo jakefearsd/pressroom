@@ -45,7 +45,7 @@ final class ReaderStore {
 
     /** ReaderVisibility's rule; {@code ?2} is now. */
     private static final String VISIBLE = " AND e.status = 'PUBLISHED' AND e.pubtime <= ?2"
-            + " AND e.trashed_at IS NULL AND w.isactive = true AND w.visible = true";
+            + " AND e.trashed_at IS NULL AND w.visible = true";
 
     private static final String SAVED = "SELECT x.entry_id FROM pressroom_reader_save x" + ENTRY_JOIN
             + " WHERE x.user_id = ?1" + VISIBLE + " ORDER BY x.created DESC, x.entry_id LIMIT ?3";
@@ -63,7 +63,7 @@ final class ReaderStore {
 
     private static final String FOLLOWING = "SELECT x.weblog_id FROM pressroom_reader_follow x"
             + " JOIN weblog w ON w.id = x.weblog_id WHERE x.user_id = ?1"
-            + " AND w.isactive = true AND w.visible = true ORDER BY x.created DESC, x.weblog_id LIMIT ?2";
+            + " AND w.visible = true ORDER BY x.created DESC, x.weblog_id LIMIT ?2";
 
     private static final String SAVE = "INSERT INTO pressroom_reader_save (user_id, entry_id, created)"
             + " VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
@@ -77,7 +77,7 @@ final class ReaderStore {
             "DELETE FROM pressroom_reader_follow WHERE user_id = ?1 AND weblog_id = ?2";
     private static final String IS_FOLLOWING = "SELECT count(*) FROM pressroom_reader_follow x"
             + " JOIN weblog w ON w.id = x.weblog_id WHERE x.user_id = ?1 AND x.weblog_id = ?2"
-            + " AND w.isactive = true AND w.visible = true";
+            + " AND w.visible = true";
 
     private static final String READ = "INSERT INTO pressroom_reader_read (user_id, entry_id, read_at)"
             + " VALUES (?1, ?2, ?3) ON CONFLICT (user_id, entry_id) DO UPDATE SET read_at = EXCLUDED.read_at";

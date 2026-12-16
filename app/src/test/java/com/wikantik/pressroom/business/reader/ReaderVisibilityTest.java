@@ -57,8 +57,8 @@ class ReaderVisibilityTest {
 
         assertFalse(ReaderVisibility.isVisible(entry(PubStatus.PUBLISHED, NOW, blog(false, true)), NOW),
                 "a hidden blog's entries");
-        assertFalse(ReaderVisibility.isVisible(entry(PubStatus.PUBLISHED, NOW, blog(true, false)), NOW),
-                "an inactive blog's entries");
+        assertTrue(ReaderVisibility.isVisible(entry(PubStatus.PUBLISHED, NOW, blog(true, false)), NOW),
+                "an unlisted blog's entries are still readable");
         assertFalse(ReaderVisibility.isVisible(entry(PubStatus.PUBLISHED, NOW, blog(null, null)), NOW));
         assertFalse(ReaderVisibility.isVisible(entry(PubStatus.PUBLISHED, NOW, null), NOW), "no blog");
         assertFalse(ReaderVisibility.isVisible((WeblogEntry) null, NOW));
@@ -68,10 +68,11 @@ class ReaderVisibilityTest {
     }
 
     @Test
-    void aBlogIsVisibleWhenActiveAndPublic() {
+    void aBlogIsVisibleWhenPublicWhetherListedOrNot() {
         assertTrue(ReaderVisibility.isVisible(blog(true, true)));
+        assertTrue(ReaderVisibility.isVisible(blog(true, false)));
         assertFalse(ReaderVisibility.isVisible(blog(false, true)));
-        assertFalse(ReaderVisibility.isVisible(blog(true, false)));
+        assertFalse(ReaderVisibility.isVisible(blog(null, true)));
         assertFalse(ReaderVisibility.isVisible((Weblog) null));
     }
 

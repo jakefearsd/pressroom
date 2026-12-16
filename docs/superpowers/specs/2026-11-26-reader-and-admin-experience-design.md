@@ -216,7 +216,7 @@ After sign-in the reader returns to `#comments`, with the composer focused.
 - **Visible entries rule** (for every row, list and save):
   - published, with `pubTime <= now`
   - not in trash
-  - on a weblog that is active and publicly visible
+  - on a weblog that is publicly visible (amended 2026-12-15, DR-1)
 
   Drafts, pending and scheduled entries never appear. Hidden weblogs' entries never appear.
 

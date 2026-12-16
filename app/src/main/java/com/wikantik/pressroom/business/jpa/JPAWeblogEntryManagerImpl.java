@@ -954,6 +954,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             queryString.append("e.website.id = ").append(params.bind(wesc.getWeblog().getId()));
         } else {
             queryString.append("e.website.visible = ").append(params.bind(Boolean.TRUE));
+            if (wesc.isListedOnly()) {
+                // The same rule as DISCOVERY_CANDIDATES: listed blogs, not the site space, not noindex.
+                queryString.append(" AND e.website.active = ").append(params.bind(Boolean.TRUE))
+                        .append(" AND e.website.siteSpace = ").append(params.bind(Boolean.FALSE))
+                        .append(" AND (e.noindex IS NULL OR e.noindex = ").append(params.bind(Boolean.FALSE))
+                        .append(')');
+            }
         }
         if (wesc.getUser() != null) {
             // Bound even when the name is null: a user was asked for, so a

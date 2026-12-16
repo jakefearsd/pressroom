@@ -26,7 +26,8 @@ import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 /**
  * The visible-entries rule for everything a reader keeps (spec Part E): an
  * entry is visible when it is published with a pubTime that has come, is not
- * in the trash, and sits on a weblog that is active and publicly visible.
+ * in the trash, and sits on a weblog that is publicly visible (listed or not: {@code active}
+ * only decides community listings, not readability).
  * Drafts, pending and scheduled entries never qualify, nor does anything on a
  * hidden weblog. {@code ReaderStore}'s SQL states the same rule, so a list
  * can be limited in the database; every row is checked here as well. Pure.
@@ -51,10 +52,9 @@ public final class ReaderVisibility {
                 && isVisible(entry.getWebsite());
     }
 
-    /** Whether readers may see {@code weblog}: active and publicly visible. */
+    /** Whether readers may see {@code weblog}: publicly visible, listed or not. */
     public static boolean isVisible(Weblog weblog) {
         return weblog != null
-                && Boolean.TRUE.equals(weblog.getActive())
                 && Boolean.TRUE.equals(weblog.getVisible());
     }
 }

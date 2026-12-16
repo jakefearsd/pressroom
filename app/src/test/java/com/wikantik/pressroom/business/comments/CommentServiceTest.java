@@ -283,16 +283,29 @@ class CommentServiceTest {
         assertEquals("x".repeat(CommentRules.MAX_BODY), fetch(longest.comment()).getBody(), "stored trimmed");
     }
 
-    /** A deactivated blog answers 404 on every page, so a comment on its entry is NOT_FOUND too. */
+    /** An unlisted (inactive) blog is still readable, so its entries take comments. */
     @Test
-    void anEntryOfADeactivatedBlogIsNotFoundAndStoresNothing() throws Exception {
+    void anEntryOfAnUnlistedBlogTakesAComment() throws Exception {
         setActive(a, false);
+        try {
+            assertNull(post(reader, ea, BODY).refusal());
+            assertNull(service.whyNot(reader, TestUtils.getManagedWeblogEntry(ea)));
+            assertEquals(1, countOn(a));
+        } finally {
+            setActive(a, true);
+        }
+    }
+
+    /** A hidden blog answers 404 on every page, so a comment on its entry is NOT_FOUND too. */
+    @Test
+    void anEntryOfAHiddenBlogIsNotFoundAndStoresNothing() throws Exception {
+        setVisible(a, false);
         try {
             assertSame(CommentRefusal.NOT_FOUND, post(reader, ea, BODY).refusal());
             assertSame(CommentRefusal.NOT_FOUND, service.whyNot(reader, TestUtils.getManagedWeblogEntry(ea)));
             assertEquals(0, countOn(a));
         } finally {
-            setActive(a, true);
+            setVisible(a, true);
         }
     }
 
@@ -1066,6 +1079,14 @@ class CommentServiceTest {
     private static void setActive(Weblog weblog, boolean on) throws Exception {
         Weblog w = TestUtils.getManagedWebsite(weblog);
         w.setActive(on);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(w);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+    }
+
+    private static void setVisible(Weblog weblog, boolean on) throws Exception {
+        Weblog w = TestUtils.getManagedWebsite(weblog);
+        w.setVisible(on);
         TestUtils.weblogger().getWeblogManager().saveWeblog(w);
         TestUtils.weblogger().flush();
         TestUtils.endSession(true);

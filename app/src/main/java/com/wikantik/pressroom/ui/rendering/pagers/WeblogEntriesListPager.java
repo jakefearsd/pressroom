@@ -108,6 +108,10 @@ public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
                 .offset(offset)
                 .max(limit);
 
+        if (queryWeblog == null) {
+            wesc.listedOnly();
+        }
+
         return weblogger.getWeblogEntryManager()
                 .getWeblogEntries(wesc).stream()
                 .map(e -> WeblogEntryWrapper.wrap(e, urlStrategy, weblogger))

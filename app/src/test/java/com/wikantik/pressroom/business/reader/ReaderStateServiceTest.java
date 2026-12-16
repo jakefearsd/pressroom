@@ -386,6 +386,19 @@ class ReaderStateServiceTest {
     }
 
     @Test
+    void aFollowAndASaveOnAnUnlistedBlogStayListed() throws Exception {
+        service.follow(reader, managed(a));
+        service.save(reader, managed(a1));
+        TestUtils.endSession(true);
+        setActive(a, false);
+
+        ReaderLists lists = service.lists(reader, EnumSet.of(ReaderList.FOLLOWING, ReaderList.SAVED), 50);
+        assertEquals(List.of(a.getId()), weblogIdsOf(lists.following()), "an unlisted blog is still followed");
+        assertEquals(List.of(a1.getId()), ids(lists.saved()), "and its saved entry still shows");
+        assertTrue(service.isFollowing(reader, a.getId()));
+    }
+
+    @Test
     void cascadesOnEntryWeblogAndUserDelete() throws Exception {
         User second = newReader("reader-rsreader2");
         for (User who : List.of(reader, second)) {
@@ -663,6 +676,14 @@ class ReaderStateServiceTest {
                 TestUtils.getManagedUser(owner), status);
         TestUtils.endSession(true);
         return e;
+    }
+
+    private static void setActive(Weblog weblog, boolean active) throws Exception {
+        Weblog w = TestUtils.getManagedWebsite(weblog);
+        w.setActive(active);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(w);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
     }
 
     private static void setVisible(Weblog weblog, boolean visible) throws Exception {

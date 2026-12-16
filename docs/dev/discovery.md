@@ -187,6 +187,19 @@ eligible post, never random. It is labelled "Most read lately"
 (`FrontPageSelection.headlineRanked`), else "Newest"
 (`discovery.headline.newest`); both templates choose the key.
 
+## What `active` means
+
+`active=false` means only "not listed in community listings" (ruled
+2026-12-15, DR-1). The blog stays readable, commentable and followable;
+`visible=false` is what takes a blog offline. `active` is honoured by:
+discovery (below), site search, the `SeoController` sitemap, and the
+listed-only site-wide entry list (`WeblogEntrySearchCriteria.listedOnly()`,
+set by `WeblogEntriesListPager` when it has no weblog; it also leaves out the
+site space and `noindex` posts). Reader state (`ReaderVisibility`,
+`ReaderStore`) and `CommentService` look at `visible` only. A site-wide
+`getWeblogEntries` without `listedOnly()` (`ScheduledEntriesTask`) still sees
+every blog.
+
 ## Eligibility
 
 `PUBLISHED`, `noindex` not true, on blogs that are visible and active and not

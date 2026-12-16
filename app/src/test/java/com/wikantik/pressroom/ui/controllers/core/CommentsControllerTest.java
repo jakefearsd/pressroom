@@ -391,14 +391,14 @@ class CommentsControllerTest {
     }
 
     @Test
-    void theSessionAnswers404ForAnEntryOfADeactivatedBlog() throws Exception {
+    void theSessionAnswers200ForAnEntryOfAnUnlistedBlog() throws Exception {
         Weblog w = TestUtils.getManagedWebsite(blog);
         w.setActive(false);
         TestUtils.weblogger().getWeblogManager().saveWeblog(w);
         TestUtils.weblogger().flush();
         TestUtils.endSession(true);
         try {
-            assertEquals(404, perform(get(SESSION).param("entry", entry.getId()).with(as(reader)))
+            assertEquals(200, perform(get(SESSION).param("entry", entry.getId()).with(as(reader)))
                     .getResponse().getStatus());
         } finally {
             w = TestUtils.getManagedWebsite(blog);

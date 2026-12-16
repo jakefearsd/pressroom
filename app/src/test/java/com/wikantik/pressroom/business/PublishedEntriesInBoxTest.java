@@ -19,6 +19,8 @@
 package com.wikantik.pressroom.business;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
+import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 
 /**
  * {@link WeblogEntryManager#getPublishedEntriesInBox}: the one bounded query
@@ -181,5 +184,44 @@ class PublishedEntriesInBoxTest {
         post(other, "elsewhere");
 
         assertEquals(List.of("east-side", "west-side"), anchorsInBox(GeoBox.around(-48.87, 179.99, 80), 50));
+    }
+
+    private List<String> anchorsOf(WeblogEntrySearchCriteria criteria) throws Exception {
+        List<String> anchors = TestUtils.weblogger().getWeblogEntryManager().getWeblogEntries(criteria)
+                .stream().map(WeblogEntry::getAnchor).toList();
+        TestUtils.endSession(true);
+        return anchors;
+    }
+
+    @Test
+    void theListedOnlySiteListLeavesOutUnlistedBlogsTheSiteSpaceAndNoindexPosts() throws Exception {
+        String suffix = other.getHandle().substring("inboxother".length());
+        Weblog inactive = weblog("inboxinactive" + suffix, weblog -> weblog.setActive(Boolean.FALSE));
+        Weblog siteSpace = weblog("inboxsite" + suffix, weblog -> weblog.setSiteSpace(true));
+        post(other, "plain" + suffix);
+        post(other, "noindex" + suffix, PubStatus.PUBLISHED, entry -> entry.setNoindex(Boolean.TRUE));
+        post(inactive, "inactive" + suffix);
+        post(siteSpace, "sitespace" + suffix);
+
+        List<String> anchors = anchorsOf(new WeblogEntrySearchCriteria().status(PubStatus.PUBLISHED).listedOnly());
+
+        assertTrue(anchors.contains("plain" + suffix));
+        assertFalse(anchors.contains("noindex" + suffix));
+        assertFalse(anchors.contains("inactive" + suffix));
+        assertFalse(anchors.contains("sitespace" + suffix));
+    }
+
+    /** What {@code ScheduledEntriesTask} relies on: without the flag an unlisted blog is still seen. */
+    @Test
+    void withoutListedOnlyTheSiteQueryStillSeesAnUnlistedBlog() throws Exception {
+        String suffix = other.getHandle().substring("inboxother".length());
+        Weblog inactive = weblog("inboxinactive" + suffix, weblog -> weblog.setActive(Boolean.FALSE));
+        long past = System.currentTimeMillis() - 3_600_000L;
+        post(inactive, "scheduled" + suffix, PubStatus.SCHEDULED, entry -> entry.setPubTime(new Timestamp(past)));
+
+        List<String> anchors = anchorsOf(new WeblogEntrySearchCriteria().status(PubStatus.SCHEDULED)
+                .until(new java.util.Date()));
+
+        assertTrue(anchors.contains("scheduled" + suffix));
     }
 }

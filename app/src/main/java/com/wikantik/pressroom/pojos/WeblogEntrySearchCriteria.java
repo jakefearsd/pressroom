@@ -98,6 +98,8 @@ public class WeblogEntrySearchCriteria {
     // a public page. Only the trash screen sets this true; a caller wanting
     // trash specifically should ask for status == PubStatus.TRASHED instead.
     private boolean includeTrashed;
+    // Site-wide queries only: leave out unlisted blogs, the site space and noindex posts.
+    private boolean listedOnly;
     // Text appearing in the text or summary, or null for all
     private String text;
     // Date field to sort by
@@ -168,6 +170,21 @@ public class WeblogEntrySearchCriteria {
 
     public void setStatus(PubStatus status) {
         this.status = status;
+    }
+
+    /** Whether a site-wide query (no weblog) is limited to what is listed. */
+    public boolean isListedOnly() {
+        return listedOnly;
+    }
+
+    /**
+     * Limit a query that names no weblog to listed content: blogs that are
+     * active (listed), not the site space, and entries not marked noindex.
+     * Has no effect when a weblog is set. Fluent.
+     */
+    public WeblogEntrySearchCriteria listedOnly() {
+        this.listedOnly = true;
+        return this;
     }
 
     public boolean isIncludeTrashed() {
