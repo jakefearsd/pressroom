@@ -41,11 +41,15 @@ public final class SiteSettingsEffects {
     /**
      * The settings a rendered page's footer link, header or the front door
      * depend on, and the page and feed lengths: a change to any of them must expire every cached page.
+     * {@code user.hideUserNames} feeds author names ({@code UserWrapper.getUserName}), {@code site.adminemail}
+     * feeds {@code $config.siteEmail}, and {@code site.frontpage.weblog.aggregated} decides whether the
+     * front-page blog lists every weblog's entries.
      */
     public static final List<String> RENDERED_PAGE_INPUTS = List.of(SiteSettingsRules.PRIVACY_PAGE,
             SiteSettingsRules.FRONT_DOOR_BLOG, SiteSettingsRules.FRONT_DOOR_PAGE, "site.absoluteurl",
             "site.name", "site.shortName", "site.description", "site.verification.bing",
-            "site.pages.maxEntries", "site.newsfeeds.defaultEntries", "site.newsfeeds.history.enabled");
+            "site.pages.maxEntries", "site.newsfeeds.defaultEntries", "site.newsfeeds.history.enabled",
+            "user.hideUserNames", "site.adminemail", "site.frontpage.weblog.aggregated");
 
     private SiteSettingsEffects() {
     }

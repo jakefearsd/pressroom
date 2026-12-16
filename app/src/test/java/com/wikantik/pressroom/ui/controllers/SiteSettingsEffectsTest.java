@@ -34,6 +34,12 @@ import static org.mockito.Mockito.when;
  */
 class SiteSettingsEffectsTest {
 
+    @Test
+    void theSettingsATemplateCanReadExpireCachedPages() {
+        assertTrue(SiteSettingsEffects.RENDERED_PAGE_INPUTS.containsAll(
+                List.of("user.hideUserNames", "site.adminemail", "site.frontpage.weblog.aggregated")));
+    }
+
     private static final Date LONG_AGO = new Date(1_000L);
 
     private MockWeblogger weblogger;
@@ -115,8 +121,8 @@ class SiteSettingsEffectsTest {
 
     @Test
     void anUnchangedRenderedPageInputOrAnyOtherChangeTouchesNothing() throws Exception {
-        afterSave(Map.of("site.name", "Same", "site.adminemail", "b@x.test"),
-                Map.of("site.name", "Same", "site.adminemail", "a@x.test"));
+        afterSave(Map.of("site.name", "Same", "site.timezone", "bx"),
+                Map.of("site.name", "Same", "site.timezone", "ax"));
 
         assertEquals(LONG_AGO, blog.getLastModified());
         verify(weblogger.weblogManager(), never()).saveWeblog(any());
