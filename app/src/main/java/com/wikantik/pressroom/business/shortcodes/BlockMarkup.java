@@ -55,13 +55,18 @@ final class BlockMarkup {
      * {@code source}, {@code track}: {@link AvMarkup}).
      */
     private static final Set<String> ELEMENTS =
-            Set.of("div", "span", "p", "h2", "h3", "ul", "ol", "li", "figure", "figcaption");
+            Set.of("div", "span", "p", "h2", "h3", "ul", "ol", "li", "figure", "figcaption",
+                    "dl", "dt", "dd");
 
     /** A line holding nothing but spaces and tabs: commonmark's blank line. */
     private static final Pattern BLANK_LINE = Pattern.compile("(?m)^([ \\t]*)$");
 
     /** One class name a block may emit. */
     private static final Pattern CLASS_TOKEN = Pattern.compile("[a-z0-9-]+");
+
+    /** A start tag of a block element, which a single paragraph's text cannot hold. */
+    private static final Pattern BLOCK_START = Pattern.compile(
+            "<(?:p|div|ul|ol|li|dl|pre|blockquote|table|h[1-6]|hr|figure)[\\s>/]");
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
@@ -88,6 +93,23 @@ final class BlockMarkup {
         int first = StringUtils.indexOfAnyBut(body, " \t\r\n");
         int start = Math.max(body.lastIndexOf('\n', first), body.lastIndexOf('\r', first)) + 1;
         return MarkdownRenderer.render(body.substring(start).stripTrailing()).strip();
+    }
+
+    /**
+     * {@link #body} for a place that holds phrasing content (a {@code <dt>} or
+     * {@code <dd>}): when the rendered body is exactly one paragraph, the
+     * wrapping {@code <p>}..{@code </p>} is removed; anything else (two
+     * paragraphs, a list, a code block, nothing) is returned as {@link #body}
+     * returns it.
+     */
+    static String inlineBody(String body) {
+        String html = body(body);
+        if (html.startsWith("<p>") && html.endsWith("</p>")
+                && html.indexOf("<p>", 1) < 0 && html.indexOf("</p>") == html.length() - 4
+                && !BLOCK_START.matcher(html.substring(3, html.length() - 4)).find()) {
+            return html.substring(3, html.length() - 4);
+        }
+        return html;
     }
 
     /**

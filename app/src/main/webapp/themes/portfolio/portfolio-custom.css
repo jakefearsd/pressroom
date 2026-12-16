@@ -823,6 +823,8 @@ body.pf .faq dd {
     margin: 0.35rem 0 0;
     color: var(--pf-muted);
 }
+body.pf .faq dd > p:first-child { margin-top: 0; }
+body.pf .faq dd > p:last-child { margin-bottom: 0; }
 
 body.pf .cta-card {
     display: block;

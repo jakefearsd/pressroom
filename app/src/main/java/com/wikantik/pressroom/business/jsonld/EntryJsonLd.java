@@ -291,8 +291,8 @@ public final class EntryJsonLd {
     private static List<Object> questionsOf(WeblogEntry entry) {
         List<Object> questions = new ArrayList<>();
         for (FaqBlocks.Qa pair : FaqBlocks.parse(entry.getText())) {
-            String question = plainText(pair.question());
-            String answer = plainText(pair.answer());
+            String question = plainText(pair.questionHtml());
+            String answer = plainText(pair.answerHtml());
             if (question == null || answer == null) {
                 continue;
             }

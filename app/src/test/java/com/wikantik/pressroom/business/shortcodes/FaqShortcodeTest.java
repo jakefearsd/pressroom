@@ -47,12 +47,26 @@ class FaqShortcodeTest {
                 "[q]When is the best month?[/q][a]June, by far.[/a]\n"
                         + "[q]Do I need a car?[/q][a]Yes.[/a]");
 
-        assertEquals("<dl class=\"faq\">\n"
-                + "<dt>When is the best month?</dt>\n"
+        assertEquals("\n\n<dl class=\"faq\"><dt>When is the best month?</dt>\n"
                 + "<dd>June, by far.</dd>\n"
                 + "<dt>Do I need a car?</dt>\n"
-                + "<dd>Yes.</dd>\n"
-                + "</dl>", html);
+                + "<dd>Yes.</dd></dl>\n\n", html);
+    }
+
+    @Test
+    void questionsAndAnswersRenderAsMarkdown() {
+        String html = render("[q]Is it *ok*?[/q][a]**Yes**, see [docs](https://x.y/z).[/a]");
+        assertTrue(html.contains("<dt>Is it <em>ok</em>?</dt>"), html);
+        assertTrue(html.contains("<dd><strong>Yes</strong>, see <a href=\"https://x.y/z\">docs</a>.</dd>"), html);
+    }
+
+    @Test
+    void aTwoParagraphAnswerStaysInsideItsDdThroughTheOuterMarkdownPass() {
+        String html = com.wikantik.pressroom.business.MarkdownRenderer
+                .render(render("[q]Q?[/q][a]First.\n\nSecond with `code`.[/a]"));
+        assertTrue(html.contains("<dd><p>First.</p>"), html);
+        assertTrue(html.contains("<p>Second with <code>code</code>.</p></dd>"), html);
+        assertFalse(html.contains("</dd></p>"), html);
     }
 
     @Test
@@ -72,7 +86,7 @@ class FaqShortcodeTest {
         // the handler's job is structure, not sanitizing; the round-trip is
         // pinned by HTMLSanitizerTest.FaqMarkup and the rendering test
         String html = render("[q]q?[/q][a]\"><script>alert(1)</script>[/a]");
-        assertTrue(html.contains("<dd>\"><script>alert(1)</script></dd>"), html);
+        assertTrue(html.contains("<dd>&quot;&gt;<script>alert(1)</script></dd>"), html);
         assertFalse(com.wikantik.pressroom.util.HTMLSanitizer.sanitize(html)
                 .contains("<script"), "the downstream sanitizer must strip it");
     }
@@ -99,7 +113,7 @@ class FaqShortcodeTest {
         String rendered = BuiltInExpanders.withMocks().expand(new WeblogEntry(),
                 "intro [faq][q]Q1[/q][a]A1[/a][/faq] outro");
 
-        assertEquals("intro <dl class=\"faq\">\n<dt>Q1</dt>\n<dd>A1</dd>\n</dl> outro",
+        assertEquals("intro \n\n<dl class=\"faq\"><dt>Q1</dt>\n<dd>A1</dd></dl>\n\n outro",
                 rendered);
     }
 

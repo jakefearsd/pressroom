@@ -307,6 +307,8 @@ body.tg .faq dd {
     margin: .35rem 0 0;
     color: var(--tg-muted);
 }
+body.tg .faq dd > p:first-child { margin-top: 0; }
+body.tg .faq dd > p:last-child { margin-bottom: 0; }
 
 /* [cta] — booking/print button card. */
 body.tg .cta-card {

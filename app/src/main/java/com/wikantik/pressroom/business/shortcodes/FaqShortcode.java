@@ -19,8 +19,8 @@ package com.wikantik.pressroom.business.shortcodes;
 
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,9 +35,11 @@ import org.slf4j.LoggerFactory;
  * <p>Parsing is delegated to {@link FaqBlocks}, the shared parser the
  * FAQPage JSON-LD emission (Wave 3 T4) also uses, so the FAQ on the page
  * and the structured data in the head cannot drift. Questions and answers
- * are emitted verbatim: they are entry HTML like any other body text and
- * flow through the downstream entry-content sanitizer (the same convention
- * as the {@code [image]} shortcode's body caption).
+ * are Markdown, rendered through {@link BlockMarkup#inlineBody} (one
+ * paragraph loses its {@code <p>}, several keep theirs), and the list is
+ * returned through {@link BlockMarkup#finish}, so a blank line inside an
+ * answer cannot end the HTML block. Inline HTML in them passes through to
+ * the downstream entry-content sanitizer.
  *
  * <p>Returns null -- the expander's "leave the shortcode text exactly as
  * written" failure signal -- when the body is missing or does not match
@@ -65,13 +67,6 @@ public class FaqShortcode implements ShortcodeHandler {
     }
 
     @Override
-    @SuppressFBWarnings(
-            value = "POTENTIAL_XML_INJECTION",
-            justification = "The questions and answers are the author's own entry markup and are kept as "
-                    + "written on purpose; the expanded entry passes through HTMLSanitizer, the one "
-                    + "content boundary, before any reader sees it (EntryRenderer.render), whenever "
-                    + "weblogAdminsUntrusted is on (the shipped default; with it off, authors are trusted "
-                    + "with raw HTML anyway).")
     public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
         if (StringUtils.isBlank(body)) {
             log.debug("[faq] shortcode without a body; leaving it as written");
@@ -84,12 +79,11 @@ public class FaqShortcode implements ShortcodeHandler {
             return null;
         }
 
-        StringBuilder html = new StringBuilder(128 * pairs.size());
-        html.append("<dl class=\"faq\">\n");
+        StringJoiner rows = new StringJoiner("\n");
         for (FaqBlocks.Qa pair : pairs) {
-            html.append("<dt>").append(pair.question()).append("</dt>\n<dd>").append(pair.answer()).append("</dd>\n");
+            rows.add(BlockMarkup.tag("dt", null, pair.questionHtml()));
+            rows.add(BlockMarkup.tag("dd", null, pair.answerHtml()));
         }
-        html.append("</dl>");
-        return html.toString();
+        return BlockMarkup.finish(BlockMarkup.tag("dl", "faq", rows.toString()));
     }
 }

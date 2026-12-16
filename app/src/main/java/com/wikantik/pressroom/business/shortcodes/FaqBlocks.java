@@ -61,6 +61,16 @@ public final class FaqBlocks {
      * gates the {@code FAQPage} emission).
      */
     public record Qa(String question, String answer) {
+
+        /** The question as Markdown renders it: one paragraph's inline markup, no wrapping {@code <p>}. */
+        public String questionHtml() {
+            return BlockMarkup.inlineBody(question);
+        }
+
+        /** The answer as Markdown renders it; one paragraph loses its {@code <p>}, several keep theirs. */
+        public String answerHtml() {
+            return BlockMarkup.inlineBody(answer);
+        }
     }
 
     private FaqBlocks() {

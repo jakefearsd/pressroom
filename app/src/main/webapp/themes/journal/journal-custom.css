@@ -687,6 +687,8 @@ body.qj .faq {
 }
 body.qj .faq dt { margin-top: 1rem; font-weight: 600; }
 body.qj .faq dd { margin: .35rem 0 0; color: var(--qj-ink-soft); }
+body.qj .faq dd > p:first-child { margin-top: 0; }
+body.qj .faq dd > p:last-child { margin-bottom: 0; }
 
 body.qj .cta-card {
     display: block;

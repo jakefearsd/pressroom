@@ -357,6 +357,17 @@ class EntryJsonLdTest {
     }
 
     @Test
+    void faqStructuredDataCarriesRenderedWordsNotMarkup() {
+        WeblogEntry entry = entry(JsonLdType.FAQ_PAGE);
+        entry.setText("[faq][q]Is it *ok*?[/q][a]**Yes**, see [docs](https://x.y/z).[/a][/faq]");
+
+        JsonNode question = build(entry).path("mainEntity").get(0);
+
+        assertEquals("Is it ok?", question.path("name").asString());
+        assertEquals("Yes, see docs.", question.path("acceptedAnswer").path("text").asString());
+    }
+
+    @Test
     void aFaqPageWithNoParseablePairsEmitsNoSecondBlock() {
         // FaqBlocks is strict: a malformed block yields nothing, and a FAQPage
         // with an empty mainEntity is invalid.

@@ -208,7 +208,9 @@ rules only for a page with a parent).
   `ShortcodeExpander.builtIn(...)` like `[image]`/`[gallery]`: `[map]` with
   `[pin lat lng label]` children (or `auto="<dir>"` mapping a directory's
   GPS-bearing photos, same private-directory refusal as `[gallery]`), `[faq]`
-  with `[q]`/`[a]` pairs, and `[cta href label note]` (absolute http(s)
+  with `[q]`/`[a]` pairs (both sides are Markdown, rendered through
+  `BlockMarkup.inlineBody`: one paragraph loses its `<p>`, several keep theirs;
+  the JSON-LD side uses the same rendering, then strips to plain text), and `[cta href label note]` (absolute http(s)
   only, UTM-tagged).
 - `MapPins.parse` / `FaqBlocks.parse` are the single source of truth for both
   the shortcode renderers and the JSON-LD head emission, so map and itinerary

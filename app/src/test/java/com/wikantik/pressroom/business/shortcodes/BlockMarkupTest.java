@@ -191,4 +191,11 @@ class BlockMarkupTest {
         BlockAssertions.assertSurvivesSanitizer(BlockMarkup.finish(BlockMarkup.tag("div", "pb-t",
                 BlockMarkup.body("Hello *there*\n\n```\na\n\nb\n```") + BlockMarkup.link("pb-button", "https://example.com/", "Go"))));
     }
+
+    @Test
+    void inlineBodyUnwrapsOneParagraphAndKeepsTwo() {
+        assertEquals("<strong>Yes</strong>, in June.", BlockMarkup.inlineBody("**Yes**, in June."));
+        assertEquals("<p>One.</p>\n<p>Two.</p>", BlockMarkup.inlineBody("One.\n\nTwo."));
+        assertEquals("", BlockMarkup.inlineBody(" "));
+    }
 }
