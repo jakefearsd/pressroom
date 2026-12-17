@@ -195,6 +195,20 @@ class AfterEntryRenderingTest {
         return body;
     }
 
+    /**
+     * Like {@link #render} but through the page cache: the support's requests
+     * carry the skipCache attribute, which bypasses it, so this removes it.
+     */
+    private String renderCached(String anchor) throws Exception {
+        MockHttpServletRequest request = RenderingTestSupport
+                .anonymousGet("/pressroom-ui/rendering/page", "/" + handle + "/entry/" + anchor);
+        request.removeAttribute("skipCache");
+        MockHttpServletResponse response = RenderingTestSupport
+                .execute(RenderingTestSupport.pageServlet(), request);
+        assertEquals(200, response.getStatus(), "post page must render for " + anchor);
+        return response.getContentAsString();
+    }
+
     private static String only(Pattern section, String body) {
         Matcher m = section.matcher(body);
         assertTrue(m.find(), "expected " + section.pattern() + " in:\n" + body);
@@ -584,20 +598,42 @@ class AfterEntryRenderingTest {
     void aCachedPageShowsNewPicksAfterTheRefreshAndLosesAnUnlistedBlogsAtOnce() throws Exception {
         Weblog neighbour = otherBlog("aerelated", blog -> blog.setName("Neighbour"));
         WeblogEntry first = postOnReturning(neighbour, "other-first", entry -> { });
+        WeblogEntry second = postOnReturning(neighbour, "other-second", entry -> { });
         post("sibling");
         WeblogEntry current = post("current");
         relateTo(neighbour);
         configure("journal", "en_US");
 
-        assertFalse(render("current").contains("entry-related-blogs"), "the page is cached without picks");
+        assertFalse(renderCached("current").contains("entry-related-blogs"), "no picks yet");
 
         storePick(current, first, 0);
+        assertFalse(renderCached("current").contains("entry-related-blogs"),
+                "picks stored but the generation has not moved: the cached page is served");
+
         TestUtils.weblogger().getDiscoveryManager().refresh();
         TestUtils.endSession(true);
-        assertEquals(List.of("other-first"), anchors(only(RELATED_BLOGS, render("current"))));
+        assertEquals(List.of("other-first"), anchors(only(RELATED_BLOGS, renderCached("current"))));
+
+        replacePick(current, first, second);
+        assertEquals(List.of("other-first"), anchors(only(RELATED_BLOGS, renderCached("current"))),
+                "the picks changed underneath, the page is still the cached one");
 
         relateTo();
-        assertFalse(render("current").contains("entry-related-blogs"), "unlisted: gone at once");
+        assertFalse(renderCached("current").contains("entry-related-blogs"), "unlisted: gone at once");
+    }
+
+    /** Swaps the stored pick without moving the generation or lastModified. */
+    private static void replacePick(WeblogEntry entry, WeblogEntry oldMatch, WeblogEntry newMatch)
+            throws Exception {
+        Object entries = TestUtils.weblogger().getWeblogEntryManager();
+        java.lang.reflect.Field field = entries.getClass().getDeclaredField("strategy");
+        field.setAccessible(true);
+        JPAPersistenceStrategy strategy = (JPAPersistenceStrategy) field.get(entries);
+        strategy.getNativeQuery("DELETE FROM pressroom_entry_match WHERE entryid = ?1 AND matchid = ?2")
+                .setParameter(1, entry.getId()).setParameter(2, oldMatch.getId()).executeUpdate();
+        strategy.flush();
+        TestUtils.endSession(true);
+        storePick(entry, newMatch, 0);
     }
 
     private WeblogEntry postOnReturning(Weblog blog, String anchor, Edit edit) throws Exception {

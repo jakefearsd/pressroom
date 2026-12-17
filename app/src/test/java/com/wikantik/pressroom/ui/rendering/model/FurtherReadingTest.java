@@ -35,22 +35,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.logging.log4j.Level;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.related.GeoBox;
 import com.wikantik.pressroom.business.related.RelatedPostsManager;
-import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
-import org.apache.logging.log4j.Level;
 import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 
 /**
  * When a post page asks other blogs for Nearby posts, and which of the
