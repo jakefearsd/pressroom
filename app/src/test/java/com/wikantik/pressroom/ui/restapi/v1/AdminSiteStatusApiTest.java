@@ -7,6 +7,7 @@ import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.analytics.AnalyticsStatus;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryStatus;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
@@ -42,10 +43,12 @@ class AdminSiteStatusApiTest {
     private final Weblogger weblogger = mock(Weblogger.class);
     private final DiscoveryManager discovery = mock(DiscoveryManager.class);
     private final AnalyticsManager analytics = mock(AnalyticsManager.class);
+    private final RelatedPostsManager related = mock(RelatedPostsManager.class);
 
     private MockMvc mvc() {
         when(weblogger.getDiscoveryManager()).thenReturn(discovery);
         when(weblogger.getAnalyticsManager()).thenReturn(analytics);
+        when(weblogger.getRelatedPostsManager()).thenReturn(related);
         AdminSiteStatusApi controller = new AdminSiteStatusApi();
         controller.weblogger = weblogger;
         return MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new ApiExceptionHandler()).build();
@@ -82,6 +85,22 @@ class AdminSiteStatusApiTest {
         order.verify(discovery).getStatus();
         assertEquals("FAILED", status.get("state").asString());
         assertEquals("umami unreachable", status.get("lastError").asString());
+    }
+
+    /**
+     * "Refresh now" also queues a related-blogs match in the background; it
+     * never matches on the request thread, so the button does not wait for it.
+     */
+    @Test
+    void refreshAlsoQueuesARelatedPostsMatchAndNeverRunsOne() throws Exception {
+        when(discovery.getStatus()).thenReturn(new DiscoveryStatus(DiscoveryStatus.State.OK, T1, T2, 1, 1, null));
+
+        mvc().perform(post("/v1/admin/discovery/refresh")).andExpect(status().isOk());
+
+        InOrder order = inOrder(discovery, related);
+        order.verify(discovery).refresh();
+        order.verify(related).requestMatch();
+        verify(related, never()).match();
     }
 
     @Test

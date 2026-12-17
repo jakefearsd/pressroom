@@ -202,6 +202,8 @@ class WeblogCopyTest {
                 a.setName("att" + n);
                 a.setValue("val");
                 s.add(a);
+            } else if (el == String.class) {
+                s.add("id" + n);
             }
             return s;
         } else if (t == List.class) {

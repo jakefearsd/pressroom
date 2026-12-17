@@ -25,16 +25,19 @@ import com.wikantik.pressroom.business.PropertiesManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.business.discovery.DiscoverySettings;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.RuntimeConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +49,7 @@ class PopularityRefreshTaskTest {
     private PropertiesManager previouslyAttached;
     private Weblogger weblogger;
     private DiscoveryManager discovery;
+    private RelatedPostsManager related;
 
     @BeforeEach
     void setUp() {
@@ -53,6 +57,8 @@ class PopularityRefreshTaskTest {
         weblogger = mock(Weblogger.class);
         discovery = mock(DiscoveryManager.class);
         when(weblogger.getDiscoveryManager()).thenReturn(discovery);
+        related = mock(RelatedPostsManager.class);
+        when(weblogger.getRelatedPostsManager()).thenReturn(related);
     }
 
     @AfterEach
@@ -95,6 +101,28 @@ class PopularityRefreshTaskTest {
 
         verify(discovery).refresh();
         verify(weblogger, never()).release(); // run() releases once, in the base class
+    }
+
+    /**
+     * Related-blog picks are committed before the refresh advances the
+     * discovery generation, so the pages that expire with it show them.
+     */
+    @Test
+    void runMatchesRelatedPostsBeforeTheRefresh() throws Exception {
+        task().runTask();
+
+        InOrder order = inOrder(related, discovery);
+        order.verify(related).match();
+        order.verify(discovery).refresh();
+    }
+
+    @Test
+    void aMatchThatThrowsStillLetsTheRefreshRun() throws Exception {
+        when(related.match()).thenThrow(new IllegalStateException("boom"));
+
+        assertDoesNotThrow(() -> task().runTask());
+
+        verify(discovery).refresh();
     }
 
     @Test

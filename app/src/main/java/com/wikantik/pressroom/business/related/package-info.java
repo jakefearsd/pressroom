@@ -26,6 +26,8 @@
  * {@link com.wikantik.pressroom.business.related.SimilarityScorer} says how alike two
  * posts are ({@code TfIdfScorer} today; an embedding scorer lands on the same seam),
  * and {@link com.wikantik.pressroom.business.related.MutualMatcher} applies the
- * mutual top-three rule over its scores.
+ * mutual top-three rule over its scores. Those are pure too; only
+ * {@link com.wikantik.pressroom.business.related.RelatedPostsManager} reads the
+ * database: it runs them in the background and stores the picks a page reads.
  */
 package com.wikantik.pressroom.business.related;

@@ -23,8 +23,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -98,6 +100,8 @@ public class Weblog implements Serializable {
     private transient List<WeblogCategory> weblogCategories = new ArrayList<>();
 
     private transient List<MediaFileDirectory> mediaFileDirectories = new ArrayList<>();
+
+    private transient Set<String> relatedWeblogIds = new HashSet<>();
 
     /**
      * Whether {@code handle} is made of the characters a weblog handle may
@@ -358,6 +362,7 @@ public class Weblog implements Serializable {
         this.setPlaceLng(other.getPlaceLng());
         this.setBookingUrl(other.getBookingUrl());
         this.setNewsletterListUuid(other.getNewsletterListUuid());
+        this.setRelatedWeblogIds(new HashSet<>(other.getRelatedWeblogIds()));
     }
     
     
@@ -461,6 +466,22 @@ public class Weblog implements Serializable {
      */
     public boolean mayShowOtherBlogs() {
         return !hasSiteChrome() && !Boolean.FALSE.equals(showMoreFromSite);
+    }
+
+    /**
+     * The ids of the blogs this blog names as related (spec 2026-12-17): its
+     * post pages may offer fitting posts of those blogs. One-way, never itself.
+     * An id whose blog has since been deleted can linger in a cached copy
+     * (the database cascade does not reach it); every reader ignores an id
+     * that resolves to no blog. Kept as EclipseLink sets it, so a load does not
+     * read the collection until something asks for it.
+     */
+    public Set<String> getRelatedWeblogIds() {
+        return relatedWeblogIds;
+    }
+
+    public void setRelatedWeblogIds(Set<String> relatedWeblogIds) {
+        this.relatedWeblogIds = relatedWeblogIds;
     }
 
     /**

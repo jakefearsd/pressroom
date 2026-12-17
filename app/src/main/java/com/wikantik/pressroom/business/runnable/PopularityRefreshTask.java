@@ -23,7 +23,9 @@ import com.wikantik.pressroom.business.discovery.DiscoverySettings;
 
 /**
  * Rebuilds the front-page discovery snapshot on a schedule, under the
- * cluster lease so one node does it per interval.
+ * cluster lease so one node does it per interval. Matches related-blog posts
+ * first, so new picks are committed before the rebuild advances the discovery
+ * generation that expires cached pages; a failed match never stops the rebuild.
  *
  * <p>Unlike its siblings the interval is not fixed at {@code init}: the
  * scheduler asks {@link #getInterval()} on every tick, and the answer is the
@@ -48,6 +50,11 @@ public class PopularityRefreshTask extends PressroomTaskWithLeasing {
     @Override
     public void runTask() {
         log.debug("task started");
+        try {
+            weblogger().getRelatedPostsManager().match();
+        } catch (RuntimeException e) {
+            log.error("Unexpected exception matching related posts; the refresh still runs", e);
+        }
         try {
             weblogger().getDiscoveryManager().refresh();
         } catch (Exception e) {

@@ -1,0 +1,69 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  The ASF licenses this file to You
+ * under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.  For additional information regarding
+ * copyright in this work, please see the NOTICE file in the top level
+ * directory of this distribution.
+ */
+
+package com.wikantik.pressroom.business.related;
+
+import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogEntry;
+
+import java.util.List;
+
+/**
+ * The posts of related blogs offered under each post (spec 2026-12-17,
+ * "Related blogs"): chosen in the background by a {@link SimilarityScorer} and
+ * the {@link MutualMatcher}, stored, and read back by a page render with one
+ * indexed read. Nobody chooses or approves a pick.
+ */
+public interface RelatedPostsManager {
+
+    /**
+     * Matches now, on the calling (background) thread, never a request
+     * thread. Skips the work when no eligible post, listing, language or
+     * scorer setting has changed since the last match it stored. A failure
+     * keeps the last picks, is logged and recorded ({@link #getLastRun()}),
+     * and is never taken for "no matches". Never throws.
+     *
+     * @return true when the stored picks changed
+     */
+    boolean match();
+
+    /**
+     * Queues a match on the background pool and returns at once; a match that
+     * changed any pick ends with a discovery refresh, which expires the cached
+     * pages. Requests made while one is queued and not yet started coalesce.
+     */
+    void requestMatch();
+
+    /**
+     * The stored picks for {@code entry}, best first, that a page may still
+     * show: still eligible ({@code DiscoveryEligibility}) and on a blog the
+     * entry's blog still lists. Empty when the entry's blog may not show other
+     * blogs ({@code Weblog.mayShowOtherBlogs()}) or lists none.
+     */
+    List<WeblogEntry> picksFor(WeblogEntry entry) throws WebloggerException;
+
+    /** The stored picks of {@code weblog}'s posts: newest post first, then by position. */
+    List<StoredPick> getPicks(Weblog weblog, int offset, int limit) throws WebloggerException;
+
+    /** How many picks are stored for {@code weblog}'s posts. */
+    int countPicks(Weblog weblog) throws WebloggerException;
+
+    /** How the last match went; {@link RelatedRun#NEVER_RUN} before the first. */
+    RelatedRun getLastRun() throws WebloggerException;
+}

@@ -23,6 +23,7 @@ import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeExpander;
 import org.mockito.Mockito;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.business.themes.ThemeManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
@@ -73,6 +74,7 @@ public final class MockWeblogger {
     private final ThreadManager threadManager = mock(ThreadManager.class);
     private final IndexManager indexManager = mock(IndexManager.class);
     private final DiscoveryManager discoveryManager = mock(DiscoveryManager.class);
+    private final RelatedPostsManager relatedPostsManager = mock(RelatedPostsManager.class);
     private final com.wikantik.pressroom.business.analytics.AnalyticsManager analyticsManager =
             mock(com.wikantik.pressroom.business.analytics.AnalyticsManager.class);
     private final ThemeManager themeManager = mock(ThemeManager.class);
@@ -112,6 +114,7 @@ public final class MockWeblogger {
         when(weblogger.getDiscoveryManager()).thenReturn(discoveryManager);
         when(discoveryManager.getStatus()).thenReturn(new com.wikantik.pressroom.business.discovery.DiscoveryStatus(
                 com.wikantik.pressroom.business.discovery.DiscoveryStatus.State.NEVER, null, null, 0, 0, null));
+        when(weblogger.getRelatedPostsManager()).thenReturn(relatedPostsManager);
         when(weblogger.getAnalyticsManager()).thenReturn(analyticsManager);
         when(analyticsManager.getStatus())
                 .thenReturn(com.wikantik.pressroom.business.analytics.AnalyticsStatus.notConfigured());
@@ -302,6 +305,10 @@ public final class MockWeblogger {
 
     public DiscoveryManager discoveryManager() {
         return discoveryManager;
+    }
+
+    public RelatedPostsManager relatedPostsManager() {
+        return relatedPostsManager;
     }
 
     public IndexManager indexManager() {

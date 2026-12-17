@@ -58,6 +58,11 @@ import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.business.discovery.JPADiscoveryManagerImpl;
 import com.wikantik.pressroom.business.discovery.TrafficSource;
 import com.wikantik.pressroom.business.plugins.PluginManager;
+import com.wikantik.pressroom.business.related.JPARelatedPostsManagerImpl;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
+import com.wikantik.pressroom.business.related.SimilarityScorer;
+import com.wikantik.pressroom.business.related.SimilarityScorers;
+import com.wikantik.pressroom.config.ConfigSource;
 import com.wikantik.pressroom.business.plugins.PluginManagerImpl;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
 import com.wikantik.pressroom.business.search.IndexManager;
@@ -275,6 +280,21 @@ public class WebloggerBeanConfig {
         return new JPADiscoveryManagerImpl(weblogger, trafficSource);
     }
 
+    /**
+     * How alike two posts are, as {@code related.scorer} names it (default
+     * {@code tfidf}). An unknown name fails here, so the tier does not start.
+     */
+    @Bean
+    public SimilarityScorer similarityScorer() {
+        return SimilarityScorers.fromConfig(ConfigSource.staticConfig());
+    }
+
+    @Bean
+    public RelatedPostsManager relatedPostsManager(@Lazy Weblogger weblogger, JPAPersistenceStrategy strategy,
+                                                   SimilarityScorer similarityScorer) {
+        return new JPARelatedPostsManagerImpl(weblogger, strategy, similarityScorer);
+    }
+
     /** Umami's API, or an inert service when {@code analytics.umami.apiUrl} is blank. */
     @Bean
     public AnalyticsService analyticsService() {
@@ -318,6 +338,7 @@ public class WebloggerBeanConfig {
             VirtualHostRegistry virtualHostRegistry,
             EntryRenderer entryRenderer,
             DiscoveryManager discoveryManager,
+            RelatedPostsManager relatedPostsManager,
             AnalyticsManager analyticsManager) throws WebloggerException {
         return new JPAWebloggerImpl(
                 strategy,
@@ -344,6 +365,7 @@ public class WebloggerBeanConfig {
                 virtualHostRegistry,
                 entryRenderer,
                 discoveryManager,
+                relatedPostsManager,
                 analyticsManager);
     }
 }

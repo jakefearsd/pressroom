@@ -37,12 +37,14 @@ public class AdminSiteStatusApi extends BaseApiController implements UISecurityE
     /**
      * Rebuilds the popularity snapshot now and answers how it went. Synchronous, as the screen's button is: the
      * manager never throws, and a failed analytics read comes back as a FAILED status with its reason, not as
-     * an error response.
+     * an error response. Also queues a related-blogs match in the background and does not wait for it; a match
+     * that changes any pick ends with a refresh of its own.
      */
     @Operation(operationId = "discoveryRefresh")
     @PostMapping("/discovery/refresh")
     public AdminDtos.DiscoveryStatusView refreshDiscovery() {
         weblogger.getDiscoveryManager().refresh();
+        weblogger.getRelatedPostsManager().requestMatch();
         return AdminDtos.toView(weblogger.getDiscoveryManager().getStatus());
     }
 

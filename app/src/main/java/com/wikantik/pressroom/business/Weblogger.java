@@ -21,6 +21,7 @@ package com.wikantik.pressroom.business;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
 import com.wikantik.pressroom.business.search.IndexManager;
@@ -164,6 +165,12 @@ public interface Weblogger {
      * the site" block.
      */
     DiscoveryManager getDiscoveryManager();
+
+    /**
+     * The posts of related blogs offered under each post: matched in the
+     * background, stored, and read back by a page render.
+     */
+    RelatedPostsManager getRelatedPostsManager();
 
     /**
      * Registration with the analytics service, and which blogs are

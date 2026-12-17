@@ -39,6 +39,7 @@ import com.wikantik.pressroom.business.CommentManager;
 import com.wikantik.pressroom.business.WebloggerImpl;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
 import com.wikantik.pressroom.business.search.IndexManager;
@@ -82,6 +83,7 @@ public class JPAWebloggerImpl extends WebloggerImpl {
         VirtualHostRegistry  virtualHostRegistry,
         EntryRenderer        entryRenderer,
         DiscoveryManager     discoveryManager,
+        RelatedPostsManager  relatedPostsManager,
         AnalyticsManager     analyticsManager) throws WebloggerException {
 
         super(
@@ -108,6 +110,7 @@ public class JPAWebloggerImpl extends WebloggerImpl {
             virtualHostRegistry,
             entryRenderer,
             discoveryManager,
+            relatedPostsManager,
             analyticsManager);
         
         this.strategy = strategy;

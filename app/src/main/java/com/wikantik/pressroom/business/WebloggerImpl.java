@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
 import com.wikantik.pressroom.business.search.IndexManager;
@@ -69,6 +70,7 @@ public abstract class WebloggerImpl implements Weblogger {
     private final VirtualHostRegistry  virtualHostRegistry;
     private final EntryRenderer        entryRenderer;
     private final DiscoveryManager     discoveryManager;
+    private final RelatedPostsManager  relatedPostsManager;
     private final AnalyticsManager     analyticsManager;
     
     // some simple attributes
@@ -102,6 +104,7 @@ public abstract class WebloggerImpl implements Weblogger {
         VirtualHostRegistry  virtualHostRegistry,
         EntryRenderer        entryRenderer,
         DiscoveryManager     discoveryManager,
+        RelatedPostsManager  relatedPostsManager,
         AnalyticsManager     analyticsManager) throws WebloggerException {
 
         this.indexManager        = indexManager;
@@ -127,6 +130,7 @@ public abstract class WebloggerImpl implements Weblogger {
         this.virtualHostRegistry = virtualHostRegistry;
         this.entryRenderer       = entryRenderer;
         this.discoveryManager    = discoveryManager;
+        this.relatedPostsManager = relatedPostsManager;
         this.analyticsManager    = analyticsManager;
 
         Properties props = new Properties();
@@ -358,6 +362,11 @@ public abstract class WebloggerImpl implements Weblogger {
     @Override
     public DiscoveryManager getDiscoveryManager() {
         return discoveryManager;
+    }
+
+    @Override
+    public RelatedPostsManager getRelatedPostsManager() {
+        return relatedPostsManager;
     }
 
     @Override

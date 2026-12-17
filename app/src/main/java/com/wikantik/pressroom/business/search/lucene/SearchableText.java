@@ -14,8 +14,10 @@ import com.wikantik.pressroom.util.Utilities;
 /**
  * The words of a post as a reader sees them, for the search index: shortcodes
  * expanded, markdown rendered, sanitized, tags stripped, entities decoded.
+ * Also the text the related-blogs scorer compares
+ * ({@code JPARelatedPostsManagerImpl}), so search and matching read one rule.
  */
-final class SearchableText {
+public final class SearchableText {
 
     private static final Logger log = LoggerFactory.getLogger(SearchableText.class);
 
@@ -84,9 +86,9 @@ final class SearchableText {
     /**
      * Plain text of the entry body; {@code ""} when there is no text or it
      * cannot be rendered (the post is then still indexed by its title).
-     * Renders uncached: indexing must not fill the render cache.
+     * Renders uncached: indexing and matching must not fill the render cache.
      */
-    static String of(WeblogEntry entry, EntryRenderer renderer) {
+    public static String of(WeblogEntry entry, EntryRenderer renderer) {
         try {
             return plain(renderer.transformedText(entry));
         } catch (RuntimeException e) {
