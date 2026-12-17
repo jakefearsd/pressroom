@@ -51,6 +51,9 @@ import java.util.regex.Pattern;
  * dropped. The weight is {@code (1 + ln tf) * (ln((1 + n) / (1 + df)) + 1)},
  * normalised to length 1.
  *
+ * <p>Java's {@code \w} includes combining marks and Python's does not, so text in
+ * scripts that use them splits into words differently from the reference.
+ *
  * <p>Vectors are sorted term ids with weights, so a score is a merge.
  */
 public final class TfIdfScorer implements SimilarityScorer {
@@ -143,7 +146,7 @@ public final class TfIdfScorer implements SimilarityScorer {
                     + "the text is only counted, never matched against a security-relevant name.")
     private static Map<String, Integer> termCounts(PostText post) {
         List<String> words = new ArrayList<>();
-        Set<String> stop = ENGLISH.equalsIgnoreCase(post.language()) ? StopWords.ENGLISH : Set.of();
+        Set<String> stop = ENGLISH.equals(post.language()) ? StopWords.ENGLISH : Set.of();
         Matcher matcher = WORD.matcher(document(post).toLowerCase(Locale.ROOT));
         while (matcher.find()) {
             String word = matcher.group();

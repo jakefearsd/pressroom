@@ -162,6 +162,26 @@ class MutualMatcherTest {
     }
 
     @Test
+    void aDuplicateOnTheReturnSideTakesNoTopThreePlaceOfTheCandidate() throws Exception {
+        Table t = tfidfLike().set("p", "q", 0.30).set("q", "dup", 0.60)
+                .set("q", "a1", 0.50).set("q", "a2", 0.40);
+        List<PostText> corpus = List.of(post("p", "A"), post("dup", "A"), post("a1", "A"),
+                post("a2", "A"), post("q", "B"));
+        assertEquals(List.of("q"), ids(MutualMatcher.match(corpus, A_LISTS_B, t).get("p")),
+                "q ranks a1, a2, p once the duplicate is out");
+    }
+
+    @Test
+    void aPostOfAnotherLanguageOnTheReturnSideTakesNoTopThreePlaceOfTheCandidate() throws Exception {
+        Table t = tfidfLike().set("p", "q", 0.30).set("q", "de", 0.55)
+                .set("q", "a1", 0.50).set("q", "a2", 0.40);
+        List<PostText> corpus = List.of(post("p", "A"), post("de", "A", "de", OLD), post("a1", "A"),
+                post("a2", "A"), post("q", "B"));
+        assertEquals(List.of("q"), ids(MutualMatcher.match(corpus, A_LISTS_B, t).get("p")),
+                "q ranks a1, a2, p once the German post is out");
+    }
+
+    @Test
     void keepsTheBestFiveOfSixOverTwoRelatedBlogsBestFirst() throws Exception {
         Table t = tfidfLike().set("p", "b1", 0.20).set("p", "b2", 0.50).set("p", "b3", 0.30)
                 .set("p", "c1", 0.40).set("p", "c2", 0.25).set("p", "c3", 0.35);

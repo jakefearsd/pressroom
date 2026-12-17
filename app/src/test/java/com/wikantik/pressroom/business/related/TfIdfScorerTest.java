@@ -122,4 +122,22 @@ class TfIdfScorerTest {
         assertTrue(sims.between("a", "b") > 0.0, "German posts share the term 'because'");
         assertEquals(0.0, sims.between("c", "d"), "English posts drop it as a stop word");
     }
+
+    @Test
+    void aTermInMoreThanHalfOfThePostsIsDroppedAndOneInExactlyHalfIsKept() {
+        List<PostText> half = new ArrayList<>();
+        List<PostText> more = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            half.add(post("h" + i, "en", "t" + i, i < 2 ? "shared" : "other" + i));
+            more.add(post("m" + i, "en", "t" + i, i < 3 ? "shared" : "other" + i));
+        }
+        assertTrue(scorer.score(half).between("h0", "h1") > 0.0, "2 of 4 is exactly half: kept");
+        assertEquals(0.0, scorer.score(more).between("m0", "m1"), "3 of 4 is more than half: dropped");
+    }
+
+    @Test
+    void nullTextIsRejected() {
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class,
+                () -> new PostText("a", "w", "en", null, List.of(), "", T, T));
+    }
 }

@@ -8,7 +8,7 @@
    "finance",
    "interest"
   ],
-  "text": "Compound interest grows exponentially. The rate of interest and the number of periods decide the growth of savings. Compound growth beats simple growth over decades.",
+  "text": "Compound interest grows exponentially. The rate of interest and the number of periods decide the growth of savings. Compound growth beats simple growth over decades. widget",
   "published": "2026-12-01T10:00:00Z",
   "updated": "2026-12-01T11:00:00Z"
  },
@@ -21,7 +21,7 @@
    "finance",
    "savings"
   ],
-  "text": "Savings grow when interest compounds. A retirement plan depends on the rate of growth, the savings rate and the number of years. Compound interest rewards patience.",
+  "text": "Savings grow when interest compounds. A retirement plan depends on the rate of growth, the savings rate and the number of years. Compound interest rewards patience. widget",
   "published": "2026-12-02T10:00:00Z",
   "updated": "2026-12-02T11:00:00Z"
  },
@@ -34,7 +34,7 @@
    "learning",
    "network"
   ],
-  "text": "A neural network learns by gradient descent. Each layer transforms its inputs, and the loss guides the training of the weights. Training takes many epochs.",
+  "text": "A neural network learns by gradient descent. Each layer transforms its inputs, and the loss guides the training of the weights. Training takes many epochs. widget gadget",
   "published": "2026-12-03T10:00:00Z",
   "updated": "2026-12-03T11:00:00Z"
  },
@@ -47,7 +47,7 @@
    "learning",
    "gradient"
   ],
-  "text": "Gradient descent follows the slope of the loss. The learning rate sets the step size. A neural network trains faster with a good learning rate and many epochs.",
+  "text": "Gradient descent follows the slope of the loss. The learning rate sets the step size. A neural network trains faster with a good learning rate and many epochs. widget gadget",
   "published": "2026-12-04T10:00:00Z",
   "updated": "2026-12-04T11:00:00Z"
  },
@@ -60,7 +60,7 @@
    "probability",
    "stats"
   ],
-  "text": "Rare events happen: 1 in 1000 days, 42 times in 10,000 trials! Probability, odds-ratio and e.g. p-values (0.05) matter; zebra zebra.",
+  "text": "Rare events happen: 1 in 1000 days, 42 times in 10,000 trials! Probability, odds-ratio and e.g. p-values (0.05) matter; zebra zebra. gadget",
   "published": "2026-12-05T10:00:00Z",
   "updated": "2026-12-05T11:00:00Z"
  },
@@ -73,7 +73,7 @@
    "baking",
    "bread"
   ],
-  "text": "Sourdough needs flour, water and salt. The starter ferments the dough overnight. Bake the bread in a hot oven until the crust is dark.",
+  "text": "Sourdough needs flour, water and salt. The starter ferments the dough overnight. Bake the bread in a hot oven until the crust is dark. widget gadget",
   "published": "2026-12-06T10:00:00Z",
   "updated": "2026-12-06T11:00:00Z"
  },
@@ -86,7 +86,7 @@
    "baking",
    "bread"
   ],
-  "text": "A starter makes bread rise. Mix flour and water, let the dough ferment, then bake in a hot oven. The crust turns dark and crisp.",
+  "text": "A starter makes bread rise. Mix flour and water, let the dough ferment, then bake in a hot oven. The crust turns dark and crisp. widget gadget",
   "published": "2026-12-07T10:00:00Z",
   "updated": "2026-12-07T11:00:00Z"
  },
@@ -98,7 +98,7 @@
   "tags": [
    "finance"
   ],
-  "text": "Finance is mostly savings, interest and patience. Interest compounds, savings grow.",
+  "text": "Finance is mostly savings, interest and patience. Interest compounds, savings grow. widget",
   "published": "2026-12-08T10:00:00Z",
   "updated": "2026-12-08T11:00:00Z"
  },
@@ -110,7 +110,7 @@
   "tags": [
    "обучение"
   ],
-  "text": "Нейронные сети учатся на данных. Обучение сети требует много данных и времени. Глубокое обучение использует нейронные сети.",
+  "text": "Нейронные сети учатся на данных. Обучение сети требует много данных и времени. Глубокое обучение использует нейронные сети. gadget",
   "published": "2026-12-09T10:00:00Z",
   "updated": "2026-12-09T11:00:00Z"
  },
@@ -122,7 +122,7 @@
   "tags": [
    "обучение"
   ],
-  "text": "Градиентный спуск помогает обучение нейронные сети. Данных нужно много, а времени ещё больше.",
+  "text": "Градиентный спуск помогает обучение нейронные сети. Данных нужно много, а времени ещё больше. gadget",
   "published": "2026-12-10T10:00:00Z",
   "updated": "2026-12-10T11:00:00Z"
  },
@@ -166,7 +166,7 @@
   "tags": [
    "rare"
   ],
-  "text": "This post mentions a quokka which no other post does, and a neural network once.",
+  "text": "This post mentions a quokka which no other post does, and a neural network once. widget",
   "published": "2026-12-14T10:00:00Z",
   "updated": "2026-12-14T11:00:00Z"
  }
