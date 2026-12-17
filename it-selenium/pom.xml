@@ -44,7 +44,7 @@ limitations under the License.
     <properties>
         <!-- Versions match the sibling jspwiki/wikantik Selenide suite. -->
         <selenide.version>7.19.3</selenide.version>
-        <selenium.version>4.54.0</selenium.version>
+        <selenium.version>4.55.0</selenium.version>
         <!-- Raised past selenide-core's transitive 5.6.2, which leaks a pooled
              connection whenever a response carries an unsupported
              Content-Encoding (CVE-2026-64607, pool-exhaustion DoS). This suite
@@ -54,7 +54,7 @@ limitations under the License.
              this file's text: this module has no unit tests of its own and
              builds only under -Pit, so a floor asserted here would go unchecked
              on the push path. -->
-        <httpclient5.version>5.6.5</httpclient5.version>
+        <httpclient5.version>5.7</httpclient5.version>
         <!-- This module isn't a Spring Boot artifact and imports no BOM, so
              junit-jupiter needs an explicit pin (app/pom.xml gets its JUnit
              version for free from Spring Boot's dependencyManagement import;
@@ -211,15 +211,15 @@ limitations under the License.
              blind Network domain makes every BrowserHealth check pass vacuously
              rather than fail. Under 4.47.0 this said v150 while that same Selenium
              already shipped v151 and the local Chrome spoke 152: two majors
-             of drift that nothing reported beyond a log line. 4.54.0 ships
-             v156/v157/v158, and v158 is the newest it has; the Chrome on this
-             machine speaks 158 (2026-11-24), an exact match. Chrome moved 152 to 153 during the afternoon the
+             of drift that nothing reported beyond a log line. 4.55.0 ships
+             v157/v158/v159, and v159 is the newest it has; the Chrome on this
+             machine speaks 159 (2026-12-17), an exact match. Chrome moved 152 to 153 during the afternoon the
              first pin was written, which is the cadence to expect.
              BrowserHealth's own blindness check is the backstop for when Chrome
              moves past it again. -->
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>
-            <artifactId>selenium-devtools-v158</artifactId>
+            <artifactId>selenium-devtools-v159</artifactId>
             <version>${selenium.version}</version>
             <scope>test</scope>
         </dependency>

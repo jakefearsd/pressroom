@@ -82,7 +82,7 @@ export function loadCropper(contextPath: string): Promise<void> {
       return;
     }
     const script = document.createElement('script');
-    script.src = `${contextPath}/webjars/cropperjs/2.2.0/dist/cropper.min.js`;
+    script.src = `${contextPath}/webjars/cropperjs/2.3.1/dist/cropper.min.js`;
     script.onload = () => { void customElements.whenDefined('cropper-canvas').then(() => { resolve(); }); };
     script.onerror = () => { loading = undefined; reject(new Error('cropper')); };
     document.head.append(script);

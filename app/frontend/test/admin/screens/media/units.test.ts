@@ -119,8 +119,8 @@ describe('seedSelection', () => {
 describe('loadCropper', () => {
   it('injects the webjar script once from the context path, resolves when the elements exist, and retries after a failed load', async () => {
     const first = loadCropper('/pressroom');
-    const script = document.head.querySelector('script[src$="cropperjs/2.2.0/dist/cropper.min.js"]') as HTMLScriptElement;
-    expect(script.getAttribute('src')).toBe('/pressroom/webjars/cropperjs/2.2.0/dist/cropper.min.js');
+    const script = document.head.querySelector('script[src$="cropperjs/2.3.1/dist/cropper.min.js"]') as HTMLScriptElement;
+    expect(script.getAttribute('src')).toBe('/pressroom/webjars/cropperjs/2.3.1/dist/cropper.min.js');
     expect(loadCropper('/pressroom')).toBe(first);
     customElements.define('cropper-canvas', class extends HTMLElement {});
     script.onload?.(new Event('load'));

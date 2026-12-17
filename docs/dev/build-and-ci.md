@@ -347,6 +347,11 @@ based before a shared `PressroomIT` helper change breaks only there).
   (`WebjarReferenceTest`). A Selenium bump moves the `selenium-devtools-vNNN`
   pin and the `BrowserHealth` imports to the newest CDP it ships. A Node bump on
   an existing checkout needs `rm -rf app/frontend/node`.
+- **jsdom is held at 31.2.0** (2026-12-17). 31.3.0 alone makes the 13 editor
+  upload tests fail (`editorSurface`, `cardKeys`, the upload seam): the paste or
+  drop never finishes its upload. The cause is not known and its release notes
+  do not name it. Try the next release with
+  `npx vitest run test/admin/editor/editorSurface.test.tsx` first.
 - Bisect a Boot-bump failure by importing one older BOM (or one artifact) above
   the Boot BOM in `app/pom.xml`, test, restore.
 - Image digests: no buildx here, so query registry-1.docker.io with curl (token

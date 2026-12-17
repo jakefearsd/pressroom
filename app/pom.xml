@@ -41,7 +41,7 @@ limitations under the License.
         <jdom2.version>2.0.6.1</jdom2.version>
         <lucene.version>10.6.1</lucene.version>
         <maven-war.version>3.5.1</maven-war.version>
-        <pitest.version>1.30.2</pitest.version>
+        <pitest.version>1.31.0</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <!-- Overridden on the command line to scope a mutation run. -->
         <pit.targets>com.wikantik.pressroom.util.*</pit.targets>
@@ -219,7 +219,7 @@ limitations under the License.
             <dependency>
                 <groupId>io.modelcontextprotocol.sdk</groupId>
                 <artifactId>mcp-bom</artifactId>
-                <version>2.2.0</version>
+                <version>2.2.1</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -267,7 +267,7 @@ limitations under the License.
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
-            <version>3.2.1</version>
+            <version>3.3.0</version>
         </dependency>
         <dependency>
             <groupId>io.modelcontextprotocol.sdk</groupId>
@@ -515,7 +515,7 @@ limitations under the License.
         <dependency>
             <groupId>org.webjars.npm</groupId>
             <artifactId>cropperjs</artifactId>
-            <version>2.2.0</version>
+            <version>2.3.1</version>
         </dependency>
 
         <dependency>
