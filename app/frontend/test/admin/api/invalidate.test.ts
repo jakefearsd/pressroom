@@ -38,10 +38,10 @@ describe('cache invalidation helpers (spec 2.3)', () => {
     expect(keys).toEqual([['admin', 'businesses'], ['weblogBusinesses'], ['users'], ['admin', 'accountCount']]);
   });
 
-  it('the list of all weblogs is the one the site pickers read', async () => {
+  it('the list of all weblogs is the one the site pickers read, and every blog\'s list of related-blog choices', async () => {
     const { qc, keys } = spied();
     await invalidateWeblogList(qc);
-    expect(keys).toEqual([['admin', 'weblogs']]);
+    expect(keys).toEqual([['admin', 'weblogs'], ['relatedBlogCandidates']]);
   });
 
   it('media, comments and counts have their own helper', async () => {

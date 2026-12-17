@@ -65,7 +65,8 @@ Additions only; a write that omits the new field behaves as it did:
   new problem codes `relatedBlogs.unknown`, `relatedBlogs.tooMany` and `relatedBlogs.self`. Posts then link to
   fitting posts of those blogs, picked automatically in the background. `GET /weblogs/{handle}/related-posts` (MCP
   `weblogs` `list_related_posts`) lists the stored picks and the last match. Adding the field moves every
-  weblog's `version` once. See [Related blogs](#related-blogs).
+  weblog's `version` once. `GET /weblogs/{handle}/related-blogs/candidates` (MCP `weblogs`
+  `list_related_blog_candidates`) lists the blogs that may be named. See [Related blogs](#related-blogs).
 
 ## Changes since 0.16.3
 
@@ -3016,6 +3017,12 @@ or unlisted since may be sent back unchanged (it stays listed and offers nothing
 appear when it finishes; a new or edited post gets its links at the next hourly refresh. "Show more from the site" off, or a custom domain, also turns the links off; the list
 keeps its value.
 
+**`GET /api/v1/weblogs/{handle}/related-blogs/candidates`** lists the blogs `relatedBlogs` may name, `[{handle,
+name}]`: every public, listed blog of this site other than this one, by name ignoring case, then handle. It is
+exactly what the `PATCH` accepts, so a hidden or unlisted blog is never in it; a blog listed earlier and hidden
+since is not offered, though it may still be sent back. Not paged. It needs what the settings need. MCP: the
+`weblogs` `list_related_blog_candidates` action.
+
 **`GET /api/v1/weblogs/{handle}/related-posts?offset=&limit=`** lists the stored picks, `{items, offset, limit,
 hasMore, total, lastRun}`, newest post of this weblog first, then by `position` (0 is the best; a page shows the
 first two it may). Each item is `{entryId, title, anchor, relatedWeblog, relatedEntryId, relatedTitle, relatedUrl,
@@ -3101,7 +3108,7 @@ claude mcp add --transport http pressroom https://blog.example.com/api/mcp \
 |---|---|
 | `whoami` | |
 | `site_info` | |
-| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses`, `list_related_posts`, `get_menu`, `set_menu` |
+| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses`, `list_related_posts`, `list_related_blog_candidates`, `get_menu`, `set_menu` |
 | `entries` | `list`, `get`, `create`, `update`, `trash`, `restore`, `delete_forever`, `preview`, `revisions`, `revision`, `restore_revision`, `keep_revision`, `unkeep_revision` |
 | `categories` | `list`, `create`, `update`, `delete`, `list_tags` |
 | `media` | `list`, `get`, `import`, `update`, `crop`, `delete`, `list_directories`, `create_directory`, `delete_directory`, `update_directory` |

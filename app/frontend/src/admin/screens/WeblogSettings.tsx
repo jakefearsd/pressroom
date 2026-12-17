@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { call } from '../api/client';
 import { ApiError } from '../api/problem';
-import { useMeta, useWeblog, useWeblogBusinesses, useWeblogOptions, useWeblogPages } from '../api/queries';
+import { useMeta, useRelatedBlogCandidates, useWeblog, useWeblogBusinesses, useWeblogOptions, useWeblogPages } from '../api/queries';
 import type { components } from '../api/schema';
 import { ConflictPanel, conflictVersion } from '../components/ConflictPanel';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -21,6 +21,7 @@ import { buildPatch, idFor, valuesOf, type SettingsFormApi, type Values } from '
 import { LanguageSection } from './settings/LanguageSection';
 import { LookSection } from './settings/LookSection';
 import { NewsletterSection } from './settings/NewsletterSection';
+import { RelatedBlogsField } from './settings/RelatedBlogsField';
 import { useLeavePrompt } from '../lib/useLeavePrompt';
 import { invalidateMe, invalidateWeblogList } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
@@ -96,6 +97,8 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const options = useWeblogOptions();
   const pages = useWeblogPages(handle === boot.site.siteSpaceHandle ? undefined : handle);
   const businesses = useWeblogBusinesses(handle);
+  // The site space is not a blog: it names no related blogs, so it asks for none.
+  const relatedCandidates = useRelatedBlogCandidates(handle === boot.site.siteSpaceHandle ? undefined : handle);
   const [saved, setSaved] = useState<WeblogView>(weblog);
   const [values, setValues] = useState<Values>(() => valuesOf(weblog));
   const [message, setMessage] = useState<string[]>([]);
@@ -151,6 +154,8 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const businessesUnavailable = businesses.isError;
   const frontPages = (pages.data ?? []).filter((p) => p.status === 'PUBLISHED');
   const frontPagesUnavailable = pages.isError;
+  // A failed re-read keeps the list it had; only a list never loaded is unavailable.
+  const relatedUnavailable = relatedCandidates.isError && relatedCandidates.data === undefined;
   // A chosen page that is a draft or in the trash is still the setting (the footer falls back meanwhile):
   // show it, marked, rather than a select that claims "none" while the stored value says otherwise.
   // A page in the trash is not in the live page list at all: it is marked as such, never shown by its raw id.
@@ -218,9 +223,14 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
         )}
       {businessesUnavailable ? <ProblemBanner errors={[t('websiteSettings.business.listUnavailable')]} /> : null}
       {!siteSpace && frontPagesUnavailable ? <ProblemBanner errors={[t('weblogSettings.frontDoor.unavailable')]} /> : null}
+      {!siteSpace && relatedUnavailable
+        ? <ProblemBanner errors={[t('weblogSettings.relatedBlogs.listUnavailable')]} /> : null}
       <form className="settings-grid form-stacked" onSubmit={submit} noValidate>
         <div>
-          <GeneralSection form={form} absolute={absolute} maxEntries={maxEntries} />
+          <GeneralSection form={form} absolute={absolute} maxEntries={maxEntries} relatedBlogs={siteSpace ? null : (
+            <RelatedBlogsField form={form} candidates={relatedCandidates.data} unavailable={relatedUnavailable}
+                               stored={saved.relatedBlogs ?? []} error={fields.message('relatedBlogs')} />
+          )} />
           {siteSpace || frontPagesUnavailable ? null : <FrontDoorFields form={form} frontPages={frontPages} stalePrivacy={stalePrivacy} />}
           <LookSection form={form} handle={handle} theme={saved.theme} fieldProps={(key, base) => fields.props(key, base)} />
           <LanguageSection form={form} locales={options.data?.locales ?? []} timeZones={options.data?.timeZones ?? []} />

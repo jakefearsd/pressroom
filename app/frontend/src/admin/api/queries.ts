@@ -83,6 +83,17 @@ export function useWeblogBusinesses(handle: string | undefined) {
   });
 }
 
+/** The blogs a weblog may name as related (the settings form's list): public, listed, not the weblog itself. */
+export function useRelatedBlogCandidates(handle: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['relatedBlogCandidates', handle],
+    queryFn: handle === undefined ? skipToken : () => call(api.GET('/v1/weblogs/{handle}/related-blogs/candidates', {
+      params: { path: { handle } }
+    }))
+  });
+}
+
 /** A weblog's pages (the front-page picker keeps the published ones). */
 export function useWeblogPages(handle: string | undefined) {
   const api = useApi();

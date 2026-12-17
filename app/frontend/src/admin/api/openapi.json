@@ -117,6 +117,9 @@
     "name" : "Media writes",
     "description" : "Changing a weblog's media: upload, import from a URL, describe, move and delete files, and create directories. Needs publish rights, as the Media Files pages do."
   }, {
+    "name" : "Related blogs",
+    "description" : "The site's blogs a weblog's owner may name as related."
+  }, {
     "name" : "Weblog creation",
     "description" : "Creating a weblog; the caller becomes its owner."
   }, {
@@ -5134,6 +5137,47 @@
         }
       }
     },
+    "/v1/weblogs/{handle}/related-blogs/candidates" : {
+      "get" : {
+        "tags" : [ "Related blogs" ],
+        "summary" : "The blogs this weblog may name as related.",
+        "description" : "Every public, listed blog of the site other than this one, by name ignoring case, then handle: the handles relatedBlogs on PATCH accepts. A blog listed earlier and hidden or unlisted since is not offered, though it may still be sent back while it stays listed.",
+        "operationId" : "relatedBlogsListCandidates",
+        "parameters" : [ {
+          "name" : "handle",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RelatedBlogCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "The request failed: a problem detail (RFC 9457) whose code says why.",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/weblogs/{handle}/pages/{id}/revisions" : {
       "get" : {
         "tags" : [ "Pages" ],
@@ -9105,6 +9149,20 @@
           }
         },
         "required" : [ "hasMore", "items", "lastRun", "limit", "offset", "total" ]
+      },
+      "RelatedBlogCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "handle" : {
+            "type" : "string",
+            "description" : "The blog's handle: what relatedBlogs on the weblog's PATCH names."
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "The blog's name, plain text."
+          }
+        },
+        "required" : [ "handle", "name" ]
       },
       "RevisionView" : {
         "type" : "object",

@@ -42,6 +42,9 @@ public final class McpToolCatalog {
                     action("list_related_posts", "List the posts of related blogs picked to show under this "
                             + "weblog's posts (relatedBlogs on update names the blogs), with the last match.",
                             "GET " + W + "/related-posts"),
+                    action("list_related_blog_candidates", "List the site's blogs this weblog may name as related "
+                            + "(handle and name); send handles as relatedBlogs on update.",
+                            "GET " + W + "/related-blogs/candidates"),
                     action("get_menu", "The weblog's menu, in order; no items means the default nav.",
                             "GET " + W + "/menu"),
                     action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, and children true to "

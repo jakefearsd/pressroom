@@ -48,6 +48,7 @@ describe('cache freshness after a write', () => {
       http.get(`${API}/meta`, () => HttpResponse.json({ ...meta, limits: {} })),
       http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ themes: [], locales: [], timeZones: [] })),
       http.get(`${API}/weblogs/:handle/businesses`, () => HttpResponse.json({ items: [], offset: 0, limit: 200, hasMore: false, total: 0 })),
+      http.get(`${API}/weblogs/:handle/related-blogs/candidates`, () => HttpResponse.json([])),
       http.get(`${API}/weblogs/:handle/pages`, () => HttpResponse.json(pages)),
       http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })),
       writing('post', '/weblogs/alpha/pages', () => {

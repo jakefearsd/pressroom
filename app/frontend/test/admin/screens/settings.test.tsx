@@ -23,6 +23,7 @@ const server = setupServer(
     ? HttpResponse.json({ items: [{ id: 'b1', name: 'Hotel Co', businessType: 'LocalBusiness' }, { id: 'b2', name: 'Cafe', businessType: 'Organization' }],
       offset: 0, limit: 200, hasMore: false, total: 2 })
     : problem('auth.forbidden', 'nope', undefined, 403)),
+  http.get(`${API}/weblogs/alpha/related-blogs/candidates`, () => HttpResponse.json([])),
   http.get(`${API}/weblogs/alpha/pages`, () => pagesOk
     ? HttpResponse.json([{ id: 'p1', title: 'Welcome', status: 'PUBLISHED' }, { id: 'p2', title: 'Draft one', status: 'DRAFT' }])
     : problem('auth.forbidden', 'nope', undefined, 403)),

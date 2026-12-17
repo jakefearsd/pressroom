@@ -179,6 +179,17 @@ public final class WeblogSettingsRules {
     }
 
     /**
+     * Whether {@code weblog} may newly name {@code other} as related: another
+     * blog that {@code DiscoveryEligibility} accepts. The save's check below and
+     * the list the settings form offers
+     * ({@code GET /v1/weblogs/{handle}/related-blogs/candidates}) both ask this,
+     * so the form never offers a blog the save would refuse.
+     */
+    public static boolean mayNameAsRelated(Weblog weblog, Weblog other) {
+        return other != null && !other.getId().equals(weblog.getId()) && DiscoveryEligibility.isEligible(other);
+    }
+
+    /**
      * The related blogs: at most {@link #MAX_RELATED_BLOGS}, never the blog
      * itself, each a blog {@code DiscoveryEligibility} accepts. The site space,
      * an unknown handle and a hidden or unlisted blog read the same, so the
@@ -207,8 +218,8 @@ public final class WeblogSettingsRules {
                         "A blog cannot name itself as related.", Reason.RELATED_BLOGS_SELF));
                 return;
             }
-            if (related == null || (!DiscoveryEligibility.isEligible(related)
-                    && !context.weblog().getRelatedWeblogIds().contains(related.getId()))) {
+            if (!mayNameAsRelated(context.weblog(), related)
+                    && (related == null || !context.weblog().getRelatedWeblogIds().contains(related.getId()))) {
                 // Echoed back, so bounded: whatever was typed, the reply stays small.
                 String shown = StringUtils.abbreviate(handle, MAX_ECHOED_HANDLE);
                 found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogs",

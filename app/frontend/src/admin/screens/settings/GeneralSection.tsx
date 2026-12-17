@@ -1,10 +1,17 @@
+import type { ReactNode } from 'react';
 import { useCopy } from '../../lib/useCopy';
 import { useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
 import { Check, Row, idFor, type SettingsFormApi } from './form';
 
-/** Identity and behaviour of the weblog: address, title, tagline, copyright, contact, paging, switches, ordering and width. */
-export function GeneralSection({ form, absolute, maxEntries }: { form: SettingsFormApi; absolute: string | undefined; maxEntries: number | undefined }) {
+/**
+ * Identity and behaviour of the weblog: address, title, tagline, copyright, contact, paging, switches, ordering and
+ * width. `relatedBlogs` (the related-blogs field, or nothing on the site space) follows "more from the site", which
+ * it depends on.
+ */
+export function GeneralSection({ form, absolute, maxEntries, relatedBlogs }: {
+  form: SettingsFormApi; absolute: string | undefined; maxEntries: number | undefined; relatedBlogs?: ReactNode;
+}) {
   const t = useT();
   const { contextPath } = useBoot();
   const { copy, copied, note: copyNote } = useCopy();
@@ -58,6 +65,7 @@ export function GeneralSection({ form, absolute, maxEntries }: { form: SettingsF
              label={t('weblogSettings.commentNotify')} />
       <Check name="bean.showMoreFromSite" checked={form.values.showMoreFromSite} onChange={(v) => { form.set('showMoreFromSite', v); }}
              label={t('weblogSettings.showMoreFromSite')} help={t('weblogSettings.showMoreFromSite.help')} />
+      {relatedBlogs}
       <Check name="bean.shareRowEnabled" checked={form.values.shareRowEnabled} onChange={(v) => { form.set('shareRowEnabled', v); }}
              label={t('weblogSettings.shareRowEnabled')} help={t('weblogSettings.shareRowEnabled.help')} />
 

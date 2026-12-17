@@ -76,6 +76,14 @@ public final class RelatedPostDtos {
             RelatedMatchRun lastRun) {
     }
 
+    /** A blog the weblog may name as related, as the settings form offers it. */
+    public record RelatedBlogCandidate(
+            @Schema(description = "The blog's handle: what relatedBlogs on the weblog's PATCH names.",
+                    requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(description = "The blog's name, plain text.", requiredMode = Schema.RequiredMode.REQUIRED)
+            String name) {
+    }
+
     /** {@code pick} of {@code entry}, whose picked post is {@code match}, at {@code matchUrl}. */
     public static RelatedPost toView(StoredPick pick, WeblogEntry entry, WeblogEntry match, String matchUrl) {
         return new RelatedPost(entry.getId(), EntryFieldRules.plainTitle(entry.getTitle()), entry.getAnchor(),

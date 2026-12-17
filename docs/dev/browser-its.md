@@ -208,7 +208,9 @@ mutators, not each other.
 earlier class left the server in some state fails when it happens to run
 first, which in a class-parallel suite is a nightly coin toss. Run a
 suspect alone (`mvn verify -Pit -DskipUnitTests=true -Dit.test=<Class>`):
-alone, it always runs first. The case that bit: `/` is the discovery page
+alone, it always runs first. (Add `-Djacoco.check.skip=true` after a focused
+unit run: the coverage check still runs at `verify`, reads that run's partial
+`jacoco.exec`, and fails the build before any IT starts.) The case that bit: `/` is the discovery page
 only once a site space exists, which the app creates lazily on a site
 admin's first visit to the main menu. The SQL seed has none and the fast
 `signInAs` never opens the menu, so `PublicSurfaceIT`'s anonymous site-root

@@ -6,14 +6,17 @@ import type { SiteValues } from '../SiteLook';
 type WeblogView = components['schemas']['WeblogView'];
 type WeblogPatch = components['schemas']['WeblogPatch'];
 
-/** The form's values: everything as the controls hold it (text), so "blank" is one idea. */
+/**
+ * The form's values: everything as the controls hold it (text), so "blank" is one idea; the related blogs are
+ * the ticked handles, kept in the order the server sends them (sorted), so an unchanged list compares equal.
+ */
 interface BaseValues {
   name: string; tagline: string; copyright: string; icon: string; about: string; emailAddress: string;
   entryDisplayCount: string; active: boolean; commentsEnabled: boolean; commentNotify: boolean;
   showMoreFromSite: boolean; shareRowEnabled: boolean; entryOrder: string; pageWidth: string;
   frontPage: string; privacyPage: string; locale: string; timeZone: string; newsletterListUuid: string; businessId: string;
   placeType: string; placeLocality: string; placeRegion: string; placeCountry: string;
-  placeLat: string; placeLng: string; bookingUrl: string; customDomain: string;
+  placeLat: string; placeLng: string; bookingUrl: string; customDomain: string; relatedBlogs: readonly string[];
 }
 
 /** The look fields ride in the same form state. */
@@ -33,7 +36,7 @@ export function valuesOf(w: WeblogView): Values {
     newsletterListUuid: text(w.newsletterListUuid), businessId: text(w.businessId), placeType: text(w.placeType),
     placeLocality: text(w.placeLocality), placeRegion: text(w.placeRegion), placeCountry: text(w.placeCountry),
     placeLat: num(w.placeLat), placeLng: num(w.placeLng), bookingUrl: text(w.bookingUrl),
-    customDomain: text(w.customDomain),
+    customDomain: text(w.customDomain), relatedBlogs: [...(w.relatedBlogs ?? [])].sort(),
     sitePalette: known('sitePalette', w.sitePalette), siteTypePair: known('siteTypePair', w.siteTypePair),
     siteHeader: known('siteHeader', w.siteHeader), siteDensity: known('siteDensity', w.siteDensity),
     siteImages: known('siteImages', w.siteImages), siteLogo: text(w.siteLogo), favicon: text(w.favicon)
@@ -85,6 +88,10 @@ export function buildPatch(before: Values, now: Values): WeblogPatch | null {
       patch['placeLat'] = Number(now.placeLat);
       patch['placeLng'] = Number(now.placeLng);
     }
+  }
+  if (now.relatedBlogs.join('\n') !== before.relatedBlogs.join('\n')) {
+    // The whole list replaces the stored one; [] removes them all (not a clear field).
+    patch['relatedBlogs'] = [...now.relatedBlogs];
   }
   if (clear.length > 0) {
     patch['clear'] = clear;
