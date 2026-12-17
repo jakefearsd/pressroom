@@ -40,9 +40,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -299,6 +305,162 @@ class RelatedPostsManagerTest {
         assertEquals(null, manager.getLastRun().error());
     }
 
+    /**
+     * A listing added and taken away again around a failed match leaves the
+     * corpus as the last stored match saw it. The match after that must not
+     * skip and leave the run row FAILED: the stored picks are current, and the
+     * row says so.
+     */
+    @Test
+    void aMatchAfterAFailureRecordsOkEvenWhenNothingChangedSinceTheLastStoredOne() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        Weblog c = blog("rel_c");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        entry(c, "rel-c1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        JPARelatedPostsManagerImpl manager = manager();
+        assertTrue(manager.match());
+
+        relate(a, b, c);
+        TestUtils.endSession(true);
+        scorer.failWith(new ScorerUnavailableException("model service down", null));
+        manager.match();
+        assertEquals(RelatedRun.State.FAILED, manager.getLastRun().state());
+
+        relate(a, b);
+        TestUtils.endSession(true);
+        scorer.failWith(null);
+        assertFalse(manager.match(), "the same picks as before the failure");
+
+        RelatedRun run = manager.getLastRun();
+        assertEquals(RelatedRun.State.OK, run.state());
+        assertEquals(null, run.error());
+        assertEquals(List.of(b1.getId()), ids(manager.picksFor(entry(a1))));
+    }
+
+    // ------------------------------------------------------------ one match at a time
+
+    /**
+     * The scheduled match finds a queued one in the scorer. It returns at once
+     * rather than waiting on the lock, which would hold up the discovery refresh
+     * its task runs next; the running match refreshes discovery itself when it
+     * changes picks.
+     */
+    @Test
+    void theScheduledMatchSkipsWhileAQueuedOneIsRunning() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        Blocker blocker = new Blocker(scorer);
+        AtomicInteger refreshes = new AtomicInteger();
+        List<Thread> started = new CopyOnWriteArrayList<>();
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(), scorer,
+                plainText(), task -> started.add(startThread(task)), refreshes::incrementAndGet);
+        try {
+            manager.requestMatch();
+            blocker.awaitInside();
+
+            assertFalse(onAnotherThreadWithin(10, manager::match), "skipped, not waiting for the lock");
+        } finally {
+            blocker.release();
+            joinAll(started);
+        }
+        assertEquals(1, scorer.calls.get(), "only the queued match scored");
+        assertEquals(1, refreshes.get(), "the queued match refreshed discovery after changing picks");
+        assertEquals(List.of(b1.getId()), ids(manager.picksFor(entry(a1))));
+    }
+
+    /**
+     * A settings save during the scheduled match queues one that waits its turn
+     * and then sees the new listing: a request is never lost to the skip above.
+     * This passed before the skip was added too; it guards the skip from
+     * reaching the queued path.
+     */
+    @Test
+    void aMatchQueuedWhileTheScheduledOneRunsWaitsAndRuns() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        Weblog c = blog("rel_c");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        WeblogEntry c1 = entry(c, "rel-c1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5).set(a1, c1, 0.6);
+        TestUtils.endSession(true);
+        Blocker blocker = new Blocker(scorer);
+        List<Thread> started = new CopyOnWriteArrayList<>();
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(), scorer,
+                plainText(), task -> started.add(startThread(task)), () -> { });
+        try {
+            started.add(startThread(() -> {
+                try {
+                    manager.match();
+                } finally {
+                    weblogger().release();
+                }
+            }));
+            blocker.awaitInside();
+            onAnotherThread(() -> relate(a, b, c));
+            manager.requestMatch();
+        } finally {
+            blocker.release();
+            joinAll(started);
+        }
+        assertEquals(2, scorer.calls.get(), "the queued match ran after the scheduled one");
+        assertEquals(List.of(c1.getId(), b1.getId()), ids(manager.picksFor(entry(a1))));
+    }
+
+    /**
+     * Spec, "Done means" 9: a slow match delays neither a page nor a discovery
+     * refresh that something else starts. Written after the code, as a
+     * characterisation test: it passed when first run.
+     */
+    @Test
+    void aMatchBlockedInTheScorerDelaysNeitherAPageNorADiscoveryRefresh() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        JPARelatedPostsManagerImpl manager = manager();
+        assertTrue(manager.match());
+        touch(b1);
+        Blocker blocker = new Blocker(scorer);
+        List<Thread> started = new CopyOnWriteArrayList<>();
+        try {
+            started.add(startThread(() -> {
+                try {
+                    manager.match();
+                } finally {
+                    weblogger().release();
+                }
+            }));
+            blocker.awaitInside();
+            long generation = DiscoveryGeneration.current();
+
+            assertEquals(List.of(b1.getId()), onAnotherThreadWithin(10, () -> ids(manager.picksFor(entry(a1)))),
+                    "a page reads the stored picks");
+            onAnotherThreadWithin(30, () -> {
+                weblogger().getDiscoveryManager().refresh();
+                return null;
+            });
+            assertTrue(DiscoveryGeneration.current() > generation, "the refresh ran to the end");
+        } finally {
+            blocker.release();
+            joinAll(started);
+        }
+    }
+
     @Test
     void anEntryDeletedWhileTheScorerRunsDoesNotStopTheOtherPicks() throws Exception {
         Weblog a = blog("rel_a");
@@ -419,6 +581,13 @@ class RelatedPostsManagerTest {
         assertEquals(List.of(british.getId()), ids(manager.picksFor(entry(a1))), "only same-language pairs");
     }
 
+    /**
+     * The real scorer on the text the manager renders. Its term weights depend on
+     * the whole corpus, and the corpus is every eligible post of the site, posts
+     * other test classes left in the shared database included. So the scorer
+     * here sees only these four posts: the outcome is independent of whatever
+     * else is in the database.
+     */
     @Test
     void theRealTfIdfScorerLinksTwoPostsOnOneSubject() throws Exception {
         Weblog a = blog("rel_a");
@@ -442,7 +611,7 @@ class RelatedPostsManagerTest {
         relate(a, b);
         TestUtils.endSession(true);
         JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(),
-                new TfIdfScorer(0.12, 0.60));
+                new OnlyTheseBlogs(Set.of(a.getId(), b.getId()), new TfIdfScorer(0.12, 0.60)));
 
         manager.match();
 
@@ -642,6 +811,98 @@ class RelatedPostsManagerTest {
 
     private static void runOnAnotherThread(Runnable task) {
         onAnotherThread(task::run);
+    }
+
+    /**
+     * Runs {@code work} on its own thread and unit of work and returns its
+     * result, failing the test if it takes longer than {@code seconds}.
+     */
+    private static <T> T onAnotherThreadWithin(int seconds, Callable<T> work) throws Exception {
+        ExecutorService single = Executors.newSingleThreadExecutor();
+        try {
+            Future<T> result = single.submit(() -> {
+                try {
+                    return work.call();
+                } finally {
+                    weblogger().release();
+                }
+            });
+            try {
+                return result.get(seconds, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                throw new AssertionError("still waiting after " + seconds + " seconds", e);
+            }
+        } finally {
+            single.shutdown();
+        }
+    }
+
+    private static Thread startThread(Runnable task) {
+        Thread t = new Thread(task);
+        t.start();
+        return t;
+    }
+
+    private static void joinAll(List<Thread> threads) throws InterruptedException {
+        // a queued match started while joining is in the list by the time its starter returns
+        for (int i = 0; i < threads.size(); i++) {
+            threads.get(i).join(60_000);
+            assertFalse(threads.get(i).isAlive(), "a match thread did not finish");
+        }
+    }
+
+    /** Holds the first scoring call inside the scorer until released. */
+    private static final class Blocker {
+        private final CountDownLatch inside = new CountDownLatch(1);
+        private final CountDownLatch released = new CountDownLatch(1);
+
+        Blocker(StubScorer scorer) {
+            scorer.whileScoring = () -> {
+                inside.countDown();
+                assertTrue(released.await(60, TimeUnit.SECONDS), "never released");
+            };
+        }
+
+        void awaitInside() throws InterruptedException {
+            assertTrue(inside.await(30, TimeUnit.SECONDS), "no match reached the scorer");
+        }
+
+        void release() {
+            released.countDown();
+        }
+    }
+
+    /** A scorer that hands another only the posts of the given blogs; every other post scores 0. */
+    private record OnlyTheseBlogs(Set<String> weblogIds, SimilarityScorer scorer) implements SimilarityScorer {
+
+        @Override
+        public String id() {
+            return scorer.id();
+        }
+
+        @Override
+        public double minScore() {
+            return scorer.minScore();
+        }
+
+        @Override
+        public double duplicateScore() {
+            return scorer.duplicateScore();
+        }
+
+        @Override
+        public Similarities score(List<PostText> corpus) throws ScorerUnavailableException {
+            Set<String> mine = new HashSet<>();
+            List<PostText> these = new ArrayList<>();
+            for (PostText post : corpus) {
+                if (weblogIds.contains(post.weblogId())) {
+                    these.add(post);
+                    mine.add(post.entryId());
+                }
+            }
+            Similarities sims = scorer.score(these);
+            return (x, y) -> mine.contains(x) && mine.contains(y) ? sims.between(x, y) : 0.0;
+        }
     }
 
     /** Scores from a table of this class's pairs; 0 for everything else. Records each corpus it is given. */

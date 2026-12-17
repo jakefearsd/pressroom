@@ -34,11 +34,13 @@ import java.util.List;
 public interface RelatedPostsManager {
 
     /**
-     * Matches now, on the calling (background) thread, never a request
-     * thread. Skips the work when no eligible post, listing, language or
-     * scorer setting has changed since the last match it stored. A failure
-     * keeps the last picks, is logged and recorded ({@link #getLastRun()}),
-     * and is never taken for "no matches". Never throws.
+     * The scheduled match: matches now, on the calling (background) thread,
+     * never a request thread. Returns false at once when another match is
+     * running; that one ends with a discovery refresh if it changes picks.
+     * Skips the work when no eligible post, listing, language or scorer
+     * setting has changed since the last match it stored. A failure keeps the
+     * last picks, is logged and recorded ({@link #getLastRun()}), and is never
+     * taken for "no matches". Never throws.
      *
      * @return true when the stored picks changed
      */
@@ -47,7 +49,8 @@ public interface RelatedPostsManager {
     /**
      * Queues a match on the background pool and returns at once; a match that
      * changed any pick ends with a discovery refresh, which expires the cached
-     * pages. Requests made while one is queued and not yet started coalesce.
+     * pages. Requests made while one is queued and not yet started coalesce. A
+     * queued match waits for a running one rather than skipping.
      */
     void requestMatch();
 

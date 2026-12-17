@@ -9,6 +9,8 @@ import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
+import org.apache.logging.log4j.Level;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -87,7 +89,14 @@ class SearchableTextTest {
     void postThatFailsToRenderIsStillIndexedByTitle() {
         EntryRenderer broken = mock(EntryRenderer.class);
         when(broken.transformedText(entry)).thenThrow(new IllegalStateException("boom"));
-        assertEquals("", SearchableText.of(entry, broken));
+        try (SsoLogCapture logs = SsoLogCapture.everyLogger()) {
+            assertEquals("", SearchableText.of(entry, broken));
+
+            // the related-blogs matcher reads this text too, so the warning names both readers
+            String warning = logs.lines(Level.WARN).stream().filter(l -> l.contains(entry.getId())).findFirst()
+                    .orElseThrow(() -> new AssertionError("no warning names the entry"));
+            assertTrue(warning.contains("search index") && warning.contains("related-blog matching"), warning);
+        }
     }
 
     /**

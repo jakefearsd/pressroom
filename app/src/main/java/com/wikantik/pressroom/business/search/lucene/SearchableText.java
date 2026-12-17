@@ -85,15 +85,16 @@ public final class SearchableText {
 
     /**
      * Plain text of the entry body; {@code ""} when there is no text or it
-     * cannot be rendered (the post is then still indexed by its title).
-     * Renders uncached: indexing and matching must not fill the render cache.
+     * cannot be rendered (the post is then still indexed, and matched to
+     * related blogs, without its body). Renders uncached: indexing and
+     * matching must not fill the render cache.
      */
     public static String of(WeblogEntry entry, EntryRenderer renderer) {
         try {
             return plain(renderer.transformedText(entry));
         } catch (RuntimeException e) {
-            log.warn("Could not render entry {} for the search index; indexing its title only",
-                    entry.getId(), e);
+            log.warn("Could not render entry {}; the search index and related-blog matching get none of its"
+                    + " body text", entry.getId(), e);
             return "";
         }
     }

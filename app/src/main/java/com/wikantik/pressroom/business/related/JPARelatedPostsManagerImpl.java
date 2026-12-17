@@ -58,11 +58,13 @@ import java.util.function.Function;
  * or the new one. A page render reads one post's picks with one indexed read
  * and checks each again: still eligible, its blog still listed.
  *
- * <p><b>Threads.</b> {@link #match()} runs on a background thread (the
- * scheduled {@code PopularityRefreshTask}, or the pool after
+ * <p><b>Threads.</b> A match runs on a background thread (the scheduled
+ * {@code PopularityRefreshTask} through {@link #match()}, or the pool after
  * {@link #requestMatch()}), under this manager's own lock, never the discovery
  * refresh lock. Its picks are committed before anything advances the discovery
- * generation, which is what expires cached pages.
+ * generation, which is what expires cached pages. The scheduled match skips
+ * when another is running, so its task's discovery refresh is not held up; a
+ * queued match waits its turn, so a settings save is never lost.
  *
  * <p><b>Skipping work.</b> The last stored match leaves a fingerprint in
  * memory: scorer, thresholds, the effective listings, and each eligible post's
@@ -72,8 +74,9 @@ import java.util.function.Function;
  * are lost on restart, so the first match after one does the full work.
  *
  * <p><b>Failures.</b> A failed match keeps the last picks, is logged, and is
- * recorded in the run row; it is never taken for "no matches", and its
- * fingerprint is not remembered, so the next match tries again.
+ * recorded in the run row; it is never taken for "no matches". It also forgets
+ * the last fingerprint, so the next match does the full work and records how it
+ * went, even when the corpus is back to what the last stored match saw.
  */
 public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
 
@@ -167,6 +170,19 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
 
     @Override
     public boolean match() {
+        if (!matchLock.tryLock()) {
+            log.debug("Related posts: a match is running; the scheduled one is skipped");
+            return false;
+        }
+        try {
+            return matchLocked();
+        } finally {
+            matchLock.unlock();
+        }
+    }
+
+    /** A queued match: waits for a running one, because it may carry a change that one did not read. */
+    private boolean matchInTurn() {
         matchLock.lock();
         try {
             return matchLocked();
@@ -199,6 +215,7 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
             return changed;
         } catch (ScorerUnavailableException | WebloggerException | RuntimeException e) {
             log.error("Related posts: the match failed; the last picks stand", e);
+            lastStored = null;
             recordFailure(posts, e);
             return false;
         }
@@ -224,7 +241,7 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     // the refresh after it is a display-path side effect: whatever it throws must not reach the pool
     private void runQueued() {
         queued.set(false);
-        if (match()) {
+        if (matchInTurn()) {
             try {
                 onPicksChanged.run();
             } catch (RuntimeException e) {
