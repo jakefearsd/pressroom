@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +50,7 @@ class MutualMatcherTest {
         private final double min;
         private final double duplicate;
         private final Map<String, Double> scores = new HashMap<>();
+        private final AtomicInteger lookups = new AtomicInteger();
         private boolean down;
 
         Table(double min, double duplicate) {
@@ -86,7 +88,10 @@ class MutualMatcherTest {
             if (down) {
                 throw new ScorerUnavailableException("model service is down", null);
             }
-            return (a, b) -> scores.getOrDefault(a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a, 0.0);
+            return (a, b) -> {
+                lookups.incrementAndGet();
+                return scores.getOrDefault(a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a, 0.0);
+            };
         }
     }
 
@@ -209,6 +214,32 @@ class MutualMatcherTest {
         List<PostText> corpus = List.of(post("p", "A"), post("q1", "B"), post("q2", "B"),
                 post("q3", "B"), post("q4", "B"));
         assertEquals(List.of("q2", "q4"), ids(MutualMatcher.match(corpus, A_LISTS_B, t).get("p")));
+    }
+
+    /**
+     * Each post's ranking within a blog is worked out once, not again for every
+     * post that has it as a candidate: two blogs of ten posts that all fit each
+     * other need at most 10 x 10 scores each way. Ranking again per candidate
+     * took four times as many, which at 2,000 posts in two blogs was 40 seconds.
+     */
+    @Test
+    void eachRankingIsWorkedOutOnce() throws Exception {
+        Table t = tfidfLike();
+        List<PostText> corpus = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            corpus.add(post("a" + i, "A"));
+            corpus.add(post("b" + i, "B"));
+        }
+        for (int i = 0; i < 10; i++) {
+            for (int j = 0; j < 10; j++) {
+                t.set("a" + i, "b" + j, 0.30);
+            }
+        }
+        Map<String, List<Pick>> out = MutualMatcher.match(corpus, Map.of("A", Set.of("B"), "B", Set.of("A")), t);
+
+        assertEquals(List.of("b0", "b1", "b2"), ids(out.get("a0")));
+        assertEquals(List.of("a0", "a1", "a2"), ids(out.get("b0")));
+        assertTrue(t.lookups.get() <= 10 * 10 * 2, "scores looked up: " + t.lookups.get());
     }
 
     @Test

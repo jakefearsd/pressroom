@@ -335,11 +335,11 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
             before.add(List.of(columns[0], columns[1], ((Number) columns[2]).intValue(), columns[3]));
         }
         Set<List<Object>> after = new HashSet<>();
-        strategy.getNativeQuery(DELETE_PICKS).executeUpdate();
+        write(DELETE_PICKS).executeUpdate();
         picks.forEach((entryId, chosen) -> {
             for (int position = 0; position < chosen.size(); position++) {
                 MutualMatcher.Pick pick = chosen.get(position);
-                int inserted = strategy.getNativeQuery(INSERT_PICK)
+                int inserted = write(INSERT_PICK)
                         .setParameter(1, entryId)
                         .setParameter(2, pick.entryId())
                         .setParameter(3, position)
@@ -372,7 +372,7 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     }
 
     private void saveRun(RelatedRun.State state, int posts, String error) {
-        strategy.getNativeQuery(SAVE_RUN)
+        write(SAVE_RUN)
                 .setParameter(1, state.name())
                 .setParameter(2, Timestamp.from(Instant.now()))
                 .setParameter(3, scorer.id())
@@ -433,6 +433,18 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
         Object[] c = (Object[]) rows.get(0);
         return new RelatedRun(RelatedRun.State.valueOf((String) c[0]), instant(c[1]), (String) c[2],
                 ((Number) c[3]).intValue(), ((Number) c[4]).intValue(), (String) c[5]);
+    }
+
+    /**
+     * A write in the match's transaction that flushes nothing first. The match
+     * changes no entity, but every post it read is still in its unit of work, and
+     * the default flush mode checks each of them for changes before every
+     * statement: most of a cold match's time at 2,000 posts.
+     */
+    private Query write(String sql) {
+        Query query = strategy.getNativeQuery(sql);
+        query.setFlushMode(FlushModeType.COMMIT);
+        return query;
     }
 
     /**

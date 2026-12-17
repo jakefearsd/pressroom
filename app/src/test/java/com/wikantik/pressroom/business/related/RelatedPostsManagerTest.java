@@ -28,6 +28,8 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import com.wikantik.pressroom.util.DiscoveryGeneration;
+import jakarta.persistence.FlushModeType;
+import jakarta.persistence.Query;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 /**
  * {@link JPARelatedPostsManagerImpl} against the real tier: the corpus read from
@@ -125,6 +130,41 @@ class RelatedPostsManagerTest {
         assertNotNull(run.finished());
         assertTrue(run.posts() >= 3, "every eligible post of the site is compared");
         assertEquals(2, run.links());
+    }
+
+    /**
+     * A match reads every post it scores as an entity, and they stay in its unit
+     * of work. A write left in the default flush mode makes the persistence layer
+     * check each of them for changes first, once per stored pick: 12 of a cold
+     * match's 19 seconds at 2,000 posts (spec, "Measurements"). The match changes
+     * no entity, so its writes need no flush.
+     */
+    @Test
+    void storingPicksDoesNotFlushThePostsTheMatchRead() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        JPAPersistenceStrategy watched = spy(strategy());
+        List<Query> writes = new CopyOnWriteArrayList<>();
+        doAnswer(call -> {
+            Query query = (Query) call.callRealMethod();
+            writes.add(query);
+            return query;
+        }).when(watched).getNativeQuery(anyString());
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), watched, scorer,
+                plainText(), Runnable::run, () -> { });
+
+        assertTrue(manager.match());
+
+        assertTrue(writes.size() >= 3, "delete, insert, run row: " + writes.size());
+        for (Query write : writes) {
+            assertEquals(FlushModeType.COMMIT, write.getFlushMode());
+        }
+        assertEquals(List.of(b1.getId()), ids(manager.picksFor(entry(a1))));
     }
 
     @Test

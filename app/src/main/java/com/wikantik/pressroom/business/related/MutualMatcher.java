@@ -72,8 +72,7 @@ public final class MutualMatcher {
                 List<Candidate> kept = new ArrayList<>();
                 for (String otherId : listed) {
                     if (!otherId.equals(weblogId)) {
-                        kept.addAll(mutual(post, byWeblog.getOrDefault(otherId, List.of()),
-                                byWeblog.get(weblogId), ranker));
+                        kept.addAll(mutual(post, otherId, weblogId, byWeblog, ranker));
                     }
                 }
                 kept.sort(ranker.order());
@@ -86,11 +85,11 @@ public final class MutualMatcher {
         return result;
     }
 
-    private static List<Candidate> mutual(PostText post, List<PostText> theirs, List<PostText> mine,
-            Ranker ranker) {
+    private static List<Candidate> mutual(PostText post, String theirs, String mine,
+            Map<String, List<PostText>> byWeblog, Ranker ranker) {
         List<Candidate> kept = new ArrayList<>();
-        for (Candidate candidate : ranker.top(post, theirs)) {
-            boolean returned = ranker.top(candidate.post(), mine).stream()
+        for (Candidate candidate : ranker.top(post, theirs, byWeblog)) {
+            boolean returned = ranker.top(candidate.post(), mine, byWeblog).stream()
                     .anyMatch(c -> c.post().entryId().equals(post.entryId()));
             if (returned) {
                 kept.add(candidate);
@@ -102,11 +101,18 @@ public final class MutualMatcher {
     private record Candidate(PostText post, double score) {
     }
 
-    /** Scores, eligibility and the order of candidates, for one scorer. */
+    /**
+     * Scores, eligibility and the order of candidates, for one scorer. Each
+     * post's ranking within a blog is worked out once and kept for the match:
+     * a post is the candidate of many posts, and ranking it again for each took
+     * most of a large match's time.
+     */
     private static final class Ranker {
         private final Similarities sims;
         private final double min;
         private final double duplicate;
+        /** Entry id, then weblog id, to that post's best posts in that blog. */
+        private final Map<String, Map<String, List<Candidate>>> rankings = new HashMap<>();
         private final Comparator<Candidate> order = Comparator
                 .comparingDouble(Candidate::score).reversed()
                 .thenComparing((Candidate c) -> c.post().published(), Comparator.nullsLast(Comparator.reverseOrder()))
@@ -122,8 +128,13 @@ public final class MutualMatcher {
             return order;
         }
 
-        /** The best {@value #RANK} posts of {@code pool} for {@code from}, after the language and score cuts. */
-        List<Candidate> top(PostText from, List<PostText> pool) {
+        /** The best {@value #RANK} posts of blog {@code weblogId} for {@code from}, after the cuts. */
+        List<Candidate> top(PostText from, String weblogId, Map<String, List<PostText>> byWeblog) {
+            return rankings.computeIfAbsent(from.entryId(), k -> new HashMap<>())
+                    .computeIfAbsent(weblogId, k -> rank(from, byWeblog.getOrDefault(weblogId, List.of())));
+        }
+
+        private List<Candidate> rank(PostText from, List<PostText> pool) {
             List<Candidate> ranked = new ArrayList<>();
             for (PostText other : pool) {
                 if (Objects.equals(from.language(), other.language())) {
