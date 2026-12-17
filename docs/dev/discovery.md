@@ -318,12 +318,29 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   `RelatedPostsManager.match()` and then the discovery refresh. A settings save
   that changes the list, and Maintenance "Refresh now", call `requestMatch()`,
   which queues a match on the `ThreadManager` background pool and returns.
-  Requests made while one is queued coalesce. Only one match runs at a time:
+  Requests made while one is queued coalesce into it until it has taken the
+  match lock and cleared its flag, which it does before it reads any post; a
+  request after that queues another, so one pool thread at most waits behind a
+  running match. Only one match runs at a time:
   the scheduled one skips when another is running (so its task's discovery
   refresh is not held up), a queued one waits its turn (so a save is never
   lost). A queued match that changed any pick ends with a discovery refresh.
   Matching never runs on a request thread and never takes the discovery
   refresh lock.
+- **Deletions** (`PicksLock`). The store's foreign keys lock the posts each
+  pick names, and a deletion's cascade needs the pick rows, so the two once
+  deadlocked and PostgreSQL could abort the owner's deletion. Every
+  transaction that deletes posts (`removeWeblog`, `removeWeblogEntry`,
+  `removeWeblogEntries`, the trash purge before its row lock) takes the
+  advisory lock `pressroom_entry_match` shared, before any post lock; the
+  store takes it exclusive, first in its transaction, after scoring. Both
+  hold it to commit. Deletions never wait for one another, a deletion waits
+  only for a store (under half a second at 2,000 posts), and a store waits for
+  the deletions under way. Bounds: a deletion gives up after 120 s and fails
+  (it may queue behind a store that is itself waiting), a store after 60 s,
+  which is a failed match. A post deleted before the store is skipped; its
+  picks of others leave with it through the cascade, and the next match, whose
+  corpus has changed, chooses again (`RelatedPicksDeletionTest`, both orders).
 - **What a match does** (`JPARelatedPostsManagerImpl`). It reads the eligible
   posts of the whole site (one projection query, the `DiscoveryEligibility`
   rule) and the listings among eligible blogs that may show other blogs. If
@@ -357,7 +374,10 @@ article"; the API in `docs/api/README.md`, "Related blogs".
 - **Failure.** Any exception from reading, scoring or storing keeps the last
   picks, is logged at ERROR, and is recorded in the run row as `FAILED` with
   the reason. It is never taken for "no matches". The next match does the full
-  work. A failure never stops the discovery refresh that follows.
+  work. A failure never stops the discovery refresh that follows. An `Error`
+  (out of memory, say) is recorded the same way and then rethrown:
+  `PopularityRefreshTask` still runs the refresh first, and the queued path
+  leaves nothing queued.
 - **After a restart** the fingerprint and the rendered texts are gone, so the
   first match reads and renders every post: about 7 s at 2,000 posts (spec,
   "Measurements"). Later matches render only edited posts, but any change

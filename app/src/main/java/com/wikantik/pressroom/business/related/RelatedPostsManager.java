@@ -40,7 +40,8 @@ public interface RelatedPostsManager {
      * Skips the work when no eligible post, listing, language or scorer
      * setting has changed since the last match it stored. A failure keeps the
      * last picks, is logged and recorded ({@link #getLastRun()}), and is never
-     * taken for "no matches". Never throws.
+     * taken for "no matches". Throws nothing but an {@link Error}, which is
+     * recorded the same way first.
      *
      * @return true when the stored picks changed
      */
@@ -49,8 +50,10 @@ public interface RelatedPostsManager {
     /**
      * Queues a match on the background pool and returns at once; a match that
      * changed any pick ends with a discovery refresh, which expires the cached
-     * pages. Requests made while one is queued and not yet started coalesce. A
-     * queued match waits for a running one rather than skipping.
+     * pages. Requests made while one is queued and has not yet read any post
+     * (it may be waiting for a running match) coalesce into it; a request made
+     * after that queues another. A queued match waits for a running one rather
+     * than skipping.
      */
     void requestMatch();
 

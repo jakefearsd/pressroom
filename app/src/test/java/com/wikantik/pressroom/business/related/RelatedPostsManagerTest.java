@@ -58,6 +58,8 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -382,6 +384,77 @@ class RelatedPostsManagerTest {
         assertEquals(List.of(b1.getId()), ids(manager.picksFor(entry(a1))));
     }
 
+    /**
+     * An Error (out of memory, a stack overflow) is a failed match too: it is
+     * recorded, the last picks stand, and the next match does the full work.
+     * It still goes on to whoever runs the match, which decides what an Error
+     * means; the scheduled task runs its discovery refresh first.
+     */
+    @Test
+    void anErrorFromTheScorerIsRecordedAsAFailureAndStillThrown() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        JPARelatedPostsManagerImpl manager = manager();
+        assertTrue(manager.match());
+        List<StoredPick> before = manager.getPicks(weblog(a), 0, 10);
+
+        touch(b1);
+        OutOfMemoryError error = new OutOfMemoryError("simulated: Java heap space");
+        scorer.failWith(error);
+        assertSame(error, assertThrows(OutOfMemoryError.class, manager::match));
+
+        RelatedRun failed = manager.getLastRun();
+        assertEquals(RelatedRun.State.FAILED, failed.state(), "not the last match's OK");
+        assertEquals("simulated: Java heap space", failed.error());
+        assertEquals(before, manager.getPicks(weblog(a), 0, 10), "the last picks stand");
+        scorer.failWith(null);
+        int calls = scorer.calls.get();
+        manager.match();
+        assertEquals(calls + 1, scorer.calls.get(), "the failed match is not remembered as done");
+        assertEquals(RelatedRun.State.OK, manager.getLastRun().state());
+    }
+
+    /** A queued match that ends in an Error leaves nothing queued: the next request queues a match again. */
+    @Test
+    void aQueuedMatchEndingInAnErrorLeavesTheNextRequestFreeToQueue() throws Exception {
+        List<Runnable> queue = new ArrayList<>();
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(), scorer,
+                plainText(), queue::add, () -> { });
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        scorer.failWith(new StackOverflowError("simulated"));
+
+        manager.requestMatch();
+        assertEquals(1, queue.size());
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread t = new Thread(() -> {
+            try {
+                queue.remove(0).run();
+            } catch (StackOverflowError e) {
+                thrown.set(e);
+            } finally {
+                weblogger().release();
+            }
+        });
+        t.start();
+        t.join(60_000);
+
+        assertTrue(thrown.get() instanceof StackOverflowError, "the Error reaches the pool: " + thrown.get());
+        assertEquals(RelatedRun.State.FAILED, manager.getLastRun().state());
+        manager.requestMatch();
+        assertEquals(1, queue.size(), "a request after it queues another");
+    }
+
     // ------------------------------------------------------------ one match at a time
 
     /**
@@ -455,6 +528,91 @@ class RelatedPostsManagerTest {
             joinAll(started);
         }
         assertEquals(2, scorer.calls.get(), "the queued match ran after the scheduled one");
+        assertEquals(List.of(c1.getId(), b1.getId()), ids(manager.picksFor(entry(a1))));
+    }
+
+    /**
+     * Requests made while a queued match waits for the running one coalesce
+     * into it: one pool thread waits, not one per request. Before, the queued
+     * match cleared its flag before it took the lock, so every settings save
+     * during a long match parked another pool thread.
+     */
+    @Test
+    void requestsMadeWhileAQueuedMatchWaitsForTheLockCoalesceIntoIt() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        Weblog c = blog("rel_c");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        WeblogEntry c1 = entry(c, "rel-c1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5).set(a1, c1, 0.6);
+        TestUtils.endSession(true);
+        Blocker blocker = new Blocker(scorer);
+        List<Thread> queued = new CopyOnWriteArrayList<>();
+        List<Thread> started = new CopyOnWriteArrayList<>();
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(), scorer,
+                plainText(), task -> queued.add(startThread(task)), () -> { });
+        try {
+            started.add(startThread(() -> {
+                try {
+                    manager.match();
+                } finally {
+                    weblogger().release();
+                }
+            }));
+            blocker.awaitInside();
+            manager.requestMatch();
+            assertEquals(1, queued.size());
+            awaitWaiting(queued.get(0));
+
+            onAnotherThread(() -> relate(a, b, c));
+            manager.requestMatch();
+            manager.requestMatch();
+
+            assertEquals(1, queued.size(), "the waiting match takes these requests");
+        } finally {
+            blocker.release();
+            joinAll(started);
+            joinAll(queued);
+        }
+        assertEquals(2, scorer.calls.get(), "the scheduled match, then the queued one");
+        assertEquals(List.of(c1.getId(), b1.getId()), ids(manager.picksFor(entry(a1))),
+                "the queued match saw the listing the later requests were for");
+    }
+
+    /**
+     * A request made once a queued match has read its posts is not lost to the
+     * coalescing above: it queues another match, which sees the change.
+     * Written after the code, as a characterisation test: it passed when first
+     * run, and guards the flag being cleared before the posts are read.
+     */
+    @Test
+    void aRequestMadeAfterAQueuedMatchReadItsPostsQueuesAnother() throws Exception {
+        Weblog a = blog("rel_a");
+        Weblog b = blog("rel_b");
+        Weblog c = blog("rel_c");
+        WeblogEntry a1 = entry(a, "rel-a1");
+        WeblogEntry b1 = entry(b, "rel-b1");
+        WeblogEntry c1 = entry(c, "rel-c1");
+        relate(a, b);
+        scorer.set(a1, b1, 0.5).set(a1, c1, 0.6);
+        TestUtils.endSession(true);
+        Blocker blocker = new Blocker(scorer);
+        List<Thread> queued = new CopyOnWriteArrayList<>();
+        JPARelatedPostsManagerImpl manager = new JPARelatedPostsManagerImpl(weblogger(), strategy(), scorer,
+                plainText(), task -> queued.add(startThread(task)), () -> { });
+        try {
+            manager.requestMatch();
+            blocker.awaitInside();
+            onAnotherThread(() -> relate(a, b, c));
+            manager.requestMatch();
+            assertEquals(2, queued.size(), "the running match read the old listing");
+        } finally {
+            blocker.release();
+            joinAll(queued);
+        }
+        assertEquals(2, scorer.calls.get());
         assertEquals(List.of(c1.getId(), b1.getId()), ids(manager.picksFor(entry(a1))));
     }
 
@@ -883,6 +1041,15 @@ class RelatedPostsManagerTest {
         return t;
     }
 
+    /** Returns once {@code thread} is parked (on the match lock, in these tests); fails after 30 seconds. */
+    private static void awaitWaiting(Thread thread) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (thread.getState() != Thread.State.WAITING) {
+            assertTrue(System.nanoTime() < deadline, "the queued match never came to wait: " + thread.getState());
+            Thread.sleep(10);
+        }
+    }
+
     private static void joinAll(List<Thread> threads) throws InterruptedException {
         // a queued match started while joining is in the list by the time its starter returns
         for (int i = 0; i < threads.size(); i++) {
@@ -950,7 +1117,7 @@ class RelatedPostsManagerTest {
         private final Map<String, Double> table = new HashMap<>();
         private final AtomicInteger calls = new AtomicInteger();
         private final AtomicReference<List<PostText>> lastCorpus = new AtomicReference<>(List.of());
-        private volatile Exception failure;
+        private volatile Throwable failure;
         private volatile Work whileScoring;
 
         StubScorer set(WeblogEntry one, WeblogEntry other, double score) {
@@ -959,7 +1126,7 @@ class RelatedPostsManagerTest {
             return this;
         }
 
-        void failWith(Exception e) {
+        void failWith(Throwable e) {
             failure = e;
         }
 
@@ -1010,12 +1177,15 @@ class RelatedPostsManagerTest {
                 whileScoring = null;
                 onAnotherThread(during);
             }
-            Exception f = failure;
+            Throwable f = failure;
             if (f instanceof ScorerUnavailableException unavailable) {
                 throw unavailable;
             }
             if (f instanceof RuntimeException runtime) {
                 throw runtime;
+            }
+            if (f instanceof Error error) {
+                throw error;
             }
             Map<String, Double> scores = Map.copyOf(table);
             return (x, y) -> scores.getOrDefault(key(x, y), 0.0);

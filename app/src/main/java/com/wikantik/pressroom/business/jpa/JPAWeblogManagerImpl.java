@@ -47,6 +47,7 @@ import com.wikantik.pressroom.business.WeblogChanged;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.related.PicksLock;
 import com.wikantik.pressroom.pojos.CustomTemplateRendition;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
@@ -193,6 +194,10 @@ public class JPAWeblogManagerImpl implements WeblogManager {
     // events stay in Umami (spec AC 5).
     @Override
     public void removeWeblog(Weblog weblog) throws WebloggerException {
+
+        // The first lock the deletion takes: it deletes the weblog's posts, and
+        // a related-posts match must not be storing picks meanwhile (PicksLock).
+        PicksLock.beforeDeletingPosts(strategy);
 
         // remove contents first, then remove weblog
         this.removeWeblogContents(weblog);

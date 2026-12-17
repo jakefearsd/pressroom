@@ -101,6 +101,10 @@ public class JPAPersistenceStrategy {
     private static final String LOCK_UNTIL_COMMIT =
             "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(?1, 0))";
 
+    /** The shared form of {@link #LOCK_UNTIL_COMMIT}: it waits only for the exclusive one. */
+    private static final String LOCK_SHARED_UNTIL_COMMIT =
+            "SELECT 1 FROM pg_advisory_xact_lock_shared(hashtextextended(?1, 0))";
+
     private static final String CURRENT_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";
 
     /** Transaction-local, so a rollback restores it too. */
@@ -1009,11 +1013,28 @@ public class JPAPersistenceStrategy {
      * @return false when the wait timed out
      */
     public boolean lockUntilCommit(String key, int timeoutSeconds) throws WebloggerException {
+        return lockUntilCommit(LOCK_UNTIL_COMMIT, key, timeoutSeconds);
+    }
+
+    /**
+     * {@link #lockUntilCommit(String, int)} in shared mode: holders of the
+     * shared lock on {@code key} never wait for one another, only for a holder
+     * of the exclusive one, which in turn waits for all of them. Everything
+     * else (the transaction it is taken in, the bounded wait, the release at
+     * commit or rollback) is as there.
+     *
+     * @return false when the wait timed out; the caller must fail the unit of work
+     */
+    public boolean lockSharedUntilCommit(String key, int timeoutSeconds) throws WebloggerException {
+        return lockUntilCommit(LOCK_SHARED_UNTIL_COMMIT, key, timeoutSeconds);
+    }
+
+    private boolean lockUntilCommit(String lockSql, String key, int timeoutSeconds) throws WebloggerException {
         EntityManager em = getEntityManager(true);
         Object previous = nativeQuery(em, CURRENT_LOCK_TIMEOUT).getSingleResult();
         nativeQuery(em, SET_LOCK_TIMEOUT).setParameter(1, timeoutSeconds + "s").getSingleResult();
         try {
-            nativeQuery(em, LOCK_UNTIL_COMMIT).setParameter(1, key).getSingleResult();
+            nativeQuery(em, lockSql).setParameter(1, key).getSingleResult();
         } catch (PersistenceException e) {
             if (hasSqlState(e, LOCK_NOT_AVAILABLE)) {
                 return false;

@@ -370,3 +370,24 @@ as `Weblog.hasMediaFileDirectory` does. V067 renames existing duplicates
 `<name> 2`, `<name> 3`, ... (the one holding the most files keeps the name),
 so no file moves; production had none (`MediaDirectoryNameMigrationTest`,
 `MediaDirectoryNameRaceTest`).
+
+### Related picks and post deletions (`PicksLock`)
+
+The related-posts match replaces every row of `pressroom_entry_match` in one
+transaction, and each inserted pick's foreign keys take `FOR KEY SHARE` on the
+two posts it names; deleting a post locks it, and its `ON DELETE CASCADE` needs
+the pick rows. Left to row locks the two deadlocked in either order, and when
+PostgreSQL chose the deletion, a whole blog's deletion rolled back. Both now
+take the advisory lock `pressroom_entry_match` first and hold it to commit:
+every post deletion shared (`JPAPersistenceStrategy.lockSharedUntilCommit`), so
+deletions never wait for one another; the store exclusive, after scoring, so a
+deletion waits only for the short store. **A new path that deletes posts, or
+locks a post row before deleting it, must take
+`PicksLock.beforeDeletingPosts` before its first post lock**: the trash purge
+takes it before its `PESSIMISTIC_WRITE` re-read, because taken after it the
+store's insert waits on that row while the purge waits on the store
+(`RelatedPicksDeletionTest` forces each interleaving, including that one).
+PostgreSQL queues a shared request behind a waiting exclusive one, so a
+deletion can wait for a store that waits for an earlier deletion; hence the
+bounds, 120 s for a deletion and 60 s for a store (discovery.md, "Related
+blogs").

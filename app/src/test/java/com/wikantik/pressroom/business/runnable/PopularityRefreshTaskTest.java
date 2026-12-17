@@ -35,6 +35,8 @@ import org.mockito.InOrder;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -121,6 +123,22 @@ class PopularityRefreshTaskTest {
         when(related.match()).thenThrow(new IllegalStateException("boom"));
 
         assertDoesNotThrow(() -> task().runTask());
+
+        verify(discovery).refresh();
+    }
+
+    /**
+     * An Error from the match (out of memory, say) still lets the refresh run,
+     * and then goes on to the task runner as it did: the task does not decide
+     * what an Error means.
+     */
+    @Test
+    void aMatchThatThrowsAnErrorStillLetsTheRefreshRunAndTheErrorGoesOn() throws Exception {
+        OutOfMemoryError error = new OutOfMemoryError("simulated");
+        when(related.match()).thenThrow(error);
+        PopularityRefreshTask task = task();
+
+        assertSame(error, assertThrows(OutOfMemoryError.class, task::runTask));
 
         verify(discovery).refresh();
     }

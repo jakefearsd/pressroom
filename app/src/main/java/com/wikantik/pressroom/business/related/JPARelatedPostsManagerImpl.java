@@ -66,6 +66,11 @@ import java.util.function.Function;
  * when another is running, so its task's discovery refresh is not held up; a
  * queued match waits its turn, so a settings save is never lost.
  *
+ * <p><b>Deletions.</b> Reading and scoring hold no transaction. The store
+ * takes {@link PicksLock} first, so it waits for the deletions of posts under
+ * way and they wait for it, never the other way round as well; a deletion
+ * never waits for scoring.
+ *
  * <p><b>Skipping work.</b> The last stored match leaves a fingerprint in
  * memory: scorer, thresholds, the effective listings, and each eligible post's
  * id, blog, language, publication and update time. A match that finds the same
@@ -76,7 +81,8 @@ import java.util.function.Function;
  * <p><b>Failures.</b> A failed match keeps the last picks, is logged, and is
  * recorded in the run row; it is never taken for "no matches". It also forgets
  * the last fingerprint, so the next match does the full work and records how it
- * went, even when the corpus is back to what the last stored match saw.
+ * went, even when the corpus is back to what the last stored match saw. An
+ * Error is recorded the same way and then rethrown.
  */
 public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
 
@@ -181,18 +187,11 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
         }
     }
 
-    /** A queued match: waits for a running one, because it may carry a change that one did not read. */
-    private boolean matchInTurn() {
-        matchLock.lock();
-        try {
-            return matchLocked();
-        } finally {
-            matchLock.unlock();
-        }
-    }
-
     // A failure of any kind keeps the last picks and is recorded, whatever threw it:
     // the scorer is a seam, and a model service's client fails with what it fails with.
+    // An Error is recorded too, and then goes on to whoever runs the match: caught
+    // only to record it (PMD's generic-catch rule), never swallowed.
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
     private boolean matchLocked() {
         int posts = 0;
         try {
@@ -214,11 +213,18 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
             lastStored = corpus.fingerprint();
             return changed;
         } catch (ScorerUnavailableException | WebloggerException | RuntimeException e) {
-            log.error("Related posts: the match failed; the last picks stand", e);
-            lastStored = null;
-            recordFailure(posts, e);
+            failed(posts, e);
             return false;
+        } catch (Error e) {
+            failed(posts, e);
+            throw e;
         }
+    }
+
+    private void failed(int posts, Throwable failure) {
+        log.error("Related posts: the match failed; the last picks stand", failure);
+        lastStored = null;
+        recordFailure(posts, failure);
     }
 
     @Override
@@ -235,13 +241,23 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     }
 
     /**
-     * A queued match. Cleared before it starts, so a request made while it runs
-     * queues another (it may change what this one has already read).
+     * A queued match. It waits for a running one, because it may carry a change
+     * that one did not read; requests made while it waits coalesce into it.
+     * Once it holds the lock, and before it reads any post, it clears the flag,
+     * so a request made from then on queues another (it may change what this
+     * one reads).
      */
     // the refresh after it is a display-path side effect: whatever it throws must not reach the pool
     private void runQueued() {
-        queued.set(false);
-        if (matchInTurn()) {
+        boolean changed;
+        matchLock.lock();
+        try {
+            queued.set(false);
+            changed = matchLocked();
+        } finally {
+            matchLock.unlock();
+        }
+        if (changed) {
             try {
                 onPicksChanged.run();
             } catch (RuntimeException e) {
@@ -324,11 +340,15 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     }
 
     /**
-     * Replaces every stored pick and the run row in one transaction.
+     * Replaces every stored pick and the run row in one transaction, which
+     * first takes {@link PicksLock}: it waits for the deletions of posts under
+     * way and holds new ones off until it commits. A post deleted in between
+     * is skipped (see {@link #INSERT_PICK}).
      *
      * @return whether any post's picks differ from what was stored
      */
     private boolean store(Map<String, List<MutualMatcher.Pick>> picks, int posts) throws WebloggerException {
+        PicksLock.beforeStoring(strategy);
         Set<List<Object>> before = new HashSet<>();
         for (Object row : nativeQuery(ALL_PICKS).getResultList()) {
             Object[] columns = (Object[]) row;
@@ -358,8 +378,8 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     }
 
     /** Records a failed match in a transaction of its own; the stored picks are not touched. */
-    // recording is best effort: the failure is already logged, and match() never throws
-    private void recordFailure(int posts, Exception failure) {
+    // recording is best effort: the failure is already logged, and is not to be replaced by this one
+    private void recordFailure(int posts, Throwable failure) {
         // whatever the failed match began is rolled back first
         strategy.release();
         try {
@@ -381,7 +401,7 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
                 .executeUpdate();
     }
 
-    private static String describe(Exception e) {
+    private static String describe(Throwable e) {
         String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         return message.length() > MAX_ERROR ? message.substring(0, MAX_ERROR) : message;
     }

@@ -64,6 +64,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.business.SitemapEntry;
 import com.wikantik.pressroom.business.discovery.DiscoveryCandidate;
 import com.wikantik.pressroom.business.related.GeoBox;
+import com.wikantik.pressroom.business.related.PicksLock;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.TagStat;
 import com.wikantik.pressroom.pojos.TagStatComparator;
@@ -158,7 +159,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 WeblogEntry::moveToTrash,
                 WeblogEntry::restoreFromTrash,
                 this::saveWeblogEntry,
-                entry -> strategy.getEntityManager(true).refresh(entry, LockModeType.PESSIMISTIC_WRITE),
+                this::lockForPurge,
                 this::removeWeblogEntry,
                 this::getTrashedEntries));
     }
@@ -585,11 +586,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
 
     @Override
     public void removeWeblogEntry(WeblogEntry entry) throws WebloggerException {
+        PicksLock.beforeDeletingPosts(strategy);
         remove(entry, false);
     }
 
     @Override
     public void removeWeblogEntries(Weblog weblog) throws WebloggerException {
+        PicksLock.beforeDeletingPosts(strategy);
         TypedQuery<WeblogEntry> query = strategy.getNamedQuery("WeblogEntry.getByWebsite", WeblogEntry.class);
         query.setParameter(1, weblog);
         for (WeblogEntry entry : query.getResultList()) {
@@ -787,6 +790,17 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     public int purgeTrash(Weblog weblog, int retentionDays) throws WebloggerException {
         // A negative retention (-1, and defensively any other) keeps the trash forever.
         return trash.purge(weblog, retentionDays);
+    }
+
+    /**
+     * Reads a purge candidate again under a row lock. The row lock is a lock
+     * on the post, so the related-posts lock comes first ({@link PicksLock}):
+     * taken after it, a store waiting on the row could hold what the deletion
+     * then waits for.
+     */
+    private void lockForPurge(WeblogEntry entry) throws WebloggerException {
+        PicksLock.beforeDeletingPosts(strategy);
+        strategy.getEntityManager(true).refresh(entry, LockModeType.PESSIMISTIC_WRITE);
     }
 
     /** The purge step on one candidate; see {@link TrashLifecycle#removeIfStillTrashed}. */
