@@ -1,7 +1,8 @@
 # Front page discovery
 
 What `/` shows when no site page or blog is the front door, the "more from
-the site" block on every blog page, and "places you've been". Specs:
+the site" block on every blog page, "places you've been", and the posts of
+related blogs offered under an article (section "Related blogs"). Specs:
 `docs/superpowers/specs/2026-11-01-front-page-discovery-design.md` (the
 picker) and `2026-11-03-front-page-redesign-design.md` (the page).
 
@@ -296,7 +297,167 @@ recording (their links would be preview urls of other blogs, and an author's
 preview is not a reader's visit); `DiscoveryModel` is not in
 `rendering.previewModels` and both macros guard on `$discovery`.
 
+## Related blogs
+
+A blog names other blogs of this site as related, and each of its posts then
+offers, under the article, up to two posts of those blogs that continue it.
+Nobody chooses or approves a link. Spec:
+`docs/superpowers/specs/2026-12-17-related-blogs-design.md` (why, the evidence
+behind the cutoffs, and the measurements). Code: `business.related`. The page
+side (the macro, `FurtherReading`) is in themes-and-templates.md, "After the
+article"; the API in `docs/api/README.md`, "Related blogs".
+
+### How it works
+
+- **The setting.** `Weblog.relatedWeblogIds` (table `pressroom_weblog_related`,
+  V069), set under blog settings, General, or as `relatedBlogs` on the weblog
+  `PATCH`. At most 10, one-way, each a blog that passes `DiscoveryEligibility`.
+  It has effect only while the blog may show other blogs
+  (`Weblog.mayShowOtherBlogs()`: "more from the site" on, no custom domain).
+- **When matching runs.** `PopularityRefreshTask` calls
+  `RelatedPostsManager.match()` and then the discovery refresh. A settings save
+  that changes the list, and Maintenance "Refresh now", call `requestMatch()`,
+  which queues a match on the `ThreadManager` background pool and returns.
+  Requests made while one is queued coalesce. Only one match runs at a time:
+  the scheduled one skips when another is running (so its task's discovery
+  refresh is not held up), a queued one waits its turn (so a save is never
+  lost). A queued match that changed any pick ends with a discovery refresh.
+  Matching never runs on a request thread and never takes the discovery
+  refresh lock.
+- **What a match does** (`JPARelatedPostsManagerImpl`). It reads the eligible
+  posts of the whole site (one projection query, the `DiscoveryEligibility`
+  rule) and the listings among eligible blogs that may show other blogs. If
+  scorer, thresholds, listings and every post's id, blog, language,
+  publication and update time are what the last stored match saw (an
+  in-memory fingerprint), it stops there. Otherwise it renders the text of each
+  post that is new or whose update time moved (`SearchableText`, the text
+  search indexes, rendered uncached), gives the whole corpus to the
+  `SimilarityScorer`, lets `MutualMatcher` choose, and replaces every stored
+  pick and the run row in one transaction. The corpus is every eligible post
+  of the site, because the scorer's term weights come from it; only posts of
+  listing blogs get picks, and only posts of the blogs they list become picks.
+- **The rule** (`MutualMatcher`, pure). Same language only (the language part
+  of the post's locale, else its blog's). A score below the scorer's minimum
+  or at or above its duplicate limit is dropped. Q of blog B is kept for P of
+  blog A only if Q is in P's best 3 in B and P is in Q's best 3 in A. The 5
+  best over all listed blogs are stored, best first; ties go to the newer
+  post, then the lower id.
+- **What gets no picks.** A post of a hidden or unlisted blog, or of a blog
+  that may not show other blogs, gets none and is never one. Unpublished,
+  scheduled, `noindex` and trashed posts are not in the corpus.
+- **On the page.** `FurtherReading` calls `picksFor(entry)`: one indexed read
+  of the stored picks, then each pick is checked again with
+  `RelatedPostsManager.mayShow` (still eligible, its blog still listed, this
+  blog may show others), and posts already under Nearby are dropped. The first
+  two are shown. A post unpublished after matching is gone at the next render.
+- **Cached pages.** New picks are committed before the discovery refresh
+  advances `DiscoveryGeneration`, and that expires cached pages ("Snapshot
+  and generation" above). A changed list also stamps `weblog.lastModified`
+  through the settings save. Matching itself never touches `lastModified`.
+- **Failure.** Any exception from reading, scoring or storing keeps the last
+  picks, is logged at ERROR, and is recorded in the run row as `FAILED` with
+  the reason. It is never taken for "no matches". The next match does the full
+  work. A failure never stops the discovery refresh that follows.
+- **After a restart** the fingerprint and the rendered texts are gone, so the
+  first match reads and renders every post: about 7 s at 2,000 posts (spec,
+  "Measurements"). Later matches render only edited posts, but any change
+  scores and matches the whole corpus again (about 5 s at 2,000 posts).
+
+### Reading the picks
+
+- `GET /api/v1/weblogs/{handle}/related-posts` (MCP `weblogs`
+  `list_related_posts`) lists a weblog's stored picks with `score`,
+  `position` and `scorer`, plus `lastRun`. This is how links are inspected,
+  since nobody approves them. A pick the pages would not show is left out of
+  `items` but still counted in `total`. `lastRun.error` goes only to site
+  administrators; a weblog owner sees the state alone, because the text may
+  name hosts or paths.
+- In the database: `pressroom_entry_match` (`entryid`, `matchid`, `position`,
+  `score`, `scorer`) and the single row of `pressroom_entry_match_run`
+  (`state`, `finished`, `scorer`, `posts`, `links`, `error`).
+- In the log: `Related posts: N posts compared, M picks stored` at INFO after
+  each match that stored picks; `Related posts: the match failed; the last picks
+  stand` at ERROR.
+- Clicks: links carry `data-umami-event="related-blog"`.
+
+### Configuration
+
+Startup properties (`pressroom.properties`; in production the `PRESSROOM_*`
+form in `.env`, see configuration.md; a change needs a restart):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `related.scorer` | `tfidf` | The scorer. Any other value stops startup with a message naming it. |
+| `related.tfidf.minScore` | `0.12` | A pair scoring below this is not offered. |
+| `related.tfidf.duplicateScore` | `0.60` | A pair at or above this is a near-copy and is not offered. Must be above `minScore`, or startup stops. |
+
+The scorer's id and thresholds are part of the fingerprint, so changing any
+of them rematches everything at the next match. How often matching runs is
+`site.discovery.refreshSeconds` (runtime, Global Config), shared with the
+discovery refresh.
+
+### Adding a scorer (for example embeddings)
+
+The seam is `SimilarityScorer`: `id()`, `minScore()`, `duplicateScore()` and
+`score(List<PostText>)`, which returns `Similarities.between(entryId,
+otherEntryId)`. Storage, the matcher, pages, settings and the API do not
+change.
+
+1. Write the class beside `TfIdfScorer`. Its `id()` names the method, model
+   and dimensions and carries a version (`qwen3-0.6b-1024-1`): it is stored
+   with each pick and is part of the fingerprint, so a new id rematches
+   everything. Its thresholds are on its own scale; 0.12 means nothing to an
+   embedding.
+2. `score()` gets every eligible post of the site and runs on the background
+   thread. `between()` is called about |A| x |B| times for each pair of
+   listing and listed blog, so make it cheap: keep normalised vectors and
+   take a dot product. If a model service is down, throw
+   `ScorerUnavailableException`: the last picks stand and the run row says
+   `FAILED`.
+3. Keep vectors in a table of its own (a new migration), keyed by entry,
+   model, dimensions and a hash of the text, and embed only posts that are new
+   or changed (`PostText.updated`). Nothing in the package assumes a
+   dimension or pgvector. A scorer that mixes words and embeddings is just
+   another implementation.
+4. Give it a name in `SimilarityScorers.fromConfig`, its own threshold keys
+   (`related.<name>.minScore`, `.duplicateScore`) with defaults in
+   `pressroom.properties`, and tests like `TfIdfScorerTest` and
+   `SimilarityScorersTest`. `MutualMatcherTest` already runs the matcher with
+   a stub on another scale, so the matcher needs nothing.
+5. Judge it against the grades (below) before making it the default.
+
+### Judging a scorer against `grades.tsv`
+
+`docs/superpowers/specs/2026-12-17-related-blogs-eval/grades.tsv` holds 1,137
+pairs, `source` and `candidate` as `handle/anchor`, each graded 0 to 2 by two
+blind graders. A pair is useful when the mean of the two grades is 1 or more
+(57 pairs), useful or borderline when it is 0.5 or more (116). The pairs are
+`ml` with `dothemath`, `investing` with `marketupdates`, and `agenticdev`
+with `wikantik`. `ml` was 41 wiki articles standing in for a machine
+learning blog; they are not posts of this site, so to repeat those pairs the
+same articles must be loaded as a blog first.
+
+1. Run the new scorer through `MutualMatcher` over a copy of the production
+   posts (restored into a dev database, never against production), with the
+   same three pairs of blogs listing each other.
+2. Keep the first two picks of each post, as a page shows them, and look up
+   each pick as `source`, `candidate` in `grades.tsv`.
+3. Report: links, posts with a link, the share useful, the share useful or
+   borderline, and how many picks have no grade. If more than a few have no
+   grade, grade those blind the same way before comparing; an ungraded pick is
+   not a good one.
+4. Compare with TF-IDF's row in the spec ("Evidence"): 26 links, 17 posts,
+   73% useful, 81% useful or borderline. Replace TF-IDF only if the new scorer
+   is at least as useful and finds at least as many useful links. Choose its
+   thresholds on these pairs, and expect somewhat worse in production, as
+   with TF-IDF.
+5. Measure it at 2,000 posts within the production heap as the spec did.
+
 ## Browser coverage
+
+`RelatedBlogsIT` names a related blog in the settings, presses Maintenance
+"Refresh now", reloads the post until "From related blogs" appears, and
+follows the link, with the real TF-IDF scorer and no pick stored by hand.
 
 `DiscoveryIT` (read lock on `GLOBAL_CONFIG`: `/` is the discovery page only
 while no site page or blog is the front door). It was written after the

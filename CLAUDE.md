@@ -241,4 +241,4 @@ saying "see CLAUDE.md, <section>" names a section this file used to carry;
 - `api.md`: automation API, problem codes, MCP, new-weblog needs (public reference `docs/api/README.md`)
 - `media.md`, `content-features.md` (SEO, travel, plugins, shortcodes), `configuration.md`,
   `passwords.md`, `routing.md` (redirects, virtual hosts), `comments.md` (reader), `sso.md`,
-  `audience-and-analytics.md`, `discovery.md` (front page, places)
+  `audience-and-analytics.md`, `discovery.md` (front page, places, related blogs)

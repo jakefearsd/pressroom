@@ -93,7 +93,9 @@ Read before changing this area. "See CLAUDE.md, <section>" pointers resolve thro
   (`admin-ui.md`) or `PATCH /api/v1/admin/config`, under the same rules
   (`SiteSettingsRules`), and touch every weblog on change (`SiteSettingsEffects`).
 - **Startup** (`pressroom.properties` / `pressroom-custom.properties`): read once
-  via `WebloggerConfig`; needs a restart.
+  via `WebloggerConfig`; needs a restart. Among them `related.scorer`,
+  `related.tfidf.minScore` and `related.tfidf.duplicateScore`, which fail
+  startup when wrong (discovery.md, "Related blogs").
 - **Per-weblog** (`Weblog` columns, Weblog Settings) and **per-entry**.
 - **Old names are refused.** <!-- rebrand:keep -->
   `LegacyConfigNames.refuse` runs first in `WebloggerConfig.loadLayers`: any <!-- rebrand:keep -->

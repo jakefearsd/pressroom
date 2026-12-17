@@ -674,6 +674,7 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   rule; it shares `.entry-more`. A failure reading picks is a WARN and an empty
   list, never a failed page. Pages expire as for Nearby: the discovery
   generation after a match, `weblog.lastModified` when the list is saved.
+  How the picks are made and stored: discovery.md, "Related blogs".
 - **The blog line and the subscribe form** (site-search spec, section 5).
   `showBlogLine($model.weblog)` (`weblog.vm`) prints `p.blog-line` under the
   title and byline: "From <blog> · 42 articles · latest 9 Nov 2026 ·
