@@ -1,6 +1,6 @@
 # Defect repairs from the 2026-12-15 hunt
 
-Status: implemented, unreleased (rulings by Jake 2026-12-15). Commits
+Status: released in 0.22.7 (rulings by Jake 2026-12-15). Commits
 `0faca1392..9d84c0cc0` on `master`; release notes in `docs/releases/0.22.7.md`.
 
 Decided during the work, beyond the text below:
