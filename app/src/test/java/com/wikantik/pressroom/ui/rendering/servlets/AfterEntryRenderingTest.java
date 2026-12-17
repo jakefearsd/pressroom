@@ -38,6 +38,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.WeblogEntryManager;
+import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
 import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.business.search.SearchSpec;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -64,6 +65,8 @@ class AfterEntryRenderingTest {
             "(?s)<section class=\"entry-more entry-nearby\".*?</section>");
     private static final Pattern RELATED = Pattern.compile(
             "(?s)<section class=\"entry-more entry-related\".*?</section>");
+    private static final Pattern RELATED_BLOGS = Pattern.compile(
+            "(?s)<section class=\"entry-more entry-related-blogs\".*?</section>");
     private static final Pattern ITEM_LINK = Pattern.compile(
             "<a class=\"entry-more-title\" href=\"[^\"]*/entry/([^\"]+)\"");
 
@@ -491,6 +494,116 @@ class AfterEntryRenderingTest {
             assertEquals(List.of("next-door", "auburn", "grass-valley"), anchors(nearby), nearby);
             assertFalse(nearby.contains("entry-more-blog"), nearby);
         });
+    }
+
+    // -------------------------------------------------- posts of related blogs
+
+    /** Stores a pick as the background match would: {@code matchId} follows {@code entry}. */
+    private static void storePick(WeblogEntry entry, WeblogEntry match, int position) throws Exception {
+        Object entries = TestUtils.weblogger().getWeblogEntryManager();
+        java.lang.reflect.Field field = entries.getClass().getDeclaredField("strategy");
+        field.setAccessible(true);
+        JPAPersistenceStrategy strategy = (JPAPersistenceStrategy) field.get(entries);
+        strategy.getNativeQuery("INSERT INTO pressroom_entry_match (entryid, matchid, position, score, scorer)"
+                        + " VALUES (?1, ?2, ?3, 0.5, 'test')")
+                .setParameter(1, entry.getId())
+                .setParameter(2, match.getId())
+                .setParameter(3, position)
+                .executeUpdate();
+        strategy.flush();
+        TestUtils.endSession(true);
+    }
+
+    private void relateTo(Weblog... related) throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setRelatedWeblogIds(java.util.Arrays.stream(related).map(Weblog::getId)
+                .collect(java.util.stream.Collectors.toSet()));
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.endSession(true);
+    }
+
+    /** Spec "On the page": a third list after Keep reading, the first two picks, escaped once. */
+    @Test
+    void postsOfRelatedBlogsFollowKeepReadingWithTheirBlogNameAndAbsoluteLink() throws Exception {
+        Weblog neighbour = otherBlog("aerelated", blog -> blog.setName("A & \"B\""));
+        WeblogEntry first = postOnReturning(neighbour, "other-first", entry -> entry.setTitle("Fish &amp; Chips"));
+        WeblogEntry second = postOnReturning(neighbour, "other-second", entry -> { });
+        WeblogEntry third = postOnReturning(neighbour, "other-third", entry -> { });
+        post("sibling");
+        WeblogEntry current = post("current");
+        relateTo(neighbour);
+        storePick(current, first, 0);
+        storePick(current, second, 1);
+        storePick(current, third, 2);
+
+        inEveryTheme("en_US", theme -> {
+            String body = render("current");
+            String section = only(RELATED_BLOGS, body);
+
+            assertTrue(body.indexOf(only(RELATED, body)) < body.indexOf(section),
+                    "after Keep reading:\n" + body);
+            assertEquals(List.of("other-first", "other-second"), anchors(section), section);
+            assertTrue(section.contains(">From related blogs</h2>"), section);
+            assertEquals(2, section.split(Pattern.quote(
+                    "<span class=\"entry-more-blog\">A &amp; &quot;B&quot;</span>"), -1).length - 1,
+                    "the blog's name, escaped once:\n" + section);
+            assertTrue(section.contains(">Fish &amp; Chips</a>"), "title escaped once:\n" + section);
+            assertFalse(section.contains("&amp;amp;"), section);
+            assertEquals(2, section.split(Pattern.quote("data-umami-event=\"related-blog\""), -1).length - 1,
+                    section);
+            assertTrue(Pattern.compile("<a class=\"entry-more-title\" href=\"https?://[^\"/]+(/[^\"]*)?/"
+                    + neighbour.getHandle() + "/entry/other-first\"").matcher(section).find(),
+                    "the other blog's absolute permalink:\n" + section);
+            assertFalse(section.contains("/" + handle + "/entry/other-"), section);
+            assertFalse(section.contains(" away"), "no distance:\n" + section);
+        });
+    }
+
+    /** Nothing to show means no section, not a heading over nothing. */
+    @Test
+    void aPostWithNoPicksShowsNoRelatedBlogsSection() throws Exception {
+        Weblog neighbour = otherBlog("aerelated", blog -> blog.setName("Neighbour"));
+        postOn(neighbour, "other-first", PubStatus.PUBLISHED, entry -> { });
+        post("sibling");
+        post("current");
+        relateTo(neighbour);
+
+        inEveryTheme("en_US", theme -> {
+            String body = render("current");
+            assertFalse(body.contains("entry-related-blogs"), body);
+            assertFalse(body.contains("From related blogs"), body);
+        });
+    }
+
+    /**
+     * Freshness is the page cache's: new picks appear once the discovery
+     * generation moves (a match ends with a refresh), and a removed blog's
+     * picks go with the settings save, which moves lastModified.
+     */
+    @Test
+    void aCachedPageShowsNewPicksAfterTheRefreshAndLosesAnUnlistedBlogsAtOnce() throws Exception {
+        Weblog neighbour = otherBlog("aerelated", blog -> blog.setName("Neighbour"));
+        WeblogEntry first = postOnReturning(neighbour, "other-first", entry -> { });
+        post("sibling");
+        WeblogEntry current = post("current");
+        relateTo(neighbour);
+        configure("journal", "en_US");
+
+        assertFalse(render("current").contains("entry-related-blogs"), "the page is cached without picks");
+
+        storePick(current, first, 0);
+        TestUtils.weblogger().getDiscoveryManager().refresh();
+        TestUtils.endSession(true);
+        assertEquals(List.of("other-first"), anchors(only(RELATED_BLOGS, render("current"))));
+
+        relateTo();
+        assertFalse(render("current").contains("entry-related-blogs"), "unlisted: gone at once");
+    }
+
+    private WeblogEntry postOnReturning(Weblog blog, String anchor, Edit edit) throws Exception {
+        postOn(blog, anchor, PubStatus.PUBLISHED, edit);
+        return TestUtils.weblogger().getWeblogEntryManager().getWeblogEntryByAnchor(
+                TestUtils.getManagedWebsite(blog), anchor);
     }
 
     // -------------------------------------------------------------------- hero

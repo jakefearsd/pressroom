@@ -3480,6 +3480,26 @@ analytics script when a blog has one; they do nothing otherwise.
     </ul>
 </section>
 #end
+#if(!$aeReading.relatedBlogs.isEmpty())
+## Picks of the blogs this blog names as related (RelatedPostsManager), at most
+## 2, none of them under Nearby. An other-blog item as in Nearby: the absolute
+## permalink, the blog's name bare (WeblogWrapper escapes it), no distance.
+<section class="entry-more entry-related-blogs" aria-labelledby="entry-related-blogs-label">
+    <h2 class="entry-more-label" id="entry-related-blogs-label">$text.get("afterEntry.relatedBlogs")</h2>
+    <ul class="entry-more-list">
+#foreach($aePost in $aeReading.relatedBlogs)
+#set($aeHref = $utils.escapeHTML($aePost.permalink))
+        <li class="entry-more-item">
+#aeMedia($aePost $aeHref)
+            <div class="entry-more-text">
+            <a class="entry-more-title" href="$aeHref" data-umami-event="related-blog">$aePost.title</a>
+            <span class="entry-more-meta"><span class="entry-more-blog">$aePost.website.name</span></span>
+            </div>
+        </li>
+#end
+    </ul>
+</section>
+#end
 #if($model.weblog.subscribeFormShown)
 ## The blog's name is escaped by WeblogWrapper and the macro escapes its prompt
 ## again, so the prompt is built from the plain name.

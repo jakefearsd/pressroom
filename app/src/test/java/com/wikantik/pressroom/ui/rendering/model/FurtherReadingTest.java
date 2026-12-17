@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.ui.rendering.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -41,7 +42,11 @@ import org.mockito.ArgumentCaptor;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.related.GeoBox;
+import com.wikantik.pressroom.business.related.RelatedPostsManager;
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
+import org.apache.logging.log4j.Level;
 import com.wikantik.pressroom.business.search.IndexManager;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -58,6 +63,7 @@ class FurtherReadingTest {
     private WeblogEntryManager entries;
     private URLStrategy urls;
     private IndexManager index;
+    private RelatedPostsManager relatedPosts;
     private Weblog home;
     private Weblog neighbour;
     private final List<WeblogEntry> own = new ArrayList<>();
@@ -76,6 +82,9 @@ class FurtherReadingTest {
         index = mock(IndexManager.class);
         when(weblogger.getIndexManager()).thenReturn(index);
         when(index.moreLikeThis(any(), anyInt())).thenReturn(List.of());
+        relatedPosts = mock(RelatedPostsManager.class);
+        when(weblogger.getRelatedPostsManager()).thenReturn(relatedPosts);
+        when(relatedPosts.picksFor(any())).thenReturn(List.of());
         home = weblog("home");
         neighbour = weblog("neighbour");
     }
@@ -267,5 +276,64 @@ class FurtherReadingTest {
         own.addAll(List.of(current, post(home, "a")));
 
         assertEquals(List.of("a"), relatedIds(FurtherReading.of(current, urls, weblogger)));
+    }
+
+    private static List<String> relatedBlogIds(FurtherReading reading) {
+        return reading.getRelatedBlogs().stream().map(wrapper -> wrapper.getId()).toList();
+    }
+
+    /** Task 4: the first two stored picks, best first. */
+    @Test
+    void relatedBlogsShowTheFirstTwoStoredPicks() throws Exception {
+        WeblogEntry current = post(home, "current");
+        own.add(current);
+        when(relatedPosts.picksFor(current)).thenReturn(List.of(
+                post(neighbour, "pick-1"), post(neighbour, "pick-2"), post(neighbour, "pick-3")));
+
+        assertEquals(List.of("pick-1", "pick-2"), relatedBlogIds(FurtherReading.of(current, urls, weblogger)));
+    }
+
+    /** A pick already under Nearby is replaced by the next stored one. */
+    @Test
+    void aPickAlreadyUnderNearbyIsReplacedByTheNextStoredOne() throws Exception {
+        WeblogEntry current = placed(home, "current", 0);
+        own.add(current);
+        WeblogEntry shown = placed(neighbour, "pick-shown", 0.1);
+        others.add(shown);
+        when(relatedPosts.picksFor(current)).thenReturn(List.of(
+                shown, post(neighbour, "pick-2"), post(neighbour, "pick-3"), post(neighbour, "pick-4")));
+
+        FurtherReading reading = FurtherReading.of(current, urls, weblogger);
+
+        assertEquals(List.of("pick-shown"), nearbyIds(reading));
+        assertEquals(List.of("pick-2", "pick-3"), relatedBlogIds(reading));
+    }
+
+    /** No picks, no list. */
+    @Test
+    void noStoredPicksGiveAnEmptyList() throws Exception {
+        WeblogEntry current = post(home, "current");
+        own.add(current);
+
+        assertTrue(FurtherReading.of(current, urls, weblogger).getRelatedBlogs().isEmpty());
+    }
+
+    /** A display path: a failure reading picks is logged and the rest of the page stands. */
+    @Test
+    void aFailureReadingPicksGivesAnEmptyListAndAWarning() throws Exception {
+        WeblogEntry current = post(home, "current");
+        WeblogEntry sibling = post(home, "sibling");
+        own.addAll(List.of(current, sibling));
+        when(relatedPosts.picksFor(current)).thenThrow(new WebloggerException("picks unreadable"));
+
+        try (SsoLogCapture logs = SsoLogCapture.everyLogger()) {
+            FurtherReading reading = FurtherReading.of(current, urls, weblogger);
+
+            assertTrue(reading.getRelatedBlogs().isEmpty());
+            assertEquals(List.of("sibling"), relatedIds(reading), "Keep reading is untouched");
+            assertFalse(logs.lines(Level.WARN).isEmpty(), "a WARN is logged");
+            assertTrue(logs.everything().stream().anyMatch(line -> line.contains("picks unreadable")),
+                    "the exception travels with it: " + logs.everything());
+        }
     }
 }

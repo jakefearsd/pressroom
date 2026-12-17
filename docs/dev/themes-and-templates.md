@@ -664,6 +664,16 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   escapes it). Keep reading stays same-blog. Only the 50 newest located posts
   in the box are looked at: in a region with more, an older, nearer post of
   another blog can be missed.
+- **Posts of related blogs** (spec `2026-12-17-related-blogs-design.md`):
+  `$model.furtherReading.relatedBlogs`, at most 2, are the first stored picks
+  of `RelatedPostsManager.picksFor` that are not under Nearby (the manager has
+  re-checked eligibility, the blog's listing and `mayShowOtherBlogs`). The macro
+  prints `section.entry-more.entry-related-blogs` ("From related blogs") after
+  Keep reading and only when there is one: an other-blog Nearby item without
+  the distance, links with `data-umami-event="related-blog"`. It adds no style
+  rule; it shares `.entry-more`. A failure reading picks is a WARN and an empty
+  list, never a failed page. Pages expire as for Nearby: the discovery
+  generation after a match, `weblog.lastModified` when the list is saved.
 - **The blog line and the subscribe form** (site-search spec, section 5).
   `showBlogLine($model.weblog)` (`weblog.vm`) prints `p.blog-line` under the
   title and byline: "From <blog> · 42 articles · latest 9 Nov 2026 ·

@@ -27,6 +27,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogEntryManager;
@@ -63,6 +66,8 @@ public final class FurtherReading {
 
     static final int RELATED_MAX = 3;
 
+    static final int RELATED_BLOGS_MAX = 2;
+
     /** Farther than this is another trip, not "nearby". */
     static final double NEARBY_KM = 80.0;
 
@@ -75,14 +80,19 @@ public final class FurtherReading {
     private static final Set<String> MILE_COUNTRIES = Set.of("US", "GB", "LR", "MM");
 
     /** For a page that is not a post. */
-    static final FurtherReading NONE = new FurtherReading(List.of(), List.of());
+    static final FurtherReading NONE = new FurtherReading(List.of(), List.of(), List.of());
+
+    private static final Logger log = LoggerFactory.getLogger(FurtherReading.class);
 
     private final List<NearbyEntry> nearby;
     private final List<WeblogEntryWrapper> related;
+    private final List<WeblogEntryWrapper> relatedBlogs;
 
-    private FurtherReading(List<NearbyEntry> nearby, List<WeblogEntryWrapper> related) {
+    private FurtherReading(List<NearbyEntry> nearby, List<WeblogEntryWrapper> related,
+            List<WeblogEntryWrapper> relatedBlogs) {
         this.nearby = nearby;
         this.related = related;
+        this.relatedBlogs = relatedBlogs;
     }
 
     static FurtherReading of(WeblogEntry entry, URLStrategy urls, Weblogger weblogger)
@@ -104,6 +114,7 @@ public final class FurtherReading {
         Map<String, Long> sharedTags = entries.getSharedTagCounts(entry);
 
         List<WeblogEntry> related = relatedPosts(entry, candidates, shown, sharedTags, weblogger);
+        List<WeblogEntry> fromRelatedBlogs = relatedBlogPosts(entry, shown, weblogger);
 
         return new FurtherReading(
                 near.stream()
@@ -113,7 +124,30 @@ public final class FurtherReading {
                         .toList(),
                 related.stream()
                         .map(e -> WeblogEntryWrapper.wrap(e, urls, weblogger))
+                        .toList(),
+                fromRelatedBlogs.stream()
+                        .map(e -> WeblogEntryWrapper.wrap(e, urls, weblogger))
                         .toList());
+    }
+
+    /**
+     * The first {@link #RELATED_BLOGS_MAX} stored picks of related blogs that
+     * are not already under Nearby (the manager has re-checked eligibility,
+     * listing and whether this blog may show others). A display path: a
+     * failure reading them logs a WARN and shows none, so the rest of the page
+     * still renders.
+     */
+    private static List<WeblogEntry> relatedBlogPosts(WeblogEntry entry, Set<String> shown,
+            Weblogger weblogger) {
+        try {
+            return weblogger.getRelatedPostsManager().picksFor(entry).stream()
+                    .filter(pick -> !shown.contains(pick.getId()))
+                    .limit(RELATED_BLOGS_MAX)
+                    .toList();
+        } catch (WebloggerException | RuntimeException e) {
+            log.warn("Posts of related blogs could not be read for entry {}", entry.getId(), e);
+            return List.of();
+        }
     }
 
     /**
@@ -190,6 +224,14 @@ public final class FurtherReading {
     /** The most related posts, none of them already under {@link #getNearby()}. */
     public List<WeblogEntryWrapper> getRelated() {
         return related;
+    }
+
+    /**
+     * Posts of the blogs this blog names as related, at most
+     * {@link #RELATED_BLOGS_MAX}, none of them under {@link #getNearby()}.
+     */
+    public List<WeblogEntryWrapper> getRelatedBlogs() {
+        return relatedBlogs;
     }
 
     /** A nearby post and how far it is, in the blog's own unit. */
