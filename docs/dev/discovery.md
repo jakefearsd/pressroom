@@ -316,7 +316,9 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   (`Weblog.mayShowOtherBlogs()`: "more from the site" on, no custom domain).
 - **When matching runs.** `PopularityRefreshTask` calls
   `RelatedPostsManager.match()` and then the discovery refresh. A settings save
-  that changes the list, and Maintenance "Refresh now", call `requestMatch()`,
+  that changes the list or `mayShowOtherBlogs()` (turning "more from the site"
+  on or off, adding or removing a custom domain; `WeblogSettingsApi.update` is
+  the one route that changes either), and Maintenance "Refresh now", call `requestMatch()`,
   which queues a match on the `ThreadManager` background pool and returns.
   Requests made while one is queued coalesce into it until it has taken the
   match lock and cleared its flag, which it does before it reads any post; a
@@ -394,7 +396,10 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   name hosts or paths.
 - In the database: `pressroom_entry_match` (`entryid`, `matchid`, `position`,
   `score`, `scorer`) and the single row of `pressroom_entry_match_run`
-  (`state`, `finished`, `scorer`, `posts`, `links`, `error`).
+  (`state`, `finished`, `scorer`, `posts`, `links`, `error`). The row is the
+  last match that did work: one that finds the fingerprint unchanged stops
+  before it writes anything, so `finished` is when picks were last stored or a
+  match last failed, not when one last looked.
 - In the log: `Related posts: N posts compared, M picks stored` at INFO after
   each match that stored picks; `Related posts: the match failed; the last picks
   stand` at ERROR.
@@ -420,8 +425,11 @@ discovery refresh.
 
 The seam is `SimilarityScorer`: `id()`, `minScore()`, `duplicateScore()` and
 `score(List<PostText>)`, which returns `Similarities.between(entryId,
-otherEntryId)`. Storage, the matcher, pages, settings and the API do not
-change.
+otherEntryId)`. The picks' storage, the matcher, pages, settings and the API
+do not change. Wiring it is a name in `SimilarityScorers.fromConfig` for a
+scorer that needs only its settings; one that keeps vectors (step 3) needs the
+`JPAPersistenceStrategy` as well, so the factory and the bean method that calls
+it (`WebloggerBeanConfig.similarityScorer`) change to pass it in.
 
 1. Write the class beside `TfIdfScorer`. Its `id()` names the method, model
    and dimensions and carries a version (`qwen3-0.6b-1024-1`): it is stored
@@ -439,7 +447,8 @@ change.
    or changed (`PostText.updated`). Nothing in the package assumes a
    dimension or pgvector. A scorer that mixes words and embeddings is just
    another implementation.
-4. Give it a name in `SimilarityScorers.fromConfig`, its own threshold keys
+4. Give it a name in `SimilarityScorers.fromConfig` (and, if it keeps
+   vectors, the strategy, as above), its own threshold keys
    (`related.<name>.minScore`, `.duplicateScore`) with defaults in
    `pressroom.properties`, and tests like `TfIdfScorerTest` and
    `SimilarityScorersTest`. `MutualMatcherTest` already runs the matcher with

@@ -467,6 +467,23 @@ describe('buildPatch', () => {
       siteDensity: 'COMFORTABLE', siteImages: 'ROUNDED', siteLogo: '', favicon: '' });
   });
 
+  // Characterisation tests for the related-blogs list: written after valuesOf and the field's tick and untick,
+  // they passed when first run, and pin that a list differing only in order is no change.
+  it('buildPatchTakesAnUnsortedRelatedListFromTheServerAsUnchanged', () => {
+    const unsorted = valuesOf({ ...alpha, relatedBlogs: ['zulu', 'beta', 'mike'] } as never);
+    expect(unsorted.relatedBlogs).toEqual(['beta', 'mike', 'zulu']);
+    expect(buildPatch(unsorted, valuesOf({ ...alpha, relatedBlogs: ['mike', 'zulu', 'beta'] } as never))).toBeNull();
+  });
+
+  it('buildPatchSeesNoChangeWhenARelatedBlogIsTickedAndUntickedAgain', () => {
+    const listed = valuesOf({ ...alpha, relatedBlogs: ['zulu', 'beta'] } as never);
+    // as RelatedBlogsField ticks (appends and sorts) and unticks (filters)
+    const ticked = { ...listed, relatedBlogs: [...listed.relatedBlogs, 'mike'].sort() };
+    expect(buildPatch(listed, ticked)).toEqual({ relatedBlogs: ['beta', 'mike', 'zulu'] });
+    const unticked = { ...ticked, relatedBlogs: ticked.relatedBlogs.filter((h) => h !== 'mike') };
+    expect(buildPatch(listed, unticked)).toBeNull();
+  });
+
   it('buildPatchSendsOnlyChangedSiteFields', () => {
     expect(buildPatch(before, { ...before, siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' }))
       .toEqual({ siteHeader: 'CENTRED', siteImages: 'SQUARE', siteLogo: 'm2' });

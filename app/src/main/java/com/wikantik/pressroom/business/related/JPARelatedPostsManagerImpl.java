@@ -83,6 +83,10 @@ import java.util.function.Function;
  * the last fingerprint, so the next match does the full work and records how it
  * went, even when the corpus is back to what the last stored match saw. An
  * Error is recorded the same way and then rethrown.
+ *
+ * <p><b>The run row</b> is written only by a match that did work: one that
+ * finds the fingerprint unchanged stops before it, so {@code finished} is the
+ * last match that stored picks or failed, not the last that looked.
  */
 public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
 

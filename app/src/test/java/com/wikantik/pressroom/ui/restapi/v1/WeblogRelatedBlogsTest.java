@@ -38,6 +38,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -255,6 +256,35 @@ class WeblogRelatedBlogsTest {
         save(200, "{\"relatedBlogs\":[\"WRBONE\"]}");
 
         verify(related).requestMatch();
+    }
+
+    /**
+     * The list has effect only while the blog may show other blogs ("more from
+     * the site" on, no custom domain), so a save that changes that changes what
+     * the match reads: it asks for one, after the flush, as a changed list
+     * does. A save that leaves it as it was does not.
+     */
+    @Test
+    void aSaveThatChangesWhetherTheBlogMayShowOtherBlogsAsksForAMatch() throws Exception {
+        save(200, "{\"showMoreFromSite\":false}");
+        verify(related, times(1)).requestMatch();
+        save(200, "{\"showMoreFromSite\":true}");
+        verify(related, times(2)).requestMatch();
+        InOrder order = inOrder(tier, related);
+        order.verify(tier).flush();
+        order.verify(related).requestMatch();
+
+        save(200, "{\"customDomain\":\"wrbmain.example.org\"}");
+        verify(related, times(3)).requestMatch();
+        // while it has a domain of its own it shows no other blogs either way
+        save(200, "{\"showMoreFromSite\":false}");
+        save(200, "{\"showMoreFromSite\":true}");
+        verify(related, times(3)).requestMatch();
+        save(200, "{\"clear\":[\"customDomain\"]}");
+        verify(related, times(4)).requestMatch();
+
+        save(200, "{\"tagline\":\"Unrelated\"}");
+        verify(related, times(4)).requestMatch();
     }
 
     // ------------------------------------------------------------ who reads it

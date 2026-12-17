@@ -66,6 +66,9 @@ class WeblogsApiTest {
         when(weblogger.getWeblogManager()).thenReturn(weblogManager);
         when(weblogger.getBusinessManager()).thenReturn(mock(BusinessManager.class));
         when(weblogger.getWeblogPageManager()).thenReturn(mock(WeblogPageManager.class));
+        // a save that turns related blogs on or off (more from the site, a custom domain) queues a match
+        when(weblogger.getRelatedPostsManager())
+                .thenReturn(mock(com.wikantik.pressroom.business.related.RelatedPostsManager.class));
         com.wikantik.pressroom.business.URLStrategy urls = mock(com.wikantik.pressroom.business.URLStrategy.class);
         when(urls.getWeblogURL(any(Weblog.class), any(), org.mockito.ArgumentMatchers.eq(true)))
                 .thenAnswer(call -> "https://blog.example.com/" + ((Weblog) call.getArgument(0)).getHandle());
@@ -313,6 +316,7 @@ class WeblogsApiTest {
         var result = doPatch(weblogger, weblog, "{\"showMoreFromSite\":false}").andExpect(status().isOk());
         assertEquals(Boolean.FALSE, weblog.getShowMoreFromSite());
         assertFalse(json(result).get("showMoreFromSite").asBoolean());
+        org.mockito.Mockito.verify(weblogger.getRelatedPostsManager()).requestMatch();
 
         doPatch(weblogger, weblog, "{\"name\":\"Other\"}").andExpect(status().isOk());
         assertEquals(Boolean.FALSE, weblog.getShowMoreFromSite());

@@ -83,6 +83,9 @@ public interface RelatedPostsManager {
     /** How many picks are stored for {@code weblog}'s posts. */
     int countPicks(Weblog weblog) throws WebloggerException;
 
-    /** How the last match went; {@link RelatedRun#NEVER_RUN} before the first. */
+    /**
+     * How the last match that did work went (one that found nothing changed records nothing);
+     * {@link RelatedRun#NEVER_RUN} before the first.
+     */
     RelatedRun getLastRun() throws WebloggerException;
 }

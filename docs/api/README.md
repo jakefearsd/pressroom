@@ -3015,7 +3015,7 @@ or unlisted since may be sent back unchanged (it stays listed and offers nothing
 `GET /api/v1/weblogs/{handle}` returns the list in handle order, to the callers who see the settings-only fields
 (see [Reading one weblog](#reading-one-weblog)). A changed list queues a match in the background, and its links
 appear when it finishes; a new or edited post gets its links at the next hourly refresh. "Show more from the site" off, or a custom domain, also turns the links off; the list
-keeps its value.
+keeps its value. A save that changes either so that the links go on or off queues a match too.
 
 **`GET /api/v1/weblogs/{handle}/related-blogs/candidates`** lists the blogs `relatedBlogs` may name, `[{handle,
 name}]`: every public, listed blog of this site other than this one, by name ignoring case, then handle. It is
@@ -3029,8 +3029,10 @@ first two it may). Each item is `{entryId, title, anchor, relatedWeblog, related
 position, score, scorer}`; `score` is on the scale of its `scorer` (for example `tfidf-1`). A pick the weblog's
 pages would not show is left out of the page by the pages' own rule: its post is no longer public (unpublished,
 `noindex`, or its blog hidden or unlisted), its blog is no longer in `relatedBlogs`, or the weblog shows no other
-blogs at all. `total` still counts it. `lastRun` is the site's last match: `state` `NEVER`, `OK` or `FAILED` (the
-picks before it stand), with `finished`, `scorer`, `posts` compared and `links` held. On `FAILED`, `error` says why,
+blogs at all. `total` still counts it. `lastRun` is the site's last match that did work: `state` `NEVER`, `OK` or `FAILED` (the
+picks before it stand), with `finished`, `scorer`, `posts` compared and `links` held. A match that finds nothing
+changed since the last stored one stops early and records nothing, so `finished` does not move with every scheduled
+run: it is when picks were last stored, or a match last failed. On `FAILED`, `error` says why,
 and only to a site administrator (with a token, an `ADMIN`-role one), since it may carry the scorer's or the
 database's internals; anyone else sees the state alone. It needs what the settings need (the weblog's `ADMIN` permission and an
 `ADMIN` token). MCP: the `weblogs` `list_related_posts` action.

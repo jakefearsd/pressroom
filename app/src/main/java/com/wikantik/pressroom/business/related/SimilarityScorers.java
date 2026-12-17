@@ -22,8 +22,12 @@ import com.wikantik.pressroom.config.ConfigSource;
 
 /**
  * The scorer {@code related.scorer} names, built once when the tier starts. A
- * new scorer is a class beside {@link TfIdfScorer} and one name here; nothing
- * else changes (spec 2026-12-17, "The seam").
+ * new scorer is a class beside {@link TfIdfScorer} and a name here (spec
+ * 2026-12-17, "The seam"). One that keeps its own vectors in the database also
+ * needs the persistence strategy, which this factory is not given today: then
+ * it takes the strategy, and the bean method that calls it
+ * ({@code WebloggerBeanConfig.similarityScorer}) passes it in. Storage of the
+ * picks, the matcher, pages, settings and the API do not change.
  */
 public final class SimilarityScorers {
 

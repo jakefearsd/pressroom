@@ -126,7 +126,8 @@ Step 4 needs no declaration from B; it is a test of fit, not consent.
   request is lost.
 - Maintenance "Refresh now" and the settings effects call `refresh()` on the request
   thread. They keep doing that, and "Refresh now" also queues a match in the
-  background. Saving a changed list queues one too. A queued match that changed any
+  background. Saving a changed list queues one too, as does a save that changes
+  whether the blog may show other blogs ("more from the site", a custom domain). A queued match that changed any
   pick ends with a discovery refresh, which reads only the local analytics cache.
 - Removing a related blog takes effect at once: the settings save already stamps
   `lastModified`, and the render check drops that blog's picks.
@@ -206,7 +207,8 @@ mutual rule does not depend on the scale, and both cutoffs are configurable.
   primary key on the pair; a check that they differ.
 - `pressroom_entry_match`: `entryid`, `matchid`, both cascading on delete; `position`,
   `score`, `scorer`; primary key (`entryid`, `matchid`).
-- `pressroom_entry_match_run`, a single row for the last run: state, time, scorer, posts compared, links stored, error.
+- `pressroom_entry_match_run`, a single row for the last run that did work (a match that finds nothing
+  changed writes nothing): state, time, scorer, posts compared, links stored, error.
 
 Picks are replaced in one transaction, so a reader sees the old set or the new one.
 

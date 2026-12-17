@@ -21,10 +21,13 @@ package com.wikantik.pressroom.business.related;
 import java.time.Instant;
 
 /**
- * How the last match went, for whoever inspects the picks.
+ * How the last match that did work went, for whoever inspects the picks. A
+ * match that finds nothing changed since the last stored one stops before it
+ * scores and writes no run row, so {@code finished} is the last match that
+ * stored picks or failed, not the last that looked.
  *
  * @param state    what the last match achieved
- * @param finished when it ended; null before the first
+ * @param finished when the last match that did work ended; null before the first
  * @param scorer   the scorer it ran with; null before the first
  * @param posts    the posts it compared (on a failure, those it had gathered when it failed)
  * @param links    the picks stored when it ended; a failure leaves the last ones standing

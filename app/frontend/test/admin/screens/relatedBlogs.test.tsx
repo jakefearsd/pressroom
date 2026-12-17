@@ -179,6 +179,45 @@ describe('Related blogs', () => {
     expect(seen[0]?.body).toEqual({ tagline: 'New' });
   });
 
+  it('shows the listed blogs ticked and unchangeable while the blogs on offer load; a save meanwhile leaves the list alone', async () => {
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.get(`${API}/weblogs/alpha/related-blogs/candidates`, async () => {
+      await answered;
+      return HttpResponse.json(candidates);
+    }));
+    const user = userEvent.setup();
+    const group = await open();
+    const waiting = within(group).getByLabelText('gamma');
+    expect(waiting).toBeChecked();
+    expect(waiting).toBeDisabled();
+    expect(within(group).getAllByRole('checkbox')).toHaveLength(1);
+    expect(within(group).queryByText(/could not be loaded/)).toBeNull();
+
+    await user.clear(screen.getByLabelText('Tagline'));
+    await user.type(screen.getByLabelText('Tagline'), 'New');
+    await save(user);
+    await waitFor(() => { expect(seen).toHaveLength(1); });
+    expect(seen[0]?.body).toEqual({ tagline: 'New' });
+
+    answer();
+    const loaded = await within(group).findByLabelText('Gamma Kitchen');
+    expect(loaded).toBeChecked();
+    expect(loaded).toBeEnabled();
+    expect(within(group).queryByLabelText('gamma')).toBeNull();
+  });
+
+  it('names each of two blogs that share a name with its handle too, so they can be told apart', async () => {
+    candidates = [{ handle: 'beta', name: 'Field Notes' }, { handle: 'gamma', name: 'field notes' },
+      { handle: 'delta', name: 'Delta Kitchen' }];
+    const group = await open();
+    const boxes = await within(group).findAllByRole('checkbox');
+    expect(boxes.map((b) => b.closest('.form-check')?.textContent))
+      .toEqual(['Field Notes (beta)', 'field notes (gamma)', 'Delta Kitchen']);
+    expect(within(group).getByLabelText('field notes (gamma)')).toBeChecked();
+    expect(within(group).getByLabelText('Field Notes (beta)')).not.toBeChecked();
+  });
+
   it('says so when no other blog can be named', async () => {
     candidates = [];
     current = { ...current, relatedBlogs: [] };

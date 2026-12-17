@@ -6,10 +6,12 @@ export const MAX_RELATED_BLOGS = 10;
 
 /**
  * Related blogs (spec 2026-12-17-related-blogs, "Declaring related blogs"): one checkbox per blog the server
- * offers, by name, ticked when listed; the ticked handles are the value. A listed blog the server no longer
- * offers (hidden or unlisted since) stays, by its handle and marked, until it is unticked and saved. While the
- * offer cannot be loaded the listed blogs show as they are and cannot change. "More from the site" off, or a
- * custom domain, leaves the list idle; it keeps its value and says so.
+ * offers, by name, ticked when listed; the ticked handles are the value. Two blogs whose names match (ignoring
+ * case) each show their handle as well, so they differ by sight and by accessible name. A listed blog the server
+ * no longer offers (hidden or unlisted since) stays, by its handle and marked, until it is unticked and saved.
+ * While the offer loads, or when it cannot be loaded, the listed blogs show by handle, ticked, and cannot change,
+ * so a save meanwhile leaves the list alone. "More from the site" off, or a custom domain, leaves the list idle;
+ * it keeps its value and says so.
  *
  * @param candidates what the server offers, undefined while it loads (or when it could not)
  * @param stored the list as last saved, so a no-longer-offered blog unticked before the save stays visible
@@ -25,9 +27,13 @@ export function RelatedBlogsField({ form, candidates, unavailable, stored, error
   const offered = candidates ?? [];
   const loaded = candidates !== undefined && !unavailable;
   const offeredHandles = new Set(offered.map((c) => c.handle));
-  // Listed (as saved or as ticked) but not offered: hidden or unlisted since, or the offer is not known.
-  const kept = loaded || unavailable
-    ? [...new Set([...stored, ...chosen])].filter((h) => !offeredHandles.has(h)).sort() : [];
+  // Listed (as saved or as ticked) but not offered: hidden or unlisted since, or the offer is not known yet.
+  const kept = [...new Set([...stored, ...chosen])].filter((h) => !offeredHandles.has(h)).sort();
+  const nameKey = (name: string) => name.trim().toLocaleLowerCase();
+  const nameCounts = new Map<string, number>();
+  offered.forEach((c) => { nameCounts.set(nameKey(c.name), (nameCounts.get(nameKey(c.name)) ?? 0) + 1); });
+  const labelOf = (c: { handle: string; name: string }) => ((nameCounts.get(nameKey(c.name)) ?? 0) > 1
+    ? t('weblogSettings.relatedBlogs.nameAndHandle', c.name, c.handle) : c.name);
   const atLimit = chosen.length >= MAX_RELATED_BLOGS;
   const notes: [string, string][] = [];
   if (atLimit && loaded) {
@@ -62,8 +68,8 @@ export function RelatedBlogsField({ form, candidates, unavailable, stored, error
               {...(error === undefined ? {} : { 'aria-invalid': true })}>
       <legend className="col-sm-3 col-form-label">{t('weblogSettings.relatedBlogs')}</legend>
       <div className="col-sm-9">
-        {offered.map((c) => box(c.handle, c.name, false))}
-        {kept.map((h) => box(h, unavailable ? h : t('weblogSettings.relatedBlogs.notShown', h), unavailable))}
+        {offered.map((c) => box(c.handle, labelOf(c), false))}
+        {kept.map((h) => box(h, loaded ? t('weblogSettings.relatedBlogs.notShown', h) : h, !loaded))}
         {loaded && offered.length === 0 && kept.length === 0
           ? <div className="form-text">{t('weblogSettings.relatedBlogs.none')}</div> : null}
         <div className="form-text" id={`${id}-help`}>{t('weblogSettings.relatedBlogs.help')}</div>

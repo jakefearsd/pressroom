@@ -69,6 +69,7 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         WeblogConfigBean bean = new WeblogConfigBean();
         bean.copyFrom(weblog, weblogger.getWeblogManager());
         List<String> relatedBefore = bean.getRelatedBlogs();
+        boolean showedOtherBlogs = weblog.mayShowOtherBlogs();
         ResourceVersion.require(body.expectedVersion(), AdminDtos.settingsVersion(weblog, relatedBefore),
                 ProblemCode.WEBLOG_CHANGED);
         Set<String> cleared = AdminDtos.WEBLOG_CLEAR.validate(body.clear(), body);
@@ -94,8 +95,11 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         weblogger.flush();
         // WeblogPageCache expires only against weblog.lastModified; invalidate bumps it.
         CacheManager.invalidate(weblog);
-        // Only once the new list is committed, so the background match cannot read the old one.
-        if (!Set.copyOf(relatedBefore).equals(Set.copyOf(bean.getRelatedBlogs()))) {
+        // Only once the new list is committed, so the background match cannot read the old one. The list
+        // counts only while the blog may show other blogs ("more from the site" on, no custom domain), so a
+        // change to that changes what the match reads too.
+        if (!Set.copyOf(relatedBefore).equals(Set.copyOf(bean.getRelatedBlogs()))
+                || showedOtherBlogs != weblog.mayShowOtherBlogs()) {
             weblogger.getRelatedPostsManager().requestMatch();
         }
         return weblogView(weblog);

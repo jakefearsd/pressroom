@@ -44,14 +44,19 @@ public final class RelatedPostDtos {
                     requiredMode = Schema.RequiredMode.REQUIRED) String scorer) {
     }
 
-    /** How the last match went; it is the site's, shared by every weblog. */
+    /**
+     * How the last match that did work went; it is the site's, shared by every weblog. A match that finds
+     * nothing changed since the last stored one stops early and records nothing.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RelatedMatchRun(
             @Schema(description = "NEVER (no match has run yet), OK (the last match stored its picks) or FAILED "
                     + "(the last match failed and the picks before it stand).",
                     allowableValues = {"NEVER", "OK", "FAILED"}, requiredMode = Schema.RequiredMode.REQUIRED)
             String state,
-            @Schema(description = "When it ended; absent before the first.") Instant finished,
+            @Schema(description = "When the last match that did work ended (stored picks or failed). A match "
+                    + "that finds nothing changed since the last stored one records nothing, so this does not move "
+                    + "with every scheduled run. Absent before the first.") Instant finished,
             @Schema(description = "The scorer it ran with; absent before the first.") String scorer,
             @Schema(description = "How many posts of the site it compared.",
                     requiredMode = Schema.RequiredMode.REQUIRED) int posts,
@@ -72,7 +77,8 @@ public final class RelatedPostDtos {
             boolean hasMore,
             @Schema(description = "How many picks are stored for this weblog's posts, across every page.",
                     requiredMode = Schema.RequiredMode.REQUIRED) int total,
-            @Schema(description = "How the site's last match went.", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "How the site's last match that did work went; one that found nothing changed "
+                    + "records nothing.", requiredMode = Schema.RequiredMode.REQUIRED)
             RelatedMatchRun lastRun) {
     }
 

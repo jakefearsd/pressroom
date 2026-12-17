@@ -9043,7 +9043,7 @@
           "finished" : {
             "type" : "string",
             "format" : "date-time",
-            "description" : "When it ended; absent before the first."
+            "description" : "When the last match that did work ended (stored picks or failed). A match that finds nothing changed since the last stored one records nothing, so this does not move with every scheduled run. Absent before the first."
           },
           "scorer" : {
             "type" : "string",
@@ -9145,7 +9145,7 @@
           },
           "lastRun" : {
             "$ref" : "#/components/schemas/RelatedMatchRun",
-            "description" : "How the site's last match went."
+            "description" : "How the site's last match that did work went; one that found nothing changed records nothing."
           }
         },
         "required" : [ "hasMore", "items", "lastRun", "limit", "offset", "total" ]
