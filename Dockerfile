@@ -40,7 +40,7 @@
 # PRESSROOM_MAIL_* keys. See deploy/.env.example for the full set.
 
 # ---- Stage 1: build -------------------------------------------------------
-FROM maven:3.10-eclipse-temurin-25@sha256:b4410cb65ff3657c711920266bb61a6aa66604e844a60de1524410bf90c30a3e AS builder
+FROM maven:3.10-eclipse-temurin-25@sha256:76d19431f9ac48f100fc7b0ba10590c643816dfbe302edc8edeca954c4772cbd AS builder
 
 # Node 26's Linux binary (frontend-maven-plugin's pinned runtime, below)
 # links libatomic.so.1, which the maven image does not ship; without it

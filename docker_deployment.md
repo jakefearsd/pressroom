@@ -1270,7 +1270,7 @@ docker run --rm \
     -v pressroom_pressroom-mediafiles:/data/mediafiles \
     -v pressroom_pressroom-uploads:/data/uploads \
     -v "$BACKUP_HOST_DIR":/backups:ro \
-    postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e \
+    postgres:19@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553 \
     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 docker compose up -d
 ```
@@ -1347,7 +1347,7 @@ that cost on every local `mvn` run.)
 > ```bash
 > sudo install -d -m 0700 /data/backups/pressroom
 > docker run --rm -v pressroom_pressroom-backups:/from:ro -v /data/backups/pressroom:/to \
->     postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e \
+>     postgres:19@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553 \
 >     sh -c 'cp -a /from/. /to/ && diff -rq /from /to'
 > echo 'BACKUP_HOST_DIR=/data/backups/pressroom' >> .env
 > ```
