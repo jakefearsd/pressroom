@@ -1,0 +1,223 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  The ASF licenses this file to You
+ * under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.  For additional information regarding
+ * copyright in this work, please see the NOTICE file in the top level
+ * directory of this distribution.
+ */
+
+package com.wikantik.pressroom.business.related;
+
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * TF-IDF cosine over whole posts, reproducing scikit-learn's
+ * {@code TfidfVectorizer(sublinear_tf=True, stop_words="english", min_df=2,
+ * max_df=0.5, ngram_range=(1, 2))}, because the cutoffs were measured with it.
+ *
+ * <p>The text is the title three times, the tag names twice, then the post text.
+ * It is lower-cased, cut into words of two or more word characters, and cleared
+ * of English stop words (English posts only: no stop list is known for another
+ * language), and single words and adjacent pairs, paired after the stop words are
+ * gone, are the terms. A term in only one post, or in more than half of them, is
+ * dropped. The weight is {@code (1 + ln tf) * (ln((1 + n) / (1 + df)) + 1)},
+ * normalised to length 1.
+ *
+ * <p>Vectors are sorted term ids with weights, so a score is a merge.
+ */
+public final class TfIdfScorer implements SimilarityScorer {
+
+    private static final String ID = "tfidf-1";
+    private static final String ENGLISH = "en";
+    private static final Pattern WORD = Pattern.compile("\\b\\w\\w+\\b", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final String STOP_WORDS_RESOURCE = "english-stop-words.txt";
+
+    private final double minScore;
+    private final double duplicateScore;
+
+    public TfIdfScorer(double minScore, double duplicateScore) {
+        this.minScore = minScore;
+        this.duplicateScore = duplicateScore;
+    }
+
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    @Override
+    public double minScore() {
+        return minScore;
+    }
+
+    @Override
+    public double duplicateScore() {
+        return duplicateScore;
+    }
+
+    @Override
+    public Similarities score(List<PostText> corpus) {
+        int n = corpus.size();
+        List<Map<String, Integer>> counts = new ArrayList<>(n);
+        Map<String, Integer> documentFrequency = new HashMap<>();
+        for (PostText post : corpus) {
+            Map<String, Integer> tf = termCounts(post);
+            counts.add(tf);
+            for (String term : tf.keySet()) {
+                documentFrequency.merge(term, 1, Integer::sum);
+            }
+        }
+        Map<String, Integer> ids = new HashMap<>();
+        Map<String, Double> idf = new HashMap<>();
+        double maxDocuments = 0.5 * n;
+        documentFrequency.forEach((term, df) -> {
+            if (df >= 2 && df <= maxDocuments) {
+                ids.put(term, ids.size());
+                idf.put(term, Math.log((1.0 + n) / (1.0 + df)) + 1.0);
+            }
+        });
+        Map<String, Vector> byEntry = new HashMap<>();
+        for (int i = 0; i < n; i++) {
+            byEntry.put(corpus.get(i).entryId(), vector(counts.get(i), ids, idf));
+        }
+        return (entryId, otherEntryId) -> {
+            Vector a = byEntry.get(entryId);
+            Vector b = byEntry.get(otherEntryId);
+            return a == null || b == null ? 0.0 : a.dot(b);
+        };
+    }
+
+    private static Vector vector(Map<String, Integer> tf, Map<String, Integer> ids, Map<String, Double> idf) {
+        SortedMap<Integer, Double> raw = new TreeMap<>();
+        double norm = 0;
+        for (Map.Entry<String, Integer> entry : tf.entrySet()) {
+            Integer id = ids.get(entry.getKey());
+            if (id != null) {
+                double weight = (1.0 + Math.log(entry.getValue())) * idf.get(entry.getKey());
+                raw.put(id, weight);
+                norm += weight * weight;
+            }
+        }
+        norm = Math.sqrt(norm);
+        int[] termIds = new int[raw.size()];
+        double[] weights = new double[raw.size()];
+        int i = 0;
+        for (Map.Entry<Integer, Double> entry : raw.entrySet()) {
+            termIds[i] = entry.getKey();
+            weights[i++] = entry.getValue() / norm;
+        }
+        return new Vector(termIds, weights);
+    }
+
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Lower-casing and splitting words is the scoring itself, mirroring scikit-learn: "
+                    + "the text is only counted, never matched against a security-relevant name.")
+    private static Map<String, Integer> termCounts(PostText post) {
+        List<String> words = new ArrayList<>();
+        Set<String> stop = ENGLISH.equalsIgnoreCase(post.language()) ? StopWords.ENGLISH : Set.of();
+        Matcher matcher = WORD.matcher(document(post).toLowerCase(Locale.ROOT));
+        while (matcher.find()) {
+            String word = matcher.group();
+            if (!stop.contains(word)) {
+                words.add(word);
+            }
+        }
+        Map<String, Integer> tf = new HashMap<>();
+        for (int i = 0; i < words.size(); i++) {
+            tf.merge(words.get(i), 1, Integer::sum);
+            if (i + 1 < words.size()) {
+                tf.merge(words.get(i) + ' ' + words.get(i + 1), 1, Integer::sum);
+            }
+        }
+        return tf;
+    }
+
+    private static String document(PostText post) {
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            parts.add(post.title());
+        }
+        for (int i = 0; i < 2; i++) {
+            parts.addAll(post.tags());
+        }
+        parts.add(post.text());
+        return String.join(" ", parts);
+    }
+
+    /** A unit-length sparse vector: ascending term ids and their weights. */
+    private record Vector(int[] termIds, double[] weights) {
+
+        double dot(Vector other) {
+            double sum = 0;
+            int i = 0;
+            int j = 0;
+            while (i < termIds.length && j < other.termIds.length) {
+                if (termIds[i] == other.termIds[j]) {
+                    sum += weights[i++] * other.weights[j++];
+                } else if (termIds[i] < other.termIds[j]) {
+                    i++;
+                } else {
+                    j++;
+                }
+            }
+            return sum;
+        }
+    }
+
+    /** The English stop list, read once from the packaged resource. */
+    private static final class StopWords {
+
+        static final Set<String> ENGLISH = load();
+
+        private StopWords() {
+        }
+
+        private static Set<String> load() {
+            try (InputStream in = TfIdfScorer.class.getResourceAsStream(STOP_WORDS_RESOURCE)) {
+                if (in == null) {
+                    throw new IllegalStateException("missing resource " + STOP_WORDS_RESOURCE);
+                }
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                    Set<String> words = new HashSet<>();
+                    for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+                        if (!line.isBlank()) {
+                            words.add(line.strip());
+                        }
+                    }
+                    return Set.copyOf(words);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+}

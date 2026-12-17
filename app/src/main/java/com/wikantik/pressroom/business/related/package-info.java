@@ -21,5 +21,11 @@
  * most related ones of the same blog. Pure: the caller loads candidates and
  * shared-tag counts, and nothing here reads the database. {@code GeoBox} is the
  * cheap latitude/longitude cut a query makes before exact distances are worked out.
+ *
+ * <p>It also chooses the posts one blog offers from the blogs it lists: a
+ * {@link com.wikantik.pressroom.business.related.SimilarityScorer} says how alike two
+ * posts are ({@code TfIdfScorer} today; an embedding scorer lands on the same seam),
+ * and {@link com.wikantik.pressroom.business.related.MutualMatcher} applies the
+ * mutual top-three rule over its scores.
  */
 package com.wikantik.pressroom.business.related;

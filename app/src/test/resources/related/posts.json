@@ -1,0 +1,173 @@
+[
+ {
+  "entryId": "p01",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "Maths of compound interest",
+  "tags": [
+   "finance",
+   "interest"
+  ],
+  "text": "Compound interest grows exponentially. The rate of interest and the number of periods decide the growth of savings. Compound growth beats simple growth over decades.",
+  "published": "2026-12-01T10:00:00Z",
+  "updated": "2026-12-01T11:00:00Z"
+ },
+ {
+  "entryId": "p02",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "Retirement savings and growth",
+  "tags": [
+   "finance",
+   "savings"
+  ],
+  "text": "Savings grow when interest compounds. A retirement plan depends on the rate of growth, the savings rate and the number of years. Compound interest rewards patience.",
+  "published": "2026-12-02T10:00:00Z",
+  "updated": "2026-12-02T11:00:00Z"
+ },
+ {
+  "entryId": "p03",
+  "weblogId": "w2",
+  "language": "en",
+  "title": "Training a neural network",
+  "tags": [
+   "learning",
+   "network"
+  ],
+  "text": "A neural network learns by gradient descent. Each layer transforms its inputs, and the loss guides the training of the weights. Training takes many epochs.",
+  "published": "2026-12-03T10:00:00Z",
+  "updated": "2026-12-03T11:00:00Z"
+ },
+ {
+  "entryId": "p04",
+  "weblogId": "w2",
+  "language": "en",
+  "title": "Gradient descent explained",
+  "tags": [
+   "learning",
+   "gradient"
+  ],
+  "text": "Gradient descent follows the slope of the loss. The learning rate sets the step size. A neural network trains faster with a good learning rate and many epochs.",
+  "published": "2026-12-04T10:00:00Z",
+  "updated": "2026-12-04T11:00:00Z"
+ },
+ {
+  "entryId": "p05",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "Probability of rare events 2026",
+  "tags": [
+   "probability",
+   "stats"
+  ],
+  "text": "Rare events happen: 1 in 1000 days, 42 times in 10,000 trials! Probability, odds-ratio and e.g. p-values (0.05) matter; zebra zebra.",
+  "published": "2026-12-05T10:00:00Z",
+  "updated": "2026-12-05T11:00:00Z"
+ },
+ {
+  "entryId": "p06",
+  "weblogId": "w3",
+  "language": "en",
+  "title": "Sourdough at home",
+  "tags": [
+   "baking",
+   "bread"
+  ],
+  "text": "Sourdough needs flour, water and salt. The starter ferments the dough overnight. Bake the bread in a hot oven until the crust is dark.",
+  "published": "2026-12-06T10:00:00Z",
+  "updated": "2026-12-06T11:00:00Z"
+ },
+ {
+  "entryId": "p07",
+  "weblogId": "w3",
+  "language": "en",
+  "title": "Baking bread with a starter",
+  "tags": [
+   "baking",
+   "bread"
+  ],
+  "text": "A starter makes bread rise. Mix flour and water, let the dough ferment, then bake in a hot oven. The crust turns dark and crisp.",
+  "published": "2026-12-07T10:00:00Z",
+  "updated": "2026-12-07T11:00:00Z"
+ },
+ {
+  "entryId": "p08",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "Notes on the finance of savings",
+  "tags": [
+   "finance"
+  ],
+  "text": "Finance is mostly savings, interest and patience. Interest compounds, savings grow.",
+  "published": "2026-12-08T10:00:00Z",
+  "updated": "2026-12-08T11:00:00Z"
+ },
+ {
+  "entryId": "p09",
+  "weblogId": "w2",
+  "language": "en",
+  "title": "Нейронные сети и обучение",
+  "tags": [
+   "обучение"
+  ],
+  "text": "Нейронные сети учатся на данных. Обучение сети требует много данных и времени. Глубокое обучение использует нейронные сети.",
+  "published": "2026-12-09T10:00:00Z",
+  "updated": "2026-12-09T11:00:00Z"
+ },
+ {
+  "entryId": "p10",
+  "weblogId": "w2",
+  "language": "en",
+  "title": "Обучение с градиентом",
+  "tags": [
+   "обучение"
+  ],
+  "text": "Градиентный спуск помогает обучение нейронные сети. Данных нужно много, а времени ещё больше.",
+  "published": "2026-12-10T10:00:00Z",
+  "updated": "2026-12-10T11:00:00Z"
+ },
+ {
+  "entryId": "p11",
+  "weblogId": "w3",
+  "language": "en",
+  "title": "日本語のパンの作り方",
+  "tags": [
+   "パン"
+  ],
+  "text": "小麦粉と水と塩でパンを焼きます。オーブンで焼いてください。",
+  "published": "2026-12-11T10:00:00Z",
+  "updated": "2026-12-11T11:00:00Z"
+ },
+ {
+  "entryId": "p12",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "",
+  "tags": [],
+  "text": "",
+  "published": "2026-12-12T10:00:00Z",
+  "updated": "2026-12-12T11:00:00Z"
+ },
+ {
+  "entryId": "p13",
+  "weblogId": "w1",
+  "language": "en",
+  "title": "The and of",
+  "tags": [],
+  "text": "the and of to a in is it you that",
+  "published": "2026-12-13T10:00:00Z",
+  "updated": "2026-12-13T11:00:00Z"
+ },
+ {
+  "entryId": "p14",
+  "weblogId": "w2",
+  "language": "en",
+  "title": "Uniqueword quokka",
+  "tags": [
+   "rare"
+  ],
+  "text": "This post mentions a quokka which no other post does, and a neural network once.",
+  "published": "2026-12-14T10:00:00Z",
+  "updated": "2026-12-14T11:00:00Z"
+ }
+]

@@ -1,0 +1,125 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  The ASF licenses this file to You
+ * under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.  For additional information regarding
+ * copyright in this work, please see the NOTICE file in the top level
+ * directory of this distribution.
+ */
+
+package com.wikantik.pressroom.business.related;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * The TF-IDF scorer against scikit-learn: {@code related/expected.json} is
+ * produced by {@code reference_tfidf.py} from {@code related/posts.json} and is
+ * never edited by hand. Every post in the fixture says "en", the Russian and
+ * Japanese ones too, because the reference applies the English stop list to all.
+ */
+class TfIdfScorerTest {
+
+    private static final double TOLERANCE = 0.0001;
+    private static final Instant T = Instant.parse("2026-12-01T00:00:00Z");
+
+    private final TfIdfScorer scorer = new TfIdfScorer(0.12, 0.60);
+
+    private static JsonNode resource(String name) throws IOException {
+        try (InputStream in = TfIdfScorerTest.class.getResourceAsStream("/related/" + name)) {
+            return new ObjectMapper().readTree(in);
+        }
+    }
+
+    private static List<PostText> fixture() throws IOException {
+        List<PostText> posts = new ArrayList<>();
+        for (JsonNode p : resource("posts.json")) {
+            List<String> tags = new ArrayList<>();
+            p.get("tags").forEach(t -> tags.add(t.asString()));
+            posts.add(new PostText(p.get("entryId").asString(), p.get("weblogId").asString(),
+                    p.get("language").asString(), p.get("title").asString(), tags,
+                    p.get("text").asString(), Instant.parse(p.get("published").asString()),
+                    Instant.parse(p.get("updated").asString())));
+        }
+        return posts;
+    }
+
+    private static PostText post(String id, String language, String title, String text) {
+        return new PostText(id, "w", language, title, List.of(), text, T, T);
+    }
+
+    @Test
+    void identifiesItself() {
+        assertEquals("tfidf-1", scorer.id());
+        assertEquals(0.12, scorer.minScore());
+        assertEquals(0.60, scorer.duplicateScore());
+    }
+
+    @Test
+    void everyPairMatchesScikitLearn() throws Exception {
+        List<PostText> posts = fixture();
+        JsonNode expected = resource("expected.json");
+        Similarities sims = scorer.score(posts);
+        assertTrue(posts.size() >= 12);
+        assertEquals(posts.size(), expected.size());
+        for (int i = 0; i < posts.size(); i++) {
+            for (int j = 0; j < posts.size(); j++) {
+                assertEquals(expected.get(i).get(j).asDouble(),
+                        sims.between(posts.get(i).entryId(), posts.get(j).entryId()), TOLERANCE,
+                        posts.get(i).entryId() + " vs " + posts.get(j).entryId());
+            }
+        }
+    }
+
+    @Test
+    void emptyAndStopWordOnlyPostsScoreExactlyZero() throws Exception {
+        Similarities sims = scorer.score(fixture());
+        for (String other : List.of("p01", "p05", "p12", "p13")) {
+            assertEquals(0.0, sims.between("p12", other));
+            assertEquals(0.0, sims.between("p13", other));
+        }
+    }
+
+    @Test
+    void unknownIdScoresZero() throws Exception {
+        Similarities sims = scorer.score(fixture());
+        assertEquals(0.0, sims.between("p01", "nope"));
+        assertEquals(0.0, sims.between("nope", "p01"));
+    }
+
+    @Test
+    void theRussianPairScoresAboveZero() throws Exception {
+        assertTrue(scorer.score(fixture()).between("p09", "p10") > 0.0);
+    }
+
+    @Test
+    void aNonEnglishPostKeepsAnEnglishStopWordAsATerm() throws Exception {
+        List<PostText> corpus = List.of(
+                post("a", "de", "x", "because because"), post("b", "de", "y", "because"),
+                post("c", "en", "x", "because because"), post("d", "en", "y", "because"),
+                post("e", "de", "z", "other words"), post("f", "de", "q", "more words"));
+        Similarities sims = scorer.score(corpus);
+        assertTrue(sims.between("a", "b") > 0.0, "German posts share the term 'because'");
+        assertEquals(0.0, sims.between("c", "d"), "English posts drop it as a stop word");
+    }
+}
