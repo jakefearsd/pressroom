@@ -57,7 +57,9 @@ public final class RelatedPostDtos {
                     requiredMode = Schema.RequiredMode.REQUIRED) int posts,
             @Schema(description = "How many picks the site holds since it ended.",
                     requiredMode = Schema.RequiredMode.REQUIRED) int links,
-            @Schema(description = "Why it failed; present only when state is FAILED.") String error) {
+            @Schema(description = "Why it failed: present only when state is FAILED, and only to a site "
+                    + "administrator (with a token, an ADMIN-role one), since it may carry the scorer's or the "
+                    + "database's internals.") String error) {
     }
 
     /** A page of picks, with the last run. */
@@ -81,8 +83,9 @@ public final class RelatedPostDtos {
                 pick.position(), pick.score(), pick.scorer());
     }
 
-    public static RelatedMatchRun toView(RelatedRun run) {
+    /** {@code run}, with its failure reason only when {@code withError} (the caller is a site admin). */
+    public static RelatedMatchRun toView(RelatedRun run, boolean withError) {
         return new RelatedMatchRun(run.state().name(), run.finished(), run.scorer(), run.posts(), run.links(),
-                run.error());
+                withError ? run.error() : null);
     }
 }

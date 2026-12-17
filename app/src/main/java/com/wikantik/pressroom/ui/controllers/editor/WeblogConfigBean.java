@@ -498,8 +498,10 @@ public class WeblogConfigBean {
     /**
      * As {@link #copyTo(Weblog)}, and also resolves {@code businessId} and the
      * related blogs through the managers: blank clears the business, an
-     * unknown business id or related handle is a {@link WebloggerException} so
-     * a stale form can never silently unlink one. The related blogs replace the
+     * unknown business id is a {@link WebloggerException} so a stale form can
+     * never silently unlink one. A related handle that no longer resolves is
+     * skipped: the rules have already accepted the list, and a blog deleted
+     * since is simply no longer named, not a failed save. The related blogs replace the
      * stored ids, so an id whose blog was deleted, which a cached weblog may
      * still hold, is dropped: kept, it would linger in the cache, and written
      * back, its foreign key would fail the whole save.
@@ -527,10 +529,9 @@ public class WeblogConfigBean {
         Set<String> ids = new HashSet<>();
         for (String handle : handles) {
             Weblog related = weblogs.getWeblogByHandle(handle, null);
-            if (related == null) {
-                throw new WebloggerException("Unknown weblog " + handle);
+            if (related != null) {
+                ids.add(related.getId());
             }
-            ids.add(related.getId());
         }
         return ids;
     }

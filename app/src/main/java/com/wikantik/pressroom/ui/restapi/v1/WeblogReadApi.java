@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.pojos.ApiToken;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -52,8 +51,7 @@ public class WeblogReadApi extends BaseApiController implements UISecurityEnforc
         if (!(requester instanceof User user)) {
             return false;
         }
-        Caller caller = Caller.current();
-        if (caller.kind() == Caller.Kind.TOKEN && caller.principal().scopeRole() != ApiToken.Role.ADMIN) {
+        if (!Caller.current().mayReadSettingsFields()) {
             return false;
         }
         try {

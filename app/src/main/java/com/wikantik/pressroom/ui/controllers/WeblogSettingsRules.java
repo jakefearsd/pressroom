@@ -66,6 +66,9 @@ public final class WeblogSettingsRules {
     /** The most blogs one blog may name as related. */
     public static final int MAX_RELATED_BLOGS = 10;
 
+    /** The longest refused handle echoed back in a problem: the reply stays small whatever was typed. */
+    static final int MAX_ECHOED_HANDLE = 100;
+
     private static final Pattern UUID = Pattern.compile(
             "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
     private static final Pattern COUNTRY = Pattern.compile("^[A-Za-z]{2}$");
@@ -192,12 +195,13 @@ public final class WeblogSettingsRules {
             return;
         }
         Map<String, String> chosen = new LinkedHashMap<>();
+        AllWeblogs all = new AllWeblogs(context.weblogs());
         for (String raw : asked) {
             String handle = StringUtils.trimToNull(raw);
             if (handle == null) {
                 continue;
             }
-            Weblog related = relatedBlog(handle, context);
+            Weblog related = relatedBlog(handle, context, all);
             if (related != null && related.getId().equals(context.weblog().getId())) {
                 found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogsSelf",
                         "A blog cannot name itself as related.", Reason.RELATED_BLOGS_SELF));
@@ -205,9 +209,11 @@ public final class WeblogSettingsRules {
             }
             if (related == null || (!DiscoveryEligibility.isEligible(related)
                     && !context.weblog().getRelatedWeblogIds().contains(related.getId()))) {
+                // Echoed back, so bounded: whatever was typed, the reply stays small.
+                String shown = StringUtils.abbreviate(handle, MAX_ECHOED_HANDLE);
                 found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogs",
-                        handle + " is not a blog of this site that can be named as related.",
-                        Reason.RELATED_BLOGS, handle));
+                        shown + " is not a blog of this site that can be named as related.",
+                        Reason.RELATED_BLOGS, shown));
                 return;
             }
             chosen.put(related.getId(), related.getHandle());
@@ -223,13 +229,13 @@ public final class WeblogSettingsRules {
 
     /**
      * The blog {@code handle} names: the one with exactly that handle, else the
-     * only one whose handle matches it ignoring case; null when none does, or
-     * when the lookup could not run.
+     * only one whose handle matches it ignoring case (against {@code all}, read
+     * once per check); null when none does, or when the lookup could not run.
      */
     @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "Finds a blog by a handle typed in another "
             + "case, after the exact lookup failed; it decides only which blog was meant, and the blog found is "
             + "then judged by id and eligibility like any other.")
-    private static Weblog relatedBlog(String handle, Context context) {
+    private static Weblog relatedBlog(String handle, Context context, AllWeblogs all) {
         if (!Weblog.hasHandleCharacters(handle) && !Weblog.SITE_SPACE_HANDLE.equals(handle)) {
             return null;
         }
@@ -238,13 +244,30 @@ public final class WeblogSettingsRules {
             if (exact != null) {
                 return exact;
             }
-            List<Weblog> ignoringCase = context.weblogs().getWeblogs(null, null, null, null, 0, -1).stream()
+            List<Weblog> ignoringCase = all.get().stream()
                     .filter(w -> handle.equalsIgnoreCase(w.getHandle())).toList();
             return ignoringCase.size() == 1 ? ignoringCase.get(0) : null;
         } catch (WebloggerException e) {
             // A lookup that could not run is not one that passed.
             log.error("Error checking related blog {}", handle, e);
             return null;
+        }
+    }
+
+    /** Every weblog, read on first use and at most once per check, however many handles miss the exact lookup. */
+    private static final class AllWeblogs {
+        private final WeblogManager weblogs;
+        private List<Weblog> read;
+
+        AllWeblogs(WeblogManager weblogs) {
+            this.weblogs = weblogs;
+        }
+
+        List<Weblog> get() throws WebloggerException {
+            if (read == null) {
+                read = weblogs.getWeblogs(null, null, null, null, 0, -1);
+            }
+            return read;
         }
     }
 

@@ -5080,7 +5080,7 @@
       "get" : {
         "tags" : [ "Related posts" ],
         "summary" : "The posts of related blogs picked for this weblog's posts.",
-        "description" : "Each stored pick, newest post of this weblog first, then by position, with the site's last match. A pick whose post is no longer public (unpublished, noindex, or its blog hidden or unlisted) is left out of the page, as pages leave it out; total still counts it.",
+        "description" : "Each stored pick, newest post of this weblog first, then by position, with the site's last match. A pick whose post is no longer public (unpublished, noindex, or its blog hidden or unlisted), or whose blog this weblog no longer lists, is left out of the page, as pages leave it out: all of them while this weblog does not show other blogs. total still counts them. lastRun.error, why the last match failed, is the site's: only a site administrator reads it (with a token, an ADMIN-role one); others see state FAILED alone.",
         "operationId" : "relatedPostsList",
         "parameters" : [ {
           "name" : "offset",
@@ -9017,7 +9017,7 @@
           },
           "error" : {
             "type" : "string",
-            "description" : "Why it failed; present only when state is FAILED."
+            "description" : "Why it failed: present only when state is FAILED, and only to a site administrator (with a token, an ADMIN-role one), since it may carry the scorer's or the database's internals."
           }
         },
         "required" : [ "links", "posts", "state" ]

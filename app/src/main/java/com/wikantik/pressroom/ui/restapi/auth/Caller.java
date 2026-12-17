@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
+import com.wikantik.pressroom.pojos.ApiToken;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +47,16 @@ public record Caller(Kind kind, ApiPrincipal principal) {
     /** Whether the caller is an interactive session: the only kind the session-only guards let through. */
     public boolean isSession() {
         return kind == Kind.SESSION;
+    }
+
+    /**
+     * Whether this caller may carry out fields that are the settings page's (the rule {@code WeblogReadApi}
+     * applies to a weblog's settings-only fields, and the related-posts list to a failed match's reason): a
+     * caller with a token needs an {@code ADMIN}-role one, whatever their own role. The caller's permission is
+     * checked as well, by the endpoint.
+     */
+    public boolean mayReadSettingsFields() {
+        return kind != Kind.TOKEN || principal.scopeRole() == ApiToken.Role.ADMIN;
     }
 
     private static final Caller NOBODY = new Caller(Kind.ANONYMOUS, null);

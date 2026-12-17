@@ -19,6 +19,7 @@ package com.wikantik.pressroom.ui.controllers.editor;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BusinessManager;
+import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.pojos.Weblog;
 import org.junit.jupiter.api.Test;
 
@@ -253,5 +254,25 @@ class WeblogConfigBeanTest {
         b.setCopyright("   ");
         b.copyTo(w);
         assertNull(w.getCopyright());
+    }
+
+    /**
+     * A listed blog deleted after the rules accepted the list (between the check and the save) is
+     * skipped, not a failed save: the rules already judged the list, and the blog is simply gone.
+     */
+    @Test
+    void aListedBlogDeletedBeforeTheSaveIsSkipped() throws Exception {
+        WeblogManager weblogs = mock(WeblogManager.class);
+        Weblog kept = new Weblog();
+        kept.setId("kept-id");
+        kept.setHandle("kept");
+        when(weblogs.getWeblogByHandle("kept", null)).thenReturn(kept);
+        WeblogConfigBean bean = new WeblogConfigBean();
+        bean.setRelatedBlogs(java.util.List.of("gone", "kept"));
+        Weblog w = weblog();
+
+        bean.copyTo(w, null, weblogs);
+
+        assertEquals(java.util.Set.of("kept-id"), w.getRelatedWeblogIds());
     }
 }

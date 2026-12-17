@@ -3019,10 +3019,13 @@ keeps its value.
 **`GET /api/v1/weblogs/{handle}/related-posts?offset=&limit=`** lists the stored picks, `{items, offset, limit,
 hasMore, total, lastRun}`, newest post of this weblog first, then by `position` (0 is the best; a page shows the
 first two it may). Each item is `{entryId, title, anchor, relatedWeblog, relatedEntryId, relatedTitle, relatedUrl,
-position, score, scorer}`; `score` is on the scale of its `scorer` (for example `tfidf-1`). A pick whose post is no
-longer public is left out of the page, as pages leave it out; `total` still counts it. `lastRun` is the site's
-last match: `state` `NEVER`, `OK` or `FAILED` (the picks before it stand, and `error` says why), with `finished`,
-`scorer`, `posts` compared and `links` held. It needs what the settings need (the weblog's `ADMIN` permission and an
+position, score, scorer}`; `score` is on the scale of its `scorer` (for example `tfidf-1`). A pick the weblog's
+pages would not show is left out of the page by the pages' own rule: its post is no longer public (unpublished,
+`noindex`, or its blog hidden or unlisted), its blog is no longer in `relatedBlogs`, or the weblog shows no other
+blogs at all. `total` still counts it. `lastRun` is the site's last match: `state` `NEVER`, `OK` or `FAILED` (the
+picks before it stand), with `finished`, `scorer`, `posts` compared and `links` held. On `FAILED`, `error` says why,
+and only to a site administrator (with a token, an `ADMIN`-role one), since it may carry the scorer's or the
+database's internals; anyone else sees the state alone. It needs what the settings need (the weblog's `ADMIN` permission and an
 `ADMIN` token). MCP: the `weblogs` `list_related_posts` action.
 
 ## Maintenance actions

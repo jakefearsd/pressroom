@@ -377,11 +377,10 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
         if (weblog == null || !weblog.mayShowOtherBlogs() || weblog.getRelatedWeblogIds().isEmpty()) {
             return List.of();
         }
-        Set<String> listed = weblog.getRelatedWeblogIds();
         List<WeblogEntry> shown = new ArrayList<>();
         for (Object matchId : nativeQuery(MATCHES_OF_ENTRY).setParameter(1, entry.getId()).getResultList()) {
             WeblogEntry match = weblogger.getWeblogEntryManager().getWeblogEntry((String) matchId);
-            if (DiscoveryEligibility.isEligible(match) && listed.contains(match.getWebsite().getId())) {
+            if (RelatedPostsManager.mayShow(weblog, match)) {
                 shown.add(match);
             }
         }

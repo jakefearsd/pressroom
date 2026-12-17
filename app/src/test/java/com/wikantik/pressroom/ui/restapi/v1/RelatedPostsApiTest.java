@@ -10,7 +10,12 @@ import com.wikantik.pressroom.business.related.RelatedRun;
 import com.wikantik.pressroom.business.related.ScorerUnavailableException;
 import com.wikantik.pressroom.business.related.Similarities;
 import com.wikantik.pressroom.business.related.SimilarityScorer;
+import com.wikantik.pressroom.business.UserManager;
+import com.wikantik.pressroom.pojos.ApiToken;
+import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
+import com.wikantik.pressroom.ui.restapi.auth.ApiPrincipal;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPermission;
@@ -176,8 +181,91 @@ class RelatedPostsApiTest {
         assertEquals(1, page.path("total").asInt());
         assertEquals(b1.getId(), page.path("items").get(0).path("relatedEntryId").asString());
         assertEquals("FAILED", page.path("lastRun").path("state").asString());
-        assertTrue(page.path("lastRun").path("error").asString().contains("model service down"),
-                page.path("lastRun").toString());
+        assertTrue(page.path("lastRun").path("error").isMissingNode(), "the reason is the site admin's: "
+                + page.path("lastRun"));
+        assertTrue(manager.getLastRun().error().contains("model service down"), "recorded, though not shown here");
+    }
+
+    /**
+     * The failure's text may carry the scorer's or the database's internals, and the run is the site's: only a
+     * site admin reads it, and with a token only an ADMIN-role one (the rule the weblog read applies to its
+     * settings-only fields). Every other caller sees FAILED alone.
+     */
+    @Test
+    void theFailureReasonIsReadOnlyByASiteAdmin() throws Exception {
+        Weblog a = blog("rlpa");
+        TestUtils.endSession(true);
+
+        assertEquals("disk full", failedRunAs(a, true, null).path("error").asString());
+        assertEquals("disk full", failedRunAs(a, true, ApiToken.Role.ADMIN).path("error").asString());
+        assertTrue(failedRunAs(a, true, ApiToken.Role.POST).path("error").isMissingNode());
+        JsonNode owner = failedRunAs(a, false, null);
+        assertEquals("FAILED", owner.path("state").asString());
+        assertTrue(owner.path("error").isMissingNode(), owner.toString());
+        assertTrue(failedRunAs(a, false, ApiToken.Role.ADMIN).path("error").isMissingNode());
+    }
+
+    // ------------------------------------------------------------ what pages leave out, the list leaves out
+
+    /**
+     * Another blog's post that stopped being public after the match (unpublished, or its blog hidden) is left
+     * out, and its title never reaches this blog's owner; {@code total} still counts the stored pick.
+     */
+    @Test
+    void aPickWhosePostIsNoLongerPublicIsLeftOutAndItsTitleNeverSent() throws Exception {
+        Weblog a = blog("rlpa");
+        Weblog b = blog("rlpb");
+        WeblogEntry a1 = entry(a, "rlp-a1", 2);
+        WeblogEntry b1 = entry(b, "rlp-b1", 1);
+        retitle(b1, "Quietly withdrawn draft");
+        relate(a, b);
+        score(a1, b1, 0.5);
+        TestUtils.endSession(true);
+        assertTrue(manager.match());
+        TestUtils.endSession(false);
+        assertTrue(listBody("rlpa").contains("Quietly withdrawn draft"), "shown while public");
+
+        setStatus(b1, PubStatus.DRAFT);
+        assertLeftOut("Quietly withdrawn draft");
+
+        setStatus(b1, PubStatus.PUBLISHED);
+        Weblog hidden = TestUtils.getManagedWebsite(b);
+        hidden.setVisible(Boolean.FALSE);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(hidden);
+        TestUtils.endSession(true);
+        assertLeftOut("Quietly withdrawn draft");
+    }
+
+    /** A blog no longer listed, and a blog whose pages may not show other blogs, offer nothing here either. */
+    @Test
+    void aPickOfABlogNoLongerListedOrOfABlogShowingNoOtherBlogsIsLeftOut() throws Exception {
+        Weblog a = blog("rlpa");
+        Weblog b = blog("rlpb");
+        Weblog c = blog("rlpc");
+        WeblogEntry a1 = entry(a, "rlp-a1", 2);
+        WeblogEntry b1 = entry(b, "rlp-b1", 1);
+        WeblogEntry c1 = entry(c, "rlp-c1", 1);
+        relate(a, b, c);
+        score(a1, b1, 0.5).score(a1, c1, 0.3);
+        TestUtils.endSession(true);
+        assertTrue(manager.match());
+        TestUtils.endSession(false);
+        assertEquals(2, list("rlpa", "").path("items").size());
+
+        relate(a, b);
+        TestUtils.endSession(true);
+        JsonNode unlisted = list("rlpa", "");
+        assertEquals(2, unlisted.path("total").asInt());
+        assertEquals(1, unlisted.path("items").size());
+        assertEquals(b1.getId(), unlisted.path("items").get(0).path("relatedEntryId").asString());
+
+        Weblog quiet = TestUtils.getManagedWebsite(a);
+        quiet.setShowMoreFromSite(Boolean.FALSE);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(quiet);
+        TestUtils.endSession(true);
+        JsonNode off = list("rlpa", "");
+        assertEquals(2, off.path("total").asInt());
+        assertEquals(0, off.path("items").size());
     }
 
     @Test
@@ -262,9 +350,71 @@ class RelatedPostsApiTest {
         return interceptor.preHandle(request, new MockHttpServletResponse(), handler);
     }
 
+    private void assertLeftOut(String title) throws Exception {
+        String body = listBody("rlpa");
+        JsonNode page = new ObjectMapper().readTree(body);
+        assertEquals(1, page.path("total").asInt(), body);
+        assertEquals(0, page.path("items").size(), body);
+        assertFalse(body.contains(title), body);
+    }
+
+    /** The last run, FAILED with a reason, as a site admin or not, with a token of {@code role} or a session. */
+    private JsonNode failedRunAs(Weblog weblog, boolean siteAdmin, ApiToken.Role role) throws Exception {
+        RelatedPostsManager failed = mock(RelatedPostsManager.class);
+        when(failed.getLastRun()).thenReturn(new RelatedRun(RelatedRun.State.FAILED, Instant.now(), "table-1", 3, 0,
+                "disk full"));
+        UserManager users = mock(UserManager.class);
+        when(users.checkPermission(any(GlobalPermission.class), any(User.class))).thenReturn(siteAdmin);
+        Weblogger tier = mock(Weblogger.class, delegatesTo(TestUtils.weblogger()));
+        doReturn(failed).when(tier).getRelatedPostsManager();
+        doReturn(users).when(tier).getUserManager();
+        SecurityContextHolder.clearContext();
+        if (role != null) {
+            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken("rlpuser", null,
+                    List.of());
+            auth.setDetails(new ApiPrincipal("rlpuser", null, role, "t1"));
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        }
+        try {
+            return new ObjectMapper().readTree(mvcOn(tier).perform(get("/v1/weblogs/rlpa/related-posts")
+                            .requestAttr("actionWeblog", weblog).requestAttr("authenticatedUser", user))
+                    .andReturn().getResponse().getContentAsString()).path("lastRun");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private String listBody(String handle) throws Exception {
+        try {
+            Weblog weblog = TestUtils.weblogger().getWeblogManager().getWeblogByHandle(handle, null);
+            return mvc.perform(get("/v1/weblogs/" + handle + "/related-posts").requestAttr("actionWeblog", weblog))
+                    .andReturn().getResponse().getContentAsString();
+        } finally {
+            TestUtils.endSession(false);
+        }
+    }
+
+    private static void retitle(WeblogEntry entry, String title) throws Exception {
+        WeblogEntry managed = TestUtils.weblogger().getWeblogEntryManager().getWeblogEntry(entry.getId());
+        managed.setTitle(title);
+        TestUtils.weblogger().getWeblogEntryManager().saveWeblogEntry(managed);
+        TestUtils.weblogger().flush();
+    }
+
+    private static void setStatus(WeblogEntry entry, PubStatus status) throws Exception {
+        WeblogEntry managed = TestUtils.weblogger().getWeblogEntryManager().getWeblogEntry(entry.getId());
+        managed.setStatus(status);
+        TestUtils.weblogger().getWeblogEntryManager().saveWeblogEntry(managed);
+        TestUtils.endSession(true);
+    }
+
     private static MockMvc mvcOn(RelatedPostsManager manager) {
         Weblogger tier = mock(Weblogger.class, delegatesTo(TestUtils.weblogger()));
         doReturn(manager).when(tier).getRelatedPostsManager();
+        return mvcOn(tier);
+    }
+
+    private static MockMvc mvcOn(Weblogger tier) {
         RelatedPostsApi api = new RelatedPostsApi();
         api.weblogger = tier;
         return MockMvcBuilders.standaloneSetup(api).setControllerAdvice(new ApiExceptionHandler()).build();

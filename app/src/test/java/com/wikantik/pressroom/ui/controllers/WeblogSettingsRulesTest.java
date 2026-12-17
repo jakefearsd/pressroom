@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The settings rules, without a request or a form: one bean in, the broken rules out. */
@@ -264,5 +266,35 @@ class WeblogSettingsRulesTest {
         when(weblogs.getWeblogByHandle("travel", null)).thenReturn(lower);
         assertEquals(List.of(), WeblogSettingsRules.check(bean, context));
         assertEquals(List.of("travel"), bean.getRelatedBlogs(), "the exact handle wins");
+    }
+
+    /** The refused handle is echoed, so a megabyte of it would come back: at most 100 characters. */
+    @Test
+    void aRefusedHandleIsEchoedAtMostOneHundredCharacters() {
+        WeblogConfigBean bean = valid();
+        bean.setRelatedBlogs(List.of("x".repeat(500)));
+        WeblogSettingsRules.Violation v = WeblogSettingsRules.check(bean, context).get(0);
+        assertEquals(WeblogSettingsRules.Reason.RELATED_BLOGS, v.reason());
+        assertTrue(v.args().get(0).length() <= 100, "echoed " + v.args().get(0).length() + " characters");
+        assertTrue(v.detail().length() < 200, v.detail());
+    }
+
+    /** Handles that miss the exact lookup are matched ignoring case against one read of the weblogs. */
+    @Test
+    void theWeblogsAreReadAtMostOncePerCheck() throws Exception {
+        Weblog one = new Weblog();
+        one.setId("one-id");
+        one.setHandle("One");
+        Weblog two = new Weblog();
+        two.setId("two-id");
+        two.setHandle("Two");
+        when(weblogs.getWeblogs(null, null, null, null, 0, -1)).thenReturn(List.of(one, two));
+        WeblogConfigBean bean = valid();
+        bean.setRelatedBlogs(List.of("one", "TWO"));
+
+        assertEquals(List.of(), WeblogSettingsRules.check(bean, context));
+
+        assertEquals(List.of("One", "Two"), bean.getRelatedBlogs());
+        verify(weblogs, times(1)).getWeblogs(null, null, null, null, 0, -1);
     }
 }

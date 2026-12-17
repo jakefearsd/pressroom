@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.business.related;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 
@@ -54,9 +55,21 @@ public interface RelatedPostsManager {
      * The stored picks for {@code entry}, best first, that a page may still
      * show: still eligible ({@code DiscoveryEligibility}) and on a blog the
      * entry's blog still lists. Empty when the entry's blog may not show other
-     * blogs ({@code Weblog.mayShowOtherBlogs()}) or lists none.
+     * blogs ({@code Weblog.mayShowOtherBlogs()}) or lists none. Each pick is
+     * judged by {@link #mayShow(Weblog, WeblogEntry)}.
      */
     List<WeblogEntry> picksFor(WeblogEntry entry) throws WebloggerException;
+
+    /**
+     * Whether {@code weblog}'s pages may still show the stored pick {@code match}: the weblog may
+     * show other blogs, the match is still eligible ({@code DiscoveryEligibility}), and its blog is
+     * still listed. The one rule for every reader of the picks (pages and the owner's list alike),
+     * so neither shows what the other leaves out.
+     */
+    static boolean mayShow(Weblog weblog, WeblogEntry match) {
+        return weblog.mayShowOtherBlogs() && DiscoveryEligibility.isEligible(match)
+                && weblog.getRelatedWeblogIds().contains(match.getWebsite().getId());
+    }
 
     /** The stored picks of {@code weblog}'s posts: newest post first, then by position. */
     List<StoredPick> getPicks(Weblog weblog, int offset, int limit) throws WebloggerException;
