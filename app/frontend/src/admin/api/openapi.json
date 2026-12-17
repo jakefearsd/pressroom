@@ -119,6 +119,9 @@
   }, {
     "name" : "Weblog creation",
     "description" : "Creating a weblog; the caller becomes its owner."
+  }, {
+    "name" : "Related posts",
+    "description" : "The posts of related blogs picked to show under a weblog's posts, for its owner."
   } ],
   "paths" : {
     "/v1/weblogs/{handle}/stylesheet" : {
@@ -3356,7 +3359,7 @@
     "/v1/weblogs/{handle}" : {
       "get" : {
         "tags" : [ "Weblog" ],
-        "description" : "One weblog, readable by any member and by read-role tokens. For a caller below weblog admin (or with a token below the ADMIN role) the settings-only fields are absent: emailAddress, creatorUserName, businessId, placeType, placeLocality, placeRegion, placeCountry, placeLat, placeLng and bookingUrl.",
+        "description" : "One weblog, readable by any member and by read-role tokens. For a caller below weblog admin (or with a token below the ADMIN role) the settings-only fields are absent: emailAddress, creatorUserName, businessId, placeType, placeLocality, placeRegion, placeCountry, placeLat, placeLng, bookingUrl and relatedBlogs.",
         "operationId" : "weblogsGet",
         "parameters" : [ {
           "name" : "handle",
@@ -5056,6 +5059,64 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SubmissionPage"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "The request failed: a problem detail (RFC 9457) whose code says why.",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/weblogs/{handle}/related-posts" : {
+      "get" : {
+        "tags" : [ "Related posts" ],
+        "summary" : "The posts of related blogs picked for this weblog's posts.",
+        "description" : "Each stored pick, newest post of this weblog first, then by position, with the site's last match. A pick whose post is no longer public (unpublished, noindex, or its blog hidden or unlisted) is left out of the page, as pages leave it out; total still counts it.",
+        "operationId" : "relatedPostsList",
+        "parameters" : [ {
+          "name" : "offset",
+          "in" : "query",
+          "description" : "How many picks to skip. Default 0.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "description" : "The page size: default 50, at most 200.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "handle",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RelatedPostPage"
                 }
               }
             }
@@ -6809,6 +6870,13 @@
           "bookingUrl" : {
             "type" : "string"
           },
+          "relatedBlogs" : {
+            "type" : "array",
+            "description" : "Handles of the site's blogs this blog names as related, in handle order: posts here may link to fitting posts on them, chosen automatically. A listed blog that was hidden or unlisted since stays listed and offers nothing; a deleted one is gone. Absent for a caller below weblog admin.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "absoluteUrl" : {
             "type" : "string",
             "description" : "The weblog's absolute web address, as readers reach it (its custom domain when it has one); absent when it cannot be built."
@@ -8349,6 +8417,13 @@
             "type" : "string",
             "description" : "Id of a public image in this blog's media that browsers show as the site's favicon (the browser tab and bookmark icon), on every theme. An image that is no longer usable when a page is drawn falls back to the default icon. Remove with clear."
           },
+          "relatedBlogs" : {
+            "type" : "array",
+            "description" : "Handles of the site's blogs to name as related, at most 10, replacing the list; [] removes them all. Each must be a public, listed blog of this site other than this one (case is ignored, repeats count once); a blog already listed may be sent back even if it was hidden since. Not in clear.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "theme" : {
             "type" : "string",
             "description" : "A shared theme id, for example journal: required on create; on update it switches the blog to that theme. A wrong one answers with the ones offered. Custom themes are managed in the admin UI. Not clearable."
@@ -8912,6 +8987,124 @@
           }
         },
         "required" : [ "id", "unread" ]
+      },
+      "RelatedMatchRun" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string",
+            "description" : "NEVER (no match has run yet), OK (the last match stored its picks) or FAILED (the last match failed and the picks before it stand).",
+            "enum" : [ "NEVER", "OK", "FAILED" ]
+          },
+          "finished" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When it ended; absent before the first."
+          },
+          "scorer" : {
+            "type" : "string",
+            "description" : "The scorer it ran with; absent before the first."
+          },
+          "posts" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many posts of the site it compared."
+          },
+          "links" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many picks the site holds since it ended."
+          },
+          "error" : {
+            "type" : "string",
+            "description" : "Why it failed; present only when state is FAILED."
+          }
+        },
+        "required" : [ "links", "posts", "state" ]
+      },
+      "RelatedPost" : {
+        "type" : "object",
+        "properties" : {
+          "entryId" : {
+            "type" : "string",
+            "description" : "The id of this weblog's post the pick is offered under."
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "That post's title, plain text."
+          },
+          "anchor" : {
+            "type" : "string",
+            "description" : "That post's anchor (its URL slug)."
+          },
+          "relatedWeblog" : {
+            "type" : "string",
+            "description" : "The handle of the related blog the picked post belongs to."
+          },
+          "relatedEntryId" : {
+            "type" : "string",
+            "description" : "The picked post's id."
+          },
+          "relatedTitle" : {
+            "type" : "string",
+            "description" : "The picked post's title, plain text."
+          },
+          "relatedUrl" : {
+            "type" : "string",
+            "description" : "The picked post's absolute address."
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Its place among this post's picks, 0 the best; a page shows the first two it may."
+          },
+          "score" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "How alike the two posts are, on the scale of the scorer that picked it."
+          },
+          "scorer" : {
+            "type" : "string",
+            "description" : "The scorer that picked it, for example tfidf-1."
+          }
+        },
+        "required" : [ "anchor", "entryId", "position", "relatedEntryId", "relatedTitle", "relatedUrl", "relatedWeblog", "score", "scorer", "title" ]
+      },
+      "RelatedPostPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "This page of the list.",
+            "items" : {
+              "$ref" : "#/components/schemas/RelatedPost"
+            }
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many items before this page were skipped: the offset asked for."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The page size asked for, after the cap of 200."
+          },
+          "hasMore" : {
+            "type" : "boolean",
+            "description" : "True while items remain beyond this page: page until it is false, not until a short page arrives."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many picks are stored for this weblog's posts, across every page."
+          },
+          "lastRun" : {
+            "$ref" : "#/components/schemas/RelatedMatchRun",
+            "description" : "How the site's last match went."
+          }
+        },
+        "required" : [ "hasMore", "items", "lastRun", "limit", "offset", "total" ]
       },
       "RevisionView" : {
         "type" : "object",
@@ -10080,7 +10273,7 @@
           "code" : {
             "type" : "string",
             "description" : "A stable, case-sensitive code to branch on, refining type. Codes are never renamed or removed, but new ones are added: treat one you do not know by its type and status.",
-            "x-extensible-enum" : [ "request.invalid", "request.invalidFields", "request.malformedBody", "parameter.notWholeNumber", "parameter.notNumber", "parameter.notBoolean", "parameter.invalidValue", "paging.invalidRange", "auth.unauthorized", "auth.forbidden", "resource.notFound", "request.notAcceptable", "resource.conflict", "entry.changed", "page.changed", "weblog.changed", "menu.changed", "template.changed", "stylesheet.changed", "request.tooLarge", "request.unsupportedMediaType", "request.throttled", "server.internalError", "upstream.failure", "server.busy", "entry.notFound", "page.notFound", "revision.notFound", "weblog.notFound", "auth.notAuthenticated", "entry.trashed", "entry.alreadyTrashed", "entry.notInTrash", "entry.deleteForeverNeedsTrash", "entry.notChangeable", "entry.needsPublishRights", "entry.needsSiteAdmin", "newsletter.notPublished", "newsletter.alreadySent", "newsletter.noList", "newsletter.notConfigured", "newsletter.sendFailed", "newsletter.sentButNotRecorded", "page.trashed", "page.alreadyTrashed", "page.notInTrash", "page.deleteForeverNeedsTrash", "revision.tooMany", "field.required", "field.blank", "field.tooLong", "field.updateOnly", "revisionNote.onCreate", "status.unknown", "entry.trashStatusNotWritable", "page.trashStatusNotWritable", "page.statusFilterInvalid", "entry.expectedContentHashInvalid", "page.expectedContentHashInvalid", "fields.unknown", "fields.unknownMany", "edits.withText", "edits.tooMany", "edits.empty", "edits.noFind", "edits.noReplace", "edits.findNotMatched", "edits.ambiguous", "edits.onCreate", "edits.previewNeedsEntry", "anchor.immutable", "anchor.invalidForm", "anchor.heldByTrashedEntry", "anchor.inUse", "pubTime.requiredForScheduled", "pubTime.invalid", "eventTime.invalid", "eventEnd.beforeStart", "jsonLdType.unknown", "geo.outOfRange", "strand.idNotStrandPage", "pinned.tooMany", "category.unknown", "image.notPublic", "canonicalUrl.notAbsolute", "clear.notClearable", "clear.togetherOnly", "clear.setAndCleared", "upload.disabled", "upload.tooLarge", "image.altWithoutUrl", "image.urlAndId", "image.urlAndClear", "image.scanRefused", "image.tooManyBodyImages", "image.directoryPrivate", "image.importBudgetExhausted", "image.importFailed", "strand.entriesRequired", "strand.flagNotSet", "strand.tooMany", "strand.postInAnotherStrand", "strand.postListedTwice", "strand.postUnknown", "strand.sitePage", "strand.hasParts", "navOrder.negative", "slug.reserved", "slug.hasSlash", "slug.invalidCharacter", "slug.heldByTrashedPage", "slug.inUse", "parameter.aliasConflict", "auth.passwordNotAcceptedHere", "auth.passwordRejected", "csrf.invalid", "auth.noPermission", "auth.apiNotAllowed", "token.notAdminScoped", "token.readOnly", "token.weblogScopedRoute", "token.mintRefused", "token.managementNeedsPassword", "token.notFound", "token.weblogNotMember", "token.expiryNotInFuture", "token.expiryTooFar", "token.roleUnknown", "mcp.tokenRequired", "mcp.actionMissing", "mcp.actionUnknown", "mcp.argumentNotApplicable", "mcp.argumentMissing", "mcp.argumentNotObject", "mcp.argumentNotPathSegment", "account.adminManagedInAdminUi", "account.agentManagedInAdminUi", "setting.managedInAdminUi", "user.notFound", "user.nameInUse", "user.nameHasDisallowedCharacters", "user.emailRequired", "user.emailInvalid", "user.emailUiOnly", "user.mailNotConfigured", "user.passwordLinkNotSent", "user.notAPerson", "user.ssoBound", "user.writerSsoOnly", "user.passwordLinkFailed", "config.propertiesRequired", "config.propertyNameRequired", "config.propertyUnknown", "config.valueNull", "config.outOfRange", "config.notBoolean", "config.notInteger", "config.notNumber", "config.aboveUploadCap", "config.frontDoorSiteSpace", "config.frontDoorPageUnpublished", "config.frontDoorBothSet", "config.privacyPageUnpublished", "field.notFinite", "field.notUuid", "media.fileRequired", "media.importRefused", "media.replaceRefused", "media.notFound", "media.nameInUse", "media.notCroppable", "media.cropOutside", "media.cropSizeInvalid", "media.cropStale", "directory.nameInvalid", "directory.notFound", "directory.nameReserved", "directory.nameInUse", "directory.isDefault", "directory.notEmpty", "focal.outOfRange", "focal.pairOnly", "category.notFound", "category.nameInUse", "category.imageInvalid", "category.nameInvalid", "category.lastOne", "category.moveToSelf", "category.moveTargetNotFound", "category.hasEntries", "comment.notFound", "comment.statusNotSettable", "comment.statusUnknown", "comment.deletedByAuthor", "comment.replyNotSignedIn", "comment.replyNoPermission", "comment.replyAccountDisabled", "comment.replyParentUnknown", "comment.replyEntryClosed", "comment.replyCommentsOff", "comment.replyCustomDomain", "comment.replyEmptyBody", "comment.replyBodyTooLong", "comment.replyNotAccepted", "comment.replyRateLimited", "redirect.notFound", "redirect.pathNotRelative", "redirect.pathHasQuery", "redirect.pathHasBackslash", "redirect.pathHasControlCharacters", "redirect.targetIsSource", "redirect.sourceInUse", "redirect.sourceIsTarget", "redirect.targetRedirected", "redirect.weblogRequired", "redirect.pathRequired", "audit.trashedNotCovered", "traffic.periodUnknown", "theme.customNotAllowed", "theme.notOffered", "weblog.creationDisabled", "weblog.oneBlogLimit", "weblog.emailRequired", "locale.invalid", "timeZone.invalid", "handle.invalid", "handle.reserved", "handle.inUse", "handle.heldBySitePage", "entryDisplayCount.outOfRange", "entryOrder.invalid", "pageWidth.invalid", "business.unknown", "business.notFound", "business.inUse", "businessType.unknown", "field.notPublicUrl", "telephone.invalid", "email.invalid", "sameAs.tooMany", "tags.tooMany", "sameAs.entryInvalid", "frontPage.invalid", "privacyPage.invalid", "sitePalette.invalid", "siteTypePair.invalid", "siteHeader.invalid", "siteDensity.invalid", "siteImages.invalid", "siteLogo.invalid", "favicon.invalid", "placeType.invalid", "placeLocality.required", "placeCountry.invalid", "placeLat.invalid", "placeLng.invalid", "bookingUrl.invalid", "customDomain.malformed", "customDomain.siteHost", "customDomain.inUse", "customDomain.uncheckable", "auth.sessionOnly", "template.notFound", "template.nameInUse", "template.required", "template.actionUnavailable", "stylesheet.notFound", "stylesheet.customTheme", "theme.customisationDisabled", "member.notFound", "member.userUnknown", "member.readerAccount", "member.levelInvalid", "member.groupBloggingOff", "member.selfChange", "member.lastAdmin", "submission.notFound", "agent.notFound", "password.tooShort", "profile.currentPasswordWrong", "user.ssoAdmin", "user.cantDisableSelf", "user.cantChangeOwnRole", "user.ownPasswordUseProfile", "userWeblogs.weblogUnknown", "menu.tooMany", "menuItem.kindUnknown", "menuItem.fieldNotForKind", "menuItem.pageUnknown", "menuItem.categoryUnknown", "menuItem.urlInvalid", "parent.invalid", "parent.tooDeep", "menuItem.childrenNotPage", "maintenance.running", "http.error" ]
+            "x-extensible-enum" : [ "request.invalid", "request.invalidFields", "request.malformedBody", "parameter.notWholeNumber", "parameter.notNumber", "parameter.notBoolean", "parameter.invalidValue", "paging.invalidRange", "auth.unauthorized", "auth.forbidden", "resource.notFound", "request.notAcceptable", "resource.conflict", "entry.changed", "page.changed", "weblog.changed", "menu.changed", "template.changed", "stylesheet.changed", "request.tooLarge", "request.unsupportedMediaType", "request.throttled", "server.internalError", "upstream.failure", "server.busy", "entry.notFound", "page.notFound", "revision.notFound", "weblog.notFound", "auth.notAuthenticated", "entry.trashed", "entry.alreadyTrashed", "entry.notInTrash", "entry.deleteForeverNeedsTrash", "entry.notChangeable", "entry.needsPublishRights", "entry.needsSiteAdmin", "newsletter.notPublished", "newsletter.alreadySent", "newsletter.noList", "newsletter.notConfigured", "newsletter.sendFailed", "newsletter.sentButNotRecorded", "page.trashed", "page.alreadyTrashed", "page.notInTrash", "page.deleteForeverNeedsTrash", "revision.tooMany", "field.required", "field.blank", "field.tooLong", "field.updateOnly", "revisionNote.onCreate", "status.unknown", "entry.trashStatusNotWritable", "page.trashStatusNotWritable", "page.statusFilterInvalid", "entry.expectedContentHashInvalid", "page.expectedContentHashInvalid", "fields.unknown", "fields.unknownMany", "edits.withText", "edits.tooMany", "edits.empty", "edits.noFind", "edits.noReplace", "edits.findNotMatched", "edits.ambiguous", "edits.onCreate", "edits.previewNeedsEntry", "anchor.immutable", "anchor.invalidForm", "anchor.heldByTrashedEntry", "anchor.inUse", "pubTime.requiredForScheduled", "pubTime.invalid", "eventTime.invalid", "eventEnd.beforeStart", "jsonLdType.unknown", "geo.outOfRange", "strand.idNotStrandPage", "pinned.tooMany", "category.unknown", "image.notPublic", "canonicalUrl.notAbsolute", "clear.notClearable", "clear.togetherOnly", "clear.setAndCleared", "upload.disabled", "upload.tooLarge", "image.altWithoutUrl", "image.urlAndId", "image.urlAndClear", "image.scanRefused", "image.tooManyBodyImages", "image.directoryPrivate", "image.importBudgetExhausted", "image.importFailed", "strand.entriesRequired", "strand.flagNotSet", "strand.tooMany", "strand.postInAnotherStrand", "strand.postListedTwice", "strand.postUnknown", "strand.sitePage", "strand.hasParts", "navOrder.negative", "slug.reserved", "slug.hasSlash", "slug.invalidCharacter", "slug.heldByTrashedPage", "slug.inUse", "parameter.aliasConflict", "auth.passwordNotAcceptedHere", "auth.passwordRejected", "csrf.invalid", "auth.noPermission", "auth.apiNotAllowed", "token.notAdminScoped", "token.readOnly", "token.weblogScopedRoute", "token.mintRefused", "token.managementNeedsPassword", "token.notFound", "token.weblogNotMember", "token.expiryNotInFuture", "token.expiryTooFar", "token.roleUnknown", "mcp.tokenRequired", "mcp.actionMissing", "mcp.actionUnknown", "mcp.argumentNotApplicable", "mcp.argumentMissing", "mcp.argumentNotObject", "mcp.argumentNotPathSegment", "account.adminManagedInAdminUi", "account.agentManagedInAdminUi", "setting.managedInAdminUi", "user.notFound", "user.nameInUse", "user.nameHasDisallowedCharacters", "user.emailRequired", "user.emailInvalid", "user.emailUiOnly", "user.mailNotConfigured", "user.passwordLinkNotSent", "user.notAPerson", "user.ssoBound", "user.writerSsoOnly", "user.passwordLinkFailed", "config.propertiesRequired", "config.propertyNameRequired", "config.propertyUnknown", "config.valueNull", "config.outOfRange", "config.notBoolean", "config.notInteger", "config.notNumber", "config.aboveUploadCap", "config.frontDoorSiteSpace", "config.frontDoorPageUnpublished", "config.frontDoorBothSet", "config.privacyPageUnpublished", "field.notFinite", "field.notUuid", "media.fileRequired", "media.importRefused", "media.replaceRefused", "media.notFound", "media.nameInUse", "media.notCroppable", "media.cropOutside", "media.cropSizeInvalid", "media.cropStale", "directory.nameInvalid", "directory.notFound", "directory.nameReserved", "directory.nameInUse", "directory.isDefault", "directory.notEmpty", "focal.outOfRange", "focal.pairOnly", "category.notFound", "category.nameInUse", "category.imageInvalid", "category.nameInvalid", "category.lastOne", "category.moveToSelf", "category.moveTargetNotFound", "category.hasEntries", "comment.notFound", "comment.statusNotSettable", "comment.statusUnknown", "comment.deletedByAuthor", "comment.replyNotSignedIn", "comment.replyNoPermission", "comment.replyAccountDisabled", "comment.replyParentUnknown", "comment.replyEntryClosed", "comment.replyCommentsOff", "comment.replyCustomDomain", "comment.replyEmptyBody", "comment.replyBodyTooLong", "comment.replyNotAccepted", "comment.replyRateLimited", "redirect.notFound", "redirect.pathNotRelative", "redirect.pathHasQuery", "redirect.pathHasBackslash", "redirect.pathHasControlCharacters", "redirect.targetIsSource", "redirect.sourceInUse", "redirect.sourceIsTarget", "redirect.targetRedirected", "redirect.weblogRequired", "redirect.pathRequired", "audit.trashedNotCovered", "traffic.periodUnknown", "theme.customNotAllowed", "theme.notOffered", "weblog.creationDisabled", "weblog.oneBlogLimit", "weblog.emailRequired", "locale.invalid", "timeZone.invalid", "handle.invalid", "handle.reserved", "handle.inUse", "handle.heldBySitePage", "entryDisplayCount.outOfRange", "entryOrder.invalid", "pageWidth.invalid", "business.unknown", "business.notFound", "business.inUse", "businessType.unknown", "field.notPublicUrl", "telephone.invalid", "email.invalid", "sameAs.tooMany", "tags.tooMany", "sameAs.entryInvalid", "frontPage.invalid", "privacyPage.invalid", "sitePalette.invalid", "siteTypePair.invalid", "siteHeader.invalid", "siteDensity.invalid", "siteImages.invalid", "siteLogo.invalid", "favicon.invalid", "placeType.invalid", "placeLocality.required", "placeCountry.invalid", "placeLat.invalid", "placeLng.invalid", "bookingUrl.invalid", "customDomain.malformed", "customDomain.siteHost", "customDomain.inUse", "customDomain.uncheckable", "relatedBlogs.unknown", "relatedBlogs.tooMany", "relatedBlogs.self", "auth.sessionOnly", "template.notFound", "template.nameInUse", "template.required", "template.actionUnavailable", "stylesheet.notFound", "stylesheet.customTheme", "theme.customisationDisabled", "member.notFound", "member.userUnknown", "member.readerAccount", "member.levelInvalid", "member.groupBloggingOff", "member.selfChange", "member.lastAdmin", "submission.notFound", "agent.notFound", "password.tooShort", "profile.currentPasswordWrong", "user.ssoAdmin", "user.cantDisableSelf", "user.cantChangeOwnRole", "user.ownPasswordUseProfile", "userWeblogs.weblogUnknown", "menu.tooMany", "menuItem.kindUnknown", "menuItem.fieldNotForKind", "menuItem.pageUnknown", "menuItem.categoryUnknown", "menuItem.urlInvalid", "parent.invalid", "parent.tooDeep", "menuItem.childrenNotPage", "maintenance.running", "http.error" ]
           }
         },
         "required" : [ "code", "status", "title", "type" ]
@@ -10100,7 +10293,7 @@
           "code" : {
             "type" : "string",
             "description" : "A stable, case-sensitive code to branch on, refining type. Codes are never renamed or removed, but new ones are added: treat one you do not know by its type and status.",
-            "x-extensible-enum" : [ "request.invalid", "request.invalidFields", "request.malformedBody", "parameter.notWholeNumber", "parameter.notNumber", "parameter.notBoolean", "parameter.invalidValue", "paging.invalidRange", "auth.unauthorized", "auth.forbidden", "resource.notFound", "request.notAcceptable", "resource.conflict", "entry.changed", "page.changed", "weblog.changed", "menu.changed", "template.changed", "stylesheet.changed", "request.tooLarge", "request.unsupportedMediaType", "request.throttled", "server.internalError", "upstream.failure", "server.busy", "entry.notFound", "page.notFound", "revision.notFound", "weblog.notFound", "auth.notAuthenticated", "entry.trashed", "entry.alreadyTrashed", "entry.notInTrash", "entry.deleteForeverNeedsTrash", "entry.notChangeable", "entry.needsPublishRights", "entry.needsSiteAdmin", "newsletter.notPublished", "newsletter.alreadySent", "newsletter.noList", "newsletter.notConfigured", "newsletter.sendFailed", "newsletter.sentButNotRecorded", "page.trashed", "page.alreadyTrashed", "page.notInTrash", "page.deleteForeverNeedsTrash", "revision.tooMany", "field.required", "field.blank", "field.tooLong", "field.updateOnly", "revisionNote.onCreate", "status.unknown", "entry.trashStatusNotWritable", "page.trashStatusNotWritable", "page.statusFilterInvalid", "entry.expectedContentHashInvalid", "page.expectedContentHashInvalid", "fields.unknown", "fields.unknownMany", "edits.withText", "edits.tooMany", "edits.empty", "edits.noFind", "edits.noReplace", "edits.findNotMatched", "edits.ambiguous", "edits.onCreate", "edits.previewNeedsEntry", "anchor.immutable", "anchor.invalidForm", "anchor.heldByTrashedEntry", "anchor.inUse", "pubTime.requiredForScheduled", "pubTime.invalid", "eventTime.invalid", "eventEnd.beforeStart", "jsonLdType.unknown", "geo.outOfRange", "strand.idNotStrandPage", "pinned.tooMany", "category.unknown", "image.notPublic", "canonicalUrl.notAbsolute", "clear.notClearable", "clear.togetherOnly", "clear.setAndCleared", "upload.disabled", "upload.tooLarge", "image.altWithoutUrl", "image.urlAndId", "image.urlAndClear", "image.scanRefused", "image.tooManyBodyImages", "image.directoryPrivate", "image.importBudgetExhausted", "image.importFailed", "strand.entriesRequired", "strand.flagNotSet", "strand.tooMany", "strand.postInAnotherStrand", "strand.postListedTwice", "strand.postUnknown", "strand.sitePage", "strand.hasParts", "navOrder.negative", "slug.reserved", "slug.hasSlash", "slug.invalidCharacter", "slug.heldByTrashedPage", "slug.inUse", "parameter.aliasConflict", "auth.passwordNotAcceptedHere", "auth.passwordRejected", "csrf.invalid", "auth.noPermission", "auth.apiNotAllowed", "token.notAdminScoped", "token.readOnly", "token.weblogScopedRoute", "token.mintRefused", "token.managementNeedsPassword", "token.notFound", "token.weblogNotMember", "token.expiryNotInFuture", "token.expiryTooFar", "token.roleUnknown", "mcp.tokenRequired", "mcp.actionMissing", "mcp.actionUnknown", "mcp.argumentNotApplicable", "mcp.argumentMissing", "mcp.argumentNotObject", "mcp.argumentNotPathSegment", "account.adminManagedInAdminUi", "account.agentManagedInAdminUi", "setting.managedInAdminUi", "user.notFound", "user.nameInUse", "user.nameHasDisallowedCharacters", "user.emailRequired", "user.emailInvalid", "user.emailUiOnly", "user.mailNotConfigured", "user.passwordLinkNotSent", "user.notAPerson", "user.ssoBound", "user.writerSsoOnly", "user.passwordLinkFailed", "config.propertiesRequired", "config.propertyNameRequired", "config.propertyUnknown", "config.valueNull", "config.outOfRange", "config.notBoolean", "config.notInteger", "config.notNumber", "config.aboveUploadCap", "config.frontDoorSiteSpace", "config.frontDoorPageUnpublished", "config.frontDoorBothSet", "config.privacyPageUnpublished", "field.notFinite", "field.notUuid", "media.fileRequired", "media.importRefused", "media.replaceRefused", "media.notFound", "media.nameInUse", "media.notCroppable", "media.cropOutside", "media.cropSizeInvalid", "media.cropStale", "directory.nameInvalid", "directory.notFound", "directory.nameReserved", "directory.nameInUse", "directory.isDefault", "directory.notEmpty", "focal.outOfRange", "focal.pairOnly", "category.notFound", "category.nameInUse", "category.imageInvalid", "category.nameInvalid", "category.lastOne", "category.moveToSelf", "category.moveTargetNotFound", "category.hasEntries", "comment.notFound", "comment.statusNotSettable", "comment.statusUnknown", "comment.deletedByAuthor", "comment.replyNotSignedIn", "comment.replyNoPermission", "comment.replyAccountDisabled", "comment.replyParentUnknown", "comment.replyEntryClosed", "comment.replyCommentsOff", "comment.replyCustomDomain", "comment.replyEmptyBody", "comment.replyBodyTooLong", "comment.replyNotAccepted", "comment.replyRateLimited", "redirect.notFound", "redirect.pathNotRelative", "redirect.pathHasQuery", "redirect.pathHasBackslash", "redirect.pathHasControlCharacters", "redirect.targetIsSource", "redirect.sourceInUse", "redirect.sourceIsTarget", "redirect.targetRedirected", "redirect.weblogRequired", "redirect.pathRequired", "audit.trashedNotCovered", "traffic.periodUnknown", "theme.customNotAllowed", "theme.notOffered", "weblog.creationDisabled", "weblog.oneBlogLimit", "weblog.emailRequired", "locale.invalid", "timeZone.invalid", "handle.invalid", "handle.reserved", "handle.inUse", "handle.heldBySitePage", "entryDisplayCount.outOfRange", "entryOrder.invalid", "pageWidth.invalid", "business.unknown", "business.notFound", "business.inUse", "businessType.unknown", "field.notPublicUrl", "telephone.invalid", "email.invalid", "sameAs.tooMany", "tags.tooMany", "sameAs.entryInvalid", "frontPage.invalid", "privacyPage.invalid", "sitePalette.invalid", "siteTypePair.invalid", "siteHeader.invalid", "siteDensity.invalid", "siteImages.invalid", "siteLogo.invalid", "favicon.invalid", "placeType.invalid", "placeLocality.required", "placeCountry.invalid", "placeLat.invalid", "placeLng.invalid", "bookingUrl.invalid", "customDomain.malformed", "customDomain.siteHost", "customDomain.inUse", "customDomain.uncheckable", "auth.sessionOnly", "template.notFound", "template.nameInUse", "template.required", "template.actionUnavailable", "stylesheet.notFound", "stylesheet.customTheme", "theme.customisationDisabled", "member.notFound", "member.userUnknown", "member.readerAccount", "member.levelInvalid", "member.groupBloggingOff", "member.selfChange", "member.lastAdmin", "submission.notFound", "agent.notFound", "password.tooShort", "profile.currentPasswordWrong", "user.ssoAdmin", "user.cantDisableSelf", "user.cantChangeOwnRole", "user.ownPasswordUseProfile", "userWeblogs.weblogUnknown", "menu.tooMany", "menuItem.kindUnknown", "menuItem.fieldNotForKind", "menuItem.pageUnknown", "menuItem.categoryUnknown", "menuItem.urlInvalid", "parent.invalid", "parent.tooDeep", "menuItem.childrenNotPage", "maintenance.running", "http.error" ]
+            "x-extensible-enum" : [ "request.invalid", "request.invalidFields", "request.malformedBody", "parameter.notWholeNumber", "parameter.notNumber", "parameter.notBoolean", "parameter.invalidValue", "paging.invalidRange", "auth.unauthorized", "auth.forbidden", "resource.notFound", "request.notAcceptable", "resource.conflict", "entry.changed", "page.changed", "weblog.changed", "menu.changed", "template.changed", "stylesheet.changed", "request.tooLarge", "request.unsupportedMediaType", "request.throttled", "server.internalError", "upstream.failure", "server.busy", "entry.notFound", "page.notFound", "revision.notFound", "weblog.notFound", "auth.notAuthenticated", "entry.trashed", "entry.alreadyTrashed", "entry.notInTrash", "entry.deleteForeverNeedsTrash", "entry.notChangeable", "entry.needsPublishRights", "entry.needsSiteAdmin", "newsletter.notPublished", "newsletter.alreadySent", "newsletter.noList", "newsletter.notConfigured", "newsletter.sendFailed", "newsletter.sentButNotRecorded", "page.trashed", "page.alreadyTrashed", "page.notInTrash", "page.deleteForeverNeedsTrash", "revision.tooMany", "field.required", "field.blank", "field.tooLong", "field.updateOnly", "revisionNote.onCreate", "status.unknown", "entry.trashStatusNotWritable", "page.trashStatusNotWritable", "page.statusFilterInvalid", "entry.expectedContentHashInvalid", "page.expectedContentHashInvalid", "fields.unknown", "fields.unknownMany", "edits.withText", "edits.tooMany", "edits.empty", "edits.noFind", "edits.noReplace", "edits.findNotMatched", "edits.ambiguous", "edits.onCreate", "edits.previewNeedsEntry", "anchor.immutable", "anchor.invalidForm", "anchor.heldByTrashedEntry", "anchor.inUse", "pubTime.requiredForScheduled", "pubTime.invalid", "eventTime.invalid", "eventEnd.beforeStart", "jsonLdType.unknown", "geo.outOfRange", "strand.idNotStrandPage", "pinned.tooMany", "category.unknown", "image.notPublic", "canonicalUrl.notAbsolute", "clear.notClearable", "clear.togetherOnly", "clear.setAndCleared", "upload.disabled", "upload.tooLarge", "image.altWithoutUrl", "image.urlAndId", "image.urlAndClear", "image.scanRefused", "image.tooManyBodyImages", "image.directoryPrivate", "image.importBudgetExhausted", "image.importFailed", "strand.entriesRequired", "strand.flagNotSet", "strand.tooMany", "strand.postInAnotherStrand", "strand.postListedTwice", "strand.postUnknown", "strand.sitePage", "strand.hasParts", "navOrder.negative", "slug.reserved", "slug.hasSlash", "slug.invalidCharacter", "slug.heldByTrashedPage", "slug.inUse", "parameter.aliasConflict", "auth.passwordNotAcceptedHere", "auth.passwordRejected", "csrf.invalid", "auth.noPermission", "auth.apiNotAllowed", "token.notAdminScoped", "token.readOnly", "token.weblogScopedRoute", "token.mintRefused", "token.managementNeedsPassword", "token.notFound", "token.weblogNotMember", "token.expiryNotInFuture", "token.expiryTooFar", "token.roleUnknown", "mcp.tokenRequired", "mcp.actionMissing", "mcp.actionUnknown", "mcp.argumentNotApplicable", "mcp.argumentMissing", "mcp.argumentNotObject", "mcp.argumentNotPathSegment", "account.adminManagedInAdminUi", "account.agentManagedInAdminUi", "setting.managedInAdminUi", "user.notFound", "user.nameInUse", "user.nameHasDisallowedCharacters", "user.emailRequired", "user.emailInvalid", "user.emailUiOnly", "user.mailNotConfigured", "user.passwordLinkNotSent", "user.notAPerson", "user.ssoBound", "user.writerSsoOnly", "user.passwordLinkFailed", "config.propertiesRequired", "config.propertyNameRequired", "config.propertyUnknown", "config.valueNull", "config.outOfRange", "config.notBoolean", "config.notInteger", "config.notNumber", "config.aboveUploadCap", "config.frontDoorSiteSpace", "config.frontDoorPageUnpublished", "config.frontDoorBothSet", "config.privacyPageUnpublished", "field.notFinite", "field.notUuid", "media.fileRequired", "media.importRefused", "media.replaceRefused", "media.notFound", "media.nameInUse", "media.notCroppable", "media.cropOutside", "media.cropSizeInvalid", "media.cropStale", "directory.nameInvalid", "directory.notFound", "directory.nameReserved", "directory.nameInUse", "directory.isDefault", "directory.notEmpty", "focal.outOfRange", "focal.pairOnly", "category.notFound", "category.nameInUse", "category.imageInvalid", "category.nameInvalid", "category.lastOne", "category.moveToSelf", "category.moveTargetNotFound", "category.hasEntries", "comment.notFound", "comment.statusNotSettable", "comment.statusUnknown", "comment.deletedByAuthor", "comment.replyNotSignedIn", "comment.replyNoPermission", "comment.replyAccountDisabled", "comment.replyParentUnknown", "comment.replyEntryClosed", "comment.replyCommentsOff", "comment.replyCustomDomain", "comment.replyEmptyBody", "comment.replyBodyTooLong", "comment.replyNotAccepted", "comment.replyRateLimited", "redirect.notFound", "redirect.pathNotRelative", "redirect.pathHasQuery", "redirect.pathHasBackslash", "redirect.pathHasControlCharacters", "redirect.targetIsSource", "redirect.sourceInUse", "redirect.sourceIsTarget", "redirect.targetRedirected", "redirect.weblogRequired", "redirect.pathRequired", "audit.trashedNotCovered", "traffic.periodUnknown", "theme.customNotAllowed", "theme.notOffered", "weblog.creationDisabled", "weblog.oneBlogLimit", "weblog.emailRequired", "locale.invalid", "timeZone.invalid", "handle.invalid", "handle.reserved", "handle.inUse", "handle.heldBySitePage", "entryDisplayCount.outOfRange", "entryOrder.invalid", "pageWidth.invalid", "business.unknown", "business.notFound", "business.inUse", "businessType.unknown", "field.notPublicUrl", "telephone.invalid", "email.invalid", "sameAs.tooMany", "tags.tooMany", "sameAs.entryInvalid", "frontPage.invalid", "privacyPage.invalid", "sitePalette.invalid", "siteTypePair.invalid", "siteHeader.invalid", "siteDensity.invalid", "siteImages.invalid", "siteLogo.invalid", "favicon.invalid", "placeType.invalid", "placeLocality.required", "placeCountry.invalid", "placeLat.invalid", "placeLng.invalid", "bookingUrl.invalid", "customDomain.malformed", "customDomain.siteHost", "customDomain.inUse", "customDomain.uncheckable", "relatedBlogs.unknown", "relatedBlogs.tooMany", "relatedBlogs.self", "auth.sessionOnly", "template.notFound", "template.nameInUse", "template.required", "template.actionUnavailable", "stylesheet.notFound", "stylesheet.customTheme", "theme.customisationDisabled", "member.notFound", "member.userUnknown", "member.readerAccount", "member.levelInvalid", "member.groupBloggingOff", "member.selfChange", "member.lastAdmin", "submission.notFound", "agent.notFound", "password.tooShort", "profile.currentPasswordWrong", "user.ssoAdmin", "user.cantDisableSelf", "user.cantChangeOwnRole", "user.ownPasswordUseProfile", "userWeblogs.weblogUnknown", "menu.tooMany", "menuItem.kindUnknown", "menuItem.fieldNotForKind", "menuItem.pageUnknown", "menuItem.categoryUnknown", "menuItem.urlInvalid", "parent.invalid", "parent.tooDeep", "menuItem.childrenNotPage", "maintenance.running", "http.error" ]
           }
         },
         "required" : [ "code" ]

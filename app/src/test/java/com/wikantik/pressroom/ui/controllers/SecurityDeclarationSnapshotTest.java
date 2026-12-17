@@ -78,6 +78,7 @@ class SecurityDeclarationSnapshotTest {
             Map.entry("ReaderStateController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("RedirectController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("RedirectsApi", "user=true weblog=true weblogActions=[post] globalActions=[] siteSpace=false"),
+            Map.entry("RelatedPostsApi", "user=true weblog=true weblogActions=[admin] globalActions=[] siteSpace=false"),
             Map.entry("SeoController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("SiteDirectoryController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("SiteTokensApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),

@@ -388,6 +388,9 @@ class ApiAuthorizationMatrixTest {
             // --- The business profiles a weblog may point at: its owner's, with an ADMIN token, as the
             //     settings form that offers them
             row("GET    /v1/weblogs/{handle}/businesses",             ADMIN, SITE_LOGIN, ON_ADMIN),
+            // --- The related-blog picks: whoever may read the settings that name the related blogs, the
+            //     weblog's owner with an ADMIN token (spec 2026-12-17-related-blogs, "API and MCP")
+            row("GET    /v1/weblogs/{handle}/related-posts",          ADMIN, SITE_LOGIN, ON_ADMIN),
             // --- The menu sits with the blog's settings (spec 2026-11-28 sites from pages: "Menu and site
             //     settings use the existing weblog-settings permission"): its owner's, with an ADMIN token,
             //     the read as well as the replace
@@ -976,6 +979,7 @@ class ApiAuthorizationMatrixTest {
             new McpSample("weblogs", "list_members", W),
             new McpSample("businesses", "list", Map.of()),
             new McpSample("weblogs", "list_businesses", W),
+            new McpSample("weblogs", "list_related_posts", W),
             new McpSample("weblogs", "set_menu", W),
             new McpSample("users", "list", Map.of()),
             new McpSample("maintenance", "flush_cache", W));

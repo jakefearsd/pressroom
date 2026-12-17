@@ -54,7 +54,7 @@ class WeblogConfigBeanTest {
         when(businesses.getBusiness("biz-1")).thenThrow(new WebloggerException("db down"));
         Weblog w = weblog();
 
-        assertThrows(WebloggerException.class, () -> bean().copyTo(w, businesses));
+        assertThrows(WebloggerException.class, () -> bean().copyTo(w, businesses, null));
 
         assertEquals("Original", w.getName());
         assertEquals("Original tagline", w.getTagline());
@@ -66,7 +66,7 @@ class WeblogConfigBeanTest {
         BusinessManager businesses = mock(BusinessManager.class);
         Weblog w = weblog();
 
-        assertThrows(WebloggerException.class, () -> bean().copyTo(w, businesses));
+        assertThrows(WebloggerException.class, () -> bean().copyTo(w, businesses, null));
 
         assertEquals("Original", w.getName());
         assertNull(w.getBusiness());

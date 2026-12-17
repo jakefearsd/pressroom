@@ -249,7 +249,7 @@ class WeblogSettingsApiSiteLookTest {
         weblog.setSiteLogoId("logo-1");
         weblog.setFaviconId("fav-1");
 
-        AdminDtos.WeblogView member = AdminDtos.toView(weblog, null).withoutAdminOnlyFields();
+        AdminDtos.WeblogView member = AdminDtos.toView(weblog, null, java.util.List.of()).withoutAdminOnlyFields();
 
         assertEquals("PLUM", member.sitePalette());
         assertEquals("SYSTEM", member.siteTypePair());

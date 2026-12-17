@@ -156,6 +156,21 @@ class RuleProblemsTest {
             bean.setCustomDomain(customDomain);
             found.addAll(WeblogSettingsRules.check(bean, context));
         }
+        when(weblogs.getWeblogByHandle("myblog", null)).thenReturn(own);
+        List<String> eleven = new ArrayList<>();
+        for (int i = 0; i < WeblogSettingsRules.MAX_RELATED_BLOGS + 1; i++) {
+            Weblog related = new Weblog();
+            related.setId("related-" + i);
+            related.setHandle("related" + i);
+            when(weblogs.getWeblogByHandle(related.getHandle(), null)).thenReturn(related);
+            eleven.add(related.getHandle());
+        }
+        for (List<String> relatedBlogs : List.of(List.of("nosuchblog"), List.of("myblog"), eleven)) {
+            WeblogConfigBean bean = new WeblogConfigBean();
+            bean.setEntryDisplayCount(15);
+            bean.setRelatedBlogs(relatedBlogs);
+            found.addAll(WeblogSettingsRules.check(bean, context));
+        }
         return found;
     }
 }

@@ -29,15 +29,15 @@ class WeblogViewStatusTest {
 
     @Test
     void noListMeansTheFormIsOffForWantOfOne() {
-        assertEquals("offNoList", AdminDtos.toView(weblog(null, null), null).subscribeForm());
-        assertEquals("offNoList", AdminDtos.toView(weblog("", null), null).subscribeForm());
+        assertEquals("offNoList", AdminDtos.toView(weblog(null, null), null, java.util.List.of()).subscribeForm());
+        assertEquals("offNoList", AdminDtos.toView(weblog("", null), null, java.util.List.of()).subscribeForm());
     }
 
     @Test
     void aListWithoutANewsletterServiceIsOffNotConfigured() {
         try (MockedStatic<WebloggerConfig> cfg = Mockito.mockStatic(WebloggerConfig.class)) {
             cfg.when(() -> WebloggerConfig.getProperty("newsletter.listmonk.baseurl")).thenReturn("");
-            assertEquals("offNotConfigured", AdminDtos.toView(weblog("list-1", null), null).subscribeForm());
+            assertEquals("offNotConfigured", AdminDtos.toView(weblog("list-1", null), null, java.util.List.of()).subscribeForm());
         }
     }
 
@@ -45,7 +45,7 @@ class WeblogViewStatusTest {
     void aListAndAServiceMeanTheFormIsOn() {
         try (MockedStatic<WebloggerConfig> cfg = Mockito.mockStatic(WebloggerConfig.class)) {
             cfg.when(() -> WebloggerConfig.getProperty("newsletter.listmonk.baseurl")).thenReturn("http://lists.test");
-            assertEquals("on", AdminDtos.toView(weblog("list-1", null), null).subscribeForm());
+            assertEquals("on", AdminDtos.toView(weblog("list-1", null), null, java.util.List.of()).subscribeForm());
         }
     }
 
@@ -54,9 +54,9 @@ class WeblogViewStatusTest {
         try (MockedStatic<WebloggerConfig> cfg = Mockito.mockStatic(WebloggerConfig.class)) {
             cfg.when(() -> WebloggerConfig.getProperty("vhost.cert.zones")).thenReturn("blogs.example.com");
             assertEquals(Boolean.TRUE,
-                    AdminDtos.toView(weblog(null, "www.other.example"), null).customDomainOutsideCertZone());
-            assertNull(AdminDtos.toView(weblog(null, "one.blogs.example.com"), null).customDomainOutsideCertZone());
-            assertNull(AdminDtos.toView(weblog(null, null), null).customDomainOutsideCertZone());
+                    AdminDtos.toView(weblog(null, "www.other.example"), null, java.util.List.of()).customDomainOutsideCertZone());
+            assertNull(AdminDtos.toView(weblog(null, "one.blogs.example.com"), null, java.util.List.of()).customDomainOutsideCertZone());
+            assertNull(AdminDtos.toView(weblog(null, null), null, java.util.List.of()).customDomainOutsideCertZone());
         }
     }
 
@@ -64,7 +64,7 @@ class WeblogViewStatusTest {
     void noConfiguredZonesMeansNoWarning() {
         try (MockedStatic<WebloggerConfig> cfg = Mockito.mockStatic(WebloggerConfig.class)) {
             cfg.when(() -> WebloggerConfig.getProperty("vhost.cert.zones")).thenReturn("");
-            assertNull(AdminDtos.toView(weblog(null, "www.other.example"), null).customDomainOutsideCertZone());
+            assertNull(AdminDtos.toView(weblog(null, "www.other.example"), null, java.util.List.of()).customDomainOutsideCertZone());
         }
     }
 }

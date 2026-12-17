@@ -530,6 +530,15 @@ public enum ProblemCode {
     CUSTOM_DOMAIN_IN_USE("customDomain.inUse", ProblemType.CONFLICT, 0),
     /** Whether {@code customDomain} is taken could not be checked; retry. */
     CUSTOM_DOMAIN_UNCHECKABLE("customDomain.uncheckable", ProblemType.INVALID_REQUEST, 0),
+    /**
+     * {@code relatedBlogs} names a handle {0} that is not a public, listed blog of this site: unknown, the site
+     * space, hidden and unlisted all read the same.
+     */
+    RELATED_BLOGS_UNKNOWN("relatedBlogs.unknown", ProblemType.INVALID_REQUEST, 1),
+    /** {@code relatedBlogs} names more than {0} blogs. */
+    RELATED_BLOGS_TOO_MANY("relatedBlogs.tooMany", ProblemType.INVALID_REQUEST, 1),
+    /** {@code relatedBlogs} names the blog itself. */
+    RELATED_BLOGS_SELF("relatedBlogs.self", ProblemType.INVALID_REQUEST, 0),
     /** A session-only route (SA-18) called by anything but an interactive signed-in session. */
     AUTH_SESSION_ONLY("auth.sessionOnly", ProblemType.FORBIDDEN, 0),
     /** No template has this id in the weblog. */

@@ -74,7 +74,7 @@ final class EditableFieldManifest {
                 "placeRegion", "placeCountry", "placeLat", "placeLng", "bookingUrl", "commentsEnabled",
                 "commentNotify", "showMoreFromSite", "shareRowEnabled", "entryOrder", "pageWidth", "frontPage",
                 "privacyPage", "sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages", "siteLogo",
-                "favicon"),
+                "favicon", "relatedBlogs"),
                 new TreeMap<>(Map.of(
                         "theme", "The Theme page is its own screen; the settings form does not carry it.",
                         "expectedVersion", CONCURRENCY,

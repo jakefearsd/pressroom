@@ -19,8 +19,10 @@ package com.wikantik.pressroom.ui.controllers;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -31,6 +33,7 @@ import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
@@ -39,6 +42,7 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
 import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,6 +63,8 @@ public final class WeblogSettingsRules {
     public static final int MAX_TEXT = 255;
     /** place_locality and place_region are varchar(128). */
     public static final int MAX_PLACE_TEXT = 128;
+    /** The most blogs one blog may name as related. */
+    public static final int MAX_RELATED_BLOGS = 10;
 
     private static final Pattern UUID = Pattern.compile(
             "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
@@ -98,7 +104,7 @@ public final class WeblogSettingsRules {
         SITE_IMAGES, SITE_LOGO, FAVICON, TOO_LONG, NOT_UUID,
         BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
-        CUSTOM_DOMAIN_UNCHECKABLE
+        CUSTOM_DOMAIN_UNCHECKABLE, RELATED_BLOGS, RELATED_BLOGS_TOO_MANY, RELATED_BLOGS_SELF
     }
 
     /** What the rules need beyond the bean: the weblog itself, the site, three lookups and the media store's weblogger. */
@@ -165,7 +171,81 @@ public final class WeblogSettingsRules {
         checkPrivacyPage(bean, context, found);
         checkPlace(bean, found);
         checkCustomDomain(bean, context, found);
+        checkRelatedBlogs(bean, context, found);
         return found;
+    }
+
+    /**
+     * The related blogs: at most {@link #MAX_RELATED_BLOGS}, never the blog
+     * itself, each a blog {@code DiscoveryEligibility} accepts. The site space,
+     * an unknown handle and a hidden or unlisted blog read the same, so the
+     * setting reveals nothing; a blog the weblog already lists passes even if it
+     * became ineligible since, so settings sent back as read still save. Case is
+     * ignored and a repeat counts once; the bean is left holding the blogs' own
+     * handles, in handle order, which is what the save stores. A lookup that
+     * could not run refuses, as an unknown blog. It stops at the first refusal,
+     * so a long list costs at most eleven lookups.
+     */
+    private static void checkRelatedBlogs(WeblogConfigBean bean, Context context, List<Violation> found) {
+        List<String> asked = bean.getRelatedBlogs();
+        if (asked == null) {
+            return;
+        }
+        Map<String, String> chosen = new LinkedHashMap<>();
+        for (String raw : asked) {
+            String handle = StringUtils.trimToNull(raw);
+            if (handle == null) {
+                continue;
+            }
+            Weblog related = relatedBlog(handle, context);
+            if (related != null && related.getId().equals(context.weblog().getId())) {
+                found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogsSelf",
+                        "A blog cannot name itself as related.", Reason.RELATED_BLOGS_SELF));
+                return;
+            }
+            if (related == null || (!DiscoveryEligibility.isEligible(related)
+                    && !context.weblog().getRelatedWeblogIds().contains(related.getId()))) {
+                found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogs",
+                        handle + " is not a blog of this site that can be named as related.",
+                        Reason.RELATED_BLOGS, handle));
+                return;
+            }
+            chosen.put(related.getId(), related.getHandle());
+            if (chosen.size() > MAX_RELATED_BLOGS) {
+                found.add(simple("relatedBlogs", "weblogSettings.error.relatedBlogsTooMany",
+                        "relatedBlogs may name at most " + MAX_RELATED_BLOGS + " blogs.",
+                        Reason.RELATED_BLOGS_TOO_MANY, Integer.toString(MAX_RELATED_BLOGS)));
+                return;
+            }
+        }
+        bean.setRelatedBlogs(chosen.values().stream().sorted().toList());
+    }
+
+    /**
+     * The blog {@code handle} names: the one with exactly that handle, else the
+     * only one whose handle matches it ignoring case; null when none does, or
+     * when the lookup could not run.
+     */
+    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "Finds a blog by a handle typed in another "
+            + "case, after the exact lookup failed; it decides only which blog was meant, and the blog found is "
+            + "then judged by id and eligibility like any other.")
+    private static Weblog relatedBlog(String handle, Context context) {
+        if (!Weblog.hasHandleCharacters(handle) && !Weblog.SITE_SPACE_HANDLE.equals(handle)) {
+            return null;
+        }
+        try {
+            Weblog exact = context.weblogs().getWeblogByHandle(handle, null);
+            if (exact != null) {
+                return exact;
+            }
+            List<Weblog> ignoringCase = context.weblogs().getWeblogs(null, null, null, null, 0, -1).stream()
+                    .filter(w -> handle.equalsIgnoreCase(w.getHandle())).toList();
+            return ignoringCase.size() == 1 ? ignoringCase.get(0) : null;
+        } catch (WebloggerException e) {
+            // A lookup that could not run is not one that passed.
+            log.error("Error checking related blog {}", handle, e);
+            return null;
+        }
     }
 
     private static void checkSiteLook(WeblogConfigBean bean, Context context, List<Violation> found) {

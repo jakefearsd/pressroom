@@ -235,4 +235,34 @@ class WeblogSettingsRulesTest {
         bean.setBusinessId("b1");
         assertEquals(List.of(), fieldsOf(bean));
     }
+
+    @Test
+    void aRelatedBlogLookupThatCannotRunIsNotOneThatPassed() throws Exception {
+        when(weblogs.getWeblogByHandle("other", null)).thenThrow(new WebloggerException("db down"));
+        WeblogConfigBean bean = valid();
+        bean.setRelatedBlogs(List.of("other"));
+        assertEquals(List.of(WeblogSettingsRules.Reason.RELATED_BLOGS),
+                WeblogSettingsRules.check(bean, context).stream().map(WeblogSettingsRules.Violation::reason).toList());
+    }
+
+    /** Two blogs whose handles differ only in case: a handle in a third case names neither. */
+    @Test
+    void aHandleInAnotherCaseThatFitsTwoBlogsNamesNeither() throws Exception {
+        Weblog upper = new Weblog();
+        upper.setId("upper-id");
+        upper.setHandle("Travel");
+        Weblog lower = new Weblog();
+        lower.setId("lower-id");
+        lower.setHandle("travel");
+        when(weblogs.getWeblogs(null, null, null, null, 0, -1)).thenReturn(List.of(upper, lower));
+        WeblogConfigBean bean = valid();
+        bean.setRelatedBlogs(List.of("TRAVEL"));
+        assertEquals(List.of(WeblogSettingsRules.Reason.RELATED_BLOGS),
+                WeblogSettingsRules.check(bean, context).stream().map(WeblogSettingsRules.Violation::reason).toList());
+
+        bean.setRelatedBlogs(List.of("travel"));
+        when(weblogs.getWeblogByHandle("travel", null)).thenReturn(lower);
+        assertEquals(List.of(), WeblogSettingsRules.check(bean, context));
+        assertEquals(List.of("travel"), bean.getRelatedBlogs(), "the exact handle wins");
+    }
 }

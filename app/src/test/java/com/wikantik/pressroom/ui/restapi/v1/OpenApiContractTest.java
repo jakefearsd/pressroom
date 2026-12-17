@@ -102,6 +102,7 @@ class OpenApiContractTest {
             "trafficGet", "membersList", "siteTrafficGet", "siteTrafficBlogGet",
             "businessesList", "businessesGet", "businessesCreate", "businessesUpdate", "businessesDelete",
             "weblogBusinessesList",
+            "relatedPostsList",
             "usersList", "usersGet", "sitePagesList", "usersCreate", "usersUpdate", "usersSendPasswordLink", "usersListWeblogs",
             "discoveryGetStatus", "discoveryRefresh", "analyticsGetStatus", "analyticsSync", "revisionsGetStats", "revisionsSweep", "configList", "configGetDefinitions",
             "configUpdate",

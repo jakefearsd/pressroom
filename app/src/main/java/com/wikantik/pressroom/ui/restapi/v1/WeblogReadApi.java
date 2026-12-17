@@ -34,9 +34,9 @@ public class WeblogReadApi extends BaseApiController implements UISecurityEnforc
     @Operation(operationId = "weblogsGet", description = "One weblog, readable by any member and by read-role "
             + "tokens. For a caller below weblog admin (or with a token below the ADMIN role) the settings-only "
             + "fields are absent: emailAddress, creatorUserName, businessId, placeType, placeLocality, "
-            + "placeRegion, placeCountry, placeLat, placeLng and bookingUrl.")
+            + "placeRegion, placeCountry, placeLat, placeLng, bookingUrl and relatedBlogs.")
     @GetMapping("/{handle}")
-    public AdminDtos.WeblogView get(HttpServletRequest request) {
+    public AdminDtos.WeblogView get(HttpServletRequest request) throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
         AdminDtos.WeblogView view = weblogView(weblog);
         return mayReadAdminFields(weblog, request.getAttribute("authenticatedUser")) ? view : view.withoutAdminOnlyFields();

@@ -39,6 +39,9 @@ public final class McpToolCatalog {
                     action("list_members", "List who holds a role on the weblog (its admin).", "GET " + W + "/members"),
                     action("list_businesses", "List the business profiles the weblog may point at; send one's id as "
                             + "businessId on update.", "GET " + W + "/businesses"),
+                    action("list_related_posts", "List the posts of related blogs picked to show under this "
+                            + "weblog's posts (relatedBlogs on update names the blogs), with the last match.",
+                            "GET " + W + "/related-posts"),
                     action("get_menu", "The weblog's menu, in order; no items means the default nav.",
                             "GET " + W + "/menu"),
                     action("set_menu", "Replace the weblog's whole menu with items (kind PAGE with page, and children true to "

@@ -45,7 +45,7 @@ class WeblogConfigBeanSiteTest {
         assertEquals("logo-1", bean.getSiteLogo());
 
         Weblog target = new Weblog();
-        bean.copyTo(target, null);
+        bean.copyTo(target, null, null);
         assertEquals("PLUM", target.getSitePalette());
         assertEquals("EDITORIAL", target.getSiteTypePair());
         assertEquals("CENTRED", target.getSiteHeader());
@@ -66,7 +66,7 @@ class WeblogConfigBeanSiteTest {
         Weblog target = new Weblog();
         target.setSitePalette("SLATE");
         target.setSiteLogoId("old");
-        bean.copyTo(target, null);
+        bean.copyTo(target, null, null);
         assertEquals("CHALK", target.getSitePalette());
         assertEquals("SYSTEM", target.getSiteTypePair());
         assertEquals("INLINE", target.getSiteHeader());
@@ -95,13 +95,13 @@ class WeblogConfigBeanSiteTest {
         bean.copyFrom(source);
         assertEquals("fav-1", bean.getFavicon());
         Weblog target = new Weblog();
-        bean.copyTo(target, null);
+        bean.copyTo(target, null, null);
         assertEquals("fav-1", target.getFaviconId());
         Weblog copy = new Weblog();
         copy.setData(source);
         assertEquals("fav-1", copy.getFaviconId());
         bean.setFavicon("  ");
-        bean.copyTo(target, null);
+        bean.copyTo(target, null, null);
         assertNull(target.getFaviconId(), "a blank favicon clears it");
     }
 }

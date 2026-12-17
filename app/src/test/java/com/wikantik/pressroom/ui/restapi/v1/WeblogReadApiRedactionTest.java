@@ -91,6 +91,7 @@ class WeblogReadApiRedactionTest {
         assertNull(view.placeLat());
         assertNull(view.placeLng());
         assertNull(view.bookingUrl());
+        assertNull(view.relatedBlogs());
         // a hash over the hidden fields would let a guess be confirmed
         assertNull(view.version());
         // what the admin frame, rail and entry editor read stays
@@ -113,6 +114,7 @@ class WeblogReadApiRedactionTest {
         assertEquals(1.5, view.placeLat());
         assertEquals(2.5, view.placeLng());
         assertEquals("https://book.example.com", view.bookingUrl());
+        assertEquals(java.util.List.of(), view.relatedBlogs());
         assertNotNull(view.version());
     }
 

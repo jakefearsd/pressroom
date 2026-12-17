@@ -61,6 +61,11 @@ Additions only; a write that omits the new field behaves as it did:
   `expectedVersion` to overwrite on purpose. See [Errors](#errors), [Menu](#menu) and
   [Session-only](#session-only). MCP `weblogs` `update` and `set_menu` accept `expectedVersion`; the template and
   stylesheet routes are session-only, so not MCP.
+- A weblog names its related blogs: `relatedBlogs` (handles) on `GET` and `PATCH /weblogs/{handle}`, with the
+  new problem codes `relatedBlogs.unknown`, `relatedBlogs.tooMany` and `relatedBlogs.self`. Posts then link to
+  fitting posts of those blogs, picked automatically in the background. `GET /weblogs/{handle}/related-posts` (MCP
+  `weblogs` `list_related_posts`) lists the stored picks and the last match. Adding the field moves every
+  weblog's `version` once. See [Related blogs](#related-blogs).
 
 ## Changes since 0.16.3
 
@@ -808,6 +813,9 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `customDomain.siteHost` | 400 | `invalid-request` | `customDomain` is the site's own host. |
 | `customDomain.inUse` | 409 | `conflict` | Another weblog has this `customDomain`. |
 | `customDomain.uncheckable` | 400 | `invalid-request` | Whether `customDomain` is taken could not be checked; retry. |
+| `relatedBlogs.unknown` | 400 | `invalid-request` | `relatedBlogs` names a handle that is not a public, listed blog of this site; an unknown handle, the site space, a hidden and an unlisted blog all read the same. |
+| `relatedBlogs.tooMany` | 400 | `invalid-request` | `relatedBlogs` names more than 10 blogs. |
+| `relatedBlogs.self` | 400 | `invalid-request` | `relatedBlogs` names the weblog itself. |
 | `auth.sessionOnly` | 403 | `forbidden` | A session-only route called with anything but an interactive signed-in session (a token, a password, or no session). |
 | `template.notFound` | 404 | `not-found` | No template has this id in the weblog. |
 | `template.nameInUse` | 409 | `conflict` | Another template of the weblog already has this name or link. |
@@ -2991,6 +2999,32 @@ total}` of `{id, name, businessType}`, in the same order. It needs what
 MCP: the `businesses` tool (`list`, `get`, `create`, `update`, `delete`) and
 the `weblogs` `list_businesses` action.
 
+### Related blogs
+
+A weblog names the site's blogs it is related to, and Pressroom then offers, under each of its posts, up to two
+fitting posts of those blogs, picked in the background with nobody approving them. It is one-way: a blog decides
+only what its own pages show; for links both ways, each blog names the other.
+
+**`relatedBlogs` on `PATCH /api/v1/weblogs/{handle}`** is a list of handles, at most 10, that replaces the list;
+left out it is unchanged, and `[]` removes them all (it is not a `clear` field). Each must be a public, listed blog
+of this site other than this one; case is ignored and a repeat counts once. An unknown handle, the site space, a
+hidden blog and an unlisted one are all the same 400 `relatedBlogs.unknown`, so the setting reveals nothing; more
+than 10 is `relatedBlogs.tooMany` and the weblog itself `relatedBlogs.self`. A blog already listed that was hidden
+or unlisted since may be sent back unchanged (it stays listed and offers nothing); a deleted one is simply gone.
+`GET /api/v1/weblogs/{handle}` returns the list in handle order, to the callers who see the settings-only fields
+(see [Reading one weblog](#reading-one-weblog)). A changed list queues a match in the background, and its links
+appear when it finishes; a new or edited post gets its links at the next hourly refresh. "Show more from the site" off, or a custom domain, also turns the links off; the list
+keeps its value.
+
+**`GET /api/v1/weblogs/{handle}/related-posts?offset=&limit=`** lists the stored picks, `{items, offset, limit,
+hasMore, total, lastRun}`, newest post of this weblog first, then by `position` (0 is the best; a page shows the
+first two it may). Each item is `{entryId, title, anchor, relatedWeblog, relatedEntryId, relatedTitle, relatedUrl,
+position, score, scorer}`; `score` is on the scale of its `scorer` (for example `tfidf-1`). A pick whose post is no
+longer public is left out of the page, as pages leave it out; `total` still counts it. `lastRun` is the site's
+last match: `state` `NEVER`, `OK` or `FAILED` (the picks before it stand, and `error` says why), with `finished`,
+`scorer`, `posts` compared and `links` held. It needs what the settings need (the weblog's `ADMIN` permission and an
+`ADMIN` token). MCP: the `weblogs` `list_related_posts` action.
+
 ## Maintenance actions
 
 ```
@@ -3064,7 +3098,7 @@ claude mcp add --transport http pressroom https://blog.example.com/api/mcp \
 |---|---|
 | `whoami` | |
 | `site_info` | |
-| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses`, `get_menu`, `set_menu` |
+| `weblogs` | `list`, `get`, `create`, `update`, `list_members`, `list_businesses`, `list_related_posts`, `get_menu`, `set_menu` |
 | `entries` | `list`, `get`, `create`, `update`, `trash`, `restore`, `delete_forever`, `preview`, `revisions`, `revision`, `restore_revision`, `keep_revision`, `unkeep_revision` |
 | `categories` | `list`, `create`, `update`, `delete`, `list_tags` |
 | `media` | `list`, `get`, `import`, `update`, `crop`, `delete`, `list_directories`, `create_directory`, `delete_directory`, `update_directory` |
@@ -3243,5 +3277,5 @@ one-off call against a different instance, without touching either.
 token that can reach the weblog, because the admin app asks for it as every member. For a caller below weblog
 admin, or with a token below the `ADMIN` role, the settings-only fields are absent from the answer:
 `emailAddress`, `creatorUserName`, `businessId`, `placeType`, `placeLocality`, `placeRegion`, `placeCountry`,
-`placeLat`, `placeLng` and `bookingUrl`. Everything else (name, time zone, locale, theme, addresses, custom
+`placeLat`, `placeLng`, `bookingUrl` and `relatedBlogs`. Everything else (name, time zone, locale, theme, addresses, custom
 domain, newsletter list) is returned. A weblog admin, a site admin and an `ADMIN` token see every field.

@@ -323,9 +323,9 @@ class WeblogsApiTest {
     void patchShareRowEnabledFalseAndViewDefaultsTrue() throws Exception {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
-        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).shareRowEnabled());
+        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).shareRowEnabled());
         weblog.setShareRowEnabled(null);
-        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).shareRowEnabled());
+        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).shareRowEnabled());
 
         var result = doPatch(weblogger, weblog, "{\"shareRowEnabled\":false}").andExpect(status().isOk());
         assertEquals(Boolean.FALSE, weblog.getShareRowEnabled());
@@ -339,7 +339,7 @@ class WeblogsApiTest {
     void entryOrderRoundTrips() throws Exception {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
-        assertEquals("NEWEST", com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).entryOrder());
+        assertEquals("NEWEST", com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).entryOrder());
 
         var result = doPatch(weblogger, weblog, "{\"entryOrder\":\"oldest\"}").andExpect(status().isOk());
         assertEquals("OLDEST", weblog.getEntryOrder());
@@ -368,7 +368,7 @@ class WeblogsApiTest {
     void pageWidthRoundTrips() throws Exception {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
-        assertEquals("WIDE", com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).pageWidth());
+        assertEquals("WIDE", com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).pageWidth());
 
         var result = doPatch(weblogger, weblog, "{\"pageWidth\":\"standard\"}").andExpect(status().isOk());
         assertEquals("STANDARD", weblog.getPageWidth());
@@ -387,9 +387,9 @@ class WeblogsApiTest {
     @Test
     void viewIncludesShowMoreFromSite() throws Exception {
         Weblog weblog = aWeblog("myblog");
-        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).showMoreFromSite());
+        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).showMoreFromSite());
         weblog.setShowMoreFromSite(null);
-        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null).showMoreFromSite());
+        assertTrue(com.wikantik.pressroom.ui.restapi.dto.AdminDtos.toView(weblog, null, java.util.List.of()).showMoreFromSite());
     }
 
     @Test
@@ -439,7 +439,7 @@ class WeblogsApiTest {
     @Test
     void aNonFiniteCoordinateIsRefused() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));
@@ -451,7 +451,7 @@ class WeblogsApiTest {
     @Test
     void aPatchWithSeveralBadFieldsNamesEveryOne() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(" ", "t".repeat(2000), null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));
@@ -687,7 +687,7 @@ class WeblogsApiTest {
         Weblogger weblogger = mockedWeblogger();
         Weblog weblog = aWeblog("myblog");
         pageOf(weblogger, "p1", weblog, WeblogPage.PubStatus.PUBLISHED);
-        assertNull(AdminDtos.toView(weblog, null).frontPage());
+        assertNull(AdminDtos.toView(weblog, null, java.util.List.of()).frontPage());
 
         var result = doPatch(weblogger, weblog, "{\"frontPage\":\"p1\"}").andExpect(status().isOk());
         assertEquals("p1", weblog.getFrontPageId());
@@ -955,7 +955,7 @@ class WeblogsApiTest {
     @Test
     void aNonFiniteCoordinateNamesTheCoordinateField() {
         AdminDtos.WeblogPatch patch = new AdminDtos.WeblogPatch(null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, Double.NaN, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         ApiException e = assertThrows(ApiException.class,
                 () -> AdminDtos.applyPatch(new WeblogConfigBean(), patch, java.util.Set.of()));

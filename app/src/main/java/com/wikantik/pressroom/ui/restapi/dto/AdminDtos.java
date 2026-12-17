@@ -24,6 +24,7 @@ import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.AccountRoles;
 import com.wikantik.pressroom.ui.controllers.CustomDomainRules;
+import com.wikantik.pressroom.ui.controllers.WeblogSettingsRules;
 import com.wikantik.pressroom.ui.controllers.core.CreateWeblogBean;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
 import com.wikantik.pressroom.ui.restapi.ApiException;
@@ -47,6 +48,18 @@ public final class AdminDtos {
     public static final String THEME_DESCRIPTION = "A shared theme id, for example journal: required on create; "
             + "on update it switches the blog to that theme. A wrong one answers with the ones offered. Custom "
             + "themes are managed in the admin UI. Not clearable.";
+
+    /** The weblog read's {@code relatedBlogs}. */
+    public static final String RELATED_BLOGS_VIEW_DESCRIPTION = "Handles of the site's blogs this blog names as "
+            + "related, in handle order: posts here may link to fitting posts on them, chosen automatically. A "
+            + "listed blog that was hidden or unlisted since stays listed and offers nothing; a deleted one is "
+            + "gone. Absent for a caller below weblog admin.";
+
+    /** The settings PATCH's {@code relatedBlogs}. */
+    public static final String RELATED_BLOGS_PATCH_DESCRIPTION = "Handles of the site's blogs to name as related, "
+            + "at most " + WeblogSettingsRules.MAX_RELATED_BLOGS + ", replacing the list; [] removes them all. Each "
+            + "must be a public, listed blog of this site other than this one (case is ignored, repeats count once); "
+            + "a blog already listed may be sent back even if it was hidden since. Not in clear.";
 
     private AdminDtos() {
     }
@@ -317,6 +330,8 @@ public final class AdminDtos {
                               String newsletterListUuid,
                               String businessId, String placeType, String placeLocality, String placeRegion,
                               String placeCountry, Double placeLat, Double placeLng, String bookingUrl,
+                              @Schema(description = RELATED_BLOGS_VIEW_DESCRIPTION)
+                              List<String> relatedBlogs,
                               @Schema(description = "The weblog's absolute web address, as readers reach it "
                                       + "(its custom domain when it has one); absent when it cannot be built.")
                               String absoluteUrl,
@@ -338,15 +353,15 @@ public final class AdminDtos {
         /**
          * The view for a caller below weblog admin: the contact email, creator, business and place
          * fields, the booking link and the settings version (a hash over them), which only an admin could read before the weblog read was opened
-         * to members, are null (and so absent from the JSON). What the admin frame, rail and entry editor
-         * read stays.
+         * to members, are null (and so absent from the JSON), and so are the related blogs, a setting too.
+         * What the admin frame, rail and entry editor read stays.
          */
         public WeblogView withoutAdminOnlyFields() {
             return new WeblogView(id, handle, name, tagline, copyright, null, locale, timeZone,
                     entryDisplayCount, active, commentsEnabled, commentNotify, showMoreFromSite, shareRowEnabled,
                     entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
                     siteImages, siteLogo, favicon, editorTheme, theme, null, customDomain, icon, about,
-                    newsletterListUuid, null, null, null, null, null, null, null, null, absoluteUrl,
+                    newsletterListUuid, null, null, null, null, null, null, null, null, null, absoluteUrl,
                     subscribeForm, customDomainOutsideCertZone, null);
         }
     }
@@ -467,6 +482,8 @@ public final class AdminDtos {
                                String siteLogo,
                                @Schema(description = "Id of a public image in this blog's media that browsers show as the site's favicon (the browser tab and bookmark icon), on every theme. An image that is no longer usable when a page is drawn falls back to the default icon. Remove with clear.")
                                String favicon,
+                               @Schema(description = RELATED_BLOGS_PATCH_DESCRIPTION)
+                               List<String> relatedBlogs,
                                @Schema(description = THEME_DESCRIPTION)
                                String theme,
                                @Schema(description = "Fields to remove: tagline, copyright, customDomain, icon, about, "
@@ -529,7 +546,11 @@ public final class AdminDtos {
                 weblogCount, lastActive);
     }
 
-    public static WeblogView toView(Weblog weblog, String absoluteUrl) {
+    /**
+     * @param relatedBlogs the handles of the blogs it names as related, as the settings show them
+     *                     ({@code WeblogConfigBean.relatedHandles})
+     */
+    public static WeblogView toView(Weblog weblog, String absoluteUrl, List<String> relatedBlogs) {
         return new WeblogView(weblog.getId(), weblog.getHandle(), weblog.getName(),
                 weblog.getTagline(), weblog.getCopyright(), weblog.getEmailAddress(), weblog.getLocale(),
                 weblog.getTimeZone(), weblog.getEntryDisplayCount(),
@@ -550,18 +571,20 @@ public final class AdminDtos {
                 weblog.getPlaceCountry(),
                 weblog.getPlaceLat() == null ? null : weblog.getPlaceLat().doubleValue(),
                 weblog.getPlaceLng() == null ? null : weblog.getPlaceLng().doubleValue(),
-                weblog.getBookingUrl(), absoluteUrl,
+                weblog.getBookingUrl(), List.copyOf(relatedBlogs), absoluteUrl,
                 SubscribeFormStatus.of(weblog, ListmonkClient.isSiteConfigured()).getKey(),
                 CustomDomainRules.isOutsideCertZones(weblog.getCustomDomain(),
                         WebloggerConfig.getProperty("vhost.cert.zones")) ? Boolean.TRUE : null,
-                settingsVersion(weblog));
+                settingsVersion(weblog, relatedBlogs));
     }
 
     /**
      * The weblog's {@code version}: a hash of exactly the settings {@link WeblogPatch} can change, as stored.
-     * Never {@code lastModified}, which every publish moves.
+     * Never {@code lastModified}, which every publish moves. The related blogs count as the view shows them
+     * ({@code relatedBlogs}, handles), not as the ids a cached weblog may still hold: a blog deleted since
+     * is gone from both, so the version a read returns is the one the next save checks.
      */
-    public static String settingsVersion(Weblog weblog) {
+    public static String settingsVersion(Weblog weblog, List<String> relatedBlogs) {
         SiteSettings site = weblog.siteSettings();
         return ResourceVersion.of(weblog.getName(), weblog.getTagline(), weblog.getCopyright(),
                 weblog.getEmailAddress(), weblog.getLocale(), weblog.getTimeZone(), weblog.getEntryDisplayCount(),
@@ -573,7 +596,7 @@ public final class AdminDtos {
                 weblog.getCustomDomain(), weblog.getIconPath(), weblog.getAbout(), weblog.getNewsletterListUuid(),
                 weblog.getBusiness() == null ? null : weblog.getBusiness().getId(), weblog.getPlaceType(),
                 weblog.getPlaceLocality(), weblog.getPlaceRegion(), weblog.getPlaceCountry(), weblog.getPlaceLat(),
-                weblog.getPlaceLng(), weblog.getBookingUrl());
+                weblog.getPlaceLng(), weblog.getBookingUrl(), String.join(",", relatedBlogs));
     }
 
     /**
@@ -669,6 +692,8 @@ public final class AdminDtos {
                     .ifPresent(bean::setPlaceLng);
         }
         setIfPresent(patch.bookingUrl(), bean::setBookingUrl);
+        // Judged, and written as the blogs' own handles, by WeblogSettingsRules.
+        setIfPresent(patch.relatedBlogs(), bean::setRelatedBlogs);
         WEBLOG_CLEAR.apply(bean, cleared);
         errors.throwIfAny();
         Set<String> touched = new HashSet<>(ClearFields.fieldsWithValue(patch));
@@ -683,7 +708,7 @@ public final class AdminDtos {
         return touched;
     }
 
-    private static void setIfPresent(String value, java.util.function.Consumer<String> setter) {
+    private static <T> void setIfPresent(T value, java.util.function.Consumer<T> setter) {
         if (value != null) {
             setter.accept(value);
         }

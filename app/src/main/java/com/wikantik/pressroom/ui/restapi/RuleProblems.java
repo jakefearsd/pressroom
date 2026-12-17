@@ -70,6 +70,9 @@ public final class RuleProblems {
             case CUSTOM_DOMAIN_SITE_HOST -> ProblemCode.CUSTOM_DOMAIN_SITE_HOST;
             case CUSTOM_DOMAIN_TAKEN -> ProblemCode.CUSTOM_DOMAIN_IN_USE;
             case CUSTOM_DOMAIN_UNCHECKABLE -> ProblemCode.CUSTOM_DOMAIN_UNCHECKABLE;
+            case RELATED_BLOGS -> ProblemCode.RELATED_BLOGS_UNKNOWN;
+            case RELATED_BLOGS_TOO_MANY -> ProblemCode.RELATED_BLOGS_TOO_MANY;
+            case RELATED_BLOGS_SELF -> ProblemCode.RELATED_BLOGS_SELF;
         };
     }
 

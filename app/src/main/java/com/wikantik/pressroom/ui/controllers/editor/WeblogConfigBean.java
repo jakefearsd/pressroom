@@ -20,10 +20,16 @@ package com.wikantik.pressroom.ui.controllers.editor;
 
 import org.apache.commons.lang3.StringUtils;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BusinessManager;
+import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.pojos.Business;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
@@ -77,6 +83,12 @@ public class WeblogConfigBean {
     private String placeLat;
     private String placeLng;
     private String bookingUrl;
+    /**
+     * Handles of the blogs this blog names as related; null when the bean was
+     * filled without a weblog manager ({@link #copyFrom(Weblog)}), and then a
+     * save leaves the stored list alone.
+     */
+    private List<String> relatedBlogs;
 
 
     public String getHandle() {
@@ -373,6 +385,37 @@ public class WeblogConfigBean {
         this.bookingUrl = bookingUrl;
     }
 
+    public List<String> getRelatedBlogs() {
+        return relatedBlogs;
+    }
+
+    public void setRelatedBlogs(List<String> relatedBlogs) {
+        this.relatedBlogs = relatedBlogs == null ? null : new ArrayList<>(relatedBlogs);
+    }
+
+    /**
+     * The handles of the blogs {@code weblog} names as related, in handle
+     * order, as the settings show them: an id whose blog was deleted is left
+     * out, since the weblog may be a cached copy read before the delete.
+     */
+    public static List<String> relatedHandles(Weblog weblog, WeblogManager weblogs) throws WebloggerException {
+        List<String> handles = new ArrayList<>();
+        for (String id : weblog.getRelatedWeblogIds()) {
+            Weblog related = weblogs.getWeblog(id);
+            if (related != null) {
+                handles.add(related.getHandle());
+            }
+        }
+        Collections.sort(handles);
+        return handles;
+    }
+
+    /** As {@link #copyFrom(Weblog)}, and also the related blogs, by handle ({@link #relatedHandles}). */
+    public void copyFrom(Weblog dataHolder, WeblogManager weblogs) throws WebloggerException {
+        copyFrom(dataHolder);
+        this.relatedBlogs = relatedHandles(dataHolder, weblogs);
+    }
+
     public void copyFrom(Weblog dataHolder) {
         
         this.handle = dataHolder.getHandle();
@@ -453,11 +496,16 @@ public class WeblogConfigBean {
     }
 
     /**
-     * As {@link #copyTo(Weblog)}, and also resolves {@code businessId} through
-     * the manager: blank clears the business, an unknown id is a
-     * {@link WebloggerException} so a stale form can never silently unlink it.
+     * As {@link #copyTo(Weblog)}, and also resolves {@code businessId} and the
+     * related blogs through the managers: blank clears the business, an
+     * unknown business id or related handle is a {@link WebloggerException} so
+     * a stale form can never silently unlink one. The related blogs replace the
+     * stored ids, so an id whose blog was deleted, which a cached weblog may
+     * still hold, is dropped: kept, it would linger in the cache, and written
+     * back, its foreign key would fail the whole save.
      */
-    public void copyTo(Weblog dataHolder, BusinessManager businesses) throws WebloggerException {
+    public void copyTo(Weblog dataHolder, BusinessManager businesses, WeblogManager weblogs)
+            throws WebloggerException {
         // Resolve first: a failed lookup must leave the weblog exactly as it was.
         String id = StringUtils.trimToNull(this.businessId);
         Business business = null;
@@ -467,8 +515,24 @@ public class WeblogConfigBean {
                 throw new WebloggerException("Unknown business " + id);
             }
         }
+        Set<String> relatedIds = relatedBlogs == null ? null : relatedIds(relatedBlogs, weblogs);
         copyTo(dataHolder);
         dataHolder.setBusiness(business);
+        if (relatedIds != null) {
+            dataHolder.setRelatedWeblogIds(relatedIds);
+        }
+    }
+
+    private static Set<String> relatedIds(List<String> handles, WeblogManager weblogs) throws WebloggerException {
+        Set<String> ids = new HashSet<>();
+        for (String handle : handles) {
+            Weblog related = weblogs.getWeblogByHandle(handle, null);
+            if (related == null) {
+                throw new WebloggerException("Unknown weblog " + handle);
+            }
+            ids.add(related.getId());
+        }
+        return ids;
     }
 
     /**

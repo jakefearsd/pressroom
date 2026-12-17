@@ -64,16 +64,18 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
     public AdminDtos.WeblogView update(HttpServletRequest request, @RequestBody AdminDtos.WeblogPatch body)
             throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
-        ResourceVersion.require(body.expectedVersion(), AdminDtos.settingsVersion(weblog), ProblemCode.WEBLOG_CHANGED);
+        // The settings form's own bean carries the change, so the form's copyTo stores it:
+        // one way to store each value, whichever surface changed it.
+        WeblogConfigBean bean = new WeblogConfigBean();
+        bean.copyFrom(weblog, weblogger.getWeblogManager());
+        List<String> relatedBefore = bean.getRelatedBlogs();
+        ResourceVersion.require(body.expectedVersion(), AdminDtos.settingsVersion(weblog, relatedBefore),
+                ProblemCode.WEBLOG_CHANGED);
         Set<String> cleared = AdminDtos.WEBLOG_CLEAR.validate(body.clear(), body);
         if (body.theme() != null) {
             requireOfferedTheme(weblog, body.theme());
         }
 
-        // The settings form's own bean carries the change, so the form's copyTo stores it:
-        // one way to store each value, whichever surface changed it.
-        WeblogConfigBean bean = new WeblogConfigBean();
-        bean.copyFrom(weblog);
         Set<String> touched = AdminDtos.applyPatch(bean, body, cleared);
 
         List<WeblogSettingsRules.Violation> broken = WeblogSettingsRules.check(bean,
@@ -83,7 +85,7 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         RuleProblems.refuse(broken.stream().map(v -> new RuleProblems.Broken(apiField(v.field()),
                 RuleProblems.code(v.reason()), v.args(), v.conflict())).toList());
 
-        bean.copyTo(weblog, weblogger.getBusinessManager());
+        bean.copyTo(weblog, weblogger.getBusinessManager(), weblogger.getWeblogManager());
         if (body.theme() != null) {
             SharedThemeRules.switchTo(weblogger.getWeblogManager(), weblog, body.theme(),
                     SharedThemeRules.currentTheme(weblogger.getThemeManager(), weblog));
@@ -92,6 +94,10 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         weblogger.flush();
         // WeblogPageCache expires only against weblog.lastModified; invalidate bumps it.
         CacheManager.invalidate(weblog);
+        // Only once the new list is committed, so the background match cannot read the old one.
+        if (!Set.copyOf(relatedBefore).equals(Set.copyOf(bean.getRelatedBlogs()))) {
+            weblogger.getRelatedPostsManager().requestMatch();
+        }
         return weblogView(weblog);
     }
 

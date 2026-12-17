@@ -222,7 +222,7 @@ unstable while Pressroom is 0.x.
   (on `ADMIN` their editor stayed blank on a 403; found by `MembersIT`). **Least privilege:**
   `WeblogReadApi` returns `WeblogView.withoutAdminOnlyFields()` unless
   the caller holds weblog `ADMIN` and, with a token, the `ADMIN` role: `emailAddress`, `creatorUserName`,
-  `businessId`, `place*` and `bookingUrl` are then null (absent in JSON). The set is what the frame, rail and
+  `businessId`, `place*`, `bookingUrl` and `relatedBlogs` are then null (absent in JSON). The set is what the frame, rail and
   editor do not read; a field they start to read must leave that set in the same change
   (`WeblogReadApiRedactionTest`).
 - **List shape.** Every operation with a `limit` answers `{items|entries, offset, limit, hasMore}`,
