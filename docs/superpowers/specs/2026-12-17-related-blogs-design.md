@@ -313,6 +313,79 @@ Left as they are, because they cost little:
 To watch: production should set a heap (`-Xmx` in `JAVA_OPTS`) of at least 1 GB before
 the site nears 2,000 posts, since the default depends on the machine.
 
+### Measured again, 2026-12-18
+
+A profile under Java Flight Recorder put 70 to 83% of the scorer and matcher's CPU in one
+place: the dot product, a merge of two sorted lists of about 2,000 terms with an
+unpredictable branch at every step, done once per pair the matcher asks about. Most of the
+rest, and most of the heap, was the scorer keeping every post's term counts as its own map
+of strings until the last post was counted. Two changes, each with every score the same to
+the last bit (the benchmark hashes the picks and their scores; the hashes did not move):
+
+- The matcher asks about one post against every post of a blog in a row, so the scorer
+  spreads that post into a dense row of weights once, and each score is one pass over the
+  other post's terms. Same terms, same order, so the same sums.
+- The scorer counts terms into one map for the whole corpus; a post keeps references into
+  it and its counts, and each term carries its document count, id and idf. Ids are given
+  and vector lengths summed in the same order as before.
+
+Same shapes and machine as above (16 cores, `-Xmx1g`), the old and new scorer run back to back
+on generated posts with Zipf-distributed words (`GeneratedCorpus`): 45% stop words, 35% from a
+20,000-word vocabulary, 20% from one of the blog's four topics of 60. These posts get fewer
+picks than the 2026-12-17 ones: 1,083 of 2,000 posts and 3,009 picks for 20 blogs of 100.
+
+Scorer and matcher alone, the second of three runs:
+
+| Shape | Before: score | match | total | After: score | match | total |
+|---|---|---|---|---|---|---|
+| 2,000 posts, 20 blogs of 100, each lists 3 | 1.4 s | 3.8 s | 5.2 s | 0.8 s | 0.4 s | 1.2 s |
+| 2,000 posts, 2 blogs of 1,000, listing each other | 1.5 s | 10.8 s | 12.3 s | 0.9 s | 1.3 s | 2.2 s |
+| 350 posts, 10 blogs of 35, each lists 3 | 0.15 s | 0.20 s | 0.35 s | 0.10 s | 0.02 s | 0.12 s |
+
+The whole match against the database, 2,000 posts, 20 blogs of 100, each listing 3:
+
+| Case | | Read and render | Score | Match | Store | Total |
+|---|---|---|---|---|---|---|
+| first after a restart, cold caches | before | 1.9 s | 1.4 s | 3.9 s | 0.3 s | 7.5 s |
+| | after | 1.6 s | 1.0 s | 0.4 s | 0.3 s | 3.3 s |
+| one post edited | before | 0.0 s | 1.4 s | 3.8 s | 0.3 s | 5.5 s |
+| | after | 0.0 s | 0.9 s | 0.4 s | 0.3 s | 1.6 s |
+| nothing changed | both | | | | | 0.01 s |
+
+At 350 posts the first match went from 1.3 s to 1.2 s and an edit's from 0.5 s to 0.2 s.
+Reading and rendering did not change; its difference is run-to-run noise.
+
+Heap: the scorer and matcher alone at 2,000 posts now run at `-Xmx192m` (not at `-Xmx128m`);
+before, they ran out of memory at `-Xmx256m` and passed at `-Xmx384m`. The sum of the heap
+pools' peaks (garbage included) for a cold match fell from 680 MB to 500 MB.
+
+Left as they are:
+
+- Reading the posts after a restart, one entity and its tags at a time: about 0.7 to
+  1 s of the 1.6 to 1.9 s, nearly all of it waiting on the database. Loading them in
+  batches would save most of that, once per restart, at the price of a second way to read
+  posts.
+- Tokenising every post again on every change: about half of the 0.9 s of scoring at 2,000
+  posts. Caching each post's counts between matches would save that, but would keep a few
+  hundred MB of term strings alive between matches to save under half a second.
+- Scoring pairs of blogs that do not list each other: the matcher never asks for those.
+- A lower bound to skip pairs that cannot reach a post's top 3, and scoring on several
+  threads: more gain at 10,000 posts than at 2,000, and both are more than a low-risk
+  change.
+
+To rerun (by hand; never part of the build), from the repository root with nothing else
+building in the tree:
+
+```bash
+mvn -ntp -pl app test -Dtest=RelatedMatchBenchmark -Dsurefire.failIfNoSpecifiedTests=false \
+    -Djacoco.skip=true -DargLine="-Xmx1g -Drelated.benchmark=/tmp/related-bench -Drelated.benchmark.jfr=true"
+```
+
+Results go to `results.txt` in that directory, a Flight Recorder file per part beside them
+(`jfr view hot-methods`, `jfr view allocation-by-site`). `#scorerAndMatcher` or `#wholeMatch`
+after the class name runs one part; `RelatedPicksReferenceTest` checks the shipped picks
+against a plain computation of the same rule.
+
 ## Left to the builder
 
 The picker's look within the existing settings components, class-internal design, index

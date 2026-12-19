@@ -381,9 +381,15 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   `PopularityRefreshTask` still runs the refresh first, and the queued path
   leaves nothing queued.
 - **After a restart** the fingerprint and the rendered texts are gone, so the
-  first match reads and renders every post: about 7 s at 2,000 posts (spec,
+  first match reads and renders every post: about 3.5 s at 2,000 posts (spec,
   "Measurements"). Later matches render only edited posts, but any change
-  scores and matches the whole corpus again (about 5 s at 2,000 posts).
+  scores and matches the whole corpus again (about 1.6 s at 2,000 posts).
+- **Measuring it.** `RelatedMatchBenchmark` (test scope, run by hand, never by
+  the build) times the scorer and matcher alone and the whole match against
+  Testcontainers PostgreSQL on generated posts, optionally under Flight
+  Recorder; the command is in the spec, "Measured again, 2026-12-18".
+  `RelatedPicksReferenceTest` holds the shipped picks to a plain computation of
+  the same rule, so a faster scorer or matcher cannot change them unseen.
 
 ### Reading the picks
 
@@ -439,9 +445,11 @@ it (`WebloggerBeanConfig.similarityScorer`) change to pass it in.
 2. `score()` gets every eligible post of the site and runs on the background
    thread. `between()` is called about |A| x |B| times for each pair of
    listing and listed blog, so make it cheap: keep normalised vectors and
-   take a dot product. If a model service is down, throw
-   `ScorerUnavailableException`: the last picks stand and the run row says
-   `FAILED`.
+   take a dot product. The matcher asks about one post against every post of
+   a blog in a row, from one thread, so the `Similarities` may keep state for
+   that post between calls (TF-IDF keeps it as a dense row of weights). If a
+   model service is down, throw `ScorerUnavailableException`: the last picks
+   stand and the run row says `FAILED`.
 3. Keep vectors in a table of its own (a new migration), keyed by entry,
    model, dimensions and a hash of the text, and embed only posts that are new
    or changed (`PostText.updated`). Nothing in the package assumes a

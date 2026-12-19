@@ -18,7 +18,11 @@
 
 package com.wikantik.pressroom.business.related;
 
-/** The scores of one corpus. */
+/**
+ * The scores of one corpus. The matcher asks from one thread, one post against
+ * every post of a blog in a row, so an implementation may keep state for that
+ * post between calls and need not be safe for several threads.
+ */
 @FunctionalInterface
 public interface Similarities {
 
