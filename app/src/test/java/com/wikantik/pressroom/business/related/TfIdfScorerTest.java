@@ -135,6 +135,42 @@ class TfIdfScorerTest {
         assertEquals(0.0, scorer.score(more).between("m0", "m1"), "3 of 4 is more than half: dropped");
     }
 
+    /**
+     * A score is the same, to the last bit, whichever post is asked about first
+     * and in whatever order pairs are asked for: the matcher asks for one post
+     * against many, then another, then comes back. Written as a characterisation
+     * test before the scorer kept any state between calls; it passed then.
+     */
+    @Test
+    void aScoreDoesNotDependOnTheOrderOfTheQuestions() throws Exception {
+        List<PostText> posts = GeneratedCorpus.texts(new GeneratedCorpus(5).posts(3, 20, 200));
+        posts.addAll(fixture());
+        List<String> ids = posts.stream().map(PostText::entryId).toList();
+        Similarities inOrder = scorer.score(posts);
+        double[][] expected = new double[ids.size()][ids.size()];
+        for (int i = 0; i < ids.size(); i++) {
+            for (int j = 0; j < ids.size(); j++) {
+                expected[i][j] = inOrder.between(ids.get(i), ids.get(j));
+            }
+        }
+
+        Similarities shuffled = scorer.score(posts);
+        java.util.Random random = new java.util.Random(3);
+        for (int k = 0; k < 20_000; k++) {
+            int i = random.nextInt(ids.size());
+            int j = random.nextInt(ids.size());
+            double score = shuffled.between(ids.get(i), ids.get(j));
+            assertEquals(Double.doubleToLongBits(expected[i][j]), Double.doubleToLongBits(score),
+                    ids.get(i) + " vs " + ids.get(j));
+            assertEquals(Double.doubleToLongBits(expected[i][j]), Double.doubleToLongBits(expected[j][i]),
+                    "symmetric: " + ids.get(i) + " vs " + ids.get(j));
+        }
+        assertEquals(0.0, shuffled.between(ids.get(0), "nope"));
+        assertEquals(0.0, shuffled.between("nope", ids.get(1)));
+        assertEquals(Double.doubleToLongBits(expected[0][1]), Double.doubleToLongBits(shuffled.between(ids.get(0),
+                ids.get(1))), "an unknown id in between changes nothing");
+    }
+
     @Test
     void nullTextIsRejected() {
         org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class,
