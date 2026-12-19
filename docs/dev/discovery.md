@@ -381,7 +381,7 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   `PopularityRefreshTask` still runs the refresh first, and the queued path
   leaves nothing queued.
 - **After a restart** the fingerprint and the rendered texts are gone, so the
-  first match reads and renders every post: about 3.5 s at 2,000 posts (spec,
+  first match reads and renders every post: about 3.3 s at 2,000 posts (spec,
   "Measurements"). Later matches render only edited posts, but any change
   scores and matches the whole corpus again (about 1.6 s at 2,000 posts).
 - **Measuring it.** `RelatedMatchBenchmark` (test scope, run by hand, never by
@@ -389,7 +389,10 @@ article"; the API in `docs/api/README.md`, "Related blogs".
   Testcontainers PostgreSQL on generated posts, optionally under Flight
   Recorder; the command is in the spec, "Measured again, 2026-12-18".
   `RelatedPicksReferenceTest` holds the shipped picks to a plain computation of
-  the same rule, so a faster scorer or matcher cannot change them unseen.
+  the same rule (scores within 1e-9), and `TfIdfScorerTest` pins a digest of
+  every score of a generated corpus to the last bit, as release 0.23.0 gave
+  them, so a faster scorer cannot change a score unseen. That digest follows
+  `HashMap` iteration order: re-check it when the JDK moves.
 
 ### Reading the picks
 

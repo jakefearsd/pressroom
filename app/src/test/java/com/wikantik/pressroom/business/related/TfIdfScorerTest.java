@@ -171,6 +171,40 @@ class TfIdfScorerTest {
                 ids.get(1))), "an unknown id in between changes nothing");
     }
 
+    /**
+     * Every score of a small generated corpus, to the last bit, hashed: the
+     * digest is the one the scorer of release 0.23.0 (160db3dc5) gives. The
+     * other tests allow some tolerance; this one fails if any change to the
+     * scorer moves a score by one bit, for instance by summing in another
+     * order. A characterisation test: it passed against the scorer as it was
+     * before the dense-row and shared-term changes, and against the scorer after them.
+     *
+     * <p>The digest depends on {@code HashMap} iteration order, which decides
+     * the order of term ids and so of every sum. Re-check it when the JDK moves:
+     * a new digest there is not a regression unless the picks change as well.
+     */
+    @Test
+    void everyScoreOfAGeneratedCorpusIsTheReleasedOneToTheLastBit() throws Exception {
+        List<PostText> corpus = new ArrayList<>();
+        for (PostText p : GeneratedCorpus.texts(new GeneratedCorpus(11).posts(4, 15, 300))) {
+            corpus.add(corpus.size() % 5 == 2 ? new PostText(p.entryId(), p.weblogId(), "de", p.title(), p.tags(),
+                    p.text(), p.published(), p.updated()) : p);
+        }
+        Similarities sims = scorer.score(corpus);
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        java.nio.ByteBuffer bits = java.nio.ByteBuffer.allocate(Long.BYTES);
+        for (PostText a : corpus) {
+            for (PostText b : corpus) {
+                bits.clear();
+                bits.putLong(Double.doubleToLongBits(sims.between(a.entryId(), b.entryId())));
+                sha.update(bits.array());
+            }
+        }
+
+        assertEquals("a3c46264c168b503d4a738bcc2a9e6e52df7700cfcd4d9883909d2fa1c3501ed",
+                java.util.HexFormat.of().formatHex(sha.digest()));
+    }
+
     @Test
     void nullTextIsRejected() {
         org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class,
