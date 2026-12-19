@@ -54,7 +54,8 @@ import java.util.regex.Pattern;
  * <p>Java's {@code \w} includes combining marks and Python's does not, so text in
  * scripts that use them splits into words differently from the reference.
  *
- * <p>Vectors are sorted term ids with weights, so a score is a merge.
+ * <p>Vectors are sorted term ids with weights. The {@link Similarities} it returns
+ * keeps state between calls and is for one thread, as a match uses it.
  */
 public final class TfIdfScorer implements SimilarityScorer {
 
@@ -111,11 +112,7 @@ public final class TfIdfScorer implements SimilarityScorer {
         for (int i = 0; i < n; i++) {
             byEntry.put(corpus.get(i).entryId(), vector(counts.get(i), ids, idf));
         }
-        return (entryId, otherEntryId) -> {
-            Vector a = byEntry.get(entryId);
-            Vector b = byEntry.get(otherEntryId);
-            return a == null || b == null ? 0.0 : a.dot(b);
-        };
+        return new Scores(byEntry, ids.size());
     }
 
     private static Vector vector(Map<String, Integer> tf, Map<String, Integer> ids, Map<String, Double> idf) {
@@ -178,19 +175,67 @@ public final class TfIdfScorer implements SimilarityScorer {
 
     /** A unit-length sparse vector: ascending term ids and their weights. */
     private record Vector(int[] termIds, double[] weights) {
+    }
 
-        double dot(Vector other) {
-            double sum = 0;
-            int i = 0;
-            int j = 0;
-            while (i < termIds.length && j < other.termIds.length) {
-                if (termIds[i] == other.termIds[j]) {
-                    sum += weights[i++] * other.weights[j++];
-                } else if (termIds[i] < other.termIds[j]) {
-                    i++;
-                } else {
-                    j++;
+    /**
+     * The scores of one corpus. The matcher asks for one post against every post
+     * of a blog, then moves on, so the post asked about is spread into a dense
+     * row once and each score is a pass over the other post's terms only: no
+     * merge of two sparse lists, whose unpredictable branches took most of a
+     * large match's time. The sum runs over the same common terms in the same
+     * ascending order as the merge did, adding exact zeros in between, so every
+     * score is the merge's to the last bit.
+     *
+     * <p>Keeps the row between calls: for one thread, as a match uses it.
+     */
+    private static final class Scores implements Similarities {
+        private final Map<String, Vector> byEntry;
+        /** The weights of {@link #rowOf} by term id; zero everywhere else. */
+        private final double[] row;
+        private Vector rowOf;
+
+        Scores(Map<String, Vector> byEntry, int terms) {
+            this.byEntry = byEntry;
+            this.row = new double[terms];
+        }
+
+        @Override
+        public double between(String entryId, String otherEntryId) {
+            Vector a = byEntry.get(entryId);
+            Vector b = byEntry.get(otherEntryId);
+            if (a == null || b == null) {
+                return 0.0;
+            }
+            if (b == rowOf) {
+                return gather(a);
+            }
+            if (a != rowOf) {
+                spread(a);
+            }
+            return gather(b);
+        }
+
+        private void spread(Vector v) {
+            if (rowOf != null) {
+                for (int t : rowOf.termIds()) {
+                    row[t] = 0.0;
                 }
+            }
+            int[] termIds = v.termIds();
+            double[] weights = v.weights();
+            for (int k = 0; k < termIds.length; k++) {
+                row[termIds[k]] = weights[k];
+            }
+            rowOf = v;
+        }
+
+        /** The row's vector dotted with {@code v}; a product of two doubles is the same either way round. */
+        private double gather(Vector v) {
+            int[] termIds = v.termIds();
+            double[] weights = v.weights();
+            double sum = 0;
+            for (int k = 0; k < termIds.length; k++) {
+                sum += row[termIds[k]] * weights[k];
             }
             return sum;
         }
