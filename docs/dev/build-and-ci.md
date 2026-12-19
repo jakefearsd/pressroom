@@ -8,7 +8,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
 ## Frontend build
 
 - Maven builds the React admin bundle (includes the CodeMirror editor) and the reader bundle: `frontend-maven-plugin`
-  fetches a pinned Node `v26.15.0` into `app/frontend/node/`, then `npm ci`
+  fetches a pinned Node `v26.15.1` into `app/frontend/node/`, then `npm ci`
   + esbuild at `generate-resources` (before every compile); never run `npm`
   by hand.
 - Both bundle URLs carry `?v=<application version>` (the shell via the bootstrap
@@ -35,7 +35,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
     exact: `typescript` -> `npm:@typescript/typescript6@6.0.2` (the 6.x JS API
     that `typescript-eslint` 8.x, which accepts only `<6.1`, `openapi-typescript`
     and `msw` import; its only binary is `tsc6`) and `@typescript/native` ->
-    `npm:typescript@7.0.2` (provides `node_modules/.bin/tsc`, the type check in
+    `npm:typescript@7.1.2` (provides `node_modules/.bin/tsc`, the type check in
     `npm run build`; per-platform binaries arrive as optional dependencies,
     like esbuild). `npm ls typescript` must show only the 6.0.2 alias.
     `openapi-typescript` 7.13 still declares `typescript ^5.x`, so the

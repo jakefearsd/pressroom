@@ -46,9 +46,9 @@ limitations under the License.
         <!-- Overridden on the command line to scope a mutation run. -->
         <pit.targets>com.wikantik.pressroom.util.*</pit.targets>
         <pit.tests>com.wikantik.pressroom.util.*</pit.tests>
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
         <velocity.version>2.5</velocity.version>
-        <!-- Equal to Boot 4.2.0's managed 6.1.3; the junit-bom import keeps it from falling behind. -->
+        <!-- Equal to Boot 4.2.1's managed 6.1.3; the junit-bom import keeps it from falling behind. -->
         <junit.version>6.1.3</junit.version>
 
         <!-- jspc-maven-plugin (process-classes JSP validation, below) ships
@@ -64,11 +64,11 @@ limitations under the License.
              the compiler production uses, which is the entire point of pinning
              it. That used to mean "whatever the Spring Boot BOM says"; it now
              means the security override in <dependencyManagement> below
-             (11.0.30; Boot 4.2.0's BOM manages 11.0.27). Verify with:
+             (11.0.30, which Boot 4.2.1's BOM now manages too). Verify with:
                mvn dependency:tree -Dincludes=org.apache.tomcat.embed:tomcat-embed-jasper -->
         <jspc-plugin.tomcat.version>${tomcat.security.version}</jspc-plugin.tomcat.version>
 
-        <!-- Security floors: versions raised past what Spring Boot 4.2.0's BOM
+        <!-- Security floors: versions raised past what Spring Boot 4.2.1's BOM
              manages, because the BOM's pins carry published advisories. Each is
              applied by a <dependencyManagement> entry below (NOT by naming the
              BOM's own property - see that block's comment for why that does
@@ -78,9 +78,10 @@ limitations under the License.
              When a future Spring Boot's BOM catches up, delete the override and
              let the BOM manage it again; that test fails if the deletion is
              premature, so the cleanup is safe to attempt. -->
-        <!-- Ahead of Boot 4.2.0's managed 11.0.27 (raised to the latest 11.0.x
-             patch on 2026-12-08). Kept even when the BOM catches up, unlike the
-             postgresql override, because jspc-plugin.tomcat.version reads it:
+        <!-- Equal to Boot 4.2.1's managed 11.0.30 (the BOM caught up; it was
+             raised ahead of Boot 4.2.0's 11.0.27 on 2026-12-08). Kept even
+             though the BOM has caught up, unlike the postgresql override,
+             because jspc-plugin.tomcat.version reads it:
              one property names the Tomcat both the runtime and the build-time
              JSP compiler use, so they cannot drift apart. -->
         <tomcat.security.version>11.0.30</tomcat.security.version>
@@ -90,13 +91,13 @@ limitations under the License.
         <jackson3.security.version>3.3.1</jackson3.security.version>
 
         <!-- Ahead of the BOM, for currency rather than security: newer
-             releases than Spring Boot 4.2.0's BOM manages (postgresql 42.7.14,
-             commons-codec 1.22.1, commons-lang3 3.21.0, mockito 5.24.0).
+             releases than Spring Boot 4.2.1's BOM manages (commons-codec 1.22.1,
+             commons-lang3 3.21.0, mockito 5.24.0; its postgresql 42.7.15
+             reached the override, which was deleted).
              Applied by the dependencyManagement entries beside the security
              overrides, for the same ordering reason. Unlike the security
              floors nothing asserts them: when a Boot bump's BOM reaches or
              passes one, delete the property and its entry. -->
-        <postgresql.ahead.version>42.7.15</postgresql.ahead.version>
         <commons-codec.ahead.version>1.23.0</commons-codec.ahead.version>
         <commons-lang3.ahead.version>3.22.0</commons-lang3.ahead.version>
         <mockito.ahead.version>5.25.0</mockito.ahead.version>
@@ -174,11 +175,6 @@ limitations under the License.
                 <version>${tomcat.security.version}</version>
             </dependency>
             <!-- Ahead of the BOM (see the *.ahead.version properties). -->
-            <dependency>
-                <groupId>org.postgresql</groupId>
-                <artifactId>postgresql</artifactId>
-                <version>${postgresql.ahead.version}</version>
-            </dependency>
             <dependency>
                 <groupId>commons-codec</groupId>
                 <artifactId>commons-codec</artifactId>
@@ -409,7 +405,7 @@ limitations under the License.
         </dependency>
 
         <!-- PostgreSQL is the only database Pressroom supports.
-             Version from postgresql.ahead.version (above Spring Boot's BOM); it-selenium runs its IT
+             Version from Spring Boot's BOM; it-selenium runs its IT
              Postgres as a Docker image (${it.postgres.image}), not this JDBC
              driver, so nothing else needs a shared property here. -->
         <dependency>

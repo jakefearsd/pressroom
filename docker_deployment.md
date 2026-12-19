@@ -1270,7 +1270,7 @@ docker run --rm \
     -v pressroom_pressroom-mediafiles:/data/mediafiles \
     -v pressroom_pressroom-uploads:/data/uploads \
     -v "$BACKUP_HOST_DIR":/backups:ro \
-    postgres:19@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553 \
+    postgres:19@sha256:063f4a764cad949f953a00cc1495682c3f4cffdf8412b2c9270984041e274027 \
     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 docker compose up -d
 ```
@@ -1310,7 +1310,7 @@ equivalent rather than identical.
 Building the image needs outbound network access, and not only for the
 Maven/apt steps already implied by "a build": the builder stage's
 `generate-resources` phase runs `frontend-maven-plugin`, which fetches Node
-`v26.15.0` from `nodejs.org` and then the editor bundle's npm packages from
+`v26.15.1` from `nodejs.org` and then the editor bundle's npm packages from
 `registry.npmjs.org`, fresh, every time, because the builder stage starts
 from a clean `maven:3.10-eclipse-temurin-25` image with no cached
 `app/frontend/node/` or `node_modules/` on it. An air-gapped `docker build`
@@ -1347,7 +1347,7 @@ that cost on every local `mvn` run.)
 > ```bash
 > sudo install -d -m 0700 /data/backups/pressroom
 > docker run --rm -v pressroom_pressroom-backups:/from:ro -v /data/backups/pressroom:/to \
->     postgres:19@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553 \
+>     postgres:19@sha256:063f4a764cad949f953a00cc1495682c3f4cffdf8412b2c9270984041e274027 \
 >     sh -c 'cp -a /from/. /to/ && diff -rq /from /to'
 > echo 'BACKUP_HOST_DIR=/data/backups/pressroom' >> .env
 > ```

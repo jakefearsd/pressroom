@@ -56,11 +56,11 @@ FROM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13
 # core itself. Raise all four together.
 RUN xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4 \
     --replace golang.org/x/net=golang.org/x/net@v0.65.0 \
-    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.5 \
-    --replace go.opentelemetry.io/otel=go.opentelemetry.io/otel@v1.47.0 \
-    --replace go.opentelemetry.io/contrib/exporters/autoexport=go.opentelemetry.io/contrib/exporters/autoexport@v0.72.0 \
-    --replace go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp=go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.72.0 \
-    --replace go.opentelemetry.io/contrib/propagators/autoprop=go.opentelemetry.io/contrib/propagators/autoprop@v0.72.0
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.21.0 \
+    --replace go.opentelemetry.io/otel=go.opentelemetry.io/otel@v1.48.0 \
+    --replace go.opentelemetry.io/contrib/exporters/autoexport=go.opentelemetry.io/contrib/exporters/autoexport@v0.73.0 \
+    --replace go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp=go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.73.0 \
+    --replace go.opentelemetry.io/contrib/propagators/autoprop=go.opentelemetry.io/contrib/propagators/autoprop@v0.73.0
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 

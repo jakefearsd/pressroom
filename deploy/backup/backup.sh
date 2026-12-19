@@ -96,7 +96,7 @@
 #     -v pressroom_pressroom-mediafiles:/data/mediafiles \
 #     -v pressroom_pressroom-uploads:/data/uploads \
 #     -v "$BACKUP_HOST_DIR":/backups:ro \
-#     postgres:19@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553 \
+#     postgres:19@sha256:063f4a764cad949f953a00cc1495682c3f4cffdf8412b2c9270984041e274027 \
 #     tar xzf /backups/volumes-<timestamp>.tar.gz -C /
 #   docker compose up -d
 set -euo pipefail
