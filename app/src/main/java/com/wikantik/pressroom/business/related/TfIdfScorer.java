@@ -224,6 +224,8 @@ public final class TfIdfScorer implements SimilarityScorer {
         private final Map<String, Vector> byEntry;
         /** The weights of {@link #rowOf} by term id; zero everywhere else. */
         private final double[] row;
+        /** The entry whose vector is in the row, and that vector. */
+        private String rowId;
         private Vector rowOf;
 
         Scores(Map<String, Vector> byEntry, int terms) {
@@ -238,16 +240,16 @@ public final class TfIdfScorer implements SimilarityScorer {
             if (a == null || b == null) {
                 return 0.0;
             }
-            if (b == rowOf) {
+            if (otherEntryId.equals(rowId)) {
                 return gather(a);
             }
-            if (a != rowOf) {
-                spread(a);
+            if (!entryId.equals(rowId)) {
+                spread(entryId, a);
             }
             return gather(b);
         }
 
-        private void spread(Vector v) {
+        private void spread(String entryId, Vector v) {
             if (rowOf != null) {
                 for (int t : rowOf.termIds()) {
                     row[t] = 0.0;
@@ -258,6 +260,7 @@ public final class TfIdfScorer implements SimilarityScorer {
             for (int k = 0; k < termIds.length; k++) {
                 row[termIds[k]] = weights[k];
             }
+            rowId = entryId;
             rowOf = v;
         }
 
