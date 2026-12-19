@@ -27,14 +27,13 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.SortedMap;
-import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -90,49 +89,71 @@ public final class TfIdfScorer implements SimilarityScorer {
     @Override
     public Similarities score(List<PostText> corpus) {
         int n = corpus.size();
-        List<Map<String, Integer>> counts = new ArrayList<>(n);
-        Map<String, Integer> documentFrequency = new HashMap<>();
+        // one entry per distinct term of the corpus; a post keeps only references to them and its counts
+        Map<String, Term> terms = new HashMap<>();
+        List<Counts> counts = new ArrayList<>(n);
         for (PostText post : corpus) {
-            Map<String, Integer> tf = termCounts(post);
-            counts.add(tf);
-            for (String term : tf.keySet()) {
-                documentFrequency.merge(term, 1, Integer::sum);
+            counts.add(counts(termCounts(post), terms));
+        }
+        int kept = 0;
+        double maxDocuments = 0.5 * n;
+        for (Term term : terms.values()) {
+            if (term.documents >= 2 && term.documents <= maxDocuments) {
+                term.id = kept++;
+                term.idf = Math.log((1.0 + n) / (1.0 + term.documents)) + 1.0;
             }
         }
-        Map<String, Integer> ids = new HashMap<>();
-        Map<String, Double> idf = new HashMap<>();
-        double maxDocuments = 0.5 * n;
-        documentFrequency.forEach((term, df) -> {
-            if (df >= 2 && df <= maxDocuments) {
-                ids.put(term, ids.size());
-                idf.put(term, Math.log((1.0 + n) / (1.0 + df)) + 1.0);
-            }
-        });
         Map<String, Vector> byEntry = new HashMap<>();
         for (int i = 0; i < n; i++) {
-            byEntry.put(corpus.get(i).entryId(), vector(counts.get(i), ids, idf));
+            byEntry.put(corpus.get(i).entryId(), vector(counts.get(i)));
+            counts.set(i, null);
         }
-        return new Scores(byEntry, ids.size());
+        return new Scores(byEntry, kept);
     }
 
-    private static Vector vector(Map<String, Integer> tf, Map<String, Integer> ids, Map<String, Double> idf) {
-        SortedMap<Integer, Double> raw = new TreeMap<>();
-        double norm = 0;
+    /**
+     * A post's terms as references into the corpus's terms, in the order of its
+     * own count map: the order its vector's length is summed in, which is part of
+     * every score to the last bit.
+     */
+    private static Counts counts(Map<String, Integer> tf, Map<String, Term> terms) {
+        Term[] postTerms = new Term[tf.size()];
+        int[] postCounts = new int[tf.size()];
+        int k = 0;
         for (Map.Entry<String, Integer> entry : tf.entrySet()) {
-            Integer id = ids.get(entry.getKey());
-            if (id != null) {
-                double weight = (1.0 + Math.log(entry.getValue())) * idf.get(entry.getKey());
-                raw.put(id, weight);
+            Term term = terms.computeIfAbsent(entry.getKey(), t -> new Term());
+            term.documents++;
+            postTerms[k] = term;
+            postCounts[k++] = entry.getValue();
+        }
+        return new Counts(postTerms, postCounts);
+    }
+
+    private static Vector vector(Counts post) {
+        Term[] postTerms = post.terms();
+        int[] postCounts = post.counts();
+        double[] raw = new double[postTerms.length];
+        // term id in the high half, the weight's index in the low: sorting these sorts by term id
+        long[] byId = new long[postTerms.length];
+        int size = 0;
+        double norm = 0;
+        for (int k = 0; k < postTerms.length; k++) {
+            Term term = postTerms[k];
+            if (term.id >= 0) {
+                double weight = (1.0 + Math.log(postCounts[k])) * term.idf;
+                raw[size] = weight;
+                byId[size] = (long) term.id << 32 | size;
+                size++;
                 norm += weight * weight;
             }
         }
         norm = Math.sqrt(norm);
-        int[] termIds = new int[raw.size()];
-        double[] weights = new double[raw.size()];
-        int i = 0;
-        for (Map.Entry<Integer, Double> entry : raw.entrySet()) {
-            termIds[i] = entry.getKey();
-            weights[i++] = entry.getValue() / norm;
+        Arrays.sort(byId, 0, size);
+        int[] termIds = new int[size];
+        double[] weights = new double[size];
+        for (int i = 0; i < size; i++) {
+            termIds[i] = (int) (byId[i] >>> 32);
+            weights[i] = raw[(int) byId[i]] / norm;
         }
         return new Vector(termIds, weights);
     }
@@ -171,6 +192,17 @@ public final class TfIdfScorer implements SimilarityScorer {
         }
         parts.add(post.text());
         return String.join(" ", parts);
+    }
+
+    /** A term of the corpus: in how many posts, and once that is known, its id and idf (id -1: not kept). */
+    private static final class Term {
+        private int documents;
+        private int id = -1;
+        private double idf;
+    }
+
+    /** A post's terms and how often each occurs in it. */
+    private record Counts(Term[] terms, int[] counts) {
     }
 
     /** A unit-length sparse vector: ascending term ids and their weights. */
