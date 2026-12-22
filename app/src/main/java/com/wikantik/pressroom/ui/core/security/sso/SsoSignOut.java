@@ -27,10 +27,10 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  * Takes a browser that signs out here through the sign-out address of each provider its session used
  * (OpenID Connect RP-initiated logout), or the next sign-in there would let the same person straight in.
  *
- * <p>Which providers is decided by what the session has recorded, not by whether it still counts: an
- * unlock that has expired still names a session at the staff realm. Nothing here asks a provider
- * anything, so signing out does not depend on one: a provider whose sign-out address is not known
- * already, or cannot be built, is left out.
+ * <p>Which providers is decided by what the session has recorded, not by whether it still counts: the
+ * browser is signed in at the staff realm also after an unlock that has expired or was refused. Nothing
+ * here asks a provider anything, so signing out does not depend on one: a provider whose sign-out address
+ * is not known already, or cannot be built, is left out.
  *
  * <p>An address carries an ID token. It is never logged and never put on a page; the redirect to it is not to be stored,
  * and the provider's page is not told in a {@code Referer} where the browser came from.
@@ -43,7 +43,10 @@ public class SsoSignOut {
      */
     static final String PUBLIC_ID_TOKEN = "pressroom.sso.public.token";
 
-    /** The ID token of a staff sign-in that connected an account, or tried to: it is neither sign-in nor unlock. */
+    /**
+     * The latest ID token of the staff realm's, whatever it was asked for and whatever came of it here: the realm has
+     * one session with a browser. It grants nothing.
+     */
     static final String STAFF_ID_TOKEN = "pressroom.sso.staff.token";
 
     /** The address still to be visited, in the anonymous session that signing out leaves for it. */
@@ -81,7 +84,7 @@ public class SsoSignOut {
 
     /**
      * Where the browser is to sign out besides here, the staff realm first. Empty for a password
-     * session that never connected a sign-in, and for a provider with no sign-out address, as Google. Never throws.
+     * session that never went to a provider, and for a provider with no sign-out address, as Google. Never throws.
      *
      * @param auth    the session's own sign-in ({@link StoredSignIn}), not a limited copy; or null
      * @param session the session that is about to end, or null
@@ -142,9 +145,7 @@ public class SsoSignOut {
     // ------------------------------------------------------------- the ID tokens
 
     private static Optional<String> staffToken(Authentication auth, HttpSession session) {
-        return session != null && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock
-                ? Optional.ofNullable(unlock.idToken())
-                : ownToken(auth, SsoSettings.STAFF_ID).or(() -> kept(session, STAFF_ID_TOKEN));
+        return kept(session, STAFF_ID_TOKEN).or(() -> ownToken(auth, SsoSettings.STAFF_ID));
     }
 
     private static Optional<String> publicToken(Authentication auth, HttpSession session) {

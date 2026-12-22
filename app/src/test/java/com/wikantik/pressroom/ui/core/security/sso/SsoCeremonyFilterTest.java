@@ -15,6 +15,7 @@ import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.pojos.User;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class SsoCeremonyFilterTest {
     private final AtomicInteger exchanges = new AtomicInteger();
     private final MockHttpSession session = new MockHttpSession();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
-    private final SsoSessionIndex sessions = new SsoSessionIndex(Clock.systemUTC());
+    private SsoSessionIndex sessions = new SsoSessionIndex(Clock.systemUTC());
     private final MockFilterChain chain = new MockFilterChain();
     private final Authentication signedIn = SsoSessions.publicSignIn(NAME, "admin");
 
@@ -317,6 +318,22 @@ class SsoCeremonyFilterTest {
         assertEquals(SsoPaths.loginError("", SsoPaths.ERROR_REFUSED), response.getRedirectedUrl());
         assertTrue(session.isInvalid());
         verify(tier.weblogger(), times(1)).release();
+    }
+
+    /** As above, but the call itself ended the session first: refused all the same, not "try again later". */
+    @Test
+    void aStaffSignInWhoseSessionThatCallHasJustEndedIsRefused() throws Exception {
+        sessions = new SsoSessionIndex(Clock.systemUTC()) {
+            @Override
+            boolean register(HttpSession held, OidcIdToken idToken) {
+                held.invalidate();
+                return true;
+            }
+        };
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, "/pressroom-ui/app/"));
+
+        assertEquals(SsoPaths.loginError("", SsoPaths.ERROR_REFUSED), response.getRedirectedUrl());
     }
 
     @ParameterizedTest

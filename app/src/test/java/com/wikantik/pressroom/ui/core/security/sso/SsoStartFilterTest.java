@@ -436,7 +436,7 @@ class SsoStartFilterTest {
             SecurityContextHolder.setContext(new SecurityContextImpl(signedIn));
             MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/x"));
             req.getSession().setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                    new SsoUnlock("jake", Instant.now().minusSeconds(1), "t", "s"));
+                    new SsoUnlock("jake", Instant.now().minusSeconds(1), "s"));
             MockHttpServletResponse res = new MockHttpServletResponse();
             staffFilter(SsoTestRegistrations.both(), true).doFilter(req, res, new MockFilterChain());
             assertEquals("/pressroom-ui/app/x", res.getRedirectedUrl(), signedIn.getClass().getSimpleName());

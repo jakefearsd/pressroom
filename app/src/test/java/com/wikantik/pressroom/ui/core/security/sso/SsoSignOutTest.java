@@ -54,8 +54,8 @@ class SsoSignOutTest {
         return UsernamePasswordAuthenticationToken.authenticated("boss", null, List.of());
     }
 
-    private void unlockedAt(Instant when) {
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", when, "staff.token", "sid"));
+    private void beenAtTheStaffRealm() {
+        session.setAttribute(SsoSignOut.STAFF_ID_TOKEN, "staff.token");
     }
 
     private static void assertAddress(String endpoint, String token, String clientId, String address) {
@@ -90,7 +90,7 @@ class SsoSignOutTest {
 
     @Test
     void aStaffSignInEndsAtTheStaffRealmOnce() {
-        unlockedAt(Instant.now());
+        beenAtTheStaffRealm();
         List<String> addresses = signOut.addresses(signedInAt("internal", "older.token"), session);
 
         assertEquals(1, addresses.size());
@@ -107,8 +107,8 @@ class SsoSignOutTest {
 
     /** The realm's own session may well be over too; asking costs nothing, and not asking could leave it open. */
     @Test
-    void anUnlockThatHasExpiredIsStillEndedThereFirst() {
-        unlockedAt(Instant.now().minusSeconds(11 * 3600));
+    void theStaffRealmIsEndedFirst() {
+        beenAtTheStaffRealm();
         List<String> addresses = signOut.addresses(signedInAt("oidc", "public.token"), session);
 
         assertEquals(2, addresses.size());
@@ -141,15 +141,17 @@ class SsoSignOutTest {
         assertAddress(PUBLIC_LOGOUT, "connected.public", SsoTestRegistrations.CLIENT_ID, addresses.get(1));
     }
 
+    /** The realm has one session with a browser, and it is whoever passed there last: not the unlock's holder. */
     @Test
-    void anUnlockIsNewerThanWhatConnectingLeft() {
-        session.setAttribute(SsoSignOut.STAFF_ID_TOKEN, "connected.staff");
-        unlockedAt(Instant.now());
+    void theLatestStaffTokenDecidesNotTheUnlock() {
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid"));
+        session.setAttribute(SsoSignOut.STAFF_ID_TOKEN, "latest.staff");
 
-        List<String> addresses = signOut.addresses(byPassword(), session);
-
-        assertEquals(1, addresses.size());
-        assertAddress(STAFF_LOGOUT, "staff.token", SsoTestRegistrations.STAFF_CLIENT_ID, addresses.get(0));
+        for (Authentication signedIn : List.of(byPassword(), signedInAt("internal", "own.token"))) {
+            List<String> addresses = signOut.addresses(signedIn, session);
+            assertEquals(1, addresses.size());
+            assertAddress(STAFF_LOGOUT, "latest.staff", SsoTestRegistrations.STAFF_CLIENT_ID, addresses.get(0));
+        }
     }
 
     @Test
@@ -182,7 +184,7 @@ class SsoSignOutTest {
     /** One realm unknown since a restart, or failing in any way, does not keep the other from its sign-out. */
     @Test
     void oneRealmsTroubleLeavesTheOther() {
-        unlockedAt(Instant.now());
+        beenAtTheStaffRealm();
         Authentication reader = signedInAt("oidc", "public.token");
         ClientRegistrationRepository unknownStaff = SsoTestRegistrations.present();
         ClientRegistrationRepository brokenStaff = id -> {

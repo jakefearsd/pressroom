@@ -33,11 +33,17 @@ public class SsoSessionIndex implements HttpSessionListener {
     /** A sign-in as its provider knows it; {@code sid} and {@code issuedAt} may be null. */
     private record Known(String issuer, String sub, String sid, Instant issuedAt) {
 
-        /** Both times are the provider's own, so its clock need not agree with this one's. */
+        /**
+         * A {@code sid} names one session there, whose end is final. Without one it is all the person's sessions, but
+         * not one begun since; both times are the provider's own, so its clock need not agree with this one's.
+         */
         private boolean isEndedBy(LogoutTokens.Logout who) {
-            return Objects.equals(issuer, who.issuer())
-                    && (who.sid() == null ? sub != null && sub.equals(who.sub()) : who.sid().equals(sid))
-                    && (issuedAt == null || !issuedAt.isAfter(who.issuedAt()));
+            if (!Objects.equals(issuer, who.issuer())) {
+                return false;
+            }
+            return who.sid() == null
+                    ? sub != null && sub.equals(who.sub()) && (issuedAt == null || !issuedAt.isAfter(who.issuedAt()))
+                    : who.sid().equals(sid);
         }
     }
 
@@ -99,7 +105,7 @@ public class SsoSessionIndex implements HttpSessionListener {
     }
 
     /**
-     * @return the session it names by {@code sid}, or without one all of the person's; none that signed in after it
+     * @return the session it names by {@code sid}, or without one all of the person's that signed in no later
      */
     public Set<HttpSession> find(LogoutTokens.Logout who) {
         return sessions.entrySet().stream()

@@ -20,7 +20,6 @@ package com.wikantik.pressroom.ui.controllers.core;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 
@@ -29,7 +28,6 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignedOutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
-import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
@@ -103,7 +101,7 @@ class RedirectControllerTest {
     }
 
     private void unlocked() {
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", Instant.now(), "staff.token", "sid"));
+        SsoSessions.beenAtTheStaffRealm(session);
     }
 
     /** What signing out does whoever signs out: the session and the remember-me cookie are gone. */

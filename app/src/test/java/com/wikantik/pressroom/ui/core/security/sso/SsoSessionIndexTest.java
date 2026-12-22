@@ -126,7 +126,22 @@ class SsoSessionIndexTest {
         assertFalse(index.register(phone, STAFF, "sub", "sid-1", SIGNED_IN), "another provider's");
     }
 
-    /** The provider dates both tokens, in whole seconds; within one the sign-out wins. */
+    /** A sid names one session there, so nothing that carries it is newer than its end, whatever the dates say. */
+    @Test
+    void aSignOutThatNamesTheSidWinsOverALaterDate() {
+        Instant later = SIGNED_IN.plusSeconds(30);
+        index.register(laptop, OPEN, "sub", "sid-1", later);
+
+        assertEquals(Set.of(laptop), index.signedOut(logout(OPEN, "sub", "sid-1", SIGNED_IN)));
+
+        assertTrue(index.register(phone, OPEN, "sub", "sid-1", later));
+        assertFalse(index.register(phone, OPEN, "sub", "sid-2", later));
+    }
+
+    /**
+     * All of the person's sessions, so the dates tell which were meant. The provider dates both tokens, in whole
+     * seconds; within one the sign-out wins.
+     */
     @Test
     void aSignInIssuedAfterTheSignOutStays() {
         index.register(laptop, OPEN, "sub", "sid-1", SIGNED_IN);

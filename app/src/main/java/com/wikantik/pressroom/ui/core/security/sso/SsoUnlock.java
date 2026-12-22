@@ -12,10 +12,9 @@ import org.springframework.web.util.WebUtils;
  *
  * @param userName the Pressroom username it unlocks, and no other
  * @param at       when the staff sign-in succeeded
- * @param idToken  the staff realm's ID token, for signing out there
  * @param sid      the staff realm's session id, by which it reports a sign-out
  */
-public record SsoUnlock(String userName, Instant at, String idToken, String sid) implements Serializable {
+public record SsoUnlock(String userName, Instant at, String sid) implements Serializable {
 
     /** The session attribute that holds the unlock. */
     public static final String SESSION_ATTRIBUTE = "pressroom.sso.unlock";
@@ -45,7 +44,7 @@ public record SsoUnlock(String userName, Instant at, String idToken, String sid)
         }
     }
 
-    /** Without the token or the {@code sid}: neither may reach a log line. */
+    /** Without the {@code sid}, which may not reach a log line. */
     @Override
     public String toString() {
         return "SsoUnlock[userName=" + userName + ", at=" + at + "]";

@@ -245,6 +245,16 @@ class SsoConnectWiringTest {
         assertSigningOutEnds(STAFF);
     }
 
+    /** Someone else unlocked in this browser session before; the realm's session is the connecting person's now. */
+    @Test
+    void connectingAfterAnotherPersonsUnlockEndsTheLaterOne() throws Exception {
+        signInWithPassword(admin);
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid"));
+        assertEquals(PROFILE + "?signin=connected", connect());
+
+        assertSigningOutEnds(STAFF);
+    }
+
     @Test
     void withoutConnectingAPasswordSessionJustSignsOut() throws Exception {
         signInWithPassword(admin);
@@ -534,7 +544,7 @@ class SsoConnectWiringTest {
         hold(session, signedIn);
         if ("staff".equals(how)) {
             session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                    new SsoUnlock(admin.getUserName(), Instant.now(), "t", "sid"));
+                    new SsoUnlock(admin.getUserName(), Instant.now(), "sid"));
         }
         mvc.perform(on(session, "/pressroom-ui/whoami.rol")).andReturn();
         List<String> before = stored();

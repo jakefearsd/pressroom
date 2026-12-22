@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import jakarta.servlet.http.HttpSession;
 import org.apache.logging.log4j.Level;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
@@ -168,6 +169,24 @@ class SsoHandlersTest {
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         assertEquals(SsoPaths.loginError("/pressroom", SsoPaths.ERROR_FAILED), res.getRedirectedUrl());
         verify(weblogger).release();
+    }
+
+    /** The call itself ended the session, between being noticed here and being acted on. */
+    @Test
+    void aSessionThatCallHasJustEndedStillLeadsToTheLoginPage() throws Exception {
+        SsoSessionIndex overtaken = new SsoSessionIndex(Clock.systemUTC()) {
+            @Override
+            boolean register(HttpSession session, OidcIdToken idToken) {
+                session.invalidate();
+                return true;
+            }
+        };
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        new SsoSuccessHandler(provider, overtaken).onAuthenticationSuccess(callback("/pressroom", null), res,
+                reader("reader-abcdefghij", false));
+
+        assertEquals(SsoPaths.loginError("/pressroom", SsoPaths.ERROR_FAILED), res.getRedirectedUrl());
     }
 
     @Test

@@ -77,7 +77,7 @@ class SessionRightsTest {
 
     private void unlocked(String userName, Instant at) throws WebloggerException {
         staffIdentity(true);
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "id-token", "sid-1"));
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "sid-1"));
     }
 
     private void staffIdentity(boolean held) throws WebloggerException {
@@ -294,8 +294,8 @@ class SessionRightsTest {
     }
 
     @Test
-    void anUnlockSurvivesSerializationAndPrintsNoToken() throws Exception {
-        SsoUnlock unlock = new SsoUnlock(NAME, NOW, "secret-id-token", "secret-sid");
+    void anUnlockSurvivesSerializationAndPrintsNoSid() throws Exception {
+        SsoUnlock unlock = new SsoUnlock(NAME, NOW, "secret-sid");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(unlock);

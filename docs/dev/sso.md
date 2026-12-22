@@ -361,13 +361,15 @@ account with a password. `SsoConnections` holds the rules; `start?connect=1` ask
 A password session that never connected a sign-in, or one on Google directly (Google has no such endpoint), goes
 straight to the login page.
 
-- **What is recorded decides, not what still counts.** The staff token comes from `SsoUnlock`, expired or not; the
-  public one from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
+- **What is recorded decides, not what still counts.** The staff token is the latest one the session saw
+  (`SsoSignOut.STAFF_ID_TOKEN`), never the unlock's holder's: the realm has one session with a browser. The public one is
+  from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
   `SsoSignOut.PUBLIC_ID_TOKEN` when a staff or password sign-in replaced it in the same session.
-- **Connecting counts too.** It signs the browser in at that realm, and left open there, the next person could click
-  "Staff sign-in". So every connect callback whose ID token checked out keeps it (`STAFF_ID_TOKEN` or
-  `PUBLIC_ID_TOKEN`), also when the connection was refused. `SsoSessionIndex` is not told: a realm may not end a
-  password session.
+- **A refused visit counts too, and so does connecting.** Either signs the browser in at that realm, and left open
+  there, the next person could click "Staff sign-in". So `SsoCeremonyFilter.person` keeps every ID token that checked
+  out, before anything can refuse the connection, unlock or staff sign-in. It grants nothing, and `SsoSessionIndex` is
+  not told of a refused or a connecting one: a realm may not end a password session. After a refused staff sign-in the
+  token stays in the anonymous session, for `logout.rol` or for whoever signs in there next.
 - **It never waits for a provider.** Only a registration discovered already is used
   (`LazyOidcClientRegistrationRepository.known`); a realm that is unknown, or an address that cannot be built, is
   skipped with a WARN naming the exception's class. With the realm down the browser ends at its error page, already
@@ -412,9 +414,11 @@ knows, a realm not discovered yet (the self-check has warned of that).
 - **A sign-out can overtake its sign-in**, arriving while the code is still being exchanged. The index remembers each
   accepted one for a minute (the newest 1000), and `register` returns true when one names the sign-in: a reader's or
   staff sign-in then ends its session and goes to the login page, an unlock is refused.
-- **`iat` decides which came first**: a sign-in stays if its ID token's `iat` is later than the logout token's, both by
-  the provider's clock. In the same second, or without an `iat`, the sign-out wins. Not `auth_time`: the provider may
-  issue a new ID token for a password typed hours ago, and what counts is that it did so after the sign-out.
+- **A `sid` is final**: it names one session there, so a sign-in that carries it is over whatever its dates say. Only a
+  logout token without a `sid` means all of the person's sessions, and then **`iat` decides which came first**: a sign-in
+  stays if its ID token's `iat` is later than the logout token's, both by the provider's clock. In the same second, or
+  without an `iat`, the sign-out wins. Not `auth_time`: the provider may issue a new ID token for a password typed hours
+  ago, and what counts is that it did so after the sign-out.
 - **The session is ended from another thread.** A request under way finishes, and the next has no session.
   `CredentialStampFilter` treats a session that ends while it looks up the account as over, not as an error.
 - A call missed in an outage is not repeated; that session ends by its 30 idle minutes.
