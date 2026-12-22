@@ -182,14 +182,15 @@ public class SsoConfig {
         /** A session listener too: Boot registers any such bean with the container. */
         @Bean
         SsoSessionIndex ssoSessionIndex() {
-            return new SsoSessionIndex();
+            return new SsoSessionIndex(Clock.systemUTC());
         }
 
         /** Asks only what is known: signing out never waits for a provider's discovery document. */
         @Bean
         SsoSignOut ssoSignOut(LazyOidcClientRegistrationRepository registrations,
                 @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations) {
-            return new SsoSignOut(known(registrations, staffRegistrations), SsoConfig::configuredAbsoluteUrl);
+            return new SsoSignOut(known(registrations, staffRegistrations), SsoConfig::configuredAbsoluteUrl,
+                    Clock.systemUTC());
         }
 
         /** Both providers, as far as discovery has already succeeded; it never starts one. */

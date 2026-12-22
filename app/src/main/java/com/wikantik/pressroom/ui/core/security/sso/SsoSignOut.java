@@ -5,7 +5,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.Serializable;
 import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -23,39 +27,64 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  * Takes a browser that signs out here through the sign-out address of each provider its session used
  * (OpenID Connect RP-initiated logout), or the next sign-in there would let the same person straight in.
  *
- * <p>Which providers is decided by what the session has recorded, not by whether it still counts: an
- * unlock that has expired still names a session at the staff realm. Nothing here asks a provider
- * anything, so signing out does not depend on one: a provider whose sign-out address is not known
- * already, or cannot be built, is left out.
+ * <p>Which providers is decided by what the session has recorded, not by whether it still counts: the
+ * browser is signed in at the staff realm also after an unlock that has expired or was refused. Nothing
+ * here asks a provider anything, so signing out does not depend on one: a provider whose sign-out address
+ * is not known already, or cannot be built, is left out.
  *
  * <p>An address carries an ID token. It is never logged and never put on a page; the redirect to it is not to be stored,
  * and the provider's page is not told in a {@code Referer} where the browser came from.
  */
 public class SsoSignOut {
 
-    /** The ID token of the session's latest public sign-in, kept because a staff or password sign-in may replace that. */
+    /**
+     * The ID token of the session's latest public sign-in, kept because a staff or password sign-in may replace
+     * that, and because one that only connected an account was never the session's own.
+     */
     static final String PUBLIC_ID_TOKEN = "pressroom.sso.public.token";
+
+    /**
+     * The latest ID token of the staff realm's, whatever it was asked for and whatever came of it here: the realm has
+     * one session with a browser. It grants nothing.
+     */
+    static final String STAFF_ID_TOKEN = "pressroom.sso.staff.token";
 
     /** The address still to be visited, in the anonymous session that signing out leaves for it. */
     private static final String WAITING = "pressroom.sso.signout.next";
+
+    /** How long the second address may wait: the visit to the first provider, no more. */
+    private static final Duration WAITS = Duration.ofMinutes(5);
+
+    /** The second address and since when it waits. */
+    private record Waiting(String address, Instant since) implements Serializable {
+
+        /** Without the address: it carries an ID token. */
+        @Override
+        public String toString() {
+            return "Waiting[since=" + since + "]";
+        }
+    }
 
     private static final Logger log = LoggerFactory.getLogger("pressroom.sso");
 
     private final ClientRegistrationRepository known;
     private final Supplier<String> absoluteUrl;
+    private final Clock clock;
 
     /**
      * @param known       the providers' registrations as far as they are known already: it must not fetch one
      * @param absoluteUrl the configured Absolute URL, which carries the context path if there is one
+     * @param clock       tells how long an address has waited
      */
-    public SsoSignOut(ClientRegistrationRepository known, Supplier<String> absoluteUrl) {
+    public SsoSignOut(ClientRegistrationRepository known, Supplier<String> absoluteUrl, Clock clock) {
         this.known = known;
         this.absoluteUrl = absoluteUrl;
+        this.clock = clock;
     }
 
     /**
      * Where the browser is to sign out besides here, the staff realm first. Empty for a password
-     * session, and for a provider with no sign-out address, as Google. Never throws.
+     * session that never went to a provider, and for a provider with no sign-out address, as Google. Never throws.
      *
      * @param auth    the session's own sign-in ({@link StoredSignIn}), not a limited copy; or null
      * @param session the session that is about to end, or null
@@ -75,18 +104,30 @@ public class SsoSignOut {
     public void begin(HttpServletRequest request, HttpServletResponse response, List<String> addresses)
             throws IOException {
         if (addresses.size() > 1) {
-            request.getSession().setAttribute(WAITING, addresses.get(1));
+            request.getSession().setAttribute(WAITING, new Waiting(addresses.get(1), clock.instant()));
         }
         send(response, addresses.get(0));
     }
 
-    /** @return the address that waits in {@code session}, which holds it no longer; null for none */
-    static String takeWaiting(HttpSession session) {
-        if (session == null || !(session.getAttribute(WAITING) instanceof String address)) {
+    /** @return the address that waits in {@code session}, which holds it no longer; null for none, or for an old one */
+    String takeWaiting(HttpSession session) {
+        if (session == null || !(session.getAttribute(WAITING) instanceof Waiting waiting)) {
             return null;
         }
         session.removeAttribute(WAITING);
-        return address;
+        return waiting.since().plus(WAITS).isBefore(clock.instant()) ? null : waiting.address();
+    }
+
+    /**
+     * Drops the address that may wait in {@code session}. For every way of signing in: that keeps the anonymous
+     * session's attributes, and the sign-out before it is over.
+     *
+     * @param session the session signed in to, or null
+     */
+    public static void forget(HttpSession session) {
+        if (session != null) {
+            session.removeAttribute(WAITING);
+        }
     }
 
     /** Redirects to a provider's sign-out address. */
@@ -104,13 +145,15 @@ public class SsoSignOut {
     // ------------------------------------------------------------- the ID tokens
 
     private static Optional<String> staffToken(Authentication auth, HttpSession session) {
-        return session != null && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock
-                ? Optional.ofNullable(unlock.idToken()) : ownToken(auth, SsoSettings.STAFF_ID);
+        return kept(session, STAFF_ID_TOKEN).or(() -> ownToken(auth, SsoSettings.STAFF_ID));
     }
 
     private static Optional<String> publicToken(Authentication auth, HttpSession session) {
-        return ownToken(auth, SsoSettings.PUBLIC_ID).or(() -> session == null ? Optional.empty()
-                : Optional.ofNullable((String) session.getAttribute(PUBLIC_ID_TOKEN)));
+        return ownToken(auth, SsoSettings.PUBLIC_ID).or(() -> kept(session, PUBLIC_ID_TOKEN));
+    }
+
+    private static Optional<String> kept(HttpSession session, String attribute) {
+        return session == null ? Optional.empty() : Optional.ofNullable((String) session.getAttribute(attribute));
     }
 
     /** The sign-in's own token, if it was made at that provider. */

@@ -86,7 +86,7 @@ class SessionRightsFilterTest {
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
         when(tier.userManager().hasSsoIdentityAt(any(), any())).thenReturn(true);
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                new SsoUnlock(NAME, java.time.Instant.now(), "t", "s"));
+                new SsoUnlock(NAME, java.time.Instant.now(), "s"));
         Authentication stored = SsoSessions.publicSignIn(NAME, "reader");
 
         assertEquals("admin", seenWith(stored).getAuthorities().iterator().next().getAuthority());

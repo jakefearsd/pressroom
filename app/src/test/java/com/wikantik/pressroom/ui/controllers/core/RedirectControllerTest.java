@@ -19,20 +19,22 @@ package com.wikantik.pressroom.ui.controllers.core;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignedOutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
-import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -81,7 +83,7 @@ class RedirectControllerTest {
     }
 
     private static SsoSignOut bothRealms() {
-        return new SsoSignOut(SsoTestRegistrations.both(), () -> "https://blog.example/pressroom");
+        return new SsoSignOut(SsoTestRegistrations.both(), () -> "https://blog.example/pressroom", Clock.systemUTC());
     }
 
     @AfterEach
@@ -99,7 +101,7 @@ class RedirectControllerTest {
     }
 
     private void unlocked() {
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", Instant.now(), "staff.token", "sid"));
+        SsoSessions.beenAtTheStaffRealm(session);
     }
 
     /** What signing out does whoever signs out: the session and the remember-me cookie are gone. */
@@ -142,7 +144,7 @@ class RedirectControllerTest {
         signedIn(reader, reader);
 
         assertSignsOutAsToday(new SsoSignOut(id -> SsoTestRegistrations.withoutSignOut(),
-                () -> "https://blog.example/pressroom"));
+                () -> "https://blog.example/pressroom", Clock.systemUTC()));
     }
 
     @Test
@@ -160,8 +162,11 @@ class RedirectControllerTest {
         assertNotSame(session, fresh);
         List<String> waiting = Collections.list(fresh.getAttributeNames());
         assertEquals(1, waiting.size(), "nothing of the old session is carried over");
-        assertTrue(fresh.getAttribute(waiting.get(0)).toString()
-                .startsWith(SsoTestRegistrations.PROVIDER + "/logout?"));
+        MockHttpServletRequest back = new MockHttpServletRequest("GET", SsoPaths.SIGNED_OUT);
+        back.setSession(fresh);
+        MockHttpServletResponse next = new MockHttpServletResponse();
+        new SsoSignedOutFilter(bothRealms()).doFilter(back, next, new MockFilterChain());
+        assertTrue(next.getRedirectedUrl().startsWith(SsoTestRegistrations.PROVIDER + "/logout?"));
     }
 
     /** The request runs under the limited copy, which knows neither the provider nor the token. */
@@ -185,7 +190,7 @@ class RedirectControllerTest {
 
         assertSignsOutAsToday(new SsoSignOut(SsoTestRegistrations.both(), () -> {
             throw new IllegalStateException("no database");
-        }));
+        }, Clock.systemUTC()));
     }
 
     @Test

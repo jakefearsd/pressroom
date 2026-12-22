@@ -377,21 +377,29 @@ account with a password. `SsoConnections` holds the rules; `start?connect=1` ask
 
 `logout.rol` (`RedirectController`) ends the session here first (`LocalSignOut`), then sends the browser through the
 `end_session_endpoint` of each realm the session used, staff before public, and to the login page (`SsoSignOut`).
-A password session, or one on Google directly (Google has no such endpoint), goes straight to the login page.
+A password session that never visited a realm, or one on Google directly (Google has no such endpoint), goes
+straight to the login page.
 
 - **Keycloak 26.8.4 asks nothing on the way** when the `id_token_hint` belongs to the realm session the browser has, or
   that session is over already; an expired ID token is fine. It does ask "Do you want to log out?" when the browser has
   since signed in to that realm anew, so the hint names another session, or when there is no hint.
-- **What is recorded decides, not what still counts.** The staff token comes from `SsoUnlock`, expired or not; the
-  public one from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
+- **What is recorded decides, not what still counts.** The staff token is the latest one the session saw
+  (`SsoSignOut.STAFF_ID_TOKEN`), never the unlock's holder's: the realm has one session with a browser. The public one is
+  from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
   `SsoSignOut.PUBLIC_ID_TOKEN` when a staff or password sign-in replaced it in the same session.
+- **A refused visit counts too, and so does connecting.** Either signs the browser in at that realm, and left open
+  there, the next person could click "Staff sign-in". So `SsoCeremonyFilter.person` keeps every ID token that checked
+  out, before anything can refuse the connection, unlock or staff sign-in. It grants nothing, and `SsoSessionIndex` is
+  not told of a refused or a connecting one: a realm may not end a password session. After a refused staff sign-in the
+  token stays in the anonymous session, for `logout.rol` or for whoever signs in there next.
 - **It never waits for a provider.** Only a registration discovered already is used
   (`LazyOidcClientRegistrationRepository.known`); a realm that is unknown, or an address that cannot be built, is
   skipped with a WARN naming the exception's class. With the realm down the browser ends at its error page, already
   signed out here.
 - **The way back is `/pressroom-ui/sso/signed-out`** (`SsoSignedOutFilter`), an exact address each client must allow
-  after sign-out. The second address waits in the fresh anonymous session, used once. The path reads no parameter, so
-  it is no open redirect.
+  after sign-out. The second address waits in the fresh anonymous session, used once and for 5 minutes at most. The path
+  reads no parameter, so it is no open redirect. A sign-out given up halfway leaves that session behind, and signing in
+  keeps a session's attributes, so **every way of signing in calls `SsoSignOut.forget`** (public, staff, password).
 - **An address carries `id_token_hint`**: never log one. Those redirects are `no-store` and `no-referrer`. With a
   Keycloak ID token of 1.2 to 1.5 KB the address is 1.4 to 1.7 KB, far below the 8 KB that common proxies allow; more
   claims in the ID token eat into that. Keycloak 26.8.4 itself took a request line of 32,000 bytes.
@@ -399,10 +407,16 @@ A password session, or one on Google directly (Google has no such endpoint), goe
 ### Sign-out calls from the provider
 
 Each realm posts a logout token when a session ends there (OpenID Connect Back-Channel Logout):
-`/pressroom-ui/sso/backchannel/public` ends the sessions it names; `/pressroom-ui/sso/backchannel/staff` takes their
-`SsoUnlock` and leaves the reader signed in, or ends a session whose own sign-in was the staff one.
-`BackChannelLogoutFilter` answers 200 for a valid token, matched or not, and 400 for anything else, with no reason (the
-reason is one WARN on `pressroom.sso`). A realm that is not configured answers 404.
+`/pressroom-ui/sso/backchannel/public` ends the sessions it names whose stored sign-in is still the public one (one since
+taken over by a password or staff sign-in stays); `/pressroom-ui/sso/backchannel/staff` takes their `SsoUnlock` and
+leaves the reader signed in, or ends a session whose own sign-in was the staff one. A token with a `sid` ends only the
+sign-in or unlock with that `sid`, so not one that has just replaced it; `SsoUnlock.keepIn` and `takeFrom` lock the
+session for that. `BackChannelLogoutFilter` answers 200 for a valid token, matched or not, and 400 for anything else,
+with no reason. A realm that is not configured answers 404.
+
+The reason is on `pressroom.sso`: WARN for a rightly signed token with wrong claims and for keys that cannot be fetched
+(at most two in 30 seconds, as the fetches), DEBUG for what anybody can post: junk, a wrong signature, a key ID nobody
+knows, a realm not discovered yet (the self-check has warned of that).
 
 - **The signed token is the whole credential**, so the two exact POST paths are exempt from CSRF
   (`SsoPaths.isBackChannelLogout`). `LogoutTokens` checks it: that realm's own keys, public-key algorithms only, `iss`,
@@ -419,6 +433,14 @@ reason is one WARN on `pressroom.sso`). A realm that is not configured answers 4
   session object, so a changed id does not matter, and is a session listener, so a session leaves it on any ending.
   The public sign-in, the staff sign-in and the unlock register; connecting does not. **A second instance would need
   a shared index and shared sessions.**
+- **A sign-out can overtake its sign-in**, arriving while the code is still being exchanged. The index remembers each
+  accepted one for a minute (the newest 1000), and `register` returns true when one names the sign-in: a reader's or
+  staff sign-in then ends its session and goes to the login page, an unlock is refused.
+- **A `sid` is final**: it names one session there, so a sign-in that carries it is over whatever its dates say. Only a
+  logout token without a `sid` means all of the person's sessions, and then **`iat` decides which came first**: a sign-in
+  stays if its ID token's `iat` is later than the logout token's, both by the provider's clock. In the same second, or
+  without an `iat`, the sign-out wins. Not `auth_time`: the provider may issue a new ID token for a password typed hours
+  ago, and what counts is that it did so after the sign-out.
 - **The session is ended from another thread.** A request under way finishes, and the next has no session.
   `CredentialStampFilter` treats a session that ends while it looks up the account as over, not as an error.
 - A call missed in an outage is not repeated; that session ends by its 30 idle minutes.

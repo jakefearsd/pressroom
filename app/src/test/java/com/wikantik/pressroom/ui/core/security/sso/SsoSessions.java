@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import com.wikantik.pressroom.business.WebloggerProvider;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -33,6 +34,18 @@ public final class SsoSessions {
                 new OAuth2AuthenticationToken(principal, authorities, SsoSettings.PUBLIC_ID);
         token.setDetails(new WebAuthenticationDetailsSource().buildDetails(new MockHttpServletRequest()));
         return token;
+    }
+
+    /** What any visit to the staff realm leaves in a session, for signing out there. */
+    public static void beenAtTheStaffRealm(HttpSession session) {
+        session.setAttribute(SsoSignOut.STAFF_ID_TOKEN, "staff.token");
+    }
+
+    /** A sign-in at either provider, in the session that provider calls {@code sid}. */
+    static OAuth2AuthenticationToken signInAt(String registrationId, String userName, String sid) {
+        OidcIdToken idToken = OidcIdToken.withTokenValue("t").subject("sub-" + userName).claim("sid", sid).build();
+        PressroomOidcUser person = new PressroomOidcUser(new DefaultOidcUser(List.of(), idToken), userName, List.of(), false);
+        return new OAuth2AuthenticationToken(person, List.of(), registrationId);
     }
 
     /** The staff sign-in, on. */

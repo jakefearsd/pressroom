@@ -39,12 +39,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import com.wikantik.pressroom.TestUtils;
@@ -138,7 +140,7 @@ class StaffSignInWiringTest {
     private static MockMvc mvc;
 
     private final List<String> accounts = new ArrayList<>();
-    private final MockHttpSession session = new MockHttpSession();
+    private MockHttpSession session = new MockHttpSession();
     private String id;
     private User admin;
 
@@ -264,7 +266,7 @@ class StaffSignInWiringTest {
 
         @Bean
         SsoSessionIndex ssoSessionIndex() {
-            return new SsoSessionIndex();
+            return new SsoSessionIndex(Clock.systemUTC());
         }
 
         @Bean
@@ -274,7 +276,7 @@ class StaffSignInWiringTest {
 
         @Bean
         SsoSignOut ssoSignOut() {
-            return new SsoSignOut(both, absoluteUrl);
+            return new SsoSignOut(both, absoluteUrl, Clock.systemUTC());
         }
 
         @Bean
@@ -402,6 +404,86 @@ class StaffSignInWiringTest {
         assertEquals(publicToken, param(uri(back), "id_token_hint"));
     }
 
+    /** The staff realm signed the browser in, whatever came of it here; the token grants nothing and names no session. */
+    private void assertSigningOutEndsTheStaffRealm(String sub) throws Exception {
+        String token = REALMS.lastIdToken();
+        assertEquals(Set.of(), context.getBean(SsoSessionIndex.class).find(new LogoutTokens.Logout(
+                SsoTestRegistrations.STAFF_PROVIDER, sub, null, Instant.now().plusSeconds(5))));
+
+        UriComponents staff = uri(perform("/pressroom-ui/logout.rol"));
+
+        assertEquals("staff.test", staff.getHost());
+        assertEquals(token, param(staff, "id_token_hint"));
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void signingOutAfterARefusedUnlockEndsTheStaffRealmToo() throws Exception {
+        signInPublicly();
+        atStaff("staff-" + id, "g-someone-else");
+        assertRefused("refused", unlock());
+        assertSigningOutEndsTheStaffRealm("staff-" + id);
+
+        session = new MockHttpSession();
+        atStaff("staff-" + id, "g-" + id);
+        identities().remove(admin.getId(), SsoTestRegistrations.STAFF_PROVIDER);
+        TestUtils.endSession(true);
+        signInPublicly();
+        assertRefused("not_connected", unlock());
+        assertSigningOutEndsTheStaffRealm("staff-" + id);
+    }
+
+    @Test
+    void signingOutAfterARefusedStaffSignInEndsTheStaffRealm() throws Exception {
+        atStaff("staff-nobody-" + id, null);
+        assertEquals("/pressroom-ui/login.rol?sso=unknown_staff", staffSignIn());
+        assertNull(stored());
+        assertSigningOutEndsTheStaffRealm("staff-nobody-" + id);
+
+        session = new MockHttpSession();
+        atStaff("staff-" + id, "g-" + id);
+        setEnabled(admin, false);
+        assertEquals("/pressroom-ui/login.rol?sso=refused", staffSignIn());
+        assertNull(stored());
+        assertSigningOutEndsTheStaffRealm("staff-" + id);
+    }
+
+    /** Whoever made it, it is not the realm's word, so it is not sent there as a hint either. */
+    @ParameterizedTest
+    @EnumSource(SsoStubProvider.Forgery.class)
+    void aTokenThatDoesNotCheckOutIsNotKept(SsoStubProvider.Forgery wrong) throws Exception {
+        REALMS.forge(wrong);
+        assertEquals("/pressroom-ui/login.rol?sso=failed", staffSignIn());
+        assertEquals("/pressroom-ui/login.rol", redirect(at("/pressroom-ui/logout.rol")));
+
+        session = new MockHttpSession();
+        REALMS.forge(null);
+        signInPublicly();
+        String state = authorize(open(APP));
+        REALMS.forge(wrong);
+        assertRefused("refused", callback(state));
+        assertEquals("provider.test", uri(perform("/pressroom-ui/logout.rol")).getHost());
+    }
+
+    /** Given up at the staff realm's page, then signed in again in the browser session it left. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void signingInAgainForgetsAHalfDoneSignOut(boolean staff) throws Exception {
+        signInPublicly();
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        MvcResult out = perform("/pressroom-ui/logout.rol");
+        session = (MockHttpSession) out.getRequest().getSession(false);
+
+        if (staff) {
+            staffSignIn();
+        } else {
+            signInPublicly();
+        }
+
+        assertEquals("/pressroom-ui/login.rol",
+                redirect(get(HOST + "/pressroom-ui/sso/signed-out").session(session)));
+    }
+
     // ------------------------------------------------------------------ sign-out calls from the realms
 
     private static int call(String path, String token) throws Exception {
@@ -488,7 +570,6 @@ class StaffSignInWiringTest {
         assertNotEquals(before, session.getId(), "the session id changes");
         SsoUnlock unlock = (SsoUnlock) session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE);
         assertEquals("sid-" + id, unlock.sid(), "for the realm's sign-out calls");
-        assertEquals(REALMS.lastIdToken(), unlock.idToken(), "for signing out there");
         assertEquals(SsoSettings.PUBLIC_ID, storedRegistration(), "the stored sign-in is still the public one");
     }
 

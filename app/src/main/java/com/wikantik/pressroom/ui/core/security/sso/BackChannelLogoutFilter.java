@@ -23,8 +23,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Ends sessions here when a provider reports that the person signed out there (OpenID Connect Back-Channel
- * Logout). The public realm's call ends the sessions it names. The staff realm's takes their unlock, which
- * leaves the reader signed in, and ends only a session that began at the staff sign-in.
+ * Logout). The public realm's call ends the sessions it names that are still its own sign-in. The staff
+ * realm's takes their unlock, which leaves the reader signed in, and ends only a session that began at the
+ * staff sign-in.
  *
  * <p>The caller is a server with no session and no CSRF token: the signed token is the credential
  * ({@link LogoutTokens}). It is read from the form body alone, and no further than {@link #MAX_BODY}. That
@@ -72,22 +73,28 @@ public class BackChannelLogoutFilter extends OncePerRequestFilter {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         Optional<LogoutTokens.Logout> logout = token(request)
                 .flatMap(token -> tokens.check(staff ? SsoSettings.STAFF_ID : SsoSettings.PUBLIC_ID, token));
-        logout.ifPresent(who -> sessions.find(who.issuer(), who.sub(), who.sid())
-                .forEach(session -> end(session, staff)));
+        logout.ifPresent(who -> sessions.signedOut(who)
+                .forEach(session -> end(session, staff, who.sid())));
         response.setStatus(logout.isPresent() ? HttpServletResponse.SC_OK : HttpServletResponse.SC_BAD_REQUEST);
     }
 
-    private static void end(HttpSession session, boolean staff) {
+    /**
+     * The index names the session, but what is in it may have changed since: only the sign-in or unlock that the
+     * provider called {@code sid} is ended, and a newer one, or one of another kind, stays.
+     */
+    private static void end(HttpSession session, boolean staff, String sid) {
         Authentication signedIn = StoredSignIn.of(session);
         String userName = signedIn == null ? "nobody" : signedIn.getName();
         try {
-            if (staff && !(signedIn instanceof OAuth2AuthenticationToken own
-                    && SsoSettings.STAFF_ID.equals(own.getAuthorizedClientRegistrationId()))) {
-                session.removeAttribute(SsoUnlock.SESSION_ATTRIBUTE);
-                log.info("Signed out at the staff realm: the unlock of {} is over", userName);
-            } else {
+            boolean unlockOver = staff && SsoUnlock.takeFrom(session, sid);
+            String realm = staff ? SsoSettings.STAFF_ID : SsoSettings.PUBLIC_ID;
+            if (signedIn instanceof OAuth2AuthenticationToken own
+                    && realm.equals(own.getAuthorizedClientRegistrationId())
+                    && (unlockOver || sid == null || sid.equals(own.getPrincipal().getAttribute("sid")))) {
                 session.invalidate();
                 log.info("Signed out at the provider: a session of {} is over", userName);
+            } else if (unlockOver) {
+                log.info("Signed out at the staff realm: the unlock of {} is over", userName);
             }
         } catch (IllegalStateException e) {
             log.debug("A session was over before its provider's sign-out reached it", e);

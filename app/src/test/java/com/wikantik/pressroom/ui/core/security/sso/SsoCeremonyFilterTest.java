@@ -1,6 +1,9 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import java.time.Instant;
 import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import java.time.Clock;
 import java.util.List;
@@ -12,6 +15,7 @@ import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.pojos.User;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +60,7 @@ class SsoCeremonyFilterTest {
     private final AtomicInteger exchanges = new AtomicInteger();
     private final MockHttpSession session = new MockHttpSession();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
+    private SsoSessionIndex sessions = new SsoSessionIndex(Clock.systemUTC());
     private final MockFilterChain chain = new MockFilterChain();
     private final Authentication signedIn = SsoSessions.publicSignIn(NAME, "admin");
 
@@ -77,7 +82,7 @@ class SsoCeremonyFilterTest {
             exchanges.incrementAndGet();
             throw new IllegalStateException("not reached in these tests");
         }, new StaffSignIns(staff, provider, () -> identities), SsoConnections.off(provider),
-                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), new SsoSessionIndex(), provider, event -> { }, Clock.systemUTC());
+                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), sessions, provider, event -> { }, Clock.systemUTC());
     }
 
     private MockHttpServletRequest callback(String path, String registrationId) {
@@ -206,7 +211,7 @@ class SsoCeremonyFilterTest {
                 sent -> new TestingAuthenticationToken(new DefaultOidcUser(List.of(), nameless), null),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), new SsoSessionIndex(), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), sessions, provider, event -> { }, Clock.systemUTC())
                 .doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), response, chain);
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
@@ -233,7 +238,7 @@ class SsoCeremonyFilterTest {
                 SsoLogin.oidcManager(realm::exchange, realm::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), new SsoSessionIndex(), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), sessions, provider, event -> { }, Clock.systemUTC())
                 .doFilter(request, response, chain);
     }
 
@@ -284,6 +289,61 @@ class SsoCeremonyFilterTest {
         assertEquals("/pressroom-ui/app/", response.getRedirectedUrl());
         assertNotNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
         verify(tier.weblogger(), times(1)).release();
+    }
+
+    /** The staff realm's word that this person signed out there, so many seconds from now. */
+    private static LogoutTokens.Logout signedOutThere(int seconds) {
+        return new LogoutTokens.Logout(SsoTestRegistrations.STAFF_PROVIDER, "s1", null, Instant.now().plusSeconds(seconds));
+    }
+
+    /** Its call came while the code was being exchanged, so there was no unlock to end yet. */
+    @Test
+    void anUnlockSignedOutThereMeanwhileIsRefused() throws Exception {
+        sessions.signedOut(signedOutThere(5));
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
+
+        assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
+                response.getRedirectedUrl());
+        assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertFalse(session.isInvalid(), "the reader stays signed in");
+    }
+
+    @Test
+    void aStaffSignInSignedOutThereMeanwhileIsRefused() throws Exception {
+        sessions.signedOut(signedOutThere(5));
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, "/pressroom-ui/app/"));
+
+        assertEquals(SsoPaths.loginError("", SsoPaths.ERROR_REFUSED), response.getRedirectedUrl());
+        assertTrue(session.isInvalid());
+        verify(tier.weblogger(), times(1)).release();
+    }
+
+    /** As above, but the call itself ended the session first: refused all the same, not "try again later". */
+    @Test
+    void aStaffSignInWhoseSessionThatCallHasJustEndedIsRefused() throws Exception {
+        sessions = new SsoSessionIndex(Clock.systemUTC()) {
+            @Override
+            boolean register(HttpSession held, OidcIdToken idToken) {
+                held.invalidate();
+                return true;
+            }
+        };
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, "/pressroom-ui/app/"));
+
+        assertEquals(SsoPaths.loginError("", SsoPaths.ERROR_REFUSED), response.getRedirectedUrl());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"UNLOCK", "STAFF_SIGN_IN"})
+    void oneNewerThanThatSignOutStands(SsoCeremony.Kind kind) throws Exception {
+        sessions.signedOut(signedOutThere(-5));
+        throughTheRealm(aConnectedAdministrator(), new SsoCeremony(kind, NAME, "/pressroom-ui/app/"));
+
+        assertEquals("/pressroom-ui/app/", response.getRedirectedUrl());
+        assertNotNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
     }
 
     /** The filter's own: {@code LastLoginRecorder}, told of the sign-in, ends its own work itself. */

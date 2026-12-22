@@ -58,7 +58,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>Not a second {@code oauth2Login()}: Spring's sign-in filter replaces the session's sign-in on
  * success and drops the request's on failure. An unlock and a connection must do neither. Here only a staff sign-in ever
  * writes the stored sign-in, and only once everything has been checked; any failure, of any kind, leaves
- * the session as it was, less the ceremony it used up.
+ * the session as it was, less the ceremony it used up. Two things differ: the provider's ID token is kept
+ * for the sign-out ({@link #person}), and a staff sign-in the realm has already ended ends the session it was written to.
  *
  * <p>The ceremony is used once, by the callback whose {@code state} matches the request in flight, which
  * must also be the request made for that ceremony. A callback that matches none (the Back button, a second
@@ -82,6 +83,8 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     /** The realm's own error answers that mean "not now" rather than "no". */
     private static final Set<String> NOT_NOW =
             Set.of(OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE, OAuth2ErrorCodes.SERVER_ERROR);
+
+    private static final String ENDED_THERE = "signed out at the staff realm meanwhile";
 
     /** How long ago the person may have signed in at the provider to connect: the round trip, no more. */
     private static final Duration FRESH = Duration.ofMinutes(5);
@@ -195,7 +198,10 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         return ReturnPaths.sanitize(ceremony.returnPath(), request.getContextPath());
     }
 
-    /** Connects whoever came back to the account signed in. The session is the same afterwards, to the letter. */
+    /**
+     * Connects whoever came back to the account signed in, who stays signed in as before.
+     * {@link SsoSessionIndex} is not told, as the provider may not end a password session.
+     */
     private String connect(HttpServletRequest request, SsoCeremony ceremony, OAuth2AuthorizationRequest sent)
             throws ReaderSignInRefused, WebloggerException {
         Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
@@ -234,14 +240,18 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         requireSamePerson(signedIn, ceremony);
         staff.requireMayUnlock(userName, claims(person));
         HttpSession session = request.getSession();
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, unlockOf(userName, person));
+        SsoUnlock unlock = unlockOf(userName, person);
+        unlock.keepIn(session);
         if (SessionRights.isLimited(rights.effectiveUnreleased(signedIn, session))) {
             // Sent back to its page, such a session would be sent here again, for ever.
             session.removeAttribute(SsoUnlock.SESSION_ATTRIBUTE);
             throw new ReaderSignInRefused("the session stays limited");
         }
         newSessionId(request);
-        sessions.register(session, person.getIdToken());
+        if (sessions.register(session, person.getIdToken())) {
+            SsoUnlock.takeFrom(session, unlock.sid());
+            throw new ReaderSignInRefused(ENDED_THERE);
+        }
         log.info("Staff sign-in: {} unlocked the admin area", userName);
     }
 
@@ -259,11 +269,15 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         HttpSession session = request.getSession();
         newSessionId(request);
         newCsrfToken.onAuthentication(signedIn, request, response);
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, unlockOf(userName, person));
+        SsoSignOut.forget(session);
+        unlockOf(userName, person).keepIn(session);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(signedIn);
         contexts.saveContext(context, request, response);
-        sessions.register(session, person.getIdToken());
+        if (sessions.register(session, person.getIdToken())) {
+            StoredSignIn.end(session);
+            throw new ReaderSignInRefused(ENDED_THERE);
+        }
         log.info("Staff sign-in: {} signed in", userName);
     }
 
@@ -276,12 +290,16 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
 
     private SsoUnlock unlockOf(String userName, OidcUser person) {
         OidcIdToken idToken = person.getIdToken();
-        return new SsoUnlock(userName, clock.instant(), idToken.getTokenValue(), idToken.getClaimAsString("sid"));
+        return new SsoUnlock(userName, clock.instant(), idToken.getClaimAsString("sid"));
     }
 
     // ------------------------------------------------------------------ the provider's answer
 
-    /** Whoever the provider says came back, once Spring has checked the ID token against the request sent. */
+    /**
+     * Whoever the provider says came back, once Spring has checked the ID token against the request sent. The session
+     * keeps that token whatever comes of it here: the browser is signed in at the provider now, and signing out must
+     * end that too, or the next person there could walk in ({@link SsoSignOut}).
+     */
     private OidcUser person(HttpServletRequest request, OAuth2AuthorizationRequest sent) {
         String code = request.getParameter(OAuth2ParameterNames.CODE);
         if (code == null || code.isBlank()) {
@@ -296,8 +314,11 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         }
         OAuth2AuthorizationResponse answered = OAuth2AuthorizationResponse.success(code)
                 .redirectUri(sent.getRedirectUri()).state(sent.getState()).build();
-        return (OidcUser) tokens.authenticate(new OAuth2LoginAuthenticationToken(registration,
+        OidcUser person = (OidcUser) tokens.authenticate(new OAuth2LoginAuthenticationToken(registration,
                 new OAuth2AuthorizationExchange(sent, answered))).getPrincipal();
+        request.getSession(false).setAttribute(SsoSettings.STAFF_ID.equals(registrationId)
+                ? SsoSignOut.STAFF_ID_TOKEN : SsoSignOut.PUBLIC_ID_TOKEN, person.getIdToken().getTokenValue());
+        return person;
     }
 
     private static ReaderClaims claims(OidcUser person) throws ReaderSignInRefused {

@@ -15,6 +15,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class SsoSignedOutFilter extends OncePerRequestFilter {
 
+    private final SsoSignOut signOut;
+
+    /** @param signOut left the address */
+    public SsoSignedOutFilter(SsoSignOut signOut) {
+        this.signOut = signOut;
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !"GET".equals(request.getMethod())
@@ -28,7 +35,7 @@ public class SsoSignedOutFilter extends OncePerRequestFilter {
                     + "has the other one.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String waiting = SsoSignOut.takeWaiting(request.getSession(false));
+        String waiting = signOut.takeWaiting(request.getSession(false));
         if (waiting == null) {
             response.sendRedirect(request.getContextPath() + SsoPaths.LOGIN_PAGE);
         } else {

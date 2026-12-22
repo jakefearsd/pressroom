@@ -73,8 +73,10 @@ class LogoutTokensTest {
     @NullSource
     @ValueSource(strings = {"logout+jwt", "LOGOUT+JWT", "application/logout+jwt", "JWT"})
     void aRightTokenCounts(String type) {
-        assertEquals(Optional.of(new LogoutTokens.Logout(SsoTestRegistrations.PROVIDER, "sub-1", "sid-1")),
-                tokens.check(SsoSettings.PUBLIC_ID, SsoStubProvider.signed(right(), type, true)));
+        Map<String, Object> claims = right();
+        assertEquals(Optional.of(new LogoutTokens.Logout(SsoTestRegistrations.PROVIDER, "sub-1", "sid-1",
+                        Instant.ofEpochSecond((long) claims.get("iat")))),
+                tokens.check(SsoSettings.PUBLIC_ID, SsoStubProvider.signed(claims, type, true)));
     }
 
     @Test
@@ -168,12 +170,44 @@ class LogoutTokensTest {
             tokens.check(SsoSettings.PUBLIC_ID, token);
             tokens.check(SsoSettings.PUBLIC_ID, SsoStubProvider.signed(right(), "JWT", false));
 
-            assertEquals(2, log.lines(Level.WARN).size());
+            assertEquals(List.of("Sign-out call for oidc refused: a nonce"), log.lines(Level.WARN));
+            assertEquals(List.of("Sign-out call for oidc refused: BadJWSException"), refusals(log));
             for (String line : log.everything()) {
                 for (String secret : List.of("sub-1", "sid-1", "n-secret", token, token.split("\\.")[1])) {
                     assertFalse(line.contains(secret), line);
                 }
             }
+        }
+    }
+
+    /** The ones not worth a warning. */
+    private static List<String> refusals(SsoLogCapture log) {
+        return log.lines(Level.DEBUG).stream().filter(line -> line.startsWith("Sign-out call")).toList();
+    }
+
+    /** Anybody can post junk, so it must not be able to fill the log. */
+    @Test
+    void whatNobodySignedIsNoWarning() throws Exception {
+        String unsigned = new PlainJWT(JWTClaimsSet.parse(right())).serialize();
+        List<String> junk = List.of("", "junk", "a.b.c", "e30.e30.e30", unsigned,
+                SsoStubProvider.signed(right(), "logout+jwt", false), SsoStubProvider.signed(right(), "at+jwt", true));
+        try (SsoLogCapture log = SsoLogCapture.everyLogger()) {
+            junk.forEach(token -> tokens.check(SsoSettings.PUBLIC_ID, token));
+            new LogoutTokens(_ -> null, _ -> null, Clock.systemUTC()).check(SsoSettings.PUBLIC_ID, "junk");
+
+            assertEquals(List.of(), log.lines(Level.WARN));
+            assertEquals(junk.size() + 1, refusals(log).size());
+        }
+    }
+
+    /** The realm itself sent it: something is set up wrongly, or somebody else has its key. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("wrongClaims")
+    void wrongClaimsUnderARightSignatureAreAWarning(String what, Map<String, Object> claims) {
+        try (SsoLogCapture log = SsoLogCapture.start()) {
+            check(claims);
+
+            assertEquals(1, log.lines(Level.WARN).size());
         }
     }
 
@@ -206,8 +240,11 @@ class LogoutTokensTest {
             assertEquals(0, fetches.get());
 
             assertTrue(fetching.check(SsoSettings.PUBLIC_ID, signedBy(key, "right")).isPresent());
-            for (int i = 0; i < 50; i++) {
-                assertTrue(fetching.check(SsoSettings.PUBLIC_ID, signedBy(key, UUID.randomUUID().toString())).isEmpty());
+            try (SsoLogCapture log = SsoLogCapture.start()) {
+                for (int i = 0; i < 50; i++) {
+                    assertTrue(fetching.check(SsoSettings.PUBLIC_ID, signedBy(key, UUID.randomUUID().toString())).isEmpty());
+                }
+                assertEquals(List.of(), log.lines(Level.WARN), "nor fill the log");
             }
             assertTrue(fetches.get() <= 2, "fetched " + fetches.get() + " times");
             assertTrue(fetching.check(SsoSettings.PUBLIC_ID, signedBy(key, "right")).isPresent(),
@@ -222,8 +259,15 @@ class LogoutTokensTest {
         ClientRegistration unreachable = ClientRegistration.withClientRegistration(OPEN)
                 .jwkSetUri("http://127.0.0.1:1/jwks").build();
 
-        assertEquals(Optional.empty(), new LogoutTokens(_ -> unreachable, LogoutTokens::fetched, Clock.systemUTC())
-                .check(SsoSettings.PUBLIC_ID, SsoStubProvider.logoutToken(OPEN, "sub-1", "sid-1")));
+        LogoutTokens fetching = new LogoutTokens(_ -> unreachable, LogoutTokens::fetched, Clock.systemUTC());
+        try (SsoLogCapture log = SsoLogCapture.start()) {
+            for (int i = 0; i < 20; i++) {
+                assertEquals(Optional.empty(), fetching.check(SsoSettings.PUBLIC_ID,
+                        SsoStubProvider.logoutToken(OPEN, "sub-1", "sid-1")));
+            }
+            int warnings = log.lines(Level.WARN).size();
+            assertTrue(warnings >= 1 && warnings <= 2, "one for each fetch that failed, not for each call: " + warnings);
+        }
     }
 
     private static String signedBy(ECKey key, String keyId) throws Exception {
