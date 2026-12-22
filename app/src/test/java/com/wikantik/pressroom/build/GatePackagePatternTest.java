@@ -112,7 +112,7 @@ class GatePackagePatternTest {
             }
         }
         assertTrue(problems.isEmpty(), () -> String.join("\n", problems));
-        assertEquals(9, total, "PACKAGE includes in the parent pom (3 rendering + 6 security boundary)");
+        assertEquals(10, total, "PACKAGE includes in the parent pom (3 rendering + 7 security boundary)");
     }
 
     @Test

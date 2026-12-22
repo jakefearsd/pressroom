@@ -42,6 +42,11 @@
             <query>SELECT DISTINCT u.screenName FROM User u
                    WHERE u.userName IN (SELECT p.userName FROM WeblogPermission p)</query>
         </named-query>
+        <!-- Only for a pair pressroom_sso_identity does not hold yet (an account
+             a release before V070 made): JPAUserManagerImpl.getUserBySsoIdentity. -->
+        <named-query name="User.getBySsoColumns">
+            <query>SELECT u FROM User u WHERE u.ssoIssuer = ?1 AND u.ssoSubject = ?2</query>
+        </named-query>
         <named-query name="User.getByUserNameOrEmailAddressStartsWith">
             <query>SELECT u FROM User u WHERE u.userName LIKE ?1 OR u.emailAddress LIKE ?1</query>
         </named-query>

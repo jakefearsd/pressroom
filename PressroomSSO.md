@@ -181,7 +181,7 @@ logs app`):
 | Start (the button's link) | `/pressroom-ui/sso/start?return=<path on this site>` |
 | Required `.env` lines | `PRESSROOM_SSO_OIDC_CLIENT_ID`, `PRESSROOM_SSO_OIDC_CLIENT_SECRET` |
 | Scopes requested | `openid profile email` |
-| Account binding | Google's issuer plus subject (`sub`), stored in `pressroom_user.sso_issuer`/`sso_subject` (migration V030) |
+| Account binding | Google's issuer plus subject (`sub`), stored in `pressroom_sso_identity` (migration V070; an account may hold several identities) and, for an account a sign-in made, in `pressroom_user.sso_issuer`/`sso_subject` (V030) |
 | Reader username | `reader-` plus 10 random characters |
 | Log | `docker compose logs app`; also `/app/logs/pressroom.log` in the app container (logger `pressroom.sso`) |
 | Released in | Pressroom 0.1.16 |

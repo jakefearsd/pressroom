@@ -162,13 +162,19 @@ made the account and it has no password (`User.isSsoBound`), so a password
 account may hold identity rows with both columns null. V070 copied every pair
 into the table.
 
-- **The lookup is by identity only** (`UserManager.getUserBySsoIdentity`,
-  which reads the table), including disabled accounts. Never by username or
-  email: an email claim is not an identity, and matching it would let a
+- **The lookup is by identity only** (`UserManager.getUserBySsoIdentity`:
+  the table, else an account whose two columns are exactly that pair),
+  including disabled accounts. Never by username or email: an email claim is not an identity, and matching it would let a
   provider account take over a local author who shares the address.
-- **First match wins** (`ReaderAccounts`): the token's `(iss, sub)`; else the
-  Google id under `https://accounts.google.com`, which then gains the token's
-  pair; else a new reader. The Google id (`ReaderClaims.googleSubject`) is
+- **First match wins** (`ReaderAccounts`): the token's `(iss, sub)`, table
+  then columns; else the Google id under `https://accounts.google.com`, table
+  then columns; else a new reader. The account found then gains, in the same
+  transaction and only once it has not been refused, the rows it lacks: the
+  token's pair, and Google's when it holds no Google row and no other account
+  holds that pair (if one does, neither account changes and the sign-in
+  succeeds). So going back to Google as the provider finds every reader, and
+  an account a release before V070 made (rollback then re-upgrade, or the old
+  app still serving during an upgrade) is not locked out. The Google id (`ReaderClaims.googleSubject`) is
   `sub` from Google itself and the claim `google_sub` from any other
   configured provider; blank, not a string or over 255 characters counts as
   absent. A new reader gets a row for the token's pair and one for Google, and

@@ -231,7 +231,15 @@ public class JPAUserManagerImpl implements UserManager {
             throw new WebloggerException("issuer and subject cannot be null");
         }
         String id = identities.findUserId(issuer, subject).orElse(null);
-        return id == null ? null : getUser(id);
+        if (id != null) {
+            return getUser(id);
+        }
+        // An account a release before V070 made has the columns and no row. The
+        // row is the sign-in's to write, once it has not refused the account.
+        TypedQuery<User> query = strategy.getNamedQuery("User.getBySsoColumns", User.class);
+        query.setParameter(1, issuer);
+        query.setParameter(2, subject);
+        return query.getSingleResultOrNull();
     }
 
     @Override

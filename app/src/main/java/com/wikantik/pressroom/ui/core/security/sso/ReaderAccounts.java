@@ -5,6 +5,7 @@ import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.comments.DisplayNames;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
+import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.User;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +52,8 @@ public class ReaderAccounts {
     /**
      * Signs the identity in, creating a reader on first sight. The account is
      * the one holding this issuer and subject, else the one holding the Google
-     * id, which then gains this identity. Never found by username or email.
+     * id; it gains whichever of the two it lacks. Never found by username or
+     * email.
      *
      * @throws ReaderSignInRefused when the claims are unusable or the account is disabled
      * @throws WebloggerException when the account store fails
@@ -86,10 +88,8 @@ public class ReaderAccounts {
     private SignIn knownAccount(ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
         UserManager users = weblogger.getUserManager();
         User account = users.getUserBySsoIdentity(claims.issuer(), claims.subject());
-        boolean unrecorded = false;
         if (account == null && claims.googleSubject() != null) {
             account = users.getUserBySsoIdentity(ReaderClaims.GOOGLE_ISSUER, claims.googleSubject());
-            unrecorded = account != null;
         }
         if (account == null) {
             return null;
@@ -102,9 +102,7 @@ public class ReaderAccounts {
         if (!Boolean.TRUE.equals(account.getEnabled())) {
             throw new ReaderSignInRefused("account disabled");
         }
-        if (unrecorded) {
-            identities.add(account.getId(), claims.issuer(), claims.subject());
-        }
+        boolean recorded = recordIdentities(users, account, claims);
         // The provider owns a reader's email, so it is refreshed on every sign-in; the display name is
         // the reader's to edit and is set once at creation. A password account's address receives its
         // password reset, so a provider never moves it.
@@ -113,10 +111,36 @@ public class ReaderAccounts {
             account.setEmailAddress(claims.email());
             users.saveUser(account);
         }
-        if (moved || unrecorded) {
+        if (moved || recorded) {
             weblogger.flush();
         }
         return new SignIn(account, users.getRoles(account), false);
+    }
+
+    /**
+     * Writes the rows the account lacks: the token's pair, and Google's, so
+     * that going back to Google as the provider still finds it.
+     *
+     * @return whether anything was written
+     */
+    private boolean recordIdentities(UserManager users, User account, ReaderClaims claims)
+            throws WebloggerException {
+        List<SsoIdentity> held = identities.of(account.getId());
+        boolean recorded = false;
+        if (!held.contains(new SsoIdentity(claims.issuer(), claims.subject()))) {
+            identities.add(account.getId(), claims.issuer(), claims.subject());
+            recorded = true;
+        }
+        String google = claims.googleSubject();
+        if (google != null && held.stream().noneMatch(row -> ReaderClaims.GOOGLE_ISSUER.equals(row.issuer()))) {
+            // Another account's Google pair stays where it is: neither account changes.
+            User holder = users.getUserBySsoIdentity(ReaderClaims.GOOGLE_ISSUER, google);
+            if (holder == null || holder.getId().equals(account.getId())) {
+                identities.add(account.getId(), ReaderClaims.GOOGLE_ISSUER, google);
+                recorded = true;
+            }
+        }
+        return recorded;
     }
 
     @SuppressFBWarnings(

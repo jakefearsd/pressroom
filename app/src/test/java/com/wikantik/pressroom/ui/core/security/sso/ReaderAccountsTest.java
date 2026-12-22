@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
 import com.wikantik.pressroom.TestUtils;
+import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
@@ -29,6 +30,7 @@ import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -230,6 +232,8 @@ class ReaderAccountsTest {
         assertEquals(before.getUserName(), s.user().getUserName());
         assertEquals(Set.of(new SsoIdentity(GOOGLE, google), new SsoIdentity(ISSUER, sub)),
                 Set.copyOf(store().of(before.getId())));
+        assertEquals("new-address@example.com",
+                TestUtils.weblogger().getUserManager().getUserByUserName(before.getUserName()).getEmailAddress());
     }
 
     @Test
@@ -355,6 +359,104 @@ class ReaderAccountsTest {
         assertEquals("noname.reader", s.user().getScreenName());
     }
 
+    // ------------------------------------------------- an account the previous release made (columns, no row)
+
+    @Test
+    void anAccountWithColumnsOnlySignsInAndGainsItsRow() throws Exception {
+        User old = columnsOnly(ISSUER, sub);
+
+        ReaderAccounts.SignIn s = signIn(accounts(), claims(old.getEmailAddress(), "Old"));
+        TestUtils.endSession(true);
+
+        assertFalse(s.created());
+        assertEquals(old.getUserName(), s.user().getUserName());
+        assertEquals(List.of(new SsoIdentity(ISSUER, sub)), store().of(old.getId()));
+    }
+
+    @Test
+    void anAccountWithColumnsOnlyIsFoundByGoogleSubAndGainsBothRows() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User old = columnsOnly(GOOGLE, google);
+
+        ReaderAccounts.SignIn s = signIn(accounts(), moved(old.getEmailAddress(), google));
+        TestUtils.endSession(true);
+
+        assertFalse(s.created());
+        assertEquals(old.getUserName(), s.user().getUserName());
+        assertEquals(Set.of(new SsoIdentity(GOOGLE, google), new SsoIdentity(ISSUER, sub)),
+                Set.copyOf(store().of(old.getId())));
+    }
+
+    @Test
+    void aDisabledAccountWithColumnsOnlyIsRefusedAndGainsNoRow() throws Exception {
+        User old = columnsOnly(ISSUER, sub);
+        old.setEnabled(Boolean.FALSE);
+        TestUtils.weblogger().getUserManager().saveUser(old);
+        TestUtils.endSession(true);
+
+        assertThrows(ReaderSignInRefused.class, () -> accounts().signIn(claims("off@example.com", "Off")));
+        TestUtils.endSession(true);
+
+        assertEquals(List.of(), store().of(old.getId()));
+    }
+
+    // ------------------------------------------------- the Google row, for going back to Google (criterion 5)
+
+    @Test
+    void anAccountFoundByItsOwnPairGainsTheGoogleRow() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        ReaderAccounts.SignIn first = signIn(accounts(), claims("late@example.com", "Late"));
+        TestUtils.endSession(true);
+
+        signIn(accounts(), moved("late@example.com", google));
+        TestUtils.endSession(true);
+
+        assertEquals(Set.of(new SsoIdentity(GOOGLE, google), new SsoIdentity(ISSUER, sub)),
+                Set.copyOf(store().of(first.user().getId())));
+    }
+
+    @Test
+    void aGooglePairAnotherAccountHoldsByRowIsLeftAlone() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User other = localAccount("holder@example.com");
+        store().add(other.getId(), GOOGLE, google);
+        TestUtils.endSession(true);
+
+        assertGooglePairLeftAlone(google, other, List.of(new SsoIdentity(GOOGLE, google)));
+    }
+
+    @Test
+    void aGooglePairAnotherAccountHoldsInItsColumnsIsLeftAlone() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User other = columnsOnly(GOOGLE, google);
+
+        assertGooglePairLeftAlone(google, other, List.of());
+    }
+
+    private void assertGooglePairLeftAlone(String google, User other, List<SsoIdentity> othersRows)
+            throws Exception {
+        ReaderAccounts.SignIn first = signIn(accounts(), claims("mine@example.com", "Mine"));
+        TestUtils.endSession(true);
+
+        ReaderAccounts.SignIn again = signIn(accounts(), moved("mine@example.com", google));
+        TestUtils.endSession(true);
+
+        assertEquals(first.user().getUserName(), again.user().getUserName());
+        assertEquals(List.of(new SsoIdentity(ISSUER, sub)), store().of(first.user().getId()));
+        assertEquals(othersRows, store().of(other.getId()));
+    }
+
+    /** A sign-in's account as the release before V070 wrote it: the columns, and no identity row. */
+    private User columnsOnly(String issuer, String subject) throws Exception {
+        User old = bound("reader-" + UUID.randomUUID().toString().substring(0, 10), subject);
+        old.setSsoIssuer(issuer);
+        TestUtils.weblogger().getUserManager().addReader(old);
+        created.add(old.getUserName());
+        store().remove(old.getId(), issuer);
+        TestUtils.endSession(true);
+        return TestUtils.weblogger().getUserManager().getUserByUserName(old.getUserName());
+    }
+
     /** Claims as the accounts realm sends them: its own subject, Google's in {@code google_sub}. */
     private ReaderClaims moved(String email, String googleSubject) {
         return new ReaderClaims(ISSUER, sub, email, true, "Moved", googleSubject);
@@ -379,6 +481,19 @@ class ReaderAccountsTest {
 
     private static ReaderAccounts accounts(Weblogger weblogger) throws Exception {
         return new ReaderAccounts(weblogger, store());
+    }
+
+    /** Characterisation: a failed create that no other sign-in explains is reported, not swallowed. */
+    @Test
+    void aStoreFailureThatIsNoRaceIsReported() throws Exception {
+        WebloggerException down = new WebloggerException("down");
+        UserManager users = Mockito.spy(TestUtils.weblogger().getUserManager());
+        Mockito.doThrow(down).when(users).addReader(Mockito.any());
+        Weblogger spied = Mockito.spy(TestUtils.weblogger());
+        Mockito.doReturn(users).when(spied).getUserManager();
+
+        assertSame(down, assertThrows(WebloggerException.class,
+                () -> accounts(spied).signIn(claims("down@example.com", "D"))));
     }
 
     // ------------------------------------------------------------- the display name (ruling R8)

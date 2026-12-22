@@ -136,7 +136,8 @@ public interface UserManager {
      *
      * @param issuer The provider's issuer URL.
      * @param subject The provider's stable subject id for the person.
-     * @return The account holding it (see {@code SsoIdentityStore}), or null if none.
+     * @return The account holding it in {@code SsoIdentityStore}; failing that, the
+     *         account whose SSO columns are this pair; or null if neither. Writes nothing.
      * @throws WebloggerException If either argument is null or on a store problem.
      */
     User getUserBySsoIdentity(String issuer, String subject) throws WebloggerException;
