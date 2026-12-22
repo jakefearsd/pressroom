@@ -115,11 +115,19 @@ public class CredentialStampFilter extends OncePerRequestFilter {
         HttpSession session = request.getSession(false);
         if (auth != null && session != null && webloggerProvider.isBootstrapped()
                 && !stillValid(auth.getName(), session)) {
-            log.info("Ended a session of {}: its password changed", auth.getName());
-            session.invalidate();
+            end(session, auth.getName());
             SecurityContextHolder.clearContext();
         }
         chain.doFilter(request, response);
+    }
+
+    private static void end(HttpSession session, String userName) {
+        try {
+            session.invalidate();
+            log.info("Ended a session of {}: its password changed", userName);
+        } catch (IllegalStateException e) {
+            log.debug("The session of {} was already over", userName, e);
+        }
     }
 
     /** Whether the session may stay signed in; stamps one that has no stamp yet. */
@@ -138,6 +146,10 @@ public class CredentialStampFilter extends OncePerRequestFilter {
                 return true;
             }
             return stampOf(user).equals(held);
+        } catch (IllegalStateException e) {
+            // Another request ended it meanwhile: a sign-out in a second tab, or one a provider reported.
+            log.debug("The session of {} ended while it was being checked", userName, e);
+            return false;
         } catch (WebloggerException e) {
             log.warn("Could not check the session of {}; ending it", userName, e);
             return false;

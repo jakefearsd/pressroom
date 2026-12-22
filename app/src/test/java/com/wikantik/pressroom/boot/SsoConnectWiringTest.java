@@ -16,6 +16,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoConnectPermit;
 import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessionIndex;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStubProvider;
 import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
 import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
@@ -63,6 +64,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
@@ -167,6 +169,8 @@ class SsoConnectWiringTest {
                 "internal".equals(realm) ? new SsoIdentity(STAFF, "staff-" + id) : new SsoIdentity(PUBLIC, "pub-" + id)),
                 rows(account));
         before.assertUnchanged();
+        assertEquals(Set.of(), context.getBean(SsoSessionIndex.class).find("internal".equals(realm) ? STAFF : PUBLIC,
+                ("internal".equals(realm) ? "staff-" : "pub-") + id, null), "the password session is not the provider's to end");
         User now = user(account.getUserName());
         assertNull(now.getSsoSubject(), "rows only: the columns are a reader account's");
         assertEquals("TestUser@dev.null", now.getEmailAddress(), "a provider never moves the address");

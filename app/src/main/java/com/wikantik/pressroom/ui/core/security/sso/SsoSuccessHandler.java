@@ -28,10 +28,15 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
     private static final Logger log = LoggerFactory.getLogger("pressroom.sso");
 
     private final WebloggerProvider webloggerProvider;
+    private final SsoSessionIndex sessions;
 
-    /** @param webloggerProvider answers "is the tier up?" for the release on the way out */
-    public SsoSuccessHandler(WebloggerProvider webloggerProvider) {
+    /**
+     * @param webloggerProvider answers "is the tier up?" for the release on the way out
+     * @param sessions          told of the sign-in, for the provider's sign-out calls
+     */
+    public SsoSuccessHandler(WebloggerProvider webloggerProvider, SsoSessionIndex sessions) {
         this.webloggerProvider = webloggerProvider;
+        this.sessions = sessions;
     }
 
     @Override
@@ -51,6 +56,7 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 if (authentication.getPrincipal() instanceof PressroomOidcUser reader) {
                     session.setAttribute(SsoSignOut.PUBLIC_ID_TOKEN, reader.getIdToken().getTokenValue());
+                    sessions.register(session, reader.getIdToken());
                 }
                 if (stored instanceof String path) {
                     target = ReturnPaths.sanitize(path, contextPath);

@@ -18,6 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
@@ -29,9 +30,11 @@ import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderAccounts;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderOidcUserService;
+import com.wikantik.pressroom.ui.core.security.sso.BackChannelLogoutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
+import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.boot.SpringApplication;
@@ -245,12 +248,61 @@ class SsoConfigTest {
     }
 
     @Test
-    void theCeremonyFilterIsNotAContainerWideFilterEither() {
+    void theOtherFiltersAreNotContainerWideEither() {
         try (MockedStatic<WebloggerConfig> _ = ssoOn(); AnnotationConfigApplicationContext ctx = context()) {
-            FilterRegistrationBean<?> registration =
-                    ctx.getBean("ssoCeremonyFilterRegistration", FilterRegistrationBean.class);
-            assertFalse(registration.isEnabled());
-            assertSame(ctx.getBean(SsoCeremonyFilter.class), registration.getFilter());
+            for (Class<? extends Filter> type : List.of(SsoCeremonyFilter.class, BackChannelLogoutFilter.class)) {
+                Filter filter = ctx.getBean(type);
+                assertEquals(1, ctx.getBeansOfType(FilterRegistrationBean.class).values().stream()
+                        .filter(registration -> registration.getFilter() == filter && !registration.isEnabled()).count());
+            }
+        }
+    }
+
+    /** The production beans: a realm that is configured refuses an empty call, and one that is not answers 404. */
+    @Test
+    void theSignOutCallsAreAnsweredForTheConfiguredRealmsOnly() throws Exception {
+        try (MockedStatic<WebloggerConfig> config = ssoOn()) {
+            assertEquals(List.of(400, 404), signOutCalls());
+            staffOn(config);
+            assertEquals(List.of(400, 400), signOutCalls());
+        }
+    }
+
+    private static List<Integer> signOutCalls() throws Exception {
+        AnnotationConfigWebApplicationContext ctx = new AnnotationConfigWebApplicationContext();
+        ctx.setServletContext(new MockServletContext());
+        ctx.register(ChainHarness.class);
+        ctx.refresh();
+        try {
+            MockMvc mvc = webAppContextSetup(ctx).apply(springSecurity()).build();
+            List<Integer> answers = new ArrayList<>();
+            for (String realm : List.of("public", "staff")) {
+                answers.add(mvc.perform(post("/pressroom-ui/sso/backchannel/" + realm)).andReturn()
+                        .getResponse().getStatus());
+            }
+            return answers;
+        } finally {
+            ctx.close();
+        }
+    }
+
+    /** Known from the start, so that a sign-out call after a restart is answered, not refused. */
+    @Test
+    void theStaffRealmIsProbedTooWhenItIsOn() throws InterruptedException {
+        Set<Thread> before = selfChecks();
+        Set<Thread> started = Set.of();
+        try (MockedStatic<WebloggerConfig> config = ssoOn()) {
+            staffOn(config);
+            try (AnnotationConfigApplicationContext ctx = context()) {
+                ctx.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], ctx, Duration.ZERO));
+                started = startedSince(before);
+                assertEquals(2, started.size());
+            }
+        } finally {
+            for (Thread probe : started) {
+                probe.interrupt();
+                probe.join(10_000);
+            }
         }
     }
 

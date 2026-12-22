@@ -100,6 +100,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     private final StaffSignIns staff;
     private final SsoConnections connections;
     private final SessionRights rights;
+    private final SsoSessionIndex sessions;
     private final WebloggerProvider webloggerProvider;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -110,18 +111,20 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
      * @param staff             whom the staff realm vouches for
      * @param connections       connects an identity to a password account
      * @param rights            whether the session is limited
+     * @param sessions          told of an unlock and a staff sign-in, for the realm's sign-out calls
      * @param webloggerProvider answers "is the tier up?" for the release on the way out
      * @param events            told of a staff sign-in, as of every other sign-in
      * @param clock             dates an unlock, and tells how long ago a person signed in
      */
     public SsoCeremonyFilter(ClientRegistrationRepository registrations, AuthenticationManager tokens,
-            StaffSignIns staff, SsoConnections connections, SessionRights rights,
+            StaffSignIns staff, SsoConnections connections, SessionRights rights, SsoSessionIndex sessions,
             WebloggerProvider webloggerProvider, ApplicationEventPublisher events, Clock clock) {
         this.registrations = registrations;
         this.tokens = tokens;
         this.staff = staff;
         this.connections = connections;
         this.rights = rights;
+        this.sessions = sessions;
         this.webloggerProvider = webloggerProvider;
         this.events = events;
         this.clock = clock;
@@ -238,6 +241,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
             throw new ReaderSignInRefused("the session stays limited");
         }
         newSessionId(request);
+        sessions.register(session, person.getIdToken());
         log.info("Staff sign-in: {} unlocked the admin area", userName);
     }
 
@@ -259,6 +263,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(signedIn);
         contexts.saveContext(context, request, response);
+        sessions.register(session, person.getIdToken());
         log.info("Staff sign-in: {} signed in", userName);
     }
 

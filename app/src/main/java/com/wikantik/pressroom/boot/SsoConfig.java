@@ -5,7 +5,9 @@ import com.wikantik.pressroom.business.comments.CommentService;
 import com.wikantik.pressroom.business.sso.ReaderMerge;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
+import com.wikantik.pressroom.ui.core.security.sso.BackChannelLogoutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.LazyOidcClientRegistrationRepository;
+import com.wikantik.pressroom.ui.core.security.sso.LogoutTokens;
 import com.wikantik.pressroom.ui.core.security.sso.OidcDiscoverySelfCheck;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderAccounts;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderOidcUserService;
@@ -16,6 +18,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessionIndex;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
@@ -141,10 +144,11 @@ public class SsoConfig {
         SsoCeremonyFilter ssoCeremonyFilter(LazyOidcClientRegistrationRepository registrations,
                 @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations,
                 StaffSignIns staffSignIns, SsoConnections ssoConnections, SessionRights ssoSessionRights,
-                WebloggerProvider webloggerProvider, ApplicationEventPublisher events) {
+                SsoSessionIndex ssoSessionIndex, WebloggerProvider webloggerProvider,
+                ApplicationEventPublisher events) {
             return new SsoCeremonyFilter(both(registrations, staffRegistrations),
                     SsoLogin.oidcManager(null, null, SsoCeremonyFilter.ID_TOKEN_ONLY), staffSignIns,
-                    ssoConnections, ssoSessionRights, webloggerProvider, events, Clock.systemUTC());
+                    ssoConnections, ssoSessionRights, ssoSessionIndex, webloggerProvider, events, Clock.systemUTC());
         }
 
         /** As {@link #ssoStartFilterRegistration}: this one too runs inside the UI security chain only. */
@@ -171,16 +175,45 @@ public class SsoConfig {
         }
 
         @Bean
-        SsoSuccessHandler ssoSuccessHandler(WebloggerProvider webloggerProvider) {
-            return new SsoSuccessHandler(webloggerProvider);
+        SsoSuccessHandler ssoSuccessHandler(WebloggerProvider webloggerProvider, SsoSessionIndex ssoSessionIndex) {
+            return new SsoSuccessHandler(webloggerProvider, ssoSessionIndex);
+        }
+
+        /** A session listener too: Boot registers any such bean with the container. */
+        @Bean
+        SsoSessionIndex ssoSessionIndex() {
+            return new SsoSessionIndex();
         }
 
         /** Asks only what is known: signing out never waits for a provider's discovery document. */
         @Bean
         SsoSignOut ssoSignOut(LazyOidcClientRegistrationRepository registrations,
                 @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations) {
-            return new SsoSignOut(both(_ -> registrations.known(), _ -> staffRegistrations.known()),
-                    SsoConfig::configuredAbsoluteUrl);
+            return new SsoSignOut(known(registrations, staffRegistrations), SsoConfig::configuredAbsoluteUrl);
+        }
+
+        /** Both providers, as far as discovery has already succeeded; it never starts one. */
+        private static ClientRegistrationRepository known(LazyOidcClientRegistrationRepository open,
+                LazyOidcClientRegistrationRepository staff) {
+            return both(_ -> open.known(), _ -> staff.known());
+        }
+
+        @Bean
+        BackChannelLogoutFilter backChannelLogoutFilter(LazyOidcClientRegistrationRepository registrations,
+                @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations,
+                StaffSignIns staffSignIns, SsoSessionIndex ssoSessionIndex) {
+            return new BackChannelLogoutFilter(new LogoutTokens(known(registrations, staffRegistrations),
+                    LogoutTokens::fetched, Clock.systemUTC()), ssoSessionIndex, staffSignIns.enabled());
+        }
+
+        /** As {@link #ssoStartFilterRegistration}. */
+        @Bean
+        FilterRegistrationBean<BackChannelLogoutFilter> backChannelLogoutFilterRegistration(
+                BackChannelLogoutFilter backChannelLogoutFilter) {
+            FilterRegistrationBean<BackChannelLogoutFilter> registration =
+                    new FilterRegistrationBean<>(backChannelLogoutFilter);
+            registration.setEnabled(false);
+            return registration;
         }
 
         @Bean
@@ -226,17 +259,23 @@ public class SsoConfig {
         }
 
         /**
-         * Probes discovery once the application is up, off the boot thread; it
-         * only logs (spec criterion 3). An anonymous class rather than a lambda
-         * so the event type is visible to Spring's listener matching.
+         * Probes each configured provider's discovery once the application is up, off the boot
+         * thread; it only logs (spec criterion 3). A provider it reaches is known, so that its
+         * sign-out calls can be checked before anyone has signed in since the start. An anonymous
+         * class rather than a lambda so the event type is visible to Spring's listener matching.
          */
         @Bean
         ApplicationListener<ApplicationReadyEvent> ssoDiscoverySelfCheck(
-                LazyOidcClientRegistrationRepository registrations) {
+                LazyOidcClientRegistrationRepository registrations,
+                @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations,
+                StaffSignIns staffSignIns) {
             return new ApplicationListener<>() {
                 @Override
                 public void onApplicationEvent(ApplicationReadyEvent event) {
                     new OidcDiscoverySelfCheck(registrations, SELF_CHECK_DELAY_MILLIS).start();
+                    if (staffSignIns.enabled()) {
+                        new OidcDiscoverySelfCheck(staffRegistrations, SELF_CHECK_DELAY_MILLIS).start();
+                    }
                 }
             };
         }

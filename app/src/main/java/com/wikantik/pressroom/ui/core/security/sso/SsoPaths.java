@@ -21,6 +21,10 @@ public final class SsoPaths {
     public static final String STAFF_CALLBACK = "/pressroom-ui/sso/internal/callback";
     /** Where a provider sends the browser back after signing it out ({@link SsoSignedOutFilter}). */
     public static final String SIGNED_OUT = "/pressroom-ui/sso/signed-out";
+    /** Where the public realm reports a sign-out ({@link BackChannelLogoutFilter}); POST only. */
+    public static final String BACKCHANNEL_PUBLIC = "/pressroom-ui/sso/backchannel/public";
+    /** Where the staff realm reports a sign-out; POST only. */
+    public static final String BACKCHANNEL_STAFF = "/pressroom-ui/sso/backchannel/staff";
     /** Why the admin area stayed locked ({@code AdminLockedController}). */
     public static final String LOCKED = "/pressroom-ui/admin-locked.rol";
     /** The login page, which shows the {@code ?sso=} message. */
@@ -70,6 +74,15 @@ public final class SsoPaths {
 
     static String encoded(String returnPath) {
         return URLEncoder.encode(returnPath, StandardCharsets.UTF_8);
+    }
+
+    /** Whether this is a provider's sign-out call: a POST to exactly one of the two paths. */
+    public static boolean isBackChannelLogout(HttpServletRequest request) {
+        if (!"POST".equals(request.getMethod())) {
+            return false;
+        }
+        String path = pathWithinApplication(request);
+        return BACKCHANNEL_PUBLIC.equals(path) || BACKCHANNEL_STAFF.equals(path);
     }
 
     /** @return the login page under {@code contextPath}, carrying {@code ?sso=code} */

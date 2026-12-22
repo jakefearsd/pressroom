@@ -13,6 +13,7 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
@@ -38,6 +39,7 @@ import com.wikantik.pressroom.ui.core.security.sso.PressroomOidcUser;
 import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessionIndex;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSuccessHandler;
@@ -159,7 +161,7 @@ class SsoLoginWiringTest {
             return new SsoLogin(registrations,
                     new PressroomAuthorizationRequestResolver(registrations, absoluteUrl, provider),
                     userService,
-                    new SsoSuccessHandler(provider),
+                    new SsoSuccessHandler(provider, new SsoSessionIndex()),
                     new SsoFailureHandler(provider),
                     new SsoStartFilter(absoluteUrl, registrations, provider),
                     SsoLoginWiringTest::cannedTokenResponse,
@@ -201,6 +203,9 @@ class SsoLoginWiringTest {
         for (String p : List.of("/pressroom-ui/sso/start", "/pressroom-ui/sso/authorize/oidc", "/pressroom-ui/sso/callback",
                 "/pressroom-ui/sso/signed-out")) {
             offMvc.perform(get(p)).andExpect(status().isNotFound());
+        }
+        for (String p : List.of("/pressroom-ui/sso/backchannel/public", "/pressroom-ui/sso/backchannel/staff")) {
+            offMvc.perform(post(p)).andExpect(status().isNotFound());
         }
     }
 

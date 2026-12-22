@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,10 @@ public class SsoSignedOutFilter extends OncePerRequestFilter {
     }
 
     @Override
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "The target is the login page under the context path. SsoSignOut.send "
+                    + "has the other one.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String waiting = SsoSignOut.takeWaiting(request.getSession(false));

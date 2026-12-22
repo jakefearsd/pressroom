@@ -6,6 +6,7 @@ import com.wikantik.pressroom.ui.core.security.LocalSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.StoredSignIn;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -55,6 +56,10 @@ public class RedirectController extends BaseController {
      * is configured, and that needs the admin authority, so signing out would lead through a 403.
      */
     @GetMapping("/logout.rol")
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "The target is the login page under the context path. SsoSignOut.begin "
+                    + "has the others.")
     public void logout(HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
         SsoSignOut provider = providers.getIfAvailable();

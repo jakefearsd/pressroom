@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.logging.log4j.Level;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
@@ -43,6 +44,7 @@ class SsoHandlersTest {
 
     private final WebloggerProvider provider = mock(WebloggerProvider.class);
     private final Weblogger weblogger = mock(Weblogger.class);
+    private final SsoSessionIndex sessions = new SsoSessionIndex();
 
     @BeforeEach
     void bootstrapped() {
@@ -76,7 +78,7 @@ class SsoHandlersTest {
         try (SsoLogCapture log = SsoLogCapture.start()) {
             MockHttpServletRequest req = callback("/pressroom", "/pressroom/blog/");
             MockHttpServletResponse res = new MockHttpServletResponse();
-            new SsoSuccessHandler(provider).onAuthenticationSuccess(req, res, reader("reader-abcdefghij", true));
+            new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, res, reader("reader-abcdefghij", true));
 
             assertEquals("/pressroom/blog/", res.getRedirectedUrl());
             assertNull(req.getSession().getAttribute(ReturnPaths.SESSION_ATTRIBUTE));
@@ -92,7 +94,7 @@ class SsoHandlersTest {
     @Test
     void anExistingAccountIsLoggedAsExisting() throws Exception {
         try (SsoLogCapture log = SsoLogCapture.start()) {
-            new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("", "/blog/"),
+            new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("", "/blog/"),
                     new MockHttpServletResponse(), reader("reader-0123456789", false));
             assertTrue(log.lines(Level.INFO).get(0).contains("existing"), log.lines(Level.INFO).toString());
         }
@@ -102,7 +104,7 @@ class SsoHandlersTest {
     void aPrincipalThatIsNotAPressroomReaderIsLoggedAsExisting() throws Exception {
         try (SsoLogCapture log = SsoLogCapture.start()) {
             MockHttpServletResponse res = new MockHttpServletResponse();
-            new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("", null), res,
+            new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("", null), res,
                     new TestingAuthenticationToken("someone", null));
             assertEquals("/", res.getRedirectedUrl());
             assertTrue(log.lines(Level.INFO).get(0).contains("existing"));
@@ -112,7 +114,7 @@ class SsoHandlersTest {
     @Test
     void successWithoutAStoredPathGoesToTheSiteRoot() throws Exception {
         MockHttpServletResponse res = new MockHttpServletResponse();
-        new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("/pressroom", null), res,
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("/pressroom", null), res,
                 reader("reader-abcdefghij", false));
         assertEquals("/pressroom/", res.getRedirectedUrl());
     }
@@ -122,16 +124,25 @@ class SsoHandlersTest {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/pressroom/pressroom-ui/sso/callback");
         req.setContextPath("/pressroom");
         MockHttpServletResponse res = new MockHttpServletResponse();
-        new SsoSuccessHandler(provider).onAuthenticationSuccess(req, res, reader("reader-abcdefghij", false));
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, res, reader("reader-abcdefghij", false));
         assertEquals("/pressroom/", res.getRedirectedUrl());
     }
 
     @Test
     void aStoredPathIsCheckedAgainBeforeItIsFollowed() throws Exception {
         MockHttpServletResponse res = new MockHttpServletResponse();
-        new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("/pressroom", "https://evil.example/"), res,
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("/pressroom", "https://evil.example/"), res,
                 reader("reader-abcdefghij", false));
         assertEquals("/pressroom/", res.getRedirectedUrl());
+    }
+
+    @Test
+    void aSignInIsFoundByWhatItsProviderCallsIt() throws Exception {
+        MockHttpServletRequest req = callback("", null);
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, new MockHttpServletResponse(),
+                reader("reader-abcdefghij", false));
+
+        assertEquals(Set.of(req.getSession()), sessions.find("https://accounts.google.com", "subject-1", null));
     }
 
     // ------------------------------------------------------------- failure
@@ -265,7 +276,7 @@ class SsoHandlersTest {
 
     @Test
     void bothHandlersReleaseThePersistenceSessionExactlyOnce() throws Exception {
-        new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("", "/blog/"),
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("", "/blog/"),
                 new MockHttpServletResponse(), reader("reader-abcdefghij", false));
         verify(weblogger, times(1)).release();
 
@@ -282,7 +293,7 @@ class SsoHandlersTest {
                 throw new IOException("client went away");
             }
         };
-        assertThrows(IOException.class, () -> new SsoSuccessHandler(provider)
+        assertThrows(IOException.class, () -> new SsoSuccessHandler(provider, sessions)
                 .onAuthenticationSuccess(callback("", "/blog/"), broken, reader("reader-abcdefghij", false)));
         verify(weblogger, times(1)).release();
 
@@ -294,7 +305,7 @@ class SsoHandlersTest {
     @Test
     void beforeBootstrapThereIsNothingToRelease() throws Exception {
         when(provider.isBootstrapped()).thenReturn(false);
-        new SsoSuccessHandler(provider).onAuthenticationSuccess(callback("", "/blog/"),
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(callback("", "/blog/"),
                 new MockHttpServletResponse(), reader("reader-abcdefghij", false));
         new SsoFailureHandler(provider).onAuthenticationFailure(callback("", null),
                 new MockHttpServletResponse(), new BadCredentialsException("x"));

@@ -32,6 +32,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
 import java.io.IOException;
@@ -68,6 +69,9 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
+import com.wikantik.pressroom.ui.core.security.sso.BackChannelLogoutFilter;
+import com.wikantik.pressroom.ui.core.security.sso.LogoutTokens;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessionIndex;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
@@ -88,6 +92,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -251,10 +256,20 @@ class StaffSignInWiringTest {
 
         @Bean
         SsoCeremonyFilter ssoCeremonyFilter(StaffSignIns staff, SsoConnections connections, SessionRights rights,
-                WebloggerProvider provider, ApplicationEventPublisher events) {
+                SsoSessionIndex sessions, WebloggerProvider provider, ApplicationEventPublisher events) {
             return new SsoCeremonyFilter(both,
                     SsoLogin.oidcManager(REALMS::exchange, REALMS::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
-                    staff, connections, rights, provider, events, Clock.systemUTC());
+                    staff, connections, rights, sessions, provider, events, Clock.systemUTC());
+        }
+
+        @Bean
+        SsoSessionIndex ssoSessionIndex() {
+            return new SsoSessionIndex();
+        }
+
+        @Bean
+        BackChannelLogoutFilter backChannelLogoutFilter(SsoSessionIndex sessions) {
+            return new BackChannelLogoutFilter(new LogoutTokens(both, REALMS::keys, Clock.systemUTC()), sessions, true);
         }
 
         @Bean
@@ -263,11 +278,12 @@ class StaffSignInWiringTest {
         }
 
         @Bean
-        SsoLogin ssoLogin(WebloggerProvider provider, SessionRights rights, SsoConnections connections) {
+        SsoLogin ssoLogin(WebloggerProvider provider, SessionRights rights, SsoConnections connections,
+                SsoSessionIndex sessions) {
             return new SsoLogin(SsoTestRegistrations.present(),
                     new PressroomAuthorizationRequestResolver(both, absoluteUrl, provider, "", true),
                     new ReaderOidcUserService(new ReaderAccounts(TestUtils.weblogger(), identities())),
-                    new SsoSuccessHandler(provider), new SsoFailureHandler(provider),
+                    new SsoSuccessHandler(provider, sessions), new SsoFailureHandler(provider),
                     new SsoStartFilter(absoluteUrl, both, provider, rights, true, connections),
                     REALMS::exchange, REALMS::decoder);
         }
@@ -384,6 +400,56 @@ class StaffSignInWiringTest {
         MvcResult back = mvc.perform(get(HOST + "/pressroom-ui/sso/signed-out")
                 .session((MockHttpSession) out.getRequest().getSession(false))).andReturn();
         assertEquals(publicToken, param(uri(back), "id_token_hint"));
+    }
+
+    // ------------------------------------------------------------------ sign-out calls from the realms
+
+    private static int call(String path, String token) throws Exception {
+        return mvc.perform(post(HOST + path).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content("logout_token=" + token)).andReturn().getResponse().getStatus();
+    }
+
+    private static int staffSignsOut(String sub, String sid) throws Exception {
+        return call("/pressroom-ui/sso/backchannel/staff",
+                SsoStubProvider.logoutToken(SsoTestRegistrations.staff(), sub, sid));
+    }
+
+    /** Criterion 18, then 16: the session changed its id between signing in and each call. */
+    @Test
+    void theRealmsEndWhatTheirSignInsStarted() throws Exception {
+        signInPublicly();
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami());
+
+        assertEquals(200, staffSignsOut("staff-" + id, "another-browser"));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami(), "not this browser's");
+
+        assertEquals(200, staffSignsOut("staff-" + id, "sid-" + id));
+        assertEquals(admin.getUserName() + "[reader]", whoami(), "locked again, and still signed in");
+        assertTrue(open(APP).startsWith("/pressroom-ui/sso/start?via=staff&return="), "and may unlock again");
+
+        assertEquals(200, call("/pressroom-ui/sso/backchannel/public",
+                SsoStubProvider.logoutToken(SsoTestRegistrations.registration(), "pub-" + id, null)));
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void aStaffSignOutEndsASessionThatBeganThere() throws Exception {
+        staffSignIn();
+
+        assertEquals(200, staffSignsOut("staff-" + id, "sid-" + id));
+
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void otherPostsStillNeedCsrf() throws Exception {
+        for (String path : List.of("/pressroom-ui/sso/backchannel/publicx", "/pressroom-ui/sso/backchannel/staffx",
+                "/pressroom-ui/sso/backchannel/public/", "/pressroom-ui/sso/backchannel", "/pressroom-ui/sso/signed-out")) {
+            assertEquals(403, call(path, "x"), path);
+        }
+        assertEquals(400, call("/pressroom-ui/sso/backchannel/public", "x"));
+        assertEquals(404, status("/pressroom-ui/sso/backchannel/public"), "a GET is not answered");
     }
 
     // ------------------------------------------------------------------ the unlock

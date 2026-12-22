@@ -18,6 +18,7 @@
 
 package com.wikantik.pressroom.ui.core.filters;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import jakarta.servlet.Filter;
@@ -65,7 +66,7 @@ public class SpringFirewallExceptionFilter implements Filter {
         // comment put their fields into lookups and inserts.
         String query = ((HttpServletRequest) request).getQueryString();
         boolean nulInQuery = query != null && query.contains("%00");
-        if (nulInQuery || nulInPostedForm(request)) {
+        if (nulInQuery || nulInPostedForm((HttpServletRequest) request)) {
             log.debug("NUL byte in the {} of {}", nulInQuery ? "query" : "form",
                     ((HttpServletRequest) request).getRequestURL());
             ((HttpServletResponse) response).sendError(HttpServletResponse.SC_BAD_REQUEST);
@@ -91,16 +92,19 @@ public class SpringFirewallExceptionFilter implements Filter {
      * Only that content type is read here: CharEncodingFilter (order 10) has
      * set the encoding already, and a multipart body (an upload) must be left
      * for the multipart resolver; a JSON body has no parameters
-     * ({@code NulRejectingJsonModule} refuses its NULs).
+     * ({@code NulRejectingJsonModule} refuses its NULs). A provider's sign-out
+     * call is left unread too: {@code BackChannelLogoutFilter} reads its body itself,
+     * up to a limit, and nothing in it but a signed token is used.
      */
     @SuppressFBWarnings(
             value = "SERVLET_CONTENT_TYPE",
             justification = "The type only decides whether this check reads the form. A client that sends a "
                     + "form under another type gets no form parameters from Tomcat either (it parses only "
                     + "a urlencoded body), so nothing it posts reaches the application unchecked.")
-    private static boolean nulInPostedForm(ServletRequest request) {
+    private static boolean nulInPostedForm(HttpServletRequest request) {
         String type = request.getContentType();
-        if (!Strings.CI.startsWith(type, "application/x-www-form-urlencoded")) {
+        if (SsoPaths.isBackChannelLogout(request)
+                || !Strings.CI.startsWith(type, "application/x-www-form-urlencoded")) {
             return false;
         }
         for (Map.Entry<String, String[]> field : request.getParameterMap().entrySet()) {

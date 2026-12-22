@@ -1,9 +1,12 @@
 package com.wikantik.pressroom.ui.core.filters;
 
+import java.util.Map;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import org.apache.logging.log4j.Level;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -168,6 +171,26 @@ class SpringFirewallExceptionFilterTest {
             filter.doFilter(other, out, passes);
 
             verify(passes).doFilter(other, out);
+        }
+    }
+
+    /** Reading a parameter would have the container buffer the whole body, of any size it allows, and use it up. */
+    @Test
+    void aProvidersSignOutCallKeepsItsBodyUnread() throws Exception {
+        for (String path : new String[] {SsoPaths.BACKCHANNEL_PUBLIC, SsoPaths.BACKCHANNEL_STAFF}) {
+            MockHttpServletRequest call = new MockHttpServletRequest("POST", "/pressroom" + path) {
+                @Override
+                public Map<String, String[]> getParameterMap() {
+                    throw new AssertionError("read the form of " + getRequestURI());
+                }
+            };
+            call.setContextPath("/pressroom");
+            call.setContentType("application/x-www-form-urlencoded");
+            FilterChain next = mock(FilterChain.class);
+
+            filter.doFilter(call, response, next);
+
+            verify(next).doFilter(call, response);
         }
     }
 }

@@ -32,10 +32,12 @@ import com.wikantik.pressroom.ui.core.security.PressroomRememberMeAuthentication
 import com.wikantik.pressroom.ui.core.security.PressroomRememberMeServices;
 import com.wikantik.pressroom.ui.core.security.PressroomUserDetailsService;
 import com.wikantik.pressroom.ui.core.security.ReturnPathLoginSuccessHandler;
+import com.wikantik.pressroom.ui.core.security.sso.BackChannelLogoutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRightsFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignedOutFilter;
@@ -75,6 +77,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
 import jakarta.servlet.http.HttpServletResponse;
@@ -261,6 +264,7 @@ public class SecurityConfig {
             HttpSecurity http, AuthenticationManager authenticationManager,
             PressroomRememberMeServices rememberMeServices, ObjectProvider<SsoLogin> ssoLogin,
             ObjectProvider<SsoCeremonyFilter> ssoCeremonies, ObjectProvider<SsoSignOut> ssoSignOut,
+            ObjectProvider<BackChannelLogoutFilter> backChannelLogout,
             ObjectProvider<UnlockRedirectHandler> unlockRedirect,
             ObjectProvider<SessionRights> sessionRights, WebloggerProvider webloggerProvider,
             LoginThrottle loginThrottle) throws Exception {
@@ -298,14 +302,17 @@ public class SecurityConfig {
                 .anyRequest().permitAll())
             // The CSRF exemptions in this application, each one exact path:
             // submitting the contact/subscribe forms (isPublicAudiencePost),
-            // and the one-click unsubscribe POST from a reply email
-            // (isOneClickUnsubscribe). Both are deliberately narrow -- see
+            // the one-click unsubscribe POST from a reply email
+            // (isOneClickUnsubscribe), and a sign-in provider's sign-out calls
+            // (isBackChannelLogout: the caller is a server, and its signed token is
+            // the credential, BackChannelLogoutFilter). All are deliberately narrow -- see
             // their own comments below for what they match and why the
-            // exemption is safe. A third used to sit here for anonymous
+            // exemption is safe. Another used to sit here for anonymous
             // comment posting; it was removed with the comment subsystem.
             .csrf(csrf -> csrf.ignoringRequestMatchers(
                     SecurityConfig::isPublicAudiencePost,
-                    SecurityConfig::isOneClickUnsubscribe))
+                    SecurityConfig::isOneClickUnsubscribe,
+                    SsoPaths::isBackChannelLogout))
             .formLogin(form -> form
                 .loginPage("/pressroom-ui/login.rol")
                 .loginProcessingUrl(LOGIN_PROCESSING_URL)
@@ -360,6 +367,8 @@ public class SecurityConfig {
         // Ahead of Spring's sign-in filter, which would replace the session's sign-in or answer for it.
         ssoCeremonies.ifAvailable(ceremonies ->
                 http.addFilterBefore(ceremonies, OAuth2LoginAuthenticationFilter.class));
+        // A provider's own sign-out calls, ahead of everything that asks who is signed in.
+        backChannelLogout.ifAvailable(calls -> http.addFilterAfter(calls, CsrfFilter.class));
         // Where the provider returns a browser it has signed out; built here, so Boot does not register it too.
         ssoSignOut.ifAvailable(_ ->
                 http.addFilterBefore(new SsoSignedOutFilter(), OAuth2LoginAuthenticationFilter.class));
@@ -432,8 +441,8 @@ public class SecurityConfig {
      * token resource ({@link #apiTokenResourceSecurityFilterChain}).
      *
      * <p>Separate from the UI chain rather than folded into it. The UI chain's
-     * csrf.ignoringRequestMatchers list holds two narrow entries (a public audience
-     * post and a one-click unsubscribe) and their narrowness is the point; a matcher-scoped chain disables CSRF only where
+     * csrf.ignoringRequestMatchers list holds three narrow entries (a public audience
+     * post, a one-click unsubscribe and a provider's sign-out call) and their narrowness is the point; a matcher-scoped chain disables CSRF only where
      * no cookie-authenticated request can reach.
      *
      * <p>Bearer only: no {@code httpBasic()}. Basic is accepted only on the

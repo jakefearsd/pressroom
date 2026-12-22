@@ -1,0 +1,301 @@
+package com.wikantik.pressroom.ui.core.security.sso;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
+
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.PlainJWT;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletInputStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+/** What a provider's sign-out call ends here (spec criteria 16 to 18), and what it takes to be one. */
+class BackChannelLogoutFilterTest {
+
+    private static final ClientRegistration OPEN = SsoTestRegistrations.registration();
+    private static final ClientRegistration STAFF = SsoTestRegistrations.staff();
+    private static final String FORM = "application/x-www-form-urlencoded";
+
+    private final SsoSessionIndex index = new SsoSessionIndex();
+    private final LogoutTokens tokens = new LogoutTokens(SsoTestRegistrations.both(), new SsoStubProvider()::keys,
+            Clock.systemUTC());
+    private final MockFilterChain chain = new MockFilterChain();
+    private MockHttpSession laptop;
+    private MockHttpSession phone;
+
+    /** One person, signed in publicly in two browsers, and unlocked in the first. */
+    @BeforeEach
+    void twoBrowsers() {
+        laptop = signedIn(SsoSettings.PUBLIC_ID);
+        phone = signedIn(SsoSettings.PUBLIC_ID);
+        index.register(laptop, SsoTestRegistrations.PROVIDER, "sub", "sid-1");
+        index.register(phone, SsoTestRegistrations.PROVIDER, "sub", "sid-2");
+        unlock(laptop, "staff-sid-1");
+    }
+
+    private static MockHttpSession signedIn(String registrationId) {
+        OAuth2AuthenticationToken open = SsoSessions.publicSignIn("boss", "admin");
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(
+                new OAuth2AuthenticationToken(open.getPrincipal(), open.getAuthorities(), registrationId)));
+        return session;
+    }
+
+    private void unlock(MockHttpSession session, String sid) {
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", Instant.now(), "t", sid));
+        index.register(session, SsoTestRegistrations.STAFF_PROVIDER, "staff", sid);
+    }
+
+    private static MockHttpServletRequest call(String path, String body) {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/pressroom" + path);
+        request.setContextPath("/pressroom");
+        request.setContentType(FORM);
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        return request;
+    }
+
+    private MockHttpServletResponse answer(MockHttpServletRequest request) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new BackChannelLogoutFilter(tokens, index, true).doFilter(request, response, chain);
+        return response;
+    }
+
+    private void assertAnswers(int status, String path, String body) throws Exception {
+        assertAnswers(status, call(path, body));
+    }
+
+    private void assertAnswers(int status, MockHttpServletRequest request) throws Exception {
+        MockHttpServletResponse response = answer(request);
+        assertNull(chain.getRequest(), "answered here");
+        assertEquals(status, response.getStatus());
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertEquals("", response.getContentAsString());
+    }
+
+    private void assertNothingEnded() {
+        assertFalse(laptop.isInvalid());
+        assertFalse(phone.isInvalid());
+        assertNotNull(laptop.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+    }
+
+    private static String form(String token) {
+        return "logout_token=" + token;
+    }
+
+    // ------------------------------------------------------------- what it ends
+
+    @Test
+    void aLogoutEndsThatBrowserOnly() throws Exception {
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-2")));
+
+        assertTrue(phone.isInvalid());
+        assertFalse(laptop.isInvalid());
+    }
+
+    @Test
+    void withOnlyASubAllOfThemEnd() throws Exception {
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", null)));
+
+        assertTrue(laptop.isInvalid());
+        assertTrue(phone.isInvalid());
+    }
+
+    @Test
+    void aStaffLogoutKeepsTheReaderSession() throws Exception {
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-1")));
+
+        assertFalse(laptop.isInvalid());
+        assertNull(laptop.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertNotNull(StoredSignIn.of(laptop));
+    }
+
+    @Test
+    void aStaffLogoutEndsAStaffSignIn() throws Exception {
+        MockHttpSession office = signedIn(SsoSettings.STAFF_ID);
+        unlock(office, "staff-sid-2");
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-2")));
+
+        assertTrue(office.isInvalid());
+        assertNothingEnded();
+    }
+
+    @Test
+    void aSessionThatIsUnknownOrOverIsStillAnswered200() throws Exception {
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-9")));
+        assertNothingEnded();
+
+        phone.invalidate();
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-2")));
+        laptop.invalidate();
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-1")));
+    }
+
+    @Test
+    void aSignOutIsLoggedByUsernameAndNothingElse() throws Exception {
+        try (SsoLogCapture log = SsoLogCapture.everyLogger()) {
+            String token = SsoStubProvider.logoutToken(OPEN, "sub", "sid-2");
+            answer(call(SsoPaths.BACKCHANNEL_PUBLIC, form(token)));
+
+            assertTrue(log.everything().stream().anyMatch(line -> line.contains("boss")));
+            assertTrue(log.everything().stream().noneMatch(line -> line.contains("sid-2") || line.contains(token)));
+        }
+    }
+
+    // ------------------------------------------------------------- what it refuses
+
+    static Stream<Arguments> forgeries() throws Exception {
+        long past = Instant.now().minusSeconds(3600).getEpochSecond();
+        Map<String, Object> right = SsoStubProvider.logoutClaims(OPEN, "sub", "sid-1");
+        return Stream.of(
+                arguments("wrong key", SsoStubProvider.signed(right, "logout+jwt", false)),
+                arguments("alg none", new PlainJWT(JWTClaimsSet.parse(right)).serialize()),
+                arguments("wrong issuer", changed(right, "iss", "http://elsewhere.test")),
+                arguments("wrong audience", changed(right, "aud", "another-client")),
+                arguments("expired", changed(right, "exp", past)),
+                arguments("no event", changed(right, "events", null)),
+                arguments("with nonce", changed(right, "nonce", "n")),
+                arguments("nobody named", SsoStubProvider.logoutToken(OPEN, null, null)),
+                arguments("an ID token", changed(right, "events", null, "nonce", "n", "auth_time", past)),
+                arguments("the staff realm's", SsoStubProvider.logoutToken(STAFF, "sub", "sid-1")));
+    }
+
+    /** The claims with these replaced (or removed, by null), signed by the realm's own key. */
+    private static String changed(Map<String, Object> claims, Object... namesAndValues) {
+        Map<String, Object> changed = new HashMap<>(claims);
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            changed.put((String) namesAndValues[i], namesAndValues[i + 1]);
+        }
+        changed.values().removeIf(Objects::isNull);
+        return SsoStubProvider.signed(changed, "JWT", true);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("forgeries")
+    void aTokenThatDoesNotCheckOutEndsNothing(String what, String token) throws Exception {
+        assertAnswers(400, SsoPaths.BACKCHANNEL_PUBLIC, form(token));
+        assertNothingEnded();
+    }
+
+    @Test
+    void onlyOneTokenInAFormBodyIsRead() throws Exception {
+        String token = SsoStubProvider.logoutToken(OPEN, "sub", null);
+        for (String body : List.of("", "logout_token=", "token=" + token, form(token) + "&" + form(token), form("%zz"))) {
+            assertAnswers(400, SsoPaths.BACKCHANNEL_PUBLIC, body);
+        }
+        MockHttpServletRequest inTheAddress = call(SsoPaths.BACKCHANNEL_PUBLIC, "");
+        inTheAddress.setQueryString(form(token));
+        inTheAddress.setParameter("logout_token", token);
+        assertAnswers(400, inTheAddress);
+        for (String type : new String[] {"application/json", "text/plain", null}) {
+            MockHttpServletRequest noForm = call(SsoPaths.BACKCHANNEL_PUBLIC, form(token));
+            noForm.setContentType(type);
+            assertAnswers(400, noForm);
+        }
+        assertNothingEnded();
+
+        MockHttpServletRequest right = call(SsoPaths.BACKCHANNEL_PUBLIC,
+                "a=b&logout_token=" + URLEncoder.encode(token, StandardCharsets.UTF_8).replace(".", "%2E"));
+        right.setContentType("Application/X-WWW-Form-Urlencoded; charset=UTF-8");
+        assertAnswers(200, right);
+        assertTrue(laptop.isInvalid());
+    }
+
+    /** A body that says it is too long is not read at all; one that does not say so, no further than the limit. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aBodyOverTheLimitIsRefusedUnread(boolean declared) throws Exception {
+        int[] read = {0};
+        MockHttpServletRequest endless = new MockHttpServletRequest("POST", SsoPaths.BACKCHANNEL_PUBLIC) {
+            @Override
+            public long getContentLengthLong() {
+                return declared ? 16 * 1024 + 1 : -1;
+            }
+
+            @Override
+            public ServletInputStream getInputStream() {
+                return new ServletInputStream() {
+                    @Override
+                    public int read() {
+                        read[0]++;
+                        return 'a';
+                    }
+
+                    @Override
+                    public boolean isFinished() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean isReady() {
+                        return true;
+                    }
+
+                    @Override
+                    public void setReadListener(ReadListener listener) {
+                        throw new UnsupportedOperationException();
+                    }
+                };
+            }
+        };
+        endless.setContentType(FORM);
+
+        assertAnswers(400, endless);
+
+        assertTrue(read[0] <= (declared ? 0 : 16 * 1024 + 1), "read " + read[0]);
+    }
+
+    @Test
+    void aBodyOfExactlyTheLimitIsRead() throws Exception {
+        String token = form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-2")) + "&pad=";
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, token + "x".repeat(16 * 1024 - token.length()));
+    }
+
+    // ------------------------------------------------------------- where it answers
+
+    @Test
+    void otherRequestsArePassedOn() throws Exception {
+        for (String[] other : new String[][] {{"GET", SsoPaths.BACKCHANNEL_PUBLIC},
+                {"POST", SsoPaths.BACKCHANNEL_PUBLIC + "x"}, {"POST", SsoPaths.BACKCHANNEL_STAFF + "/"}}) {
+            assertPassedOn(new BackChannelLogoutFilter(tokens, index, true), other[0], other[1]);
+        }
+        assertPassedOn(new BackChannelLogoutFilter(tokens, index, false), "POST", SsoPaths.BACKCHANNEL_STAFF);
+    }
+
+    private static void assertPassedOn(BackChannelLogoutFilter filter, String method, String path)
+            throws IOException, ServletException {
+        MockFilterChain next = new MockFilterChain();
+        filter.doFilter(new MockHttpServletRequest(method, path), new MockHttpServletResponse(), next);
+        assertNotNull(next.getRequest(), method + " " + path);
+    }
+}

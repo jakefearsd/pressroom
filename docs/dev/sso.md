@@ -145,7 +145,7 @@ SSO off there is no `SsoLogin`, `SecurityConfig` adds nothing to the chain
 answer 404.
 
 **Discovery is lazy.** `LazyOidcClientRegistrationRepository` builds the
-registration on first use: three attempts, a cached success, never at startup.
+registration on first use: three attempts, a cached success, never blocking startup.
 Each failed attempt logs one WARN naming the cause chain's classes
 (`IllegalArgumentException<-...<-UnknownHostException`, no message; the same
 `CauseChain` helper and guard as `SsoFailureHandler`), so a failed
@@ -153,7 +153,7 @@ resolution logs three, and the start filter then logs its own
 `unavailable (registration_unresolved)` line; the sign-in answers
 `sso=unavailable`, and the next sign-in retries. No failure is cached. `OidcDiscoverySelfCheck` (daemon
 thread `pressroom-sso-selfcheck`, started on `ApplicationReadyEvent`, three
-attempts, 2 s then 4 s apart) probes once and only logs: INFO "OIDC discovery
+attempts, 2 s then 4 s apart; a second one for the staff realm when it is on) probes once and only logs: INFO "OIDC discovery
 reachable" on success. It never fails startup.
 
 Logger `pressroom.sso` goes to `asyncPressroom` (`additivity="false"` in
@@ -373,6 +373,33 @@ A password session, or one on Google directly (Google has no such endpoint), goe
 - **An address carries `id_token_hint`**: never log one. Those redirects are `no-store` and `no-referrer`. With a
   Keycloak ID token of 1 to 2 KB the address stays far below the 8 KB that common proxies allow; more claims in the ID
   token eat into that.
+
+### Sign-out calls from the provider
+
+Each realm posts a logout token when a session ends there (OpenID Connect Back-Channel Logout):
+`/pressroom-ui/sso/backchannel/public` ends the sessions it names; `/pressroom-ui/sso/backchannel/staff` takes their
+`SsoUnlock` and leaves the reader signed in, or ends a session whose own sign-in was the staff one.
+`BackChannelLogoutFilter` answers 200 for a valid token, matched or not, and 400 for anything else, with no reason (the
+reason is one WARN on `pressroom.sso`). A realm that is not configured answers 404.
+
+- **The signed token is the whole credential**, so the two exact POST paths are exempt from CSRF
+  (`SsoPaths.isBackChannelLogout`). `LogoutTokens` checks it: that realm's own keys, public-key algorithms only, `iss`,
+  `aud`, `exp`, `iat` no more than 5 minutes ago, the logout event, a `sub` or `sid`, no `nonce`, and a `typ` that is
+  absent, `JWT` or `logout+jwt`. A replayed one can only end the same sessions again, so no `jti` is remembered.
+- **The body is read by the filter alone, up to 16 KB.** `SpringFirewallExceptionFilter` runs earlier and reads every
+  other form, which would buffer 10 MB and leave nothing to read; it skips these paths. A new filter ahead of security
+  must not call `getParameter` on them either (`SsoSessionIndexContainerTest`).
+- **An unauthenticated caller cannot make Pressroom hammer the realm.** Keys are kept 5 minutes, and an unknown key ID
+  fetches them again at most twice in 30 seconds. Discovery is never started from here: a realm not known since the
+  start is a 400. The self-check at startup asks both realms, so that is rare, and then nobody has signed in there.
+- **`SsoSessionIndex` finds the sessions**, by `sid`, or by `sub` when the token has none. It is in memory because
+  Pressroom is one instance and its sessions are in the same memory; Tomcat keeps none across a restart. It holds the
+  session object, so a changed id does not matter, and is a session listener, so a session leaves it on any ending.
+  The public sign-in, the staff sign-in and the unlock register; connecting does not. **A second instance would need
+  a shared index and shared sessions.**
+- **The session is ended from another thread.** A request under way finishes, and the next has no session.
+  `CredentialStampFilter` treats a session that ends while it looks up the account as over, not as an error.
+- A call missed in an outage is not repeated; that session ends by its 30 idle minutes.
 
 ## Reader state (saves, follows, reading history)
 

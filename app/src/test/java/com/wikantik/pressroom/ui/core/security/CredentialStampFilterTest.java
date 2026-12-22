@@ -304,4 +304,18 @@ class CredentialStampFilterTest {
         assertFalse(String.valueOf(stamp).contains("hash-1"));
         assertEquals(64, String.valueOf(stamp).length(), "a SHA-256 hex digest");
     }
+
+    /** A provider's sign-out call ends the session from another thread, here while the account is looked up. */
+    @Test
+    void aSessionEndedDuringTheLookupCarriesOnAsAnonymous() throws Exception {
+        when(tier.userManager().getUserByUserName("alice", null)).thenAnswer(_ -> {
+            session.invalidate();
+            return account("alice", "hash-1");
+        });
+        signedInAs("alice");
+
+        assertNotNull(run().getRequest(), "no error page");
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(tier.weblogger()).release();
+    }
 }
