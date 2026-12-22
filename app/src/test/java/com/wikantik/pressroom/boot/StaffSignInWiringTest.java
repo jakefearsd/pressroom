@@ -1,5 +1,15 @@
 package com.wikantik.pressroom.boot;
 
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.wikantik.pressroom.ui.core.security.sso.SsoCeremony;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -271,6 +281,7 @@ class StaffSignInWiringTest {
     void tearDown() throws Exception {
         staffRealmUp = true;
         REALMS.failWith(null);
+        REALMS.forge(null);
         TestUtils.endSession(false);
         for (String name : accounts) {
             TestUtils.teardownUser(name);
@@ -369,18 +380,11 @@ class StaffSignInWiringTest {
         String locked = unlock();
         assertLocked("refused", locked);
 
-        MvcResult page;
-        // The controller reads the configuration; everything else here was handed its settings.
-        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS)) {
-            for (String key : List.of("client.id", "client.secret", "discovery.uri")) {
-                config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc." + key)).thenReturn("x");
-            }
-            page = perform(locked);
-        }
+        MvcResult page = lockedPage(locked);
         assertEquals(200, page.getResponse().getStatus());
         assertNull(page.getResponse().getRedirectedUrl(), "the explanation never redirects by itself");
-        assertEquals("/pressroom-ui/sso/start?via=staff&return=" + encoded(APP),
-                page.getModelAndView().getModel().get("tryAgainUrl"));
+        assertEquals(APP, page.getModelAndView().getModel().get("tryAgainUrl"));
+        assertEquals("/pressroom-ui/sso/start?via=staff&return=" + encoded(APP), open(APP), "which unlocks it");
     }
 
     @Test
@@ -463,6 +467,81 @@ class StaffSignInWiringTest {
         assertEquals("/pressroom-ui/login.rol?sso=failed", callback("forged"));
     }
 
+    /**
+     * Tab 1's unlock is overtaken and lands on the explanation; tab 2 unlocks. "Try again" in tab 1 must
+     * open the page and no more: a staff sign-in there would swap the session's owner and tab 2's CSRF token.
+     */
+    @Test
+    void tryAgainInAnUnlockedSessionChangesNothing() throws Exception {
+        signInPublicly();
+        String first = authorize(open(APP));
+        String second = authorize(open("/pressroom-ui/app/people"));
+        String locked = callback(first);
+        assertLocked("refused", locked);
+        assertEquals("/pressroom-ui/app/people", callback(second));
+        String csrf = csrfToken();
+        Object unlock = session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE);
+        String sessionId = session.getId();
+
+        assertTryAgainOpens(locked);
+
+        assertEquals(APP, open("/pressroom-ui/sso/start?via=staff&return=" + encoded(APP)), "nor does the start");
+        assertEquals(SsoSettings.PUBLIC_ID, storedRegistration());
+        assertEquals(csrf, csrfToken());
+        assertEquals(unlock, session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertEquals(sessionId, session.getId());
+        assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE), "nothing is under way");
+    }
+
+    @Test
+    void tryAgainInAPasswordSessionChangesNothing() throws Exception {
+        SecurityContext held = SecurityContextHolder.createEmptyContext();
+        held.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(admin.getUserName(), null,
+                AuthorityUtils.createAuthorityList("admin", "reader")));
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, held);
+        String csrf = csrfToken();
+
+        assertTryAgainOpens(LOCKED + "?reason=refused&return=" + encoded(APP));
+
+        assertEquals(APP, open("/pressroom-ui/sso/start?via=staff&return=" + encoded(APP)));
+        assertInstanceOf(UsernamePasswordAuthenticationToken.class, stored());
+        assertEquals(csrf, csrfToken());
+        assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+    }
+
+    /** The request in flight must be the one the ceremony started, not one asked for by hand since. */
+    @Test
+    void aRequestTheUnlockDidNotStartCannotFinishIt() throws Exception {
+        signInPublicly();
+        authorize(open(APP));
+        Object ceremony = session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE);
+        String byHand = state(perform("/pressroom-ui/sso/authorize/internal"));
+
+        assertRefused("refused", callback(byHand));
+
+        assertEquals(ceremony, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE), "and it uses up nothing");
+        assertEquals(APP, callback(authorize(open(APP))), "a fresh start works");
+    }
+
+    // ------------------------------------------------------------------ tokens that do not check out
+
+    /** Each differs from a good token in one way only: the same visit with a good one unlocks. */
+    @ParameterizedTest
+    @EnumSource(SsoStubProvider.Forgery.class)
+    void aTokenThatDoesNotCheckOutUnlocksNothing(SsoStubProvider.Forgery wrong) throws Exception {
+        signInPublicly();
+        String state = authorize(open(APP));
+        String before = session.getId();
+        REALMS.forge(wrong);
+
+        assertRefused("refused", callback(state));
+        assertEquals(before, session.getId());
+
+        REALMS.forge(null);
+        assertEquals(APP, callback(authorize(open(APP))));
+    }
+
     // ------------------------------------------------------------- the direct staff sign-in
 
     @Test
@@ -497,7 +576,7 @@ class StaffSignInWiringTest {
         long before = users().getUserCount();
         atStaff("staff-nobody-" + id, "g-" + id);
 
-        assertEquals("/pressroom-ui/login.rol?sso=refused", staffSignIn(), "known to Google is not enough");
+        assertEquals("/pressroom-ui/login.rol?sso=unknown_staff", staffSignIn(), "known to Google is not enough");
 
         assertNull(stored(), "nobody is signed in");
         assertEquals(before, users().getUserCount(), "and no account was made");
@@ -600,6 +679,37 @@ class StaffSignInWiringTest {
     }
 
     // ------------------------------------------------------------------ fixtures
+
+    /** The explanation page as it is with the staff sign-in configured; all else here was handed its settings. */
+    private MvcResult lockedPage(String locked) throws Exception {
+        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS)) {
+            for (String key : List.of("client.id", "client.secret", "discovery.uri")) {
+                config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc." + key)).thenReturn("x");
+            }
+            return perform(locked);
+        }
+    }
+
+    private void assertTryAgainOpens(String locked) throws Exception {
+        MvcResult page = lockedPage(locked);
+        assertNotEquals(Boolean.TRUE, page.getModelAndView().getModel().get("stillReader"));
+        MvcResult again = perform((String) page.getModelAndView().getModel().get("tryAgainUrl"));
+        assertNull(again.getResponse().getRedirectedUrl(), "it opens the page");
+        assertEquals(200, again.getResponse().getStatus());
+    }
+
+    /** The session's CSRF token, as every open tab holds it. */
+    private String csrfToken() {
+        HttpSessionCsrfTokenRepository tokens = new HttpSessionCsrfTokenRepository();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+        CsrfToken token = tokens.loadToken(request);
+        if (token == null) {
+            token = tokens.generateToken(request);
+            tokens.saveToken(token, request, new MockHttpServletResponse());
+        }
+        return token.getToken();
+    }
 
     private static UserManager users() {
         return TestUtils.weblogger().getUserManager();

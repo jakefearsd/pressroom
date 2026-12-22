@@ -1,6 +1,10 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
 import com.wikantik.pressroom.config.WebloggerConfig;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Locale;
 
 /**
  * The single-sign-on configuration read from {@code pressroom.properties}.
@@ -59,14 +63,54 @@ public record SsoSettings(String clientId, String clientSecret, String discovery
     /**
      * Reads the staff sign-in's properties, {@code sso.internal.oidc.*}. It is on only when all
      * three are set: a blank discovery value must turn it off, never fall back to the public
-     * sign-in's default, or anyone with a Google account would be staff to Pressroom.
+     * sign-in's default, or anyone with a Google account would be staff to Pressroom. For the same
+     * reason it is off while {@link #staffIssuerIsPublic()}.
      */
     public static SsoSettings staffFromConfig() {
-        String discovery = trim(WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri"));
+        String discovery = staffDiscovery();
+        boolean off = discovery.isEmpty() || staffIssuerIsPublic();
         return new SsoSettings(
-                discovery.isEmpty() ? "" : WebloggerConfig.getProperty("sso.internal.oidc.client.id"),
+                off ? "" : WebloggerConfig.getProperty("sso.internal.oidc.client.id"),
                 WebloggerConfig.getProperty("sso.internal.oidc.client.secret"),
                 discovery, STAFF_ID, GOOGLE_HINT);
+    }
+
+    /**
+     * Whether the staff realm is configured as the public sign-in's provider, or as Google itself. Either
+     * vouches for the public, so it can vouch for no administrator.
+     */
+    public static boolean staffIssuerIsPublic() {
+        String discovery = staffDiscovery();
+        String issuer = comparable(new SsoSettings("", "", discovery, "").issuer());
+        return !discovery.isEmpty()
+                && (issuer.equals(comparable(fromConfig().issuer()))
+                        || issuer.equals(comparable(ReaderClaims.GOOGLE_ISSUER)));
+    }
+
+    /** As configured, blank or not: the constructor would make a blank one Google's. */
+    private static String staffDiscovery() {
+        return trim(WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri"));
+    }
+
+    /** An issuer with its scheme and host in lower case and no default port; without a host, all in lower case. */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "Compares two configured addresses. java.net.URI gives a scheme and host only when "
+                    + "they are ASCII, and folding too much elsewhere can only turn the staff sign-in off.")
+    private static String comparable(String issuer) {
+        URI uri;
+        try {
+            uri = new URI(issuer);
+        } catch (URISyntaxException ex) {
+            return issuer.toLowerCase(Locale.ROOT);
+        }
+        if (uri.getScheme() == null || uri.getHost() == null) {
+            return issuer.toLowerCase(Locale.ROOT);
+        }
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        int port = uri.getPort() == ("https".equals(scheme) ? 443 : 80) ? -1 : uri.getPort();
+        return scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT) + (port < 0 ? "" : ":" + port)
+                + uri.getRawPath();
     }
 
     /** True when both the client id and the secret are set. */

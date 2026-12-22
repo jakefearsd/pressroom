@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -53,7 +54,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>{@code via=staff} goes to the staff realm instead, and leaves an {@link SsoCeremony} in the
  * session for {@link SsoCeremonyFilter}: an unlock for a session limited to a reader's rights
- * ({@link SessionRights}), otherwise a staff sign-in. It moves to the Absolute URL's host first, as above.
+ * ({@link SessionRights}), otherwise a staff sign-in. A session with nothing to gain there goes straight
+ * to its return path. It moves to the Absolute URL's host first, as above.
  *
  * <p>Every request this filter answers ends inside the security chain, so it
  * releases the persistence session itself; see {@link PersistenceSession}.
@@ -100,7 +102,8 @@ public class SsoStartFilter extends OncePerRequestFilter {
     @Override
     @SuppressFBWarnings(
             value = "UNVALIDATED_REDIRECT",
-            justification = "Both targets are fixed: the authorization path under the context path, or "
+            justification = "Each target is the authorization path under the context path, the return path that "
+                    + "ReturnPaths.sanitize has confined to a path under the context, or "
                     + "(notHere) the login page, the locked page or the configured Absolute URL's own start path, carrying "
                     + "a return path that ReturnPaths.sanitize has confined and URLEncoder has encoded.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -114,6 +117,10 @@ public class SsoStartFilter extends OncePerRequestFilter {
         try {
             String returnPath = ReturnPaths.sanitize(request.getParameter("return"), contextPath);
             SsoCeremony ceremony = staff ? staffCeremony(request, returnPath) : null;
+            if (staff && ceremony == null) {
+                response.sendRedirect(returnPath);
+                return;
+            }
             String elsewhere = notHere(request, returnPath, ceremony);
             if (elsewhere != null) {
                 response.sendRedirect(elsewhere);
@@ -133,13 +140,22 @@ public class SsoStartFilter extends OncePerRequestFilter {
         }
     }
 
-    /** An unlock for a session limited to a reader's rights; for anyone else, a sign-in of its own. */
+    /**
+     * An unlock for a session limited to a reader's rights; a sign-in of its own when nobody is signed in,
+     * or a reader who asked for it. Null for a session the staff realm has nothing to add to, one unlocked
+     * already or signed in by password: a sign-in there would replace the session's own, and with it the
+     * CSRF token its other tabs hold.
+     */
     private SsoCeremony staffCeremony(HttpServletRequest request, String returnPath) {
-        Authentication now = rights.effective(SecurityContextHolder.getContext().getAuthentication(),
-                request.getSession(false));
-        return SessionRights.isLimited(now)
-                ? new SsoCeremony(SsoCeremony.Kind.UNLOCK, now.getName(), returnPath)
-                : new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, returnPath);
+        HttpSession session = request.getSession(false);
+        Authentication now = rights.effectiveUnreleased(
+                SecurityContextHolder.getContext().getAuthentication(), session);
+        if (SessionRights.isLimited(now)) {
+            return new SsoCeremony(SsoCeremony.Kind.UNLOCK, now.getName(), returnPath);
+        }
+        boolean nothingToGain = now != null
+                && (!(now instanceof OAuth2AuthenticationToken) || rights.isUnlocked(now.getName(), session));
+        return nothingToGain ? null : new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, returnPath);
     }
 
     private static String registrationId(SsoCeremony ceremony) {

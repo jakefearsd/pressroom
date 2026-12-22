@@ -1,5 +1,8 @@
 package com.wikantik.pressroom.boot;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
+import org.apache.logging.log4j.Level;
+import java.util.Locale;
 import org.springframework.mock.web.MockHttpServletResponse;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import java.util.List;
@@ -194,7 +197,7 @@ class SsoConfigTest {
     private static void staffOn(MockedStatic<WebloggerConfig> config) {
         config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.id")).thenReturn("staff-id");
         config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.secret")).thenReturn("staff-secret");
-        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri")).thenReturn("not-a-url");
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri")).thenReturn("not-a-staff-url");
     }
 
     private static final List<String> STAFF_PATHS = List.of("/pressroom-ui/sso/start?via=staff",
@@ -246,6 +249,23 @@ class SsoConfigTest {
                     ctx.getBean("ssoCeremonyFilterRegistration", FilterRegistrationBean.class);
             assertFalse(registration.isEnabled());
             assertSame(ctx.getBean(SsoCeremonyFilter.class), registration.getFilter());
+        }
+    }
+
+    @Test
+    void aStaffRealmThatIsThePublicOneIsOffAndSaidOnce() throws Exception {
+        try (MockedStatic<WebloggerConfig> config = ssoOn(); SsoLogCapture log = SsoLogCapture.everyLogger()) {
+            config.when(() -> WebloggerConfig.getProperty("site.absoluteurl")).thenReturn("http://blog.example");
+            staffOn(config);
+            config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri")).thenReturn("NOT-a-url/");
+
+            assertEquals(List.of("404 null", "404 null", "404 null"), answersOf(STAFF_PATHS));
+
+            List<String> errors = log.lines(Level.ERROR).stream().filter(l -> l.contains("sso.internal")).toList();
+            assertEquals(1, errors.size(), errors.toString());
+            assertTrue(errors.get(0).contains("sso.internal.oidc.discovery.uri")
+                    && errors.get(0).contains("sso.oidc.discovery.uri"), errors.get(0));
+            assertFalse(errors.get(0).toLowerCase(Locale.ROOT).contains("not-a-url"), "names, never a value");
         }
     }
 }

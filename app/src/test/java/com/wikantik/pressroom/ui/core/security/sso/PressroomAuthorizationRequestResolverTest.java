@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import org.springframework.mock.web.MockHttpSession;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -194,5 +195,41 @@ class PressroomAuthorizationRequestResolverTest {
     void withTheStaffSignInOffItsAuthorizePathResolvesNothing() {
         assertNull(sentTo("internal", "", false));
         verify(weblogger, never()).release();
+    }
+
+    /** The first request made for a ceremony is its own; no later one takes its place. */
+    @Test
+    void theCeremonyIsTiedToTheFirstRequestMadeForIt() {
+        MockHttpSession session = new MockHttpSession();
+        SsoCeremony unlock = new SsoCeremony(SsoCeremony.Kind.UNLOCK, "jake", "/a");
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, unlock);
+
+        authorize(session, "oidc");
+        assertEquals(unlock, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE), "not a request to the staff realm");
+
+        SsoCeremony tied = unlock.sentWith(authorize(session, "internal").getState());
+        assertEquals(tied, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+
+        authorize(session, "internal");
+        assertEquals(tied, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+    }
+
+    /** Task 4 connects at either realm. */
+    @Test
+    void connectingIsTiedToARequestToEitherRealm() {
+        for (String realm : new String[] {"oidc", "internal"}) {
+            MockHttpSession session = new MockHttpSession();
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
+                    new SsoCeremony(SsoCeremony.Kind.CONNECT, "jake", "/a"));
+            String state = authorize(session, realm).getState();
+            assertEquals(state, ((SsoCeremony) session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE)).state());
+        }
+    }
+
+    private OAuth2AuthorizationRequest authorize(MockHttpSession session, String realm) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/" + realm);
+        request.setSession(session);
+        return new PressroomAuthorizationRequestResolver(SsoTestRegistrations.both(), () -> "https://blog.example",
+                provider, "", true).resolve(request);
     }
 }

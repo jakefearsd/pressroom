@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.util.function.Supplier;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -101,7 +102,18 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
         if (staff && !staffOn || callbackUrl(SsoPaths.CALLBACK) == null) {
             return null;
         }
-        return releasedIfAnswered((staff ? toStaff : toPublic).resolve(request, clientRegistrationId));
+        OAuth2AuthorizationRequest sent = (staff ? toStaff : toPublic).resolve(request, clientRegistrationId);
+        if (sent != null) {
+            tieCeremony(request.getSession(false), clientRegistrationId, sent.getState());
+        }
+        return releasedIfAnswered(sent);
+    }
+
+    /** The ceremony this request is made for can be finished by it and by no other ({@link SsoCeremonyFilter}). */
+    private static void tieCeremony(HttpSession session, String registrationId, String state) {
+        if (session != null && session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE) instanceof SsoCeremony held) {
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, held.tiedTo(registrationId, state));
+        }
     }
 
     /** A returned request ends this request in the security chain, so its persistence session goes now. */

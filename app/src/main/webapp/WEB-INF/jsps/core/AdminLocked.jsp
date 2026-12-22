@@ -22,7 +22,7 @@
 
 <c:url var="passwordUrl" value="/pressroom-ui/login.rol">
     <c:param name="author" value="1"/>
-    <c:param name="return" value="${returnPath}"/>
+    <c:param name="return" value="${tryAgainUrl}"/>
 </c:url>
 
 <div id="adminLockedPage" class="empty-state">
@@ -33,7 +33,9 @@
         <c:otherwise><spring:message code="adminLocked.refused"/></c:otherwise>
     </c:choose>
     </p>
+    <c:if test="${stillReader}">
     <p class="empty-state-body"><spring:message code="adminLocked.stillReader"/></p>
+    </c:if>
     <a class="btn btn-primary" id="adminLockedTryAgain" href="${fn:escapeXml(tryAgainUrl)}"><spring:message code="adminLocked.tryAgain"/></a>
     <p class="mt-3"><a id="adminLockedPassword" href="${fn:escapeXml(passwordUrl)}"><spring:message code="adminLocked.password"/></a></p>
 </div>

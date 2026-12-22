@@ -1,5 +1,13 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.RememberMeAuthenticationToken;
+import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.business.UserManager;
+import java.time.Instant;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.ArgumentMatchers.any;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.junit.jupiter.api.AfterEach;
@@ -387,5 +395,48 @@ class SsoStartFilterTest {
         staffFilter(SsoTestRegistrations.both(), false).doFilter(req, new MockHttpServletResponse(), chain);
         assertNotNull(chain.getRequest(), "a 404, not a public sign-in the visitor did not ask for");
         verify(weblogger, never()).release();
+    }
+
+    /** One release per answer, though the start reads the account's roles as well. */
+    @Test
+    void aStaffStartReleasesOnceWhoeverAsks() throws Exception {
+        for (String role : List.of("admin", "reader")) {
+            UserManager users = mock(UserManager.class);
+            when(weblogger.getUserManager()).thenReturn(users);
+            when(users.getUserByUserName("jake", null)).thenReturn(new User());
+            when(users.getRoles(any(User.class))).thenReturn(List.of(role));
+            SecurityContextHolder.setContext(new SecurityContextImpl(SsoSessions.publicSignIn("jake", role)));
+            clearInvocations(weblogger);
+            MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/a"));
+
+            staffFilter(SsoTestRegistrations.both(), true)
+                    .doFilter(req, new MockHttpServletResponse(), new MockFilterChain());
+
+            assertEquals("admin".equals(role) ? SsoCeremony.Kind.UNLOCK : SsoCeremony.Kind.STAFF_SIGN_IN,
+                    ((SsoCeremony) ceremony(req)).kind());
+            verify(weblogger, times(1)).release();
+        }
+    }
+
+    /** Whoever has nothing to gain at the staff realm goes straight on, and an ongoing ceremony is left alone. */
+    @Test
+    void anUnlockedOrPasswordSessionGoesStraightToThePage() throws Exception {
+        UserManager users = mock(UserManager.class);
+        when(weblogger.getUserManager()).thenReturn(users);
+        when(users.getUserByUserName("jake", null)).thenReturn(new User());
+        when(users.getRoles(any(User.class))).thenReturn(List.of("admin"));
+        List<Authentication> nothingToUnlock = List.of(SsoSessions.publicSignIn("jake", "admin"),
+                UsernamePasswordAuthenticationToken.authenticated("jake", null, List.of()),
+                new RememberMeAuthenticationToken("k", "jake", List.of()));
+        for (Authentication signedIn : nothingToUnlock) {
+            SecurityContextHolder.setContext(new SecurityContextImpl(signedIn));
+            MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/x"));
+            req.getSession().setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
+                    new SsoUnlock("jake", Instant.now().minusSeconds(1), "t", "s"));
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            staffFilter(SsoTestRegistrations.both(), true).doFilter(req, res, new MockFilterChain());
+            assertEquals("/pressroom-ui/app/x", res.getRedirectedUrl(), signedIn.getClass().getSimpleName());
+            assertNull(ceremony(req));
+        }
     }
 }

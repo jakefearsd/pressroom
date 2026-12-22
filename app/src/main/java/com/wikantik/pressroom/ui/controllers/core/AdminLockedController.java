@@ -20,10 +20,11 @@ package com.wikantik.pressroom.ui.controllers.core;
 import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import com.wikantik.pressroom.ui.core.security.sso.ReturnPaths;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
-import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,7 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 /**
  * Where an unlock that did not happen ends: says why the admin area stayed locked, and offers to try
  * again or to use the password. It decides nothing and never redirects, which is what keeps a refused
- * unlock from going round in a loop. Anyone may read it; the session behind it is a reader's.
+ * unlock from going round in a loop. Anyone may read it, signed in or not.
  */
 @Controller
 @RequestMapping("/pressroom-ui")
@@ -70,10 +71,11 @@ public class AdminLockedController extends BaseController {
         }
         model.addAttribute("lockedReason", SsoPaths.LOCKED_NOT_CONNECTED.equals(reason)
                 || SsoPaths.ERROR_UNAVAILABLE.equals(reason) ? reason : SsoPaths.ERROR_REFUSED);
-        model.addAttribute("returnPath", back);
-        // With the staff sign-in off its start is a 404; asking for the page again comes back here.
-        model.addAttribute("tryAgainUrl", SsoSettings.staffFromConfig().enabled()
-                ? SsoPaths.staffStart(contextPath, back) : back);
+        // The page itself, not the staff sign-in: a limited session is sent on to its unlock from there, and
+        // one that another tab has unlocked since must not have its sign-in replaced.
+        model.addAttribute("tryAgainUrl", back);
+        model.addAttribute("stillReader",
+                SessionRights.isLimited(SecurityContextHolder.getContext().getAuthentication()));
         return ".AdminLocked";
     }
 }

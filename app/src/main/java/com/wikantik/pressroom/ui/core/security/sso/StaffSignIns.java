@@ -23,6 +23,9 @@ public class StaffSignIns {
     /** The refusal reason of an account with no identity at the staff realm. */
     static final String NOT_CONNECTED = "account not connected";
 
+    /** The refusal reason of a staff identity no account holds. */
+    static final String UNKNOWN = "unknown staff person";
+
     private final SsoSettings settings;
     private final WebloggerProvider webloggerProvider;
     private final Supplier<SsoIdentityStore> identities;
@@ -82,7 +85,7 @@ public class StaffSignIns {
         Optional<String> id = identities.get().findUserId(claims.issuer(), claims.subject());
         User account = id.isPresent() ? users().getUser(id.get()) : null;
         if (account == null) {
-            throw new ReaderSignInRefused("unknown staff person");
+            throw new ReaderSignInRefused(UNKNOWN);
         }
         ReaderAccounts.requireMaySignIn(account);
         return new ReaderAccounts.SignIn(account, users().getRoles(account), false);

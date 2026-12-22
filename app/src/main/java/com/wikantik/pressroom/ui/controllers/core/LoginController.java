@@ -48,7 +48,8 @@ public class LoginController extends BaseController {
     private static final Map<String, String> SSO_MESSAGES = Map.of(
             "unavailable", "login.sso.unavailable",
             "failed", "login.sso.failed",
-            "refused", "login.sso.refused");
+            "refused", "login.sso.refused",
+            "unknown_staff", "login.sso.unknownStaff");
 
     private final SsoSettings sso;
 

@@ -1,5 +1,8 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.clearInvocations;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -91,8 +94,9 @@ class SsoCeremonyFilterTest {
         return request;
     }
 
+    /** A ceremony whose request is the one {@link #callback} answers. */
     private void started(SsoCeremony.Kind kind) {
-        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, new SsoCeremony(kind, NAME, "/pressroom-ui/app/"));
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, new SsoCeremony(kind, NAME, "/pressroom-ui/app/").sentWith("st"));
     }
 
     @ParameterizedTest
@@ -179,23 +183,7 @@ class SsoCeremonyFilterTest {
                 new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, "g1")));
         SsoStubProvider realm = new SsoStubProvider();
         realm.signedInAt(SsoTestRegistrations.STAFF_PROVIDER, "s1", Map.of("google_sub", "g1"));
-        started(SsoCeremony.Kind.UNLOCK);
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", SsoPaths.STAFF_CALLBACK);
-        request.setSession(session);
-        MockHttpServletRequest authorize =
-                new MockHttpServletRequest("GET", SsoPaths.AUTHORIZE_BASE + "/" + SsoSettings.STAFF_ID);
-        OAuth2AuthorizationRequest sent = new PressroomAuthorizationRequestResolver(SsoTestRegistrations.both(),
-                () -> "https://blog.example", provider, "", true).resolve(authorize);
-        new HttpSessionOAuth2AuthorizationRequestRepository().saveAuthorizationRequest(sent, request, response);
-        request.setParameter("code", "c");
-        request.setParameter("state", sent.getState());
-
-        new SsoCeremonyFilter(SsoTestRegistrations.both(),
-                SsoLogin.oidcManager(realm::exchange, realm::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
-                new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
-                        () -> identities),
-                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
-                .doFilter(request, response, chain);
+        throughTheRealm(realm, new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
                 response.getRedirectedUrl());
@@ -217,5 +205,96 @@ class SsoCeremonyFilterTest {
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
                 response.getRedirectedUrl());
         assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+    }
+
+    /** The round trip as it is: the ceremony stored, the request made for it, the realm's answer. */
+    private void throughTheRealm(SsoStubProvider realm, SsoCeremony ceremony) throws Exception {
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, ceremony);
+        MockHttpServletRequest authorize =
+                new MockHttpServletRequest("GET", SsoPaths.AUTHORIZE_BASE + "/" + SsoSettings.STAFF_ID);
+        authorize.setSession(session);
+        OAuth2AuthorizationRequest sent = new PressroomAuthorizationRequestResolver(SsoTestRegistrations.both(),
+                () -> "https://blog.example", provider, "", true).resolve(authorize);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SsoPaths.STAFF_CALLBACK);
+        request.setSession(session);
+        new HttpSessionOAuth2AuthorizationRequestRepository().saveAuthorizationRequest(sent, request, response);
+        request.setParameter("code", "c");
+        request.setParameter("state", sent.getState());
+        clearInvocations(tier.weblogger());
+
+        new SsoCeremonyFilter(SsoTestRegistrations.both(),
+                SsoLogin.oidcManager(realm::exchange, realm::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
+                new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
+                        () -> identities),
+                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
+                .doFilter(request, response, chain);
+    }
+
+    /** Connecting asks for a fresh sign-in; a request that did not must not be able to finish it. */
+    @ParameterizedTest
+    @ValueSource(strings = {SsoPaths.CALLBACK, SsoPaths.STAFF_CALLBACK})
+    void aRequestTheCeremonyDidNotStartIsStrayAndUsesUpNothing(String path) throws Exception {
+        for (String state : new String[] {null, "another"}) {
+            SsoCeremony connecting = new SsoCeremony(SsoCeremony.Kind.CONNECT, NAME, "/a").sentWith(state);
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, connecting);
+            MockHttpServletResponse answer = new MockHttpServletResponse();
+            MockHttpServletRequest request = callback(path,
+                    SsoPaths.CALLBACK.equals(path) ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID);
+            filter(true).doFilter(request, answer, chain);
+
+            assertNull(chain.getRequest(), "nor is it Spring's");
+            assertSame(connecting, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+            assertNotNull(new HttpSessionOAuth2AuthorizationRequestRepository().loadAuthorizationRequest(request));
+            assertFalse(answer.getRedirectedUrl().contains("login.rol"), answer.getRedirectedUrl());
+            assertEquals(0, exchanges.get());
+        }
+    }
+
+    // ------------------------------------------- one release, also where the session's rights are read
+
+    private SsoStubProvider aConnectedAdministrator() throws Exception {
+        User user = new User();
+        user.setId("u1");
+        user.setUserName(NAME);
+        user.setEnabled(Boolean.TRUE);
+        when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(user);
+        when(tier.userManager().getUser("u1")).thenReturn(user);
+        when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
+        when(identities.of("u1")).thenReturn(List.of(
+                new SsoIdentity(SsoTestRegistrations.STAFF_PROVIDER, "s1"),
+                new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, "g1")));
+        when(identities.findUserId(SsoTestRegistrations.STAFF_PROVIDER, "s1")).thenReturn(Optional.of("u1"));
+        SsoStubProvider realm = new SsoStubProvider();
+        realm.signedInAt(SsoTestRegistrations.STAFF_PROVIDER, "s1", Map.of("google_sub", "g1"));
+        return realm;
+    }
+
+    @Test
+    void anUnlockReleasesOnce() throws Exception {
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
+
+        assertEquals("/pressroom-ui/app/", response.getRedirectedUrl());
+        assertNotNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        verify(tier.weblogger(), times(1)).release();
+    }
+
+    /** The filter's own: {@code LastLoginRecorder}, told of the sign-in, ends its own work itself. */
+    @Test
+    void aStaffSignInReleasesOnce() throws Exception {
+        throughTheRealm(aConnectedAdministrator(),
+                new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, "/pressroom-ui/app/"));
+
+        assertEquals("/pressroom-ui/app/", response.getRedirectedUrl());
+        verify(tier.weblogger(), times(1)).release();
+    }
+
+    @Test
+    void aStrayCallbackOfALimitedSessionReleasesOnce() throws Exception {
+        aConnectedAdministrator();
+        filter(true).doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), response, chain);
+
+        assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2F", response.getRedirectedUrl());
+        verify(tier.weblogger(), times(1)).release();
     }
 }

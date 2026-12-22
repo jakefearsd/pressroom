@@ -133,6 +133,9 @@ The three `sso.internal.oidc.*` turn on the staff sign-in (registration id
 a blank discovery value must not fall back to Google, or anyone with a Google
 account would be staff. With any blank, `start?via=staff` and the staff
 authorize and callback paths answer 404. It also needs the public sign-in on.
+It is off too, with one ERROR at startup, while its issuer is the public
+sign-in's or Google (`SsoSettings.staffIssuerIsPublic`): either vouches for the
+public, so it would unlock administrators for anyone.
 
 `SsoSettings` and `ReaderAccounts` are always beans (the login page reads the
 settings; `ReaderAccounts` is component-scanned). Every OAuth2 bean lives in
@@ -288,8 +291,14 @@ session, otherwise `STAFF_SIGN_IN`) and goes to the staff realm, always with
   that cannot succeed goes straight to `/pressroom-ui/admin-locked.rol`, and so
   does every failed one. That page never redirects, and the filter refuses an
   unlock that would leave the session limited: either would be a loop.
-- **A callback whose `state` matches no request in flight uses up nothing**, so
-  the Back button or a second tab cannot spoil the ceremony under way.
+- **`via=staff` starts nothing in a session that is unlocked or signed in by
+  password**; it goes to the return path. A staff sign-in there would replace the
+  session's own and change the CSRF token its other tabs hold. For the same
+  reason "Try again" on the locked page is the page itself.
+- **The ceremony holds the `state` of the first request made for it**
+  (`SsoCeremony.tiedTo`), and only that request can finish it. One asked for by
+  hand at the authorize path cannot. A callback that matches neither uses up
+  nothing, so the Back button or a second tab cannot spoil the one under way.
 
 ## Reader state (saves, follows, reading history)
 
@@ -401,8 +410,16 @@ provider. Sign-in changes the session id.
   first and reads the Absolute URL (a database read) only there. It releases
   only when it returns a request: on null the chain continues to order 60, and
   on a throw `SsoFailureHandler` releases. A second release is not free (it
-  opens a fresh EntityManager to close it), so every path releases exactly once.
-  The customizer is set once in the constructor; the delegate is shared by
+  opens a fresh EntityManager to close it), so each of these filters and
+  handlers releases exactly once. That is why the two filters that ask
+  `SessionRights` for the answer use `effectiveUnreleased`.
+- **A request can still see more than one release.** `CredentialStampFilter`,
+  `SessionRightsFilter` and `LastLoginRecorder` (told of every sign-in, a staff
+  one included) each look something up and release it themselves, since they
+  cannot know who ends the request. That is harmless: each has finished with
+  what it read and committed what it wrote, and the next user of the thread gets
+  a fresh EntityManager. It costs one that may go unused.
+- **The customizer is set once in the constructor**; the delegate is shared by
   all threads.
 - **The start filter compares the request's own scheme, host and port** with
   the Absolute URL's. Behind a proxy those are what

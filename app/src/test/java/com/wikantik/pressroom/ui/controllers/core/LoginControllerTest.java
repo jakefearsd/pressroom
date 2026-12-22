@@ -262,4 +262,11 @@ class LoginControllerTest {
             assertEquals("/blog/x", model.getAttribute("staffReturnPath"));
         }
     }
+
+    @Test
+    void anUnknownStaffPersonGetsAMessageOfTheirOwn() {
+        ControllerTestFixture.withMessages(new LoginController(GOOGLE))
+                .execute(ControllerTestFixture.requestFor(null), model, null, "unknown_staff", null, null);
+        assertEquals(List.of("login.sso.unknownStaff"), ControllerTestFixture.errors(model));
+    }
 }

@@ -19,6 +19,8 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoSuccessHandler;
 import com.wikantik.pressroom.ui.core.security.sso.StaffSignIns;
 import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import java.time.Clock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -78,6 +80,7 @@ public class SsoConfig {
     @Conditional(SsoEnabledCondition.class)
     static class SsoEnabledConfig {
 
+        private static final Logger log = LoggerFactory.getLogger("pressroom.sso");
         private static final String STAFF_REGISTRATIONS = "staffClientRegistrations";
 
         @Bean
@@ -109,6 +112,10 @@ public class SsoConfig {
 
         @Bean
         StaffSignIns staffSignIns(WebloggerProvider webloggerProvider, ObjectProvider<SsoIdentityStore> identities) {
+            if (SsoSettings.staffIssuerIsPublic()) {
+                log.error("The staff sign-in is off: sso.internal.oidc.discovery.uri names the provider that "
+                        + "sso.oidc.discovery.uri does, or Google, and neither may vouch for an administrator");
+            }
             return new StaffSignIns(SsoSettings.staffFromConfig(), webloggerProvider, identities::getObject);
         }
 

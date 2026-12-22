@@ -1,5 +1,10 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.Authentication;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,16 +50,9 @@ class AdminLockedControllerTest {
 
     @AfterEach
     void tearDown() {
+        SecurityContextHolder.clearContext();
         weblogger.detach();
         ControllerTestFixture.useDefaultWeblogger();
-    }
-
-    private static MockedStatic<WebloggerConfig> staffOn() {
-        MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS);
-        for (String key : new String[] {"client.id", "client.secret", "discovery.uri"}) {
-            config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc." + key)).thenReturn("x");
-        }
-        return config;
     }
 
     @ParameterizedTest
@@ -68,23 +66,29 @@ class AdminLockedControllerTest {
         assertEquals(200, response.getStatus());
     }
 
+    /**
+     * The page itself, whoever asks and whatever is configured: a limited session is sent on to the unlock
+     * from there, and any other must not be sent to a staff sign-in that would replace its own.
+     */
     @Test
-    void tryAgainStartsTheStaffSignInWithTheReturnPath() {
-        try (MockedStatic<WebloggerConfig> _ = staffOn()) {
+    void tryAgainOpensThePage() {
+        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS)) {
+            for (String key : new String[] {"client.id", "client.secret", "discovery.uri"}) {
+                config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc." + key)).thenReturn("x");
+            }
             controller.show("refused", "/pressroom/pressroom-ui/app/x?a=1&b=2", request, response, model);
         }
-        assertEquals("/pressroom/pressroom-ui/sso/start?via=staff"
-                + "&return=%2Fpressroom%2Fpressroom-ui%2Fapp%2Fx%3Fa%3D1%26b%3D2", model.getAttribute("tryAgainUrl"));
-        assertEquals("/pressroom/pressroom-ui/app/x?a=1&b=2", model.getAttribute("returnPath"),
-                "for the password form");
+        assertEquals("/pressroom/pressroom-ui/app/x?a=1&b=2", model.getAttribute("tryAgainUrl"));
     }
 
-    /** With the staff sign-in off its start is a 404, so the button asks for the page itself. */
     @Test
-    void withTheStaffSignInOffTryAgainOpensThePage() {
-        controller.show("unavailable", "/pressroom/pressroom-ui/app/x", request, response, model);
-
-        assertEquals("/pressroom/pressroom-ui/app/x", model.getAttribute("tryAgainUrl"));
+    void onlyALimitedSessionIsToldItIsAReaders() {
+        for (Authentication visitor : new Authentication[] {null, SsoSessions.publicSignIn("jake", "admin"),
+                SsoSessions.limited("jake")}) {
+            SecurityContextHolder.setContext(new SecurityContextImpl(visitor));
+            controller.show("refused", null, request, response, model);
+            assertEquals(SessionRights.isLimited(visitor), model.getAttribute("stillReader"));
+        }
     }
 
     @ParameterizedTest
@@ -106,7 +110,9 @@ class AdminLockedControllerTest {
         String page = Files.readString(JSP, StandardCharsets.UTF_8).replaceAll("(?s)<%--.*?--%>", "");
 
         assertTrue(page.contains("href=\"${fn:escapeXml(tryAgainUrl)}\""), page);
-        assertTrue(page.contains("<c:param name=\"return\" value=\"${returnPath}\"/>"), page);
+        assertTrue(page.contains("<c:param name=\"return\" value=\"${tryAgainUrl}\"/>"), page);
+        assertTrue(page.replaceAll("\\s+", " ").contains("<c:if test=\"${stillReader}\"> <p class=\"empty-state-body\">"
+                + "<spring:message code=\"adminLocked.stillReader\"/></p> </c:if>"), page);
         for (String moves : new String[] {"<script", "http-equiv", "sendRedirect", "onclick"}) {
             assertFalse(page.contains(moves), moves);
         }

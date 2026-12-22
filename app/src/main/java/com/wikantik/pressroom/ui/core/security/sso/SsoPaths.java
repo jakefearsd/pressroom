@@ -31,6 +31,8 @@ public final class SsoPaths {
     /** Pressroom declined the sign-in: no usable email, or the account is disabled. */
     public static final String ERROR_REFUSED = "refused";
 
+    /** The staff sign-in only: no account holds the staff identity. */
+    public static final String ERROR_UNKNOWN_STAFF = "unknown_staff";
     /** {@link #LOCKED} only: the account has no identity at the staff realm. */
     public static final String LOCKED_NOT_CONNECTED = "not_connected";
 
@@ -42,7 +44,7 @@ public final class SsoPaths {
     }
 
     /** @return the start of the staff sign-in under {@code contextPath}, coming back to {@code returnPath} */
-    public static String staffStart(String contextPath, String returnPath) {
+    static String staffStart(String contextPath, String returnPath) {
         return contextPath + START + "?" + VIA + "=" + VIA_STAFF + "&return=" + encoded(returnPath);
     }
 

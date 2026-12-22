@@ -57,9 +57,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * writes the stored sign-in, and only once everything has been checked; any failure, of any kind, leaves
  * the session as it was, less the ceremony it used up.
  *
- * <p>The ceremony is used once, by the callback whose {@code state} matches the request in flight. A
- * callback that matches none (the Back button, a second tab's overtaken unlock, a forgery) uses up
- * nothing, so it cannot spoil the one that is still under way.
+ * <p>The ceremony is used once, by the callback whose {@code state} matches the request in flight, which
+ * must also be the request made for that ceremony. A callback that matches none (the Back button, a second
+ * tab's overtaken unlock, a request asked for by hand, a forgery) uses up nothing, so it cannot spoil the
+ * one that is still under way.
  *
  * <p>Runs before {@link SessionRightsFilter}, so the context here holds the stored sign-in. It ends every
  * request it answers inside the security chain, and releases the persistence session itself.
@@ -151,6 +152,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         String registrationId = SsoPaths.CALLBACK.equals(SsoPaths.pathWithinApplication(request))
                 ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID;
         if (ceremony == null || sent == null
+                || ceremony.state() == null || !ceremony.state().equals(sent.getState())
                 || !registrationId.equals(sent.getAttribute(OAuth2ParameterNames.REGISTRATION_ID))) {
             return stray(request, ceremony);
         }
@@ -187,7 +189,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         staff.requireMayUnlock(userName, claims(person));
         HttpSession session = request.getSession();
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, unlockOf(userName, person));
-        if (SessionRights.isLimited(rights.effective(signedIn, session))) {
+        if (SessionRights.isLimited(rights.effectiveUnreleased(signedIn, session))) {
             // Sent back to its page, such a session would be sent here again, for ever.
             session.removeAttribute(SsoUnlock.SESSION_ATTRIBUTE);
             throw new ReaderSignInRefused("the session stays limited");
@@ -269,7 +271,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         if (signedIn == null) {
             return SsoPaths.loginError(contextPath, SsoPaths.ERROR_FAILED);
         }
-        return SessionRights.isLimited(rights.effective(signedIn, request.getSession(false)))
+        return SessionRights.isLimited(rights.effectiveUnreleased(signedIn, request.getSession(false)))
                 ? SsoPaths.locked(contextPath, SsoPaths.ERROR_REFUSED, ceremony == null ? root : ceremony.returnPath())
                 : root;
     }
@@ -288,8 +290,11 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     /** "No" is refused, "cannot say" is unavailable, and an answer that does not check out has failed. */
     private static String code(Exception ex) {
         if (ex instanceof ReaderSignInRefused refused) {
-            return StaffSignIns.NOT_CONNECTED.equals(refused.reason())
-                    ? SsoPaths.LOCKED_NOT_CONNECTED : SsoPaths.ERROR_REFUSED;
+            return switch (refused.reason()) {
+                case StaffSignIns.NOT_CONNECTED -> SsoPaths.LOCKED_NOT_CONNECTED;
+                case StaffSignIns.UNKNOWN -> SsoPaths.ERROR_UNKNOWN_STAFF;
+                default -> SsoPaths.ERROR_REFUSED;
+            };
         }
         String oauthErrorCode = SsoFailureHandler.oauthErrorCode(ex);
         if (OAuth2ErrorCodes.ACCESS_DENIED.equals(oauthErrorCode)) {

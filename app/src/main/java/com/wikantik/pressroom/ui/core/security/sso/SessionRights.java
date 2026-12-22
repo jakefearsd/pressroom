@@ -66,6 +66,18 @@ public final class SessionRights {
      * @param session the session it came from, or null
      */
     public Authentication effective(Authentication auth, HttpSession session) {
+        return effective(auth, session, true);
+    }
+
+    /**
+     * {@link #effective(Authentication, HttpSession)} for a filter that answers the request itself and
+     * releases the persistence session on the way out ({@link PersistenceSession}); this leaves it bound.
+     */
+    Authentication effectiveUnreleased(Authentication auth, HttpSession session) {
+        return effective(auth, session, false);
+    }
+
+    private Authentication effective(Authentication auth, HttpSession session, boolean release) {
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken
                 || auth instanceof UsernamePasswordAuthenticationToken
                 || auth instanceof RememberMeAuthenticationToken) {
@@ -77,7 +89,7 @@ public final class SessionRights {
             return new LimitedAuthentication(auth);
         }
         try {
-            Optional<List<String>> roles = currentRoles(token.getName());
+            Optional<List<String>> roles = currentRoles(token.getName(), release);
             if (roles.isPresent() && !holdsAdmin(roles.get())) {
                 return withoutRevoked(token, roles.get());
             }
@@ -100,7 +112,7 @@ public final class SessionRights {
     }
 
     /** The account's roles as stored now, disabled or not; empty when there is no account or no tier to ask. */
-    private Optional<List<String>> currentRoles(String userName) throws WebloggerException {
+    private Optional<List<String>> currentRoles(String userName, boolean release) throws WebloggerException {
         if (!webloggerProvider.isBootstrapped()) {
             return Optional.empty();
         }
@@ -112,7 +124,9 @@ public final class SessionRights {
         } finally {
             // Inside the security chain: a request answered here never reaches
             // PersistenceSessionFilter (see CredentialStampFilter).
-            weblogger.release();
+            if (release) {
+                weblogger.release();
+            }
         }
     }
 
@@ -122,7 +136,8 @@ public final class SessionRights {
                 .implies(new GlobalPermission(List.of(GlobalPermission.ADMIN)));
     }
 
-    private boolean isUnlocked(String userName, HttpSession session) {
+    /** Whether the session holds a staff sign-in of {@code userName}'s that still counts. */
+    boolean isUnlocked(String userName, HttpSession session) {
         return session != null
                 && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock
                 && userName.equals(unlock.userName())

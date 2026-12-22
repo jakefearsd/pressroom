@@ -9,11 +9,32 @@ import java.io.Serializable;
  * @param kind       what the answer decides
  * @param userName   the Pressroom username it is about; null for {@link Kind#STAFF_SIGN_IN}, which finds it
  * @param returnPath where to go afterwards, already through {@link ReturnPaths#sanitize}
+ * @param state      the {@code state} of the one request made for it, or null before there is one
  */
-public record SsoCeremony(Kind kind, String userName, String returnPath) implements Serializable {
+public record SsoCeremony(Kind kind, String userName, String returnPath, String state)
+        implements Serializable {
 
     /** The session attribute that holds the ceremony in progress. */
     public static final String SESSION_ATTRIBUTE = "pressroom.sso.ceremony";
+
+    /** A ceremony whose request is still to be made. */
+    public SsoCeremony(Kind kind, String userName, String returnPath) {
+        this(kind, userName, returnPath, null);
+    }
+
+    /** This ceremony, tied to the request with that {@code state}: no other request can finish it. */
+    SsoCeremony sentWith(String requestState) {
+        return new SsoCeremony(kind, userName, returnPath, requestState);
+    }
+
+    /**
+     * Ties this to a request about to be sent, when it still waits for one and that realm can finish it.
+     * Only the first counts: a request asked for by hand later must not take its place.
+     */
+    SsoCeremony tiedTo(String registrationId, String requestState) {
+        boolean ours = kind == Kind.CONNECT || SsoSettings.STAFF_ID.equals(registrationId);
+        return state == null && ours ? sentWith(requestState) : this;
+    }
 
     /** What the round trip decides. */
     public enum Kind {

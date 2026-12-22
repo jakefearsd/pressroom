@@ -36,11 +36,16 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  */
 public final class SsoStubProvider {
 
+    /** One thing wrong with an ID token that is right in every other way. */
+    public enum Forgery { NONCE, AUDIENCE, ISSUER, EXPIRED, KEY }
+
     private static final KeyPair KEYS = rsaKeys();
+    private static final KeyPair OTHER_KEYS = rsaKeys();
 
     private final Map<String, Map<String, Object>> people = new HashMap<>();
     private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
     private String lastIdToken;
+    private Forgery forgery;
 
     /** Who is signed in at this issuer from now on: the token's {@code sub} and its other claims. */
     public void signedInAt(String issuer, String subject, Map<String, Object> claims) {
@@ -52,6 +57,11 @@ public final class SsoStubProvider {
     /** Every code exchange fails like this, or works again with null. */
     public void failWith(RuntimeException ex) {
         failure.set(ex);
+    }
+
+    /** Every ID token is wrong in this one way, or right again with null. */
+    public void forge(Forgery wrong) {
+        forgery = wrong;
     }
 
     /** The ID token most recently issued. */
@@ -68,17 +78,19 @@ public final class SsoStubProvider {
         String issuer = client.getProviderDetails().getIssuerUri();
         String nonce = grant.getAuthorizationExchange().getAuthorizationRequest()
                 .getAttribute(OidcParameterNames.NONCE);
-        Instant now = Instant.now();
+        // An hour past its end, so no allowance for clock skew saves it.
+        Instant now = forgery == Forgery.EXPIRED ? Instant.now().minusSeconds(3900) : Instant.now();
+        KeyPair keys = forgery == Forgery.KEY ? OTHER_KEYS : KEYS;
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer(issuer)
-                .audience(List.of(client.getClientId()))
+                .issuer(forgery == Forgery.ISSUER ? "http://elsewhere.test" : issuer)
+                .audience(List.of(forgery == Forgery.AUDIENCE ? "another-client" : client.getClientId()))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
-                .claim(OidcParameterNames.NONCE, sha256(nonce))
+                .claim(OidcParameterNames.NONCE, sha256(forgery == Forgery.NONCE ? "another" : nonce))
                 .claims(all -> all.putAll(people.get(issuer)))
                 .build();
         lastIdToken = NimbusJwtEncoder
-                .withKeyPair((RSAPublicKey) KEYS.getPublic(), (RSAPrivateKey) KEYS.getPrivate()).build()
+                .withKeyPair((RSAPublicKey) keys.getPublic(), (RSAPrivateKey) keys.getPrivate()).build()
                 .encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
                 .getTokenValue();
         return OAuth2AccessTokenResponse.withToken("access-token")

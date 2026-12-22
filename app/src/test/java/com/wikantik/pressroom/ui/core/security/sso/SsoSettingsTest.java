@@ -124,4 +124,44 @@ class SsoSettingsTest {
         assertFalse(new SsoSettings("id", "s", realm, "Google", "github").isGoogle());
         assertFalse(new SsoSettings("id", "s", realm, "Google", "").isGoogle());
     }
+
+    /** Otherwise the public realm, or anyone's Google account, would vouch for an administrator. */
+    @ParameterizedTest
+    @CsvSource({
+        "http://k.test/realms/accounts, http://k.test/realms/accounts",
+        "http://k.test/realms/accounts, http://k.test/realms/accounts/",
+        "http://k.test/realms/accounts/, http://k.test/realms/accounts/.well-known/openid-configuration",
+        "http://k.test/realms/accounts, HTTP://K.Test/realms/accounts",
+        "https://k.test/realms/accounts, https://k.test:443/realms/accounts",
+        "http://k.test/realms/accounts, https://accounts.google.com",
+        "http://k.test/realms/accounts, https://Accounts.Google.com/.well-known/openid-configuration",
+        "'', https://accounts.google.com/",
+        "not a uri, Not a URI"})
+    void aStaffRealmThatIsThePublicOneOrGoogleIsOff(String open, String staff) {
+        try (MockedStatic<WebloggerConfig> config = staff("id", "s", staff)) {
+            config.when(() -> WebloggerConfig.getProperty("sso.oidc.discovery.uri")).thenReturn(open);
+            assertTrue(SsoSettings.staffIssuerIsPublic());
+            assertFalse(SsoSettings.staffFromConfig().enabled());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "http://k.test/realms/accounts, http://k.test/realms/internal",
+        "http://k.test/realms/accounts, http://k.test/realms/Accounts",
+        "http://k.test/realms/accounts, http://k.test:8080/realms/accounts"})
+    void aStaffRealmOfItsOwnIsOn(String open, String staff) {
+        try (MockedStatic<WebloggerConfig> config = staff("id", "s", staff)) {
+            config.when(() -> WebloggerConfig.getProperty("sso.oidc.discovery.uri")).thenReturn(open);
+            assertFalse(SsoSettings.staffIssuerIsPublic());
+            assertTrue(SsoSettings.staffFromConfig().enabled());
+        }
+    }
+
+    @Test
+    void aBlankStaffRealmIsMerelyOff() {
+        try (MockedStatic<WebloggerConfig> _ = staff("id", "s", " ")) {
+            assertFalse(SsoSettings.staffIssuerIsPublic(), "nothing to complain about");
+        }
+    }
 }
