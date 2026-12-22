@@ -76,10 +76,7 @@ public class WeblogsPager extends AbstractLetterPager<WeblogWrapper> {
     protected List<WeblogWrapper> fetchPage(int offset, int limit)
             throws WebloggerException {
 
-        Date startDate = null;
-        if (sinceDays != -1) {
-            startDate = DateUtil.daysAgo(sinceDays);
-        }
+        Date startDate = DateUtil.daysAgo(sinceDays);
 
         WeblogManager wmgr = weblogger.getWeblogManager();
 

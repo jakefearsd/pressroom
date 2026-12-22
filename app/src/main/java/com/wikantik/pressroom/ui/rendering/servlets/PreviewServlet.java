@@ -165,9 +165,7 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         Template page = selectTemplate(kind, previewRequest, previewedWeblog);
         if (page == null) {
-            // Either the tags rung refused outright (a tags preview without a
-            // tags template must not fall through to the front page) or nothing
-            // in the ladder matched. Both are a 404.
+            // nothing in the ladder matched
             RenderingServletUtils.sendNotFound(response);
             return;
         }
@@ -329,10 +327,9 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
      * <p>A ladder, in order: the editor's shell, then a saved page
      * ({@code ?previewPage}), then a page named on the url,
      * then the tags index, then the permalink template, then the theme's
-     * default. One rung does not fall through -- a tags-index request against a
-     * theme with no tags template returns null rather than dropping to the
-     * default, because rendering the front page for a /tags preview would tell
-     * an author their tags page works when the theme has no such page at all.
+     * default. A tag address goes by {@code PageServlet.selectTemplate}'s rule,
+     * so a preview shows what a reader gets: the theme's tagsIndex template for
+     * a tag, else its default template.
      *
      * @param previewedWeblog the weblog on the theme being previewed, see
      *        {@link #previewedWeblog}
@@ -359,10 +356,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
             page = previewRequest.getWeblogPage();
 
         } else if ("tags".equals(previewRequest.getContext())
-                && previewRequest.getTags() == null) {
+                && previewRequest.getTags() != null) {
             page = templateForAction(previewedWeblog, ComponentType.TAGSINDEX, "tagsIndex");
-            // deliberately no fall-through: null here means 404
-            return page;
 
         } else if (previewRequest.getWeblogAnchor() != null) {
             page = templateForAction(previewedWeblog, ComponentType.PERMALINK, "permalink");

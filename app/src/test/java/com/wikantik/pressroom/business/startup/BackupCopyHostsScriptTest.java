@@ -52,9 +52,9 @@ class BackupCopyHostsScriptTest {
                 echo "ssh $*" >> "$STUB_LOG"
                 case "$*" in
                   *"cat /etc/pressroom-backup-copy.pub"*) echo "%s" ;;
-                  *"hostname -I"*) echo "192.168.5.51" ;;
-                  *"id -un"*) echo "jakefear" ;;
-                  *"printenv HOME"*) echo "/home/jakefear" ;;
+                  *"hostname -I"*) echo "192.0.2.51" ;;
+                  *"id -un"*) echo "operator" ;;
+                  *"printenv HOME"*) echo "/home/operator" ;;
                   *"install-backup-copy.sh receiver"*) exit "${STUB_RECEIVER_RC:-0}" ;;
                 esac
                 exit 0
@@ -85,10 +85,10 @@ class BackupCopyHostsScriptTest {
         String sender = calls.get(indexOf(calls, "install-backup-copy.sh sender"));
         String receiver = calls.get(indexOf(calls, "install-backup-copy.sh receiver"));
         assertTrue(sender.startsWith("ssh -t docker1 sudo bash "), sender);
-        assertTrue(sender.contains("--remote jakefear@docker2.lan"), sender);
+        assertTrue(sender.contains("--remote operator@docker2.lan"), sender);
         assertTrue(receiver.startsWith("ssh -t docker2 sudo bash "), receiver);
-        assertTrue(receiver.contains("--user jakefear") && receiver.contains("--home /home/jakefear"), receiver);
-        assertTrue(receiver.contains("--from 192.168.5.51"), receiver);
+        assertTrue(receiver.contains("--user operator") && receiver.contains("--home /home/operator"), receiver);
+        assertTrue(receiver.contains("--from 192.0.2.51"), receiver);
         assertTrue(receiver.contains("--pubkey " + PUBKEY.replace(" ", "\\ "))
                 || receiver.contains("--pubkey '" + PUBKEY + "'"), "the key, quoted for the remote shell: " + receiver);
         assertTrue(indexOf(calls, "sender") < indexOf(calls, "cat /etc/pressroom-backup-copy.pub"));
@@ -96,7 +96,7 @@ class BackupCopyHostsScriptTest {
         int first = indexOf(calls, "/usr/local/sbin/pressroom-backup-copy");
         assertTrue(first > indexOf(calls, "receiver"), "the proving copy comes last");
         assertTrue(calls.get(first).startsWith("ssh -t docker1 sudo "), calls.get(first));
-        assertTrue(calls.get(first).contains("PRESSROOM_BACKUP_COPY_REMOTE=jakefear@docker2.lan"), calls.get(first));
+        assertTrue(calls.get(first).contains("PRESSROOM_BACKUP_COPY_REMOTE=operator@docker2.lan"), calls.get(first));
         assertTrue(calls.stream().filter(c -> c.startsWith("scp ")).count() >= 2, "the scripts reach both hosts: " + calls);
     }
 

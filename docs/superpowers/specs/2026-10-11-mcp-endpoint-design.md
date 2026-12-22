@@ -203,7 +203,7 @@ or grants or revokes a role. Why each is covered:
 - **Untrusted content.** Tool results carry text other people wrote. The
   instructions tell the model to treat it as data.
 - Use `https://blog.wikantik.com/api/mcp`, even from inside the network.
-  `http://docker2.lan:8080` would send the token unencrypted across the LAN.
+  `http://blog-host.lan:8080` would send the token unencrypted across the LAN.
 
 ### Logging
 

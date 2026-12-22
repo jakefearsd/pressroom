@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.ui.rendering.pagers;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyChar;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -143,6 +145,24 @@ class UsersPagerTest {
                 "Page 2 of 4-item pages starts at row 8");
         assertEquals(LENGTH + 1, max.getValue(),
                 "One extra row is fetched purely to detect a further page");
+    }
+
+    @Test
+    void onlyAPositiveSinceDaysSetsADateFloor() throws Exception {
+        UserManager manager = mock(UserManager.class);
+
+        withUserManager(manager, () -> {
+            new UsersPager(urlStrategy, weblogger, BASE_URL, "en", 7, 0, LENGTH);
+            new UsersPager(urlStrategy, weblogger, BASE_URL, "en", 0, 0, LENGTH);
+            new UsersPager(urlStrategy, weblogger, BASE_URL, "en", -1, 0, LENGTH);
+        });
+
+        ArgumentCaptor<Date> since = ArgumentCaptor.forClass(Date.class);
+        verify(manager, times(3)).getUsers(any(), since.capture(), any(), anyInt(), anyInt());
+        long sevenDaysAgo = java.time.ZonedDateTime.now().minusDays(7).toInstant().toEpochMilli();
+        assertTrue(Math.abs(since.getAllValues().get(0).getTime() - sevenDaysAgo) < 60_000L);
+        assertNull(since.getAllValues().get(1), "0 days is no limit");
+        assertNull(since.getAllValues().get(2), "-1 is no limit");
     }
 
     @Test

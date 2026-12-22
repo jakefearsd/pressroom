@@ -220,23 +220,23 @@ class SeoControllerTest {
 
     /**
      * The symptom that proved the bug on a real deployment: the app's
-     * environment carried {@code PRESSROOM_SITE_ABSOLUTEURL=http://docker2.lan},
+     * environment carried {@code PRESSROOM_SITE_ABSOLUTEURL=http://blog-host.lan},
      * the Global Config row was left at its blank default, the first request
      * after a restart arrived by IP -- and robots.txt advertised
-     * {@code Sitemap: http://192.168.5.52/sitemap.xml}.
+     * {@code Sitemap: http://192.0.2.52/sitemap.xml}.
      */
     @Test
     void robotsAdvertisesTheEnvironmentSiteUrlNotTheFirstRequestsHost() {
         assertTrue(WebloggerRuntimeConfig.getProperty("site.absoluteurl") == null
                         || WebloggerRuntimeConfig.getProperty("site.absoluteurl").isBlank(),
                 "precondition: the Global Config row is at its blank default");
-        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://docker2.lan")) {
-            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.168.5.52");
+        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://blog-host.lan")) {
+            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.0.2.52");
 
             String body = controller.robots(new MockHttpServletRequest()).getBody();
 
             assertNotNull(body);
-            assertTrue(body.contains("Sitemap: http://docker2.lan/sitemap.xml"),
+            assertTrue(body.contains("Sitemap: http://blog-host.lan/sitemap.xml"),
                     "robots.txt must advertise the configured site url:\n" + body);
         } finally {
             WebloggerRuntimeConfig.setAbsoluteContextURL(ABSOLUTE_CONTEXT);

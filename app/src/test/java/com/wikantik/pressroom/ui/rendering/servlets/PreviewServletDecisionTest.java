@@ -1,8 +1,15 @@
 package com.wikantik.pressroom.ui.rendering.servlets;
 
 import com.wikantik.pressroom.TestUtils;
+import com.wikantik.pressroom.business.WeblogManager;
+import com.wikantik.pressroom.pojos.CustomTemplateRendition;
+import com.wikantik.pressroom.pojos.TemplateRendition.RenditionType;
+import com.wikantik.pressroom.pojos.TemplateRendition.TemplateLanguage;
+import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogTemplate;
+import java.util.Date;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -108,19 +115,41 @@ class PreviewServletDecisionTest {
     }
 
     /**
-     * The one rung that deliberately does not fall through. Every other miss
-     * lands on the theme's default template; a tags-index request without a
-     * custom tags template 404s instead, because rendering the front page for
-     * a /tags request would tell the author their tags page works when the
-     * theme has no such page at all.
+     * A preview of a tag address shows what a reader gets there: the theme's
+     * default template when it ships no tagsIndex template, with a tag or
+     * without one ({@code PageServlet.selectTemplate}).
      */
     @Test
-    void previewingTheTagsIndexIsNotFoundWhenTheThemeHasNoTagsTemplate() throws Exception {
-        MockHttpServletResponse response = preview("/" + handle + "/tags");
+    void aTagAddressPreviewsLikeTheLivePageWhenTheThemeHasNoTagsTemplate() throws Exception {
+        assertEquals(200, preview("/" + handle + "/tags").getStatus());
+        assertEquals(200, preview("/" + handle + "/tags/spain").getStatus());
+    }
 
-        assertEquals(404, response.getStatus(),
-                "journal ships no tagsIndex template, so this must 404 rather than "
-                        + "silently falling through to the default page");
+    /** The theme's own tags template previews at a tag's address, as it serves there live. */
+    @Test
+    void aThemesTagsTemplatePreviewsAtATagsAddress() throws Exception {
+        WeblogManager wmgr = TestUtils.weblogger().getWeblogManager();
+        WeblogTemplate template = new WeblogTemplate();
+        template.setWeblog(TestUtils.getManagedWebsite(weblog));
+        template.setAction(ComponentType.TAGSINDEX);
+        template.setName("tagsIndex");
+        template.setLink("tagsIndex");
+        template.setDescription("tagsIndex");
+        template.setHidden(false);
+        template.setNavbar(false);
+        template.setLastModified(new Date());
+        wmgr.saveTemplate(template);
+        CustomTemplateRendition rendition = new CustomTemplateRendition(template, RenditionType.STANDARD);
+        rendition.setTemplate("the tags template");
+        rendition.setTemplateLanguage(TemplateLanguage.VELOCITY);
+        wmgr.saveTemplateRendition(rendition);
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+
+        MockHttpServletResponse response = preview("/" + handle + "/tags/spain", "theme", "custom");
+
+        assertEquals("200 the tags template", response.getStatus() + " " + response.getContentAsString().strip());
     }
 
     @Test
@@ -130,7 +159,7 @@ class PreviewServletDecisionTest {
 
         assertEquals(200, response.getStatus(),
                 "an unknown named page falls back to the theme's default template rather "
-                        + "than 404ing -- the opposite of the tags rung above");
+                        + "than 404ing");
     }
 
     // --- which theme gets previewed ---------------------------------------

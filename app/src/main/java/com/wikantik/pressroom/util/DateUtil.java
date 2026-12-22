@@ -238,10 +238,14 @@ public final class DateUtil {
     }
 
     /**
-     * This moment, {@code days} days ago, by the server's calendar: the same
-     * clock time, even across a daylight-saving change.
+     * The start of a "last {@code days} days" window: this moment that many days ago, by the server's
+     * calendar (the same clock time, even across a daylight-saving change). Null, no limit, for zero or
+     * less: templates pass -1 for "all".
      */
     public static Date daysAgo(int days) {
+        if (days <= 0) {
+            return null;
+        }
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.DATE, -days);
         return cal.getTime();

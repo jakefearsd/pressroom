@@ -129,22 +129,6 @@ class AccountRulesTest {
         assertThrows(WebloggerException.class, () -> AccountRules.userNameTaken("jake", users));
     }
 
-    @Test
-    void aNewUserNameIsItsShapeThenWhetherItIsTaken() throws Exception {
-        when(users.getUserByUserName("jake", null)).thenReturn(new User());
-
-        assertEquals("error.add.user.badUserName", AccountRules.newUserNameProblem("ja ke", users).messageKey());
-        assertEquals("error.add.user.userNameInUse", AccountRules.newUserNameProblem("JAKE", users).messageKey());
-        assertNull(AccountRules.newUserNameProblem("bob", users));
-    }
-
-    @Test
-    void aNewUserNameWhoseTakenCheckCannotRunThrows() throws Exception {
-        when(users.getUserByUserName("jake", null)).thenThrow(new WebloggerException("down"));
-
-        assertThrows(WebloggerException.class, () -> AccountRules.newUserNameProblem("jake", users));
-    }
-
     // --- email ---
 
     @Test

@@ -106,7 +106,7 @@ class SsoStartFilterTest {
             lookups.incrementAndGet();
             return SsoTestRegistrations.registration();
         };
-        MockHttpServletRequest req = on("http", "docker2.lan", 8080, "", "/pressroom-ui/sso/start", "/blog/?p=1&q=a b");
+        MockHttpServletRequest req = on("http", "blog-host.lan", 8080, "", "/pressroom-ui/sso/start", "/blog/?p=1&q=a b");
         MockHttpServletResponse res = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
         filter(() -> "https://blog.example", repo).doFilter(req, res, chain);
@@ -158,7 +158,7 @@ class SsoStartFilterTest {
 
     @Test
     void aTrailingSlashOnTheAbsoluteUrlIsNotDoubled() throws Exception {
-        MockHttpServletRequest req = on("http", "docker2.lan", 8080, "", "/pressroom-ui/sso/start", "/blog/");
+        MockHttpServletRequest req = on("http", "blog-host.lan", 8080, "", "/pressroom-ui/sso/start", "/blog/");
         MockHttpServletResponse res = new MockHttpServletResponse();
         filter(() -> " https://blog.example/ ", registrationPresent()).doFilter(req, res, new MockFilterChain());
         assertEquals("https://blog.example/pressroom-ui/sso/start?return=%2Fblog%2F", res.getRedirectedUrl());
@@ -189,7 +189,7 @@ class SsoStartFilterTest {
 
     @Test
     void theReturnCarriedToTheAbsoluteUrlIsSanitisedFirst() throws Exception {
-        MockHttpServletRequest req = on("http", "docker2.lan", 8080, "/pressroom", "/pressroom/pressroom-ui/sso/start",
+        MockHttpServletRequest req = on("http", "blog-host.lan", 8080, "/pressroom", "/pressroom/pressroom-ui/sso/start",
                 "https://evil.example/");
         MockHttpServletResponse res = new MockHttpServletResponse();
         filter(() -> "https://blog.example/pressroom", registrationPresent())

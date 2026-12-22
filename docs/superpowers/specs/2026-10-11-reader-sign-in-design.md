@@ -95,7 +95,7 @@ These are out of scope; the comments spec or roadmap step 4 owns most of them:
 
 **The callback address is built from the Global Config Absolute URL**
 (`site.absoluteurl`, trailing `/` stripped, plus `/roller-ui/sso/callback`),
-never from the request. A visitor on `http://docker2.lan:8080` would
+never from the request. A visitor on `http://blog-host.lan:8080` would
 otherwise produce a callback that Google refuses. With no Absolute URL set,
 `/roller-ui/sso/start` fails closed with `sso=unavailable`.
 

@@ -304,7 +304,7 @@ public class InitFilterTest  {
     }
 
     /**
-     * A host UrlValidator rejects (a LAN name such as {@code docker1.lan}: no
+     * A host UrlValidator rejects (a LAN name such as {@code blog-host.lan}: no
      * public suffix) may not latch the absolute url, but the relative one is
      * only the context path and the same on every host. It used to stay null
      * until a public request arrived, so every theme's {@code $url.site}
@@ -318,7 +318,7 @@ public class InitFilterTest  {
         try {
             WebloggerRuntimeConfig.setRelativeContextURL(null);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
-            request.setServerName("docker1.lan");
+            request.setServerName("blog-host.lan");
             request.setServerPort(8084);
             request.setContextPath("");
 

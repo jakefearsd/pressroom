@@ -260,9 +260,7 @@ public class MailCommentNotifier implements CommentNotifier {
     }
 
     private static String moderationUrl(Weblog weblog) {
-        String base = StringUtils.defaultString(
-                WebloggerRuntimeConfig.getPropertyWithConfigFallback("site.absoluteurl"));
-        return StringUtils.stripEnd(base, "/")
+        return StringUtils.defaultString(WebloggerRuntimeConfig.getAbsoluteContextURL())
                 + "/pressroom-ui/app/weblogs/" + weblog.getHandle() + "/comments";
     }
 

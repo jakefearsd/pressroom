@@ -134,12 +134,10 @@
 
 ## Every visible weblog, newest first, not only those CREATED in the last
 ## $since days: on a small site that window emptied a year after launch and
-## the grid vanished under its own heading. getNewWeblogs takes a day count
-## and has no "no limit" value (-1 means "since tomorrow"), hence a century.
+## the grid vanished under its own heading. -1 is no limit.
 ## Never on a site: the grid lists the install's blogs.
 #if(!$model.weblog.siteChrome)
-#set($allTime = 36500)
-#set($newblogs = $site.getNewWeblogs($allTime, $maxResults))
+#set($newblogs = $site.getNewWeblogs(-1, $maxResults))
 #end
 #if(!$model.weblog.siteChrome && !$newblogs.isEmpty())
 <h2 class="fd-label">Weblogs</h2>

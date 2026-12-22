@@ -35,7 +35,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p><b>A sign-in starts on the Absolute URL's host.</b> The return path and
  * Spring's authorization request live in the session of the host the browser
  * used, and the provider always sends the browser back to the Absolute URL's
- * host. Started on any other ({@code http://docker2.lan:8080} for
+ * host. Started on any other ({@code http://blog-host.lan:8080} for
  * {@code https://blog.wikantik.com}), the callback would find a session holding
  * neither, and the sign-in could never complete. So when the request's scheme,
  * host or port is not the Absolute URL's (a default port is the same as none),

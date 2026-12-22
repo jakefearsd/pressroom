@@ -272,7 +272,7 @@ When a comment is stored PENDING and the weblog has `comment_notify`,
 `MailCommentNotifier` (a `CommentNotifier`) mails each member with the weblog
 `ADMIN` permission and a non-blank email: the entry title, the writer's display
 name, the first 500 characters of the body as plain text, and a link to the
-Comments page (from `site.absoluteurl`). `MailUtil` sends it on
+Comments page (absolute, from `WebloggerRuntimeConfig.getAbsoluteContextURL()`). `MailUtil` sends it on
 `ThreadManager.executeInBackground`, after the comment is stored; the worker
 re-loads the weblog by handle and releases the persistence session in a
 `finally`. A mail failure loses nothing. Failures log only the exception

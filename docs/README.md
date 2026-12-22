@@ -37,8 +37,6 @@ Choose the section for what you are doing.
 - [`superpowers/`](superpowers): design specs (`specs/`) and reports for past
   and current work. These are records of decisions at the time they were
   written. The code and `dev/` describe what is true now.
-- `readme-images/`: old screenshots, kept for the record; they do not show the
-  current interface.
 
 ## What changed
 

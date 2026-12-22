@@ -240,7 +240,7 @@ over the LAN. For that layout:
 
    ```bash
    SITE_DOMAIN=:80
-   TRUSTED_PROXIES=192.168.5.50   # the connector's address; separate several with spaces
+   TRUSTED_PROXIES=192.168.1.50   # the connector's address; separate several with spaces
    SITE_HTTP_PORT=8080     # host side only; Caddy still listens on 80 in the container
    SITE_HTTPS_PORT=8443    # unused in this layout, but published; moved off 443
    ```
@@ -666,7 +666,7 @@ a restart) pass through the same filter. A new secret query parameter belongs in
 Umami (analytics) and listmonk (newsletter) are not part of Pressroom's
 stack. Since 2026-11-24 they run in the back-office suite (repo
 `jakefearsd/backoffice`, wiki page `SimpleAgilityBackOfficeSuite`, decision
-SA-15), on host docker2 (192.168.5.52): Umami on port 8085 and listmonk on
+SA-15), on a host of its own: Umami on port 8085 and listmonk on
 8086, each with its own database, with the suite's own nightly backup and Umami
 retention, and with its own provisioning of Pressroom's Umami account and the
 Grafana read-only role and views. Pressroom is only a client of their APIs.
@@ -684,12 +684,12 @@ reader):
 
 | Setting | Example | Used by |
 |---|---|---|
-| `PRESSROOM_ANALYTICS_UMAMI_APIURL` | `http://192.168.5.52:8085` | the app, for Umami's API. Blank turns analytics off |
+| `PRESSROOM_ANALYTICS_UMAMI_APIURL` | `http://192.168.1.30:8085` | the app, for Umami's API. Blank turns analytics off |
 | `PRESSROOM_ANALYTICS_UMAMI_USERNAME` | `pressroom` (the default) | the app's Umami account |
 | `PRESSROOM_ANALYTICS_UMAMI_PASSWORD` | the suite's password for that account, from `secrets/umami-accounts` on the suite host | the app's Umami account |
 | `PRESSROOM_ANALYTICS_UMAMI_DASHBOARDURL` | `https://umami.wikantik.com` | the "Open in Umami" link; Pressroom never calls it |
-| `PRESSROOM_NEWSLETTER_LISTMONK_BASEURL` | `http://192.168.5.52:8086` | the app, for subscribe and send |
-| `ANALYTICS_UPSTREAM` | `192.168.5.52:8085` (host:port) | Caddy: the tracker paths |
+| `PRESSROOM_NEWSLETTER_LISTMONK_BASEURL` | `http://192.168.1.30:8086` | the app, for subscribe and send |
+| `ANALYTICS_UPSTREAM` | `192.168.1.30:8085` (host:port) | Caddy: the tracker paths |
 | `UMAMI_SCRIPT_NAME` | must match the suite's tracker name | Caddy, and the app's tag |
 
 Nothing in `docker-compose.prod.yml` waits for, networks with, or holds the
@@ -761,7 +761,7 @@ prefix, and forwards `X-Forwarded-For` with the reader first, which Umami on
 the suite reads (its `CLIENT_IP_HEADER`). Behind a tunnel that is the reader
 only when `TRUSTED_PROXIES` names the connector (see [Behind a tunnel or a
 proxy on another host](#behind-a-tunnel-or-a-proxy-on-another-host)).
-`ANALYTICS_UPSTREAM` is the suite's LAN address, `192.168.5.52:8085` for
+`ANALYTICS_UPSTREAM` is the suite's LAN address, `192.168.1.30:8085` for
 example. Unset, it defaults to an unresolvable placeholder: Caddy still
 starts and only the tracker fails (502).
 
@@ -905,7 +905,7 @@ listmonk's API.
 ### Turning it on
 
 1. Set `PRESSROOM_NEWSLETTER_LISTMONK_BASEURL` in `.env` to the suite's LAN
-   address, for example `http://192.168.5.52:8086`. Not its public hostname:
+   address, for example `http://192.168.1.30:8086`. Not its public hostname:
    that is for a browser, not for Pressroom reaching the API. Blank (the
    `pressroom.properties` built-in default) is what makes
    `/newsletter/subscribe` return 503: the intended fallback where no listmonk
@@ -1601,7 +1601,7 @@ docker compose logs caddy
 Caddy cannot reach Umami. `ANALYTICS_UPSTREAM` in `.env` is unset (it then
 defaults to an unresolvable placeholder, so Caddy still starts and only the
 tracker fails) or points at the wrong address. Set it to the suite's LAN
-address, `192.168.5.52:8085` for example (host and port; an IP, not a `.lan`
+address, `192.168.1.30:8085` for example (host and port; an IP, not a `.lan`
 name), and run `docker compose up -d caddy`. See [Analytics](#analytics).
 
 **App health check never turns green**

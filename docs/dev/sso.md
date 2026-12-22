@@ -18,7 +18,7 @@ setup: `docker_deployment.md`, "Reader sign-in (Google)". Code:
    first redirects to `<Absolute URL>/pressroom-ui/sso/start?return=<sanitised
    return>`, before touching the session, and starts again there: the
    provider returns the browser to the Absolute URL's host, and a session on
-   `http://docker2.lan:8080` is not that host's session, so the callback would
+   `http://blog-host.lan:8080` is not that host's session, so the callback would
    find neither the return path nor Spring's authorization request
    (`authorization_request_not_found`, `sso=failed`). An Absolute URL with no
    scheme or host answers `unavailable`.
@@ -41,7 +41,7 @@ characters, not starting `//` or `/\`, with no control character.
 screen) or `PRESSROOM_SITE_ABSOLUTEURL` (`SsoConfig.configuredAbsoluteUrl`, via
 `getPropertyWithConfigFallback`), with the trailing `/` stripped. It is never
 the value `InitFilter` latches from the first request: a visitor on
-`http://docker2.lan:8080` would produce a callback the provider refuses.
+`http://blog-host.lan:8080` would produce a callback the provider refuses.
 
 Sign-out is the existing `logout.rol`; the provider session stays. There is
 no remember-me for SSO sign-ins.

@@ -90,10 +90,7 @@ public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
     protected List<WeblogEntryWrapper> fetchPage(int offset, int limit)
             throws WebloggerException {
 
-        Date startDate = null;
-        if (sinceDays > 0) {
-            startDate = DateUtil.daysAgo(sinceDays);
-        }
+        Date startDate = DateUtil.daysAgo(sinceDays);
 
         WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(queryWeblog)
                 .byUser(queryUser)

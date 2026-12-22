@@ -4,7 +4,7 @@
 
 `blog.wikantik.com/dothemath` now hosts **39 live YouTube explainer videos** embedded across **31 posts** (with 25+ more queued). Right now, Pressroom's `[video url="..."]` shortcode renders a bare click-to-play placeholder that leaves major search-engine discovery on the table:
 
-1. **Zero `VideoObject` JSON-LD:** Permalink pages emit `BlogPosting` and `BreadcrumbList` structured data, but emit no `VideoObject` schema for embedded YouTube videos—preventing Google Video Search rich results and Key-Moment indexing. *(Note: Wikantik's sibling `YouTube` plugin in `/home/jakefear/source/jspwiki/wikantik-main/src/main/java/com/wikantik/plugin/YouTubeVideo.java` already implements this exact pattern.)*
+1. **Zero `VideoObject` JSON-LD:** Permalink pages emit `BlogPosting` and `BreadcrumbList` structured data, but emit no `VideoObject` schema for embedded YouTube videos—preventing Google Video Search rich results and Key-Moment indexing. *(Note: Wikantik's sibling `YouTube` plugin, `YouTubeVideo.java`, already implements this exact pattern.)*
 2. **Empty `alt=""` on preview thumbnails:** `VideoShortcode.java` (line 169) hardcodes `alt=""` on `https://i.ytimg.com/vi/<id>/hqdefault.jpg`, even when `title="..."` or `caption="..."` is provided on the shortcode.
 3. **Ignored `title` / `uploaded` / `duration` attributes:** Existing posts already pass `[video url="https://youtu.be/..." title="..."]`, yet `VideoShortcode.render()` currently only reads `url` and `caption`.
 4. **False-positive `image_hotlinked` SEO warnings:** `SeoBody.java` (`IMAGE_HOTLINKED`) flags Pressroom's own `[video]` preview `<img src="https://i.ytimg.com/...">` as an external hotlinked image on every video post (31/31 posts in `audits seo_entry`).

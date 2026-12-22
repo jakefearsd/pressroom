@@ -59,9 +59,11 @@ import org.springframework.stereotype.Component;
  * <p>Most failure modes here are logged as fatal and swallowed (the app keeps
  * coming up, so the install wizard and error pages stay reachable) rather
  * than propagating, because a {@code SmartLifecycle.start()} exception aborts
- * the entire {@code SpringApplication.run()}. The one deliberate hard failure
- * is archive-mode {@code themes.dir} misconfiguration, see
- * {@link #resolveDirectories()}: there is no sensible fallback for it.
+ * the entire {@code SpringApplication.run()}. The two deliberate hard failures
+ * are archive-mode {@code themes.dir} misconfiguration (see
+ * {@link #resolveDirectories()}: there is no sensible fallback for it) and
+ * runtime settings that cannot be read (see
+ * {@code JPAPropertiesManagerImpl#initialize}).
  */
 @Component
 @ConditionalOnProperty(name = "pressroom.lifecycle.enabled", havingValue = "true", matchIfMissing = true)

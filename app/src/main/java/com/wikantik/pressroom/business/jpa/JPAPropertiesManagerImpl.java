@@ -75,6 +75,14 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         strategy.onRowWrite(RuntimeConfigProperty.class, this::invalidateCommittedValues);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A failure is thrown unchecked on purpose, never as the {@link InitializationException} that
+     * {@code PressroomLifecycle} logs and survives: without its settings the site would run on defaults,
+     * with everything initialized after them missing, and still be reported healthy. Stopping lets the
+     * container's restart policy try again until the table can be read.
+     */
     @Override
     public void initialize() throws InitializationException {
         

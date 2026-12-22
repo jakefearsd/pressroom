@@ -38,6 +38,7 @@ import org.mockito.MockedStatic;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
@@ -300,6 +301,29 @@ class PressroomLifecycleTest {
             // nothing to release on this side: the provider never handed out a Weblogger
             verify(provider, never()).getWeblogger();
             assertTrue(lifecycle.isRunning());
+        }
+    }
+
+    /**
+     * The other half of the rule above, and deliberate: a start without its settings must stop. The
+     * health check cannot see a half-initialised tier, so a site that carried on would be reported healthy.
+     * A characterisation test: it passed when written.
+     */
+    @Test
+    void startLetsUnreadableSettingsStopTheApplication() throws Exception {
+        when(servletContext.getRealPath("/")).thenReturn("/tmp/pressroom-lifecycle-test");
+        IllegalStateException unreadable = new IllegalStateException("settings");
+        doThrow(unreadable).when(provider).bootstrap();
+
+        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class);
+                MockedStatic<WebloggerStartup> startup = mockStatic(WebloggerStartup.class)) {
+
+            startup.when(WebloggerStartup::prepare).thenAnswer(inv -> null);
+            startup.when(WebloggerStartup::isPrepared).thenReturn(true);
+            config.when(() -> WebloggerConfig.getProperty("installation.type")).thenReturn("manual");
+
+            assertSame(unreadable, assertThrows(IllegalStateException.class, () -> lifecycle.start()));
+            assertFalse(lifecycle.isRunning());
         }
     }
 

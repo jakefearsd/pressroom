@@ -129,7 +129,7 @@ class WebloggerRuntimeConfigTest {
     /**
      * {@code PRESSROOM_SITE_ABSOLUTEURL} lands in the static config, not the
      * database row, and the row's default is blank. The deployment that proved
-     * the bug: the environment said {@code http://docker2.lan}, the Global
+     * the bug: the environment said {@code http://blog-host.lan}, the Global
      * Config row was untouched, the first request after a restart arrived by
      * IP -- and robots.txt, canonical urls, feeds and password-reset links all
      * took the IP, because this reader consulted only the row and the latch.
@@ -137,10 +137,10 @@ class WebloggerRuntimeConfigTest {
     @Test
     void anEnvironmentSiteUrlBeatsTheFirstRequestLatchWhenTheDatabaseRowIsBlank() {
         try (RuntimeConfigAttachment _ = RuntimeConfigAttachment.answering("site.absoluteurl", "");
-             StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://docker2.lan")) {
-            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.168.5.52");
+             StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://blog-host.lan")) {
+            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.0.2.52");
 
-            assertEquals("http://docker2.lan", WebloggerRuntimeConfig.getAbsoluteContextURL(),
+            assertEquals("http://blog-host.lan", WebloggerRuntimeConfig.getAbsoluteContextURL(),
                     "a configured PRESSROOM_SITE_ABSOLUTEURL must win over whichever host hit first");
         }
     }
@@ -148,10 +148,10 @@ class WebloggerRuntimeConfigTest {
     /** Before bootstrap (nothing attached) the environment value is still the site url. */
     @Test
     void anEnvironmentSiteUrlIsHonouredWithNoDatabaseAttached() {
-        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://docker2.lan")) {
-            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.168.5.52");
+        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://blog-host.lan")) {
+            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.0.2.52");
 
-            assertEquals("http://docker2.lan", WebloggerRuntimeConfig.getAbsoluteContextURL());
+            assertEquals("http://blog-host.lan", WebloggerRuntimeConfig.getAbsoluteContextURL());
         }
     }
 
@@ -164,8 +164,8 @@ class WebloggerRuntimeConfigTest {
     void aNonBlankDatabaseRowStillBeatsTheEnvironment() {
         try (RuntimeConfigAttachment _ =
                      RuntimeConfigAttachment.answering("site.absoluteurl", "https://admin.example.com");
-             StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://docker2.lan")) {
-            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.168.5.52");
+             StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://blog-host.lan")) {
+            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.0.2.52");
 
             assertEquals("https://admin.example.com", WebloggerRuntimeConfig.getAbsoluteContextURL());
         }
@@ -189,8 +189,8 @@ class WebloggerRuntimeConfigTest {
     /** The environment route takes the same normalisation as the row. */
     @Test
     void aTrailingSlashOnTheEnvironmentSiteUrlIsDropped() {
-        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://docker2.lan//")) {
-            assertEquals("http://docker2.lan", WebloggerRuntimeConfig.getAbsoluteContextURL());
+        try (StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "http://blog-host.lan//")) {
+            assertEquals("http://blog-host.lan", WebloggerRuntimeConfig.getAbsoluteContextURL());
         }
     }
 
@@ -203,9 +203,9 @@ class WebloggerRuntimeConfigTest {
     void withNeitherConfiguredTheFirstRequestLatchIsTheLastResort() {
         try (RuntimeConfigAttachment _ = RuntimeConfigAttachment.answering("site.absoluteurl", " ");
              StaticConfigOverride _ = StaticConfigOverride.set("site.absoluteurl", "  ")) {
-            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.168.5.52");
+            WebloggerRuntimeConfig.setAbsoluteContextURL("http://192.0.2.52");
 
-            assertEquals("http://192.168.5.52", WebloggerRuntimeConfig.getAbsoluteContextURL());
+            assertEquals("http://192.0.2.52", WebloggerRuntimeConfig.getAbsoluteContextURL());
         }
     }
 

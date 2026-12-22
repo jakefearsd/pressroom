@@ -25,14 +25,17 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.wrapper.UserWrapper;
+import com.wikantik.pressroom.util.DateUtil;
 
 
 /**
  * Paging through a collection of users.
  */
 public class UsersPager extends AbstractLetterPager<UserWrapper> {
-    
-    
+
+
+    private final int sinceDays;
+
     public UsersPager(
             URLStrategy    strat,
             Weblogger      weblogger,
@@ -43,7 +46,8 @@ public class UsersPager extends AbstractLetterPager<UserWrapper> {
             int            length) {
         
         super(strat, weblogger, baseUrl, null, page, length);
-        
+        this.sinceDays = sinceDays;
+
         // initialize the collection
         getItems();
     }
@@ -60,7 +64,8 @@ public class UsersPager extends AbstractLetterPager<UserWrapper> {
             int            length) {
         
         super(strat, weblogger, baseUrl, letter, page, length);
-        
+        this.sinceDays = sinceDays;
+
         // initialize the collection
         getItems();
     }
@@ -72,7 +77,7 @@ public class UsersPager extends AbstractLetterPager<UserWrapper> {
         UserManager umgr = weblogger.getUserManager();
 
         List<User> rawUsers = letter == null
-                ? umgr.getUsers(Boolean.TRUE, null, null, offset, limit)
+                ? umgr.getUsers(Boolean.TRUE, DateUtil.daysAgo(sinceDays), null, offset, limit)
                 : umgr.getUsersByLetter(letter.charAt(0), offset, limit);
 
         return rawUsers.stream().map(UserWrapper::wrap).toList();

@@ -29,6 +29,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,14 +119,21 @@ class MailCommentNotifierTest {
     }
 
     @Test
-    void withNoAbsoluteUrlTheLinkIsRelative() throws Exception {
+    void withNoAbsoluteUrlTheLinkUsesTheAddressTheSiteIsReachedOn() throws Exception {
         property("site.absoluteurl", "");
-        admin("amy", "amy@example.invalid", true);
+        String latched = WebloggerRuntimeConfig.getAbsoluteContextURL();
+        WebloggerRuntimeConfig.setAbsoluteContextURL("https://seen.example.invalid");
+        try {
+            admin("amy", "amy@example.invalid", true);
 
-        notifier.notifyHeld(comment);
+            notifier.notifyHeld(comment);
 
-        String body = mail.onlyMessage().getContent().toString();
-        assertTrue(body.contains("Review it: /pressroom-ui/app/weblogs/food/comments"), body);
+            String body = mail.onlyMessage().getContent().toString();
+            assertTrue(body.contains(
+                    "Review it: https://seen.example.invalid/pressroom-ui/app/weblogs/food/comments"), body);
+        } finally {
+            WebloggerRuntimeConfig.setAbsoluteContextURL(latched);
+        }
     }
 
     @Test

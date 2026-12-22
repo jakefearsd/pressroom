@@ -17,7 +17,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *
  * <p>The callback is {@code <Absolute URL without trailing slashes>/pressroom-ui/sso/callback},
  * never derived from the request (spec criterion 7): a visitor on
- * {@code http://docker2.lan:8080} would otherwise send the provider a callback it
+ * {@code http://blog-host.lan:8080} would otherwise send the provider a callback it
  * refuses. With no Absolute URL this resolves nothing, so no reader is ever sent
  * to the provider with a callback that cannot work.
  *

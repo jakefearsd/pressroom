@@ -181,6 +181,10 @@ packaged WAR end to end. The build fails on any of these: coverage below the
 JaCoCo floors (about 97% of lines), a PMD, CPD or SpotBugs finding, or a javac
 warning. Details are in [`docs/dev/quality-gates.md`](docs/dev/quality-gates.md).
 
+## Security
+
+Please report a vulnerability privately: see [SECURITY.md](SECURITY.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Pressroom is maintained independently

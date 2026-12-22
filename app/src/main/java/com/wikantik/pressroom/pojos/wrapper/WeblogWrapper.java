@@ -484,10 +484,7 @@ public final class WeblogWrapper {
      * @param length    Max number of tags to return.
      */
     public List<TagStat> getPopularTags(int sinceDays, int length) {
-        Date startDate = null;
-        if (sinceDays > 0) {
-            startDate = DateUtil.daysAgo(sinceDays);
-        }
+        Date startDate = DateUtil.daysAgo(sinceDays);
         try {
             return weblogger.getWeblogEntryManager().getPopularTags(this.pojo, startDate, 0, length);
         } catch (Exception e) {

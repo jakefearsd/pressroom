@@ -37,7 +37,7 @@ per public app.
    trailing slash and no query string. Any difference makes Google show
    `redirect_uri_mismatch`. **Authorized JavaScript origins** stays empty.
 5. Create the client and copy its **Client ID** and **Client secret**. The
-   secret goes only into `.env` on docker1 (step 4). Never put it in the
+   secret goes only into `.env` on the deploy host (step 4). Never put it in the
    Configuration screen, a commit, a chat or a ticket.
 
 ### 2. Check the consent screen
@@ -67,7 +67,7 @@ host. If it is not set, sign-in answers "unavailable".
 
 ### 4. Add the credentials and deploy
 
-On docker1:
+On the deploy host:
 
 ```bash
 cd ~/pressroom
@@ -100,7 +100,7 @@ app. Two settings are optional and rarely needed:
    Expect `location: /pressroom-ui/sso/authorize/oidc`. If it points back at
    `https://blog.wikantik.com/pressroom-ui/sso/start`, the proxy is not
    reporting `https` and the public host. Check `TRUSTED_PROXIES` in `.env`;
-   it must be the `cloudflare` host, 192.168.5.50.
+   it must be the address of the host that runs the tunnel connector.
 2. **Google was reachable at startup.** Pressroom probes Google's discovery
    document once at startup and logs the result to the app's log:
 
@@ -115,7 +115,7 @@ app. Two settings are optional and rarely needed:
    Google".
 4. **A real sign-in works.** Use a Google account that is not one of the
    admins, starting from the public URL. A sign-in started on
-   `http://docker1.lan:8084` is sent to the public host first, because Google
+   the host's own LAN address is sent to the public host first, because Google
    always returns the browser there. You should land back where you started,
    signed in. In Server admin → Users the new account appears as `reader-…`, marked
    "Signs in with Google".
@@ -148,7 +148,7 @@ app. Two settings are optional and rarely needed:
 - **Disabling a reader:** in Server admin → Users, untick **Enabled**. Their next
   sign-in is refused, and no new account is created in its place.
 - **Same email as an author:** if you sign in with Google using the email of
-  your `jake` account, you get a separate reader account. Google sign-ins
+  your password account, you get a separate reader account. Google sign-ins
   never take over a password account.
 - **Passwords:** a Google-bound account never gets one. Forgot-password sends
   it nothing, and the Users screen hides its password fields.

@@ -207,7 +207,7 @@ class SsoLoginWiringTest {
 
     @Test
     void authorizeRedirectsToTheProviderWithStateNoncePkceAndTheConfiguredCallback() throws Exception {
-        MvcResult r = onMvc.perform(get("/pressroom-ui/sso/authorize/oidc").header("Host", "docker2.lan:8080"))
+        MvcResult r = onMvc.perform(get("/pressroom-ui/sso/authorize/oidc").header("Host", "blog-host.lan:8080"))
                 .andExpect(status().is3xxRedirection()).andReturn();
         UriComponents u = UriComponentsBuilder.fromUriString(r.getResponse().getRedirectedUrl()).build();
         assertEquals("provider.test", u.getHost());
@@ -225,7 +225,7 @@ class SsoLoginWiringTest {
      */
     @Test
     void aStartOnAnotherHostMovesToTheAbsoluteUrlBeforeAnySessionExists() throws Exception {
-        MvcResult r = onMvc.perform(get("http://docker2.lan:8080/pressroom-ui/sso/start").param("return", "/blog/"))
+        MvcResult r = onMvc.perform(get("http://blog-host.lan:8080/pressroom-ui/sso/start").param("return", "/blog/"))
                 .andExpect(redirectedUrl(ABSOLUTE_URL + "/pressroom-ui/sso/start?return=%2Fblog%2F"))
                 .andReturn();
         assertNull(r.getRequest().getSession(false), "a session on a host the provider never returns to");

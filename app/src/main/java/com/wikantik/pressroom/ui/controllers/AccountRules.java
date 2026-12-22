@@ -107,18 +107,6 @@ public final class AccountRules {
     }
 
     /**
-     * A new account's username, as the create screens judge it: its shape,
-     * then whether it is taken. Screens only; the API uses {@link #userNameTaken}.
-     * A taken-check that cannot run throws, so the screen refuses the create
-     * ({@code generic.error.check.logs}, page level): a check that could not
-     * run is not a check that passed.
-     */
-    public static RuleViolation newUserNameProblem(String userName, UserManager users) throws WebloggerException {
-        RuleViolation shape = userNameProblem(userName);
-        return shape != null ? shape : userNameTaken(userName, users);
-    }
-
-    /**
      * An email address, judged trimmed by commons {@link EmailValidator} (which
      * knows the top-level domains), then held to {@link ColumnWidths#USER_EMAIL_ADDRESS}. An
      * {@link EmailUse#OPTIONAL} address may be absent or blank.

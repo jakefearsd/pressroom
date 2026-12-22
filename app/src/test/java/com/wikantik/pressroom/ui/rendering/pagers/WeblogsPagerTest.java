@@ -162,6 +162,17 @@ class WeblogsPagerTest {
     }
 
     @Test
+    void sinceDaysOfZeroMeansNoDateFloor() throws Exception {
+        WeblogManager manager = mock(WeblogManager.class);
+
+        withWeblogManager(manager, () ->
+                new WeblogsPager(urlStrategy, weblogger, BASE_URL, "en", 0, 0, LENGTH));
+
+        org.mockito.Mockito.verify(manager).getWeblogs(anyBoolean(), anyBoolean(), isNull(),
+                any(), anyInt(), anyInt());
+    }
+
+    @Test
     void sinceDaysOfMinusOneMeansNoDateFloor() throws Exception {
         WeblogManager manager = mock(WeblogManager.class);
         when(manager.getWeblogs(anyBoolean(), anyBoolean(), any(), any(), anyInt(), anyInt()))

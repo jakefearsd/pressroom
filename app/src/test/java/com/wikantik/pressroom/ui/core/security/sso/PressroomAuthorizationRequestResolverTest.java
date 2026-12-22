@@ -48,7 +48,7 @@ class PressroomAuthorizationRequestResolverTest {
 
     private static MockHttpServletRequest authorize() {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/oidc");
-        req.setServerName("docker2.lan");          // a host the provider would refuse
+        req.setServerName("blog-host.lan");          // a host the provider would refuse
         req.setServerPort(8080);
         return req;
     }

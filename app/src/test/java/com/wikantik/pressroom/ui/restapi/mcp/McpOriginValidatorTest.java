@@ -68,10 +68,10 @@ class McpOriginValidatorTest {
 
     @Test
     void aNonDefaultPortIsPartOfTheOrigin() {
-        McpOriginValidator lan = new McpOriginValidator(() -> "http://docker2.lan:8080/pressroom");
-        assertDoesNotThrow(() -> lan.validate(headers("Origin", "http://docker2.lan:8080")));
+        McpOriginValidator lan = new McpOriginValidator(() -> "http://blog-host.lan:8080/pressroom");
+        assertDoesNotThrow(() -> lan.validate(headers("Origin", "http://blog-host.lan:8080")));
         assertThrows(ServerTransportSecurityException.class,
-                () -> lan.validate(headers("Origin", "http://docker2.lan")));
+                () -> lan.validate(headers("Origin", "http://blog-host.lan")));
     }
 
     @Test

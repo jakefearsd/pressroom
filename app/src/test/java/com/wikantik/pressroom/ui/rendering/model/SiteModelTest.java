@@ -56,7 +56,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -474,11 +476,25 @@ class SiteModelTest {
         User user = new User();
         user.setUserName("newbie");
         user.setScreenName("Newbie");
-        when(userManager.getUsers(eq(Boolean.TRUE), isNull(), isNull(), eq(0), eq(5)))
+        when(userManager.getUsers(eq(Boolean.TRUE), notNull(), isNull(), eq(0), eq(5)))
                 .thenReturn(List.of(user));
 
         assertEquals("Newbie", model().getNewUsers(30, 5).get(0).getScreenName(),
                 "Only enabled users belong on a public 'new members' list.");
+    }
+
+    /** Zero days and -1 both mean "no limit", as in every other day-limited list. */
+    @Test
+    void zeroOrMinusOneDaysPutsNoDateLimitOnWhatsNew() throws Exception {
+        SiteModel model = model();
+        for (int noLimit : new int[] {0, -1}) {
+            model.getNewUsers(noLimit, 5);
+            model.getNewWeblogs(noLimit, 5);
+        }
+
+        verify(userManager, times(2)).getUsers(eq(Boolean.TRUE), isNull(), isNull(), eq(0), eq(5));
+        verify(weblogManager, times(2)).getWeblogs(eq(Boolean.TRUE), eq(Boolean.TRUE), isNull(), isNull(),
+                eq(0), eq(5));
     }
 
     @Test

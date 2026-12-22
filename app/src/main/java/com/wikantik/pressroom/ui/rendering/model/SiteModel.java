@@ -330,11 +330,10 @@ public class SiteModel implements Model {
         
     //------------------------------------------------------- Small collections
     
-    /*
-     * Get most collection of Website objects,
-     * in reverse chrono order by creationDate.
-     * @param offset   Offset into results (for paging)
-     * @param len      Max number of results to return
+    /**
+     * The newest enabled, active weblogs, newest first.
+     * @param sinceDays Only those created in the past X days (0 or -1 for no limit)
+     * @param length    Max number of results to return
      */
     public List<WeblogWrapper> getNewWeblogs(int sinceDays, int length) {
         List<WeblogWrapper> results = new ArrayList<>();
@@ -352,17 +351,17 @@ public class SiteModel implements Model {
     }
            
 
-    /*
-     * Get the first enabled users the user manager lists. {@code sinceDays} is
-     * not applied: no date filter is passed to the query.
-     * @param length   Max number of results to return
+    /**
+     * The newest enabled users, newest first.
+     * @param sinceDays Only those created in the past X days (0 or -1 for no limit)
+     * @param length    Max number of results to return
      */
     public List<UserWrapper> getNewUsers(int sinceDays, int length) {
         List<UserWrapper> results = new ArrayList<>();
         try {            
             Weblogger pressroom = weblogger;
             UserManager umgr = pressroom.getUserManager();
-            List<User> users = umgr.getUsers(Boolean.TRUE, null, null, 0, length);
+            List<User> users = umgr.getUsers(Boolean.TRUE, DateUtil.daysAgo(sinceDays), null, 0, length);
             for (User user : users) {
                 results.add(UserWrapper.wrap(user));
             }
@@ -399,11 +398,8 @@ public class SiteModel implements Model {
      * @return
      */
     public List<TagStat> getPopularTags(int sinceDays, int length) {
-        Date startDate = null;
-        if(sinceDays > 0) {
-            startDate = DateUtil.daysAgo(sinceDays);
-        }
-        
+        Date startDate = DateUtil.daysAgo(sinceDays);
+
         try {            
             Weblogger pressroom = weblogger;
             WeblogEntryManager wmgr = pressroom.getWeblogEntryManager();

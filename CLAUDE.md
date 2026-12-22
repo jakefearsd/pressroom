@@ -78,7 +78,7 @@ mvn -DskipTests=true install   # without tests
 # Dev server (PostgreSQL + migrations + spring-boot:run with
 # pressroom-boot-dev.properties) at http://localhost:8083, from the ROOT
 # (server.servlet.context-path=/). No code may assume a context path;
-# DEV_CONTEXT_PATH=/pressroom reproduces one (see Virtual hosts).
+# DEV_CONTEXT_PATH=/pressroom reproduces one (docs/dev/routing.md, "Virtual hosts").
 ./pressroom dev
 
 # Packaged WAR (default port 8080). -Dpressroom.custom.config goes BEFORE -jar
@@ -112,8 +112,8 @@ mvn verify -Pit                 # browser ITs against the packaged WAR (docs/dev
 ## Gates (each one fails the build)
 
 - **JaCoCo floors** LINE 0.9720 / BRANCH 0.9260, plus two PACKAGE rules:
-  rendering L 0.90 / B 0.82 and the security boundary (sso, comments, API
-  auth, v1, MCP) L 0.96 / B 0.90 (parent `pom.xml`). Floors only move up, sit
+  rendering L 0.90 / B 0.82 and the security boundary (sso, comments,
+  reader, API auth, v1, MCP) L 0.96 / B 0.90 (parent `pom.xml`). Floors only move up, sit
   a few tenths under measured, and are measured **without** `cwebp` on `PATH`.
 - **Diff coverage ~90%** on changed lines (`bin/check-diff-coverage.sh`),
   judged over the pushed range. A mechanical sweep failing it is expected:
@@ -135,7 +135,7 @@ mvn verify -Pit                 # browser ITs against the packaged WAR (docs/dev
   `MessageFormatRegressionTest`) assert against `Set.of()` — empty an
   offender set, never add to it.
 - **CI** (`.github/workflows/main.yml`): unit suite + diff coverage on every
-  push (6-8 min, installs `cwebp`); browser ITs nightly 04:00 UTC / on PR / on
+  push (11-12 min, installs `cwebp`); browser ITs nightly 04:00 UTC / on PR / on
   demand; CodeQL weekly. **Publishing happens only on a `v*.*.*` tag**, and
   `IMAGE_VERSION` has no floating default. Run `mvn verify -Pit` before a
   release.
@@ -148,7 +148,7 @@ Details and history: `docs/dev/quality-gates.md`, `docs/dev/build-and-ci.md`.
   until Java 29** — never bump to 26/27/28 (the seven pins that move
   together: `docs/dev/architecture.md`).
 - Spring MVC `@Controller`s on `*.rol` (plus `/api/*`, SEO patterns,
-  `/newsletter/*`); JSP/JSTL admin UI with a homegrown tiles resolver;
+  `/newsletter/*`); the few remaining JSPs use a homegrown tiles resolver;
   Velocity for blog rendering; JPA/EclipseLink on **PostgreSQL 19 only**;
   embedded Lucene.
 - **No static service locator.** Container-managed classes take
@@ -160,7 +160,7 @@ Details and history: `docs/dev/quality-gates.md`, `docs/dev/build-and-ci.md`.
   answers 404, never 403, for anything the caller may not see.
 - **The admin is a React app** (`app/frontend/src/admin`, served by one JSP
   shell at `/pressroom-ui/app/`); only login, password reset, the installer,
-  `GenericError`, `SiteDirectory` and the reader `Account` page are JSP
+  `GenericError`, `SiteDirectory`, `Unsubscribe` and the reader `Account` page are JSP
   (`docs/dev/admin-ui.md`). Old `.rol` admin URLs live on as
   `LegacyAdminRedirects` rows: never delete them.
 - **Content**: shortcodes expand, then commonmark, then `HTMLSanitizer` —
@@ -169,7 +169,8 @@ Details and history: `docs/dev/quality-gates.md`, `docs/dev/build-and-ci.md`.
   (idempotent; never edit one applied beyond local dev). Three appliers read
   the same files (`migrate.sh`, `DatabaseInstaller`, the test harness).
 - **Production is image-only**: the host holds `docker-compose.prod.yml` and
-  `.env`; nothing is bind-mounted (`ProductionComposeTest`). Runbook:
+  `.env`; the only bind mount is the backup folder, `BACKUP_HOST_DIR`
+  (`ProductionComposeTest`). Runbook:
   `docker_deployment.md`.
 
 ## Hazards that fail silently

@@ -92,7 +92,7 @@ public class InitFilter implements Filter {
             // host the request named, so it is set even by a request that may
             // not latch the absolute url below. Left null, every $url.site in
             // a theme printed literally until a public request arrived (a LAN
-            // name such as docker1.lan fails the validator), and the page
+            // name such as blog-host.lan fails the validator), and the page
             // cache went on serving that broken render.
             WebloggerRuntimeConfig.setRelativeContextURL(request.getContextPath());
 
