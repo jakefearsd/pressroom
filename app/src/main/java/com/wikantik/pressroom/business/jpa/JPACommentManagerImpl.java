@@ -259,6 +259,16 @@ public class JPACommentManagerImpl implements CommentManager {
                 && countByStatus(author, weblog, Status.HIDDEN) == 0;
     }
 
+    @Override
+    public boolean isTrustedAsReader(User author, Weblog weblog) throws WebloggerException {
+        TypedQuery<Long> query = strategy.getNamedQuery(
+                "ReaderComment.countPublishedAsReader", Long.class);
+        query.setParameter(1, author);
+        query.setParameter(2, weblog);
+        return query.getSingleResult() > 0
+                && countByStatus(author, weblog, Status.HIDDEN) == 0;
+    }
+
     private long countByStatus(User author, Weblog weblog, Status status) throws WebloggerException {
         TypedQuery<Long> query = strategy.getNamedQuery(
                 "ReaderComment.countByAuthorWeblogStatus", Long.class);

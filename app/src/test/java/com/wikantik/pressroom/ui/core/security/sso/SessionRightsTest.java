@@ -217,6 +217,16 @@ class SessionRightsTest {
     }
 
     @Test
+    void anUnlockDatedInTheFutureDoesNotCountAndOneMadeNowDoes() throws Exception {
+        accountHolds("admin");
+        unlocked(NAME, NOW.plusMillis(1));
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+
+        unlocked(NAME, NOW);
+        assertFalse(SessionRights.isLimited(rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session)));
+    }
+
+    @Test
     void anAttributeThatIsNoUnlockOrLacksItsTimeDoesNotCount() throws Exception {
         accountHolds("admin");
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, "yes");
@@ -250,6 +260,31 @@ class SessionRightsTest {
 
         accountHolds("editor", "admin");
         assertLimited(auth);
+    }
+
+    /** The sign-in's authorities are the roles read then; one revoked since must not pass a path rule. */
+    @Test
+    void aRevokedRoleIsDroppedFromAnOpenPublicSession() throws Exception {
+        OAuth2AuthenticationToken wasAdmin = SsoSessions.publicSignIn(NAME, "reader", "editor", "admin");
+        accountHolds("reader", "editor");
+        Authentication effective = rights.effective(wasAdmin, session);
+        assertFalse(SessionRights.isLimited(effective));
+        assertEquals(Set.of("reader", "editor"), authorities(effective));
+        assertSame(wasAdmin.getPrincipal(), effective.getPrincipal());
+        assertSame(wasAdmin.getDetails(), effective.getDetails());
+        assertEquals(Set.of("reader", "editor", "admin"), authorities(wasAdmin), "the stored sign-in is left alone");
+
+        accountHolds("reader");
+        assertEquals(Set.of("reader"),
+                authorities(rights.effective(SsoSessions.publicSignIn(NAME, "reader", "editor"), session)));
+    }
+
+    /** The rule only takes away: a reader made author signs out and in again to write. */
+    @Test
+    void aPromotionAddsNothingToAnOpenPublicSession() throws Exception {
+        accountHolds("reader", "editor");
+        Authentication reader = SsoSessions.publicSignIn(NAME, "reader");
+        assertSame(reader, rights.effective(reader, session));
     }
 
     // ------------------------------------------------------------ what a limited session is

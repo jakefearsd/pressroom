@@ -204,7 +204,7 @@ public class CommentService {
 
     /**
      * As {@link #post}, for a session that carries a reader's rights only, whatever its account
-     * is on the weblog: an owner gets no badge, no reply and no approval of their own.
+     * is on the weblog: an owner gets no badge and no reply, and is held or published by a reader's trust rule.
      */
     public CommentOutcome postAsReader(User user, String entryId, String body, String replyToId)
             throws WebloggerException {
@@ -319,11 +319,12 @@ public class CommentService {
     }
 
     /**
-     * Whether approved comments have earned this reader publication. Never an owner's account, which gets
-     * here only from {@link #postAsReader}: its comments were published because they were the owner's.
+     * Whether approved comments have earned this reader publication. An owner's account gets here only from
+     * {@link #postAsReader}, and then only what it posted as a reader counts.
      */
     private boolean isTrustedReader(User author, Weblog weblog) throws WebloggerException {
-        return !isOwner(author, weblog) && comments().isTrusted(author, weblog);
+        return isOwner(author, weblog)
+                ? comments().isTrustedAsReader(author, weblog) : comments().isTrusted(author, weblog);
     }
 
     /** The new comment: a reply is PUBLISHED; anything else as {@link CommentRules#statusFor} says. */

@@ -500,6 +500,25 @@ class CommentServiceTest {
                 service.postAsReader(owner, ea.getId(), BODY, readers.getId()).refusal());
     }
 
+    /** A limited member is a reader, no less: a comment approved as a reader's earns publication. */
+    @Test
+    void aMemberTrustedAsAReaderIsPublishedAsAReaderUntilOneIsHidden() throws Exception {
+        ReaderComment first = fetch(service.postAsReader(owner, ea.getId(), BODY, null).comment());
+        TestUtils.endSession(true);
+        assertEquals(Status.PENDING, fetch(first).getStatus());
+        setStatus(first, Status.PUBLISHED);
+
+        ReaderComment second = service.postAsReader(owner, ea.getId(), BODY, null).comment();
+        TestUtils.endSession(true);
+        assertEquals(Status.PUBLISHED, fetch(second).getStatus());
+        assertFalse(fetch(second).isAuthorIsOwner(), "published, but with no badge");
+
+        setStatus(second, Status.HIDDEN);
+        ReaderComment third = service.postAsReader(owner, ea.getId(), BODY, null).comment();
+        TestUtils.endSession(true);
+        assertEquals(Status.PENDING, fetch(third).getStatus());
+    }
+
     /** For anyone who is no owner the two ways of posting are the same, trust included. */
     @Test
     void aTrustedReaderPostingAsAReaderIsPublished() throws Exception {

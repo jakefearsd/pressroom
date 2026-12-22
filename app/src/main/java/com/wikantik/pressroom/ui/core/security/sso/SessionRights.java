@@ -2,6 +2,7 @@ package com.wikantik.pressroom.ui.core.security.sso;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
@@ -56,9 +58,9 @@ public final class SessionRights {
     }
 
     /**
-     * The authentication this request runs under: {@code auth} itself, the account's current
-     * roles when it is an unlocked administrator's, or a {@link LimitedAuthentication}. The
-     * caller uses it for the request and never stores it.
+     * The authentication this request runs under: {@code auth} itself, less any role revoked
+     * since a public sign-in; the account's current roles when it is an unlocked administrator's;
+     * or a {@link LimitedAuthentication}. The caller uses it for the request and never stores it.
      *
      * @param auth    the session's sign-in, or null
      * @param session the session it came from, or null
@@ -77,7 +79,7 @@ public final class SessionRights {
         try {
             Optional<List<String>> roles = currentRoles(token.getName());
             if (roles.isPresent() && !holdsAdmin(roles.get())) {
-                return token;
+                return withoutRevoked(token, roles.get());
             }
             return roles.isPresent() && isUnlocked(token.getName(), session)
                     ? withRoles(token, roles.get()) : new LimitedAuthentication(token);
@@ -124,7 +126,22 @@ public final class SessionRights {
         return session != null
                 && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock
                 && userName.equals(unlock.userName())
-                && clock.instant().isBefore(unlock.at().plus(LIFETIME));
+                && isCurrent(unlock.at());
+    }
+
+    /** From the moment of the unlock until {@link #LIFETIME} later; one dated in the future is no unlock. */
+    private boolean isCurrent(Instant unlockedAt) {
+        Instant now = clock.instant();
+        return !unlockedAt.isAfter(now) && now.isBefore(unlockedAt.plus(LIFETIME));
+    }
+
+    /**
+     * The sign-in without the authorities the account's roles no longer include, or itself when it has none.
+     * It adds nothing: a role granted since takes a new sign-in.
+     */
+    private static Authentication withoutRevoked(OAuth2AuthenticationToken token, List<String> roles) {
+        List<String> held = token.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+        return roles.containsAll(held) ? token : withRoles(token, held.stream().filter(roles::contains).toList());
     }
 
     private static Authentication withRoles(OAuth2AuthenticationToken token, List<String> roles) {

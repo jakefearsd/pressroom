@@ -38,6 +38,11 @@
             <query>SELECT COUNT(c) FROM ReaderComment c WHERE c.author = ?1 AND c.entry.website = ?2
                    AND c.status = ?3</query>
         </named-query>
+        <named-query name="ReaderComment.countPublishedAsReader">
+            <query>SELECT COUNT(c) FROM ReaderComment c WHERE c.author = ?1 AND c.entry.website = ?2
+                   AND c.status = com.wikantik.pressroom.pojos.ReaderComment.Status.PUBLISHED
+                   AND c.authorIsOwner = FALSE</query>
+        </named-query>
         <named-query name="ReaderComment.getWeblogsPublishedBy">
             <query>SELECT DISTINCT w FROM ReaderComment c JOIN c.entry e JOIN e.website w
                    WHERE c.author = ?1

@@ -103,6 +103,12 @@ public interface CommentManager {
     /** At least one PUBLISHED and no HIDDEN comment by this author on this weblog. */
     boolean isTrusted(User author, Weblog weblog) throws WebloggerException;
 
+    /**
+     * As {@link #isTrusted}, counting no PUBLISHED comment made as the weblog's owner: those were
+     * published because they were the owner's and earn a reader nothing.
+     */
+    boolean isTrustedAsReader(User author, Weblog weblog) throws WebloggerException;
+
     /** The distinct weblogs where this author has a PUBLISHED comment (for cache bumps on rename/delete). */
     List<Weblog> getWeblogsWithPublishedCommentsBy(User author) throws WebloggerException;
 

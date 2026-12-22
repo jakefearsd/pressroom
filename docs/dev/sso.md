@@ -233,7 +233,7 @@ is asked on every request, of the account's roles as stored now:
 | Sign-in | Runs as |
 |---|---|
 | password, remember-me | itself |
-| public, account without the global `admin` action | itself |
+| public, account without the global `admin` action | itself, less any role revoked since the sign-in; a role granted since is not added |
 | public, administrator, `SsoUnlock` for that username under 10 hours old | the account's current roles |
 | public, administrator, otherwise | `LimitedAuthentication`: same principal and details, authority `reader` |
 | any other type, or roles that cannot be read | `LimitedAuthentication` |
@@ -248,9 +248,13 @@ is asked on every request, of the account's roles as stored now:
   `PressroomHandlerInterceptor` (a limited session reaches only handlers asking
   for no weblog and at most `comment`, and never the site space),
   `WeblogEditors` (drafts, private media, `?skipCache`) and `CommentsController`
-  (`CommentService.postAsReader`: no badge, no reply, and on a blog the account
-  belongs to always held). `LimitedSessionSweepTest` sweeps the controllers; a
-  gate outside them needs its own test.
+  (`CommentService.postAsReader`: no badge, no reply, and a
+  reader's trust rule that counts no comment published as the owner's).
+  `LimitedSessionSweepTest` sweeps what the interceptor refuses. **A gate inside
+  a public handler, a servlet or a service is caught by
+  `AccountRightsCallersTest`**: it pins every class that calls `checkPermission`
+  or reads weblog membership, as a gate or as drawing only, and a new one fails
+  until it is classified there.
 - **Code that only draws stays account-based** (Main Menu, Edit links): pages are
   cached per username, so a limited and an unlocked session must get the same
   bytes.
