@@ -1,0 +1,310 @@
+{
+  "realm": "google-it",
+  "attributes": {
+    "_comment": "Test fixture (mvn verify -Pit): stands in for Google. The realms accounts-it and internal-it pass people on to it, as production's pass them on to Google, and its user id is the person's Google ID. Every password and secret in these three files is a TEST-ONLY value of a container that lives for one run on localhost. The people whose ids end in 001 to 008 belong to TwoRealmSignInIT alone (seed-it-data.sql holds the ids); who uses the others is in docs/dev/browser-its.md. VERIFY_PROFILE is off because noname-it has no name, and Google has no such form."
+  },
+  "enabled": true,
+  "sslRequired": "none",
+  "verifyEmail": false,
+  "requiredActions": [
+    {
+      "alias": "VERIFY_PROFILE",
+      "name": "Verify Profile",
+      "providerId": "VERIFY_PROFILE",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 90,
+      "config": {}
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "accounts-it",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "1f0c6a5de2b34f7798c1d0a4be5637f2a9d81c3e64b7f052",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:${it.kc.port}/realms/accounts-it/broker/google/endpoint"
+      ],
+      "webOrigins": []
+    },
+    {
+      "clientId": "internal-it",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "7b3e90d2c4a85f16be27d1f3084a6c95e7f2b81d3c60a94e",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:${it.kc.port}/realms/internal-it/broker/google/endpoint"
+      ],
+      "webOrigins": []
+    }
+  ],
+  "users": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000101",
+      "username": "reader-it",
+      "enabled": true,
+      "email": "reader-it@example.com",
+      "emailVerified": true,
+      "firstName": "Ivy",
+      "lastName": "Reader",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "reader-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000102",
+      "username": "unverified-it",
+      "enabled": true,
+      "email": "unverified-it@example.com",
+      "emailVerified": false,
+      "firstName": "Una",
+      "lastName": "Unverified",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "unverified-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000103",
+      "username": "noname-it",
+      "enabled": true,
+      "email": "nameless-reader@example.com",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "noname-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000104",
+      "username": "writer-it",
+      "enabled": true,
+      "email": "writer-it@example.com",
+      "emailVerified": true,
+      "firstName": "Wren",
+      "lastName": "Writer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "writer-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000105",
+      "username": "commenter-it",
+      "enabled": true,
+      "email": "commenter-it@example.com",
+      "emailVerified": true,
+      "firstName": "Cora",
+      "lastName": "Commenter",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "commenter-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000106",
+      "username": "commenter2-it",
+      "enabled": true,
+      "email": "commenter2-it@example.com",
+      "emailVerified": true,
+      "firstName": "Colm",
+      "lastName": "Second",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "commenter2-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000107",
+      "username": "disabled-it",
+      "enabled": true,
+      "email": "disabled-it@example.com",
+      "emailVerified": true,
+      "firstName": "Dana",
+      "lastName": "Disabled",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "disabled-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000108",
+      "username": "saver-it",
+      "enabled": true,
+      "email": "saver-it@example.com",
+      "emailVerified": true,
+      "firstName": "Sasha",
+      "lastName": "Saver",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "saver-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "username": "before-it",
+      "enabled": true,
+      "email": "before-it@example.com",
+      "emailVerified": true,
+      "firstName": "Bea",
+      "lastName": "Before",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "before-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "username": "merge-it",
+      "enabled": true,
+      "email": "merge-it@example.com",
+      "emailVerified": true,
+      "firstName": "Mira",
+      "lastName": "Merge",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "merge-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "username": "owner-it",
+      "enabled": true,
+      "email": "owner-it@example.com",
+      "emailVerified": true,
+      "firstName": "Owen",
+      "lastName": "Owner",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "owner-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "username": "other-it",
+      "enabled": true,
+      "email": "other-it@example.com",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Other",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "other-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "username": "stranger-it",
+      "enabled": true,
+      "email": "stranger-it@example.com",
+      "emailVerified": true,
+      "firstName": "Stan",
+      "lastName": "Stranger",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "stranger-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "username": "unconnected-it",
+      "enabled": true,
+      "email": "unconnected-it@example.com",
+      "emailVerified": true,
+      "firstName": "Uma",
+      "lastName": "Unconnected",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "unconnected-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000007",
+      "username": "leaver-it",
+      "enabled": true,
+      "email": "leaver-it@example.com",
+      "emailVerified": true,
+      "firstName": "Lee",
+      "lastName": "Leaver",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "leaver-it-password",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000008",
+      "username": "signout-it",
+      "enabled": true,
+      "email": "signout-it@example.com",
+      "emailVerified": true,
+      "firstName": "Sigrid",
+      "lastName": "Signout",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "signout-it-password",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

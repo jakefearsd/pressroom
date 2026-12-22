@@ -1,0 +1,225 @@
+{
+  "realm": "accounts-it",
+  "attributes": {
+    "_comment": "Test fixture (mvn verify -Pit): the public realm, shaped as production's accounts (backoffice, bin/keycloak-products.py). It is the app's public sign-in for the whole suite. The people here have signed in from google-it before: several classes sign reader-it in at the same moment, and two first sign-ins at once are refused by Keycloak. Anyone else's first sign-in makes their account here."
+  },
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "verifyEmail": false,
+  "ssoSessionIdleTimeout": 1209600,
+  "ssoSessionMaxLifespan": 2592000,
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "issuer": "http://localhost:${it.kc.port}/realms/google-it",
+        "authorizationUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/token",
+        "userInfoUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/userinfo",
+        "jwksUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/certs",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "clientId": "accounts-it",
+        "clientSecret": "1f0c6a5de2b34f7798c1d0a4be5637f2a9d81c3e64b7f052",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid email profile",
+        "syncMode": "IMPORT"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "google_sub",
+      "identityProviderAlias": "google",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "claim": "sub",
+        "user.attribute": "google_sub"
+      }
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}}, {\"name\": \"email\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"required\": {\"roles\": [\"user\"]}, \"validations\": {\"email\": {}}}, {\"name\": \"firstName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}}, {\"name\": \"lastName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}}, {\"name\": \"google_sub\", \"displayName\": \"Google ID\", \"multivalued\": false, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "pressroom",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "b99429513643428e10a1129cdff2a7122cc644fd625ae62b",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/callback"
+      ],
+      "webOrigins": [],
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/signed-out",
+        "backchannel.logout.url": "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/backchannel/public",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "google_sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "google_sub",
+            "claim.name": "google_sub",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "access.token.claim": "false",
+            "introspection.token.claim": "false",
+            "multivalued": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "reader-it",
+      "enabled": true,
+      "email": "reader-it@example.com",
+      "emailVerified": true,
+      "firstName": "Ivy",
+      "lastName": "Reader",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000101",
+          "userName": "reader-it"
+        }
+      ]
+    },
+    {
+      "username": "unverified-it",
+      "enabled": true,
+      "email": "unverified-it@example.com",
+      "emailVerified": false,
+      "firstName": "Una",
+      "lastName": "Unverified",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000102",
+          "userName": "unverified-it"
+        }
+      ]
+    },
+    {
+      "username": "noname-it",
+      "enabled": true,
+      "email": "nameless-reader@example.com",
+      "emailVerified": true,
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000103",
+          "userName": "noname-it"
+        }
+      ]
+    },
+    {
+      "username": "writer-it",
+      "enabled": true,
+      "email": "writer-it@example.com",
+      "emailVerified": true,
+      "firstName": "Wren",
+      "lastName": "Writer",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000104",
+          "userName": "writer-it"
+        }
+      ]
+    },
+    {
+      "username": "commenter-it",
+      "enabled": true,
+      "email": "commenter-it@example.com",
+      "emailVerified": true,
+      "firstName": "Cora",
+      "lastName": "Commenter",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000105",
+          "userName": "commenter-it"
+        }
+      ]
+    },
+    {
+      "username": "commenter2-it",
+      "enabled": true,
+      "email": "commenter2-it@example.com",
+      "emailVerified": true,
+      "firstName": "Colm",
+      "lastName": "Second",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000106",
+          "userName": "commenter2-it"
+        }
+      ]
+    },
+    {
+      "username": "disabled-it",
+      "enabled": true,
+      "email": "disabled-it@example.com",
+      "emailVerified": true,
+      "firstName": "Dana",
+      "lastName": "Disabled",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000107",
+          "userName": "disabled-it"
+        }
+      ]
+    },
+    {
+      "username": "saver-it",
+      "enabled": true,
+      "email": "saver-it@example.com",
+      "emailVerified": true,
+      "firstName": "Sasha",
+      "lastName": "Saver",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000108",
+          "userName": "saver-it"
+        }
+      ]
+    }
+  ]
+}

@@ -61,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * packaged WAR, a real browser, and the run's Keycloak as the provider.
  *
  * <p><b>The reader is {@link #READER}</b>, this class's own Keycloak user
- * (pressroom-it-realm.json): its saves, follows and history are nobody
+ * (google-it-realm.json): its saves, follows and history are nobody
  * else's, and every test reads only its own entries, so the tests do not
  * depend on their order.
  *

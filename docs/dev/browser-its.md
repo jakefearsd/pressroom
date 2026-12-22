@@ -53,33 +53,51 @@ default leaked an anonymous volume even on success: `postgres:19` declares
 run's `app.log`/`app.pid` survive; `it-work/app-latest.log` symlinks the
 newest.
 
-**Keycloak (reader sign-in).** `pg-start` starts a second image,
-`quay.io/keycloak/keycloak:26.0` (`it.keycloak.image`), in dev mode on the
-reserved port `it.kc.port`, importing realm `pressroom-it` from
-`it-selenium/src/test/resources/keycloak/pressroom-it-realm.json`: a confidential
-client `pressroom-it` and eight users (`reader-it`, `unverified-it`, `noname-it`;
-`writer-it` and `disabled-it`, which only the promote and disable tests
-change; `commenter-it` and `commenter2-it`, which belong to `CommentsIT`
-alone (it renames and deletes their Pressroom accounts); `saver-it`, which
-belongs to `ReaderStateIT` alone). `noname-it`'s email is `nameless-reader@example.com`: a local part
+**Keycloak (sign-in).** `pg-start` starts a second image, `quay.io/keycloak/keycloak:26.8.4`
+(`it.keycloak.image`, production's version: move the two together), in dev mode, with three realms from
+`it-selenium/src/test/resources/keycloak/`, set up as production is (`bin/keycloak-products.py` in `backoffice`):
+
+- `google-it` stands in for Google. It is the only realm where anybody types a password (the username plus
+  `-password`), and its user id is the person's Google ID.
+- `accounts-it` is the public sign-in and `internal-it` the staff one. Each passes people on to `google-it` (alias
+  `google`, always with `kc_idp_hint`), copies its `sub` to `google_sub`, which administrators alone may see or edit, and has
+  a client `pressroom` with exact addresses. `internal-it` signs in only people who are in it already.
+- **The files are filtered**: exact addresses need this run's ports and context path, so Keycloak imports the copies in
+  `target/test-classes`. `it.context.prefix` is empty at the root and `/pressroom` under the prefix.
+- **The container runs on the host's network, on its loopback**, port `it.kc.port`. Keycloak must post sign-out calls to the app at `127.0.0.1`,
+  the realms must reach each other at the address the browser uses, and a host firewall that drops traffic from Docker's bridge
+  does not matter. This works on Linux only, which is where the suite and CI run. Health and metrics stay off, because
+  they would open port 9000 on the host.
+- **The hostname is fixed**, so the issuer does not follow the request.
+- `support/KeycloakAdmin` is its administrator, for what a test must change or see there.
+
+People at `google-it`: `reader-it`, `unverified-it`, `noname-it`; `writer-it` and `disabled-it`, which only the promote and
+disable tests change; `commenter-it` and `commenter2-it`, which belong to `CommentsIT` alone (it renames and deletes their
+Pressroom accounts); `saver-it`, which belongs to `ReaderStateIT` alone; and eight that belong to `TwoRealmSignInIT` alone,
+whose Pressroom accounts `tr_*` and weblog `tr_weblog` are in `seed-it-data.sql`. The first eight are in `accounts-it` as well, already linked: classes
+running at once sign the same person in, and Keycloak does not cope with two first sign-ins of one person at the same moment.
+`noname-it`'s email is `nameless-reader@example.com`: a local part
 that is not the username, so criterion 18 tells the email fallback from a
 `preferred_username` one. "Not signed in" is asserted as a 302 **to the login
 page** (`SsoSignInIT.assertSentToLogIn`), never a bare 302: a 302 to
-access-denied is how a signed-in account is refused. The wait is the realm's discovery document (~15 s after import).
-`pressroom-it.properties` points `sso.oidc.*` at
-`http://localhost:${it.kc.port}` (localhost, because Keycloak takes its
-issuer from the Host it is asked on), so **SSO is on for the whole suite**
-and every login page shows "Continue with Keycloak" (neutral mark,
-never Google's G). **The password form is
+access-denied is how a signed-in account is refused. The wait is `internal-it`'s discovery document, which answers once
+every import is done (~15 s).
+
+`TwoRealmSignInIT` drives the two-realm criteria a unit test cannot settle. `forgetRealm(realm)` signs the browser out of one realm (each keeps its
+cookies on its own path), so the next visitor there is somebody new; `becomeAnotherBrowser` forgets every cookie and leaves the
+server's sessions open; `whileUnreachable(realm, work)` refuses this browser's requests to a realm. The health recorder watches the first tab only.
+
+**SSO is on for the whole suite**, both sign-ins, and every login page shows "Continue with Keycloak" (the label is a setting) with
+Google's G, because the hint is `google`. **The password form is
 therefore collapsed** under "Author sign-in": a test that types into `#j_username` opens `login.rol?author` (as
 `loginAs` does) or calls `PressroomIT.openAuthorSignIn()`. **The SSO-off login page and blog surfaces cannot be driven
 here**: the WAR reads the client once at startup and the run has one app; they are pinned by unit
 render tests (`LoginPageSsoOffCharacterisationTest`, the rendering tests
 named in `docs/dev/sso.md`). `LoginPageIT` and `ReaderSignInSurfacesIT` drive
 the SSO-on surfaces; `LoginPageIT` clears `localStorage["pressroom.authorSignIn"]`
-after each test, since classes share a browser. The client secret and
-passwords are test-only values, kept in those two files. `VERIFY_PROFILE` is
-disabled in the realm, or Keycloak 24+ stops a user with no name at an
+after each test, since classes share a browser. The client secrets and
+passwords are test-only values, kept in the realm files and `pressroom-it.properties`. `VERIFY_PROFILE` is
+disabled in `google-it`, or Keycloak 24+ stops a user with no name at an
 "Update Account Information" form. `SsoSignInIT` drives it at both context
 paths, and `CommentsIT` signs its readers in through it with the shared
 `PressroomIT.signInWithKeycloak` (as do `AdminAttentionIT`, `CommentQueueIT`
@@ -186,9 +204,9 @@ a race:
   buttons, and the failure is an
   `Element not found` on a media button).
   `MarkdownContentIT`'s publishing test holds it read too, as McpIT's
-  weblog-creating methods do: it creates a weblog. So do the five classes
+  weblog-creating methods do: it creates a weblog. So do the six classes
   that sign readers in through Keycloak (`SsoSignInIT`, `CommentsIT`,
-  `AdminAttentionIT`, `CommentQueueIT`, `ReaderStateIT`): they read the
+  `AdminAttentionIT`, `CommentQueueIT`, `ReaderStateIT`, `TwoRealmSignInIT`): they read the
   seeded `site.absoluteurl`, so only its writer must be kept away.
 - **`PressroomIT.SHARED_MEDIA`** — held **write** by the six classes that
   upload, crop or delete media on the shared `WEBLOG_HANDLE` (`GalleryIT`,

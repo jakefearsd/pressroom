@@ -1,0 +1,244 @@
+{
+  "realm": "internal-it",
+  "attributes": {
+    "_comment": "Test fixture (mvn verify -Pit): the staff realm, shaped as production's internal (backoffice, bin/keycloak-google.sh and bin/keycloak-products.py). A person is signed in from google-it only when an account with their email is here already. owner-it is linked to google-it but has no google_sub, as someone who signed in before the mapper was added. A realm that lists any flow gets no default ones, so the few it needs are all here."
+  },
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "verifyEmail": false,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "existing-accounts-only",
+      "config": {
+        "issuer": "http://localhost:${it.kc.port}/realms/google-it",
+        "authorizationUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/token",
+        "userInfoUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/userinfo",
+        "jwksUrl": "http://localhost:${it.kc.port}/realms/google-it/protocol/openid-connect/certs",
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "clientId": "internal-it",
+        "clientSecret": "7b3e90d2c4a85f16be27d1f3084a6c95e7f2b81d3c60a94e",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid email profile",
+        "syncMode": "IMPORT"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "google_sub",
+      "identityProviderAlias": "google",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": {
+        "syncMode": "FORCE",
+        "claim": "sub",
+        "user.attribute": "google_sub"
+      }
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}}, {\"name\": \"email\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"required\": {\"roles\": [\"user\"]}, \"validations\": {\"email\": {}}}, {\"name\": \"firstName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}}, {\"name\": \"lastName\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"validations\": {\"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}}, {\"name\": \"google_sub\", \"displayName\": \"Google ID\", \"multivalued\": false, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "pressroom",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "4e81c7f05a9d26b3f7180ce29d54ab6370f1e8c2b95d3a47",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/internal/callback"
+      ],
+      "webOrigins": [],
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/signed-out",
+        "backchannel.logout.url": "http://127.0.0.1:${it.http.port}${it.context.prefix}/pressroom-ui/sso/backchannel/staff",
+        "backchannel.logout.session.required": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "google_sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "google_sub",
+            "claim.name": "google_sub",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "access.token.claim": "false",
+            "introspection.token.claim": "false",
+            "multivalued": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "browser",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "identity-provider-redirector"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "flowAlias": "forms"
+        }
+      ]
+    },
+    {
+      "alias": "forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "auth-username-password-form"
+        }
+      ]
+    },
+    {
+      "alias": "clients",
+      "providerId": "client-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "client-secret"
+        }
+      ]
+    },
+    {
+      "alias": "existing-accounts-only",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "idp-detect-existing-broker-user"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticator": "idp-auto-link"
+        }
+      ]
+    }
+  ],
+  "browserFlow": "browser",
+  "clientAuthenticationFlow": "clients",
+  "users": [
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "username": "merge-it",
+      "enabled": true,
+      "email": "merge-it@example.com",
+      "emailVerified": true,
+      "firstName": "Mira",
+      "lastName": "Merge"
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000003",
+      "username": "owner-it",
+      "enabled": true,
+      "email": "owner-it@example.com",
+      "emailVerified": true,
+      "firstName": "Owen",
+      "lastName": "Owner",
+      "federatedIdentities": [
+        {
+          "identityProvider": "google",
+          "userId": "a0000000-0000-4000-8000-000000000003",
+          "userName": "owner-it"
+        }
+      ]
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000004",
+      "username": "other-it",
+      "enabled": true,
+      "email": "other-it@example.com",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Other"
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000007",
+      "username": "leaver-it",
+      "enabled": true,
+      "email": "leaver-it@example.com",
+      "emailVerified": true,
+      "firstName": "Lee",
+      "lastName": "Leaver"
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000008",
+      "username": "signout-it",
+      "enabled": true,
+      "email": "signout-it@example.com",
+      "emailVerified": true,
+      "firstName": "Sigrid",
+      "lastName": "Signout"
+    }
+  ]
+}

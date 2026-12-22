@@ -78,18 +78,23 @@ limitations under the License.
         <it.db.container-alias>pressroom-it-postgres</it.db.container-alias>
         <it.postgres.image>postgres:19</it.postgres.image>
 
-        <!-- The OIDC provider SsoSignInIT signs readers in through. It joins
+        <!-- The OIDC provider everyone signs in through. It joins
              PostgreSQL under docker-maven-plugin (pg-start starts every image
-             below, pg-stop stops and removes every one), imports the realm in
-             src/test/resources/keycloak/pressroom-it-realm.json, and listens on the
-             reserved ${it.kc.port}; pressroom-it.properties points the app's
-             sso.oidc.* at it, so SSO is on for the whole IT suite.
+             below, pg-stop stops and removes every one), imports the three realms in
+             src/test/resources/keycloak (docs/dev/browser-its.md, "Keycloak"), and listens
+             on the reserved ${it.kc.port}; pressroom-it.properties points the app's
+             two sign-ins at it, so SSO is on for the whole IT suite.
+             The version is production's (the backoffice repository): move the two together.
 
              The alias must be what it-harness-lib.sh derives from the
              postgres prefix (IT_KC_CONTAINER_PREFIX), or the sweep cannot
              find a container an aborted run left behind. -->
-        <it.keycloak.image>quay.io/keycloak/keycloak:26.0</it.keycloak.image>
+        <it.keycloak.image>quay.io/keycloak/keycloak:26.8.4</it.keycloak.image>
         <it.kc.container-alias>pressroom-it-keycloak</it.kc.container-alias>
+        <it.kc.url>http://localhost:${it.kc.port}</it.kc.url>
+        <!-- TEST-ONLY: the administrator of a container that lives for one run on localhost. -->
+        <it.kc.admin>it-kc-admin</it.kc.admin>
+        <it.kc.admin-password>it-kc-admin-password</it.kc.admin-password>
 
         <!-- The bare context segment the app under test is deployed under.
              EMPTY = the root, which is what application.properties now ships
@@ -307,6 +312,22 @@ limitations under the License.
                             </portNames>
                         </configuration>
                     </execution>
+                    <!-- "" at the root, "/pressroom" under a prefix: what the realm files put between
+                         the port and /pressroom-ui, for addresses Keycloak compares letter by letter. -->
+                    <execution>
+                        <id>it-context-prefix</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>regex-property</goal>
+                        </goals>
+                        <configuration>
+                            <name>it.context.prefix</name>
+                            <value>/${it.context.path}</value>
+                            <regex>/$</regex>
+                            <replacement/>
+                            <failIfNoMatch>false</failIfNoMatch>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
@@ -431,34 +452,42 @@ limitations under the License.
                                 </wait>
                             </run>
                         </image>
-                        <!-- Keycloak for SsoSignInIT; modelled on Wikantik's SSO IT
-                             module. Named per run like postgres, and handed to the
-                             supervisor, so an aborted run cannot leak it. The image
-                             declares no VOLUME and the realm is a read-only bind, so
+                        <!-- Keycloak, on the host's own network and bound to its loopback:
+                             it posts sign-out calls to the app at 127.0.0.1, the app's Absolute URL, which
+                             a bridged container cannot reach (its own loopback; a host firewall may also
+                             drop what comes from the bridge). The realms call each other at the same
+                             address the browser uses. Works on Linux only, where this suite and CI run.
+                             The fixed hostname keeps the issuer from following the request,
+                             as in production. Named per run like postgres, and handed to
+                             the supervisor, so an aborted run cannot leak it. The image
+                             declares no VOLUME and the realms are a read-only bind, so
                              pg-stop's removeVolumes leaves nothing behind for it
-                             either. Waited on through the realm's own discovery
-                             document: that answers only once the import is done,
-                             which a port or health check does not prove. -->
+                             either. Waited on through a realm's own discovery
+                             document: the server answers only once every import is done,
+                             which a port or health check does not prove. No health or metrics:
+                             they would open port 9000 on the host. The realm files are the
+                             filtered copies, which carry this run's ports and context path. -->
                         <image>
                             <alias>${it.kc.container-alias}</alias>
                             <name>${it.keycloak.image}</name>
                             <run>
                                 <containerNamePattern>${it.kc.container-name}</containerNamePattern>
-                                <cmd>start-dev --import-realm --http-port=8080</cmd>
+                                <cmd>start-dev --import-realm --http-host=127.0.0.1 --http-port=${it.kc.port} --hostname=${it.kc.url}</cmd>
                                 <env>
-                                    <KC_HEALTH_ENABLED>true</KC_HEALTH_ENABLED>
+                                    <KC_BOOTSTRAP_ADMIN_USERNAME>${it.kc.admin}</KC_BOOTSTRAP_ADMIN_USERNAME>
+                                    <KC_BOOTSTRAP_ADMIN_PASSWORD>${it.kc.admin-password}</KC_BOOTSTRAP_ADMIN_PASSWORD>
                                 </env>
-                                <ports>
-                                    <port>${it.kc.port}:8080</port>
-                                </ports>
+                                <network>
+                                    <mode>host</mode>
+                                </network>
                                 <volumes>
                                     <bind>
-                                        <volume>${project.basedir}/src/test/resources/keycloak:/opt/keycloak/data/import:ro</volume>
+                                        <volume>${project.build.testOutputDirectory}/keycloak:/opt/keycloak/data/import:ro</volume>
                                     </bind>
                                 </volumes>
                                 <wait>
                                     <http>
-                                        <url>http://localhost:${it.kc.port}/realms/pressroom-it/.well-known/openid-configuration</url>
+                                        <url>${it.kc.url}/realms/internal-it/.well-known/openid-configuration</url>
                                         <method>GET</method>
                                         <status>200</status>
                                     </http>
@@ -539,7 +568,7 @@ limitations under the License.
                         </configuration>
                     </execution>
                     <!-- Seeds the admin user, weblog and category the sweep logs in
-                         with, and site.absoluteurl (site_url: the same string as
+                         with, TwoRealmSignInIT's people, and site.absoluteurl (site_url: the same string as
                          it.base.url below; the seed strips the trailing slash, as
                          PressroomIT.baseUrl() does). Must run before Tomcat starts:
                          Pressroom caches aggressively in-process. -->
@@ -552,6 +581,7 @@ limitations under the License.
                             <arguments>
                                 <argument>-v</argument><argument>ON_ERROR_STOP=1</argument>
                                 <argument>-v</argument><argument>site_url=http://127.0.0.1:${it.http.port}/${it.context.path}</argument>
+                                <argument>-v</argument><argument>staff_issuer=${it.kc.url}/realms/internal-it</argument>
                                 <argument>-h</argument><argument>localhost</argument>
                                 <argument>-p</argument><argument>${it.db.port}</argument>
                                 <argument>-U</argument><argument>${it.db.user}</argument>
@@ -610,6 +640,10 @@ limitations under the License.
                              localhost to ::1 first, so the browser gets connection-refused
                              against a server that is demonstrably listening. -->
                         <it.base.url>http://127.0.0.1:${it.http.port}/${it.context.path}</it.base.url>
+                        <!-- TwoRealmSignInIT acts as the realms' administrator (support/KeycloakAdmin). -->
+                        <it.kc.url>${it.kc.url}</it.kc.url>
+                        <it.kc.admin>${it.kc.admin}</it.kc.admin>
+                        <it.kc.admin-password>${it.kc.admin-password}</it.kc.admin-password>
                         <!-- VirtualHostIT simulates a custom domain by sending an explicit Host
                              header (there is no real DNS in this environment). java.net.http.HttpClient
                              refuses to set Host unless the JVM was started with this property;

@@ -118,7 +118,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ResourceLock(value = PressroomIT.GLOBAL_CONFIG, mode = ResourceAccessMode.READ)
 class CommentsIT extends PressroomIT {
 
-    /** Keycloak readers of this class alone; see pressroom-it-realm.json. */
+    /** Keycloak readers of this class alone; see google-it-realm.json. */
     private static final String READER = "commenter-it";
     private static final String READER2 = "commenter2-it";
 

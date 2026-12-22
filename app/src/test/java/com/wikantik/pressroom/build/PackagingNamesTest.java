@@ -72,9 +72,9 @@ class PackagingNamesTest {
         String pom = read("it-selenium/pom.xml");
         assertTrue(pom.contains("pressroom-it-postgres"));
         assertTrue(pom.contains("pressroom-it-keycloak"));
-        assertTrue(pom.contains("pressroom-it-realm.json"));
+        assertTrue(pom.contains("internal-it"));
         assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/pressroom-it.properties")));
-        assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/keycloak/pressroom-it-realm.json")));
+        assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/keycloak/accounts-it-realm.json")));
         assertTrue(read("it-selenium/src/test/script/start-app.sh").contains("pressroom.log"));
     }
 }

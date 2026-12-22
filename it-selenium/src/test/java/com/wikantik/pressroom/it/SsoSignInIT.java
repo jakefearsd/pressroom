@@ -60,7 +60,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reader sign-in end to end: a real browser, the packaged WAR, and a real OIDC provider
- * (the run's Keycloak container, realm {@code pressroom-it}, see it-selenium/pom.xml). Covers
+ * (the run's Keycloak container: realm {@code accounts-it}, which passes people on to
+ * {@code google-it}, see docs/dev/browser-its.md). Covers
  * the acceptance criteria the spec marks (I), numbered as in
  * docs/superpowers/specs/2026-10-11-reader-sign-in-design.md; criterion 1 (SSO off) is
  * unit-tested only, because SSO is on for this whole suite.
@@ -105,7 +106,7 @@ class SsoSignInIT extends PressroomIT {
     private static final String MENU = "/pressroom-ui/app/";
     private static final String USER_ADMIN = "/pressroom-ui/app/admin/users";
 
-    /** Keycloak users in src/test/resources/keycloak/pressroom-it-realm.json. */
+    /** Keycloak users in src/test/resources/keycloak/google-it-realm.json. */
     private static final String READER = "reader-it";
     private static final String UNVERIFIED = "unverified-it";
     private static final String NONAME = "noname-it";
@@ -413,14 +414,17 @@ class SsoSignInIT extends PressroomIT {
     // ------------------------------------------------------------- sign-in
 
     /**
-     * Starts a sign-in and stops on the provider's form, returning the {@code state} it
-     * was sent: the one value a callback must echo back.
+     * Starts a sign-in in the browser's session and returns the {@code state} the provider is
+     * sent: the one value a callback must echo back. Over HTTP, because the browser would be
+     * passed on to google-it at once, whose own {@code state} is another realm's.
      */
-    private String startSignIn() {
-        openPath(START + "?return=" + encode(contextPath() + "/"));
-        String url = WebDriverRunner.url();
-        String state = queryParameter(url, "state");
-        assertNotNull(state, "the provider was sent no state: " + url);
+    private String startSignIn() throws Exception {
+        openPath(LOGIN);
+        String session = sessionCookie();
+        get(START + "?return=" + encode(contextPath() + "/"), session);
+        String provider = get("/pressroom-ui/sso/authorize/oidc", session).headers().firstValue("Location").orElse("");
+        String state = provider.isEmpty() ? null : queryParameter(provider, "state");
+        assertNotNull(state, "the provider was sent no state: " + provider);
         return state;
     }
 

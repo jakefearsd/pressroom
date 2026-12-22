@@ -20,11 +20,13 @@ package com.wikantik.pressroom.it.support;
 
 import java.time.Duration;
 
+import static com.codeborne.selenide.Condition.value;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
 
 /**
- * Keycloak's sign-in form, as the IT run's provider (realm {@code pressroom-it}) serves it.
+ * Keycloak's sign-in form, as the realm {@code google-it} serves it: the run's stand-in for Google, and
+ * the only realm where anybody types a password.
  * Modelled on Wikantik's page object of the same name.
  */
 public final class KeycloakLoginPage {
@@ -37,7 +39,7 @@ public final class KeycloakLoginPage {
 
     /**
      * The realm's test-only password convention: every user in
-     * src/test/resources/keycloak/pressroom-it-realm.json signs in with its username
+     * src/test/resources/keycloak/google-it-realm.json signs in with its username
      * followed by {@code -password}.
      */
     public static String passwordOf(String user) {
@@ -56,6 +58,16 @@ public final class KeycloakLoginPage {
     public void signIn(String username, String password) {
         $("#username").shouldBe(visible, FORM_TIMEOUT).setValue(username);
         $("#password").shouldBe(visible).setValue(password);
+        PressroomIT.clickAndAwaitNewPage($("#kc-login"));
+    }
+
+    /**
+     * Confirms the password of whoever is signed in there, returning as {@link #signIn} does. Asked for a
+     * fresh sign-in ({@code prompt=login}), the realm shows who that is and asks for the password alone.
+     */
+    public void confirmPassword(String username) {
+        $("#kc-attempted-username").shouldBe(visible, FORM_TIMEOUT).shouldHave(value(username));
+        $("#password").shouldBe(visible).setValue(passwordOf(username));
         PressroomIT.clickAndAwaitNewPage($("#kc-login"));
     }
 }

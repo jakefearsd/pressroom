@@ -110,6 +110,57 @@ VALUES ('it-entry-0000-0000-0000-000000000001', 'it-seeded-entry', 'it_admin',
         'en_US', 'PUBLISHED', NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
 
+-- TwoRealmSignInIT's people (it alone uses them). The subjects are the user ids in
+-- src/test/resources/keycloak: a... at google-it, the stand-in for Google, and b... at internal-it, whose
+-- issuer comes from it-selenium/pom.xml (staff_issuer). tr_before is a reader who signed in with Google itself
+-- before the realms: Google's pair in the columns, no password, an address Google has changed since. The
+-- others are administrators with it_admin's password: tr_owner, tr_leaver and tr_signout have connected
+-- their staff sign-in, tr_unconnected has only Google's identity, tr_merge connects during the test.
+INSERT INTO pressroom_user (id, username, passphrase, screenname, fullname,
+                         emailaddress, datecreated, locale, timezone, isenabled, sso_issuer, sso_subject)
+VALUES ('it-two-realm-before', 'tr_before', '{bcrypt}!sso-bound', 'Bea of old', 'Bea of old',
+        'bea-of-old@example.com', NOW(), 'en_US', 'UTC', true,
+        'https://accounts.google.com', 'a0000000-0000-4000-8000-000000000001')
+ON CONFLICT (username) DO NOTHING;
+
+INSERT INTO pressroom_user (id, username, passphrase, screenname, fullname,
+                         emailaddress, datecreated, locale, timezone, isenabled)
+SELECT 'it-two-realm-' || who, 'tr_' || who, a.passphrase, 'Two realms ' || who, 'Two realms ' || who,
+       'tr-' || who || '@example.invalid', NOW(), 'en_US', 'UTC', true
+FROM unnest(ARRAY['owner', 'leaver', 'signout', 'unconnected', 'merge']) AS who,
+     (SELECT passphrase FROM pressroom_user WHERE username = 'it_admin') AS a
+ON CONFLICT (username) DO NOTHING;
+
+INSERT INTO userrole (id, rolename, username)
+SELECT 'it-role-two-realm-' || rolename || '-' || who, rolename, 'tr_' || who
+FROM (VALUES ('before', 'reader'), ('owner', 'admin'), ('owner', 'editor'), ('leaver', 'admin'), ('leaver', 'editor'),
+             ('signout', 'admin'), ('signout', 'editor'), ('unconnected', 'admin'), ('unconnected', 'editor'),
+             ('merge', 'admin'), ('merge', 'editor')) AS held(who, rolename)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO pressroom_sso_identity (issuer, subject, user_id)
+SELECT 'https://accounts.google.com', 'a0000000-0000-4000-8000-00000000000' || n, 'it-two-realm-' || who
+FROM (VALUES ('before', 1), ('owner', 3), ('unconnected', 6), ('leaver', 7), ('signout', 8)) AS google(who, n)
+UNION ALL
+SELECT :'staff_issuer', 'b0000000-0000-4000-8000-00000000000' || n, 'it-two-realm-' || who
+FROM (VALUES ('owner', 3), ('leaver', 7), ('signout', 8)) AS staff(who, n)
+ON CONFLICT DO NOTHING;
+
+-- tr_owner's own weblog, which no other class writes to, so that its page can be compared byte for byte.
+INSERT INTO weblog (id, name, handle, tagline, creator,
+                    emailaddress, editortheme,
+                    locale, timezone, visible, isactive, datecreated,
+                    displaycnt)
+VALUES ('it-weblog-two-realm', 'Two Realm Weblog', 'tr_weblog', 'TwoRealmSignInIT', 'tr_owner',
+        'tr-owner@example.invalid', 'journal', 'en_US', 'UTC', true, true, NOW(), 15)
+ON CONFLICT (handle) DO NOTHING;
+INSERT INTO pressroom_permission (id, username, actions, objectid, objecttype, datecreated)
+VALUES ('it-perm-two-realm', 'tr_owner', 'admin,post,edit_draft', 'tr_weblog', 'Weblog', NOW())
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO weblogcategory (id, name, description, websiteid, position)
+VALUES ('it-cat-two-realm', 'General', 'TwoRealmSignInIT', 'it-weblog-two-realm', 0)
+ON CONFLICT (id) DO NOTHING;
+
 -- The Absolute URL, set as production always has it. The reader sign-in
 -- callback is built from it (blank, every sign-in answers sso=unavailable),
 -- so seeding it lets the classes that sign readers in hold GLOBAL_CONFIG for

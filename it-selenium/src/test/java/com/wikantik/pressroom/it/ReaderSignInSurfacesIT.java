@@ -44,8 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * sees none; and {@code window.pressroomGoogleSignIn}, the helper Part E
  * builds its Save and Follow buttons with, makes the same element.
  *
- * <p>The suite's provider is Keycloak, so the label is "Sign in with
- * Keycloak" and the mark is the neutral one. The comments' button, its
+ * <p>The suite's provider is called Keycloak, so the label is "Sign in with
+ * Keycloak"; it leads straight to google, as production's does, so the mark is
+ * Google's. The comments' button, its
  * greyed composer and the focus after the round trip are driven by
  * {@code CommentsIT}, which owns the comment-enabled fixture and the
  * Keycloak readers; the places nudge needs a second visited blog and is
@@ -115,7 +116,7 @@ class ReaderSignInSurfacesIT extends PressroomIT {
         button.shouldHave(exactText(LABEL), attribute("data-umami-event", "sign-in"),
                 attribute("data-umami-event-via", "header"));
         button.$("svg.g-signin-mark").should(exist);
-        button.$("path[fill='#4285F4']").shouldNot(exist);
+        button.$("path[fill='#4285F4']").should(exist);
         String href = button.getAttribute("href");
         assertNotNull(href);
         assertEquals(contextPath() + SSO_START, URI.create(href).getPath(), "not the provider's start: " + href);

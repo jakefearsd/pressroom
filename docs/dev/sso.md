@@ -71,7 +71,7 @@ blogs, which run with the suite's SSO-off config).
   Keycloak "Google"). `SignInMark.forProvider` gives the G or a neutral arrow
   in `currentColor`; it is Java so no hex colour reaches a Velocity template,
   and one line with no `'` so it can sit in a JS string. The browser suite's
-  provider is Keycloak, so its pages say Keycloak and show the neutral mark.
+  provider is Keycloak with the hint `google`, so its pages say Keycloak and show the G.
 - **Sign-in page.** `LoginController` adds `ssoMark` and
   `authorSignInOpen` (`?error` or `?author`), and sets `pageTitle` to
   `getText("login.reader.title", <site.name, escaped; "Pressroom" when blank>)`: the layout prints `pageTitle` as a
@@ -211,6 +211,9 @@ into the table.
   fails, it releases the persistence session and repeats the whole lookup.
 - Later sign-ins refresh `email`, on an `isSsoBound` account only (a password
   account's address receives its password reset), and leave the name alone.
+  Behind Keycloak the claim is the realm's own copy, taken at the first
+  sign-in (mapper sync mode `IMPORT`): an address changed at Google does not
+  arrive until it is changed in the realm too. The account is the same either way.
 - **`getUserByEmail` is local-accounts-only.** Forgot-password uses it, so a
   reader sharing an author's email cannot capture the author's reset.
 
@@ -302,6 +305,20 @@ session, otherwise `STAFF_SIGN_IN`) and goes to the staff realm, always with
   hand at the authorize path cannot. A callback that matches neither uses up
   nothing, so the Back button or a second tab cannot spoil the one under way.
 
+### Where Keycloak keeps the person
+
+Three refusals happen on Keycloak's own error page, which does not lead back. Nothing changes in Pressroom, and the
+person has to open it again. Seen with 26.8.4:
+
+- **A Google account the staff realm does not know**: "User ... does not exist. Please contact your administrator."
+- **Connecting as another person than the one whose session is open in that realm** (they signed out at Google alone,
+  or share the browser): "You are already authenticated as different user", or "Unexpected error when authenticating
+  with identity provider" for one the realm has linked before. It repeats until that realm's session ends (30 idle
+  minutes). An unlock asks for no fresh sign-in, so there the realm answers with the person it has, Pressroom refuses,
+  and "Try again" is refused until the same moment. Signing out of the realm itself ends it at once.
+- **Two first sign-ins of one person at the same moment**: one succeeds; the others get "Unexpected error" or are asked
+  to link to the account just made.
+
 ## Connecting a sign-in to a password account
 
 From Profile (`ConnectedSignIn.tsx`), once: the staff sign-in for an administrator, the public one for any other
@@ -323,7 +340,9 @@ account with a password. `SsoConnections` holds the rules; `start?connect=1` ask
   minutes old or more than 60 seconds ahead is refused. **Both `pressroom` clients, in `accounts` and in `internal`,
   must therefore put `auth_time` in the ID token**, or every connect ends in `failed`. With Google brokered by
   Keycloak, `auth_time` dates Keycloak's own login, not a fresh one at Google: Google may have signed the person in
-  from its open session. Google itself as the public provider supports neither parameter, gets
+  from its open session. Keycloak 26.8.4 passes `prompt=login` on to the provider behind it, but not `max_age`; a
+  Keycloak standing in for Google then asks for the password again, and whether Google does is Google's choice.
+  Google itself as the public provider supports neither parameter, gets
   `prompt=select_account`, and is the one exemption.
 - **The session does not change**: not who is signed in, its id or its CSRF token, and nothing is unlocked. A request
   made while connecting is marked (`PressroomAuthorizationRequestResolver.CONNECTING`), so Spring's `oauth2Login`
@@ -360,6 +379,9 @@ account with a password. `SsoConnections` holds the rules; `start?connect=1` ask
 `end_session_endpoint` of each realm the session used, staff before public, and to the login page (`SsoSignOut`).
 A password session, or one on Google directly (Google has no such endpoint), goes straight to the login page.
 
+- **Keycloak 26.8.4 asks nothing on the way** when the `id_token_hint` belongs to the realm session the browser has, or
+  that session is over already; an expired ID token is fine. It does ask "Do you want to log out?" when the browser has
+  since signed in to that realm anew, so the hint names another session, or when there is no hint.
 - **What is recorded decides, not what still counts.** The staff token comes from `SsoUnlock`, expired or not; the
   public one from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
   `SsoSignOut.PUBLIC_ID_TOKEN` when a staff or password sign-in replaced it in the same session.
@@ -371,8 +393,8 @@ A password session, or one on Google directly (Google has no such endpoint), goe
   after sign-out. The second address waits in the fresh anonymous session, used once. The path reads no parameter, so
   it is no open redirect.
 - **An address carries `id_token_hint`**: never log one. Those redirects are `no-store` and `no-referrer`. With a
-  Keycloak ID token of 1 to 2 KB the address stays far below the 8 KB that common proxies allow; more claims in the ID
-  token eat into that.
+  Keycloak ID token of 1.2 to 1.5 KB the address is 1.4 to 1.7 KB, far below the 8 KB that common proxies allow; more
+  claims in the ID token eat into that. Keycloak 26.8.4 itself took a request line of 32,000 bytes.
 
 ### Sign-out calls from the provider
 
@@ -556,5 +578,5 @@ provider. Sign-in changes the session id.
 
 Unit tests sit beside each class; `SsoConnectWiringTest` does the same for connecting and the merge; `SsoLoginWiringTest` drives the whole
 start-authorize-callback round trip with a signed ID token.
-Browser ITs: `SsoSignInIT`, against Keycloak 26 in `it-selenium`, at both
-context paths; see `browser-its.md`, "The IT harness cleans up by identity".
+Browser ITs, at both context paths against Keycloak in `it-selenium` (`browser-its.md`, "Keycloak"): `SsoSignInIT` for
+the reader sign-in; `TwoRealmSignInIT` for the unlock, connecting, signing out and the realms' sign-out calls.

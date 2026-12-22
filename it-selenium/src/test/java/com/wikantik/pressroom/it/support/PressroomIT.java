@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.WindowType;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -606,8 +607,8 @@ public abstract class PressroomIT {
     private static final String SSO_START_PATH = "/pressroom-ui/sso/start";
 
     /**
-     * Signs a reader in through the run's Keycloak (realm {@code pressroom-it}): starts a
-     * sign-in that returns to {@code returnTo} and completes it on the provider's form,
+     * Signs a reader in through the run's Keycloak (realm {@code accounts-it}): starts a
+     * sign-in that returns to {@code returnTo} and completes it on the form of google-it, the stand-in for Google,
      * returning once the provider's answer has replaced the page.
      *
      * <p>Needs {@code site.absoluteurl} pointed at {@link #baseUrl()}, since the callback
@@ -615,12 +616,52 @@ public abstract class PressroomIT {
      * read, so no class that changes it runs alongside. Shared by the classes that sign
      * readers in ({@code SsoSignInIT}, {@code CommentsIT} and others).
      *
-     * @param user     a username from pressroom-it-realm.json
+     * @param user     a username from google-it-realm.json
      * @param returnTo the path, context path included, the sign-in should land on
      */
     protected void signInWithKeycloak(String user, String returnTo) {
         openPath(SSO_START_PATH + "?return=" + encode(returnTo));
         new KeycloakLoginPage().signIn(user, KeycloakLoginPage.passwordOf(user));
+    }
+
+    /** The run's Keycloak as its administrator. */
+    protected static KeycloakAdmin keycloak() {
+        return KeycloakAdmin.INSTANCE;
+    }
+
+    /** Forgets this browser's session at one realm: the next visitor there is somebody new. */
+    protected static void forgetRealm(String realm) {
+        BrowserHealth.clearCookiesFor(KeycloakAdmin.realmUrl(realm) + "/");
+    }
+
+    /** Runs {@code work} while this browser cannot reach that realm; what the server reaches is unchanged. */
+    protected static void whileUnreachable(String realm, Runnable work) {
+        BrowserHealth.whileUnreachable(KeycloakAdmin.realmUrl(realm) + "/*", work);
+    }
+
+    /** Runs {@code work} in a second tab of this browser and comes back. The health recorder stays with the first. */
+    protected static void inAnotherTab(Runnable work) {
+        BrowserHealth.current().settle();
+        String firstTab = WebDriverRunner.getWebDriver().getWindowHandle();
+        Selenide.switchTo().newWindow(WindowType.TAB);
+        try {
+            work.run();
+        } finally {
+            WebDriverRunner.getWebDriver().close();
+            Selenide.switchTo().window(firstTab);
+            BrowserHealth.current().resume();
+        }
+    }
+
+    /** This browser's cookies for the Pressroom under test, whatever page it is on. */
+    protected static Map<String, String> pressroomCookies() {
+        return BrowserHealth.readCookies(baseUrl() + "/");
+    }
+
+    /** Signs the browser out here by forgetting its cookies alone: the server's sessions stay open. */
+    protected static void becomeAnotherBrowser() {
+        BrowserHealth.current().settle();
+        BrowserHealth.clearCookies();
     }
 
     /**

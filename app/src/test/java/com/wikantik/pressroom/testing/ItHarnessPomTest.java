@@ -101,6 +101,19 @@ class ItHarnessPomTest {
     }
 
     /**
+     * Keycloak shares the host's network, so it can post sign-out calls to the app. A password that is
+     * in this repository opens its administration, so it must listen on the loopback address alone. No
+     * browser test would notice the difference.
+     */
+    @Test
+    void keycloakListensOnTheLoopbackAddressAlone() {
+        String keycloak = children(plugin("io.fabric8", "docker-maven-plugin"), "configuration", "images", "image")
+                .stream().filter(image -> "${it.keycloak.image}".equals(childText(image, "name")))
+                .map(image -> descendantText(image, "cmd")).findFirst().orElseThrow();
+        assertTrue(keycloak.contains("--http-host=127.0.0.1 "), keycloak);
+    }
+
+    /**
      * Every container the build starts -- PostgreSQL, and Keycloak for the
      * SSO tests -- is named per run AND handed to the supervisor. pg-start
      * starts every image in the plugin's configuration, so a second image

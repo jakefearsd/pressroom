@@ -48,8 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code ?author}, and for a browser that last signed in with a password.
  *
  * <p>The suite's provider is its Keycloak (SSO is on for every class), so the
- * button reads "Continue with Keycloak" and carries the neutral mark, never
- * Google's G. <b>The SSO-off page is not driven here:</b> the packaged WAR
+ * button reads "Continue with Keycloak"; it leads straight to google
+ * ({@code sso.oidc.idp.hint}), as production's does, so it carries Google's G. <b>The SSO-off page is not driven here:</b> the packaged WAR
  * reads the SSO client once at startup and the suite runs one app with it
  * set, so turning it off would mean a second app; the SSO-off page is pinned
  * by {@code LoginPageSsoOffCharacterisationTest} and {@code LoginControllerTest}
@@ -85,7 +85,7 @@ class LoginPageIT extends PressroomIT {
         SelenideElement button = $("#ssoSignIn").shouldBe(visible).shouldHave(exactText("Continue with Keycloak"),
                 attribute("data-umami-event", "sign-in"), attribute("data-umami-event-via", "login-page"));
         button.$("svg.g-signin-mark").should(exist);
-        button.$("path[fill='#4285F4']").shouldNot(exist);
+        button.$("path[fill='#4285F4']").should(exist);
         String href = button.getAttribute("href");
         assertNotNull(href);
         assertEquals(contextPath() + SSO_START, URI.create(href).getPath(), href);

@@ -24,8 +24,11 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WrapsDriver;
 import org.openqa.selenium.devtools.DevTools;
 import org.openqa.selenium.devtools.HasDevTools;
+import org.openqa.selenium.devtools.v159.fetch.Fetch;
+import org.openqa.selenium.devtools.v159.fetch.model.RequestPattern;
 import org.openqa.selenium.devtools.v159.network.Network;
 import org.openqa.selenium.devtools.v159.network.model.Cookie;
+import org.openqa.selenium.devtools.v159.network.model.ErrorReason;
 import org.openqa.selenium.devtools.v159.page.Page;
 import org.openqa.selenium.devtools.v159.page.model.Frame;
 import org.openqa.selenium.devtools.v159.storage.Storage;
@@ -38,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -329,6 +333,35 @@ public final class BrowserHealth {
         devTools().send(Network.clearBrowserCookies());
     }
 
+    /**
+     * Forgets the cookies Chrome would send to {@code url} and keeps the others: signs the browser out of
+     * one Keycloak realm, whose cookies are on the realm's own path, and of nothing else.
+     */
+    static void clearCookiesFor(String url) {
+        for (Cookie cookie : devTools().send(Network.getCookies(Optional.of(List.of(url))))) {
+            devTools().send(Network.deleteCookies(cookie.getName(), Optional.empty(),
+                    Optional.of(cookie.getDomain()), Optional.of(cookie.getPath()), Optional.empty()));
+        }
+    }
+
+    /**
+     * Runs {@code work} while every request of this browser to an address matching {@code pattern}
+     * ({@code *} for anything) is refused, as if nothing listened there. The server under test is not affected.
+     */
+    static void whileUnreachable(String pattern, Runnable work) {
+        DevTools devTools = devTools();
+        // From another thread: the listener runs on the one that would have to deliver the command's answer.
+        devTools.addListener(Fetch.requestPaused(), paused -> CompletableFuture.runAsync(() ->
+                devTools.send(Fetch.failRequest(paused.getRequestId(), ErrorReason.CONNECTIONREFUSED))));
+        devTools.send(Fetch.enable(Optional.of(List.of(new RequestPattern(Optional.of(pattern),
+                Optional.empty(), Optional.empty()))), Optional.empty()));
+        try {
+            work.run();
+        } finally {
+            devTools.send(Fetch.disable());
+        }
+    }
+
     /** Unbinds the recorder from the calling thread; pairs with {@link #attach()}. */
     static void detach() {
         CURRENT.remove();
@@ -350,7 +383,17 @@ public final class BrowserHealth {
         return health;
     }
 
-    private void listen(DevTools devTools) {
+    /**
+     * Watches on after another tab was closed. Selenium drops its DevTools session when any tab goes, this
+     * one's or not; the listeners are the connection's and stay.
+     */
+    void resume() {
+        DevTools devTools = devTools();
+        devTools.createSessionIfThereIsNotOne();
+        enableRecording(devTools);
+    }
+
+    private static void enableRecording(DevTools devTools) {
         devTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty()));
 
@@ -358,10 +401,15 @@ public final class BrowserHealth {
         // resource is served a cached 200 and a genuine 404 introduced in between goes unseen.
         devTools.send(Network.setCacheDisabled(true));
 
+        devTools.send(Page.enable(Optional.empty()));
+    }
+
+    private void listen(DevTools devTools) {
+        enableRecording(devTools);
+
         // Page.frameNavigated is how a response gets attributed to the page that pulled it in.
         // Only the main frame counts - Pressroom's media-file editor uses iframes, and an iframe
         // navigation must not relabel the enclosing page.
-        devTools.send(Page.enable(Optional.empty()));
         devTools.addListener(Page.frameNavigated(), event -> {
             Frame frame = event.getFrame();
             if (frame.getParentId().isEmpty()) {
