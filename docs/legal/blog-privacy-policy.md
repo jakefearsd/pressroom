@@ -1,3 +1,6 @@
+<!-- Not published yet. It describes the sign-in account, so it goes out only when readers move to the realm "accounts"
+     (docker_deployment.md, "Two-realm sign-in", step 3). Set the effective date then, and remove this comment. -->
+
 # Privacy Policy
 
 **Effective:** November 2, 2026
@@ -41,7 +44,7 @@ The blog's own cookies:
 |---|---|---|---|
 | `JSESSIONID` | You sign in (including Google sign-in), or use another feature that needs a session (a signed-in reader loading the comment box) | Keeps your session, including being signed in | Until you close the browser; the server drops an idle session after 30 minutes. HttpOnly, Secure, SameSite=Lax |
 
-The sign-in server sets cookies of its own on auth.wikantik.com while you sign in. They keep that sign-in open between the wiki and the blogs, and end when you sign out or close the browser. It sets none on the blogs.
+The sign-in server sets cookies of its own on auth.wikantik.com while you sign in. They keep that sign-in open between the wiki and the blogs. Signing out ends it; closing the browser may not, because some of these cookies can stay until that sign-in runs out. It sets none on the blogs.
 
 Reading a blog or the site directory as a visitor does not set `JSESSIONID`; the public pages are built not to start a session.
 

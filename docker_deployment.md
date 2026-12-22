@@ -1031,7 +1031,7 @@ Developer notes: `docs/dev/sso.md`.
    `PRESSROOM_SSO_OIDC_CLIENT_ID` and `PRESSROOM_SSO_OIDC_CLIENT_SECRET`, then run
    `./deploy.sh`. The compose file does not change. The client secret goes
    only into `.env`: never into Configuration, a commit, a chat or a ticket.
-5. **Check it.** The login page shows "Sign in with Google", and the app
+5. **Check it.** The login page shows "Continue with Google", and the app
    log has the self-check's success line ("OIDC discovery reachable"):
 
    ```bash
@@ -1086,6 +1086,10 @@ All go into `.env` on the deploy host. `./deploy.sh` applies them.
 | `PRESSROOM_SSO_INTERNAL_OIDC_CLIENT_SECRET` | blank | the secret of `pressroom` in `internal` | unchanged |
 | `PRESSROOM_SSO_INTERNAL_OIDC_DISCOVERY_URI` | blank | `<Keycloak>/realms/internal` | unchanged |
 
+The two Keycloak secrets are files on the Keycloak host, in the suite's directory:
+`secrets/keycloak-client-pressroom-internal` for step 2 and
+`secrets/keycloak-client-pressroom-accounts` for step 3.
+
 The staff sign-in is off until all three of its values are set, and while the
 public sign-in is off. It is also off, with an ERROR in the log, when its
 discovery address is the public sign-in's or Google's.
@@ -1109,6 +1113,9 @@ discovery address is the public sign-in's or Google's.
   Google's own ID for the person: by it Pressroom finds the account a reader
   already has, and an unlock needs it. Without `auth_time` nobody can connect a
   sign-in. The client scope `basic` writes it.
+- **`google_sub` editable by administrators only**, in the user profile of both
+  realms. Pressroom believes it, so a person who could write someone else's Google
+  ID there would sign in to that person's account.
 - **Keycloak reaches Pressroom's back-channel address** through its public name.
   From the Keycloak host:
 
@@ -1121,20 +1128,49 @@ discovery address is the public sign-in's or Google's.
   front refuses the call. Not yet tried through the tunnel.
 
 The suite's `bin/keycloak-products.py` sets all of this up; `--check` says what
-differs.
+differs, who may edit `google_sub` included.
+
+**Do not rebuild a realm lightly.** It gives everyone a new subject, by which
+Pressroom knows them. Readers are found again by their Google ID. Whoever connected
+that sign-in in Profile signs in with the password, disconnects it and connects it
+again; until then an administrator cannot unlock.
 
 #### Step 1: ship with today's Google settings
 
-1. Leave the four new variables blank, and deploy as usual ([Upgrades](#upgrades)).
+1. **Before deploying, look for an administrator without a password.** From this
+   release on, a session signed in with Google has a reader's rights when the
+   account is an administrator's, so such a person would be locked out:
+
+   ```bash
+   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   SELECT u.username FROM pressroom_user u JOIN userrole r ON r.username = u.username
+   WHERE u.sso_subject IS NOT NULL AND r.rolename = 'admin';
+   SQL
+   ```
+
+   It should return no rows. For each row, give that person a second account, with a
+   password and the administrator role, and sign in with it once. Then take the
+   administrator role from the account in the list. Such an account cannot be given a
+   password.
+2. Leave the four new variables blank, and deploy as usual ([Upgrades](#upgrades)).
    The migration `V070` runs by itself.
-2. **Check:** the log has "OIDC discovery reachable" once. The login page shows
-   "Sign in with Google" and no "Staff sign-in". A reader from before the release
+3. **Check:** the log has "OIDC discovery reachable" once. The login page shows
+   "Continue with Google" and no "Staff sign-in". A reader from before the release
    signs in and finds their account, with the same name and comments.
 
-**Going back:** deploy the previous release. It ignores the new table, and every
-reader keeps their Google identity in the columns that release reads.
+**Going back, in step 1 only:** deploy the previous release. It ignores the new table,
+and every reader keeps their Google identity in the columns that release reads.
+
+**From step 2 on, go back by settings, not by release.** Undo step 3's settings first,
+then step 2's, each as its own "Going back" says. Only then start an older release. An
+older release knows nothing of `accounts` as a second name for the same person, nor of
+what was connected. On it, anyone who connected a sign-in or merged a reader account
+signs in with the password: Google would give them a new reader account.
 
 #### Step 2: turn on the staff sign-in through `internal`
+
+Before it, jakemon's alert `BackofficeKeycloakDown` becomes critical. From here on,
+Keycloak being down closes the staff sign-in.
 
 1. Run `keycloak-products.py` in the suite. Give each administrator an account in
    `internal` with the email address of their Google account.
@@ -1160,6 +1196,9 @@ reader keeps their Google identity in the columns that release reads.
    page, `<Keycloak>/realms/internal/account/`. The next admin page asks for the
    unlock again, and the log says "Signed out at the staff realm".
 
+From now on authors, too, see "Connect Google sign-in" in Profile. It connects the public
+sign-in, which is still Google itself.
+
 **If connecting ends in "failed"**, the log line on `pressroom.sso` names the
 reason. "not a fresh sign-in" means that `auth_time` is missing or old. "no Google
 id" means that `google_sub` is missing: sign in to that realm with Google once
@@ -1176,8 +1215,18 @@ directions there**: signing out of the wiki ends the realm's session, and ending
 the realm's session signs the person out of the wiki. Readers have one account
 for both sites from here on.
 
+**The `google_sub` mapper must be in `accounts` before the wiki goes live there**
+(`keycloak-products.py`). Otherwise end all sessions of `accounts` before the switch.
+The realm copies the Google ID only when a person comes from Google, and a session
+opened before the mapper goes on without it for up to 30 days. Such a reader is not
+signed in: the login page asks them to try again, and the next attempt goes to Google,
+which fills it in.
+
 1. Publish the privacy policy that describes the sign-in account
-   (`docs/legal/blog-privacy-policy.md`) at the same time, not before.
+   (`docs/legal/blog-privacy-policy.md`) at the same time, not before. Set its
+   "Effective" date to that day, and remove the comment at its top. Before publishing,
+   check the `Set-Cookie` lines of a real sign-in at `<Keycloak>` (the browser's network
+   view) against what it says of the sign-in server's cookies.
 2. Copy `.env` first: going back needs Google's client ID and secret. Leave that
    client in the Google console.
 3. Set the public variables as in the table and run `./deploy.sh`. Readers who were
@@ -1656,7 +1705,9 @@ never touches the old cluster, exits non-zero and prints the rollback. The old
 cluster's directory (`/var/lib/postgresql/18/docker` in the volume) is **never
 modified or deleted by the script**.
 
-**Rollback** is redeploying the previous release (the `.bak-<stamp>` files
+**Rollback** is redeploying the previous release. With the staff sign-in or the realm
+`accounts` in use, undo their settings first (see
+[Two-realm sign-in](#two-realm-sign-in-keycloak), "From step 2 on"). To redeploy it, use (the `.bak-<stamp>` files
 `upgrade.sh` kept, then `./deploy.sh`, or `./upgrade.sh <previous version>`):
 its compose file runs PostgreSQL 18, which starts happily on a volume that also
 holds a `19/` directory, on the pre-upgrade data. Anything written after the

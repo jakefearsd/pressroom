@@ -42,7 +42,12 @@ Code: `ui/core/security/sso/`, `business/sso/`, `boot/SsoConfig.java`, `boot/Sec
 **Discovery is lazy.** `LazyOidcClientRegistrationRepository` builds a registration on first use: three attempts, a
 cached success, never blocking startup. No failure is cached: the sign-in answers `unavailable`, and the next one tries
 again. `OidcDiscoverySelfCheck` asks each configured provider once the application is up, on a thread of its own, and
-only logs: INFO "OIDC discovery reachable" on success.
+only logs: INFO "OIDC discovery reachable" on success. The metadata must name the issuer that was asked
+(`SsoHttp.discover`), or a provider could have another's tokens believed.
+
+**Every call to a provider is given up after a few seconds** (`SsoHttp`; the keys and `LogoutTokens` 2 seconds): discovery,
+the token, the user info and the keys. Spring's defaults wait for half a minute or for ever. `SsoTimeoutsTest` runs the
+production wiring against a server that never answers. A new call belongs in `SsoHttp`.
 
 **The log** is the logger `pressroom.sso`, in `pressroom.log` and on the console (`LogRoutingTest`), so `docker compose
 logs app` shows it. One INFO per sign-in, one WARN per refusal or failure with its code and reason, both usernames of a
@@ -59,7 +64,7 @@ merge. Never an email address, a token or a secret; a cause is named by its clas
 4. `ReaderOidcUserService` hands the claims to `ReaderAccounts.signIn`. The principal (`PressroomOidcUser`) has the
    **Pressroom username** as its name and the account's stored roles as authorities. Nothing in a token grants a role.
 5. `SsoSuccessHandler` redirects to the return path, or to `/`. `SsoFailureHandler` goes to the login page with
-   `?sso=failed` or `?sso=refused`.
+   `?sso=failed`, `?sso=refused` or `?sso=no_google_id`.
 
 - **A sign-in starts on the Absolute URL's host.** On any other scheme, host or port, the start first redirects to
   itself there, before touching the session. The provider returns the browser to the Absolute URL's host, where a
@@ -72,6 +77,13 @@ merge. Never an email address, a token or a secret; a cause is named by its clas
 - **The password form returns too.** `login.rol?return=` puts an acceptable path into the hidden field `return` and into
   the provider button. `ReturnPathLoginSuccessHandler` prefers it to the saved request, else `login-redirect.rol`.
 - There is no remember-me for a provider's sign-in.
+- **A refused sign-in leaves the browser signed in at the provider**, and the next click would bring the same person back.
+  So the refusal carries the ID token (`RefusedAtHome`), which is kept for signing out, and marks the session
+  (`PressroomAuthorizationRequestResolver.ASK_WHO`): the next public sign-in from it sends `prompt=login`, or
+  `select_account` to Google itself. The mark is used up by that one request, and nothing retries by itself, so there is
+  no loop. A sign-in that was cancelled or failed is no refusal and does neither.
+- **Every public and password sign-in drops the unlock the session holds** (`SsoUnlock.forget`, beside
+  `SsoSignOut.forget`): it may be another person's. A staff sign-in replaces it. A new way of signing in calls both.
 
 ## Which account an identity belongs to
 
@@ -86,6 +98,10 @@ account and it has no password (`User.isSsoBound`). A password account may hold 
 - **First match wins** (`ReaderAccounts`): the token's issuer and subject; else the Google id under
   `https://accounts.google.com`; else a new reader. The Google id (`ReaderClaims.googleSubject`) is `sub` from Google
   itself and the claim `google_sub` from any other provider. Blank, not a string or over 255 characters counts as absent.
+- **Where the hint is `google`, nobody new is made without a Google id** (`ReaderAccounts.NO_GOOGLE_ID`): it may be a
+  reader who is known by it, and a new account would be their second. The realm copies the id only on the way from
+  Google, so a session older than its mapper lacks it. The login page says so (`no_google_id`), and the next attempt asks
+  the realm for a fresh sign-in, which fills it in. An account found by its own pair signs in without one.
 - **The account found gains the rows it lacks**, in the same transaction and only when it was not refused: the token's
   pair, and Google's when it has none and no other account holds it. A new reader gets both, and **Google's pair in the
   columns**. So going back to Google as the provider, or to a release without the table, still finds every reader.
@@ -134,15 +150,25 @@ An administrator who signs in through a provider has a reader's rights until the
 | Sign-in | Runs as |
 |---|---|
 | password, remember-me | itself |
-| public, account without the global `admin` action | itself, less any role revoked since the sign-in; a role granted since is not added |
-| public or staff, administrator, `SsoUnlock` for that username under 10 hours old, and the account still holds a row at the staff issuer | the account's current roles |
+| public or staff, account with a password that does not hold that identity (an administrator's staff sign-in goes by its unlock alone) | `LimitedAuthentication` |
+| public or staff, account without the global `admin` action | itself, less any role revoked since the sign-in; a role granted since is not added |
+| public or staff, administrator, `SsoUnlock` for that username under 10 hours old, and the account still has the connection that gave it | the account's current roles |
 | public or staff, administrator, otherwise | `LimitedAuthentication`: same principal and details, authority `reader` |
 | any other type, or roles or rows that cannot be read | `LimitedAuthentication` |
 
 - **Two filters apply it**: `SessionRightsFilter` (UI chain, after `CredentialStampFilter`) and `ApiSessionAuthFilter`,
   whose 401 for a limited session is `session.limited`. The result is for the request only. **Never set it on the
   context in place**: that context is the object the session holds, so the change would be saved. Put a new one there.
-- **Disconnecting the staff sign-in ends every unlock it gave**, at each session's next request.
+- **A limited session reaches only a handler that asks for no weblog and for at most the global `comment` action.** The
+  interceptor refuses it everything else, whatever the account may do.
+- **Disconnecting the staff sign-in ends every unlock it gave**, at each session's next request, and connecting again
+  brings none back, the same identity or another. `SsoUnlock` records the staff subject and the row's `created`, and the
+  row must still have exactly that value. It is the database's clock, so it is **compared for equality only, never with a
+  time from here**: a small skew cannot matter.
+- **Disconnecting the public sign-in limits the sessions it signed in**, for an account with a password. One without
+  cannot disconnect, and is not asked. Every public sign-in writes its row before it succeeds
+  (`ReaderAccounts.recordIdentities`), an account found by the columns included, so nobody is limited for a missing row.
+  Connecting the same public identity again gives such a session its rights back.
 - **`checkPermission` answers for the account and ignores all this.** Code that *allows* something also asks
   `SessionRights.currentIsLimited()`: `PressroomHandlerInterceptor`, `WeblogEditors` (drafts, private media,
   `?skipCache`) and `CommentsController` (no badge, no reply, a reader's trust rule). `LimitedSessionSweepTest` sweeps
@@ -183,7 +209,7 @@ Three refusals happen on Keycloak's own error page, which does not lead back. No
 | Keycloak says | Why | What the person does |
 |---|---|---|
 | "User ... does not exist. Please contact your administrator." | The staff realm does not know that Google account | Opens Pressroom again and uses the right Google account, or asks for an account in `internal` |
-| "You are already authenticated as different user", or "Unexpected error when authenticating with identity provider" | Another person's session is open in that realm in this browser (they signed out at Google alone, or share it) | Signs out of the realm itself, on its account page, and starts again. Otherwise it repeats until that session has been idle for 30 minutes |
+| "You are already authenticated as different user", or "Unexpected error when authenticating with identity provider" | Another person's session is open in that realm in this browser (they signed out at Google alone, or share it) | Signs out of the realm itself, on its account page, and starts again. Otherwise it repeats until that session ends: after 30 idle minutes in `internal`, after 14 idle days in `accounts` |
 | "Unexpected error", or a question whether to link to an existing account | Two first sign-ins of one person at the same moment | Starts again; the first one made the account |
 
 An unlock asks for no fresh sign-in, so in the second case the realm answers with the person it has, Pressroom refuses,
@@ -250,8 +276,9 @@ sign-in can take the other with it. Profile says so before the person confirms:
 | Disconnected | Goes too | In the API |
 |---|---|---|
 | The public one | Google's row, and with it the staff sign-in: a public sign-in finds the account through Google's row, and an unlock needs it | `disconnectsStaff` |
-| The staff one, public provider Keycloak | Google's row, unless a public one is connected | |
+| The staff one, public provider `accounts`, with a row there | Nothing | |
 | The staff one, public provider Google itself | Google's row, which is the public sign-in, unless a sign-in at a third issuer is held | `disconnectsPublic` |
+| The staff one, public provider `accounts`, no row there yet | Google's row, by which the public sign-in found the account; it stops working | `disconnectsPublic` |
 
 ## Signing out
 
@@ -260,12 +287,15 @@ sign-in can take the other with it. Profile says so before the person confirms:
 session that visited none, or Google directly (which has no such endpoint), goes straight to the login page.
 
 - **A visit counts, not what came of it.** `SsoCeremonyFilter.person` keeps every ID token that checked out, before
-  anything can refuse the unlock, staff sign-in or connection. Each signs the browser in at that realm, and left open
+  anything can refuse the unlock, staff sign-in or connection, and `SsoFailureHandler` that of a refused public sign-in.
+  Each signs the browser in at that realm, and left open
   there, the next person could click "Staff sign-in". So connecting from a password session counts too. After a refused
   staff sign-in the token stays in the anonymous session, for `logout.rol` or for whoever signs in there next.
-- **One token for each realm, the latest** (`SsoSignOut.keep`), since a realm has one session with a browser. The public
-  one is the stored sign-in's (`StoredSignIn`, never the request's `LimitedAuthentication`), or the kept one when a staff
-  or password sign-in replaced it. They grant nothing.
+- **One token for each realm, the latest** (`SsoSignOut.keep`), since a realm has one session with a browser. The
+  stored sign-in's own (`StoredSignIn`, never the request's `LimitedAuthentication`) is used only when none is kept. They
+  grant nothing.
+- **"Delete my account" signs out there too** (`AccountController`). It asks for the addresses before the account and the
+  session go. If they cannot be had, or the redirect fails, the account is deleted all the same.
 - **The staff token is dropped when the realm says that its session is over** (`SsoSignOut.staffSessionOver`), so a later
   sign-out does not go there for nothing. Only when the `sid` is the same, and under the session's lock, so a newer one
   stays. The index below has no session that only connected, so such a one keeps its token and makes one needless visit.
@@ -299,7 +329,7 @@ discovered yet).
 - **The signed token is the whole credential**, so the two exact POST paths are exempt from CSRF
   (`SsoPaths.isBackChannelLogout`). `LogoutTokens` checks it: that realm's own keys, public-key algorithms only, `iss`,
   `aud`, `exp`, `iat` no more than 5 minutes ago, the logout event, a `sub` or `sid`, no `nonce`, and a `typ` that is
-  absent, `JWT` or `logout+jwt`. A replayed one can only end the same sessions again, so none is remembered.
+  absent, `JWT`, `logout+jwt` or `application/logout+jwt`. A replayed one can only end the same sessions again, so none is remembered.
 - **The body is read by the filter alone, up to 16 KB.** `SpringFirewallExceptionFilter` reads every other form, which
   would buffer 10 MB and leave nothing to read; it skips these paths. A new filter ahead of security must not call
   `getParameter` on them either (`SsoSessionIndexContainerTest`).
@@ -334,7 +364,8 @@ Everything here shows only when `SsoSettings.enabled()` (`LoginPageSsoOffCharact
   in a JS string. The browser suite's Keycloak has the hint, so its pages say Keycloak and show the G.
 - **The sign-in page.** `Login.jsp` shows `#ssoSignIn` first, then the password form inside `details#authorSignIn`, open
   after an error, with `?author`, or when `localStorage["pressroom.authorSignIn"]` is `"1"`. The staff link is under it
-  when the staff sign-in is on. The layout prints `pageTitle` as a message code with itself as the fallback.
+  when the staff sign-in is on. The layout prints `pageTitle` as a message code with itself as the fallback, and
+  does not escape it, so **the site's name in it must be escaped first**.
   `LoginPageReaderFirstTest` reads the JSP's source through `LoginJsp`; `LoginPageIT` drives it.
 - **Blog pages.** The showGoogleSignIn macro (`weblog.vm`) emits one link, `a.g-signin[data-sign-in-return]`. One script in
   the head (the showGoogleSignInAssets macro) adds the page's path to every such link once the page has parsed, only on
@@ -413,6 +444,7 @@ authors included.
   (`docs/dev/comments.md`, "The reader's account page") and the blog pages'
   Save, Follow, rows, read marks, signed-in Places and "You" menu
   (`docs/dev/audience-and-analytics.md`, "Reader state").
+
 ## Hazards
 
 - **`SecurityConfig` sets `http.authenticationManager(...)` on the UI chain, which hides the providers `oauth2Login()`
