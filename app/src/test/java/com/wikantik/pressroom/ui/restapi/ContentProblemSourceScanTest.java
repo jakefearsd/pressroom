@@ -31,7 +31,8 @@ class ContentProblemSourceScanTest {
 
     /** The files the task covers, relative to {@code ui/restapi/}. */
     private static final List<String> FILES = List.of(
-            "v1/EntriesApi.java", "v1/EntriesWriteApi.java", "v1/EntryContent.java", "v1/EntryEdits.java",
+            "v1/EntriesApi.java", "v1/EntriesWriteApi.java", "v1/EntryWriteRules.java", "v1/EntryTags.java",
+            "v1/EntryContent.java", "v1/EntryEdits.java",
             "v1/EntryFields.java", "v1/EntryImports.java", "v1/RevisionedContent.java", "v1/PagesApi.java",
             "v1/PageContent.java", "v1/BaseApiController.java", "ColumnLimits.java", "dto/EntryDtos.java",
             "dto/PageDtos.java", "dto/SeoFields.java", "dto/ClearFields.java");
@@ -184,7 +185,7 @@ class ContentProblemSourceScanTest {
 
     @Test
     void theScanFoundEveryFileTheTaskCovers() throws IOException {
-        assertEquals(15, FILES.size());
+        assertEquals(17, FILES.size());
         for (String file : FILES) {
             assertTrue(Files.exists(path(file)), file + " was not found");
             assertFalse(code(file).isBlank(), file + " is empty");

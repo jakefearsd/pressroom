@@ -17,8 +17,6 @@
  */
 package com.wikantik.pressroom.business.search.lucene;
 
-import java.io.File;
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.util.HashMap;
@@ -41,7 +39,6 @@ import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
-import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -68,7 +65,8 @@ import static org.mockito.Mockito.when;
  * These are characterisation tests, written against the existing behaviour
  * and expected to pass as soon as they were written.
  *
- * <p>Every write operation re-fetches its entry or weblog before touching the
+ * <p>Every write operation but the removal of an entry (which goes by id)
+ * re-fetches its entry or weblog before touching the
  * index (it may run on another thread, holding a detached object). When that
  * re-fetch fails, the operation must give up without writing: a rebuild or a
  * removal that carried on with what it had would delete documents it has no
@@ -113,9 +111,7 @@ class IndexWriteOperationFailureTest {
         }).when(inline).executeInForeground(any(Runnable.class));
         when(pressroom.getThreadManager()).thenReturn(inline);
 
-        manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
+        manager = new LuceneIndexManager(pressroom, indexDir.toString());
         manager.initialize();
 
         blog = new Weblog();
@@ -124,13 +120,14 @@ class IndexWriteOperationFailureTest {
     }
 
     @Test
-    void aRemovalWhoseReFetchFailsLeavesTheDocumentIndexed() throws Exception {
+    void aRemovalNeedsNoDatabaseReadSoADatabaseErrorCannotLeaveTheDocumentIndexed() throws Exception {
         WeblogEntry entry = indexed("remove-1");
         when(entries.getWeblogEntry("remove-1")).thenThrow(new WebloggerException("database down"));
 
         manager.removeEntryIndexOperation(entry);
 
-        assertTrue(indexedDocs().containsKey("remove-1"));
+        assertFalse(indexedDocs().containsKey("remove-1"),
+                "a deleted entry's document goes by id; the database failing must not keep it in search");
     }
 
     @Test
@@ -179,7 +176,7 @@ class IndexWriteOperationFailureTest {
         WeblogEntry entry = entry("add-refetch-fails");
         when(entries.getWeblogEntry("add-refetch-fails")).thenThrow(new WebloggerException("database down"));
 
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
 
         assertFalse(indexedDocs().containsKey("add-refetch-fails"));
         indexed("after-the-failed-add");
@@ -213,7 +210,7 @@ class IndexWriteOperationFailureTest {
         WeblogEntry entry = indexed("unchecked-1");
         when(entries.getWeblogEntry("unchecked-1")).thenThrow(new PersistenceException("connection reset"));
 
-        manager.removeEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
 
         assertFalse(manager.getWriteLock().isLocked(),
                 "a failed write must release the write lock");
@@ -285,7 +282,7 @@ class IndexWriteOperationFailureTest {
         page.setStatus(com.wikantik.pressroom.pojos.WeblogPage.PubStatus.PUBLISHED);
         when(pressroom.getWeblogPageManager().getPage("broken-page")).thenReturn(page);
 
-        try (LogLines logs = LogLines.of(ReIndexPageOperation.class)) {
+        try (LogLines logs = LogLines.of(IndexDocuments.class)) {
             assertDoesNotThrow(() -> manager.reindexPage(page));
 
             assertTrue(logs.at(org.apache.logging.log4j.Level.WARN).stream()
@@ -305,7 +302,7 @@ class IndexWriteOperationFailureTest {
 
     private void index(WeblogEntry entry) throws Exception {
         when(entries.getWeblogEntry(entry.getId())).thenReturn(entry);
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
     }
 
     private WeblogEntry entry(String id) {
@@ -344,9 +341,4 @@ class IndexWriteOperationFailureTest {
         return docs;
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
 }

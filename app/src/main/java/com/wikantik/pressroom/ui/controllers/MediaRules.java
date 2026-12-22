@@ -29,7 +29,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 /**
  * What a media-folder name and a media-file name must satisfy, shared by the
  * media screens and the media API (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 3). The rules touch no
+ * 2026-11-20-jsp-rules-and-view-models-design). The rules touch no
  * screen: each returns a {@link RuleViolation}, or null when the value
  * passes. Folder names are path segments under the weblog's upload root, so
  * a name holds no slash (one leading slash is dropped) and may not be the

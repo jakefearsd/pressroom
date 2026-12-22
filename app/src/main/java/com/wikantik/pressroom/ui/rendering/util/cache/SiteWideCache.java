@@ -67,7 +67,7 @@ public final class SiteWideCache implements CacheHandler {
      * anything ({@link #version()}) and is stored with it, and an entry from
      * an older version is never served: an author's save clears this cache
      * eagerly, and a render that read the old data before the clear but was
-     * stored after it used to survive it (code review, 2026-11-03).
+     * stored after it used to survive it.
      */
     private final AtomicLong invalidations = new AtomicLong();
 
@@ -283,7 +283,7 @@ public final class SiteWideCache implements CacheHandler {
         if(feedRequest.getPage() > 0) {
             // ?page=N is a different list of entries (FeedModel pages by it);
             // without it an anonymous ?page=9999 cached an empty feed over the
-            // real one (code review, 2026-11-03)
+            // real one
             key.append("/page=").append(feedRequest.getPage());
         }
 

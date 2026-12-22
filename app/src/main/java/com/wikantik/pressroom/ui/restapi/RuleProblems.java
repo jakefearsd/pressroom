@@ -16,7 +16,7 @@ import com.wikantik.pressroom.ui.controllers.WeblogSettingsRules;
  * (WeblogCreationRules, WeblogSettingsRules) give each violation a reason:
  * each reason is one meaning, and the switch over it is exhaustive, so a new
  * reason does not compile until it has a code (spec
- * 2026-11-20-api-contract-design, Task 3). A code's English with the
+ * 2026-11-20-api-contract-design). A code's English with the
  * violation's args is the violation's {@code detail}, word for word.
  */
 public final class RuleProblems {

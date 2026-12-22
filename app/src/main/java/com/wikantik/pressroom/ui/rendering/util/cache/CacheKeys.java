@@ -63,7 +63,7 @@ final class CacheKeys {
             if (pageRequest.getWeblogPageName() != null) {
                 // /page/<name>?entry=x renders the named template, not the
                 // permalink: without this the theme's stylesheet could be
-                // cached over a post (code review, 2026-11-03)
+                // cached over a post
                 key.append("/page/").append(encode(pageRequest.getWeblogPageName()));
             }
         } else {

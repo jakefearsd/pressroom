@@ -207,8 +207,7 @@ class JPAWeblogMenuManagerImplTest {
         WebloggerException failure = assertThrows(WebloggerException.class,
                 () -> manager.replaceMenu(blog, List.of(item(MenuKind.POSTS, null, null, null, null))));
         assertTrue(failure.getMessage().contains("locked"), failure.getMessage());
-        verify(strategy).lockUntilCommit(JPAWeblogMenuManagerImpl.LOCK_PREFIX + blog.getId(),
-                JPAWeblogMenuManagerImpl.LOCK_TIMEOUT_SECONDS);
+        verify(strategy).lockUntilCommit("weblog_menu_item:" + blog.getId(), 10);
         verify(strategy, never()).getNamedUpdate(any());
         verify(strategy, never()).store(any());
         verifyNoInteractions(tier);

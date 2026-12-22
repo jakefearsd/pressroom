@@ -21,7 +21,6 @@ package com.wikantik.pressroom.business.jpa;
 import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.Date;
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import org.slf4j.Logger;
@@ -33,7 +32,6 @@ import com.wikantik.pressroom.business.runnable.ThreadManagerImpl;
 import com.wikantik.pressroom.business.runnable.PressroomTask;
 import com.wikantik.pressroom.business.runnable.StartWindow;
 import com.wikantik.pressroom.pojos.TaskLock;
-
 
 /**
  * JPA implementation of the TaskLockManager interface.
@@ -47,7 +45,6 @@ public class JPAThreadManagerImpl extends ThreadManagerImpl {
 
     private final JPAPersistenceStrategy strategy;
 
-
     public JPAThreadManagerImpl(Weblogger weblogger, JPAPersistenceStrategy strat) {
         super(weblogger);
 
@@ -55,7 +52,6 @@ public class JPAThreadManagerImpl extends ThreadManagerImpl {
 
         this.strategy = strat;
     }
-
 
     /**
      * Try to aquire a lock for a given PressroomTask.
@@ -133,7 +129,6 @@ public class JPAThreadManagerImpl extends ThreadManagerImpl {
         return false;
     }
 
-
     /**
      * Try to release the lock for a given PressroomTask.
      */
@@ -150,11 +145,7 @@ public class JPAThreadManagerImpl extends ThreadManagerImpl {
             }
 
         } catch (WebloggerException ex) {
-            if (log.isDebugEnabled()) {
-                log.debug("Error getting TaskLock", ex);
-            } else {
-                log.warn("Error getting TaskLock, enable debug for more info");
-            }
+            log.warn("Could not read the lease of task {} to release it", task.getName(), ex);
             return false;
         }
 
@@ -173,38 +164,22 @@ public class JPAThreadManagerImpl extends ThreadManagerImpl {
             }
 
         } catch (Exception e) {
-            if (log.isDebugEnabled()) {
-                log.debug("Error releasing lease", e);
-            } else {
-                log.warn("Error releasing lease, enable debug for more info");
-            }
+            log.warn("Could not release the lease of task {}; it stays held until it expires", task.getName(), e);
             return false;
         }
 
         return false;
 
     }
-    
-    
-    /**
-     * @inheritDoc
-     */
+
     @Override
     public TaskLock getTaskLockByName(String name) throws WebloggerException {
         // do lookup
         TypedQuery<TaskLock> q = strategy.getNamedQuery("TaskLock.getByName", TaskLock.class);
         q.setParameter(1, name);
-        try {
-            return q.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return q.getSingleResultOrNull();
     }
 
-    
-    /**
-     * @inheritDoc
-     */
     @Override
     public void saveTaskLock(TaskLock data) throws WebloggerException {
         this.strategy.store(data);

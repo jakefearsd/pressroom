@@ -32,6 +32,9 @@ import jakarta.persistence.Query;
  */
 final class JpqlParameters {
 
+    /** Written after a LIKE whose pattern came through {@link #likeLiteral}. */
+    static final String LIKE_ESCAPE = " ESCAPE '!'";
+
     private final List<Object> values = new ArrayList<>();
 
     /** Records the value and returns its placeholder, {@code ?n}. */
@@ -70,6 +73,14 @@ final class JpqlParameters {
         for (int i = 0; i < values.size(); i++) {
             query.setParameter(i + 1, values.get(i));
         }
+    }
+
+    /**
+     * {@code value} for use inside a LIKE pattern, its own wildcards made
+     * ordinary characters; the condition must end with {@link #LIKE_ESCAPE}.
+     */
+    static String likeLiteral(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /** Pages the query: no first result for offset 0, no cap for a maximum of -1. */

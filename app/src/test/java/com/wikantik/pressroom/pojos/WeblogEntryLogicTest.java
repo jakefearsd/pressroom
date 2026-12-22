@@ -79,7 +79,7 @@ class WeblogEntryLogicTest {
     /**
      * The separator is a site setting, and it is runtime-settable. The entity
      * no longer reads it: the manager that builds anchors
-     * ({@code JPAWeblogEntryManagerImpl.createAnchor}) reads it per call and
+     * ({@code WeblogEntryManager.createAnchor}) reads it per call and
      * passes it in, which is what keeps a change visible without a restart.
      * Here the pojo simply honours whatever it is given.
      *

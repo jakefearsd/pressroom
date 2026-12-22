@@ -43,7 +43,7 @@ import org.commonmark.renderer.html.HtmlRenderer;
  * Turns an entry's markdown into HTML.
  *
  * <p>Every entry is markdown. There is no per-entry format flag and no second
- * format to fall back to: {@code WeblogEntry.render()} calls this
+ * format to fall back to: {@link EntryRenderer} calls this
  * unconditionally, and the column that once expressed an alternative was
  * dropped in V009 so the invariant cannot drift back into a convention.
  *
@@ -53,14 +53,14 @@ import org.commonmark.renderer.html.HtmlRenderer;
  * <ul>
  * <li><b>Raw HTML passes through</b> ({@code escapeHtml=false}, commonmark's
  *     default). Authors paste embed snippets and hand-written markup into
- *     posts, and shortcodes expand into HTML immediately after this step, so
+ *     posts, and shortcodes have already expanded into HTML by this step, so
  *     escaping here would leave both visible as source text. This is NOT a
  *     security decision: {@code HTMLSanitizer} still runs last on the combined
  *     output, and it -- not commonmark -- is the XSS boundary.</li>
- * <li><b>It runs before shortcode expansion.</b> The shortcodes emit
- *     {@code <figure>}/{@code <div>} blocks; feeding those through a markdown
- *     parser afterwards would reflow and mangle them. See
- *     {@code WeblogEntry.render}.</li>
+ * <li><b>It runs after shortcode expansion.</b> Markdown first would escape
+ *     the quotes in a shortcode's attributes, and the expander would no longer
+ *     recognise it. The HTML a shortcode emits comes through here unchanged.
+ *     See {@link EntryRenderer}.</li>
  * <li><b>Extensions are fixed, not configurable.</b> Tables, strikethrough and
  *     autolink are what a travel or photography post actually uses, and GitHub
  *     alerts and heading ids are what a technical one does; making the

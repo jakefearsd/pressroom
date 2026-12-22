@@ -63,20 +63,10 @@ public class ReIndexPageOperation extends WriteToIndexOperation {
 
     @Override
     protected void write(IndexWriter writer) throws IOException {
-        writer.deleteDocuments(IndexUtil.document(FieldConstants.KIND_PAGE, pageId));
-        Document doc = IndexDocuments.isIndexable(page) ? documentOrNull(page) : null;
+        writer.deleteDocuments(IndexUtil.document(DocumentKind.PAGE, pageId));
+        Document doc = IndexDocuments.isIndexable(page) ? IndexDocuments.pageOrNull(manager, page) : null;
         if (doc != null) {
             writer.addDocument(doc);
-        }
-    }
-
-    /** The page's document, or null (logged) when it cannot be built: the page is then left out, as in a rebuild. */
-    private Document documentOrNull(WeblogPage page) {
-        try {
-            return IndexDocuments.page(manager, page);
-        } catch (RuntimeException e) {
-            log.warn("Could not index page {}; it is left out of the index", pageId, e);
-            return null;
         }
     }
 }

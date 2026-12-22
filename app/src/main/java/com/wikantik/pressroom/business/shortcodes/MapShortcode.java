@@ -27,9 +27,9 @@ import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.commons.text.StringEscapeUtils;
+import com.wikantik.pressroom.business.GeoPoint;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.pojos.MediaFile;
-import com.wikantik.pressroom.pojos.MediaFileDirectory;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.util.HTMLSanitizer;
@@ -100,18 +100,13 @@ public class MapShortcode implements ShortcodeHandler {
     }
 
     /**
-     * Shared with the pin collector below, which registers a second handler
-     * under the same name and would otherwise have to invent a card of its own.
+     * Shared with the pin collector below, which {@linkplain ShortcodeExpander#walk walks}
+     * the text with a second instance of this handler and so needs no card of its own.
      */
     private static final ShortcodeCard CARD = ShortcodeCard.snippet(
             "map", "shortcode.map.label",
             "[map zoom=\"12\"]\n[pin lat=\"48.8584\" lng=\"2.2945\" label=\"Eiffel Tower\"]\n"
                     + "[pin lat=\"48.8606\" lng=\"2.3376\" label=\"Louvre\"]\n[/map]");
-
-    @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
 
     /** Reports a failed directory lookup to {@code reads}: a render that could not look is not kept. */
     @Override
@@ -145,7 +140,7 @@ public class MapShortcode implements ShortcodeHandler {
         if (center != null) {
             html.append(" data-center=\"").append(center).append('"');
         }
-        int zoom = parsePositiveInt(attributes.get("zoom"));
+        int zoom = ShortcodeSyntax.positiveInt(attributes.get("zoom"));
         if (zoom > 0) {
             html.append(" data-zoom=\"").append(zoom).append('"');
         }
@@ -267,37 +262,18 @@ public class MapShortcode implements ShortcodeHandler {
         if (weblog == null) {
             return null;
         }
-        List<MapPins.Pin> pins;
-        try {
-            MediaFileDirectory directory = mediaFiles.getMediaFileDirectoryByName(weblog, directoryName);
-            if (directory == null) {
-                log.debug("[map] shortcode auto directory \"{}\" does not exist in weblog {}",
-                        directoryName, weblog.getHandle());
-                return null;
-            }
-            if (directory.isPrivate()) {
-                // A private directory's photo coordinates are location
-                // metadata; a public map pinning them would leak exactly
-                // what the private flag protects (same gate as [gallery]).
-                log.debug("[map] shortcode auto directory \"{}\" is private; not mapping it",
-                        directoryName);
-                return null;
-            }
-            pins = directory.getMediaFiles().stream()
-                    .filter(MediaFile::isImageFile)
-                    .filter(mf -> mf.getGpsLatitude() != null && mf.getGpsLongitude() != null)
-                    .sorted(GalleryMarkup.GALLERY_ORDER)
-                    .map(mf -> new MapPins.Pin(mf.getGpsLatitude(), mf.getGpsLongitude(),
-                            StringUtils.defaultIfBlank(
-                                    StringUtils.trimToNull(mf.getDescription()),
-                                    StringUtils.trimToNull(mf.getName()))))
-                    .toList();
-        } catch (Exception e) {
-            // Null leaves the [map] text in the page on purpose: a visible broken tag tells the author
-            // something is wrong, an empty block would not. Only the log says why.
-            log.warn("[map] shortcode could not resolve auto directory \"{}\"",
-                    directoryName, e);
-            reads.readFrom(null);
+        List<MapPins.Pin> pins = PublicMedia.inPublicDirectory(() -> mediaFiles, weblog, directoryName,
+                "[map] shortcode auto directory", reads,
+                directory -> directory.getMediaFiles().stream()
+                        .filter(MediaFile::isImageFile)
+                        .filter(mf -> mf.getGpsLatitude() != null && mf.getGpsLongitude() != null)
+                        .sorted(GalleryMarkup.GALLERY_ORDER)
+                        .map(mf -> new MapPins.Pin(mf.getGpsLatitude(), mf.getGpsLongitude(),
+                                StringUtils.defaultIfBlank(
+                                        StringUtils.trimToNull(mf.getDescription()),
+                                        StringUtils.trimToNull(mf.getName()))))
+                        .toList());
+        if (pins == null) {
             return null;
         }
         if (pins.isEmpty()) {
@@ -321,14 +297,9 @@ public class MapShortcode implements ShortcodeHandler {
         if (!(content instanceof WeblogEntry entry)) {
             return null;
         }
-        Double lat = entry.getGeoLatitude();
-        Double lng = entry.getGeoLongitude();
-        if (lat == null || lng == null
-                || !Double.isFinite(lat) || !Double.isFinite(lng)
-                || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-            return null;
-        }
-        return lat + "," + lng;
+        return GeoPoint.of(entry.getGeoLatitude(), entry.getGeoLongitude())
+                .map(point -> point.lat() + "," + point.lng())
+                .orElse(null);
     }
 
     /**
@@ -354,17 +325,6 @@ public class MapShortcode implements ShortcodeHandler {
             json.append('}');
         }
         return json.append(']').toString();
-    }
-
-    private static int parsePositiveInt(String value) {
-        if (StringUtils.isBlank(value)) {
-            return 0;
-        }
-        try {
-            return Math.max(Integer.parseInt(value.trim()), 0);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
     }
 
     /**

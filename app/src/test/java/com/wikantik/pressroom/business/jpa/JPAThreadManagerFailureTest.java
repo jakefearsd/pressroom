@@ -67,7 +67,7 @@ class JPAThreadManagerFailureTest {
         TaskLock lock = new TaskLock();
         lock.setName(TestTask.NAME);
         lock.setTimeAcquired(new Date(0));
-        when(lookup.getSingleResult()).thenReturn(lock);
+        when(lookup.getSingleResultOrNull()).thenReturn(lock);
         when(strategy.getNamedQuery("TaskLock.getByName", TaskLock.class)).thenReturn(lookup);
         when(strategy.getNamedUpdate(anyString())).thenReturn(update);
     }

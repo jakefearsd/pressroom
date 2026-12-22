@@ -17,8 +17,6 @@
  */
 package com.wikantik.pressroom.business.search.lucene;
 
-import java.io.File;
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -101,9 +99,7 @@ class RebuildWebsiteIndexOperationFailureTest {
         }).when(inline).executeInForeground(any(Runnable.class));
         when(pressroom.getThreadManager()).thenReturn(inline);
 
-        manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
+        manager = new LuceneIndexManager(pressroom, indexDir.toString());
         manager.initialize();
 
         blog = new Weblog();
@@ -163,7 +159,7 @@ class RebuildWebsiteIndexOperationFailureTest {
      * Index operations run concurrently -- only the write lock serialises
      * writers (see {@code ThreadManagerImpl}'s cached thread pool). If the
      * entry query ran before the lock were taken, a concurrent
-     * {@code AddEntryOperation} for a newly published entry could slip in
+     * {@code ReIndexEntryOperation} for a newly published entry could slip in
      * between the fetch and the delete: the rebuild would then delete that
      * entry's document and re-add only the (now stale) fetched list,
      * silently dropping the entry from search. The query must run only once
@@ -261,7 +257,7 @@ class RebuildWebsiteIndexOperationFailureTest {
 
     private void index(WeblogEntry entry) throws Exception {
         when(entries.getWeblogEntry(entry.getId())).thenReturn(entry);
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
     }
 
     private WeblogEntry entry(String id) {
@@ -300,9 +296,4 @@ class RebuildWebsiteIndexOperationFailureTest {
         return docs;
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
 }

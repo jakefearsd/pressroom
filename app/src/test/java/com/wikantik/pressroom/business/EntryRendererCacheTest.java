@@ -96,11 +96,6 @@ class EntryRendererCacheTest {
         }
 
         @Override
-        public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-            return render(attributes, body, content, ShortcodeReads.IGNORED);
-        }
-
-        @Override
         public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                              ShortcodeReads reads) {
             probeRenders++;
@@ -525,7 +520,8 @@ class EntryRendererCacheTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 calls[0]++;
                 throw new IllegalStateException("store down");
             }

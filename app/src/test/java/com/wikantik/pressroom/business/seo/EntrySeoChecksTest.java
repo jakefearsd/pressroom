@@ -62,7 +62,7 @@ class EntrySeoChecksTest {
         assertEquals(List.of("missing_search_description", "missing_meta_title", "missing_featured_image"),
                 codes(gaps));
         gaps.forEach(f -> assertEquals(f.code().equals("missing_featured_image")
-                ? EntrySeoChecks.INFO : EntrySeoChecks.WARNING, f.severity(), f.code()));
+                ? EntrySeoChecks.Severity.INFO : EntrySeoChecks.Severity.WARNING, f.severity(), f.code()));
         gaps.forEach(f -> assertFalse(f.message().isBlank(), f.code()));
     }
 
@@ -76,7 +76,7 @@ class EntrySeoChecksTest {
         Finding found = EntrySeoChecks.gaps(new WeblogEntry()).stream()
                 .filter(f -> f.code().equals("missing_featured_image")).findFirst().orElseThrow();
 
-        assertEquals(EntrySeoChecks.INFO, found.severity());
+        assertEquals(EntrySeoChecks.Severity.INFO, found.severity());
     }
 
     /**
@@ -97,7 +97,7 @@ class EntrySeoChecksTest {
 
             Finding found = only(EntrySeoChecks.gaps(entry), "missing_featured_image");
 
-            assertEquals(EntrySeoChecks.WARNING, found.severity(), text);
+            assertEquals(EntrySeoChecks.Severity.WARNING, found.severity(), text);
             assertTrue(found.message().contains("featuredImageUrl"), found.message());
             // Spec 2026-11-07: the picture stays in the text (no hero repeats
             // it now), and the usual cause is an import the write opted out of.
@@ -111,7 +111,7 @@ class EntrySeoChecksTest {
         WeblogEntry entry = new WeblogEntry();
         entry.setText("Write `![alt](url)` for an image, or `<img src=\"x\">`.");
 
-        assertEquals(EntrySeoChecks.INFO, only(EntrySeoChecks.gaps(entry), "missing_featured_image").severity());
+        assertEquals(EntrySeoChecks.Severity.INFO, only(EntrySeoChecks.gaps(entry), "missing_featured_image").severity());
     }
 
     @Test
@@ -120,7 +120,7 @@ class EntrySeoChecksTest {
         entry.setNoindex(Boolean.TRUE);
 
         Finding noindex = only(EntrySeoChecks.fields(entry, weblog()), "noindex");
-        assertEquals(EntrySeoChecks.WARNING, noindex.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, noindex.severity());
         assertEquals(List.of("noindex"), codes(EntrySeoChecks.fields(entry, weblog())));
     }
 
@@ -139,7 +139,7 @@ class EntrySeoChecksTest {
         entry.setSearchDescription("y".repeat(SeoLimits.DESCRIPTION_MAX + 1));
 
         Finding found = only(EntrySeoChecks.fields(entry, weblog()), "search_description_long");
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertEquals(SeoLimits.DESCRIPTION_MAX + 1, found.value());
         assertEquals(SeoLimits.DESCRIPTION_MAX, found.limit());
         assertTrue(found.message().contains(String.valueOf(SeoLimits.DESCRIPTION_MAX)), found.message());
@@ -159,7 +159,7 @@ class EntrySeoChecksTest {
         entry.setSearchDescription("y".repeat(SeoLimits.DESCRIPTION_MIN - 1));
 
         Finding found = only(EntrySeoChecks.fields(entry, weblog()), "search_description_short");
-        assertEquals(EntrySeoChecks.INFO, found.severity());
+        assertEquals(EntrySeoChecks.Severity.INFO, found.severity());
         assertEquals(SeoLimits.DESCRIPTION_MIN - 1, found.value());
         assertEquals(SeoLimits.DESCRIPTION_MIN, found.limit());
     }
@@ -177,7 +177,7 @@ class EntrySeoChecksTest {
         entry.setSearchDescription("The harbour wall was built in 1850 to shelter the fishing fleet from.");
 
         Finding found = only(EntrySeoChecks.fields(entry, weblog()), "search_description_cut");
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
 
         entry.setSearchDescription("The harbour wall was built in 1850 to shelter the fishing fleet from winter "
                 + "storms.");
@@ -195,7 +195,7 @@ class EntrySeoChecksTest {
         entry.setMetaTitle("Newcastle Produce and Placer Citr");
 
         Finding found = only(EntrySeoChecks.fields(entry, weblog()), "meta_title_cut");
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
 
         entry.setMetaTitle("Newcastle Produce and Placer");
         assertEquals(List.of(), codes(EntrySeoChecks.fields(entry, weblog())).stream()
@@ -229,7 +229,7 @@ class EntrySeoChecksTest {
         entry.setMetaTitle("t".repeat(SeoLimits.TITLE_MAX + 1));
 
         Finding found = only(EntrySeoChecks.fields(entry, weblog()), "title_long");
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertEquals(SeoLimits.TITLE_MAX + 1, found.value());
         assertEquals(SeoLimits.TITLE_MAX, found.limit());
     }
@@ -320,7 +320,7 @@ class EntrySeoChecksTest {
 
         Finding onFirst = only(duplicates.of(first), "title_duplicate");
         Finding onSecond = only(duplicates.of(second), "title_duplicate");
-        assertEquals(EntrySeoChecks.WARNING, onFirst.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, onFirst.severity());
         assertTrue(onFirst.message().contains("second"), onFirst.message());
         assertTrue(onSecond.message().contains("first"), onSecond.message());
     }
@@ -376,5 +376,13 @@ class EntrySeoChecksTest {
         Finding found = only(EntrySeoChecks.duplicates(many, weblog()).of(many.get(0)), "title_duplicate");
 
         assertTrue(found.message().contains("and 2 more"), found.message());
+    }
+
+    /** API clients match on these strings: a change here breaks them. */
+    @Test
+    void theSeverityNamesTheApiWritesNeverChange() {
+        assertEquals("warning", EntrySeoChecks.Severity.WARNING.wire());
+        assertEquals("info", EntrySeoChecks.Severity.INFO.wire());
+        assertEquals(2, EntrySeoChecks.Severity.values().length);
     }
 }

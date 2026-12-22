@@ -46,7 +46,8 @@ public class SectionShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                         ShortcodeReads reads) {
         if (StringUtils.isBlank(body)) {
             return null;
         }

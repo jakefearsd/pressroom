@@ -25,6 +25,7 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.pojos.ThemeTemplate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,6 +78,34 @@ class JPAWeblogManagerBranchesTest {
 
     private static boolean contains(List<Weblog> weblogs, String handle) {
         return weblogs.stream().anyMatch(w -> handle.equals(w.getHandle()));
+    }
+
+    /** A permission can outlive its weblog for a moment while the weblog is being deleted. */
+    @Test
+    void aPermissionOnAWeblogThatIsGoneIsLeftOutOfTheUsersWeblogs() throws Exception {
+        Weblog gone = new Weblog();
+        gone.setHandle("qzgone");
+        User member = TestUtils.getManagedUser(user);
+        TestUtils.weblogger().getUserManager().grantWeblogPermission(gone, member, List.of(WeblogPermission.POST));
+        TestUtils.endSession(true);
+        try {
+            List<Weblog> weblogs = mgr.getUserWeblogs(TestUtils.getManagedUser(user), false);
+            assertTrue(contains(weblogs, "qzaone") && contains(weblogs, "qzbtwo"));
+            assertEquals(2, weblogs.size());
+        } finally {
+            TestUtils.weblogger().getUserManager().revokeWeblogPermission(gone, TestUtils.getManagedUser(user),
+                    WeblogPermission.ALL_ACTIONS);
+            TestUtils.endSession(true);
+        }
+    }
+
+    /** The front page's directory passes the letter on as the reader's address bar has it: {@code ?letter=q}. */
+    @Test
+    void theDirectoryFindsWeblogsByALetterInEitherCase() throws Exception {
+        for (char letter : new char[] {'q', 'Q'}) {
+            List<Weblog> found = mgr.getWeblogsByLetter(letter, 0, -1);
+            assertTrue(contains(found, "qzaone") && contains(found, "qzbtwo"), "letter " + letter);
+        }
     }
 
     // ---------------------------------------------------------- argument guards

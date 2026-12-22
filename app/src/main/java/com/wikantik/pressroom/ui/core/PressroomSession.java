@@ -42,8 +42,7 @@ import com.wikantik.pressroom.pojos.User;
  * reference to the business tier (it is {@link Serializable} and lives in the
  * servlet session). Whoever needs the {@link User} hands in the
  * {@link UserManager} to resolve with, and the static factory is handed the
- * {@link WebloggerProvider} so it can skip that lookup before the tier is up
- * (DI wave, plan Task 6b -- previously both reached the static locator).
+ * {@link WebloggerProvider} so it can skip that lookup before the tier is up.
  */
 public class PressroomSession 
         implements HttpSessionListener, HttpSessionActivationListener, Serializable {

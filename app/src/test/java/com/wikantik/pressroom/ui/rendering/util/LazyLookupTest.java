@@ -25,7 +25,6 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.themes.ThemeManager;
 import com.wikantik.pressroom.business.themes.SharedTheme;
 import com.wikantik.pressroom.business.themes.ThemeNotFoundException;
-import com.wikantik.pressroom.pojos.Theme;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -635,16 +634,12 @@ class LazyLookupTest {
         page.setTags(java.util.List.of("java"));
         page.setPageNum(2);
         page.setCustomParams(java.util.Map.of("k", new String[]{"v"}));
-        page.setWebsitePageHit(true);
-        page.setOtherPageHit(true);
         assertEquals("entry", page.getContext());
         assertEquals("hello", page.getWeblogAnchor());
         assertEquals("20240115", page.getWeblogDate());
         assertEquals("Java", page.getWeblogCategoryName());
         assertEquals(2, page.getPageNum());
         assertEquals(1, page.getCustomParams().size());
-        assertEquals(true, page.isWebsitePageHit());
-        assertEquals(true, page.isOtherPageHit());
     }
 
     @Test

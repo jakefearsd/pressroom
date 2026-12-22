@@ -21,7 +21,6 @@ import java.io.File;
 import java.io.IOException;
 
 import org.apache.lucene.index.IndexWriter;
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -46,7 +45,6 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
-import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,9 +126,7 @@ class SearchDuringWriteTest {
         blog.setName(HANDLE);
         when(weblogs.getWeblog(blog.getId())).thenReturn(blog);
 
-        manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
+        manager = new LuceneIndexManager(pressroom, indexDir.toString());
         manager.initialize();
     }
 
@@ -389,9 +385,4 @@ class SearchDuringWriteTest {
         return entry;
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
 }

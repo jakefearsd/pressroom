@@ -76,11 +76,6 @@ public class ImageShortcode implements ShortcodeHandler {
         return ShortcodeCard.mediaChooser("image", "shortcode.image.label");
     }
 
-    @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
     /**
      * Reports the media file's weblog to {@code reads} ({@link PublicMedia}):
      * the id is global, so it may name another weblog's file, whose changes
@@ -108,7 +103,7 @@ public class ImageShortcode implements ShortcodeHandler {
             return null;
         }
 
-        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, id, true, reads);
+        MediaFileWrapper media = PublicMedia.image(weblogger, weblog, id, reads);
         if (media == null) {
             return null;
         }

@@ -182,8 +182,6 @@ public interface MediaFileManager {
      * Replace a media file's tags with {@code tags}: tags no longer named are
      * removed (through {@link #removeMediaFileTag}), new ones added, names
      * normalised in the weblog's locale. A null list leaves the tags alone.
-     * This used to be {@code MediaFile.updateTags} -- a write issued from
-     * inside the entity through the static service locator.
      */
     void updateTags(MediaFile file, List<String> tags) throws WebloggerException;
 

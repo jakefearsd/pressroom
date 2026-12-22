@@ -100,7 +100,7 @@ class SearchServletDecisionTest {
         TestUtils.weblogger().getWeblogEntryManager().saveWeblogEntry(entry);
         TestUtils.weblogger().flush();
         TestUtils.weblogger().getIndexManager()
-                .addEntryIndexOperation(TestUtils.getManagedWeblogEntry(entry));
+                .addEntryReIndexOperation(TestUtils.getManagedWeblogEntry(entry));
         return entry;
     }
 

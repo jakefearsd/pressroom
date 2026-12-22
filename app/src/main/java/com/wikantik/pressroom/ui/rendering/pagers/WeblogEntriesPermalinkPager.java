@@ -42,8 +42,12 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
     private static final Logger log = LoggerFactory.getLogger(WeblogEntriesPermalinkPager.class);
     
     WeblogEntry currEntry;
+    // A neighbour is looked up once per render, whether or not there is one: the newest and
+    // oldest posts have none on one side, and "none" must not repeat the query on every call.
     WeblogEntry nextEntry;
+    private boolean nextResolved;
     WeblogEntry prevEntry;
+    private boolean prevResolved;
     private StrandNav strandNav;
     private boolean strandNavResolved;
     
@@ -79,7 +83,7 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
     
     @Override
     public String getHomeLink() {
-        return createURL(0, 0, weblog, locale, pageLink, null, dateString, catName, tags);
+        return linkTo(null, dateString, 0);
     }
     
     
@@ -92,7 +96,7 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
     @Override
     public String getNextLink() {
         if (getNextEntry() != null) {
-            return createURL(0, 0, weblog, locale, pageLink, nextEntry.getAnchor(), dateString, catName, tags);
+            return linkTo(nextEntry.getAnchor(), dateString, 0);
         }
         return null;
     }
@@ -111,7 +115,7 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
     @Override
     public String getPrevLink() {
         if (getPrevEntry() != null) {
-            return createURL(0, 0, weblog, locale, pageLink, prevEntry.getAnchor(), dateString, catName, tags);
+            return linkTo(prevEntry.getAnchor(), dateString, 0);
         }
         return null;
     }
@@ -139,43 +143,52 @@ public class WeblogEntriesPermalinkPager extends AbstractWeblogEntriesPager {
      * directly; see themes/journal/permalink.vm.
      */
     public WeblogEntry getNextEntry() {
-        if (nextEntry == null) {
-            try {
-                WeblogEntryManager wmgr = weblogger.getWeblogEntryManager();
-                nextEntry = wmgr.getNextEntry(currEntry, null, locale);
-                // make sure that entry is published and not to future
-                if (nextEntry != null && nextEntry.getPubTime().after(new Date())
-                        && nextEntry.getStatus() == PubStatus.PUBLISHED) {
-                    nextEntry = null;
-                }
-            } catch (WebloggerException e) {
-                log.error("ERROR: getting next entry", e);
-            }
+        if (!nextResolved) {
+            nextResolved = true;
+            nextEntry = visibleNeighbour("next",
+                    () -> weblogger.getWeblogEntryManager().getNextEntry(currEntry, null, locale));
         }
-
         return nextEntry;
     }
-    
-    
+
+
     /** The older neighbouring entry, or null at the foot of the weblog. Public for the same reason as {@link #getNextEntry()}. */
     public WeblogEntry getPrevEntry() {
-        if (prevEntry == null) {
-            try {
-                WeblogEntryManager wmgr = weblogger.getWeblogEntryManager();
-                prevEntry = wmgr.getPreviousEntry(currEntry, null, locale);
-                // make sure that entry is published and not to future
-                if (prevEntry != null && prevEntry.getPubTime().after(new Date())
-                        && prevEntry.getStatus() == PubStatus.PUBLISHED) {
-                    prevEntry = null;
-                }
-            } catch (WebloggerException e) {
-                log.error("ERROR: getting prev entry", e);
-            }
+        if (!prevResolved) {
+            prevResolved = true;
+            prevEntry = visibleNeighbour("prev",
+                    () -> weblogger.getWeblogEntryManager().getPreviousEntry(currEntry, null, locale));
         }
-
         return prevEntry;
     }
-    
+
+
+    /** A neighbour lookup that may fail with a store error. */
+    @FunctionalInterface
+    private interface NeighbourLookup {
+        WeblogEntry find() throws WebloggerException;
+    }
+
+    /**
+     * The neighbour the lookup finds, or null when there is none, it is not
+     * yet due, or the lookup fails (logged: losing the navigation is better
+     * than losing the post).
+     */
+    private static WeblogEntry visibleNeighbour(String which, NeighbourLookup lookup) {
+        try {
+            WeblogEntry neighbour = lookup.find();
+            // make sure that entry is published and not to future
+            if (neighbour != null && neighbour.getPubTime().after(new Date())
+                    && neighbour.getStatus() == PubStatus.PUBLISHED) {
+                return null;
+            }
+            return neighbour;
+        } catch (WebloggerException e) {
+            log.error("ERROR: getting {} entry", which, e);
+            return null;
+        }
+    }
+
     /**
      * The entry's place in its strand, or null unless it has a strand page
      * that exists, is PUBLISHED and is a strand, and the entry is one of that

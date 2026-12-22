@@ -20,12 +20,6 @@ import com.wikantik.pressroom.pojos.WeblogMenuItem;
  */
 public class JPAWeblogMenuManagerImpl implements WeblogMenuManager {
 
-    /** Names the lock two saves of one weblog's menu take in turn. */
-    static final String LOCK_PREFIX = "weblog_menu_item:";
-
-    /** The longest a save waits for another save of the same menu to commit. */
-    static final int LOCK_TIMEOUT_SECONDS = 10;
-
     private final Weblogger pressroom;
     private final JPAPersistenceStrategy strategy;
 
@@ -51,10 +45,7 @@ public class JPAWeblogMenuManagerImpl implements WeblogMenuManager {
      */
     @Override
     public void replaceMenu(Weblog weblog, List<WeblogMenuItem> items) throws WebloggerException {
-        if (!strategy.lockUntilCommit(LOCK_PREFIX + weblog.getId(), LOCK_TIMEOUT_SECONDS)) {
-            throw new WebloggerException("Gave up after " + LOCK_TIMEOUT_SECONDS
-                    + "s waiting for another save of the menu of weblog " + weblog.getHandle());
-        }
+        WeblogLock.MENU.take(strategy, weblog);
         strategy.getNamedUpdate("WeblogMenuItem.removeByWeblog").setParameter(1, weblog).executeUpdate();
         int position = 0;
         for (WeblogMenuItem item : items) {

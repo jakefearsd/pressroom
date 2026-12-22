@@ -143,7 +143,7 @@ unstable while Pressroom is 0.x.
   on the weblog to the editor's rules in the handler, through `ContributorRules` (`ui.controllers`),
   the one home the editor uses too (`SaveIntent.status` calls `ceiling`,
   `BaseController.lookupChangeableEntry` calls `mayChange`): a write's status is capped at `PENDING`
-  (`holdToCeiling`, after `applyWrite` and before the publish-now and schedule checks, on the
+  (`EntryWriteRules.holdToCeiling`, after `applyWrite` and before the publish-now and schedule checks, on the
   scratch copy and again on the entry); update, trash and revision restore/keep need the caller's own
   `DRAFT`/`PENDING` entry (`requireChangeable`, a 403 `entry.notChangeable`: the caller can read the
   entry, so a 404 would hide nothing); changing `pinned` or `strand` is a 403
@@ -689,13 +689,13 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
 
 ## Entry writes: check, import, apply
 
-- **`checkWrite` runs on `EntryDtos.scratchOf`**, a copy of the entry. A refused write changes
+- **`EntryWriteRules.check` runs on `EntryDtos.scratchOf`**, a copy of the entry. A refused write changes
   nothing, and `persistNewMediaFile` flushes mid-request, so nothing may be applied to the entry
   before the import step has succeeded.
 - **`FieldErrors` collects only 400s.** A 404, a 409 or an unexpected failure is not a field problem
   and propagates at once, so a clash found during a write is never merged into the 400 list.
 - **`expectedContentHash` is checked first** (spec `docs/superpowers/specs/2026-10-24-agent-editing-and-seo-design.md`, section 4):
-  right after the live-entry lookup, before `checkWrite` and so before the import step can fetch.
+  right after the live-entry lookup, before `EntryWriteRules.check` and so before the import step can fetch.
   A mismatch is `ApiException.entryChanged`, a 409 whose `currentContentHash` is an RFC 9457
   extension member of `ApiProblem` (null, so omitted, on every other problem; `code` is the other). `contentHash` is
   `EntryDtos.contentHash`: SHA-256 of the UTF-8 text, lower-case hex, Wikantik's scheme; keep the two
@@ -771,8 +771,8 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
 - **`EntryImports.BUDGET` (60 s) and `MAX_BODY_IMAGES` (10).** Cloudflare ends a request at 100
   seconds, and the entry still has to save after the last fetch; each fetch has its own 30-second
   deadline, so the budget only decides whether a new fetch starts.
-- **An entry's `strand` is resolved twice, never stored between** (`EntriesWriteApi.strandFor`):
-  once in `checkWrite`, where a page that is not one of this blog's strands (through
+- **An entry's `strand` is resolved twice, never stored between** (`EntryWriteRules.strandFor`):
+  once in `check`, where a page that is not one of this blog's strands (through
   `WeblogOwnership.page`, so another blog's page and an unknown id are one 400) refuses the write,
   and again in `apply`, which calls `WeblogEntryManager.appendToStrand` (append, or move from
   another strand). The strand the entry is already in resolves to nothing, so re-sending it keeps

@@ -210,138 +210,85 @@ public class SharedThemeFromDir extends SharedTheme {
      * missing TEMPLATE file is fatal, because neither leaves anything that can
      * render; a missing preview image, stylesheet or static resource is logged
      * and skipped, because a theme that renders unstyled or unillustrated is
-     * still a theme. This used to be one method at cyclomatic complexity 26,
-     * with those five outcomes interleaved.
+     * still a theme.
      */
     private void loadThemeFromDisk() throws ThemeInitializationException {
-
         ThemeMetadata themeMetadata = parseDescriptor();
-
-        log.debug("Loading Theme {}", themeMetadata.getName());
 
         applyIdentity(themeMetadata);
         loadPreviewImage(themeMetadata);
-
-        // available types with Pressroom
-        List<RenditionType> availableTypesList = new ArrayList<>();
-        availableTypesList.add(RenditionType.STANDARD);
-
-        loadStylesheet(themeMetadata, availableTypesList);
+        loadStylesheet(themeMetadata);
         loadResources(themeMetadata);
-        loadTemplates(themeMetadata, availableTypesList);
+        loadTemplates(themeMetadata);
     }
 
     /** The theme.xml itself. Fatal if it is missing or will not parse. */
     private ThemeMetadata parseDescriptor() throws ThemeInitializationException {
+        log.debug("Parsing theme descriptor for {}", this.themeDir);
 
+        ThemeMetadata themeMetadata;
+        try (InputStream is = Files.newInputStream(Path.of(this.themeDir, "theme.xml"))) {
+            themeMetadata = new ThemeMetadataParser().unmarshall(is);
+        } catch (IOException | JDOMException | ThemeParsingException | RuntimeException ex) {
+            // RuntimeException too: an unknown template action or rendition name
+            // fails inside the parser's valueOf as an IllegalArgumentException,
+            // and is the same unusable theme.
+            throw new ThemeInitializationException(
+                    "Unable to parse theme.xml for theme " + this.themeDir, ex);
+        }
 
-    log.debug("Parsing theme descriptor for {}", this.themeDir);
-
-    ThemeMetadata themeMetadata;
-    try (InputStream is = Files.newInputStream(Path.of(this.themeDir, "theme.xml"))) {
-        // lookup theme descriptor and parse it
-        ThemeMetadataParser parser = new ThemeMetadataParser();
-        themeMetadata = parser.unmarshall(is);
-    } catch (IOException | JDOMException | ThemeParsingException | RuntimeException ex) {
-        // RuntimeException too: an unknown template action or rendition name
-        // fails inside the parser's valueOf as an IllegalArgumentException,
-        // and is the same unusable theme.
-        throw new ThemeInitializationException(
-                "Unable to parse theme.xml for theme " + this.themeDir, ex);
-    }
-
-    log.debug("Loading Theme {}", themeMetadata.getName());
+        log.debug("Loading Theme {}", themeMetadata.getName());
         return themeMetadata;
     }
 
     /** Name, description, author -- what the theme picker shows. */
     private void applyIdentity(ThemeMetadata themeMetadata) {
-    // use parsed theme descriptor to load Theme data
-    setId(themeMetadata.getId());
-    setName(themeMetadata.getName());
-    if (StringUtils.isNotEmpty(themeMetadata.getDescription())) {
-        setDescription(themeMetadata.getDescription());
-    } else {
-        setDescription(" ");
-    }
-    setAuthor(themeMetadata.getAuthor());
-    setLastModified(null);
-    setEnabled(true);
+        setId(themeMetadata.getId());
+        setName(themeMetadata.getName());
+        if (StringUtils.isNotEmpty(themeMetadata.getDescription())) {
+            setDescription(themeMetadata.getDescription());
+        } else {
+            setDescription(" ");
+        }
+        setAuthor(themeMetadata.getAuthor());
+        setLastModified(null);
+        setEnabled(true);
     }
 
     /** Optional: a theme with no preview picture is still usable. */
     private void loadPreviewImage(ThemeMetadata themeMetadata) {
-    // load resource representing preview image
-    File previewFile = new File(this.themeDir + File.separator + themeMetadata.getPreviewImage());
-    if (!previewFile.exists() || !previewFile.canRead()) {
-        log.warn("Couldn't read theme [{}] preview image file [{}]",
-                this.getName(), themeMetadata.getPreviewImage());
-    } else {
-        this.previewImage = new SharedThemeResourceFromDir(
-                themeMetadata.getPreviewImage(), previewFile);
-    }
+        File previewFile = new File(this.themeDir + File.separator + themeMetadata.getPreviewImage());
+        if (!previewFile.exists() || !previewFile.canRead()) {
+            log.warn("Couldn't read theme [{}] preview image file [{}]",
+                    this.getName(), themeMetadata.getPreviewImage());
+        } else {
+            this.previewImage = new SharedThemeResourceFromDir(
+                    themeMetadata.getPreviewImage(), previewFile);
+        }
     }
 
     /**
      * Optional: an unreadable stylesheet is logged and dropped, leaving a theme
-     * that renders unstyled rather than one that does not render.
+     * that renders unstyled rather than one that does not render. A stylesheet
+     * with no STANDARD rendition is still fatal, like a template without one.
      */
-    private void loadStylesheet(ThemeMetadata themeMetadata,
-                                List<RenditionType> availableTypesList)
-            throws ThemeInitializationException {
+    private void loadStylesheet(ThemeMetadata themeMetadata) throws ThemeInitializationException {
         ThemeMetadataTemplate stylesheetTmpl = themeMetadata.getStylesheet();
         if (stylesheetTmpl == null) {
             return;
         }
-        // getting the template codes for available types
-        ThemeMetadataTemplateRendition standardTemplateCode = stylesheetTmpl
-                .getTemplateRenditionTable().get(RenditionType.STANDARD);
-
-        // standardTemplateCode required
-        if (standardTemplateCode == null) {
-            throw new ThemeInitializationException(
-                    "Error in getting template codes for template");
-        }
-
-        // construct File object from path
-        // we are getting the file path from standard as the default and
-        // load it to initially.
-        File templateFile = new File(this.themeDir + File.separator
-                + standardTemplateCode.getContentsFile());
-
-        // read stylesheet contents
+        File templateFile = standardFile(stylesheetTmpl);
         String contents = loadTemplateFile(templateFile);
         if (contents == null) {
-            // if we don't have any contents then skip this one
             log.error("Couldn't load stylesheet theme [{}] template file [{}]",
                     this.getName(), templateFile);
             return;
         }
 
-        // construct ThemeTemplate representing this file
-        // here we set content and template language from standard
-        // template code assuming it is the default
-        SharedThemeTemplate themeTemplate = new SharedThemeTemplate(
-                themeMetadata.getId() + ":"
-                        + stylesheetTmpl.getName(),
-                stylesheetTmpl.getAction(), stylesheetTmpl.getName(),
-                stylesheetTmpl.getDescription(), contents,
-                stylesheetTmpl.getLink(), new Date(
-                        templateFile.lastModified()), false, false);
-
-        for (RenditionType type : availableTypesList) {
-            SharedThemeTemplateRendition rendition = createRendition(
-                    stylesheetTmpl.getTemplateRendition(type));
-
-            themeTemplate.addTemplateRendition(rendition);
-            trackLastModified(rendition.getLastModified());
-        }
-        // store it
+        // never hidden, never in the navigation bar
+        SharedThemeTemplate themeTemplate = buildTemplate(themeMetadata, stylesheetTmpl, templateFile, contents,
+                false, false);
         this.stylesheet = themeTemplate;
-
-        // Update last modified
-        themeTemplate.setLastModified(getLastModified());
-
         addTemplate(themeTemplate);
     }
 
@@ -357,92 +304,68 @@ public class SharedThemeFromDir extends SharedTheme {
      * without costing the theme its other resources.
      */
     private void loadResources(ThemeMetadata themeMetadata) {
-    // go through static resources and add them to the theme
-    for (String resourcePath : themeMetadata.getResources()) {
-        // construct ThemeResource object from resource
-        File resourceFile = new File(this.themeDir + File.separator
-                + resourcePath);
+        for (String resourcePath : themeMetadata.getResources()) {
+            File resourceFile = new File(this.themeDir + File.separator + resourcePath);
 
-        // Continue reading theme even if problem encountered with one file
-        if (!resourceFile.exists() || !resourceFile.canRead()) {
-            log.warn("Couldn't read  theme [{}] resource file [{}]",
-                    this.getName(), resourcePath);
-            continue;
+            if (!resourceFile.exists() || !resourceFile.canRead()) {
+                log.warn("Couldn't read  theme [{}] resource file [{}]",
+                        this.getName(), resourcePath);
+                continue;
+            }
+
+            setResource(resourcePath, new SharedThemeResourceFromDir(resourcePath, resourceFile));
+            trackLastModified(new Date(resourceFile.lastModified()));
         }
-
-        // add it to the theme
-        setResource(resourcePath, new SharedThemeResourceFromDir(
-                resourcePath, resourceFile));
-
-        // Set Last Modified
-        Date lstModified = new Date(resourceFile.lastModified());
-        if (getLastModified() == null
-                || lstModified.after(getLastModified())) {
-            setLastModified(lstModified);
-        }
-
-    }
     }
 
     /** Required: a template that will not load fails the whole theme. */
-    private void loadTemplates(ThemeMetadata themeMetadata,
-                               List<RenditionType> availableTypesList)
-            throws ThemeInitializationException {
-    // go through templates and read in contents to a ThemeTemplate
-    SharedThemeTemplate themeTemplate;
-    for (ThemeMetadataTemplate templateMetadata : themeMetadata.getTemplates()) {
-
-        // getting the template codes for available types
-        ThemeMetadataTemplateRendition standardTemplateCode = templateMetadata
-                .getTemplateRenditionTable().get(RenditionType.STANDARD);
-
-        // If no template code present for standard type
-        if (standardTemplateCode == null) {
-            throw new ThemeInitializationException(
-                    "Error in getting template codes for template");
-        }
-
-        // construct File object from path
-        File templateFile = new File(this.themeDir + File.separator
-                + standardTemplateCode.getContentsFile());
-
-        String contents = loadTemplateFile(templateFile);
-        if (contents == null) {
-            // if we don't have any contents then skip this one
-            throw new ThemeInitializationException("Couldn't load theme ["
-                    + this.getName() + "] template file [" + templateFile
-                    + "]");
-        }
-
-        // construct ThemeTemplate representing this file
-        themeTemplate = new SharedThemeTemplate(
-                themeMetadata.getId() + ":" + templateMetadata.getName(),
-                templateMetadata.getAction(), templateMetadata.getName(),
-                templateMetadata.getDescription(), contents,
-                templateMetadata.getLink(), new Date(
-                        templateFile.lastModified()),
-                templateMetadata.isHidden(), templateMetadata.isNavbar());
-
-        for (RenditionType type : availableTypesList) {
-            SharedThemeTemplateRendition templateCode = createRendition(
-                    templateMetadata.getTemplateRendition(type));
-
-            themeTemplate.addTemplateRendition(templateCode);
-
-            // Set Last Modified
-            Date lstModified = templateCode.getLastModified();
-            if (getLastModified() == null
-                    || lstModified.after(getLastModified())) {
-                setLastModified(lstModified);
+    private void loadTemplates(ThemeMetadata themeMetadata) throws ThemeInitializationException {
+        for (ThemeMetadataTemplate templateMetadata : themeMetadata.getTemplates()) {
+            File templateFile = standardFile(templateMetadata);
+            String contents = loadTemplateFile(templateFile);
+            if (contents == null) {
+                throw new ThemeInitializationException("Couldn't load theme ["
+                        + this.getName() + "] template file [" + templateFile
+                        + "]");
             }
+            addTemplate(buildTemplate(themeMetadata, templateMetadata, templateFile, contents,
+                    templateMetadata.isHidden(), templateMetadata.isNavbar()));
         }
+    }
+
+    /**
+     * The file holding {@code template}'s STANDARD rendition, which names the
+     * contents every other rendition is derived from. Every template must
+     * declare one.
+     */
+    private File standardFile(ThemeMetadataTemplate template) throws ThemeInitializationException {
+        ThemeMetadataTemplateRendition standard = template.getTemplateRenditionTable().get(RenditionType.STANDARD);
+        if (standard == null) {
+            throw new ThemeInitializationException("Error in getting template codes for template");
+        }
+        return new File(this.themeDir + File.separator + standard.getContentsFile());
+    }
+
+    /**
+     * Builds the theme template for {@code metadata} around the contents read
+     * from its STANDARD file, adds its STANDARD rendition (the only one Pressroom
+     * offers), and stamps it with the theme's last-modified date once the
+     * rendition has moved that date forward.
+     */
+    private SharedThemeTemplate buildTemplate(ThemeMetadata themeMetadata, ThemeMetadataTemplate metadata,
+                                              File templateFile, String contents, boolean hidden, boolean navbar) {
+        SharedThemeTemplate themeTemplate = new SharedThemeTemplate(
+                themeMetadata.getId() + ":" + metadata.getName(),
+                metadata.getAction(), metadata.getName(), metadata.getDescription(), contents,
+                metadata.getLink(), new Date(templateFile.lastModified()), hidden, navbar);
+
+        SharedThemeTemplateRendition rendition = createRendition(
+                metadata.getTemplateRendition(RenditionType.STANDARD));
+        themeTemplate.addTemplateRendition(rendition);
+        trackLastModified(rendition.getLastModified());
 
         themeTemplate.setLastModified(getLastModified());
-
-        // add it to the theme
-        addTemplate(themeTemplate);
-
-    }
+        return themeTemplate;
     }
 
     /**
@@ -450,7 +373,7 @@ public class SharedThemeFromDir extends SharedTheme {
      */
     private String loadTemplateFile(File templateFile) {
         // Continue reading theme even if problem encountered with one file
-        if (!templateFile.exists() && !templateFile.canRead()) {
+        if (!templateFile.exists() || !templateFile.canRead()) {
             return null;
         }
 

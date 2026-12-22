@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,7 +39,7 @@ public class WeblogReadApi extends BaseApiController implements UISecurityEnforc
     public AdminDtos.WeblogView get(HttpServletRequest request) throws WebloggerException {
         Weblog weblog = requireActionWeblog(request);
         AdminDtos.WeblogView view = weblogView(weblog);
-        return mayReadAdminFields(weblog, request.getAttribute("authenticatedUser")) ? view : view.withoutAdminOnlyFields();
+        return mayReadAdminFields(weblog, ActionRequest.userOf(request)) ? view : view.withoutAdminOnlyFields();
     }
 
     /**

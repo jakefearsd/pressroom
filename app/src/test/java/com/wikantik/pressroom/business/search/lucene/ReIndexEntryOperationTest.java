@@ -108,7 +108,7 @@ class ReIndexEntryOperationTest {
     @Test
     void reindexingATrashedEntryRemovesItFromTheIndexInsteadOfReAddingIt() throws Exception {
         WeblogEntry entry = savedEntry("reindex-trashed", "Reindexed but trashed");
-        indexManager().addEntryIndexOperation(TestUtils.getManagedWeblogEntry(entry));
+        indexManager().addEntryReIndexOperation(TestUtils.getManagedWeblogEntry(entry));
         awaitTitles(titles -> titles.contains("Reindexed but trashed"),
                 "the entry must be findable before it is trashed");
 
@@ -151,7 +151,7 @@ class ReIndexEntryOperationTest {
                 "scheduling a re-index for an id that no longer exists must not throw");
 
         WeblogEntry survivor = savedEntry("reindex-survivor", "Reindex queue survivor");
-        indexManager().addEntryIndexOperation(TestUtils.getManagedWeblogEntry(survivor));
+        indexManager().addEntryReIndexOperation(TestUtils.getManagedWeblogEntry(survivor));
 
         awaitTitles(titles -> titles.contains("Reindex queue survivor"),
                 "an operation queued after the stale re-index must still run");
@@ -163,26 +163,21 @@ class ReIndexEntryOperationTest {
      * belongs before either happens. Constructed directly rather than
      * through {@link IndexManager}, since every real caller always supplies
      * a non-null Weblogger -- this exercises a shape no production caller
-     * can currently produce, the same way the class-level javadoc notes for
-     * {@link AddEntryOperation}.
+     * can currently produce.
      */
     @Test
     void doRunWithoutAWebloggerLogsAndReturnsInsteadOfThrowing() {
-        WeblogEntry data = new WeblogEntry();
-        data.setId("does-not-matter");
         // The second null is the LuceneIndexManager, deliberately unmocked: doRun()
         // returns on the null-pressroom path before it is ever touched.
-        ReIndexEntryOperation op = new ReIndexEntryOperation(null, null, data);
+        ReIndexEntryOperation op = new ReIndexEntryOperation(null, null, "does-not-matter");
 
         assertDoesNotThrow(op::doRun);
     }
 
     /**
-     * Regression test for a copy-paste bug: this class's logger field used to
-     * be declared {@code LoggerFactory.getLogger(AddEntryOperation.class)} --
-     * a lone mistake among five sibling lucene operation classes that all name
-     * themselves correctly. Every line this class logged therefore appeared
-     * under {@code AddEntryOperation}'s category, and any log configuration
+     * Regression test for a copy-paste bug: this class's logger field was once
+     * declared with a sibling operation's class, so every line it logged
+     * appeared under the sibling's category and any log configuration
      * targeting {@code ReIndexEntryOperation} specifically matched nothing.
      * Captures the real log4j2 event from the same null-Weblogger path as
      * {@link #doRunWithoutAWebloggerLogsAndReturnsInsteadOfThrowing} and
@@ -193,10 +188,8 @@ class ReIndexEntryOperationTest {
      * this would have failed against the pre-fix field.
      */
     @Test
-    void logsUnderItsOwnClassNameNotAddEntryOperations() {
-        WeblogEntry data = new WeblogEntry();
-        data.setId("does-not-matter");
-        ReIndexEntryOperation op = new ReIndexEntryOperation(null, null, data);
+    void logsUnderItsOwnClassName() {
+        ReIndexEntryOperation op = new ReIndexEntryOperation(null, null, "does-not-matter");
 
         List<LogEvent> captured = new ArrayList<>();
         Appender appender = new AbstractAppender("ReIndexEntryOperationTest-capture", null, null, false,
@@ -221,18 +214,18 @@ class ReIndexEntryOperationTest {
 
         assertFalse(captured.isEmpty(), "Expected doRun() with a null Weblogger to log something.");
         assertEquals(ReIndexEntryOperation.class.getName(), captured.get(0).getLoggerName(),
-                "The logger must be named after this class, not a copy-pasted sibling (AddEntryOperation).");
+                "The logger must be named after this class, not a copy-pasted sibling.");
     }
 
     /**
      * {@link RemoveEntryOperation} runs after a hard delete (EntryDeletion,
-     * the API), so its re-fetch by id returns null. The id must be captured
-     * first: the document is still removed from the index, and nothing throws.
+     * the API), when the entry can no longer be read. It goes by id: the
+     * document is still removed from the index, and nothing throws.
      */
     @Test
     void removingAHardDeletedEntryStillRemovesItFromTheIndex() throws Exception {
         WeblogEntry entry = savedEntry("remove-deleted", "Removed after delete");
-        indexManager().addEntryIndexOperation(TestUtils.getManagedWeblogEntry(entry));
+        indexManager().addEntryReIndexOperation(TestUtils.getManagedWeblogEntry(entry));
         awaitTitles(titles -> titles.contains("Removed after delete"),
                 "the entry must be findable before it is deleted");
 
@@ -254,7 +247,7 @@ class ReIndexEntryOperationTest {
         do {
             org.apache.lucene.search.IndexSearcher searcher = lucene.acquireSearcher();
             try {
-                docs = searcher.count(IndexUtil.document(FieldConstants.KIND_ENTRY, id));
+                docs = searcher.count(IndexUtil.document(DocumentKind.ENTRY, id));
             } finally {
                 lucene.releaseSearcher(searcher);
             }

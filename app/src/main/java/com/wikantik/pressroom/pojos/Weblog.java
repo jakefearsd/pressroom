@@ -36,9 +36,9 @@ import com.wikantik.pressroom.util.Utilities;
 
 
 /**
- * Website has many-to-many association with users. Website has one-to-many and
- * one-direction associations with weblog entries, weblog categories, folders and
- * other objects. Use UserManager to create, fetch, update and retrieve websites.
+ * One blog: its settings, and the owner of its entries, pages, categories, media
+ * folders and templates. Users are tied to it by their weblog permissions. Create,
+ * fetch and save weblogs through {@code WeblogManager}.
  *
  * @author David M Johnson
  */
@@ -669,7 +669,7 @@ public class Weblog implements Serializable {
     // getURL()/getAbsoluteURL() used to live here, reaching the URLStrategy
     // through the static service locator from inside a getter. They are built
     // by whoever holds the strategy now: WeblogWrapper.getURL()/getAbsoluteURL()
-    // for templates and AdminUrls.weblog()/weblogAbsolute() for the admin JSPs.
+    // for templates and ReaderPageUrls.weblog()/weblogAbsolute() for the admin JSPs.
 
     /**
      * The path under the weblog's resources to an icon image.
@@ -827,7 +827,7 @@ public class Weblog implements Serializable {
     
     
     /**
-     * Add a category as a child of this category.
+     * Add a category to this weblog.
      */
     public void addCategory(WeblogCategory category) {
 

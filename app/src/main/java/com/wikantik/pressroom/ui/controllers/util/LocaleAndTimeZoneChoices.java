@@ -26,15 +26,14 @@ import java.util.TimeZone;
 
 
 /**
- * A utilities class used by the Weblogger UI.
+ * The locales and time zones a weblog or an account may pick: the one list the
+ * settings forms offer and the one a submitted value is checked against, so the
+ * form and the rule cannot disagree.
  */
-public final class UIUtils {
+public final class LocaleAndTimeZoneChoices {
 
-    private UIUtils() {
+    private LocaleAndTimeZoneChoices() {
     }
-
-    /** Default characters allowed in usernames. */
-    public static final String DEFAULT_ALLOWED_CHARS = "A-Za-z0-9";
 
     private static final List<Locale> LOCALES;
     private static final List<String> TIME_ZONES;
@@ -51,21 +50,24 @@ public final class UIUtils {
     }
 
 
-    public static String getLocale(String localeName) {
-        Locale locale = Locale.of(localeName, localeName); // TODO: is this a bug?
-        return locale.toString();
-    }
-
+    /** The locales offered, sorted by display name; read-only. */
     public static List<Locale> getLocales() {
         return LOCALES;
     }
 
-    public static String getTimeZone(String timeZoneName) {
-        return TimeZone.getTimeZone(timeZoneName).getID();
+    /** Whether {@code locale} (as {@code Locale.toString}, e.g. {@code en_US}) is one of the locales offered. */
+    public static boolean offersLocale(String locale) {
+        return locale != null && LOCALES.stream().anyMatch(offered -> offered.toString().equals(locale));
     }
 
+    /** The time zone ids offered, sorted; read-only. */
     public static List<String> getTimeZones() {
         return TIME_ZONES;
+    }
+
+    /** Whether {@code timeZone} is one of the time zone ids offered. */
+    public static boolean offersTimeZone(String timeZone) {
+        return TIME_ZONES.contains(timeZone);
     }
 
 

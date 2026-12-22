@@ -45,7 +45,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 /**
  * The rules a save of runtime properties (site settings) must pass, for the
  * Global Config screen and {@code PATCH /api/v1/admin/config} alike (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 1). It judges incoming
+ * 2026-11-20-jsp-rules-and-view-models-design). It judges incoming
  * values against the stored ones and the property definitions and returns
  * every {@link RuleViolation}; it touches no request, model or response, and
  * stores nothing. {@link SiteSettingsEffects} does what a save must do after.

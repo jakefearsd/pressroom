@@ -94,10 +94,9 @@ public class PressroomLifecycle implements SmartLifecycle {
 
         // Prepare the core services (database/mail providers). A
         // StartupException here means the configured database could not be
-        // reached at all. The old code logged this as fatal and returned
-        // from contextInitialized, leaving the servlet context up (if
-        // largely unusable) rather than failing the deployment outright;
-        // reproduce that rather than aborting the whole Boot process.
+        // reached at all. It is logged as fatal and start() returns,
+        // leaving the servlet context up (if largely unusable) rather than
+        // aborting the whole Boot process.
         try {
             WebloggerStartup.prepare();
         } catch (StartupException ex) {
@@ -179,7 +178,7 @@ public class PressroomLifecycle implements SmartLifecycle {
 
         // The rememberMeEnabled attribute (Login.jsp reads it via
         // ${rememberMeEnabled}) is set whether or not the business tier
-        // bootstrapped above, same as the old code's unconditional final block.
+        // bootstrapped above.
         servletContext.setAttribute("rememberMeEnabled", WebloggerConfig.getProperty("rememberme.enabled"));
 
         running = true;

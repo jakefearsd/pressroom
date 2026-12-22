@@ -98,4 +98,28 @@ class BreadcrumbJsonLdTest {
         assertEquals(hostile, last.path("name").asString());
         assertEquals("https://site.example/a?b=\"c", last.path("item").asString());
     }
+
+    @Test
+    void aStepWithoutANameOrAnAddressIsLeftOutAndNamesAreTrimmed() {
+        List<Crumb> kept = Crumb.clean(Arrays.asList(new Crumb("  Wikantik ", SITE.url()), null,
+                new Crumb(" ", BLOG.url()), new Crumb("Hikes", null), POST));
+
+        assertEquals(List.of(SITE, POST), kept);
+    }
+
+    @Test
+    void aStepAtTheAddressOfTheOneBeforeItIsLeftOut() {
+        Crumb frontPageBlog = new Crumb("Azores Guide", SITE.url());
+
+        assertEquals(List.of(SITE, POST), Crumb.clean(List.of(SITE, frontPageBlog, POST)));
+        // compared with the last step kept, so a dropped one in between changes nothing
+        assertEquals(List.of(SITE, POST),
+                Crumb.clean(List.of(SITE, new Crumb("", BLOG.url()), frontPageBlog, POST)));
+    }
+
+    @Test
+    void noTrailIsAnEmptyTrail() {
+        assertEquals(List.of(), Crumb.clean(null));
+        assertEquals(List.of(), Crumb.clean(List.of()));
+    }
 }

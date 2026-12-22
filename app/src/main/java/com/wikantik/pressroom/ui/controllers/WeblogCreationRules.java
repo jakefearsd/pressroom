@@ -21,7 +21,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.controllers.core.CreateWeblogBean;
-import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import com.wikantik.pressroom.ui.controllers.util.LocaleAndTimeZoneChoices;
 
 /**
  * Who may create a weblog, and what a new weblog's handle, name, theme,
@@ -60,8 +60,7 @@ public final class WeblogCreationRules {
      * One refusal; status is the API's (400, 403 or 409); field is the form
      * field id, null for the page. {@code messageKey} is the form's text;
      * {@code detail} is the API's English, and {@code reason} with {@code
-     * args} what the API keys it by (spec 2026-11-20-api-contract-design,
-     * Task 3): each reason is one meaning, its args the values its text
+     * args} what the API keys it by (spec 2026-11-20-api-contract-design): each reason is one meaning, its args the values its text
      * names, as they read in {@code detail}.
      */
     public record Violation(String field, String messageKey, String detail, int status, Reason reason,
@@ -96,7 +95,7 @@ public final class WeblogCreationRules {
             return new Context(
                     WebloggerRuntimeConfig.getBooleanProperty("site.allowUserWeblogCreation"),
                     WebloggerRuntimeConfig.getBooleanProperty("groupblogging.enabled"),
-                    StringUtils.isBlank(allowed) ? UIUtils.DEFAULT_ALLOWED_CHARS : allowed,
+                    StringUtils.isBlank(allowed) ? AccountRules.DEFAULT_ALLOWED_CHARS : allowed,
                     reserved, themes, weblogger.getUserManager(), weblogger.getWeblogManager(),
                     weblogger.getWeblogPageManager());
         }
@@ -141,13 +140,13 @@ public final class WeblogCreationRules {
                     "theme must be one of: " + themes + ".", 400, Reason.THEME_NOT_OFFERED, List.of(themes)));
         }
         String locale = StringUtils.trimToNull(bean.getLocale());
-        if (locale != null && UIUtils.getLocales().stream().map(Locale::toString).noneMatch(locale::equals)) {
+        if (locale != null && !LocaleAndTimeZoneChoices.offersLocale(locale)) {
             found.add(new Violation("locale", "websiteSettings.locale.invalid",
                     "locale must be one the settings form offers, for example en_US.", 400,
                     Reason.LOCALE_INVALID, List.of()));
         }
         String zone = StringUtils.trimToNull(bean.getTimeZone());
-        if (zone != null && !UIUtils.getTimeZones().contains(zone)) {
+        if (zone != null && !LocaleAndTimeZoneChoices.offersTimeZone(zone)) {
             found.add(new Violation("timeZone", "websiteSettings.timeZone.invalid",
                     "timeZone must be a time zone id, for example Europe/Berlin.", 400,
                     Reason.TIME_ZONE_INVALID, List.of()));

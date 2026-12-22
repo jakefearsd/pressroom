@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -194,9 +195,8 @@ public class AdminApi extends BaseApiController implements UISecurityEnforced {
             user.setEnabled(body.enabled() == null || body.enabled());
             user.resetPassword(body.password());
         } else {
-            // Never accepted from a token -- see class javadoc. A random value nobody is ever told, matching
-            // CreateUserBean's own blank-password branch; the account is unusable until the emailed link
-            // sets a real one.
+            // Never accepted from a token -- see class javadoc. A random value nobody is ever told, so
+            // the account is unusable until the emailed link sets a real one.
             user.setEnabled(Boolean.TRUE.equals(body.enabled()));
             user.resetPassword(TokenGenerator.newToken());
         }
@@ -208,7 +208,7 @@ public class AdminApi extends BaseApiController implements UISecurityEnforced {
         }
         weblogger.flush();
         if (administrator) {
-            AdminLog.record("siteAdmin.granted", (User) request.getAttribute("authenticatedUser"),
+            AdminLog.record("siteAdmin.granted", ActionRequest.userOf(request),
                     "account=" + user.getUserName());
         }
         if (typedPassword) {
@@ -302,7 +302,7 @@ public class AdminApi extends BaseApiController implements UISecurityEnforced {
         AdminAccountGuard.requireEmailChangeAllowed(caller, user, body.emailAddress());
         // Lasting access and credentials are the admin app's alone (SA-18), refused before anything is judged.
         requireSessionForPrivileged(caller, mgr, user, body);
-        User actor = (User) request.getAttribute("authenticatedUser");
+        User actor = ActionRequest.userOf(request);
         boolean self = actor != null && user.getUserName().equals(actor.getUserName());
         boolean enabledBefore = Boolean.TRUE.equals(user.getEnabled());
         String screenNameBefore = user.getScreenName();

@@ -115,7 +115,7 @@ public record Colophon(String version, String shortRevision, String releaseDate,
                 ? revision.substring(0, SHORT_REVISION_LENGTH) : revision;
     }
 
-    /** The no-Weblogger colophon: version facts only, same keys WebloggerImpl reads. */
+    /** The no-Weblogger colophon: version facts only, same keys JPAWebloggerImpl reads. */
     private static Colophon packaged(Clock clock) {
         java.util.Properties props = new java.util.Properties();
         try (java.io.InputStream in = Colophon.class.getResourceAsStream("/pressroom-version.properties")) {

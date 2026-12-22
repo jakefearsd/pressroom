@@ -29,10 +29,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.TypedQuery;
 
 import org.apache.commons.lang3.StringUtils;
@@ -42,7 +42,6 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.ContentHashes;
 import com.wikantik.pressroom.business.CropRefusedException;
 import com.wikantik.pressroom.business.DuplicateDirectoryNameException;
-import com.wikantik.pressroom.business.ExifSupport;
 import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.ImageDecoding;
 import com.wikantik.pressroom.business.FileIOException;
@@ -83,12 +82,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
     private final JPAPersistenceStrategy strategy;
     private static final Logger log = LoggerFactory.getLogger(JPAMediaFileManagerImpl.class);
 
-    /** Advisory-lock key prefix for a weblog's folder names; see claimDirectoryName. */
-    private static final String DIRECTORY_LOCK_PREFIX = "mediafiledir.name:";
-
-    /** The longest wait for a weblog's folder lock, as for its menu's. */
-    private static final int DIRECTORY_LOCK_TIMEOUT_SECONDS = 10;
-
     /**
      * Creates a new instance of JPAMediaFileManagerImpl
      */
@@ -112,16 +105,15 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
     public void release() {
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void moveMediaFiles(Collection<MediaFile> mediaFiles,
             MediaFileDirectory targetDirectory) throws WebloggerException {
 
         List<MediaFile> moved = new ArrayList<>(mediaFiles);
+        Set<MediaFileDirectory> sources = new LinkedHashSet<>();
 
         for (MediaFile mediaFile : moved) {
+            sources.add(mediaFile.getDirectory());
             mediaFile.getDirectory().getMediaFiles().remove(mediaFile);
 
             mediaFile.setDirectory(targetDirectory);
@@ -133,28 +125,20 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         // update weblog last modified date. date updated by saveWebsite()
         pressroom.getWeblogManager().saveWeblog(targetDirectory.getWeblog());
 
-        // Refresh associated parent for changes
         pressroom.flush();
-        if (!moved.isEmpty()) {
-            strategy.refresh(moved.get(0).getDirectory());
+        // Both ends of the move list their files from what was just committed.
+        for (MediaFileDirectory source : sources) {
+            strategy.refresh(source);
         }
-
-        // Refresh associated parent for changes
         strategy.refresh(targetDirectory);
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void moveMediaFile(MediaFile mediaFile,
             MediaFileDirectory targetDirectory) throws WebloggerException {
         moveMediaFiles(Arrays.asList(mediaFile), targetDirectory);
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void createMediaFileDirectory(MediaFileDirectory directory)
             throws WebloggerException {
@@ -167,9 +151,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         // strategy.refresh(directory.getParent());
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFileDirectory createMediaFileDirectory(Weblog weblog,
             String requestedName) throws WebloggerException {
@@ -202,10 +183,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
      * {@code pmfd_weblog_name_uq} (V067) is the backstop.
      */
     private void claimDirectoryName(Weblog weblog, String name) throws WebloggerException {
-        if (!strategy.lockUntilCommit(DIRECTORY_LOCK_PREFIX + weblog.getId(), DIRECTORY_LOCK_TIMEOUT_SECONDS)) {
-            throw new WebloggerException("Gave up after " + DIRECTORY_LOCK_TIMEOUT_SECONDS
-                    + "s waiting for the folder lock of weblog " + weblog.getHandle());
-        }
+        WeblogLock.MEDIA_FOLDER_NAMES.take(strategy, weblog);
         TypedQuery<Long> stored = strategy.getDynamicQuery(
                 "SELECT COUNT(d) FROM MediaFileDirectory d WHERE d.weblog = ?1 AND d.name = ?2", Long.class);
         stored.setParameter(1, weblog);
@@ -215,9 +193,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         }
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFileDirectory createDefaultMediaFileDirectory(Weblog weblog)
             throws WebloggerException {
@@ -227,9 +202,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         return defaultDirectory;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void createMediaFile(Weblog weblog, MediaFile mediaFile,
             PressroomMessages errors) throws WebloggerException {
@@ -304,11 +276,9 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
      */
     private void updateThumbnail(MediaFile mediaFile) throws WebloggerException {
         FileContentManager cmgr = pressroom.getFileContentManager();
-        FileContent fc;
-        BufferedImage img;
+        UprightImage image;
         try {
-            fc = cmgr.getFileContent(mediaFile.getWeblog(), mediaFile.getId());
-            img = ImageDecoding.read(fc.getInputStream());
+            image = UprightImage.load(cmgr, mediaFile.getWeblog(), mediaFile.getId());
         } catch (ImageDecoding.TooLarge e) {
             // stored and served as it is; only the derived images are skipped
             log.warn("No thumbnail or renditions for media file {}: {}", mediaFile.getId(), e.getMessage());
@@ -318,38 +288,25 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                     mediaFile.getId(), e);
             return;
         }
-        if (img == null) {
+        if (image == null) {
             log.warn("No thumbnail or renditions for media file {}: not an image any installed reader decodes",
                     mediaFile.getId());
             return;
         }
 
-        // EXIF Orientation: a portrait phone/camera shot is stored as a
-        // landscape raster plus a rotation tag, and ImageIO.read() hands
-        // back the raw raster. Correct it here, once, so EVERYTHING
-        // derived below -- stored dimensions, the _sm thumbnail, the
-        // ladder renditions, the blurhash -- is built from the upright
-        // image. (The original file on disk is never rewritten; browsers
-        // rotate it themselves from its EXIF.)
-        img = RenditionSupport.applyOrientation(img,
-                ExifSupport.readOrientation(fc.getInputStream()));
-
-        // determine and save width and height
-        mediaFile.setWidth(img.getWidth());
-        mediaFile.setHeight(img.getHeight());
+        mediaFile.setWidth(image.pixels().getWidth());
+        mediaFile.setHeight(image.pixels().getHeight());
         strategy.store(mediaFile);
 
         // admin thumbnail, ladder, EXIF and blurhash: see ImageDerivatives.
-        ImageDerivatives.rebuild(strategy, cmgr, mediaFile, img, fc, ImageDerivatives.ExifPolicy.EXTRACT);
+        ImageDerivatives.rebuild(strategy, cmgr, mediaFile, image.pixels(), image.source(),
+                ImageDerivatives.ExifPolicy.EXTRACT);
 
         pressroom.flush();
         // Refresh associated parent for changes
         strategy.refresh(mediaFile.getDirectory());
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void updateMediaFile(Weblog weblog, MediaFile mediaFile)
             throws WebloggerException {
@@ -424,21 +381,15 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         mediaFile.setGpsLongitude(null);
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFile getMediaFile(String id) throws WebloggerException {
         return getMediaFile(id, false);
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFile getMediaFile(String id, boolean includeContent)
             throws WebloggerException {
-        MediaFile mediaFile = (MediaFile) this.strategy.load(MediaFile.class,
+        MediaFile mediaFile = this.strategy.load(MediaFile.class,
                 id);
         if (includeContent) {
             FileContentManager cmgr = pressroom.getFileContentManager();
@@ -449,7 +400,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
 
             try {
                 FileContent thumbnail = cmgr.getFileContent(mediaFile
-                        .getDirectory().getWeblog(), id + "_sm");
+                        .getDirectory().getWeblog(), RenditionSupport.thumbnailFileId(id));
                 mediaFile.setThumbnailContent(thumbnail);
 
             } catch (Exception e) {
@@ -463,9 +414,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         return mediaFile;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFileDirectory getMediaFileDirectoryByName(Weblog weblog,
             String name) throws WebloggerException {
@@ -478,16 +426,9 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                 .getNamedQuery("MediaFileDirectory.getByWeblogAndName", MediaFileDirectory.class);
         q.setParameter(1, weblog);
         q.setParameter(2, relative);
-        try {
-            return q.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return q.getSingleResultOrNull();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFile getMediaFileByContentHash(MediaFileDirectory directory, String contentHash)
             throws WebloggerException {
@@ -517,10 +458,8 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                 .getNamedQuery("MediaFile.getByWeblogAndOrigpath", MediaFile.class);
         q.setParameter(1, weblog);
         q.setParameter(2, rooted);
-        MediaFile mf;
-        try {
-            mf = q.getSingleResult();
-        } catch (NoResultException e) {
+        MediaFile mf = q.getSingleResultOrNull();
+        if (mf == null) {
             return null;
         }
         FileContentManager cmgr = pressroom.getFileContentManager();
@@ -530,28 +469,19 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         return mf;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFileDirectory getMediaFileDirectory(String id)
             throws WebloggerException {
-        return (MediaFileDirectory) this.strategy.load(
+        return this.strategy.load(
                 MediaFileDirectory.class, id);
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public MediaFileDirectory getDefaultMediaFileDirectory(Weblog weblog)
             throws WebloggerException {
         return getMediaFileDirectoryByName(weblog, "default");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<MediaFileDirectory> getMediaFileDirectories(Weblog weblog)
             throws WebloggerException {
@@ -562,9 +492,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         return q.getResultList();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void removeMediaFile(Weblog weblog, MediaFile mediaFile)
             throws WebloggerException {
@@ -605,7 +532,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
      */
     private static void deleteDerivedFilesQuietly(FileContentManager cmgr, Weblog weblog,
             String mediaFileId) {
-        deleteFileQuietly(cmgr, weblog, mediaFileId + "_sm");
+        deleteFileQuietly(cmgr, weblog, RenditionSupport.thumbnailFileId(mediaFileId));
         for (String renditionId : RenditionSupport.renditionFileIds(mediaFileId)) {
             deleteFileQuietly(cmgr, weblog, renditionId);
         }
@@ -619,9 +546,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         }
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<MediaFile> searchMediaFiles(Weblog weblog,
             MediaFileFilter filter) throws WebloggerException {
@@ -751,9 +675,6 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
         pressroom.flush();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int regenerateRenditions(Weblog weblog) throws WebloggerException {
         // Rebuilds every image's rendition ladder, thumbnail, stored
@@ -766,22 +687,16 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                     continue;
                 }
                 try {
-                    FileContent fc = cmgr.getFileContent(weblog, mf.getId());
-                    BufferedImage img = ImageDecoding.read(fc.getInputStream());
-                    if (img == null) {
+                    UprightImage image = UprightImage.load(cmgr, weblog, mf.getId());
+                    if (image == null) {
                         log.warn("Skipping rendition regeneration for media file {}: not a readable image",
                                 mf.getId());
                         continue;
                     }
-                    // Same orientation correction as the upload path, which is
-                    // what makes this action a remediation for photos uploaded
-                    // before it existed: their renditions are rebuilt upright,
-                    // and their stored dimensions re-derived from the corrected
-                    // image (90-degree orientations swap width and height).
-                    img = RenditionSupport.applyOrientation(img,
-                            ExifSupport.readOrientation(fc.getInputStream()));
-                    mf.setWidth(img.getWidth());
-                    mf.setHeight(img.getHeight());
+                    // Stored again too: a photo uploaded before orientation was
+                    // corrected has its width and height the wrong way round.
+                    mf.setWidth(image.pixels().getWidth());
+                    mf.setHeight(image.pixels().getHeight());
                     // Everything derived goes, then is rebuilt: corrected
                     // dimensions can drop a rung the old raster reached
                     // (a sideways 3000x2000 had a 2400 rung its upright
@@ -796,7 +711,8 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                     // rebuilt here), ladder, EXIF and blurhash: a photo
                     // uploaded before this pipeline existed otherwise kept
                     // blank fields forever. Also stores the entity.
-                    ImageDerivatives.rebuild(strategy, cmgr, mf, img, fc, ImageDerivatives.ExifPolicy.EXTRACT);
+                    ImageDerivatives.rebuild(strategy, cmgr, mf, image.pixels(), image.source(),
+                            ImageDerivatives.ExifPolicy.EXTRACT);
                     count++;
                 } catch (WebloggerException | IOException | RuntimeException e) {
                     log.warn("Failed to regenerate renditions for media file {}", mf.getId(), e);
@@ -830,8 +746,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
     public void cropMediaFile(Weblog weblog, MediaFile mediaFile,
             int x, int y, int width, int height) throws WebloggerException {
 
-        // Explicit ownership boundary, matching the check f9e3e8143 added to
-        // MediaResourceServlet: the weblog the caller was authorized against
+        // Explicit ownership boundary, as in MediaResourceServlet: the weblog the caller was authorized against
         // must be the weblog that owns this file. Today a foreign id would
         // also trip over the per-weblog storage directory, but that is an
         // incidental property of one storage layout, not an authorization
@@ -854,23 +769,17 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
 
         FileContentManager cmgr = pressroom.getFileContentManager();
         try {
-            FileContent fc = cmgr.getFileContent(weblog, mediaFile.getId());
-            BufferedImage img = ImageDecoding.read(fc.getInputStream());
-            if (img == null) {
+            // Upright, because the author drew the rectangle on the image as
+            // browsers show it. The re-encoded result carries no EXIF block,
+            // which is right: its pixels need no more turning.
+            UprightImage image = UprightImage.load(cmgr, weblog, mediaFile.getId());
+            if (image == null) {
                 throw new WebloggerException("Media file " + mediaFile.getId()
                         + " is not a readable image");
             }
 
-            // The crop rectangle was drawn on the DISPLAYED image -- browsers
-            // rotate the original from its EXIF Orientation before the user
-            // ever sees it -- so orientation must be composed in BEFORE the
-            // rectangle is interpreted. The re-encoded result carries no EXIF
-            // block at all, which is correct: its pixels are already upright,
-            // so an orientation tag would rotate them a second time.
-            img = RenditionSupport.applyOrientation(img,
-                    ExifSupport.readOrientation(fc.getInputStream()));
-            int orientedWidth = img.getWidth();
-            int orientedHeight = img.getHeight();
+            int orientedWidth = image.pixels().getWidth();
+            int orientedHeight = image.pixels().getHeight();
 
             Rectangle rect;
             try {
@@ -883,7 +792,7 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                         + ": " + e.getMessage(), CropRefusedException.Reason.OUTSIDE_IMAGE,
                         orientedWidth, orientedHeight, e);
             }
-            BufferedImage cropped = RenditionSupport.crop(img, rect);
+            BufferedImage cropped = RenditionSupport.crop(image.pixels(), rect);
             byte[] encoded = RenditionSupport.encode(cropped, mediaFile.getContentType());
 
             cmgr.saveFileContent(weblog, mediaFile.getId(),
@@ -977,10 +886,10 @@ public class JPAMediaFileManagerImpl implements MediaFileManager {
                 // Call back the entity to adjust its internal state
                 entry.onRemoveTag(name);
 
-                // Refresh it from database
+                // Delete its row
                 this.strategy.remove(tag);
 
-                // Refresh it from the collection
+                // Take it out of the file's own tags
                 it.remove();
             }
         }

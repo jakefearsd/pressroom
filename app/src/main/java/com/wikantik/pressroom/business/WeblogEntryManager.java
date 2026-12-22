@@ -375,35 +375,32 @@ public interface WeblogEntryManager {
     void release();
     
     /**
-     * Get list of TagStat. There's no offset/length params just a limit.
-     * @param website       Weblog or null to get for all weblogs.
-     * @param startDate     Date or null of the most recent time a tag was used.
-     * @param limit         Max TagStats to return (or -1 for no limit)
-     * @return List of most popular tags.
-     * @throws WebloggerException
+     * The most used tags, ordered by name, each with an intensity (1 to 5) for a tag cloud.
+     * @param website       the weblog, or null for the counts of the whole site
+     * @param startDate     only tags used since then, or null for any time
+     * @param offset        how many of the most used to skip
+     * @param limit         the most tags to return, or -1 for no limit
      */
     List<TagStat> getPopularTags(Weblog website, Date startDate, int offset, int limit)
             throws WebloggerException;
     
     /**
-     * Get list of TagStat. There's no offset/length params just a limit.
-     * @param website       Weblog or null to get for all weblogs.
-     * @param sortBy        Sort by either 'name' or 'count' (null for name) 
-     * @param startsWith    Prefix for tags to be returned (null or a string of length > 0)
-     * @param limit         Max TagStats to return (or -1 for no limit)
-     * @return List of tags matching the criteria.
-     * @throws WebloggerException
+     * Tags with how many published entries carry each.
+     * @param website       the weblog, or null for the counts of the whole site
+     * @param sortBy        "count" for the most used first; anything else, null included, sorts by name
+     * @param startsWith    only tags beginning with this, taken literally; null or empty for any
+     * @param offset        how many tags to skip
+     * @param limit         the most tags to return, or -1 for no limit
      */
     List<TagStat> getTags(Weblog website, String sortBy, String startsWith, int offset, int limit)
             throws WebloggerException;    
     
     /**
-     * Does the specified tag combination exist?  Optionally confined to a specific weblog.
+     * Whether every one of the tags is used by some published entry.
      *
-     * This tests if the intersection of the tags listed will yield any results
-     * and returns a true/false value if so.  This means that if the tags list
-     * is "foo", "bar" and only the tag "foo" has been used then this method
-     * should return false.
+     * <p>Each tag is looked up on its own: true does not promise an entry that
+     * carries all of them together. With "foo" and "bar", and only "foo" in
+     * use, the answer is false.
      *
      * @param tags The List of tags to check for.
      * @param weblog The weblog to confine the check to.

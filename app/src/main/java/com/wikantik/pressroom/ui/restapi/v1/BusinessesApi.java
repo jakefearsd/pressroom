@@ -34,8 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The site's business profiles: the shared records blogs point at with {@code businessId}, shown
- * as schema.org data on every blog that uses one (spec 2026-11-20-api-gap-resources-design,
- * Task 5). What the Businesses admin screen does, over the API.
+ * as schema.org data on every blog that uses one (spec 2026-11-20-api-gap-resources-design). What the Businesses admin screen does, over the API.
  *
  * <p>The screen's permission, {@code GlobalPermission.ADMIN} with no weblog
  * (the Businesses screen's), enforced by {@code PressroomHandlerInterceptor}; an

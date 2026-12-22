@@ -20,7 +20,6 @@ package com.wikantik.pressroom.business.jpa;
 import java.sql.Timestamp;
 import java.util.List;
 
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.TypedQuery;
 
 import org.slf4j.Logger;
@@ -71,13 +70,8 @@ public class JPAApiTokenManagerImpl implements ApiTokenManager {
         }
         TypedQuery<ApiToken> query = strategy.getNamedQuery("ApiToken.getByDigest", ApiToken.class);
         query.setParameter(1, TokenGenerator.sha256Hex(rawToken));
-        ApiToken token;
-        try {
-            token = query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
-        if (!token.isUsable()) {
+        ApiToken token = query.getSingleResultOrNull();
+        if (token == null || !token.isUsable()) {
             return null;
         }
         touchLastUsed(token);
@@ -136,7 +130,7 @@ public class JPAApiTokenManagerImpl implements ApiTokenManager {
         if (tokenId == null || tokenId.isBlank()) {
             return null;
         }
-        return (ApiToken) strategy.load(ApiToken.class, tokenId);
+        return strategy.load(ApiToken.class, tokenId);
     }
 
     @Override

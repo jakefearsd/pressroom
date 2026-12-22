@@ -32,7 +32,7 @@ import com.wikantik.pressroom.util.cache.CacheManager;
 /**
  * What a stored save of site settings must do afterwards, for the Global
  * Config screen and {@code PATCH /api/v1/admin/config} alike (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 1). {@link
+ * 2026-11-20-jsp-rules-and-view-models-design). {@link
  * SiteSettingsRules} decides whether the save may happen; this runs once it
  * has, and been flushed.
  */

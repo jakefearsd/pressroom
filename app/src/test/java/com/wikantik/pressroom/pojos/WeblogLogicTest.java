@@ -17,20 +17,14 @@
  */
 package com.wikantik.pressroom.pojos;
 
-import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.business.WeblogEntryManager;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,11 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * Covers the parts of {@link Weblog} that do more than hold a field.
@@ -261,7 +250,7 @@ class WeblogLogicTest {
     }
 
     // urls: Weblog.getURL()/getAbsoluteURL() moved off the entity (the wrapper
-    // and AdminUrls build them from an injected URLStrategy); see AdminUrlsTest
+    // and ReaderPageUrls build them from an injected URLStrategy); see ReaderPageUrlsTest
     // and WeblogWrapperDelegationTest for the relative/absolute-flavour checks.
 
     // recent entry finders, counts, tags, lookups: moved off the entity to

@@ -75,7 +75,7 @@ class SearchIndexQueryTest {
                 "Also about Spain", "a different weblog entirely quokkaword");
         TestUtils.endSession(true);
 
-        // addEntryIndexOperation only schedules the write. Without these waits
+        // addEntryReIndexOperation only schedules the write. Without these waits
         // every test's first search raced the setUp's own indexing (it nearly
         // always returned with the write still in flight) and once passed only
         // because the search happened to queue behind it. Searches no longer

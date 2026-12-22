@@ -56,10 +56,17 @@ public abstract class WriteToIndexOperation extends IndexOperation {
     // only holds a reference to it, and Lucene re-uses it on every add/commit.
     // Closed alongside the writer, never earlier.
     private LimitTokenCountAnalyzer analyzer;
+    /** Told when the operation has ended, however it ended; null when nobody is counting. */
+    private Runnable whenEnded;
 
     protected WriteToIndexOperation(LuceneIndexManager mgr, Weblogger toRelease) {
         super(mgr);
         this.toRelease = toRelease;
+    }
+
+    /** Registers what runs when {@link #run} ends, for the manager's count of unfinished writes. */
+    void whenEnded(Runnable action) {
+        this.whenEnded = action;
     }
 
     /**
@@ -70,6 +77,16 @@ public abstract class WriteToIndexOperation extends IndexOperation {
      */
     @Override
     public void run() {
+        try {
+            runLocked();
+        } finally {
+            if (whenEnded != null) {
+                whenEnded.run();
+            }
+        }
+    }
+
+    private void runLocked() {
         ReentrantLock lock = manager.getWriteLock();
         lock.lock();
         try {

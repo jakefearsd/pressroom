@@ -64,8 +64,8 @@ public class ContactShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body,
-            ShortcodeContext content) {
+    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                         ShortcodeReads reads) {
         if (content == null || content.getWeblog() == null
                 || content.getWeblog().getHandle() == null) {
             return null;

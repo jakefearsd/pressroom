@@ -155,45 +155,15 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
             return;
         }
         
-		Weblog tmpWebsite = weblog;
-        
-        if (previewRequest.getThemeName() != null) {
-            // only create temporary weblog object if theme name was specified
-            // in request, which indicates we're doing a theme preview
-
-            // try getting the preview theme
-            log.debug("preview theme = {}", previewRequest.getThemeName());
-            Theme previewTheme = previewRequest.getTheme();
-
-            // construct a temporary Website object for this request
-            // and set the EditorTheme to our previewTheme
-            tmpWebsite = weblog.copy();
-            if(previewTheme != null && previewTheme.isEnabled()) {
-                tmpWebsite.setEditorTheme(previewTheme.getId());
-            } else if(WeblogTheme.CUSTOM.equals(previewRequest.getThemeName())) {
-                tmpWebsite.setEditorTheme(WeblogTheme.CUSTOM);
-            }
-
-            // we've got to set the weblog in our previewRequest because that's
-            // the object that gets referenced during rendering operations
-            previewRequest.setWeblog(tmpWebsite);
-        }
-        
-        // Multi-locale weblogs are gone: a weblog's preview always covers
-        // every locale now, so forcing previewRequest.getLocale() to the
-        // weblog's own locale here -- the old showAllLangs=false behaviour --
-        // no longer has anything to trigger it.
+        Weblog previewedWeblog = previewedWeblog(previewRequest, weblog);
 
         // WeblogPreviewRequest keeps no reference to the request it was parsed
-        // from, so the two values the shell needs are read here and passed down
-        // rather than reached for inside selectTemplate.
-        boolean shell = "true".equals(request.getParameter("shell"));
-        boolean savedPage = !shell && previewRequest.getPreviewPage() != null;
-        if (savedPage && !resolveSavedPage(previewRequest, weblog, response)) {
+        // from, so what the ladder needs from it is read here.
+        PreviewKind kind = PreviewKind.of(request, previewRequest);
+        if (kind == PreviewKind.SAVED_PAGE && !resolveSavedPage(previewRequest, weblog, response)) {
             return;
         }
-        Template page = selectTemplate(previewRequest, weblog, tmpWebsite,
-                shell, "page".equals(request.getParameter("kind")));
+        Template page = selectTemplate(kind, previewRequest, previewedWeblog);
         if (page == null) {
             // Either the tags rung refused outright (a tags preview without a
             // tags template must not fall through to the front page) or nothing
@@ -205,18 +175,7 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         
         log.debug("preview page found, dealing with it");
         
-        // set the content type
-        // (a saved page is HTML, whatever the url names besides)
-        String pageLink = savedPage ? null : previewRequest.getWeblogPageName();
-        String mimeType = pageLink !=  null ? PressroomContext.getServletContext().getMimeType(pageLink) : null;        
-        String contentType = "text/html; charset=utf-8";
-        if(mimeType != null) {
-            // we found a match ... set the content type
-            contentType = mimeType+"; charset=utf-8";
-        } else if ("_css".equals(pageLink)) {
-            // TODO: store content-type for each page so this hack is unnecessary
-            contentType = "text/css; charset=utf-8";
-        }
+        String contentType = contentTypeOf(kind == PreviewKind.SAVED_PAGE ? null : previewRequest.getWeblogPageName());
         
         // looks like we need to render content
         Map<String, Object> model;
@@ -228,7 +187,7 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         
         
-        if (savedPage) {
+        if (kind == PreviewKind.SAVED_PAGE) {
             // an unpublished page's whole text: never indexed, never kept
             response.setHeader("X-Robots-Tag", "noindex");
             response.setHeader("Cache-Control", "no-store");
@@ -236,9 +195,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
 
         // as the owner's preview on the main address (PreviewRendering): a
         // custom-domain blog's players fetch from the media route above
-        String type = contentType;
         if (PreviewRendering.render(() -> RenderingServletUtils.renderAndFlush(page, model,
-                PressroomConstants.TWENTYFOUR_KB_IN_BYTES, type,
+                PressroomConstants.TWENTYFOUR_KB_IN_BYTES, contentType,
                 "page " + page.getId(),
                 "Couldn't find renderer for preview page " + page.getId(),
                 response)) == null) {
@@ -246,6 +204,47 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         }
         
         log.debug("Exiting");
+    }
+
+    /**
+     * The weblog this preview renders. A theme preview ({@code ?theme=}) is a
+     * throwaway copy of {@code weblog} on the previewed theme (or on its own
+     * templates for {@code custom}), which is also what the request is told its
+     * weblog is, because that is the object rendering reads; every other preview
+     * is the weblog itself. Every theme lookup of the preview must go through
+     * this weblog, never the live one, or it shows the live theme's templates.
+     */
+    private Weblog previewedWeblog(WeblogPreviewRequest previewRequest, Weblog weblog) {
+        if (previewRequest.getThemeName() == null) {
+            return weblog;
+        }
+        log.debug("preview theme = {}", previewRequest.getThemeName());
+        Theme previewTheme = previewRequest.getTheme();
+        Weblog copy = weblog.copy();
+        if (previewTheme != null && previewTheme.isEnabled()) {
+            copy.setEditorTheme(previewTheme.getId());
+        } else if (WeblogTheme.CUSTOM.equals(previewRequest.getThemeName())) {
+            copy.setEditorTheme(WeblogTheme.CUSTOM);
+        }
+        previewRequest.setWeblog(copy);
+        return copy;
+    }
+
+    /**
+     * The Content-Type of the preview: that of the template named on the url
+     * ({@code pageLink}, null for none) when the servlet container knows its
+     * extension, CSS for the {@code _css} template, else HTML.
+     */
+    private static String contentTypeOf(String pageLink) {
+        String mimeType = pageLink != null ? PressroomContext.getServletContext().getMimeType(pageLink) : null;
+        if (mimeType != null) {
+            return mimeType + "; charset=utf-8";
+        }
+        if ("_css".equals(pageLink)) {
+            // TODO: store content-type for each page so this hack is unnecessary
+            return "text/css; charset=utf-8";
+        }
+        return "text/html; charset=utf-8";
     }
 
     /**
@@ -273,8 +272,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     }
 
     /**
-     * The model the preview template renders against, or null when building it
-     * failed and a 500 has already been sent.
+     * The model the preview template renders against. A failure to build it
+     * is thrown; the caller answers 500.
      *
      * <p>Note the url strategy: preview links have to point back into the
      * preview, carrying the theme being previewed, or every link on the page
@@ -288,9 +287,6 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
         Map<String, Object> model = new HashMap<>();
         PageContext pageContext = JspFactory.getDefaultFactory().getPageContext(
                 this, request, response,"", false, PressroomConstants.EIGHT_KB_IN_BYTES, true);
-        
-        // special hack for menu tag
-        request.setAttribute("pageRequest", previewRequest);
         
         // populate the rendering model
         // the url strategy is the preview's own, carrying the theme being previewed
@@ -307,6 +303,27 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
     }
 
     /**
+     * What a preview request asks to see, which decides the template ladder.
+     */
+    private enum PreviewKind {
+        /** The editor's live-preview shell for an entry ({@code ?shell=true}). */
+        ENTRY_SHELL,
+        /** The page editor's live-preview shell ({@code ?shell=true&kind=page}). */
+        PAGE_SHELL,
+        /** A saved page, draft or published ({@code ?previewPage=}). */
+        SAVED_PAGE,
+        /** Whatever the url names: a template, the tags index, a permalink or the front page. */
+        URL;
+
+        static PreviewKind of(HttpServletRequest request, WeblogPreviewRequest previewRequest) {
+            if ("true".equals(request.getParameter("shell"))) {
+                return "page".equals(request.getParameter("kind")) ? PAGE_SHELL : ENTRY_SHELL;
+            }
+            return previewRequest.getPreviewPage() != null ? SAVED_PAGE : URL;
+        }
+    }
+
+    /**
      * The template this preview renders with, or null for a 404.
      *
      * <p>A ladder, in order: the editor's shell, then a saved page
@@ -317,23 +334,23 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
      * default, because rendering the front page for a /tags preview would tell
      * an author their tags page works when the theme has no such page at all.
      *
-     * @param shell whether the request asked for the editor's live-preview
-     *              shell ({@code ?shell=true}); false is every other caller and
-     *              leaves the ladder below exactly as it was.
-     * @param pageShell whether that shell is the page editor's ({@code &kind=page});
-     *              ignored without {@code shell}.
+     * @param previewedWeblog the weblog on the theme being previewed, see
+     *        {@link #previewedWeblog}
      */
-    private Template selectTemplate(WeblogPreviewRequest previewRequest, Weblog weblog,
-                                    Weblog tmpWebsite, boolean shell, boolean pageShell) {
+    private Template selectTemplate(PreviewKind kind, WeblogPreviewRequest previewRequest,
+                                    Weblog previewedWeblog) {
 
-        if (shell) {
-            return pageShell ? previewPageShell(tmpWebsite) : previewShell(tmpWebsite);
-        }
-
-        // a saved page, already resolved by serve: PageServlet's two rungs
-        if (previewRequest.getPreviewPage() != null) {
-            return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_page",
-                    "templates/weblog/page.vm");
+        switch (kind) {
+            case ENTRY_SHELL:
+                return previewShell(previewedWeblog);
+            case PAGE_SHELL:
+                return previewPageShell(previewedWeblog);
+            case SAVED_PAGE:
+                // already resolved by serve: PageServlet's two rungs
+                return TemplateLookup.namedOr(previewedWeblog, weblogger.getThemeManager(), "_page",
+                        "templates/weblog/page.vm");
+            default:
+                break;
         }
 
         Template page = null;
@@ -343,17 +360,17 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
 
         } else if ("tags".equals(previewRequest.getContext())
                 && previewRequest.getTags() == null) {
-            page = templateForAction(weblog, ComponentType.TAGSINDEX, "tagsIndex");
+            page = templateForAction(previewedWeblog, ComponentType.TAGSINDEX, "tagsIndex");
             // deliberately no fall-through: null here means 404
             return page;
 
         } else if (previewRequest.getWeblogAnchor() != null) {
-            page = templateForAction(weblog, ComponentType.PERMALINK, "permalink");
+            page = templateForAction(previewedWeblog, ComponentType.PERMALINK, "permalink");
         }
 
         if (page == null) {
             try {
-                page = weblogger.getThemeManager().getTheme(tmpWebsite).getDefaultTemplate();
+                page = weblogger.getThemeManager().getTheme(previewedWeblog).getDefaultTemplate();
             } catch (WebloggerException re) {
                 log.error("Error getting default page for preview", re);
             }
@@ -377,8 +394,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
      * committed to framing, so an empty surface in the weblog's stylesheet
      * beats a 404 in an iframe.
      */
-    private Template previewShell(Weblog tmpWebsite) {
-        return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_preview",
+    private Template previewShell(Weblog previewedWeblog) {
+        return TemplateLookup.namedOr(previewedWeblog, weblogger.getThemeManager(), "_preview",
                 "templates/weblog/preview.vm");
     }
 
@@ -390,8 +407,8 @@ public class PreviewServlet extends WeblogRequestServlet<WeblogPreviewRequest> {
      * {@code _previewPage}, else the shared one, a wide column. Never null, for
      * the same reason.
      */
-    private Template previewPageShell(Weblog tmpWebsite) {
-        return TemplateLookup.namedOr(tmpWebsite, weblogger.getThemeManager(), "_previewPage",
+    private Template previewPageShell(Weblog previewedWeblog) {
+        return TemplateLookup.namedOr(previewedWeblog, weblogger.getThemeManager(), "_previewPage",
                 "templates/weblog/previewPage.vm");
     }
 

@@ -88,8 +88,9 @@ public interface UISecurityEnforced {
      *
      * <p>Only the Pages, Media, Theme and Traffic screens say yes. For every other
      * action {@code PressroomHandlerInterceptor} withholds the site space as if
-     * its handle named no weblog, and it does so for every API handler and
-     * every caller who is not a global admin whatever this answers.
+     * its handle named no weblog, and it does so for every caller who is not a
+     * global admin, and for an API caller who is not an interactive session,
+     * whatever this answers.
      */
     default boolean allowsSiteSpace() {
         return securityRequirements().siteSpace();

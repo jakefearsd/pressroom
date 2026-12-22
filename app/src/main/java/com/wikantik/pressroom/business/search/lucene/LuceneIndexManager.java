@@ -21,9 +21,6 @@ package com.wikantik.pressroom.business.search.lucene;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
@@ -49,21 +47,15 @@ import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.en.EnglishAnalyzer;
 import org.apache.lucene.document.Document;
-import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.DocValues;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.index.ReaderUtil;
 import org.apache.lucene.index.SortedDocValues;
-import org.apache.lucene.index.IndexWriter;
-import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.ScoreDoc;
-import org.apache.lucene.search.SearcherManager;
-import org.apache.lucene.store.AlreadyClosedException;
 import org.apache.lucene.store.Directory;
-import org.apache.lucene.store.FSDirectory;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.InitializationException;
 import com.wikantik.pressroom.business.URLStrategy;
@@ -106,10 +98,6 @@ import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
  */
 public class LuceneIndexManager implements IndexManager {
 
-    // The searchers every search shares, refreshed by each index write before
-    // the write returns. Searches read it without a lock (volatile, and
-    // created lazily under this object's monitor); see acquireSearcher.
-    private volatile SearcherManager searcherManager;
     private final Weblogger pressroom;
 
     private static final Logger log = LoggerFactory.getLogger(LuceneIndexManager.class);
@@ -118,38 +106,31 @@ public class LuceneIndexManager implements IndexManager {
     // 3: every document carries a kind (entry or page), and pages are indexed
     static final int SCHEMA_VERSION = 3;
 
-    private static final String SCHEMA_MARKER = ".index-schema";
+    private boolean searchEnabled;
 
-    private boolean searchEnabled = true;
+    private final IndexFiles files;
 
-    private final String indexDir;
+    /** Package-private for the tests that close it from outside. */
+    final SharedSearchers searchers;
 
-    private final File indexConsistencyMarker;
+    private final IndexedWeblogNames indexedNames = new IndexedWeblogNames();
 
     // volatile: written during initialize() (the bootstrap thread) and read
     // via isInconsistentAtStartup() from whatever thread later asks -- an
     // admin request thread, unrelated to the one that bootstrapped search.
     private volatile boolean inconsistentAtStartup;
 
+    /**
+     * Scheduled index writes that have not ended: counted when handed to the
+     * thread manager, uncounted when the write ends, however it ends. A task
+     * the thread manager drops unrun stays counted, which is the safe
+     * direction: {@link #shutdown} then keeps the in-use marker.
+     */
+    private final AtomicInteger unfinishedWrites = new AtomicInteger();
+
     // Serialises index writes -- only one IndexWriter may hold the
     // directory's lock -- and nothing else: searches never take it.
-    /** Each blog's searchable name and tagline as last noted, by handle (see {@link #noteWeblog}). */
-    private final java.util.concurrent.ConcurrentMap<String, String> blogText =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    /**
-     * Each blog's category names as last noted, id to name, by handle: a post's
-     * document carries its category's name, so a renamed category is a change to
-     * every post in it (see {@link #noteWeblog}).
-     */
-    private final java.util.concurrent.ConcurrentMap<String, Map<String, String>> blogCategories =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
     private final ReentrantLock writeLock = new ReentrantLock();
-
-    // A search that finds its searchers closed under it reopens them; this
-    // bounds how often before it gives up (see acquireSearcher).
-    private static final int MAX_ACQUIRE_ATTEMPTS = 3;
 
     /** About how long a result's passage is. */
     private static final int SNIPPET_CHARS = 160;
@@ -160,11 +141,9 @@ public class LuceneIndexManager implements IndexManager {
      * with the manager and never closed: it lives as long as the manager, and
      * a search may still run after {@link #shutdown()} (see acquireSearcher).
      * The writers wrap it in a {@code LimitTokenCountAnalyzer} each, whose
-     * close does not close it. It used to be built by reflection for every
-     * parse, snippet and MoreLikeThis call and never closed (final review, C3).
+     * close does not close it.
      */
     private final Analyzer analyzer;
-
 
     /** The tier an {@link IndexOperation} resolves entry authors through. */
     Weblogger weblogger() {
@@ -172,45 +151,31 @@ public class LuceneIndexManager implements IndexManager {
     }
 
     /**
-     * Creates a new lucene index manager. This should only be created once.
-     * Creating the index manager more than once will definitely result in
-     * errors. The preferred way of getting an index is through the
-     * PressroomContext.
-     * 
-     * @param pressroom - the weblogger instance
+     * The manager over the configured index directory ({@code search.index.dir}).
+     * There must be only one per directory: a second would contend for
+     * Lucene's write lock and clear the first one's in-use marker.
      */
-    @SuppressFBWarnings(
-            value = {"PATH_TRAVERSAL_IN", "IMPROPER_UNICODE"},
-            justification = "indexDir is search.index.dir, operator configuration (pressroom.properties or "
-                    + "PRESSROOM_SEARCH_INDEX_DIR); no request reaches it. search.enabled, compared with "
-                    + "false in any case, is operator configuration too.")
     public LuceneIndexManager(Weblogger pressroom) {
-        this.pressroom = pressroom;
-
-        // check config to see if the internal search is enabled
-        String enabled = WebloggerConfig.getProperty("search.enabled");
-        if ("false".equalsIgnoreCase(enabled)) {
-            this.searchEnabled = false;
-        }
-
-        // we also need to know what our index directory is
-        // Note: system property expansion is now handled by WebloggerConfig
-        String searchIndexDir = WebloggerConfig.getProperty("search.index.dir");
-        this.indexDir = searchIndexDir.replace('/', File.separatorChar);
-
-        // a little debugging
-        log.info("search enabled: {}", this.searchEnabled);
-        log.info("index dir: {}", this.indexDir);
-
-        String test = indexDir + File.separator + ".index-inconsistent";
-        indexConsistencyMarker = new File(test);
-
-        this.analyzer = newAnalyzer();
+        // system properties in the value are already expanded by WebloggerConfig
+        this(pressroom, WebloggerConfig.getProperty("search.index.dir").replace('/', File.separatorChar));
     }
 
-    /**
-     * @inheritDoc
-     */
+    /** Over a given index directory, so that a test need not share the configured one. */
+    @SuppressFBWarnings(
+            value = "IMPROPER_UNICODE",
+            justification = "search.enabled, compared with false in any case, is operator configuration "
+                    + "(pressroom.properties or the environment); no request reaches it.")
+    LuceneIndexManager(Weblogger pressroom, String indexDir) {
+        this.pressroom = pressroom;
+        this.searchEnabled = !"false".equalsIgnoreCase(WebloggerConfig.getProperty("search.enabled"));
+        this.files = new IndexFiles(indexDir, SCHEMA_VERSION);
+        this.searchers = new SharedSearchers(files::directory);
+        this.analyzer = newAnalyzer();
+
+        log.info("search enabled: {}", this.searchEnabled);
+        log.info("index dir: {}", indexDir);
+    }
+
     @Override
     public void initialize() throws InitializationException {
 
@@ -219,28 +184,28 @@ public class LuceneIndexManager implements IndexManager {
             return;
         }
 
-        checkConsistencyMarker();
+        inconsistentAtStartup = files.beginRun();
 
         // An index laid out by an earlier build, one whose stamp cannot be
         // read (fail closed), or one whose last full build never completed
         // is emptied and rebuilt in the background; the rebuild writes the
         // stamp when it commits (see the class comment).
-        if (!schemaIsCurrent()) {
+        if (!files.schemaIsCurrent()) {
             log.info("Index schema is not a completed version {} build; rebuilding the index.", SCHEMA_VERSION);
             inconsistentAtStartup = true;
-            deleteIndex();
-            createIndex(getIndexDirectory());
-            // deleteIndex() removes every file, the in-use marker too
-            markInUse();
+            files.delete();
+            files.createEmpty(analyzer);
+            // delete() removes every file, the in-use marker too
+            files.markInUse();
         }
 
-        if (indexExists()) {
+        if (files.exists()) {
             openSearcherOrReplaceIndex();
         } else {
             log.debug("Creating index");
             inconsistentAtStartup = true;
-            deleteIndex();
-            createIndex(getIndexDirectory());
+            files.delete();
+            files.createEmpty(analyzer);
         }
 
         if (inconsistentAtStartup) {
@@ -259,65 +224,21 @@ public class LuceneIndexManager implements IndexManager {
     }
 
     /**
-     * An inconsistency marker left by an unclean shutdown deletes the index;
-     * otherwise the marker is set for this run, and a missing index
-     * directory is created and counts as inconsistent.
-     */
-    @SuppressFBWarnings(
-            value = "PATH_TRAVERSAL_IN",
-            justification = "indexDir is search.index.dir, operator configuration (pressroom.properties or "
-                    + "PRESSROOM_SEARCH_INDEX_DIR); no request reaches it.")
-    private void checkConsistencyMarker() {
-        if (indexConsistencyMarker.exists()) {
-            log.debug("Index inconsistent: marker exists");
-            inconsistentAtStartup = true;
-            deleteIndex();
-            return;
-        }
-        try {
-            File makeIndexDir = new File(indexDir);
-            if (!makeIndexDir.exists()) {
-                if (!makeIndexDir.mkdirs()) {
-                    log.error("Unable to create search index directory: {}", indexDir);
-                }
-                inconsistentAtStartup = true;
-                log.debug("Index inconsistent: new");
-            }
-            if (!indexConsistencyMarker.createNewFile()) {
-                // We only reach this line when indexConsistencyMarker.exists()
-                // was already false (the check above), so a false return here
-                // means the marker was created by someone else between that
-                // check and this call, not a normal outcome.
-                log.warn("Search index consistency marker already existed unexpectedly: {}",
-                        indexConsistencyMarker);
-            }
-        } catch (IOException e) {
-            log.error("Error creating search index consistency marker", e);
-        }
-    }
-
-    /**
      * Opens the searchers on the existing index; one that cannot be read
      * (an IllegalArgumentException is an incompatible codec) is replaced by
      * an empty index and scheduled for a rebuild.
      */
     private void openSearcherOrReplaceIndex() {
         try {
-            synchronized(this) {
-                // retire any searchers already held rather than
-                // overwrite the only reference to them (and leak
-                // their files): a no-op on the one startup call today
-                closeSearcherManager();
-                searcherManager = new SearcherManager(getIndexDirectory(), null);
-            }
+            searchers.reopen();
         } catch (IOException | IllegalArgumentException ex) {
             log.warn("Failed to open search index, scheduling rebuild.", ex);
             inconsistentAtStartup = true;
-            deleteIndex();
+            files.delete();
             // an empty index in its place, as on the unclean-shutdown
             // path: until the rebuild commits, searches (which never wait
             // for it) find nothing rather than fail
-            createIndex(getIndexDirectory());
+            files.createEmpty(analyzer);
         }
     }
 
@@ -337,18 +258,13 @@ public class LuceneIndexManager implements IndexManager {
     }
 
     @Override
-    public void addEntryIndexOperation(WeblogEntry entry) throws WebloggerException {
-        scheduleIndexOperation(new AddEntryOperation(pressroom, this, entry));
-    }
-
-    @Override
     public void addEntryReIndexOperation(WeblogEntry entry) throws WebloggerException {
-        scheduleIndexOperation(new ReIndexEntryOperation(pressroom, this, entry));
+        scheduleIndexOperation(new ReIndexEntryOperation(pressroom, this, entry.getId()));
     }
 
     @Override
     public void removeEntryIndexOperation(WeblogEntry entry) throws WebloggerException {
-        executeIndexOperationNow(new RemoveEntryOperation(pressroom, this, entry));
+        executeIndexOperationNow(new RemoveEntryOperation(this, entry.getId()));
     }
 
     @Override
@@ -363,12 +279,7 @@ public class LuceneIndexManager implements IndexManager {
             if (handle == null) {
                 return;
             }
-            String searchable = searchableText(weblog);
-            String before = blogText.put(handle, searchable);
-            Map<String, String> categoriesNow = categoryNames(weblog);
-            Map<String, String> categoriesBefore = blogCategories.put(handle, categoriesNow);
-            if (before != null && !before.equals(searchable)
-                    || categoriesBefore != null && anyRenamed(categoriesBefore, categoriesNow)) {
+            if (indexedNames.note(weblog)) {
                 // the name, tagline and each post's category name are part of each of the blog's posts
                 rebuildWeblogIndex(weblog);
             }
@@ -377,34 +288,9 @@ public class LuceneIndexManager implements IndexManager {
         }
     }
 
-    private static Map<String, String> categoryNames(Weblog weblog) {
-        Map<String, String> names = new java.util.HashMap<>();
-        for (com.wikantik.pressroom.pojos.WeblogCategory category : weblog.getWeblogCategories()) {
-            names.put(category.getId(), category.getName());
-        }
-        return names;
-    }
-
-    /** Whether a category present in both had its name changed; one added or removed changes no post. */
-    private static boolean anyRenamed(Map<String, String> before, Map<String, String> now) {
-        for (Map.Entry<String, String> category : now.entrySet()) {
-            if (before.containsKey(category.getKey())
-                    && !java.util.Objects.equals(before.get(category.getKey()), category.getValue())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String searchableText(Weblog weblog) {
-        String tagline = weblog.getTagline();
-        return weblog.getName() + "\n" + (tagline == null ? "" : tagline);
-    }
-
     /**
      * Learns every blog's name and tagline as the index now holds them, so
-     * {@link #noteWeblog} catches the first rename after a start (which used
-     * to be only recorded). Called when a full rebuild commits and at startup
+     * {@link #noteWeblog} catches the first rename after a start. Called when a full rebuild commits and at startup
      * over a current index. A failure leaves the names unlearned: logged, and
      * a rename is then caught from its blog's second save, as before.
      */
@@ -412,8 +298,7 @@ public class LuceneIndexManager implements IndexManager {
         try {
             for (Weblog blog : pressroom.getWeblogManager().getWeblogs(null, null, null, null, 0, -1)) {
                 if (blog.getHandle() != null) {
-                    blogText.put(blog.getHandle(), searchableText(blog));
-                    blogCategories.put(blog.getHandle(), categoryNames(blog));
+                    indexedNames.note(blog);
                 }
             }
         } catch (WebloggerException | RuntimeException e) {
@@ -427,7 +312,7 @@ public class LuceneIndexManager implements IndexManager {
      * blog's current name.
      */
     void fullRebuildCompleted() {
-        writeSchemaMarker();
+        files.writeSchemaMarker();
         noteEveryWeblog();
     }
 
@@ -601,7 +486,7 @@ public class LuceneIndexManager implements IndexManager {
      * and their weights as they were.
      */
     Query similarQuery(IndexSearcher searcher, WeblogEntry entry) throws IOException {
-        TopDocs own = searcher.search(IndexUtil.document(FieldConstants.KIND_ENTRY, entry.getId()), 1);
+        TopDocs own = searcher.search(IndexUtil.document(DocumentKind.ENTRY, entry.getId()), 1);
         if (own.scoreDocs.length == 0) {
             return null;
         }
@@ -694,7 +579,7 @@ public class LuceneIndexManager implements IndexManager {
             // only if search is enabled
             if (this.searchEnabled) {
                 log.debug("Starting scheduled index operation: {}", op.getClass().getName());
-                pressroom.getThreadManager().executeInBackground(op);
+                handOver(op);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -702,9 +587,22 @@ public class LuceneIndexManager implements IndexManager {
         }
     }
 
-    /**
-     * @param op
-     */
+    /** Counts the write as unfinished until it ends, or until the thread manager refuses it. */
+    private void handOver(final IndexOperation op) throws InterruptedException {
+        if (op instanceof WriteToIndexOperation write) {
+            unfinishedWrites.incrementAndGet();
+            write.whenEnded(unfinishedWrites::decrementAndGet);
+        }
+        try {
+            pressroom.getThreadManager().executeInBackground(op);
+        } catch (InterruptedException | RuntimeException refused) {
+            if (op instanceof WriteToIndexOperation) {
+                unfinishedWrites.decrementAndGet();
+            }
+            throw refused;
+        }
+    }
+
     private void executeIndexOperationNow(final IndexOperation op) {
         try {
             // only if search is enabled
@@ -718,250 +616,24 @@ public class LuceneIndexManager implements IndexManager {
         }
     }
 
-    /**
-     * The current searcher, with a reference counted for the caller, who
-     * must hand it to {@link #releaseSearcher} exactly once, in a
-     * {@code finally}. Never blocks on an index write: a write in progress is
-     * simply not visible yet, and every write {@linkplain #refreshSearcher
-     * refreshes} the searchers before it returns.
-     *
-     * <p>The reference is what keeps the reader open past a later refresh,
-     * which drops the manager's own reference to the reader it supersedes: a
-     * search reads its hits' stored fields ({@code convertHitsToEntryList})
-     * after the query, and a write can land in between.
-     *
-     * <p>Searchers closed between reading the field and acquiring from them
-     * (a failed refresh, {@code shutdown()}) are discarded and reopened, so
-     * that race costs a reopen, not a failed search. A search after
-     * {@code shutdown()} therefore reopens searchers nothing will close, as
-     * the lazily opened reader always did.
-     *
-     * @throws IOException if there is no readable index on disk (the
-     *     searchers are opened on first use)
-     */
-    // `current` is the manager's own long-lived SearcherManager, published to
-    // the field, not a resource this method owns: closeSearcherManager()
-    // closes it, on re-initialise, a failed refresh and shutdown.
-    @SuppressWarnings("PMD.CloseResource")
+    /** A searcher to be handed back to {@link #releaseSearcher} exactly once; see {@link SharedSearchers#acquire}. */
     public IndexSearcher acquireSearcher() throws IOException {
-        for (int attempt = 1; ; attempt++) {
-            SearcherManager current = searcherManager;
-            if (current == null) {
-                synchronized (this) {
-                    current = searcherManager;
-                    if (current == null) {
-                        current = new SearcherManager(getIndexDirectory(), null);
-                        searcherManager = current;
-                    }
-                }
-            }
-            try {
-                return current.acquire();
-            } catch (AlreadyClosedException closed) {
-                // A failed refresh or shutdown() closed these searchers
-                // between the read above and the acquire: drop them (if
-                // nothing has replaced them yet) and open fresh ones. Bounded,
-                // so a manager that keeps closing under us fails the search
-                // rather than spinning.
-                if (attempt >= MAX_ACQUIRE_ATTEMPTS) {
-                    throw closed;
-                }
-                discardSearcherManager(current);
-            }
-        }
+        return searchers.acquire();
     }
 
-    /**
-     * Lets go of a searcher {@link #acquireSearcher} returned; its reader
-     * closes once nothing else holds it. A failure to close is logged, not
-     * thrown: the caller is finished with the reader either way, and its
-     * answer does not depend on the close. That includes a reader already
-     * closed ({@code AlreadyClosedException}, unchecked), so a release can
-     * never fail a search that has its answer.
-     *
-     * <p>Decrements the reader directly rather than through the manager that
-     * handed it out, which a re-initialise or {@code shutdown()} may have
-     * closed and replaced since.
-     */
+    /** See {@link SharedSearchers#release}. */
     public void releaseSearcher(IndexSearcher acquired) {
-        try {
-            acquired.getIndexReader().decRef();
-        } catch (IOException | AlreadyClosedException ex) {
-            log.warn("Unable to close a search index reader.", ex);
-        }
+        searchers.release(acquired);
     }
 
-    /**
-     * Makes the latest commit visible to every search that starts after this
-     * returns; each index write calls it before it is done. Searches already
-     * running finish on the reader they hold, which closes when the last of
-     * them lets go.
-     *
-     * <p>If no searchers are open yet there is nothing to refresh: the first
-     * search opens them on the latest commit. Reading the field under the
-     * monitor matters there: a search opening them concurrently either
-     * finished before this looks (and is refreshed) or starts after it (and
-     * opens the commit this write made).
-     *
-     * <p>A refresh that fails (the reader closed behind the manager's back,
-     * an I/O error) is logged and the searchers are discarded, so the next
-     * search reopens them from disk rather than every search failing, or
-     * answering without this write, from then on.
-     */
-    // `current` is the field's SearcherManager, owned (and closed) by
-    // closeSearcherManager(), not by this method.
-    @SuppressWarnings("PMD.CloseResource")
+    /** Makes the latest commit visible to later searches; see {@link SharedSearchers#refresh}. */
     void refreshSearcher() {
-        SearcherManager current;
-        synchronized (this) {
-            current = searcherManager;
-        }
-        if (current == null) {
-            return;
-        }
-        try {
-            current.maybeRefreshBlocking();
-        } catch (IOException | IllegalStateException ex) {
-            log.error("Unable to refresh the search index reader; reopening it on the next search", ex);
-            discardSearcherManager(current);
-        }
+        searchers.refresh();
     }
 
-    /**
-     * Closes and forgets {@code failed}, but only if it is still the
-     * installed instance: never one a concurrent re-initialise, or another
-     * search's reopen, has put in its place since.
-     */
-    // The == is deliberate identity, as above.
-    @SuppressWarnings("PMD.CompareObjectsWithEquals")
-    private synchronized void discardSearcherManager(SearcherManager failed) {
-        if (searcherManager == failed) {
-            closeSearcherManager();
-        }
-    }
-
-    /**
-     * Drops the manager's reference to its current reader and forgets the
-     * searchers, so the next search opens fresh ones. The reader closes now,
-     * or when the last search still holding it lets go. A close that fails
-     * (the reader already closed behind the manager's back) is logged; the
-     * searchers are forgotten either way.
-     */
-    // It is closed, explicitly, below; try-with-resources would not fit: the
-    // field must be cleared first, and a failed close is logged, not thrown.
-    @SuppressWarnings("PMD.CloseResource")
-    private synchronized void closeSearcherManager() {
-        SearcherManager current = searcherManager;
-        searcherManager = null;
-        if (current != null) {
-            try {
-                current.close();
-            } catch (IOException | IllegalStateException ex) {
-                log.warn("Unable to close the search index reader.", ex);
-            }
-        }
-    }
-
-    /**
-     * Get the directory that is used by the lucene index. This method will
-     * return null if there is no index at the directory location.
-     * 
-     * @return Directory The directory containing the index, or null if error.
-     */
+    /** The directory holding the index, or null (logged) when it cannot be opened. */
     public Directory getIndexDirectory() {
-
-        try {
-            return FSDirectory.open(Path.of(indexDir));
-        } catch (IOException e) {
-            log.error("Problem accessing index directory", e);
-        }
-        return null;
-    }
-
-    private boolean schemaIsCurrent() {
-        try {
-            return String.valueOf(SCHEMA_VERSION)
-                    .equals(Files.readString(Path.of(indexDir, SCHEMA_MARKER), StandardCharsets.UTF_8).trim());
-        } catch (IOException | RuntimeException e) {
-            log.debug("Search index schema marker unreadable; treating the index as outdated", e);
-            return false;
-        }
-    }
-
-    private void writeSchemaMarker() {
-        try {
-            Files.writeString(Path.of(indexDir, SCHEMA_MARKER), String.valueOf(SCHEMA_VERSION),
-                    StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            // without it the next start rebuilds again: slow, never wrong
-            log.error("Unable to write the search index schema marker", e);
-        }
-    }
-
-    private void markInUse() {
-        try {
-            if (!indexConsistencyMarker.exists() && !indexConsistencyMarker.createNewFile()) {
-                log.warn("Search index consistency marker could not be created: {}", indexConsistencyMarker);
-            }
-        } catch (IOException e) {
-            log.error("Error creating search index consistency marker", e);
-        }
-    }
-
-    private boolean indexExists() {
-        try {
-            // getIndexDirectory() returns null on its own IOException
-            // (caught and logged there already), and DirectoryReader
-            // .indexExists(null) throws an uncaught NullPointerException
-            // rather than the IOException this method's catch expects --
-            // an inaccessible/invalid search.index.dir would otherwise
-            // abort Weblogger bootstrap with an NPE instead of degrading
-            // gracefully, which is what every other caller in this class
-            // treats "no index yet" as.
-            Directory dir = getIndexDirectory();
-            return dir != null && DirectoryReader.indexExists(dir);
-        } catch (IOException e) {
-            log.error("Problem accessing index directory", e);
-        }
-        return false;
-    }
-
-    
-    private void deleteIndex() {
-        
-        try(FSDirectory directory = FSDirectory.open(Path.of(indexDir))) {
-            
-            String[] files = directory.listAll();
-            for (String file : files) {
-                Files.delete(Path.of(indexDir, file));
-            }
-        } catch (IOException ex) {
-             log.error("Problem accessing index directory", ex);
-        }
-
-    }
-
-    private void createIndex(Directory dir) {
-        if (dir == null) {
-            // getIndexDirectory() already logged the underlying IOException
-            // that produced this; there is nothing further to do without a
-            // Directory to write an index into. Guards the same gap fixed
-            // in indexExists() above -- new IndexWriter(null, config) throws
-            // an uncaught NullPointerException, not the IOException this
-            // method's catch expects.
-            return;
-        }
-
-        // no document is added, so the shared analyzer needs no token limit
-        IndexWriterConfig config = new IndexWriterConfig(analyzer);
-
-        try (IndexWriter writer = new IndexWriter(dir, config)) {
-            // an empty commit is what writes the first segments file; no
-            // schema marker: an empty index is not a completed build
-            writer.commit();
-        } catch (IOException e) {
-            log.error("Error creating index", e);
-        }
+        return files.directory();
     }
 
     @Override
@@ -971,24 +643,21 @@ public class LuceneIndexManager implements IndexManager {
 
     @Override
     public synchronized void shutdown() {
-
-        // A failed delete here means the next startup's initialize() sees
-        // the marker still present and concludes (wrongly) that the
-        // previous shutdown was unclean, forcing an unnecessary full index
-        // rebuild -- worth a log line to explain that rebuild after the
-        // fact. exists() is checked only when delete() itself reports
-        // failure, so a marker that was never created (search disabled, or
-        // initialize() never ran) does not log a spurious warning on every
-        // shutdown.
-        if (!indexConsistencyMarker.delete() && indexConsistencyMarker.exists()) {
-            log.warn("Unable to delete search index consistency marker: {}", indexConsistencyMarker);
+        int unfinished = unfinishedWrites.get();
+        if (unfinished > 0) {
+            // These writes are lost with the process; the next start's
+            // initialize() finds the marker and rebuilds the index.
+            log.warn("Search index shut down with {} index write(s) unfinished; "
+                    + "keeping the in-use marker so the next start rebuilds the index", unfinished);
+        } else {
+            files.endRun();
         }
 
         // Drop the manager's own reference: the reader closes now, or when a
         // search still converting on it lets go. The searchers are also
         // forgotten, so a write that straggles in after shutdown has nothing
         // to refresh.
-        closeSearcherManager();
+        searchers.close();
     }
 
     /**

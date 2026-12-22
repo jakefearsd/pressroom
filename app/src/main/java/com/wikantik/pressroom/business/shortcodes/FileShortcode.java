@@ -57,11 +57,6 @@ public class FileShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
         if (StringUtils.isBlank(attributes.get("id"))) {
@@ -71,7 +66,7 @@ public class FileShortcode implements ShortcodeHandler {
         if (weblog == null) {
             return "";
         }
-        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, attributes.get("id"), false, reads);
+        MediaFileWrapper media = PublicMedia.file(weblogger, weblog, attributes.get("id"), reads);
         if (media == null) {
             return "";
         }

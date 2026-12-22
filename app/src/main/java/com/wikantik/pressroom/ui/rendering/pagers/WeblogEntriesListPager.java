@@ -20,7 +20,6 @@ package com.wikantik.pressroom.ui.rendering.pagers;
 
 import com.wikantik.pressroom.WebloggerException;
 import java.sql.Timestamp;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import com.wikantik.pressroom.business.URLStrategy;
@@ -30,6 +29,7 @@ import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
+import com.wikantik.pressroom.util.DateUtil;
 
 
 /**
@@ -92,10 +92,7 @@ public class WeblogEntriesListPager extends AbstractPager<WeblogEntryWrapper> {
 
         Date startDate = null;
         if (sinceDays > 0) {
-            Calendar cal = Calendar.getInstance();
-            cal.setTime(new Date());
-            cal.add(Calendar.DATE, -1 * sinceDays);
-            startDate = cal.getTime();
+            startDate = DateUtil.daysAgo(sinceDays);
         }
 
         WeblogEntrySearchCriteria wesc = WeblogEntrySearchCriteria.forWeblog(queryWeblog)

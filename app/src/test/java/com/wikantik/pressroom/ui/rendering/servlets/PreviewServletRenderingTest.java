@@ -92,6 +92,27 @@ class PreviewServletRenderingTest {
         assertTrue(response.getContentAsString().contains("preview-permalink"));
     }
 
+    /**
+     * The blog is on journal; previewing portfolio must lay a permalink out with portfolio's own
+     * permalink template ({@code pf} classes), not the live theme's ({@code qj}).
+     */
+    @Test
+    void permalinkThemePreviewUsesThePreviewedThemesPermalinkTemplate() throws Exception {
+        TestUtils.setupWeblogEntry("themed-permalink", weblog, user);
+        TestUtils.endSession(true);
+
+        MockHttpServletRequest request = RenderingTestSupport
+                .anonymousGet("/pressroom-ui/authoring/preview", "/previewblog/entry/themed-permalink");
+        request.setParameter("theme", "portfolio");
+        MockHttpServletResponse response = RenderingTestSupport
+                .execute(RenderingTestSupport.previewServlet(), request);
+
+        String html = response.getContentAsString();
+        assertEquals(200, response.getStatus());
+        assertTrue(html.contains("<body class=\"pf"), "portfolio's permalink template expected:\n" + html);
+        assertFalse(html.contains("<body class=\"qj"), "the live theme's permalink template leaked:\n" + html);
+    }
+
     @Test
     void unknownWeblogPreviewIsNotFound() throws Exception {
         MockHttpServletRequest request = RenderingTestSupport

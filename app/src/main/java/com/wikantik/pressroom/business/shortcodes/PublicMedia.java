@@ -17,10 +17,14 @@
  */
 package com.wikantik.pressroom.business.shortcodes;
 
+import java.util.function.Function;
+import java.util.function.Supplier;
+
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.MediaFileDirectory;
@@ -41,6 +45,48 @@ final class PublicMedia {
     private PublicMedia() {
     }
 
+    /** {@link #file} that must also be an image. */
+    static MediaFileWrapper image(Weblogger weblogger, Weblog weblog, String id, ShortcodeReads reads) {
+        return resolve(weblogger, weblog, id, true, reads);
+    }
+
+    /** {@link #file} of any kind. */
+    static MediaFileWrapper file(Weblogger weblogger, Weblog weblog, String id, ShortcodeReads reads) {
+        return resolve(weblogger, weblog, id, false, reads);
+    }
+
+    /**
+     * The files of the weblog's public directory {@code directoryName}, as {@code reader} reads them,
+     * or null when the directory cannot be shown: it does not exist, it is private (its files are for
+     * the weblog's own editors, and a public page showing them or their photo coordinates would leak
+     * exactly what the private flag protects), or the lookup or {@code reader} threw. A failure is
+     * reported to {@code reads} as a degraded render, which is never kept. The caller decides what
+     * null means; both shortcodes that use this leave their own text as written, so a broken tag stays
+     * visible to the author and only the log says why.
+     *
+     * @param what the shortcode and attribute for the log lines, such as {@code "[gallery] shortcode dir"}
+     * @param mediaFiles asked inside the guard, so a lazy proxy that fails costs the render and not the page
+     */
+    static <T> T inPublicDirectory(Supplier<MediaFileManager> mediaFiles, Weblog weblog, String directoryName,
+                                   String what, ShortcodeReads reads, Function<MediaFileDirectory, T> reader) {
+        try {
+            MediaFileDirectory directory = mediaFiles.get().getMediaFileDirectoryByName(weblog, directoryName);
+            if (directory == null) {
+                log.debug("{} \"{}\" does not exist in weblog {}", what, directoryName, weblog.getHandle());
+                return null;
+            }
+            if (directory.isPrivate()) {
+                log.debug("{} \"{}\" is private; not showing it", what, directoryName);
+                return null;
+            }
+            return reader.apply(directory);
+        } catch (Exception e) {
+            log.warn("{} \"{}\" could not be resolved", what, directoryName, e);
+            reads.readFrom(null);
+            return null;
+        }
+    }
+
     /**
      * The weblog's public media file with this id, wrapped for rendering, or
      * null: a blank id, no weblog, an unknown id, a non-image when
@@ -50,8 +96,8 @@ final class PublicMedia {
      * weblog; a lookup that throws reports null (a degraded render, never
      * kept).
      */
-    static MediaFileWrapper resolve(Weblogger weblogger, Weblog weblog, String id, boolean imagesOnly,
-                                    ShortcodeReads reads) {
+    private static MediaFileWrapper resolve(Weblogger weblogger, Weblog weblog, String id, boolean imagesOnly,
+                                            ShortcodeReads reads) {
         if (StringUtils.isBlank(id) || weblog == null) {
             return null;
         }

@@ -19,7 +19,6 @@
 package com.wikantik.pressroom.ui.rendering.model;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -32,7 +31,6 @@ import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.WeblogEntryManager;
-import com.wikantik.pressroom.business.jpa.JPAWeblogEntryManagerImpl;
 import com.wikantik.pressroom.pojos.TagStat;
 import com.wikantik.pressroom.pojos.ThemeTemplate;
 import com.wikantik.pressroom.pojos.User;
@@ -49,6 +47,7 @@ import com.wikantik.pressroom.ui.rendering.pagers.WeblogsPager;
 import com.wikantik.pressroom.ui.rendering.util.WeblogFeedRequest;
 import com.wikantik.pressroom.ui.rendering.util.WeblogPageRequest;
 import com.wikantik.pressroom.ui.rendering.util.WeblogRequest;
+import com.wikantik.pressroom.util.DateUtil;
 
 
 /**
@@ -109,28 +108,7 @@ public class SiteModel implements Model {
      * @param length    Max number of results to return
      */
     public Pager<WeblogEntryWrapper> getWeblogEntriesPager(int sinceDays, int length) {
-        
-        String pagerUrl;
-        
-        if (feedRequest != null) {
-            pagerUrl = urlStrategy.getWeblogFeedURL(weblog, 
-                    weblogRequest.getLocale(), feedRequest.getType(),
-                    feedRequest.getFormat(), feedRequest.getWeblogCategoryName(), null,
-                    feedRequest.getTags(), feedRequest.isExcerpts(), true);
-        } else {        
-            pagerUrl = urlStrategy.getWeblogPageURL(weblog, 
-                weblogRequest.getLocale(), pageLink, 
-                null, null, null, tags, 0, false);
-        }
-        
-        return new WeblogEntriesListPager(
-            urlStrategy, weblogger,
-            pagerUrl, null, null, null,
-            tags,
-            weblogRequest.getLocale(),
-            sinceDays,
-            pageNum, 
-            length);
+        return entriesPager(null, null, null, sinceDays, length);
     }
     
        
@@ -167,7 +145,18 @@ public class SiteModel implements Model {
      * @param length      Max number of results to return
      */   
     public Pager<WeblogEntryWrapper> getWeblogEntriesPager(WeblogWrapper queryWeblog, User user, String cat, int sinceDays, int length) {
-        
+        return entriesPager(queryWeblog.getPojo(), user, cat, sinceDays, length);
+    }
+
+
+    /**
+     * The entries pager over the whole site, or narrowed to one weblog, user
+     * or category (each null for "all"). Its links go back to the feed being
+     * rendered, or else to the page being rendered.
+     */
+    private Pager<WeblogEntryWrapper> entriesPager(Weblog queryWeblog, User user, String cat,
+            int sinceDays, int length) {
+
         String pagerUrl;
         if (feedRequest != null) {
             pagerUrl = urlStrategy.getWeblogFeedURL(weblog, 
@@ -182,13 +171,13 @@ public class SiteModel implements Model {
        
         return new WeblogEntriesListPager(
             urlStrategy, weblogger,
-            pagerUrl, queryWeblog.getPojo(), user, cat,
+            pagerUrl, queryWeblog, user, cat,
             tags,
             weblogRequest.getLocale(),
             sinceDays,
             pageNum, 
             length);
-    }    
+    }
     
 
 
@@ -349,7 +338,7 @@ public class SiteModel implements Model {
      */
     public List<WeblogWrapper> getNewWeblogs(int sinceDays, int length) {
         List<WeblogWrapper> results = new ArrayList<>();
-        Date startDate = JPAWeblogEntryManagerImpl.getStartDateNow(sinceDays);
+        Date startDate = DateUtil.daysAgo(sinceDays);
         try {            
             List<Weblog> weblogs = weblogger.getWeblogManager().getWeblogs(
                 Boolean.TRUE, Boolean.TRUE, startDate, null, 0, length);
@@ -364,9 +353,9 @@ public class SiteModel implements Model {
            
 
     /*
-     * Get most recent User objects, in reverse chrono order by creationDate.
-     * @param offset   Offset into results (for paging)
-     * @param len      Max number of results to return
+     * Get the first enabled users the user manager lists. {@code sinceDays} is
+     * not applied: no date filter is passed to the query.
+     * @param length   Max number of results to return
      */
     public List<UserWrapper> getNewUsers(int sinceDays, int length) {
         List<UserWrapper> results = new ArrayList<>();
@@ -378,7 +367,7 @@ public class SiteModel implements Model {
                 results.add(UserWrapper.wrap(user));
             }
         } catch (Exception e) {
-            log.error("ERROR: fetching weblog list", e);
+            log.error("ERROR: fetching user list", e);
         }
         return results;
     }   
@@ -412,10 +401,7 @@ public class SiteModel implements Model {
     public List<TagStat> getPopularTags(int sinceDays, int length) {
         Date startDate = null;
         if(sinceDays > 0) {
-            Calendar cal = Calendar.getInstance();
-            cal.setTime(new Date());
-            cal.add(Calendar.DATE, -1 * sinceDays);        
-            startDate = cal.getTime();     
+            startDate = DateUtil.daysAgo(sinceDays);
         }
         
         try {            

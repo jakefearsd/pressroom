@@ -59,11 +59,6 @@ public class HeroShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
         if (StringUtils.isBlank(body)) {
@@ -73,7 +68,7 @@ public class HeroShortcode implements ShortcodeHandler {
         String side = BlockMarkup.choice(attributes.get("side"), SIDES, "right");
         String sizes = "behind".equals(side) ? SIZES_BEHIND : SIZES_BESIDE;
 
-        MediaFileWrapper image = PublicMedia.resolve(weblogger, weblog, attributes.get("image"), true, reads);
+        MediaFileWrapper image = PublicMedia.image(weblogger, weblog, attributes.get("image"), reads);
         // Behind the text the picture is decoration (alt=""); beside it, it keeps the alt chain. The hero
         // tops the page, so its picture loads at once.
         String alt = "behind".equals(side) ? "" : null;
@@ -92,7 +87,7 @@ public class HeroShortcode implements ShortcodeHandler {
         }
         String url = BlockLinks.resolve(weblogger, weblog, attributes.get("href"), reads);
         if (url == null) {
-            MediaFileWrapper file = PublicMedia.resolve(weblogger, weblog, attributes.get("file"), false, reads);
+            MediaFileWrapper file = PublicMedia.file(weblogger, weblog, attributes.get("file"), reads);
             url = file == null ? null : file.getPermalink();
         }
         return url == null ? ""

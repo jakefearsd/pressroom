@@ -35,8 +35,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 
 /**
  * What a page's slug and strand switch must satisfy, shared by the page
- * editor and the pages API (spec 2026-11-20-jsp-rules-and-view-models-design,
- * Task 4). Each rule returns a {@link RuleViolation}, or null when the value
+ * editor and the pages API (spec 2026-11-20-jsp-rules-and-view-models-design). Each rule returns a {@link RuleViolation}, or null when the value
  * passes, and touches no screen. A lookup that fails throws from the rules
  * that need the store: the API lets that through as its opaque 500, and the
  * screens catch it (from {@link #slugProblem}) and refuse the save.

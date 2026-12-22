@@ -21,21 +21,14 @@ package com.wikantik.pressroom.ui.rendering.pagers;
 import com.wikantik.pressroom.ui.rendering.util.LocaleSegment;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 import org.apache.commons.lang3.StringUtils;
-import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.config.ConfigSource;
-import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.Weblog;
-import com.wikantik.pressroom.pojos.WeblogEntry;
-import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 import com.wikantik.pressroom.util.DateUtil;
 import com.wikantik.pressroom.business.URLStrategy;
@@ -116,7 +109,7 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     
     @Override
     public String getHomeLink() {
-        return createURL(0, 0, weblog, locale, pageLink, entryAnchor, dateString, catName, tags);
+        return linkTo(entryAnchor, dateString, 0);
     }
     
     
@@ -129,7 +122,7 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     @Override
     public String getNextLink() {
         if (hasMoreEntries()) {
-            return createURL(page, 1, weblog, locale, pageLink, entryAnchor, dateString, catName, tags);
+            return linkTo(entryAnchor, dateString, page + 1);
         }
         return null;
     }
@@ -147,7 +140,7 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     @Override
     public String getPrevLink() {
         if (page > 0) {
-            return createURL(page, -1, weblog, locale, pageLink, entryAnchor, dateString, catName, tags);
+            return linkTo(entryAnchor, dateString, page - 1);
         }
         return null;
     }
@@ -187,41 +180,28 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     
     
     /**
-     * Parse data as either 6-char or 8-char format.
+     * Parse data as either 6-char or 8-char format; a date after today is
+     * today. Null for anything else.
      */
     protected Date parseDate(String dateString) {
-        Date ret = null;
-        SimpleDateFormat char8DateFormat = DateUtil.get8charDateFormat();
-        SimpleDateFormat char6DateFormat = DateUtil.get6charDateFormat();
-        Calendar cal = Calendar.getInstance(
-                weblog.getTimeZoneInstance(), weblog.getLocaleInstance());
-        if (   dateString!=null
-                && dateString.length()==8
-                && StringUtils.isNumeric(dateString) ) {
-        	char8DateFormat.setCalendar(cal);
-            ParsePosition pos = new ParsePosition(0);
-            ret = char8DateFormat.parse( dateString, pos );
-            
-            // make sure the requested date is not in the future
-            Date today = getToday();
-            if (ret.after(today)) {
-                ret = today;
-            }
+        if (dateString == null || !StringUtils.isNumeric(dateString)) {
+            return null;
         }
-        if (   dateString!=null
-                && dateString.length()==6
-                && StringUtils.isNumeric(dateString) ) {
-        	char6DateFormat.setCalendar(cal);
-            ParsePosition pos = new ParsePosition(0);
-            ret = char6DateFormat.parse( dateString, pos );
-            
-            // make sure the requested date is not in the future
-            Date today = getToday();
-            if (ret.after(today)) {
-                ret = today;
-            }
+        SimpleDateFormat format;
+        if (dateString.length() == 8) {
+            format = DateUtil.get8charDateFormat();
+        } else if (dateString.length() == 6) {
+            format = DateUtil.get6charDateFormat();
+        } else {
+            return null;
         }
-        return ret;
+        format.setCalendar(Calendar.getInstance(
+                weblog.getTimeZoneInstance(), weblog.getLocaleInstance()));
+        Date parsed = format.parse(dateString, new ParsePosition(0));
+
+        // make sure the requested date is not in the future
+        Date today = getToday();
+        return parsed.after(today) ? today : parsed;
     }
     
     
@@ -235,10 +215,6 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     }
     
     
-    private boolean oldestFirst() {
-        return weblog.entryOrder() == EntryOrder.OLDEST;
-    }
-
     /**
      * The blog's pinned posts that lead this page, ahead of the day map. Only
      * the home listing has any (see {@link WeblogEntriesLatestPager}); every
@@ -249,98 +225,19 @@ public abstract class AbstractWeblogEntriesPager implements WeblogEntriesPager {
     }
 
     /**
-     * An empty day map keyed in the blog's own order: newest day first by
-     * default, oldest day first when the blog is set to {@code OLDEST}. The
-     * subclasses create their entries map here so the day headings and the
-     * query's sort order always agree.
+     * The address of this listing as the pager stands, but at {@code pageNumber},
+     * showing {@code anchor} (a permalink) and narrowed to {@code date}. The
+     * weblog, locale, page link, category and tags are the pager's own; the
+     * most fitting URL form is used: a page's, a permalink's or a collection's.
      */
-    protected <V> Map<Date, V> newDayMap() {
-        return oldestFirst() ? new TreeMap<>() : new TreeMap<>(Collections.reverseOrder());
-    }
-
-    /**
-     * Runs the entry search described by {@code wesc} and wraps the results
-     * into {@code target}, the same way for every subclass. The caller has
-     * already set whatever date range applies -- day, month, or none at all
-     * for the latest pager -- since that part is the one thing that
-     * genuinely differs between them. Returns whether more entries exist
-     * beyond what was requested, which the caller assigns to its own
-     * {@code more} field.
-     *
-     * <p>Moved here from WeblogEntriesDayPager/MonthPager/LatestPager, which
-     * were otherwise identical apart from that date-range setup. The caller
-     * keeps its own try/catch around this call (and its own per-class
-     * logger), so an exception here is reported exactly as it was before the
-     * extraction, and {@code target} -- pre-initialized by the caller and
-     * mutated in place -- keeps whatever entries were added before a
-     * mid-loop failure, also exactly as before.
-     */
-    protected boolean queryEntries(WeblogEntrySearchCriteria wesc,
-            Map<Date, List<WeblogEntryWrapper>> target) throws WebloggerException {
-
-        wesc.setWeblog(weblog);
-        wesc.setCatName(catName);
-        wesc.setTags(tags);
-        wesc.setStatus(WeblogEntry.PubStatus.PUBLISHED);
-        wesc.setLocale(locale);
-        wesc.setOffset(offset);
-        wesc.setMaxResults(length + 1);
-        wesc.setSortOrder(oldestFirst()
-                ? WeblogEntrySearchCriteria.SortOrder.ASCENDING
-                : WeblogEntrySearchCriteria.SortOrder.DESCENDING);
-        Map<Date, List<WeblogEntry>> mmap =
-                weblogger.getWeblogEntryManager().getWeblogEntryObjectMap(wesc);
-
-        boolean moreEntries = false;
-
-        // need to wrap pojos
-        int count = 0;
-        for (Map.Entry<Date, List<WeblogEntry>> entry : mmap.entrySet()) {
-            // now we need to go through each entry in a day and wrap
-            List<WeblogEntryWrapper> wrapped = new ArrayList<>();
-            List<WeblogEntry> unwrapped = entry.getValue();
-            for (int i = 0; i < unwrapped.size(); i++) {
-                if (count++ < length) {
-                    wrapped.add(i, WeblogEntryWrapper.wrap(unwrapped.get(i), urlStrategy, weblogger));
-                } else {
-                    moreEntries = true;
-                }
-            }
-
-            // done with that day, put it in the map
-            if (!wrapped.isEmpty()) {
-                target.put(entry.getKey(), wrapped);
-            }
-        }
-
-        return moreEntries;
-    }
-
-
-    /**
-     * Create URL that encodes pager state using most appropriate forms of URL.
-     * @param pageAdd To be added to page number, or 0 for no page number
-     */
-    protected String createURL(
-            int                page,
-            int                pageAdd,
-            Weblog             website,
-            String             locale,
-            String             pageLink,
-            String             entryAnchor,
-            String             dateString,
-            String             catName,
-            List<String>       tags) {
-        
-        int pageNum = page + pageAdd;
-        
+    protected String linkTo(String anchor, String date, int pageNumber) {
         if (pageLink != null) {
-            return urlStrategy.getWeblogPageURL(website, locale, pageLink, entryAnchor, catName, dateString, tags, pageNum, false);
-        } else if (entryAnchor != null) {
-            return urlStrategy.getWeblogEntryURL(website, locale, entryAnchor, true);
+            return urlStrategy.getWeblogPageURL(weblog, locale, pageLink, anchor, catName, date, tags, pageNumber, false);
+        } else if (anchor != null) {
+            return urlStrategy.getWeblogEntryURL(weblog, locale, anchor, true);
         }
-        
-        return urlStrategy.getWeblogCollectionURL(website, locale, catName, dateString, tags, pageNum, false);
+
+        return urlStrategy.getWeblogCollectionURL(weblog, locale, catName, date, tags, pageNumber, false);
     }
-    
+
 }

@@ -89,7 +89,7 @@ public class EntriesApi extends BaseApiController implements UISecurityEnforced 
         // Reject rather than silently clamp: a negative offset reaches JPA's
         // setFirstResult and throws; limit=-1 reaches subList(0, -1) and
         // throws; limit=-2 is worse -- Math.min(-2, MAX_LIMIT) is still -2,
-        // so maxResults becomes -1, and JPAWeblogEntryManagerImpl.setFirstMax
+        // so maxResults becomes -1, and JpqlParameters.page
         // treats -1 as NO LIMIT, running an unbounded read over every entry
         // in the weblog before it would even reach the subList throw. All
         // three are one query-string character away from any authenticated

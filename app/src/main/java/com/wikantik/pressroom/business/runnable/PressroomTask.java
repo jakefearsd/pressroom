@@ -27,10 +27,9 @@ import com.wikantik.pressroom.config.WebloggerConfig;
 
 
 /**
- * An abstract class representing a scheduled task in Pressroom.
- *
- * This class extends the java.util.TimerTask class and adds in some Pressroom
- * specifics.
+ * A scheduled task in Pressroom: a {@link Runnable} with a name, a
+ * {@link Weblogger} to work through, and the schedule the thread manager
+ * reads (interval, start window, lease).
  */
 public abstract class PressroomTask implements Runnable {
     private String taskName;

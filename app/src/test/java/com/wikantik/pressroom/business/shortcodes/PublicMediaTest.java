@@ -73,7 +73,8 @@ class PublicMediaTest {
     }
 
     private MediaFileWrapper resolve(String id, boolean imagesOnly) {
-        return PublicMedia.resolve(weblogger, weblog, id, imagesOnly, reads::add);
+        return imagesOnly ? PublicMedia.image(weblogger, weblog, id, reads::add)
+                : PublicMedia.file(weblogger, weblog, id, reads::add);
     }
 
     private static MediaFile file(String id, Weblog owner, MediaFileDirectory directory, String contentType) {
@@ -158,7 +159,7 @@ class PublicMediaTest {
     void aBlankIdOrNoWeblogLooksNothingUp() throws Exception {
         assertNull(resolve(null, true));
         assertNull(resolve("  ", true));
-        assertNull(PublicMedia.resolve(weblogger, null, "mf-1", true, reads::add));
+        assertNull(PublicMedia.image(weblogger, null, "mf-1", reads::add));
         verify(mediaFiles, never()).getMediaFile(anyString());
         assertTrue(reads.isEmpty());
     }

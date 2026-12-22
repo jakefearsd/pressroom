@@ -32,7 +32,7 @@ class AvMarkupFigureTest {
 
     @Test
     void anAudioPlayerNeverCarriesAPosterOrATrack() {
-        String html = AvMarkup.figure(false, "/b/mediaresource/a1", "audio/mpeg", "/b/mediaresource/p1?w=960",
+        String html = AvMarkup.figure(AvMarkup.Player.AUDIO, "/b/mediaresource/a1", "audio/mpeg", "/b/mediaresource/p1?w=960",
                 TRACK, "Song", "", "Download");
 
         assertTrue(html.contains("<audio "), html);
@@ -43,7 +43,7 @@ class AvMarkupFigureTest {
 
     @Test
     void aVideoPlayerCarriesTheGivenPosterAndTrack() {
-        String html = AvMarkup.figure(true, "/b/mediaresource/v1", "video/mp4", "/b/mediaresource/p1?w=960",
+        String html = AvMarkup.figure(AvMarkup.Player.VIDEO, "/b/mediaresource/v1", "video/mp4", "/b/mediaresource/p1?w=960",
                 TRACK, "Clip", "", "Download");
 
         assertTrue(html.contains(" poster=\"/b/mediaresource/p1?w=960\""), html);
@@ -53,7 +53,7 @@ class AvMarkupFigureTest {
 
     @Test
     void aVideoPlayerWithoutAPosterOrTrackHasNeither() {
-        String html = AvMarkup.figure(true, "/b/mediaresource/v1", "video/mp4", null, null, "Clip", "", "Download");
+        String html = AvMarkup.figure(AvMarkup.Player.VIDEO, "/b/mediaresource/v1", "video/mp4", null, null, "Clip", "", "Download");
 
         assertFalse(html.contains("poster="), html);
         assertFalse(html.contains("<track"), html);

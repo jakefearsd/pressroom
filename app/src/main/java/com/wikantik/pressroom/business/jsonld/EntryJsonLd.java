@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.commons.text.StringEscapeUtils;
 import com.wikantik.pressroom.util.DateUtil;
 import com.wikantik.pressroom.business.shortcodes.FaqBlocks;
+import com.wikantik.pressroom.business.GeoPoint;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.shortcodes.MapPins;
 import com.wikantik.pressroom.business.shortcodes.MapShortcode;
@@ -192,16 +193,10 @@ public final class EntryJsonLd {
      * still valid" note and {@code EntryJsonLdTest}'s
      * {@code assertFalse(...has("geo"))} assertions, which pin the omission.
      */
-    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     private static Map<String, Object> geoOf(WeblogEntry entry) {
-        Double lat = entry.getGeoLatitude();
-        Double lng = entry.getGeoLongitude();
-        if (lat == null || lng == null
-                || !Double.isFinite(lat) || !Double.isFinite(lng)
-                || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-            return null;
-        }
-        return coordinates(lat, lng);
+        return GeoPoint.of(entry.getGeoLatitude(), entry.getGeoLongitude())
+                .map(point -> coordinates(point.lat(), point.lng()))
+                .orElse(null);
     }
 
     private static Map<String, Object> coordinates(double lat, double lng) {

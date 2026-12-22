@@ -29,9 +29,10 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.util.PressroomConstants;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.CommentManager;
+import com.wikantik.pressroom.business.AccountLocks;
+import com.wikantik.pressroom.business.CommentingAccounts;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.ReaderComment;
 import com.wikantik.pressroom.pojos.ReaderComment.Status;
 import com.wikantik.pressroom.pojos.User;
@@ -69,19 +70,19 @@ public class CommentService {
     // that is cheaper than a counter written to the database on every comment and fine at this scale.
     // Raise it if a site ever has more than 1000 active commenters inside the one-day window.
     private static final int TRACKED_ACCOUNTS = 1000;
-    // 64 stripes, not one lock per account: two accounts that hash together only wait for each
-    // other's write, and there is no unbounded lock map to clean up. The store runs inside the lock
-    // on purpose, so the rate check, the write and the hit are one step per account.
-    private static final int LOCK_STRIPES = 64;
     private static final String UNIQUE_VIOLATION = "23505";
     private static final String ONE_REPLY_INDEX = "rrc_reply_to_uq";
 
     private final Weblogger weblogger;
     private final CommentNotifier notifier;
-    private final GenericThrottle tenMinutes;
-    private final GenericThrottle day;
-    /** Per-account locks (by id hash) around the rate check, the store and the hit. */
-    private final Object[] stripes = new Object[LOCK_STRIPES];
+    /** The short window ({@code comments.throttle.window.*}; its length is configured, not fixed). */
+    private final GenericThrottle windowThrottle;
+    private final GenericThrottle dailyThrottle;
+    /**
+     * Held around the rate check, the store and the hit, on purpose: they are one step per account.
+     * The store runs inside the lock.
+     */
+    private final AccountLocks accountLocks = new AccountLocks();
 
     /**
      * With the rate limit pressroom.properties configures ({@link CommentLimits}).
@@ -102,14 +103,12 @@ public class CommentService {
     }
 
     /** With the rate limit's two windows supplied, so a test need not wait. */
-    CommentService(Weblogger weblogger, CommentNotifier notifier, GenericThrottle tenMinutes, GenericThrottle day) {
+    CommentService(Weblogger weblogger, CommentNotifier notifier, GenericThrottle windowThrottle,
+                   GenericThrottle dailyThrottle) {
         this.weblogger = weblogger;
         this.notifier = notifier;
-        this.tenMinutes = tenMinutes;
-        this.day = day;
-        for (int i = 0; i < stripes.length; i++) {
-            stripes[i] = new Object();
-        }
+        this.windowThrottle = windowThrottle;
+        this.dailyThrottle = dailyThrottle;
     }
 
     /** The short window: {@code windowLimit} per {@code windowSeconds}. */
@@ -172,10 +171,10 @@ public class CommentService {
 
     /** DISABLED for a missing or disabled account, NO_PERMISSION without {@code comment}, else null. */
     private CommentRefusal accountRefusal(User current) throws WebloggerException {
-        if (current == null || !Boolean.TRUE.equals(current.getEnabled())) {
+        if (!CommentingAccounts.isEnabled(current)) {
             return CommentRefusal.DISABLED;
         }
-        if (!users().checkPermission(new GlobalPermission(List.of(GlobalPermission.COMMENT)), current)) {
+        if (!CommentingAccounts.holdsCommentAction(users(), current)) {
             return CommentRefusal.NO_PERMISSION;
         }
         return null;
@@ -183,7 +182,7 @@ public class CommentService {
 
     /** The account as stored now, enabled or not; null when it no longer exists. */
     private User reread(User user) throws WebloggerException {
-        return user.getUserName() == null ? null : users().getUserByUserName(user.getUserName(), null);
+        return CommentingAccounts.current(users(), user);
     }
 
     /** True when the account holds any permission on the weblog: an owner, whatever the role. */
@@ -270,7 +269,7 @@ public class CommentService {
         // One account's check, store and record run one at a time, so a burst of
         // parallel posts cannot all pass the check before any is recorded; a hit
         // is still recorded only for a comment that was stored.
-        synchronized (stripeFor(author.getId())) {
+        synchronized (accountLocks.lockFor(author.getId())) {
             if (rateLimited(author)) {
                 return refused(CommentRefusal.RATE_LIMITED, author, entry);
             }
@@ -278,8 +277,8 @@ public class CommentService {
             if (!commit(c)) {
                 return refused(CommentRefusal.BAD_REPLY, author, entry);
             }
-            tenMinutes.processHit(author.getId());
-            day.processHit(author.getId());
+            windowThrottle.processHit(author.getId());
+            dailyThrottle.processHit(author.getId());
         }
         log.info("comment {} stored {} on entry {} by {}{}", c.getId(), c.getStatus(), entry.getId(),
                 author.getUserName(), parent == null ? "" : " in reply to " + parent.getId());
@@ -362,12 +361,8 @@ public class CommentService {
         return false;
     }
 
-    private Object stripeFor(String accountId) {
-        return stripes[Math.floorMod(accountId.hashCode(), stripes.length)];
-    }
-
     private boolean rateLimited(User author) {
-        return tenMinutes.isAbusive(author.getId()) || day.isAbusive(author.getId());
+        return windowThrottle.isAbusive(author.getId()) || dailyThrottle.isAbusive(author.getId());
     }
 
     private static CommentOutcome refused(CommentRefusal why, User user, WeblogEntry entry) {

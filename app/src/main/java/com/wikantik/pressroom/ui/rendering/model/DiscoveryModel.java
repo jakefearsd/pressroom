@@ -177,9 +177,8 @@ public class DiscoveryModel implements Model {
     /**
      * A blog's published post count. The front page names one blog's count in
      * up to three places (the sidebar, its shelf, the all-blogs list), and
-     * {@code $blog.entryCount} is a COUNT query on every read: 2N+3 per render
-     * (code review, 2026-11-03), then still one per blog (profiling,
-     * 2026-11-06). So every blog's count is read in one query, on the first
+     * {@code $blog.entryCount} is a COUNT query on every read: 2N+3 per render,
+     * then still one per blog. So every blog's count is read in one query, on the first
      * call of a render. The count is as fresh as the render, like everything
      * else on the cached page. Display path: counts that cannot be read show
      * as none, as a failed {@code $blog.entryCount} did.

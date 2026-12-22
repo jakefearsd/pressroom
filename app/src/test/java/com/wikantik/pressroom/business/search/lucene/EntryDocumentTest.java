@@ -45,7 +45,6 @@ import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -54,34 +53,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link AddEntryOperation} has no production caller today -- only tests
- * reach {@code addEntryIndexOperation} directly (see its class javadoc) --
- * so this exercises {@code doRun()} directly rather than through
- * {@code IndexManager}.
- *
- * <p>{@code pressroom} is dereferenced unconditionally in {@code doRun()}
- * (getWeblogEntryManager, then release() in the finally), so the guard
- * belongs before either happens rather than in a redundant post-hoc check
- * (RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE).
+ * What {@link ReIndexEntryOperation} puts in the index for a published entry,
+ * read back from a real Lucene index in a temporary directory. The operation
+ * is run through {@code doRun()} directly, with a mocked tier.
  */
-class AddEntryOperationTest {
-
-    @Test
-    void doRunWithoutAWebloggerLogsAndReturnsInsteadOfThrowing() {
-        WeblogEntry data = new WeblogEntry();
-        data.setId("does-not-matter");
-        // The second null is the LuceneIndexManager, deliberately unmocked: doRun()
-        // returns on the null-pressroom path before it is ever touched.
-        AddEntryOperation op = new AddEntryOperation(null, null, data);
-
-        assertDoesNotThrow(op::doRun);
-    }
+class EntryDocumentTest {
 
     // ------------------------------------------------- the indexed document
 
     private static final String FILLER = "lorem ";
 
-    /** Indexes {@code entry} through a real {@link AddEntryOperation} into a temporary index. */
+    /** Indexes {@code entry} through a real {@link ReIndexEntryOperation} into a temporary index. */
     private static IndexSearcher indexed(Path indexDir, WeblogEntry entry, EntryRenderer renderer)
             throws Exception {
         Weblogger pressroom = mock(Weblogger.class);
@@ -96,7 +78,7 @@ class AddEntryOperationTest {
         when(manager.weblogger()).thenReturn(pressroom);
         when(manager.getAnalyzer()).thenReturn(LuceneIndexManager.newAnalyzer());
 
-        new AddEntryOperation(pressroom, manager, entry).doRun();
+        new ReIndexEntryOperation(pressroom, manager, entry.getId()).doRun();
         return new IndexSearcher(DirectoryReader.open(dir));
     }
 
@@ -149,18 +131,18 @@ class AddEntryOperationTest {
     }
 
     /**
-     * Since saves index after commit (EntryIndexer), an add that lands after
-     * that reindex used to leave two documents for one entry: a search hit
-     * twice, and a weblog delete that removed one still left the other.
+     * A re-index replaces the entry's document: indexing the same entry again
+     * must not leave two, or a search would hit it twice and a weblog delete
+     * that removed one would leave the other.
      */
     @Test
-    void addingAnEntryTwiceLeavesOneDocument(@TempDir Path tmp) throws Exception {
+    void indexingAnEntryTwiceLeavesOneDocument(@TempDir Path tmp) throws Exception {
         WeblogEntry entry = publishedEntry("a heron on the mudflat");
         indexed(tmp, entry, realRenderer()).getIndexReader().close();
 
         IndexSearcher searcher = indexed(tmp, entry, realRenderer());
 
-        assertEquals(1, searcher.count(IndexUtil.document(FieldConstants.KIND_ENTRY, entry.getId())));
+        assertEquals(1, searcher.count(IndexUtil.document(DocumentKind.ENTRY, entry.getId())));
     }
 
     @Test

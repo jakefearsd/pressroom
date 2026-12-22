@@ -38,7 +38,7 @@ import com.wikantik.pressroom.business.WebloggerProvider;
  * persistence session is released at end of the request.
  *
  * <p>Takes the {@link WebloggerProvider} (a bean in
- * {@code ServletRegistrationConfig}; DI wave, plan Task 6b): before the tier
+ * {@code ServletRegistrationConfig}): before the tier
  * is up there is nothing to release, and afterwards the release goes to the
  * provider's facade rather than the static locator.
  *

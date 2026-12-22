@@ -30,7 +30,7 @@ class LuceneIndexManagerInterruptTest {
         ThreadManager threads = mock(ThreadManager.class);
         doThrow(new InterruptedException("stop")).when(threads).executeInBackground(any());
 
-        manager(threads).addEntryIndexOperation(mock(WeblogEntry.class));
+        manager(threads).addEntryReIndexOperation(mock(WeblogEntry.class));
 
         assertTrue(Thread.currentThread().isInterrupted(),
                 "swallowing InterruptedException must restore the thread's interrupt flag");

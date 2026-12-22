@@ -19,9 +19,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Which shared themes a weblog may switch to, and the switch itself: one home
- * for the theme page ({@code ThemeEditController}) and {@code PATCH
- * /api/v1/weblogs/{handle}}, so the two cannot offer different themes or
- * switch differently.
+ * for the theme page and {@code PATCH /api/v1/weblogs/{handle}}, so the two
+ * cannot offer different themes or switch differently.
  */
 public final class SharedThemeRules {
 

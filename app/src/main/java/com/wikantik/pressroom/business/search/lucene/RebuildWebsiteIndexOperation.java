@@ -146,7 +146,7 @@ public class RebuildWebsiteIndexOperation extends WriteToIndexOperation {
      *
      * <p>The entries are fetched only once the writer is open -- and so only
      * once WriteToIndexOperation's write lock is held -- so a concurrent
-     * AddEntryOperation for a newly published entry cannot slip in between
+     * ReIndexEntryOperation for a newly published entry cannot slip in between
      * this fetch and the delete below and be silently dropped by the re-add.
      * If the query fails, the caller rolls back the delete too: a rebuild
      * that deletes first and only then discovers the query failed would
@@ -167,9 +167,7 @@ public class RebuildWebsiteIndexOperation extends WriteToIndexOperation {
         if (tWebsite != null) {
             writer.deleteDocuments(tWebsite);
         } else {
-            // A site-wide rebuild replaces everything. It deleted by
-            // the "constant" field, which no document carries, so it
-            // deleted nothing and every entry was indexed twice.
+            // a site-wide rebuild replaces every document, entries and pages alike
             writer.deleteAll();
         }
 
@@ -183,7 +181,7 @@ public class RebuildWebsiteIndexOperation extends WriteToIndexOperation {
             }
         }
         for (WeblogPage page : pages) {
-            Document doc = documentOrNull(page);
+            Document doc = IndexDocuments.pageOrNull(manager, page);
             if (doc != null) {
                 writer.addDocument(doc);
             }
@@ -222,16 +220,6 @@ public class RebuildWebsiteIndexOperation extends WriteToIndexOperation {
             }
         }
         return pages;
-    }
-
-    /** The page's document, or null (logged) when it cannot be built. */
-    private Document documentOrNull(WeblogPage page) {
-        try {
-            return IndexDocuments.page(manager, page);
-        } catch (RuntimeException e) {
-            log.warn("Could not index page {}; it is left out of this rebuild", page.getId(), e);
-            return null;
-        }
     }
 
     /** The entry's document, or null (logged) when it cannot be built. */

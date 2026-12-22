@@ -89,7 +89,7 @@ public class MultiWeblogURLStrategy extends AbstractURLStrategy {
     protected String weblogRoot(Weblog weblog, String locale, boolean absolute) {
 
         StringBuilder url = new StringBuilder();
-        String customDomain = weblog == null ? null : weblog.getCustomDomain();
+        String customDomain = weblog.getCustomDomain();
 
         if (customDomain != null && !customDomain.isBlank()) {
             // The weblog owns this hostname, so its root replaces the
@@ -106,14 +106,9 @@ public class MultiWeblogURLStrategy extends AbstractURLStrategy {
             url.append(WebloggerRuntimeConfig.getRelativeContextURL())
                     .append('/');
         } else {
-            if (absolute) {
-                url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-            } else {
-                url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-            }
             // The site space has no handle segment: its pages live at the
             // context root, "<ctx>/<slug>".
-            url.append('/');
+            url.append(contextRoot(absolute)).append('/');
             if (!weblog.isSiteSpace()) {
                 url.append(weblog.getHandle()).append('/');
             }
@@ -139,7 +134,7 @@ public class MultiWeblogURLStrategy extends AbstractURLStrategy {
      */
     protected String assetRoot(Weblog weblog, String locale, boolean absolute) {
         String root = weblogRoot(weblog, locale, absolute);
-        if (weblog != null && weblog.isSiteSpace()) {
+        if (weblog.isSiteSpace()) {
             return root + Weblog.SITE_SPACE_HANDLE + '/';
         }
         return root;

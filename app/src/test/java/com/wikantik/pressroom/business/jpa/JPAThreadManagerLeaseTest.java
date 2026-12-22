@@ -111,4 +111,36 @@ class JPAThreadManagerLeaseTest {
             TestUtils.endSession(true);
         }
     }
+
+    /**
+     * A task that fails part way through must not have what it had changed
+     * but not saved committed by the lease release, which flushes the same
+     * transaction. The task here edits the lock row it can see and throws.
+     */
+    @Test
+    void aFailedTasksUnsavedChangesAreNotCommittedByTheLeaseRelease() throws Exception {
+        Date original = manager.getTaskLockByName(TestTask.NAME).getLastRun();
+        TestUtils.endSession(false);
+        Date scribbled = new Date(1_234_567_000L);
+        TestTask failing = new TestTask() {
+            @Override
+            public void runTask() {
+                try {
+                    weblogger().getThreadManager().getTaskLockByName(TestTask.NAME).setLastRun(scribbled);
+                } catch (com.wikantik.pressroom.WebloggerException e) {
+                    throw new IllegalStateException(e);
+                }
+                throw new IllegalStateException("fails after changing something");
+            }
+        };
+        failing.init(TestUtils.weblogger());
+
+        failing.run();
+        TestUtils.endSession(false);
+
+        Date after = manager.getTaskLockByName(TestTask.NAME).getLastRun();
+        assertEquals(original == null ? null : original.getTime(), after == null ? null : after.getTime(),
+                "the failed task's unsaved edit was committed along with the lease release");
+        assertTrue(manager.registerLease(holder), "the lease was released");
+    }
 }

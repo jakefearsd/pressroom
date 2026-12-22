@@ -20,6 +20,7 @@ package com.wikantik.pressroom.util;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -157,5 +158,12 @@ public class GenericThrottleTest {
         assertFalse(throttle.isAbusive("1.2.3.4"),
                 "With room for a single client the earlier one must have been evicted; if it "
                         + "were not, maxEntries would not bound memory use at all.");
+    }
+
+    /** The cache counts in seconds; handed milliseconds, it kept every client a thousand times too long. */
+    @Test
+    public void theCacheKeepsAClientForItsIntervalAndNoLonger() {
+        assertEquals(60, GenericThrottle.cacheSeconds(60_000));
+        assertEquals(2, GenericThrottle.cacheSeconds(1_001), "never less than the interval");
     }
 }

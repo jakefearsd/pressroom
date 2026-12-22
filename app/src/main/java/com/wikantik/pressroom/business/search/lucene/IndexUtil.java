@@ -76,10 +76,10 @@ public final class IndexUtil {
      * id field, so every delete or lookup by id names the kind too: neither
      * kind's write may ever reach the other's document.
      */
-    static Query document(String kind, String id) {
+    static Query document(DocumentKind kind, String id) {
         return new BooleanQuery.Builder()
                 .add(new TermQuery(new Term(FieldConstants.ID, id)), BooleanClause.Occur.FILTER)
-                .add(new TermQuery(new Term(FieldConstants.KIND, kind)), BooleanClause.Occur.FILTER)
+                .add(new TermQuery(new Term(FieldConstants.KIND, kind.kindValue())), BooleanClause.Occur.FILTER)
                 .build();
     }
 

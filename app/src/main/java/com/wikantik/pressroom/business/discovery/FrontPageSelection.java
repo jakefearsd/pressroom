@@ -38,7 +38,7 @@ import java.util.List;
  * @param latest the newest posts no other section shows, newest first
  * @param activeBlogs the sidebar's "recently updated": the weblogs with the
  *                 newest posts, newest first, at most
- *                 {@code JPADiscoveryManagerImpl.ACTIVE_BLOGS}; a weblog with
+ *                 {@code FrontPagePicker.ACTIVE_BLOGS}; a weblog with
  *                 no eligible post is never here
  */
 public record FrontPageSelection(WeblogEntry headline, boolean headlineRanked, List<WeblogEntry> popular,

@@ -24,10 +24,4 @@ import java.util.Map;
  * Replaces an Apache Tiles definition.
  */
 public record ViewDefinition(String layout, Map<String, String> attributes) {
-
-    public ViewDefinition withAttribute(String name, String path) {
-        var merged = new java.util.HashMap<>(attributes);
-        merged.put(name, path);
-        return new ViewDefinition(layout, Map.copyOf(merged));
-    }
 }

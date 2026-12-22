@@ -1277,6 +1277,6 @@ class WeblogRequestMapperTest {
     /** {@code search} stays a protected word: no blog can take the handle. */
     @Test
     void searchStaysAProtectedUrl() {
-        assertTrue(mapper.restricted.contains("search"));
+        assertTrue(mapper.siteHostReservedWords.contains("search"));
     }
 }

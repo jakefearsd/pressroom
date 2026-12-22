@@ -143,7 +143,7 @@ class PasswordResetControllerTest {
      * releases that thread's EntityManager/connection.
      * {@code issueAndMailBestEffort} must release it itself, in a
      * {@code finally}, on the worker thread -- exactly like
-     * {@code AddEntryOperation} does for the same reason.
+     * {@code ReIndexEntryOperation} does for the same reason.
      */
     @Test
     void theBackgroundWorkReleasesItsOwnWeblogSessionOnTheWorkerThread() throws Exception {

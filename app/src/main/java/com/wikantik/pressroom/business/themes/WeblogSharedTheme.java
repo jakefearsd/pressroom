@@ -46,10 +46,10 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
  * template cannot take effect under a chosen theme; the stylesheet is the
  * exception, where a weblog's own stylesheet template overrides the theme's
  * (and only if the theme has one). Built per lookup by
- * {@code ThemeManagerImpl.getWeblogTheme}.
+ * {@code ThemeManagerImpl.getTheme(Weblog)}.
  */
 // compareTo exists only to satisfy the Theme interface's Comparable contract
-// and is dead code in practice: ThemeManagerImpl.getWeblogTheme(weblog)
+// and is dead code in practice: ThemeManagerImpl.getTheme(Weblog)
 // constructs exactly one WeblogSharedTheme per call (confirmed by
 // `grep -rn "WeblogSharedTheme" app/src/main/java`, whose only non-declaration
 // hit is that single `new WeblogSharedTheme(weblog, staticTheme, pressroom.getWeblogManager())`), and it is
@@ -63,7 +63,7 @@ import com.wikantik.pressroom.pojos.WeblogTheme;
                 + "SharedTheme; ThemeManagerImpl constructs exactly one WeblogSharedTheme per weblog "
                 + "and never collects instances together, so compareTo/equals/hashCode are never "
                 + "compared against a sibling instance in practice (grepped: the only construction "
-                + "site is getWeblogTheme).")
+                + "site is getTheme(Weblog)).")
 public class WeblogSharedTheme extends WeblogTheme {
 
     private static final long serialVersionUID = 1L;

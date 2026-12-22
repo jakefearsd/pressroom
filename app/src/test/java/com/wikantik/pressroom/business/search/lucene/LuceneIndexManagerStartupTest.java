@@ -17,7 +17,6 @@
  */
 package com.wikantik.pressroom.business.search.lucene;
 
-import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -86,13 +85,14 @@ class LuceneIndexManagerStartupTest {
     void aCleanShutdownLetsTheNextStartupReuseTheIndexWithoutARebuild(@TempDir Path tmp) throws Exception {
         Path indexDir = tmp.resolve("index");
 
-        ThreadManager firstThreads = mock(ThreadManager.class);
+        ThreadManager firstThreads = runningInline();
         LuceneIndexManager first = managerOver(indexDir, firstThreads);
         first.initialize();
         assertTrue(first.isInconsistentAtStartup(), "a brand-new index directory needs a first build");
         verify(firstThreads).executeInBackground(isA(RebuildWebsiteIndexOperation.class));
         addDocument(indexDir, "entry-kept");
-        // the first build startup scheduled completes (this thread manager only records it)
+        // the first build startup scheduled has ended: a shutdown with a build
+        // still unfinished keeps the marker
         first.fullRebuildCompleted();
         first.shutdown();
 
@@ -210,7 +210,7 @@ class LuceneIndexManagerStartupTest {
         WeblogEntry entry = new WeblogEntry();
         entry.setId("disabled-entry");
         Weblog weblog = new Weblog();
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
         manager.addEntryReIndexOperation(entry);
         manager.removeEntryIndexOperation(entry);
         manager.rebuildWeblogIndex();
@@ -231,7 +231,7 @@ class LuceneIndexManagerStartupTest {
 
     /** An index with one document and the given schema marker content (null: no marker file). */
     private static void indexWithSchemaMarker(Path indexDir, String marker) throws Exception {
-        LuceneIndexManager first = managerOver(indexDir, mock(ThreadManager.class));
+        LuceneIndexManager first = managerOver(indexDir, runningInline());
         first.initialize();
         first.shutdown();
         addDocument(indexDir, "entry-from-an-earlier-build");
@@ -332,14 +332,26 @@ class LuceneIndexManagerStartupTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /**
+     * A thread manager that runs a background operation at once, so the build
+     * startup schedules has ended when {@code initialize()} returns: the
+     * earlier session these tests simulate shut down with nothing unfinished.
+     */
+    private static ThreadManager runningInline() throws Exception {
+        ThreadManager threads = mock(ThreadManager.class);
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Runnable) inv.getArgument(0)).run();
+            return null;
+        }).when(threads).executeInBackground(org.mockito.ArgumentMatchers.any(Runnable.class));
+        return threads;
+    }
+
     private static LuceneIndexManager managerOver(Path indexDir, ThreadManager threads) throws Exception {
         Weblogger pressroom = mock(Weblogger.class);
         when(pressroom.getThreadManager()).thenReturn(threads);
         // a site with no blogs: what startup reads to learn the blogs' names
         when(pressroom.getWeblogManager()).thenReturn(mock(com.wikantik.pressroom.business.WeblogManager.class));
-        LuceneIndexManager manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), MARKER));
+        LuceneIndexManager manager = new LuceneIndexManager(pressroom, indexDir.toString());
         return manager;
     }
 
@@ -348,12 +360,6 @@ class LuceneIndexManagerStartupTest {
         IndexSearcher searcher = manager.acquireSearcher();
         manager.releaseSearcher(searcher);
         return searcher.getIndexReader();
-    }
-
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
     }
 
     private static Properties webloggerConfig() throws Exception {

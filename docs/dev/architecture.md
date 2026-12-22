@@ -49,7 +49,7 @@ Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built w
     `PressroomVelocity.initialize(servletContext, weblogger)`.
   - **Entities under `pojos/` are data plus invariants and import no
     business-tier type.** URLs: `URLStrategy` (JSPs via `BaseController`'s
-    `urls` helper, `AdminUrls`; themes via the wrappers, which hold the
+    `urls` helper, `ReaderPageUrls`; themes via the wrappers, which hold the
     facade). Rendering: `EntryRenderer` (`Weblogger.getEntryRenderer()`).
     Queries/identity/authorisation: managers and wrappers.
   - `StaticServiceLocatorTest` pins this as a source scan: nothing names
@@ -223,7 +223,7 @@ templates).
   again at the next start rather than trusted empty. Searches during that
   rebuild see the empty index until its single commit. The in-use marker
   `.index-inconsistent` is a separate question (did the last run shut down
-  cleanly?); the class comment of `LuceneIndexManager` gives the interplay.
+  cleanly?). `shutdown()` keeps it while any scheduled index write has not ended, so the next start rebuilds; the class comment of `LuceneIndexManager` gives the interplay.
   A rebuild skips (WARN, entry id, throwable) a post whose document cannot be
   built and commits the rest; only an index-level failure (the entry query,
   the writer) rolls it back. A post with no locale is indexed with no

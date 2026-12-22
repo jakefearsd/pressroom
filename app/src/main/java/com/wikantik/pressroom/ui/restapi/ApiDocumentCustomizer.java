@@ -21,8 +21,7 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.stereotype.Component;
 
 /**
- * What openapi.json says about failures (spec 2026-11-20-api-contract-design,
- * Task 4). Every operation gets a {@code default} response: an {@link
+ * What openapi.json says about failures (spec 2026-11-20-api-contract-design). Every operation gets a {@code default} response: an {@link
  * ApiProblem} served as {@code application/problem+json}. springdoc cannot see
  * that on its own, because {@code ApiExceptionHandler} answers a {@code
  * ResponseEntity} with no fixed status.

@@ -34,6 +34,17 @@ public abstract class AbstractURLStrategy implements URLStrategy {
     
     
     public AbstractURLStrategy() {}
+
+
+    /**
+     * The start of every url this site builds: the scheme, host and context
+     * path when absolute, the context path alone (empty at the root) when not.
+     */
+    protected static String contextRoot(boolean absolute) {
+        return absolute
+                ? WebloggerRuntimeConfig.getAbsoluteContextURL()
+                : WebloggerRuntimeConfig.getRelativeContextURL();
+    }
     
     
     /**
@@ -44,13 +55,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        url.append("/pressroom-ui/login-redirect.rol");
+        url.append(contextRoot(absolute))
+                .append("/pressroom-ui/login-redirect.rol");
         
         return url.toString();
     }
@@ -64,13 +70,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        url.append("/pressroom-ui/logout.rol");
+        url.append(contextRoot(absolute))
+                .append("/pressroom-ui/logout.rol");
         
         return url.toString();
     }
@@ -88,13 +89,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        url.append(namespace)
+        url.append(contextRoot(absolute))
+                .append(namespace)
                 .append('/').append(action).append(".rol");
         
         // put weblog handle parameter, if necessary
@@ -129,13 +125,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        return url.append("/pressroom-ui/app/weblogs/").append(segment(weblogHandle))
+        return url.append(contextRoot(absolute))
+                .append("/pressroom-ui/app/weblogs/").append(segment(weblogHandle))
                 .append("/entries/new").toString();
     }
     
@@ -148,13 +139,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        return url.append("/pressroom-ui/app/weblogs/").append(segment(weblogHandle))
+        return url.append(contextRoot(absolute))
+                .append("/pressroom-ui/app/weblogs/").append(segment(weblogHandle))
                 .append("/entries/").append(segment(entryId)).toString();
     }
     
@@ -167,13 +153,8 @@ public abstract class AbstractURLStrategy implements URLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        url.append("/pressroom-ui/authoring/weblogConfig.rol");
+        url.append(contextRoot(absolute))
+                .append("/pressroom-ui/authoring/weblogConfig.rol");
         
         Map<String, String> params = Map.of("weblog", weblogHandle);
         

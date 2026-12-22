@@ -28,8 +28,7 @@ import com.wikantik.pressroom.util.MailUtil;
  * Mails a {@code UserToken}-bearing "set/reset your password" link.
  *
  * <p>Shared by {@link PasswordResetController}'s forgot-password flow and
- * the admin's "send set-password link" action (Stage 2
- * Wave B, Task 12): both hand a freshly issued {@code UserToken} raw value to
+ * the admin's "send set-password link" action: both hand a freshly issued {@code UserToken} raw value to
  * the exact same URL shape (see {@code PasswordResetController#resetForm}),
  * so extracting that URL construction plus the plain-text send into one place
  * means the two flows cannot drift apart. Deliberately {@code public} rather

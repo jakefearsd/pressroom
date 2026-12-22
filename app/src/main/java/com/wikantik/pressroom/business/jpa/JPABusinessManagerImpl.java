@@ -55,7 +55,7 @@ public class JPABusinessManagerImpl implements BusinessManager {
         if (id == null) {
             return null;
         }
-        return (Business) strategy.load(Business.class, id);
+        return strategy.load(Business.class, id);
     }
 
     @Override
@@ -90,7 +90,7 @@ public class JPABusinessManagerImpl implements BusinessManager {
 
     @Override
     public long countWeblogsUsing(Business business) throws WebloggerException {
-        TypedQuery<Long> query = strategy.getNamedQueryCommitFirst(
+        TypedQuery<Long> query = strategy.getNamedQueryFlushFirst(
                 "Weblog.countByBusiness", Long.class);
         query.setParameter(1, business);
         return query.getSingleResult();
@@ -98,7 +98,7 @@ public class JPABusinessManagerImpl implements BusinessManager {
 
     @Override
     public List<Weblog> getWeblogsUsing(Business business) throws WebloggerException {
-        TypedQuery<Weblog> query = strategy.getNamedQueryCommitFirst(
+        TypedQuery<Weblog> query = strategy.getNamedQueryFlushFirst(
                 "Weblog.getByBusiness", Weblog.class);
         query.setParameter(1, business);
         return query.getResultList();

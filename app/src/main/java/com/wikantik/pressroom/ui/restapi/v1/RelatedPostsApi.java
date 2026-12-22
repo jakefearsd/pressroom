@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -84,7 +85,8 @@ public class RelatedPostsApi extends BaseApiController implements UISecurityEnfo
      * denial.
      */
     private boolean mayReadFailure(HttpServletRequest request) {
-        return request.getAttribute("authenticatedUser") instanceof User user
+        User user = ActionRequest.userOf(request);
+        return user != null
                 && Caller.current().mayReadSettingsFields()
                 && ContributorRules.isSiteAdmin(weblogger.getUserManager(), user);
     }

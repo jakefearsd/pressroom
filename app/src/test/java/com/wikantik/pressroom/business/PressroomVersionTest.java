@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies that {@code /pressroom-version.properties} -- the classpath resource
- * {@link WebloggerImpl}'s constructor reads {@code ro.version}/{@code
+ * {@link JPAWebloggerImpl}'s constructor reads {@code ro.version}/{@code
  * ro.revision} from, and which the admin footer ({@code tiles/footer.jsp})
  * ultimately displays -- actually carries a real, Maven-substituted version
  * string in the packaged build.
@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code src/main/resources-filtered} resource entry (filtering=true) into
  * {@code target/classes/pressroom-version.properties}, which is what actually
  * ships on the classpath. This test reads that packaged resource the same
- * way {@link WebloggerImpl} does, so a regression in the pom's resource
+ * way {@link JPAWebloggerImpl} does, so a regression in the pom's resource
  * filtering (wrong directory, filtering turned off, the include list
  * dropping the file) fails a fast unit test instead of shipping a footer
  * that reads "Powered by Pressroom Version  ()".
@@ -71,7 +71,7 @@ class PressroomVersionTest {
     }
 
     /**
-     * Mirrors {@code WebloggerImpl}'s own constructor: {@code
+     * Mirrors {@code JPAWebloggerImpl}'s own constructor: {@code
      * getClass().getResourceAsStream("/pressroom-version.properties")}.
      */
     private Properties loadPackagedVersionProperties() throws IOException {

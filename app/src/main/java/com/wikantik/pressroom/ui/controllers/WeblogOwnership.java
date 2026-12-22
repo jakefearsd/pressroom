@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.ui.controllers;
 
 import java.util.Set;
+import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,11 +43,9 @@ import com.wikantik.pressroom.pojos.WeblogTemplate;
  * {@code WeblogTemplate}, {@code WeblogPage}, {@code MediaFile} (and a
  * picked image, {@link #publicImage}), {@code ReaderComment},
  * {@code FormSubmission}, {@code WeblogRedirect} and an entry's
- * {@code WeblogEntryRevision}, extracted from
- * {@link BaseController}'s four {@code lookupX} methods (Task 7).
+ * {@code WeblogEntryRevision} and a page's {@code WeblogPageRevision}.
  *
- * <p>{@code getWeblogEntry}/{@code getWeblogCategory}/{@code getTemplate}/
- * {@code getPage} are each a global by-id lookup, and every id that reaches
+ * <p>The managers' by-id getters are each a global lookup, and every id that reaches
  * them arrives as client input. The permission interceptor only vouches for
  * the <em>action</em> weblog, so without the comparison performed here, any
  * editor could read or rewrite any other weblog's rows by guessing an id.
@@ -54,16 +53,13 @@ import com.wikantik.pressroom.pojos.WeblogTemplate;
  * controller) gets it by calling here rather than by copying the check
  * again.
  *
- * <p>All four methods return {@code null} when the id is blank, unknown, or
+ * <p>Every method here returns {@code null} when the id is blank, unknown, or
  * owned by a different weblog than the one passed in -- an unknown id and a
  * foreign one are deliberately indistinguishable to the caller, so a probe
  * cannot map one weblog's ids from another. A store failure answers
  * {@code null} too, after logging it: a lookup that could not run is a lookup
  * that did not pass, so callers answer 404 or refuse, and the log is where an
  * outage stays visible.
- *
- * <p>This is a pure extraction: every body here is moved verbatim from
- * {@code BaseController}, which now delegates to it.
  */
 public final class WeblogOwnership {
 
@@ -73,69 +69,66 @@ public final class WeblogOwnership {
     }
 
     /**
-     * The entry with this id, but only when it belongs to {@code weblog}.
+     * A by-id load that may fail with a store error.
      */
-    public static WeblogEntry entry(Weblogger weblogger, String id, Weblog weblog) {
+    @FunctionalInterface
+    private interface Lookup<T> {
+        T load(String id) throws WebloggerException;
+    }
+
+    /**
+     * The one lookup every public method here is a case of: blank id, then
+     * load, then {@code belongs}, with a store failure logged and answered as
+     * absent. Null means "no such row for the caller", whatever the reason.
+     *
+     * @param what      what is looked up, for the log line of a store failure
+     * @param logWeblog the weblog named in that log line (never the id)
+     * @param belongs   the ownership test, run on a loaded row
+     */
+    private static <T> T owned(String what, String id, Weblog logWeblog, Lookup<T> load, Predicate<T> belongs) {
         // Blank as well as null: an empty id names nothing, and some managers
         // read an empty string as a wildcard rather than a miss.
-        if (id == null || id.isBlank()) {
+        if (StringUtils.isBlank(id)) {
             return null;
         }
         try {
-            WeblogEntry entry = weblogger.getWeblogEntryManager().getWeblogEntry(id);
-            if (entry == null || entry.getWebsite() == null
-                    || !entry.getWebsite().equals(weblog)) {
-                return null;
-            }
-            return entry;
+            T row = load.load(id);
+            return row != null && belongs.test(row) ? row : null;
         } catch (WebloggerException ex) {
-            log.error("Error looking up an entry for weblog {}", handleOf(weblog), ex);
+            log.error("Error looking up {} for weblog {}", what, handleOf(logWeblog), ex);
         }
         return null;
+    }
+
+    private static boolean sameWeblog(Weblog owner, Weblog weblog) {
+        return owner != null && owner.equals(weblog);
+    }
+
+    /**
+     * The entry with this id, but only when it belongs to {@code weblog}.
+     */
+    public static WeblogEntry entry(Weblogger weblogger, String id, Weblog weblog) {
+        return owned("an entry", id, weblog,
+                key -> weblogger.getWeblogEntryManager().getWeblogEntry(key),
+                entry -> sameWeblog(entry.getWebsite(), weblog));
     }
 
     /**
      * The category with this id, but only when it belongs to {@code weblog}.
      */
     public static WeblogCategory category(Weblogger weblogger, String id, Weblog weblog) {
-        // Blank as well as null: an empty id names nothing, and some managers
-        // read an empty string as a wildcard rather than a miss.
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        try {
-            WeblogCategory category = weblogger.getWeblogEntryManager().getWeblogCategory(id);
-            if (category == null || category.getWeblog() == null
-                    || !category.getWeblog().equals(weblog)) {
-                return null;
-            }
-            return category;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a category for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a category", id, weblog,
+                key -> weblogger.getWeblogEntryManager().getWeblogCategory(key),
+                category -> sameWeblog(category.getWeblog(), weblog));
     }
 
     /**
      * The template with this id, but only when it belongs to {@code weblog}.
      */
     public static WeblogTemplate template(Weblogger weblogger, String id, Weblog weblog) {
-        // Blank as well as null: an empty id names nothing, and some managers
-        // read an empty string as a wildcard rather than a miss.
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        try {
-            WeblogTemplate template = weblogger.getWeblogManager().getTemplate(id);
-            if (template == null || template.getWeblog() == null
-                    || !template.getWeblog().equals(weblog)) {
-                return null;
-            }
-            return template;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a template for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a template", id, weblog,
+                key -> weblogger.getWeblogManager().getTemplate(key),
+                template -> sameWeblog(template.getWeblog(), weblog));
     }
 
     /**
@@ -143,20 +136,9 @@ public final class WeblogOwnership {
      * {@code weblog}.
      */
     public static WeblogRedirect redirect(Weblogger weblogger, String id, Weblog weblog) {
-        if (StringUtils.isBlank(id)) {
-            return null;
-        }
-        try {
-            WeblogRedirect rule = weblogger.getWeblogRedirectManager().getRedirect(id);
-            if (rule == null || rule.getWeblog() == null
-                    || !rule.getWeblog().equals(weblog)) {
-                return null;
-            }
-            return rule;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a redirect for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a redirect", id, weblog,
+                key -> weblogger.getWeblogRedirectManager().getRedirect(key),
+                rule -> sameWeblog(rule.getWeblog(), weblog));
     }
 
     /**
@@ -182,20 +164,9 @@ public final class WeblogOwnership {
     }
 
     private static WeblogPage ownedPage(Weblogger weblogger, String id, Weblog weblog) {
-        if (StringUtils.isBlank(id)) {
-            return null;
-        }
-        try {
-            WeblogPage page = weblogger.getWeblogPageManager().getPage(id);
-            if (page == null || page.getWeblog() == null
-                    || !page.getWeblog().equals(weblog)) {
-                return null;
-            }
-            return page;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a page for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a page", id, weblog,
+                key -> weblogger.getWeblogPageManager().getPage(key),
+                page -> sameWeblog(page.getWeblog(), weblog));
     }
 
     /**
@@ -203,21 +174,9 @@ public final class WeblogOwnership {
      * {@code weblog}.
      */
     public static ReaderComment comment(Weblogger weblogger, String id, Weblog weblog) {
-        if (StringUtils.isBlank(id)) {
-            return null;
-        }
-        try {
-            ReaderComment comment = weblogger.getCommentManager().getComment(id);
-            if (comment == null || comment.getEntry() == null
-                    || comment.getEntry().getWebsite() == null
-                    || !comment.getEntry().getWebsite().equals(weblog)) {
-                return null;
-            }
-            return comment;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a comment for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a comment", id, weblog,
+                key -> weblogger.getCommentManager().getComment(key),
+                comment -> comment.getEntry() != null && sameWeblog(comment.getEntry().getWebsite(), weblog));
     }
 
     /**
@@ -225,20 +184,9 @@ public final class WeblogOwnership {
      * {@code weblog}.
      */
     public static FormSubmission formSubmission(Weblogger weblogger, String id, Weblog weblog) {
-        if (StringUtils.isBlank(id)) {
-            return null;
-        }
-        try {
-            FormSubmission submission = weblogger.getFormSubmissionManager().get(id);
-            if (submission == null || submission.getWeblog() == null
-                    || !submission.getWeblog().equals(weblog)) {
-                return null;
-            }
-            return submission;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a form submission for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a form submission", id, weblog,
+                key -> weblogger.getFormSubmissionManager().get(key),
+                submission -> sameWeblog(submission.getWeblog(), weblog));
     }
 
     /**
@@ -249,20 +197,13 @@ public final class WeblogOwnership {
      * reads as absent even within one weblog.
      */
     public static WeblogEntryRevision revision(Weblogger weblogger, String id, WeblogEntry entry) {
-        if (entry == null || entry.getId() == null || StringUtils.isBlank(id)) {
+        if (entry == null || entry.getId() == null) {
             return null;
         }
-        try {
-            WeblogEntryRevision revision = weblogger.getWeblogEntryManager().getRevision(id);
-            if (revision == null || revision.getWeblogEntry() == null
-                    || !entry.getId().equals(revision.getWeblogEntry().getId())) {
-                return null;
-            }
-            return revision;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a revision for weblog {}", handleOf(entry.getWebsite()), ex);
-        }
-        return null;
+        return owned("a revision", id, entry.getWebsite(),
+                key -> weblogger.getWeblogEntryManager().getRevision(key),
+                revision -> revision.getWeblogEntry() != null
+                        && entry.getId().equals(revision.getWeblogEntry().getId()));
     }
 
     /**
@@ -272,20 +213,12 @@ public final class WeblogOwnership {
      * more. Another page's revision reads as absent, even within one weblog.
      */
     public static WeblogPageRevision pageRevision(Weblogger weblogger, String id, WeblogPage page) {
-        if (page == null || page.getId() == null || StringUtils.isBlank(id)) {
+        if (page == null || page.getId() == null) {
             return null;
         }
-        try {
-            WeblogPageRevision revision = weblogger.getWeblogPageManager().getRevision(id);
-            if (revision == null || revision.getPage() == null
-                    || !page.getId().equals(revision.getPage().getId())) {
-                return null;
-            }
-            return revision;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a page revision for weblog {}", handleOf(page.getWeblog()), ex);
-        }
-        return null;
+        return owned("a page revision", id, page.getWeblog(),
+                key -> weblogger.getWeblogPageManager().getRevision(key),
+                revision -> revision.getPage() != null && page.getId().equals(revision.getPage().getId()));
     }
 
     /**
@@ -294,25 +227,14 @@ public final class WeblogOwnership {
      * is the fallback for a file read without its directory.
      */
     public static MediaFile mediaFile(Weblogger weblogger, String id, Weblog weblog) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        try {
-            MediaFile file = weblogger.getMediaFileManager().getMediaFile(id);
-            if (file == null) {
-                return null;
-            }
-            Weblog owner = file.getDirectory() != null && file.getDirectory().getWeblog() != null
-                    ? file.getDirectory().getWeblog()
-                    : file.getWeblog();
-            if (owner == null || owner.getId() == null || !owner.getId().equals(weblog.getId())) {
-                return null;
-            }
-            return file;
-        } catch (WebloggerException ex) {
-            log.error("Error looking up a media file for weblog {}", handleOf(weblog), ex);
-        }
-        return null;
+        return owned("a media file", id, weblog,
+                key -> weblogger.getMediaFileManager().getMediaFile(key),
+                file -> {
+                    Weblog owner = file.getDirectory() != null && file.getDirectory().getWeblog() != null
+                            ? file.getDirectory().getWeblog()
+                            : file.getWeblog();
+                    return owner != null && owner.getId() != null && owner.getId().equals(weblog.getId());
+                });
     }
 
     /**

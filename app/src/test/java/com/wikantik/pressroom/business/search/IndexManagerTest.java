@@ -239,7 +239,7 @@ public class IndexManagerTest {
         // Instancio otherwise assigns a random PubStatus (DRAFT/PENDING/
         // SCHEDULED/TRASHED as well as PUBLISHED) -- the search path only
         // ever resolves published entries by design (see
-        // LuceneIndexManager#convertHitsToEntryList and AddEntryOperation),
+        // LuceneIndexManager#convertHitsToEntryList and ReIndexEntryOperation),
         // so the two entries this test expects to be findable must be
         // explicitly PUBLISHED rather than left to chance.
         entries.get(0).setStatus(WeblogEntry.PubStatus.PUBLISHED);

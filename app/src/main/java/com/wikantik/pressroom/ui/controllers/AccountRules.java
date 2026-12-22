@@ -27,13 +27,12 @@ import org.apache.commons.validator.routines.EmailValidator;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.config.WebloggerConfig;
-import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import com.wikantik.pressroom.ui.controllers.util.LocaleAndTimeZoneChoices;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
 
 /**
  * The rules for an account's identity, in one place for every surface that
- * creates or changes one (spec 2026-11-20-jsp-rules-and-view-models-design,
- * Task 2): the new-person and edit-person screens and the new-agent screen (the admin
+ * creates or changes one (spec 2026-11-20-jsp-rules-and-view-models-design): the new-person and edit-person screens and the new-agent screen (the admin
  * app's, once JSP controllers) and {@code POST/PATCH
  * /api/v1/admin/users} ({@code AdminApi}). Each rule takes the value as its
  * surface has already shaped it (the API trims and defaults; the screens pass
@@ -42,6 +41,9 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
  * it ({@link #USER_NAME}, {@link #EMAIL}, {@link #SCREEN_NAME}).
  */
 public final class AccountRules {
+
+    /** The characters a user name may hold when {@code username.allowedChars} is unset. */
+    public static final String DEFAULT_ALLOWED_CHARS = "A-Za-z0-9";
 
     public static final String USER_NAME = "userName";
     public static final String EMAIL = "emailAddress";
@@ -81,7 +83,7 @@ public final class AccountRules {
         }
         String allowed = WebloggerConfig.getProperty("username.allowedChars");
         if (StringUtils.isBlank(allowed)) {
-            allowed = UIUtils.DEFAULT_ALLOWED_CHARS;
+            allowed = DEFAULT_ALLOWED_CHARS;
         }
         if (!CharSetUtils.keep(userName, allowed).equals(userName)) {
             return RuleViolation.invalid(USER_NAME, "error.add.user.badUserName", List.of(),
@@ -169,14 +171,13 @@ public final class AccountRules {
 
     /** A locale the settings form offers, as the weblog rules judge one ({@code locale.invalid}), or null. */
     public static RuleViolation localeProblem(String locale) {
-        boolean offered = UIUtils.getLocales().stream().map(Locale::toString).anyMatch(l -> l.equals(locale));
-        return offered ? null : RuleViolation.invalid(LOCALE, "websiteSettings.locale.invalid", List.of(),
+        return LocaleAndTimeZoneChoices.offersLocale(locale) ? null : RuleViolation.invalid(LOCALE, "websiteSettings.locale.invalid", List.of(),
                 ProblemCode.LOCALE_INVALID);
     }
 
     /** A time zone id the settings form offers ({@code timeZone.invalid}), or null. */
     public static RuleViolation timeZoneProblem(String timeZone) {
-        return UIUtils.getTimeZones().contains(timeZone) ? null
+        return LocaleAndTimeZoneChoices.offersTimeZone(timeZone) ? null
                 : RuleViolation.invalid(TIME_ZONE, "websiteSettings.timeZone.invalid", List.of(),
                         ProblemCode.TIME_ZONE_INVALID);
     }

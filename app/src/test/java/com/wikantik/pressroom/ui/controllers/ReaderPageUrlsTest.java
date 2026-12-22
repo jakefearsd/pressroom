@@ -20,10 +20,8 @@ package com.wikantik.pressroom.ui.controllers;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.wikantik.pressroom.business.URLStrategy;
-import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
-import com.wikantik.pressroom.pojos.WeblogPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +34,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link AdminUrls} is the one place the admin JSPs build weblog-content URLs
+ * {@link ReaderPageUrls} is the one place the admin JSPs build weblog-content URLs
  * (exposed as the {@code urls} model attribute by {@link BaseController}). It
  * replaced five entity getters -- {@code Weblog.getURL()/getAbsoluteURL()},
  * {@code WeblogEntry.getPermalink()}, {@code MediaFile.getPermalink()/
@@ -45,16 +43,16 @@ import static org.mockito.Mockito.when;
  * the strategy for exactly what the getter it replaced asked for, or the
  * admin screens would link to a different address than before.
  */
-class AdminUrlsTest {
+class ReaderPageUrlsTest {
 
     private URLStrategy strategy;
-    private AdminUrls urls;
+    private ReaderPageUrls urls;
     private Weblog weblog;
 
     @BeforeEach
     void setUp() {
         strategy = mock(URLStrategy.class);
-        urls = new AdminUrls(() -> strategy);
+        urls = new ReaderPageUrls(() -> strategy);
         weblog = new Weblog();
         weblog.setHandle("testblog");
     }
@@ -79,28 +77,6 @@ class AdminUrlsTest {
     }
 
     @Test
-    void staticPageAsksTheStrategyForTheAbsolutePageUrl() {
-        when(strategy.getWeblogStaticPageURL(weblog, "about", true))
-                .thenReturn("http://example.com/pressroom/about");
-
-        assertEquals("http://example.com/pressroom/about", urls.staticPage(weblog, "about"),
-                "an admin link to a page must come from the one rule the renderer uses");
-        verify(strategy).getWeblogStaticPageURL(weblog, "about", true);
-    }
-
-    /** The Pages screen's view link: the strategy's page form, the blog root for its front page. */
-    @Test
-    void pageAsksTheStrategyForThePagesOwnAbsoluteUrl() {
-        WeblogPage page = new WeblogPage();
-        page.setId("front-id");
-        page.setSlug("start");
-        when(strategy.getWeblogStaticPageURL(weblog, page, true)).thenReturn("http://example.com/pressroom/testblog/");
-
-        assertEquals("http://example.com/pressroom/testblog/", urls.page(weblog, page));
-        verify(strategy).getWeblogStaticPageURL(weblog, page, true);
-    }
-
-    @Test
     void entryAsksForTheAbsolutePermalinkOfTheEntrysOwnWeblog() {
         WeblogEntry entry = new WeblogEntry();
         entry.setWebsite(weblog);
@@ -113,30 +89,6 @@ class AdminUrlsTest {
         verify(strategy).getWeblogEntryURL(weblog, null, "hello-world", true);
     }
 
-    @Test
-    void mediaAsksForTheAbsoluteMediaUrlByFileId() {
-        MediaFile file = new MediaFile();
-        file.setId("file-1");
-        file.setWeblog(weblog);
-        when(strategy.getMediaFileURL(weblog, "file-1", true)).thenReturn("http://example.com/m/file-1");
-
-        assertEquals("http://example.com/m/file-1", urls.media(file),
-                "media(f) replaced MediaFile.getPermalink()");
-        verify(strategy).getMediaFileURL(weblog, "file-1", true);
-    }
-
-    @Test
-    void mediaThumbnailAsksForTheAbsoluteThumbnailUrlByFileId() {
-        MediaFile file = new MediaFile();
-        file.setId("file-1");
-        file.setWeblog(weblog);
-        when(strategy.getMediaFileThumbnailURL(weblog, "file-1", true)).thenReturn("http://example.com/m/file-1?t=true");
-
-        assertEquals("http://example.com/m/file-1?t=true", urls.mediaThumbnail(file),
-                "mediaThumbnail(f) replaced MediaFile.getThumbnailURL()");
-        verify(strategy).getMediaFileThumbnailURL(weblog, "file-1", true);
-    }
-
     /**
      * The helper is a {@code @ModelAttribute} on {@link BaseController}, so it
      * is built for every request -- including the install wizard's, before
@@ -147,7 +99,7 @@ class AdminUrlsTest {
     @Test
     void theStrategyIsResolvedLazilyAndOnce() {
         AtomicInteger resolutions = new AtomicInteger();
-        AdminUrls lazy = new AdminUrls(() -> {
+        ReaderPageUrls lazy = new ReaderPageUrls(() -> {
             resolutions.incrementAndGet();
             return strategy;
         });

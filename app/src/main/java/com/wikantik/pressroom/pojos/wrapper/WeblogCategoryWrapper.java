@@ -39,10 +39,10 @@ public final class WeblogCategoryWrapper {
     private final URLStrategy urlStrategy;
     
     
-    // this is private so that we can force the use of the .wrap(pojo) method
     // the business tier, for the lookups the template API needs
     private final Weblogger weblogger;
 
+    // private, so that callers go through wrap(), which passes a null through
     private WeblogCategoryWrapper(WeblogCategory toWrap, URLStrategy strat, Weblogger weblogger) {
         this.pojo = toWrap;
         this.urlStrategy = strat;

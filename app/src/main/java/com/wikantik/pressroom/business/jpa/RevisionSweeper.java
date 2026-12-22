@@ -90,6 +90,21 @@ class RevisionSweeper {
         }
     }
 
+    /** How many revisions of one weblog went, or would go, under each limit of pass 1. */
+    record WeblogRemovals(long byCount, long byAge) {
+    }
+
+    /**
+     * How far pass 2 has got. Filled in as it goes, not returned at the end:
+     * each ceiling batch commits on its own, so when a later batch throws the
+     * earlier ones are still gone and must be counted and evicted.
+     */
+    private static final class CeilingProgress {
+        private long removed;
+        /** The ceiling is still exceeded, and everything left is protected. */
+        private boolean unmeetable;
+    }
+
     /**
      * Runs the sweep, or with {@code dryRun} counts what it would remove and
      * removes nothing. Never throws: a failure is in the report and the log.
@@ -110,18 +125,15 @@ class RevisionSweeper {
         int failed = 0;
         for (String weblogId : weblogIds) {
             try {
-                long[] removed = inTransaction(em -> sweepWeblog(em, weblogId, dryRun, limits));
-                byCount += removed[0];
-                byAge += removed[1];
+                WeblogRemovals removed = inTransaction(em -> sweepWeblog(em, weblogId, dryRun, limits));
+                byCount += removed.byCount();
+                byAge += removed.byAge();
             } catch (RuntimeException e) {
                 failed++;
                 log.warn("Revision sweep: weblog {} failed; nothing of it removed", weblogId, e);
             }
         }
-        // {removed, 1 when unmeetable}. Filled in as the pass goes: each
-        // ceiling batch commits on its own, so when a later batch throws the
-        // earlier ones are still gone and must be counted and evicted.
-        long[] ceiling = {0, 0};
+        CeilingProgress ceiling = new CeilingProgress();
         boolean ceilingFailed = false;
         try {
             if (dryRun) {
@@ -131,16 +143,14 @@ class RevisionSweeper {
             }
         } catch (RuntimeException e) {
             ceilingFailed = true;
-            log.warn("Revision sweep: the site-wide ceiling pass failed after removing {}", ceiling[0], e);
+            log.warn("Revision sweep: the site-wide ceiling pass failed after removing {}", ceiling.removed, e);
         }
-        long byCeiling = ceiling[0];
-        boolean unmeetable = ceiling[1] > 0;
-        if (!dryRun && byCount + byAge + byCeiling > 0) {
+        if (!dryRun && byCount + byAge + ceiling.removed > 0) {
             emf.getCache().evict(WeblogEntryRevision.class);
             emf.getCache().evict(WeblogPageRevision.class);
         }
-        return remember(new RevisionSweep.Report(Instant.now(), dryRun, byCount, byAge, byCeiling,
-                unmeetable, failed, ceilingFailed));
+        return remember(new RevisionSweep.Report(Instant.now(), dryRun, byCount, byAge, ceiling.removed,
+                ceiling.unmeetable, failed, ceilingFailed));
     }
 
     private RevisionSweep.Report remember(RevisionSweep.Report report) {
@@ -157,7 +167,7 @@ class RevisionSweeper {
      * Pass 1 for one weblog, both kinds, inside the caller's transaction:
      * how many revisions went (or would go) by count and by age.
      */
-    long[] sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
+    WeblogRemovals sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
         long byCount = 0;
         long byAge = 0;
         for (Kind kind : Kind.values()) {
@@ -174,7 +184,7 @@ class RevisionSweeper {
                         .setParameter(1, limits.cutoff()).setParameter(2, weblogId).executeUpdate();
             }
         }
-        return new long[] {byCount, byAge};
+        return new WeblogRemovals(byCount, byAge);
     }
 
     /**
@@ -196,11 +206,10 @@ class RevisionSweeper {
     }
 
     /**
-     * Pass 2. {@code result[0]} grows as each batch commits, so it is right
-     * even if a later batch throws; {@code result[1]} becomes 1 when the
-     * ceiling is still exceeded with nothing removable left.
+     * Pass 2: removes the oldest unprotected revisions, a batch at a time,
+     * until the site is under its ceiling or none is left to remove.
      */
-    private void sweepCeiling(Limits limits, long[] result) {
+    private void sweepCeiling(Limits limits, CeilingProgress progress) {
         if (limits.totalMax() <= 0) {
             return;
         }
@@ -213,10 +222,10 @@ class RevisionSweeper {
             if (batch == 0) {
                 log.warn("Revision ceiling of {} cannot be met: {} revisions over it are all protected "
                         + "(each item's newest {} and kept ones)", limits.totalMax(), excess, RevisionRetention.FLOOR);
-                result[1] = 1;
+                progress.unmeetable = true;
                 return;
             }
-            result[0] += batch;
+            progress.removed += batch;
         }
     }
 
@@ -277,7 +286,7 @@ class RevisionSweeper {
      * What pass 2 would remove after pass 1 has removed {@code pass1}: the
      * ceiling's excess, capped by what would then be unprotected.
      */
-    private void predictCeiling(Limits limits, long pass1, long[] result) {
+    private void predictCeiling(Limits limits, long pass1, CeilingProgress prediction) {
         if (limits.totalMax() <= 0) {
             return;
         }
@@ -292,8 +301,8 @@ class RevisionSweeper {
                             + ") x WHERE NOT by_count AND NOT by_age AND rn > " + RevisionRetention.FLOOR)
                     .setParameter(1, limits.cutoff()).getSingleResult()).longValue());
         }
-        result[0] = Math.min(excess, removable);
-        result[1] = excess > removable ? 1 : 0;
+        prediction.removed = Math.min(excess, removable);
+        prediction.unmeetable = excess > removable;
     }
 
     /** The store as it stands; throws if it cannot be read. */

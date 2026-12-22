@@ -57,8 +57,7 @@ public interface RenderCache<R> {
      * reads anything, and stored with the rendering. A cached rendering is
      * served only while the basis it was built from is still current.
      *
-     * <p>Stamping an entry with the time it was stored (what the caches did
-     * until 2026-11-03, code review) let a render that missed at T0, read the
+     * <p>Stamping an entry with the time it was stored (what the caches once did) let a render that missed at T0, read the
      * old data, and was stored at T2 after an author's save at T1 pass as
      * fresh, because T2 is later than T1: the stale page was served until the
      * next change or the timeout. Comparing what the render read with what is

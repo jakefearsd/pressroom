@@ -46,15 +46,12 @@ public class WeblogEntrySearchCriteria {
      * it pointed at a row about to be removed. Without {@code includeTrashed},
      * the default exclusion this class applies to a query naming no explicit
      * status makes a category whose only entries are trashed look empty here
-     * even though {@code WeblogEntry.getByCategory} ({@code isWeblogCategoryInUse}'s
-     * query) still counts it as in use -- and {@code moveWeblogCategoryContents}
+     * even though {@code isWeblogCategoryInUse} still counts it as in use -- and {@code moveWeblogCategoryContents}
      * would move zero entries out of the way before the category is removed
      * out from under them.
      *
-     * <p>This used to be {@code WeblogCategory.retrieveWeblogEntries(boolean)},
-     * an entity method that located the entry manager statically; the query
-     * spec lives here so the wrapper (the template API) and the entry manager
-     * build the same one.
+     * <p>The query spec lives here so that the wrapper (the template API) and
+     * the entry manager build the same one.
      */
     public static WeblogEntrySearchCriteria forCategory(WeblogCategory category, boolean publishedOnly) {
         WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria();

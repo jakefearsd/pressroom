@@ -267,7 +267,7 @@ class EntriesApiReadTest {
     /**
      * limit=-2 was the more dangerous of the two: {@code Math.min(-2, 200)}
      * is -2, so {@code maxResults} became -1, and
-     * {@code JPAWeblogEntryManagerImpl.setFirstMax} treats -1 as NO LIMIT --
+     * {@code JpqlParameters.page} treats -1 as NO LIMIT --
      * an unbounded read over every entry in the weblog, not merely an
      * exception. It still went on to throw on {@code subList(0, -2)}
      * afterwards, but the unbounded query would already have run. Rejected

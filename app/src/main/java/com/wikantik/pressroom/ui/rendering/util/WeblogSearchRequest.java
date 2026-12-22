@@ -19,20 +19,14 @@
 package com.wikantik.pressroom.ui.rendering.util;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.business.WeblogEntryManager;
-import com.wikantik.pressroom.pojos.WeblogCategory;
 
 
 /**
- * Represents a request for a weblog preview.
+ * Represents a search request, addressed by handle with the query in {@code ?q=}, and the optional
+ * {@code cat}, {@code scope} and {@code page} parameters.
  */
-public class WeblogSearchRequest extends WeblogRequest {
-    
-    private static final Logger log = LoggerFactory.getLogger(WeblogSearchRequest.class);
+public class WeblogSearchRequest extends CategorizedWeblogRequest {
     
     public static final String SEARCH_SERVLET = "/pressroom-ui/rendering/search";
     
@@ -41,20 +35,16 @@ public class WeblogSearchRequest extends WeblogRequest {
 
     /**
      * The last page there can be: 500 hits are considered, 10 a page. A
-     * larger page overflowed the offset into a negative index (final review).
+     * larger page overflowed the offset into a negative index.
      */
     static final int LAST_PAGE = 49;
 
     // lightweight attributes
     private String query;
     private int pageNum;
-    private String weblogCategoryName;
     private boolean scopeBlog;
     
-    // heavyweight attributes
-    private WeblogCategory weblogCategory;
-    
-    
+
     public WeblogSearchRequest() {}
     
     
@@ -115,22 +105,15 @@ public class WeblogSearchRequest extends WeblogRequest {
             this.query = bounded(request.getParameter("q"));
         }
 
-        if (request.getParameter("page") != null) {
-            try {
-                this.pageNum = Math.clamp(Integer.parseInt(request.getParameter("page")), 0, LAST_PAGE);
-            } catch (NumberFormatException ignored) {
-                // A malformed "page" parameter is routine, not a request
-                // error -- crawlers and hand-edited search URLs send these
-                // constantly; parsing simply keeps the default page.
-            }
-        }
+        RequestParams.pageNumber(request).ifPresent(number -> this.pageNum = Math.clamp(number, 0, LAST_PAGE));
 
         // "scope=blog" asks for this blog's matches alone; any other value is ignored
         this.scopeBlog = "blog".equals(request.getParameter("scope"));
 
-        if (request.getParameter("cat") != null && !request.getParameter("cat").isBlank()) {
-            this.weblogCategoryName =
-                    decodeOrReject(request.getParameter("cat"), request);
+        // A blank cat is no filter: it must not restrict the search to a category that cannot exist.
+        String rawCat = request.getParameter("cat");
+        if (rawCat != null && !rawCat.isBlank()) {
+            setWeblogCategoryName(RequestParams.category(request));
         }
     }
 
@@ -163,7 +146,7 @@ public class WeblogSearchRequest extends WeblogRequest {
      * any category, which belongs to one blog.
      */
     public boolean isBlogOnly() {
-        return scopeBlog || weblogCategoryName != null;
+        return scopeBlog || getWeblogCategoryName() != null;
     }
 
     public void setScopeBlog(boolean scopeBlog) {
@@ -181,36 +164,5 @@ public class WeblogSearchRequest extends WeblogRequest {
         this.pageNum = pageNum;
     }
 
-    /**
-     * The decoded {@code ?cat=} value; null when the search is not narrowed to a category.
-     */
-    public String getWeblogCategoryName() {
-        return weblogCategoryName;
-    }
-
-    public void setWeblogCategoryName(String weblogCategory) {
-        this.weblogCategoryName = weblogCategory;
-    }
-
-    /**
-     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
-     */
-    public WeblogCategory getWeblogCategory() {
-        
-        if(weblogCategory == null && weblogCategoryName != null) {
-            try {
-                WeblogEntryManager wmgr = weblogger().getWeblogEntryManager();
-                weblogCategory = wmgr.getWeblogCategoryByName(getWeblog(), weblogCategoryName);
-            } catch (WebloggerException ex) {
-                log.error("Error getting weblog category {}", weblogCategoryName, ex);
-            }
-        }
-        
-        return weblogCategory;
-    }
-
-    public void setWeblogCategory(WeblogCategory weblogCategory) {
-        this.weblogCategory = weblogCategory;
-    }
     
 }

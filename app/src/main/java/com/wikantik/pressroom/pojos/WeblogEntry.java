@@ -707,9 +707,6 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
      * <p>Pressroom stores time using the timeZone of the server itself. When
      * times are displayed  in a user's weblog they must be translated
      * to the user's timeZone.</p>
-     *
-     * <p>NOTE: Times are stored using the SQL TIMESTAMP datatype, which on
-     * MySQL has only a one-second resolution.</p>
      */
     public Timestamp getPubTime() {
         return this.pubTime;
@@ -720,15 +717,12 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
     }
     
     /**
-     * <p>Update time is the last time that an weblog entry was saved in the
-     * Pressroom weblog editor or via web services API (XML-RPC or Atom).</p>
+     * <p>Update time is the last time the entry was saved, in the editor or
+     * through the automation API.</p>
      *
      * <p>Pressroom stores time using the timeZone of the server itself. When
      * times are displayed  in a user's weblog they must be translated
      * to the user's timeZone.</p>
-     *
-     * <p>NOTE: Times are stored using the SQL TIMESTAMP datatype, which on
-     * MySQL has only a one-second resolution.</p>
      */
     public Timestamp getUpdateTime() {
         return this.updateTime;
@@ -1054,7 +1048,7 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
     // The absolute permalink used to be a getter here, reaching the URLStrategy
     // through the static service locator. It is built by whoever holds the
     // strategy now: WeblogEntryWrapper.getPermalink() for templates and
-    // AdminUrls.entry(entry) for the admin JSPs.
+    // ReaderPageUrls.entry(entry) for the admin JSPs.
 
     /**
      * Returns entry permalink, relative to Pressroom context. Pure string work --
@@ -1066,10 +1060,8 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
     // canonical template spelling ($image.permalink in WEB-INF/velocity/
     // weblog.vm and the themes) and renaming it would silently break every
     // one of those, per CLAUDE.md's Velocity-leniency warning; this method is
-    // deprecated legacy API kept for the wrapper's $entry.permaLink. The
-    // suppression used to sit on MediaFile.getPermalink(), the other half of
-    // the pair, until the entity stopped building urls; SpotBugs anchors the
-    // finding on whichever method it names first, which is now this one.
+    // deprecated legacy API kept for the wrapper's $entry.permaLink.
+    // SpotBugs reports the pair on whichever method it names first: this one.
     @SuppressFBWarnings(
             value = "NM_CONFUSING",
             justification = "MediaFileWrapper.getPermalink() is the canonical template spelling "
@@ -1117,7 +1109,7 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
      * Create the anchor base for this entry from its title or text, using the
      * given word separator. The separator is a runtime site setting; the
      * manager that calls this reads it per call so a change is seen without a
-     * restart (see {@code JPAWeblogEntryManagerImpl.createAnchor}). Anchors
+     * restart (see {@code WeblogEntryManager.createAnchor}). Anchors
      * already stored on entries keep whichever separator was in force when
      * they were created, which is what keeps existing permalinks working.
      */
@@ -1136,7 +1128,7 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
         
         if (!StringUtils.isEmpty(base)) {
             
-            // Use only the first 4 words
+            // Use only the first 5 words
             StringTokenizer toker = new StringTokenizer(base);
             String tmp = null;
             int count = 0;
@@ -1182,34 +1174,6 @@ public class WeblogEntry implements Serializable, ShortcodeContext, SeoFields {
             }
         }
         return Normalizer.normalize(out, Normalizer.Form.NFC);
-    }
-
-    /**
-     * A no-op. TODO: fix formbean generation so this is not needed.
-     */
-    public void setPermalink(String string) {}
-
-    /**
-     * A no-op. TODO: fix formbean generation so this is not needed.
-     */
-    // A pre-existing no-op kept only so legacy formbean generation has somewhere to land; it and
-    // its case-differing sibling setPermalink(String) directly above carry TODOs in their javadoc.
-    public void setPermaLink(String string) {}
-    
-    /**
-     * A no-op.
-     * TODO: fix formbean generation so this is not needed.
-     * @param string
-     */
-    public void setDisplayTitle(String string) {
-    }
-    
-    /**
-     * A no-op.
-     * TODO: fix formbean generation so this is not needed.
-     * @param string
-     */
-    public void setRss09xDescription(String string) {
     }
     
     

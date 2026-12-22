@@ -47,10 +47,24 @@ import com.wikantik.pressroom.pojos.WeblogEntry;
  */
 public final class EntrySeoChecks {
 
-    /** Severity of a finding a search result or a reader would notice. */
-    public static final String WARNING = "warning";
-    /** Severity of a finding that is worth knowing and often fine. */
-    public static final String INFO = "info";
+    /** How much a finding matters. The API writes it as {@link #wire()}, and clients match on that string. */
+    public enum Severity {
+        /** A finding a search result or a reader would notice. */
+        WARNING("warning"),
+        /** A finding that is worth knowing and often fine. */
+        INFO("info");
+
+        private final String wire;
+
+        Severity(String wire) {
+            this.wire = wire;
+        }
+
+        /** The name the API writes: lower case, and never to change. */
+        public String wire() {
+            return wire;
+        }
+    }
 
     // Today's audits seo gaps, under the names they have always had.
     public static final String MISSING_SEARCH_DESCRIPTION = "missing_search_description";
@@ -82,9 +96,9 @@ public final class EntrySeoChecks {
      * {@code limit} are set only where a length is involved, so a client can
      * show "172 / 160" without parsing the message.
      */
-    public record Finding(String code, String severity, String message, Integer value, Integer limit) {
+    public record Finding(String code, Severity severity, String message, Integer value, Integer limit) {
 
-        static Finding of(String code, String severity, String message) {
+        static Finding of(String code, Severity severity, String message) {
             return new Finding(code, severity, message, null, null);
         }
     }
@@ -101,7 +115,7 @@ public final class EntrySeoChecks {
     public static List<Finding> gaps(WeblogEntry entry) {
         List<Finding> gaps = new ArrayList<>();
         if (StringUtils.isBlank(entry.getSearchDescription())) {
-            gaps.add(Finding.of(MISSING_SEARCH_DESCRIPTION, WARNING, "There is no search description, so a "
+            gaps.add(Finding.of(MISSING_SEARCH_DESCRIPTION, Severity.WARNING, "There is no search description, so a "
                     + "search result shows whatever text it picks from the page. Write one of "
                     + SeoLimits.DESCRIPTION_MIN + " to " + SeoLimits.DESCRIPTION_MAX + " characters."));
         }
@@ -110,30 +124,30 @@ public final class EntrySeoChecks {
             // weblog's name when that fits too). Flagging every entry taught agents to copy the title in.
             String title = StringEscapeUtils.unescapeHtml4(entry.getTitle());
             if (StringUtils.isBlank(title)) {
-                gaps.add(Finding.of(MISSING_META_TITLE, WARNING, "There is no title or meta title, so the "
+                gaps.add(Finding.of(MISSING_META_TITLE, Severity.WARNING, "There is no title or meta title, so the "
                         + "page title is only the weblog's name. Give the entry a title."));
             } else if (length(title) > SeoLimits.TITLE_MAX) {
-                gaps.add(Finding.of(MISSING_META_TITLE, WARNING, "The title is " + length(title)
+                gaps.add(Finding.of(MISSING_META_TITLE, Severity.WARNING, "The title is " + length(title)
                         + " characters and a search result shows " + SeoLimits.TITLE_MAX + ". Write a meta title "
                         + "of at most " + SeoLimits.TITLE_MAX + ": a shorter title, not this one cut off."));
             }
         }
         if (StringUtils.isBlank(entry.getFeaturedImageId())) {
             gaps.add(showsAPicture(entry.getText())
-                    ? Finding.of(MISSING_FEATURED_IMAGE, WARNING, "There is no featured image, but the text "
+                    ? Finding.of(MISSING_FEATURED_IMAGE, Severity.WARNING, "There is no featured image, but the text "
                             + "shows a picture, so the front page and every list of posts show this post as a "
                             + "lettered tile, and a shared link shows no picture. A save makes the first of the "
                             + "weblog's own pictures in the text the featured image, and first copies in pictures "
                             + "from other sites, unless the write sends importExternalImages: false; a picture "
                             + "whose copy failed stays linked. Save the text again, or set featuredImageUrl to the "
                             + "picture.")
-                    : Finding.of(MISSING_FEATURED_IMAGE, INFO, "There is no featured image, so a shared "
+                    : Finding.of(MISSING_FEATURED_IMAGE, Severity.INFO, "There is no featured image, so a shared "
                             + "link or a search result shows no picture. Set featuredImageId to one of the "
                             + "weblog's images."));
         }
         // Explicitly opted out only: noindex defaults to FALSE, and null is not an opt-out.
         if (Boolean.TRUE.equals(entry.getNoindex())) {
-            gaps.add(Finding.of(NOINDEX, WARNING, "The entry is marked noindex, so search engines are asked "
+            gaps.add(Finding.of(NOINDEX, Severity.WARNING, "The entry is marked noindex, so search engines are asked "
                     + "not to list it."));
         }
         return gaps;
@@ -159,29 +173,29 @@ public final class EntrySeoChecks {
         if (StringUtils.isNotBlank(description)) {
             int length = length(description.strip());
             if (length > SeoLimits.DESCRIPTION_MAX) {
-                findings.add(new Finding(SEARCH_DESCRIPTION_LONG, WARNING, "The search description is "
+                findings.add(new Finding(SEARCH_DESCRIPTION_LONG, Severity.WARNING, "The search description is "
                         + length + " characters; a search result cuts it off after " + SeoLimits.DESCRIPTION_MAX
                         + ".", length, SeoLimits.DESCRIPTION_MAX));
             } else if (length < SeoLimits.DESCRIPTION_MIN) {
-                findings.add(new Finding(SEARCH_DESCRIPTION_SHORT, INFO, "The search description is "
+                findings.add(new Finding(SEARCH_DESCRIPTION_SHORT, Severity.INFO, "The search description is "
                         + length + " characters; under " + SeoLimits.DESCRIPTION_MIN + ", search engines "
                         + "tend to replace it with text from the page.", length, SeoLimits.DESCRIPTION_MIN));
             }
             if (Excerpts.isCutFrom(description, entry.getText())) {
-                findings.add(Finding.of(SEARCH_DESCRIPTION_CUT, WARNING, "The search description is the post's "
+                findings.add(Finding.of(SEARCH_DESCRIPTION_CUT, Severity.WARNING, "The search description is the post's "
                         + "opening cut off mid-sentence, so a search result and the front page show a broken "
                         + "sentence. Write one or two whole sentences that say what the reader will find."));
             }
         }
         if (isCutFromTitle(entry.getMetaTitle(), entry.getTitle())) {
-            findings.add(Finding.of(META_TITLE_CUT, WARNING, "The meta title is the entry title cut off "
+            findings.add(Finding.of(META_TITLE_CUT, Severity.WARNING, "The meta title is the entry title cut off "
                     + "mid-word, so the browser tab and a search result show a broken word. Shorten it at a "
                     + "word, or write a shorter title."));
         }
         String title = pageTitle(entry, weblog);
         int length = title == null ? 0 : length(title);
         if (length > SeoLimits.TITLE_MAX) {
-            findings.add(new Finding(TITLE_LONG, WARNING, "The page title, \"" + title + "\", is " + length
+            findings.add(new Finding(TITLE_LONG, Severity.WARNING, "The page title, \"" + title + "\", is " + length
                     + " characters; a search result cuts it off after " + SeoLimits.TITLE_MAX
                     + ". Set a shorter meta title.", length, SeoLimits.TITLE_MAX));
         }
@@ -273,13 +287,13 @@ public final class EntrySeoChecks {
             List<Finding> findings = new ArrayList<>();
             List<String> sameTitle = others(byTitle, pageTitle(entry, weblog), entry);
             if (!sameTitle.isEmpty()) {
-                findings.add(Finding.of(TITLE_DUPLICATE, WARNING, "Another published entry has the same page "
+                findings.add(Finding.of(TITLE_DUPLICATE, Severity.WARNING, "Another published entry has the same page "
                         + "title: " + named(sameTitle) + ". Search results cannot tell them apart; give each "
                         + "its own meta title."));
             }
             List<String> sameDescription = others(byDescription, entry.getSearchDescription(), entry);
             if (!sameDescription.isEmpty()) {
-                findings.add(Finding.of(SEARCH_DESCRIPTION_DUPLICATE, WARNING, "Another published entry has "
+                findings.add(Finding.of(SEARCH_DESCRIPTION_DUPLICATE, Severity.WARNING, "Another published entry has "
                         + "the same search description: " + named(sameDescription) + ". Describe each entry "
                         + "in its own words."));
             }

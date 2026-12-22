@@ -149,7 +149,7 @@ public class McpServerConfig {
     }
 
     /**
-     * The version WebloggerImpl reports, read from the same build-filtered
+     * The version JPAWebloggerImpl reports, read from the same build-filtered
      * resource without bootstrapping the business tier.
      */
     static String pressroomVersion() {

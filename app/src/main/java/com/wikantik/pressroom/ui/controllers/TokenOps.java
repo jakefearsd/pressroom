@@ -11,9 +11,8 @@ import com.wikantik.pressroom.pojos.User;
 
 /**
  * The audited writes behind minting and revoking an API token for someone, in one place for the surfaces that
- * do it as a site admin: an agent's page and Admin, API tokens ({@link TokenFormController}) and the
- * session-only {@code /v1/admin/agents} and {@code /v1/admin/tokens} routes (SA-18). Each judges its own form
- * or body first; this is what happens once the request is accepted, so the {@code pressroom.admin} lines and
+ * do it as a site admin: the session-only {@code /v1/admin/agents} ({@code AgentsApi}) and
+ * {@code /v1/admin/tokens} ({@code SiteTokensApi}) routes (SA-18). Each judges its own body first; this is what happens once the request is accepted, so the {@code pressroom.admin} lines and
  * the "no such token" rule cannot drift between them. The secret is never logged: the mint's line names the
  * token by {@link AdminLog#tokenDetails}.
  */

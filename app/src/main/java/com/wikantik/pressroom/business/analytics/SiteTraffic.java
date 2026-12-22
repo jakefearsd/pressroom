@@ -50,6 +50,16 @@ public record SiteTraffic(TrafficState state, Instant asOf, List<BlogRow> blogs,
         topSources = topSources == null ? List.of() : List.copyOf(topSources);
     }
 
+    /** Analytics is not configured: no blogs, no numbers. */
+    public static SiteTraffic notConfigured() {
+        return new SiteTraffic(TrafficState.NOT_CONFIGURED, null, null, 0, 0, null, null);
+    }
+
+    /** Configured, but no blog has a snapshot yet; {@code unread} lists the blogs that have none. */
+    public static SiteTraffic noData(List<BlogRow> unread) {
+        return new SiteTraffic(TrafficState.NO_DATA, null, unread, 0, 0, null, null);
+    }
+
     /**
      * One blog's line.
      *

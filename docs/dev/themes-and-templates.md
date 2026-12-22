@@ -749,9 +749,7 @@ Spec `docs/superpowers/specs/2026-11-11-post-page-discovery-design.md`.
   holds: the nav, the strand bar, the "All parts" step. Velocity picks the
   overload by runtime type, so a new wrapper-like argument needs its own
   overload or the link prints as text. Outside templates the same rule is
-  `AdminUrls.page` (the Pages screen's view link; not a `staticPage`
-  overload, because EL cannot choose between overloads on a null argument)
-  and `PageReference.absoluteUrl` (the privacy link), both through
+  `PageReference.absoluteUrl` (the privacy link), through
   `URLStrategy.getWeblogStaticPageURL(Weblog, WeblogPage, boolean)`. The
   slug address keeps rendering the page, canonical at the root.
 - **The owner's menu replaces the nav, with no theme change.** When a blog

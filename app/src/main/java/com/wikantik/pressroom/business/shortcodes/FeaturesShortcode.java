@@ -65,7 +65,7 @@ public class FeaturesShortcode extends ChildListShortcode {
             return null;
         }
         Weblog weblog = content == null ? null : content.getWeblog();
-        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, child.attributes().get("image"), true, reads);
+        MediaFileWrapper media = PublicMedia.image(weblogger, weblog, child.attributes().get("image"), reads);
         // An image wins over an icon; an unknown icon renders nothing (BlockIcons.span).
         String visual = media == null
                 ? BlockIcons.span(child.attributes().get("icon"))

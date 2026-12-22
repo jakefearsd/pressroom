@@ -254,14 +254,14 @@ public final class WebloggerStartup {
     
     
     /**
-     * Run database upgrade work, optionally including upgrade scripts.
+     * Applies every pending migration; returns the installer's messages.
      */
-    public static List<String> upgradeDatabase(boolean runScripts) 
+    public static List<String> upgradeDatabase() 
             throws StartupException {
         
         DatabaseInstaller installer = getDatabaseInstaller();
         try {
-            installer.upgradeDatabase(true);
+            installer.upgradeDatabase();
             
             // any time we've successfully upgraded a db we are prepared
             prepared = true;
@@ -307,11 +307,11 @@ public final class WebloggerStartup {
         // now we need to deal with database install/upgrade logic
         if ("manual".equals(WebloggerConfig.getProperty("installation.type"))) {
             
-            // if we are doing manual install then all that is needed is the
-            // app handled database upgrade work, not the db scripts
+            // a manual install still has the application apply any pending
+            // migrations itself; only creating the database is left to the operator
             DatabaseInstaller dbInstaller = getDatabaseInstaller();
             if (dbInstaller.isUpgradeRequired()) {
-                dbInstaller.upgradeDatabase(false);
+                dbInstaller.upgradeDatabase();
             }
             
             prepared = true;

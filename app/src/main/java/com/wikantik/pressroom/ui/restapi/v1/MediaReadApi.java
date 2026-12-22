@@ -28,9 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Reading a weblog's media: its files, one file, its directories.
  * {@code UISecurityEnforced} declares {@code WeblogPermission.EDIT_DRAFT}:
- * the entry editor's image chooser ({@code MediaFileImageChooserController},
- * EDIT_DRAFT) lists a contributor the files and the directories, so a
- * contributor's token reads them too (owner decisions, editor parity).
+ * the entry editor's image chooser lists a contributor the files and the
+ * directories (EDIT_DRAFT), so a contributor's token reads them too (owner
+ * decisions, editor parity).
  * Changing media stays a publisher's, in {@link MediaApi}, as on the Media
  * Files pages; the declared permission is per controller, which is why the
  * reads live here. {@code PressroomHandlerInterceptor} enforces it; this

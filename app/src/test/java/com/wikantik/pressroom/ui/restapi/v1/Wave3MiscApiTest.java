@@ -5,19 +5,17 @@ import com.wikantik.pressroom.business.MockWeblogger;
 import com.wikantik.pressroom.business.themes.SharedTheme;
 import com.wikantik.pressroom.pojos.ThemeResource;
 import com.wikantik.pressroom.pojos.User;
-import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import com.wikantik.pressroom.ui.controllers.util.LocaleAndTimeZoneChoices;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.JSON;
-import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.body;
 import static com.wikantik.pressroom.ui.restapi.v1.SessionOnlyApiSupport.status;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,11 +68,11 @@ class Wave3MiscApiTest {
                 options.path("themes").valueStream().map(n -> n.path("id").asString()).toList());
         assertEquals("/themes/travel/p.png", options.path("themes").path(0).path("previewPath").asString());
         assertEquals("journal", options.path("defaultTheme").asString());
-        assertEquals(UIUtils.getLocales().size(), options.path("locales").size());
-        assertEquals(UIUtils.getLocales().get(0).toString(), options.path("locales").path(0).path("id").asString());
-        assertEquals(UIUtils.getLocales().get(0).getDisplayName(),
+        assertEquals(LocaleAndTimeZoneChoices.getLocales().size(), options.path("locales").size());
+        assertEquals(LocaleAndTimeZoneChoices.getLocales().get(0).toString(), options.path("locales").path(0).path("id").asString());
+        assertEquals(LocaleAndTimeZoneChoices.getLocales().get(0).getDisplayName(),
                 options.path("locales").path(0).path("name").asString());
-        assertEquals(UIUtils.getTimeZones(),
+        assertEquals(LocaleAndTimeZoneChoices.getTimeZones(),
                 options.path("timeZones").valueStream().map(JsonNode::asString).toList());
     }
 
@@ -107,9 +105,9 @@ class Wave3MiscApiTest {
 
     @Test
     void eachLocaleOnOfferCarriesItsIdAndItsDisplayName() throws Exception {
-        try (org.mockito.MockedStatic<UIUtils> ui = org.mockito.Mockito.mockStatic(UIUtils.class)) {
-            ui.when(UIUtils::getLocales).thenReturn(List.of(java.util.Locale.GERMANY, java.util.Locale.FRENCH));
-            ui.when(UIUtils::getTimeZones).thenReturn(List.of("UTC"));
+        try (org.mockito.MockedStatic<LocaleAndTimeZoneChoices> ui = org.mockito.Mockito.mockStatic(LocaleAndTimeZoneChoices.class)) {
+            ui.when(LocaleAndTimeZoneChoices::getLocales).thenReturn(List.of(java.util.Locale.GERMANY, java.util.Locale.FRENCH));
+            ui.when(LocaleAndTimeZoneChoices::getTimeZones).thenReturn(List.of("UTC"));
 
             var result = metaMvc().perform(get("/v1/meta/weblog-options").requestAttr("authenticatedUser", new User()));
 

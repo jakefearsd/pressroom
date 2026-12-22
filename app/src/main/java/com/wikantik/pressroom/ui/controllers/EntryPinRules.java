@@ -28,7 +28,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 
 /**
  * Whether a save may pin an entry (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 4): {@link EntryPins}'s
+ * 2026-11-20-jsp-rules-and-view-models-design): {@link EntryPins}'s
  * limit, read against the blog's pinned posts, as one rule for the entry
  * editor and the entries API. It sits here, beside the other rules that
  * return a {@link RuleViolation}, rather than in the business tier's

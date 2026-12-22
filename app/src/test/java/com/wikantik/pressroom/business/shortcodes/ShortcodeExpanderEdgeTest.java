@@ -54,7 +54,8 @@ class ShortcodeExpanderEdgeTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 if (upperCase) {
                     String source = body != null ? body : attributes.getOrDefault("word", "");
                     return source.toUpperCase(Locale.ROOT);

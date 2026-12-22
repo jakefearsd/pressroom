@@ -18,7 +18,6 @@
 
 package com.wikantik.pressroom.pojos.wrapper;
 
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -45,6 +44,7 @@ import java.util.stream.Collectors;
 import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogTheme;
+import com.wikantik.pressroom.util.DateUtil;
 
 
 /**
@@ -63,10 +63,10 @@ public final class WeblogWrapper {
     // url strategy to use for any url building
     private final URLStrategy urlStrategy;
 
-    // this is private so that we can force the use of the .wrap(pojo) method
     // the business tier, for the lookups the template API needs
     private final Weblogger weblogger;
 
+    // private, so that callers go through wrap(), which passes a null through
     private WeblogWrapper(Weblog toWrap, URLStrategy strat, Weblogger weblogger) {
         this.pojo = toWrap;
         this.urlStrategy = strat;
@@ -375,8 +375,7 @@ public final class WeblogWrapper {
     // API's spelling ($model.weblog.URL, $entry.website.URL), and getUrl() on
     // AbstractPager is inherited by every pager in the rendering model.
     // Renaming either would break its own unrelated call chain to fix a purely
-    // cosmetic collision. The suppression used to sit on Weblog.getURL(),
-    // which this wrapper method replaced when the entity stopped building urls.
+    // cosmetic collision.
     @SuppressFBWarnings(
             value = "NM_CONFUSING",
             justification = "getURL() is the template API's spelling; the method it collides with "
@@ -487,10 +486,7 @@ public final class WeblogWrapper {
     public List<TagStat> getPopularTags(int sinceDays, int length) {
         Date startDate = null;
         if (sinceDays > 0) {
-            Calendar cal = Calendar.getInstance();
-            cal.setTime(new Date());
-            cal.add(Calendar.DATE, -1 * sinceDays);
-            startDate = cal.getTime();
+            startDate = DateUtil.daysAgo(sinceDays);
         }
         try {
             return weblogger.getWeblogEntryManager().getPopularTags(this.pojo, startDate, 0, length);

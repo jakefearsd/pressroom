@@ -36,6 +36,6 @@ public class RemovePageOperation extends WriteToIndexOperation {
 
     @Override
     protected void write(IndexWriter writer) throws IOException {
-        writer.deleteDocuments(IndexUtil.document(FieldConstants.KIND_PAGE, pageId));
+        writer.deleteDocuments(IndexUtil.document(DocumentKind.PAGE, pageId));
     }
 }

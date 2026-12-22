@@ -47,6 +47,7 @@ import javax.imageio.stream.ImageOutputStream;
 import net.coobird.thumbnailator.Thumbnails;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -74,6 +75,11 @@ public final class RenditionSupport {
     /** The responsive width ladder, ascending. Widths >= the original image's width are skipped. */
     public static final List<Integer> LADDER_WIDTHS = List.of(480, 960, 1600, 2400);
 
+    /** What follows the id and an underscore in the admin thumbnail's file name. */
+    private static final String THUMBNAIL_SUFFIX = "sm";
+
+    private static final String WEBP_EXTENSION = ".webp";
+
     /** Read-only: {@link #ladderWidths} hands it to every caller. */
     private static final Set<Integer> LADDER_WIDTHS_SET =
             Collections.unmodifiableSet(new LinkedHashSet<>(LADDER_WIDTHS));
@@ -94,8 +100,8 @@ public final class RenditionSupport {
      * -- both {@code originalPath} values and legitimate user filenames may
      * contain underscores, and must NOT be mistaken for renditions.
      */
-    private static final Pattern RENDITION_FILENAME = Pattern.compile(
-            "^[a-f0-9-]{36}_(sm|480|960|1600|2400)(\\.webp)?$");
+    private static final Pattern RENDITION_FILENAME = Pattern.compile("^[a-f0-9-]{36}_("
+            + THUMBNAIL_SUFFIX + '|' + StringUtils.join(LADDER_WIDTHS, '|') + ")(\\" + WEBP_EXTENSION + ")?$");
 
     private RenditionSupport() {
     }
@@ -103,6 +109,20 @@ public final class RenditionSupport {
     /** Returns true if {@code fileName} is a generated rendition sibling that should be excluded from upload quota. */
     public static boolean isRenditionFileName(String fileName) {
         return fileName != null && RENDITION_FILENAME.matcher(fileName).matches();
+    }
+
+    /** The file id of the admin thumbnail of {@code mediaFileId}. */
+    public static String thumbnailFileId(String mediaFileId) {
+        return mediaFileId + '_' + THUMBNAIL_SUFFIX;
+    }
+
+    /** The file id of the rendition {@code width} pixels wide, in the original's own format. */
+    public static String renditionFileId(String mediaFileId, int width) {
+        return mediaFileId + '_' + width;
+    }
+
+    private static String webpFileId(String mediaFileId, int width) {
+        return renditionFileId(mediaFileId, width) + WEBP_EXTENSION;
     }
 
     /** Returns the ladder widths in ascending order. */
@@ -120,8 +140,8 @@ public final class RenditionSupport {
     public static List<String> renditionFileIds(String mediaFileId) {
         List<String> ids = new ArrayList<>(LADDER_WIDTHS.size() * 2);
         for (int width : LADDER_WIDTHS) {
-            ids.add(mediaFileId + "_" + width);
-            ids.add(mediaFileId + "_" + width + ".webp");
+            ids.add(renditionFileId(mediaFileId, width));
+            ids.add(webpFileId(mediaFileId, width));
         }
         return ids;
     }
@@ -361,7 +381,7 @@ public final class RenditionSupport {
                         .asBufferedImage();
 
                 byte[] encoded = encodeToBytes(resized, formatName, JPEG_QUALITY);
-                cmgr.saveFileContent(weblog, id + "_" + width, new ByteArrayInputStream(encoded));
+                cmgr.saveFileContent(weblog, renditionFileId(id, width), new ByteArrayInputStream(encoded));
             } catch (Exception e) {
                 // A missing width is a smaller srcset, not a broken image: the upload itself stays valid and the
                 // ladder is simply sparse at this width.
@@ -451,7 +471,7 @@ public final class RenditionSupport {
 
             if (CwebpEncoder.encode(tempInput, tempOutput, WEBP_QUALITY)) {
                 try (InputStream is = Files.newInputStream(tempOutput.toPath())) {
-                    cmgr.saveFileContent(weblog, id + "_" + width + ".webp", is);
+                    cmgr.saveFileContent(weblog, webpFileId(id, width), is);
                 }
             } else {
                 log.warn("cwebp declined to encode the {}w webp rendition for media file {}", width, id);

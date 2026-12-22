@@ -78,11 +78,6 @@ public class PostsShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
         Weblog weblog = content == null ? null : content.getWeblog();
@@ -148,7 +143,7 @@ public class PostsShortcode implements ShortcodeHandler {
         String permalink = wrapped.getPermalink();
         StringBuilder html = new StringBuilder(320);
 
-        MediaFileWrapper image = PublicMedia.resolve(weblogger, weblog, post.getFeaturedImageId(), true, reads);
+        MediaFileWrapper image = PublicMedia.image(weblogger, weblog, post.getFeaturedImageId(), reads);
         if (image != null) {
             html.append(BlockMarkup.tag("div", "pb-post-media",
                     BlockMarkup.link(null, permalink, ImageMarkup.picture(image, SIZES, null)))).append('\n');

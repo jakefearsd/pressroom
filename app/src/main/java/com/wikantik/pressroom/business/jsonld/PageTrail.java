@@ -76,15 +76,7 @@ public final class PageTrail {
         }
         raw.add(new Crumb(page.getTitle(), StringUtils.defaultIfBlank(canonical, own)));
 
-        List<Crumb> steps = new ArrayList<>();
-        String previous = null;
-        for (Crumb crumb : raw) {
-            if (StringUtils.isBlank(crumb.name()) || StringUtils.isBlank(crumb.url()) || crumb.url().equals(previous)) {
-                continue;
-            }
-            previous = crumb.url();
-            steps.add(new Crumb(crumb.name().trim(), crumb.url()));
-        }
+        List<Crumb> steps = Crumb.clean(raw);
         return steps.size() < 2 ? List.of() : List.copyOf(steps);
     }
 }

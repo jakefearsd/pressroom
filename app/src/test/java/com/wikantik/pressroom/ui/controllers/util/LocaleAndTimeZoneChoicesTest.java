@@ -23,24 +23,39 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The locale and time-zone lists are built once and handed to every settings
  * page and every check of a submitted locale or zone; a caller must not be
  * able to change them for the whole server.
  */
-class UIUtilsTest {
+class LocaleAndTimeZoneChoicesTest {
 
     @Test
     void theSharedLocaleListCannotBeChangedByACaller() {
-        assertFalse(UIUtils.getLocales().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> UIUtils.getLocales().set(0, Locale.ROOT));
-        assertThrows(UnsupportedOperationException.class, () -> UIUtils.getLocales().sort(null));
+        assertFalse(LocaleAndTimeZoneChoices.getLocales().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> LocaleAndTimeZoneChoices.getLocales().set(0, Locale.ROOT));
+        assertThrows(UnsupportedOperationException.class, () -> LocaleAndTimeZoneChoices.getLocales().sort(null));
     }
 
     @Test
     void theSharedTimeZoneListCannotBeChangedByACaller() {
-        assertFalse(UIUtils.getTimeZones().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> UIUtils.getTimeZones().set(0, "Mars/Olympus"));
+        assertFalse(LocaleAndTimeZoneChoices.getTimeZones().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> LocaleAndTimeZoneChoices.getTimeZones().set(0, "Mars/Olympus"));
+    }
+
+    @Test
+    void aSubmittedLocaleIsOfferedOnlyWhenItIsOneOnTheList() {
+        assertTrue(LocaleAndTimeZoneChoices.offersLocale("en_US"));
+        assertFalse(LocaleAndTimeZoneChoices.offersLocale("xx_YY"));
+        assertFalse(LocaleAndTimeZoneChoices.offersLocale(null));
+    }
+
+    @Test
+    void aSubmittedTimeZoneIsOfferedOnlyWhenItIsOneOnTheList() {
+        assertTrue(LocaleAndTimeZoneChoices.offersTimeZone("Europe/Berlin"));
+        assertFalse(LocaleAndTimeZoneChoices.offersTimeZone("Mars/Olympus"));
+        assertFalse(LocaleAndTimeZoneChoices.offersTimeZone(null));
     }
 }

@@ -173,8 +173,8 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
      * do to posts, the handle set of {@link #restrictToSite} included.
      */
     public SearchOperation(IndexManager mgr, DocumentKind kind) {
-        // TODO: finish moving IndexManager to backend, so this cast is not
-        // needed
+        // the searchers a search reads belong to the Lucene manager; the
+        // IndexManager interface does not expose them
         super((LuceneIndexManager) mgr);
         this.kind = java.util.Objects.requireNonNull(kind, "kind");
     }
@@ -303,15 +303,14 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
             parseError = e.getMessage();
 
         } catch (ParseException e) {
-            // who cares?
+            // a query the reader mistyped: answered with the message in getParseError(), not logged
             parseError = e.getMessage();
 
         } catch (TooComplexToDeterminizeException | IndexSearcher.TooManyClauses e) {
             // The reader's query, not the index: a regular expression or
             // wildcard too complex to run, or more clauses than a search may
-            // hold. Answered like an unparsable query; it used to reach
-            // ReadFromIndexOperation and log ERROR with a stack trace for
-            // every such anonymous request.
+            // hold. Answered like an unparsable query and not logged as an
+            // error: any anonymous reader can send one.
             log.debug("Search query too complex to run: {}", e.getMessage());
             parseError = e.getMessage();
         }
@@ -598,18 +597,16 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
     }
 
     /**
-     * Gets the results.
-     * 
-     * @return the results
+     * @return the hits, or null when the search has not run or failed
+     *     ({@link #getParseError})
      */
     public TopDocs getResults() {
         return searchresults;
     }
 
     /**
-     * Gets the results count.
-     * 
-     * @return the results count
+     * @return the number of matching documents, or -1 when there are no
+     *     results because the search failed or has not run
      */
     public int getResultsCount() {
         if (searchresults == null) {
@@ -664,9 +661,9 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
     }
 
     /**
-     * Gets the parses the error.
-     *
-     * @return the parses the error
+     * @return why the search produced no results (the query could not be
+     *     parsed or was too complex to run, or the index could not be read),
+     *     or null when it ran
      */
     public String getParseError() {
         return parseError;

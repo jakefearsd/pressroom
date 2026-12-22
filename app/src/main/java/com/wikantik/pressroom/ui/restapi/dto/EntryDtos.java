@@ -496,11 +496,11 @@ public final class EntryDtos {
         if (write.noindex() != null) {
             entry.setNoindex(write.noindex());
         }
-        // The pin limit needs a count, so the controller checks it (checkWrite).
+        // The pin limit needs a count, so the entry write rules check it (EntryWriteRules.check).
         if (write.pinned() != null) {
             entry.setPinned(write.pinned());
         }
-        // Whether the caller may pin to the main page is the controller's check (checkWrite), as the pin's is.
+        // Whether the caller may pin to the main page is the entry write rules' check (EntryWriteRules.check), as the pin's is.
         if (write.pinnedToMain() != null) {
             entry.setPinnedToMain(write.pinnedToMain());
         }

@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeCard;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeContext;
+import com.wikantik.pressroom.business.shortcodes.ShortcodeReads;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeExpander;
 import com.wikantik.pressroom.business.shortcodes.ShortcodeHandler;
 import com.wikantik.pressroom.pojos.MediaFile;
@@ -211,7 +212,8 @@ class SourceMarkedRenderingTest {
         }
 
         @Override
-        public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+        public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                             ShortcodeReads reads) {
             String inner = body == null ? "" : body;
             return attributes.isEmpty() ? "<span class=\"t-" + name + "\">" + inner + "</span>"
                     : "<b>" + inner + "</b>";

@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
 /**
  * The front page sidebar's "recently updated" blogs
  * ({@link FrontPageSelection#activeBlogs()}): at most
- * {@link JPADiscoveryManagerImpl#ACTIVE_BLOGS}, the blog with the newest
+ * {@link FrontPagePicker#ACTIVE_BLOGS}, the blog with the newest
  * eligible post first, so the sticky sidebar stays short however many blogs
  * the site has (spec 2026-11-03-front-page-redesign-design.md, item 6).
  */
@@ -107,7 +107,7 @@ class JPADiscoveryManagerActiveBlogsTest {
 
         FrontPageSelection page = page();
 
-        assertEquals(5, JPADiscoveryManagerImpl.ACTIVE_BLOGS);
+        assertEquals(5, FrontPagePicker.ACTIVE_BLOGS);
         assertEquals(List.of("blog-0", "blog-1", "blog-2", "blog-3", "blog-4"), ids(page.activeBlogs()));
         assertEquals(7, page.allBlogs().size(), "the full list is unchanged");
     }

@@ -68,6 +68,22 @@ final class AvMarkup {
     /** The poster's rendition width (a rung of the image ladder). */
     private static final int POSTER_WIDTH = 960;
 
+    /** Which player a figure holds: the element it writes and the stored kind of file it accepts. */
+    enum Player {
+        VIDEO("video", MediaKinds.Kind.VIDEO, "shortcode.video.download"),
+        AUDIO("audio", MediaKinds.Kind.AUDIO, "shortcode.audio.download");
+
+        private final String element;
+        private final MediaKinds.Kind kind;
+        private final String downloadMessage;
+
+        Player(String element, MediaKinds.Kind kind, String downloadMessage) {
+            this.element = element;
+            this.kind = kind;
+            this.downloadMessage = downloadMessage;
+        }
+    }
+
     /** One caption track: its root-relative URL, language tag and label. */
     record Track(String src, String lang, String label) {
     }
@@ -76,14 +92,14 @@ final class AvMarkup {
     }
 
     /**
-     * The player block for {@code [video]} ({@code video} true) or {@code [audio]}, finished as a
+     * The player block for {@code [video]} ({@link Player#VIDEO}) or {@code [audio]}, finished as a
      * block result: null when {@code id} is blank (the text stays as written), {@code ""} when the
      * file cannot be shown (no weblog, or an id that is unknown, private, another weblog's or of the
      * wrong kind), else the figure.
      *
      * @param weblogger the media tier; null (a handler built without one) leaves every tag as written
      */
-    static String render(Weblogger weblogger, boolean video, Map<String, String> attributes, String body,
+    static String render(Weblogger weblogger, Player player, Map<String, String> attributes, String body,
                          ShortcodeContext content, ShortcodeReads reads) {
         String id = attributes.get("id");
         if (StringUtils.isBlank(id) || weblogger == null) {
@@ -93,22 +109,21 @@ final class AvMarkup {
         if (weblog == null) {
             return "";
         }
-        MediaFileWrapper media = PublicMedia.resolve(weblogger, weblog, id, false, reads);
-        MediaKinds.Kind wanted = video ? MediaKinds.Kind.VIDEO : MediaKinds.Kind.AUDIO;
-        if (media == null || MediaKinds.kindOf(media.getContentType(), null) != wanted) {
+        MediaFileWrapper media = PublicMedia.file(weblogger, weblog, id, reads);
+        if (media == null || MediaKinds.kindOf(media.getContentType(), null) != player.kind) {
             return "";
         }
         I18nMessages messages = I18nMessages.getMessages(weblog.getLocale());
         String poster = null;
         Track track = null;
-        if (video) {
+        if (player == Player.VIDEO) {
             poster = poster(weblogger, weblog, attributes.get("poster"), reads);
             track = track(weblogger, weblog, attributes, messages, reads);
         }
         String title = StringUtils.defaultIfBlank(StringUtils.strip(attributes.get("title")),
                 GalleryMarkup.fileNameAsAlt(media.getName()));
-        String fallback = messages.getString(video ? "shortcode.video.download" : "shortcode.audio.download");
-        return BlockMarkup.finish(figure(video, url(weblogger, weblog, media.getId()),
+        String fallback = messages.getString(player.downloadMessage);
+        return BlockMarkup.finish(figure(player, url(weblogger, weblog, media.getId()),
                 MediaKinds.canonicalType(media.getContentType(), null), poster, track, title,
                 BlockMarkup.body(body), fallback));
     }
@@ -131,36 +146,37 @@ final class AvMarkup {
                     + "every value, title and label included, goes through BlockMarkup.esc. The expanded entry "
                     + "then passes through HTMLSanitizer, the one content boundary, which admits these elements "
                     + "only with root-relative media URLs.")
-    static String figure(boolean video, String src, String type, String poster, Track track, String title,
+    static String figure(Player player, String src, String type, String poster, Track track, String title,
                          String captionHtml, String fallbackText) {
-        String element = video ? "video" : "audio";
-        StringBuilder player = new StringBuilder(480);
-        player.append('<').append(element).append(" class=\"media-player\" controls=\"controls\" preload=\"metadata\"");
+        boolean video = player == Player.VIDEO;
+        String element = player.element;
+        StringBuilder markup = new StringBuilder(480);
+        markup.append('<').append(element).append(" class=\"media-player\" controls=\"controls\" preload=\"metadata\"");
         if (video) {
-            player.append(" playsinline=\"playsinline\"");
+            markup.append(" playsinline=\"playsinline\"");
         }
         if (StringUtils.isNotBlank(title)) {
-            player.append(" title=\"").append(BlockMarkup.esc(title)).append('"');
+            markup.append(" title=\"").append(BlockMarkup.esc(title)).append('"');
         }
         if (video && poster != null) {
-            player.append(" poster=\"").append(BlockMarkup.esc(poster)).append('"');
+            markup.append(" poster=\"").append(BlockMarkup.esc(poster)).append('"');
         }
-        player.append("><source src=\"").append(BlockMarkup.esc(src)).append("\" type=\"")
+        markup.append("><source src=\"").append(BlockMarkup.esc(src)).append("\" type=\"")
                 .append(BlockMarkup.esc(type)).append("\">");
         if (video && track != null) {
-            player.append("<track kind=\"captions\" src=\"").append(BlockMarkup.esc(track.src()))
+            markup.append("<track kind=\"captions\" src=\"").append(BlockMarkup.esc(track.src()))
                     .append("\" srclang=\"").append(BlockMarkup.esc(track.lang()))
                     .append("\" label=\"").append(BlockMarkup.esc(track.label())).append("\">");
         }
-        player.append(BlockMarkup.link("media-fallback", src, BlockMarkup.esc(fallbackText)))
+        markup.append(BlockMarkup.link("media-fallback", src, BlockMarkup.esc(fallbackText)))
                 .append("</").append(element).append('>');
         String caption = StringUtils.isBlank(captionHtml) ? "" : BlockMarkup.tag("figcaption", "media-caption", captionHtml);
-        return BlockMarkup.tag("figure", "media media-" + element, player + caption);
+        return BlockMarkup.tag("figure", "media media-" + element, markup + caption);
     }
 
     /** The poster's 960 rendition URL, or null: no id, or one that is not a public image of this weblog. */
     private static String poster(Weblogger weblogger, Weblog weblog, String id, ShortcodeReads reads) {
-        MediaFileWrapper image = PublicMedia.resolve(weblogger, weblog, id, true, reads);
+        MediaFileWrapper image = PublicMedia.image(weblogger, weblog, id, reads);
         return image == null ? null : url(weblogger, weblog, image.getId()) + "?w=" + POSTER_WIDTH;
     }
 
@@ -172,7 +188,7 @@ final class AvMarkup {
      */
     private static Track track(Weblogger weblogger, Weblog weblog, Map<String, String> attributes,
                                I18nMessages messages, ShortcodeReads reads) {
-        MediaFileWrapper captions = PublicMedia.resolve(weblogger, weblog, attributes.get("captions"), false, reads);
+        MediaFileWrapper captions = PublicMedia.file(weblogger, weblog, attributes.get("captions"), reads);
         if (captions == null || MediaKinds.kindOf(captions.getContentType(), null) != MediaKinds.Kind.CAPTIONS) {
             return null;
         }

@@ -24,7 +24,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,21 +70,48 @@ public class SearchResultsModel extends PageModel {
 
 	private boolean siteScope;
 	private boolean blogOnly;
-	private List<SearchHit> ownHits = List.of();
-	private int ownTotal;
-	private List<SearchHit> otherHits = List.of();
-	// each section says for itself whether it fell back to any of the words
-	private boolean ownFallback;
-	private boolean otherFallback;
-	// the own (or only) list's hit count is a floor: more matched than were considered
-	private boolean capped;
-	private Map<String, Integer> perBlog = Map.of();
-	// site view: "more from this blog" for each blog's first hit on this page
-	private Map<SearchHit, Integer> moreByHit = Map.of();
-	private int offset;
+	private Outcome outcome = Outcome.EMPTY;
 	private List<PageHit> pageHits = List.of();
-	private Set<String> categories = new TreeSet<>();
 	private String errorMessage = "";
+
+	/**
+	 * What the post search found, all of it from one search. A failed or
+	 * absent search is {@link #EMPTY}, so no field is ever half reset.
+	 *
+	 * @param ownHits       this blog's hits (blog view), or the one list (site and paged views)
+	 * @param ownTotal      the true total of {@code ownHits}' list
+	 * @param otherHits     blog view only: the best matches from other blogs
+	 * @param ownFallback   the own list matched only some of the words
+	 * @param otherFallback the other blogs' list matched only some of the words
+	 * @param capped        more matched than were considered, so {@code ownTotal} is a floor
+	 * @param perBlog       site view: hits per blog handle
+	 * @param moreByHit     site view: "more from this blog" on each blog's first hit of the page
+	 * @param offset        index of the first own hit shown
+	 * @param categories    the categories the own matches fall in
+	 */
+	private record Outcome(List<SearchHit> ownHits, int ownTotal, List<SearchHit> otherHits,
+			boolean ownFallback, boolean otherFallback, boolean capped, Map<String, Integer> perBlog,
+			Map<SearchHit, Integer> moreByHit, int offset, Set<String> categories) {
+
+		static final Outcome EMPTY = new Outcome(List.of(), 0, List.of(), false, false, false,
+				Map.of(), Map.of(), 0, Set.of());
+
+		/** An outcome made of the own list alone. */
+		static Outcome of(SearchHits found, int offset) {
+			return new Outcome(found.hits(), found.total(), List.of(), found.anyWordFallback(), false,
+					found.capped(), Map.of(), Map.of(), offset, found.categories());
+		}
+
+		Outcome withPerBlog(Map<String, Integer> perBlog, Map<SearchHit, Integer> moreByHit) {
+			return new Outcome(ownHits, ownTotal, otherHits, ownFallback, otherFallback, capped,
+					perBlog, moreByHit, offset, categories);
+		}
+
+		Outcome withOthers(SearchHits others) {
+			return new Outcome(ownHits, ownTotal, others.hits(), ownFallback, others.anyWordFallback(),
+					capped, perBlog, moreByHit, offset, categories);
+		}
+	}
 
 	@Override
 	public void init(Map<String, Object> initData) throws WebloggerException {
@@ -126,13 +152,13 @@ public class SearchResultsModel extends PageModel {
 		boolean paged = siteScope || blogOnly;
 		try {
 			if (paged) {
-				findPaged(indexMgr, handle);
+				outcome = findPaged(indexMgr, handle);
 			} else {
-				findInBlogView(indexMgr, searched, handle);
+				outcome = findInBlogView(indexMgr, searched, handle);
 			}
 		} catch (WebloggerException | IllegalArgumentException we) {
 			errorMessage = we.getMessage();
-			forgetResults();
+			outcome = Outcome.EMPTY;
 		}
 
 		if (errorMessage.isEmpty()) {
@@ -141,7 +167,8 @@ public class SearchResultsModel extends PageModel {
 
 		// search completed, setup pager based on results
 		pager = new SearchResultsPager(urlStrategy, searchRequest,
-			paged && ownTotal > offset + RESULTS_PER_PAGE, offset / RESULTS_PER_PAGE);
+			paged && outcome.ownTotal() > outcome.offset() + RESULTS_PER_PAGE,
+			outcome.offset() / RESULTS_PER_PAGE);
 	}
 
 	/**
@@ -151,20 +178,18 @@ public class SearchResultsModel extends PageModel {
 	 * never second-guesses it from the total (which drops stale documents
 	 * and so can disagree with what find returned).
 	 */
-	private void findPaged(IndexManager indexMgr, String handle) throws WebloggerException {
-		offset = Math.max(0, searchRequest.getPageNum()) * RESULTS_PER_PAGE;
+	private Outcome findPaged(IndexManager indexMgr, String handle) throws WebloggerException {
+		int offset = Math.max(0, searchRequest.getPageNum()) * RESULTS_PER_PAGE;
 		SearchSpec.Scope scope = (siteScope && !blogOnly)
 				? SearchSpec.Scope.SITE : SearchSpec.Scope.BLOG;
 		SearchHits found = indexMgr.find(spec(scope, handle, offset, RESULTS_PER_PAGE), urlStrategy);
-		takeOwn(found);
-		perBlog = found.perBlog();
-		if (scope == SearchSpec.Scope.SITE) {
-			moreByHit = moreFromEachBlog(ownHits, perBlog);
-		}
 		// find answers a request past its end with the first page; show it as page 0
-		if (offset > 0 && offset >= ownTotal && !ownHits.isEmpty()) {
+		if (offset > 0 && offset >= found.total() && !found.hits().isEmpty()) {
 			offset = 0;
 		}
+		Map<SearchHit, Integer> moreByHit = scope == SearchSpec.Scope.SITE
+				? moreFromEachBlog(found.hits(), found.perBlog()) : Map.of();
+		return Outcome.of(found, offset).withPerBlog(found.perBlog(), moreByHit);
 	}
 
 	/**
@@ -173,16 +198,15 @@ public class SearchResultsModel extends PageModel {
 	 * isTheSite made its search the paged site view, so the site space never
 	 * asks for "other" blogs.
 	 */
-	private void findInBlogView(IndexManager indexMgr, Weblog searched, String handle) throws WebloggerException {
-		SearchHits own = indexMgr.find(
+	private Outcome findInBlogView(IndexManager indexMgr, Weblog searched, String handle) throws WebloggerException {
+		SearchHits found = indexMgr.find(
 				spec(SearchSpec.Scope.BLOG, handle, 0, OWN_IN_BLOG_VIEW), urlStrategy);
-		takeOwn(own);
+		Outcome own = Outcome.of(found, 0);
 		if (searched != null && searched.mayShowOtherBlogs()) {
-			SearchHits others = indexMgr.find(
-					spec(SearchSpec.Scope.OTHER_BLOGS, handle, 0, OTHERS_IN_BLOG_VIEW), urlStrategy);
-			otherHits = others.hits();
-			otherFallback = others.anyWordFallback();
+			return own.withOthers(indexMgr.find(
+					spec(SearchSpec.Scope.OTHER_BLOGS, handle, 0, OTHERS_IN_BLOG_VIEW), urlStrategy));
 		}
+		return own;
 	}
 
 	/**
@@ -250,20 +274,6 @@ public class SearchResultsModel extends PageModel {
 		return page.getExcerpt();
 	}
 
-	/** A search that failed shows no results, only its message. */
-	private void forgetResults() {
-		ownHits = List.of();
-		otherHits = List.of();
-		ownTotal = 0;
-		ownFallback = false;
-		otherFallback = false;
-		capped = false;
-		perBlog = Map.of();
-		moreByHit = Map.of();
-		categories = new TreeSet<>();
-		offset = 0;
-	}
-
 	/**
 	 * Whether the searched weblog is the site, whose search is site-wide: the
 	 * site space (its search is {@code /search}), or the legacy aggregated
@@ -280,18 +290,10 @@ public class SearchResultsModel extends PageModel {
 				searchRequest.getWeblogCategoryName(), from, size, searchRequest.getLocale());
 	}
 
-	private void takeOwn(SearchHits found) {
-		ownHits = found.hits();
-		ownTotal = found.total();
-		ownFallback = found.anyWordFallback();
-		capped = found.capped();
-		categories = found.categories();
-	}
-
 	/**
 	 * For each blog's first hit in {@code hits}, how many more of that blog's
 	 * posts matched; its later hits on the page get nothing, so "K more from
-	 * this blog" is said once per blog (final review, B5).
+	 * this blog" is said once per blog.
 	 */
 	private static Map<SearchHit, Integer> moreFromEachBlog(List<SearchHit> hits, Map<String, Integer> perBlog) {
 		Map<SearchHit, Integer> more = new IdentityHashMap<>();
@@ -339,16 +341,16 @@ public class SearchResultsModel extends PageModel {
 
 	/** The true total of {@link #getOwnHits}'s list. */
 	public int getHits() {
-		return ownTotal;
+		return outcome.ownTotal();
 	}
 
 	public int getOffset() {
-		return offset;
+		return outcome.offset();
 	}
 
 	/** How many results this page shows. */
 	public int getLimit() {
-		return ownHits.size();
+		return outcome.ownHits().size();
 	}
 
 	/** The searched weblog is the site: the site space, or the aggregated front-page blog. */
@@ -363,16 +365,16 @@ public class SearchResultsModel extends PageModel {
 
 	/** Blog view: this blog's top matches; paged views: the current page. */
 	public List<SearchHit> getOwnHits() {
-		return ownHits;
+		return outcome.ownHits();
 	}
 
 	public int getOwnTotal() {
-		return ownTotal;
+		return outcome.ownTotal();
 	}
 
 	/** Blog view only: the best matches from other blogs; empty otherwise. */
 	public List<SearchHit> getOtherHits() {
-		return otherHits;
+		return outcome.otherHits();
 	}
 
 	/**
@@ -380,26 +382,26 @@ public class SearchResultsModel extends PageModel {
 	 * and paged views) matched only some of the words.
 	 */
 	public boolean isOwnFallback() {
-		return ownFallback;
+		return outcome.ownFallback();
 	}
 
 	/** Blog view: true when the other blogs' section matched only some of the words. */
 	public boolean isOtherFallback() {
-		return otherFallback;
+		return outcome.otherFallback();
 	}
 
 	/**
 	 * True when more posts matched than the 500 considered, so {@link #getHits}
-	 * is a floor and the page says "more than" (final review, B4). The other
+	 * is a floor and the page says "more than". The other
 	 * blogs' section shows no count, so only this one is carried.
 	 */
 	public boolean isCapped() {
-		return capped;
+		return outcome.capped();
 	}
 
 	/** Site view: how many distinct blogs the hits fall in. */
 	public int getBlogCount() {
-		return perBlog.size();
+		return outcome.perBlog().size();
 	}
 
 	/**
@@ -407,7 +409,7 @@ public class SearchResultsModel extends PageModel {
 	 * blog's first hit on this page; 0 on its later hits, so it is said once.
 	 */
 	public int moreFor(SearchHit hit) {
-		return moreByHit.getOrDefault(hit, 0);
+		return outcome.moreByHit().getOrDefault(hit, 0);
 	}
 
 	/** Blog view: this blog's matches alone, same words. */
@@ -456,7 +458,7 @@ public class SearchResultsModel extends PageModel {
 	}
 
 	public Set<String> getCategories() {
-		return categories;
+		return outcome.categories();
 	}
 
 	public String getErrorMessage() {

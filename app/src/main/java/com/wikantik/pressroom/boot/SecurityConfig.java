@@ -89,7 +89,7 @@ import tools.jackson.databind.ObjectMapper;
  * {@code hasAnyRole} do), so no {@code GrantedAuthorityDefaults} bean exists.
  *
  * <p>Two surfaces serve the UI: a {@link WebSecurityCustomizer} that skips the
- * whole filter chain for the three static-asset patterns ({@code ignoring()},
+ * whole filter chain for the static-asset pattern ({@code /images/**}; {@code ignoring()},
  * not a {@code permitAll()} rule), and the UI {@link SecurityFilterChain}
  * below for everything else.
  *
@@ -346,7 +346,7 @@ public class SecurityConfig {
 
     /**
      * The token resource, {@code /api/v1/tokens} and {@code /api/v1/tokens/{id}}:
-     * the one place HTTP Basic authenticates (spec 2026-11-20-caller-kind-and-auth-matrix, Task 2).
+     * the one place HTTP Basic authenticates (spec 2026-11-20-caller-kind-and-auth-matrix).
      * Matched as path patterns, so they meet the request path as Spring MVC
      * routes it (decoded, path parameters dropped); the firewall refuses
      * {@code ..}, {@code ;} and an encoded slash before any chain is chosen
@@ -403,13 +403,12 @@ public class SecurityConfig {
      * token resource ({@link #apiTokenResourceSecurityFilterChain}).
      *
      * <p>Separate from the UI chain rather than folded into it. The UI chain's
-     * csrf.ignoringRequestMatchers list holds exactly one narrow entry and its
-     * narrowness is the point; a matcher-scoped chain disables CSRF only where
+     * csrf.ignoringRequestMatchers list holds two narrow entries (a public audience
+     * post and a one-click unsubscribe) and their narrowness is the point; a matcher-scoped chain disables CSRF only where
      * no cookie-authenticated request can reach.
      *
      * <p>Bearer only: no {@code httpBasic()}. Basic is accepted only on the
-     * token resource (spec 2026-11-20-caller-kind-and-auth-matrix, Task 2; a client-visible change in
-     * 0.16.0). Here a Basic header authenticates nobody, so the request is
+     * token resource (a client-visible change in 0.16.0). Here a Basic header authenticates nobody, so the request is
      * anonymous and
      * every route but {@code /api/v1/ping} answers 401, right password or
      * wrong; {@link ApiAuthenticationEntryPoint#refusingPasswords} says in the
@@ -440,8 +439,7 @@ public class SecurityConfig {
             // Only the API itself: /api/* is a prefix mapping on the same
             // DispatcherServlet as *.rol, so /api/pressroom-ui/... would reach
             // the JSP controllers with an API credential, no CSRF check and no
-            // token-scope check (a READ token minted an ADMIN token that way;
-            // code review 2026-11-03). PressroomHandlerInterceptor refuses a
+            // token-scope check (a READ token minted an ADMIN token that way). PressroomHandlerInterceptor refuses a
             // handler outside its own mount too.
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/ping").permitAll()

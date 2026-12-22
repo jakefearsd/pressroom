@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * {@code EDIT_DRAFT} but not {@code POST} -- may do to an entry, as one rule
  * for the entries API ({@code EntriesWriteApi}), which the React entry editor
  * and entries list call (spec
- * 2026-11-21 owner decisions, Task 3). Both surfaces are gated on {@code
+ * 2026-11-21 owner decisions). Both surfaces are gated on {@code
  * EDIT_DRAFT} and decide the rest here, from the caller's permission.
  */
 public final class ContributorRules {
@@ -50,7 +50,7 @@ public final class ContributorRules {
      * Whether someone without {@code POST} may change {@code entry}: only
      * their own, and only while it is a draft or pending review. Saving over
      * someone else's post, or any published one, would rewrite it or demote it
-     * off the blog (code review, 2026-11-03). A holder of {@code POST} is not
+     * off the blog. A holder of {@code POST} is not
      * asked this.
      */
     public static boolean mayChange(WeblogEntry entry, User user) {

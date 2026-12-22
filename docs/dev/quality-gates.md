@@ -173,8 +173,7 @@ for a yes/no answer); plus `CognitiveComplexity` and
 - Arrays and interfaces: `PressroomMessage` copies its argument array in and
   out (null still means "no arguments"); `CachedContent` serves with
   `writeTo(OutputStream)` and `length()`, and `getContent()` returns a copy.
-  Single-method interfaces are `@FunctionalInterface`; `UIActionPreparable` and
-  `WeblogPinnedCredential` are roles found with `instanceof` and carry a
+  Single-method interfaces are `@FunctionalInterface`; `WeblogPinnedCredential` is a role found with `instanceof` and carries a
   reasoned suppression instead.
 
 Considered and left out (opinion or noise here): `ReplaceJavaUtilDate` (JPA

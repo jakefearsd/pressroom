@@ -17,6 +17,8 @@
  */
 
 /**
- * Theme manager, theme descriptor parser, etc.
+ * Themes: the shared themes Pressroom ships (read from disk at startup), each weblog's own
+ * customised copy kept in the database, the {@code theme.xml} descriptor parser, and the
+ * {@link com.wikantik.pressroom.business.themes.ThemeManager} that serves both.
  */
 package com.wikantik.pressroom.business.themes;

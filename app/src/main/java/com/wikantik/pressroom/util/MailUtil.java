@@ -70,7 +70,7 @@ public final class MailUtil {
     
     /**
      * Whether {@code user} may post on {@code weblog}; a check that cannot be
-     * answered is a denial, logged (was {@code Weblog.hasUserPermission}).
+     * answered is a denial, logged.
      */
     private static boolean isAuthor(Weblogger weblogger, Weblog weblog, User user) {
         try {
@@ -113,17 +113,20 @@ public final class MailUtil {
         try {
             WeblogManager wmgr = weblogger.getWeblogManager();
 
-            User creator = weblogger.getUserManager().getUserByUserName(entry.getCreatorUserName());
-            String userName = creator.getUserName();
+            String userName = entry.getCreatorUserName();
+            // null when the account is disabled: the lookup finds enabled ones only
+            User creator = weblogger.getUserManager().getUserByUserName(userName);
+            boolean canReceiveMail = creator != null && !creator.isAgent();
             // An agent has no mailbox: its @agents.invalid address is neither
             // copied (nothing is mailed to an agent) nor used as the sender
             // (relays check the sender and would refuse the notice for the
             // people); the site address stands in, or none, leaving the
-            // session default. The body still names the agent.
-            String from = creator.isAgent()
-                    ? WebloggerRuntimeConfig.getProperty("site.adminemail")
-                    : creator.getEmailAddress();
-            String[] cc = creator.isAgent() || from == null ? new String[0] : new String[] {from};
+            // session default. The body still names the agent. A disabled
+            // account is treated the same way.
+            String from = canReceiveMail
+                    ? creator.getEmailAddress()
+                    : WebloggerRuntimeConfig.getProperty("site.adminemail");
+            String[] cc = canReceiveMail && from != null ? new String[] {from} : new String[0];
             
             // list of enabled website authors and admins
             List<String> reviewers = new ArrayList<>();

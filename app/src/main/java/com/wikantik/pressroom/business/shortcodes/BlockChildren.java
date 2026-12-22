@@ -25,8 +25,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-
 /**
  * The child tags of a container block ({@code [feature]} in
  * {@code [features]}, {@code [card]} in {@code [cards]}, {@code [event]} in
@@ -61,45 +59,37 @@ final class BlockChildren {
      * {@code childName} children: anything but whitespace between or around
      * them, an escaped or different tag, or a child that never closes.
      */
-    @SuppressFBWarnings(
-            value = "IMPROPER_UNICODE",
-            justification = "Compares an author's tag name case-insensitively with the child tag asked for; "
-                    + "it decides only which of the author's own tags the container reads.")
     static Optional<List<Child>> parse(String body, String childName) {
         List<Child> children = new ArrayList<>();
         if (body == null) {
             return Optional.of(children);
         }
-        int pos = skipWhitespace(body, 0);
+        int pos = ShortcodeSyntax.skipWhitespace(body, 0);
         while (pos < body.length()) {
             Matcher open = ShortcodeSyntax.OPEN_TAG.matcher(body).region(pos, body.length());
-            if (!open.lookingAt() || !open.group(1).isEmpty() || !open.group(2).equalsIgnoreCase(childName)) {
+            if (!open.lookingAt()) {
                 return Optional.empty();
             }
-            String attributeText = open.group(3);
-            if (ShortcodeSyntax.isSelfClosing(attributeText, open.group(4))) {
-                String stripped = attributeText.stripTrailing();
-                children.add(new Child(ShortcodeSyntax.parseAttributes(
-                        stripped.endsWith("/") ? stripped.substring(0, stripped.length() - 1) : stripped), null));
-                pos = skipWhitespace(body, open.end());
+            ShortcodeSyntax.OpenTag tag = ShortcodeSyntax.openTag(open);
+            if (tag.escaped() || !tag.isNamed(childName)) {
+                return Optional.empty();
+            }
+            if (tag.selfClosing()) {
+                children.add(new Child(tag.attributes(), null));
+                pos = ShortcodeSyntax.skipWhitespace(body, tag.end());
                 continue;
             }
-            int closerAt = ShortcodeExpander.findMatchingCloser(body, childName, open.end());
+            int closerAt = ShortcodeExpander.findMatchingCloser(body, childName, tag.end());
             if (closerAt < 0) {
                 return Optional.empty();
             }
-            children.add(new Child(ShortcodeSyntax.parseAttributes(attributeText),
-                    unescape(body.substring(open.end(), closerAt), childName)));
-            pos = skipWhitespace(body, closerAt + childName.length() + 3); // "[/" + name + "]"
+            children.add(new Child(tag.attributes(), unescape(body.substring(tag.end(), closerAt), childName)));
+            pos = ShortcodeSyntax.skipWhitespace(body, closerAt + ShortcodeSyntax.closer(childName).length());
         }
         return Optional.of(children);
     }
 
     /** A child body with the escaped {@code [[name ..]]} and {@code [[/name]]} turned into the literal tags. */
-    @SuppressFBWarnings(
-            value = "IMPROPER_UNICODE",
-            justification = "Compares an author's tag name case-insensitively with the child tag asked for; "
-                    + "it decides only which of the author's escaped tags in a child body are unescaped.")
     private static String unescape(String body, String childName) {
         if (!body.contains("[[")) {
             return body;
@@ -117,7 +107,7 @@ final class BlockChildren {
             if (body.regionMatches(true, at, closer, 0, closer.length())) {
                 out.append(body, at + 1, at + closer.length() - 1);
                 pos = at + closer.length();
-            } else if (open.region(at, body.length()).lookingAt() && open.group(2).equalsIgnoreCase(childName)
+            } else if (open.region(at, body.length()).lookingAt() && ShortcodeSyntax.openTag(open).isNamed(childName)
                     && open.end() < body.length() && body.charAt(open.end()) == ']') {
                 out.append(body, at + 1, open.end());
                 pos = open.end() + 1;
@@ -128,13 +118,5 @@ final class BlockChildren {
         }
         out.append(body, pos, body.length());
         return out.toString();
-    }
-
-    private static int skipWhitespace(String text, int from) {
-        int i = from;
-        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
-            i++;
-        }
-        return i;
     }
 }

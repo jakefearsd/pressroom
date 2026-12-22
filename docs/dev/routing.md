@@ -279,7 +279,7 @@ screen).
   two attacker-controlled: `{}` slots only, nothing after them.
 - **JPA trap**: `getNamedQuery` sets `FlushModeType.COMMIT` (queries never
   see pending writes), so `recordRename`'s mint-after-remove validation reads
-  through `getNamedQueryCommitFirst` (AUTO), or a legal rename is refused for
+  through `getNamedQueryFlushFirst` (AUTO), or a legal rename is refused for
   colliding with a rule just deleted. The hot `resolve` path stays no-flush
   on purpose.
 - `removeWeblog` cascades `WeblogRedirect.removeByWeblog`;

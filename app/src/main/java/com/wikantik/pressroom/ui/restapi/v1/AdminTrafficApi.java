@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Every blog's traffic: the numbers the server admin's Site Traffic page shows (spec
- * {@code 2026-11-20-api-gap-resources-design}, Task 3), read from the local snapshots through
+ * {@code 2026-11-20-api-gap-resources-design}), read from the local snapshots through
  * {@code AnalyticsManager.getSiteTraffic}; no request here calls Umami.
  *
  * <p>The page's permission, {@code GlobalPermission.ADMIN} with no weblog (the Site Traffic page's),

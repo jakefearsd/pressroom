@@ -17,9 +17,7 @@
  */
 package com.wikantik.pressroom.business.search.lucene;
 
-import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -34,7 +32,6 @@ import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.LeafReader;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.ScoreDoc;
-import org.apache.lucene.search.SearcherManager;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
 import com.wikantik.pressroom.WebloggerException;
@@ -50,7 +47,6 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
-import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -140,7 +136,7 @@ class SharedReaderLifecycleTest {
 
     @Test
     void aWriteClosesTheReaderItSuperseded() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         assertEquals(List.of("first"), titles(search(WORD)));
         IndexReader before = currentReader();
@@ -156,7 +152,7 @@ class SharedReaderLifecycleTest {
     void aSearchThatStraddlesAWriteFinishesOnItsOwnReaderWhichThenCloses() throws Exception {
         AtomicReference<IndexReader> used = new AtomicReference<>();
         AtomicInteger refsAfterTheWrite = new AtomicInteger(-1);
-        LuceneIndexManager straddling = new LuceneIndexManager(pressroom) {
+        LuceneIndexManager straddling = new LuceneIndexManager(pressroom, indexDir.toString()) {
             @Override
             SearchHits convertHitsToEntryList(ScoreDoc[] hits, SearchOperation search,
                     SearchSpec spec, boolean anyWordFallback,
@@ -191,7 +187,7 @@ class SharedReaderLifecycleTest {
 
     @Test
     void aSearchWithNoHitsLetsGoOfItsReader() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         assertEquals(List.of(), titles(search("absentfromeveryentry")));
         IndexReader before = currentReader();
@@ -203,7 +199,7 @@ class SharedReaderLifecycleTest {
 
     @Test
     void aSearchTheParserRejectsLetsGoOfItsReader() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         assertThrows(WebloggerException.class, () -> search("\"" + WORD));
         IndexReader before = currentReader();
@@ -215,7 +211,7 @@ class SharedReaderLifecycleTest {
 
     @Test
     void aSearchWhoseConversionThrowsLetsGoOfItsReader() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         when(entries.getWeblogEntry("first")).thenThrow(new IllegalStateException("store down"));
         assertThrows(IllegalStateException.class, () -> search(WORD));
@@ -228,7 +224,7 @@ class SharedReaderLifecycleTest {
 
     @Test
     void repeatedWritesLeaveExactlyOneOpenReaderAndShutdownClosesIt() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         List<IndexReader> seen = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             index(entry("entry-" + i));
@@ -255,7 +251,7 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void anOperationClosedBeforeItRunsTakesNoReference() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         IndexReader current = currentReader();
 
@@ -273,7 +269,7 @@ class SharedReaderLifecycleTest {
     @SuppressWarnings("try")
     @Test
     void anOperationRunTwiceHoldsOnlyItsLatestReader() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         try (SearchOperation op = new SearchOperation(manager)) {
             op.setTerm(WORD);
@@ -305,7 +301,7 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void aReaderThatFailsToCloseDoesNotFailTheRelease() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         try (Directory dir = FSDirectory.open(indexDir);
                 DirectoryReader real = DirectoryReader.open(dir)) {
@@ -341,7 +337,7 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void aWriteWhoseRefreshFailsReleasesTheLockAndTheNextSearchReopens() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         IndexReader dead = currentReader();
         dead.close();
@@ -363,12 +359,10 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void aSearchThatFindsTheSearchersClosedUnderItReopensThem() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         IndexReader before = currentReader();
-        Field field = LuceneIndexManager.class.getDeclaredField("searcherManager");
-        field.setAccessible(true);
-        ((SearcherManager) field.get(manager)).close();
+        manager.searchers.searcherManager.close();
 
         assertEquals(List.of("first"), titles(search(WORD)),
                 "a search that met closed searchers failed instead of reopening them");
@@ -377,13 +371,15 @@ class SharedReaderLifecycleTest {
     }
 
     /**
-     * {@code WebloggerImpl.shutdown} stops the thread manager only after the
-     * index manager's shutdown returns; a throw here would skip that. The old
-     * {@code reader.close()} was idempotent, and the release must be too.
+     * The facade's shutdown stops the thread manager first, so a write still
+     * running can finish before the index manager's shutdown; a straggler
+     * may still arrive after it, and a throw here must not stop the steps
+     * after it. Closing a reader twice is harmless, and the release must be
+     * too.
      */
     @Test
     void shutdownToleratesAReaderAlreadyClosed() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         currentReader().close();
 
@@ -398,7 +394,7 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void initializingAgainRetiresTheReaderAlreadyHeld() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         WeblogEntry first = entry("first");
         index(first);
         // the database holds it too: initialize() may rebuild the index from
@@ -421,7 +417,7 @@ class SharedReaderLifecycleTest {
      */
     @Test
     void aWriteAfterShutdownReopensNothing() throws Exception {
-        manager = initialized(new LuceneIndexManager(pressroom));
+        manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
         IndexReader current = currentReader();
         manager.shutdown();
@@ -436,14 +432,12 @@ class SharedReaderLifecycleTest {
     // ---------------------------------------------------------------- helpers
 
     private LuceneIndexManager initialized(LuceneIndexManager target) throws Exception {
-        setField(target, "indexDir", indexDir.toString());
-        setField(target, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
         target.initialize();
         return target;
     }
 
     private void index(WeblogEntry entry) throws Exception {
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
     }
 
     /**
@@ -458,9 +452,7 @@ class SharedReaderLifecycleTest {
     }
 
     private boolean searcherManagerIsNull() throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField("searcherManager");
-        field.setAccessible(true);
-        return field.get(manager) == null;
+        return manager.searchers.searcherManager == null;
     }
 
     private SearchHits search(String term) throws Exception {
@@ -494,9 +486,4 @@ class SharedReaderLifecycleTest {
         return entry;
     }
 
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
 }

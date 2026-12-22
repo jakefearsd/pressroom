@@ -40,9 +40,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * The per-file upload logic shared by the automation API ({@code MediaApi})
- * and the editor's session upload endpoint ({@code
- * MediaFileAddController#upload}), extracted from {@code MediaApi} (Task
- * A6) so the two surfaces cannot drift on what a refusal is -- the same
+ * and the admin app's session upload endpoint, so the two surfaces cannot drift on what a refusal is -- the same
  * precedent as {@link EntryFieldRules} and {@link WeblogOwnership}.
  *
  * <p>This class lives in {@code ui.controllers} rather than {@code
@@ -337,8 +335,8 @@ public final class MediaUploads {
 
     /**
      * The weblog's default upload directory, created on first use -- the
-     * same fallback {@code MediaFileAddController.resolveDirectory} applies
-     * when the admin UI's upload form is not given an explicit directory.
+     * same fallback the admin app's upload applies when it is not given an
+     * explicit directory.
      */
     public static MediaFileDirectory defaultDirectory(Weblog weblog, MediaFileManager mfm) throws WebloggerException {
         MediaFileDirectory directory = mfm.getDefaultMediaFileDirectory(weblog);

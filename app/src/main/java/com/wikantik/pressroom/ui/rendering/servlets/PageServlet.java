@@ -182,8 +182,7 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
 
     @Override
     void writeHitHeaders(HttpServletResponse response, CachedContent cached) {
-        // hit counting used to gate on isWebsitePageHit()/isOtherPageHit()
-        // here; Umami owns traffic counting now (see WeblogPageRequest).
+        // Umami owns traffic counting; only the content type is set here.
         response.setContentType(cached.getContentType());
     }
 
@@ -223,15 +222,6 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
             redirectOrNotFound(pageRequest, weblog, request, response);
             return null;
         }
-
-        // Multi-locale weblogs are gone (see Weblog.isEnableMultiLang's
-        // removal above): a weblog's default view always shows every
-        // locale now, so forcing pageRequest.getLocale() to the weblog's own
-        // locale here -- the old showAllLangs=false behaviour -- no longer
-        // has anything to trigger it.
-
-        // hit counting used to gate on isWebsitePageHit()/isOtherPageHit()
-        // here; Umami owns traffic counting now (see WeblogPageRequest).
 
         // looks like we need to render content
         // set the content deviceType
@@ -294,7 +284,7 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
      * renamed or deleted, or asked for under the wrong parent). The address
      * is the URL strategy's, as every page link is, so a custom domain, the
      * context path and a front page's root come with it. A locale in the old
-     * address is not carried over: multi-locale weblogs are gone, so a locale
+     * address is not carried over: a weblog has one language, so a locale
      * view is never served (see rejectionReason) and the bare address is the
      * one that answers. Never cached: this returns before anything is rendered.
      *
@@ -341,8 +331,8 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
     }
 
     /**
-     * The model the template renders against, or null when building it failed
-     * and a 500 has already been sent.
+     * The model the template renders against. A failure to build it is thrown;
+     * the caller answers 500.
      *
      * <p>Kept apart from doGet because it is the one step here that is about
      * Velocity rather than about http: everything else in the request decides
@@ -358,9 +348,6 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
         PageContext pageContext = JspFactory.getDefaultFactory()
                 .getPageContext(this, request, response, "", false,
                         PressroomConstants.EIGHT_KB_IN_BYTES, true);
-
-        // special hack for menu tag
-        request.setAttribute("pageRequest", pageRequest);
 
         Map<String, Object> initData = ModelInitData
                 .forRequest(pageRequest, weblogger.getUrlStrategy())
@@ -411,7 +398,7 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
      * A "skipCache" query parameter from an author of the weblog. From anyone
      * else it is ignored: any reader could add it to any url, and each such
      * request was a full render that then overwrote the shared entry, a free
-     * way to make the server render on every hit (code review, 2026-11-03).
+     * way to make the server render on every hit.
      * The permission is asked only when the parameter is present.
      */
     private boolean forcesFreshRender(HttpServletRequest request, WeblogPageRequest pageRequest) {
@@ -571,10 +558,7 @@ public class PageServlet extends CachedRenderServlet<WeblogPageRequest> {
             return "template is hidden";
         }
 
-        // multi-locale weblogs are gone: a request naming a locale view is
-        // never servable, the same outcome this check already produced for
-        // every real weblog (the flag defaulted false and nothing could turn
-        // it on for a bundled theme).
+        // A weblog has one language: a request naming a locale view is never servable.
         if (pageRequest.getLocale() != null) {
             return "locale view requested but the weblog does not enable multiple languages";
         }

@@ -201,10 +201,9 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
 
     /**
      * One file's outcome, isolated from the rest of the batch. Delegates to
-     * {@link MediaUploads#store} -- the shared per-file upload logic, moved
-     * there (Task A6) so the editor's session upload endpoint
-     * ({@code MediaFileAddController#upload}) cannot drift from this one on
-     * what a refusal is. See {@link #upload}'s javadoc for the
+     * {@link MediaUploads#store} -- the shared per-file upload logic, kept
+     * outside this controller so the admin app's session upload endpoint cannot drift
+     * from this one on what a refusal is. See {@link #upload}'s javadoc for the
      * batch-is-not-a-transaction rationale {@code store} implements.
      */
     private MediaDtos.UploadResult processUpload(MultipartFile upload, Weblog weblog,
@@ -221,8 +220,7 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
      * is applied or persisted -- a foreign directory id must refuse the
      * whole request untouched, not patch the file's metadata and only then
      * discover the move target does not belong to this weblog. Once
-     * resolved, the move itself happens after the metadata update,
-     * matching the order {@code MediaFileEditController.save} uses.
+     * resolved, the move itself happens after the metadata update.
      */
     @Operation(operationId = "mediaUpdate")
     @PatchMapping("/{id}")
@@ -237,7 +235,7 @@ public class MediaApi extends MediaApiBase implements UISecurityEnforced {
         MediaDtos.applyPatch(file, body, cleared, target != null ? target : file.getDirectory());
         weblogger.getMediaFileManager().updateMediaFile(weblog, file);
         if (body.tags() != null) {
-            MediaMetadata.setTags(weblogger.getMediaFileManager(), file, EntriesWriteApi.joinTags(body.tags()));
+            MediaMetadata.setTags(weblogger.getMediaFileManager(), file, EntryTags.joinTags(body.tags()));
         }
 
         if (target != null && (file.getDirectory() == null || !target.getId().equals(file.getDirectory().getId()))) {

@@ -54,12 +54,11 @@ public class ScheduledEntriesTask extends PressroomTaskWithLeasing {
     /**
      * Execute the task: promote each due entry in its own transaction.
      *
-     * <p>Until 2026-11-03 every due entry was saved and then committed once,
-     * so one entry failing at commit (a constraint, a trigger, a row another
-     * writer holds) rolled back the whole sweep -- on every run, so nothing
-     * scheduled published again until that entry was fixed by hand. Now a
-     * failing entry is logged, its transaction released, and the next one
-     * goes ahead; the failing one stays SCHEDULED and is retried next run.
+     * <p>One entry failing at commit (a constraint, a trigger, a row another
+     * writer holds) must not roll back the others, or nothing scheduled would
+     * publish again until it was fixed by hand. A failing entry is therefore
+     * logged, its transaction released, and the next one goes ahead; the
+     * failing one stays SCHEDULED and is retried next run.
      */
     @Override
     public void runTask() {
@@ -73,7 +72,7 @@ public class ScheduledEntriesTask extends PressroomTaskWithLeasing {
 
             log.debug("looking up scheduled entries older than {}", now);
 
-            // get all published entries older than current time
+            // every SCHEDULED entry whose publish time has passed
             WeblogEntrySearchCriteria wesc = new WeblogEntrySearchCriteria()
                     .until(now)
                     .status(PubStatus.SCHEDULED);

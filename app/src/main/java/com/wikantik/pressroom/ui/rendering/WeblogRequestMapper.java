@@ -153,12 +153,12 @@ public class WeblogRequestMapper {
     private static final String SITE_SEARCH_PATH = "search";
 
 
-    // url patterns that are not allowed to be considered weblog handles
-    Set<String> restricted;
+    /** First segments that are never a weblog handle on the site host (application paths). */
+    Set<String> siteHostReservedWords;
 
     // Reserved on a custom domain. See appProtectedUrls' comment in
-    // pressroom.properties for why this is a strict subset of `restricted`.
-    Set<String> appRestricted;
+    // pressroom.properties for why this is a strict subset of the site-host words.
+    Set<String> customDomainReservedWords;
 
     private final WebloggerProvider provider;
     private final Weblogger weblogger;
@@ -170,46 +170,27 @@ public class WeblogRequestMapper {
         this.provider = provider;
         this.weblogger = weblogger;
         this.redirectResponder = new RedirectResponder(weblogger);
-        this.restricted = new HashSet<>();
-
-        // build pressroom restricted list
-        String restrictList =
-                WebloggerConfig.getProperty("rendering.weblogMapper.pressroomProtectedUrls");
-        if(restrictList != null && !restrictList.isBlank()) {
-            String[] restrict = restrictList.split(",");
-            this.restricted.addAll(Arrays.asList(restrict));
-        }
-
-        // add user restricted list
-        restrictList =
-                WebloggerConfig.getProperty("rendering.weblogMapper.userProtectedUrls");
-        if(restrictList != null && !restrictList.isBlank()) {
-            String[] restrict = restrictList.split(",");
-            this.restricted.addAll(Arrays.asList(restrict));
-        }
-
-        this.appRestricted = new HashSet<>();
-
-        // build app-level restricted list -- the subset reserved on a
-        // custom domain (see appProtectedUrls' comment in pressroom.properties)
-        String appRestrictList =
-                WebloggerConfig.getProperty("rendering.weblogMapper.appProtectedUrls");
-        if(appRestrictList != null && !appRestrictList.isBlank()) {
-            String[] restrict = appRestrictList.split(",");
-            this.appRestricted.addAll(Arrays.asList(restrict));
-        }
-
-        // add user restricted list -- app-level by definition, so it applies
-        // on a custom domain too
-        restrictList =
-                WebloggerConfig.getProperty("rendering.weblogMapper.userProtectedUrls");
-        if(restrictList != null && !restrictList.isBlank()) {
-            String[] restrict = restrictList.split(",");
-            this.appRestricted.addAll(Arrays.asList(restrict));
-        }
+        // The operator's own list is app-level by definition, so it reserves
+        // words on a custom domain too.
+        this.siteHostReservedWords = wordsOf("pressroomProtectedUrls", "userProtectedUrls");
+        this.customDomainReservedWords = wordsOf("appProtectedUrls", "userProtectedUrls");
     }
-    
-    
+
+    /**
+     * The words of the comma-separated {@code rendering.weblogMapper.<name>}
+     * properties, joined; a property that is unset or blank adds none.
+     */
+    private static Set<String> wordsOf(String... propertyNames) {
+        Set<String> words = new HashSet<>();
+        for (String name : propertyNames) {
+            String list = WebloggerConfig.getProperty("rendering.weblogMapper." + name);
+            if (list != null && !list.isBlank()) {
+                words.addAll(Arrays.asList(list.split(",")));
+            }
+        }
+        return words;
+    }
+
     /**
      * Inspect the request and, if it is a weblog url, forward it to the right
      * rendering servlet. Returns {@code true} when the request was handled
@@ -242,7 +223,7 @@ public class WeblogRequestMapper {
             if (answer != SiteHostAnswer.WEBLOG_URL) {
                 return answer == SiteHostAnswer.HANDLED;
             }
-        } else if (appRestricted.contains(mapped.firstSegment())) {
+        } else if (customDomainReservedWords.contains(mapped.firstSegment())) {
             // See siteHostClaim for why a custom domain reserves only the
             // application paths.
             log.debug("SKIPPED {}", mapped.firstSegment());
@@ -313,13 +294,6 @@ public class WeblogRequestMapper {
      * @return HANDLED or DECLINED when that settles the request, WEBLOG_URL
      *         when the path is a weblog's on this host
      */
-    @SuppressFBWarnings(
-            value = "UNVALIDATED_REDIRECT",
-            justification = "The Location is https:// plus the weblog's own custom domain from "
-                    + "VirtualHostRegistry, then the context path plus a handle isWeblog() has just found "
-                    + "stored. A segment holds no slash, and a backslash, which a browser would read as "
-                    + "one, never arrives: Tomcat refuses it in a path with a 400. The request path only "
-                    + "ever follows that host.")
     private SiteHostAnswer siteHostClaim(MappedPath mapped, HttpServletRequest request,
             HttpServletResponse response) throws ServletException, IOException {
 
@@ -333,7 +307,7 @@ public class WeblogRequestMapper {
         }
         // The protected-url list applies on both kinds of host, but which list
         // differs. On the site host a context is always the SECOND segment
-        // (/<handle>/page/x), so the full `restricted` set (application paths
+        // (/<handle>/page/x), so the full site-host reserved set (application paths
         // PLUS weblog request contexts) is tested against the first segment,
         // which is always the candidate handle. On a custom domain the whole
         // path is weblog-relative and the first segment is content -- a
@@ -345,7 +319,7 @@ public class WeblogRequestMapper {
         // stylesheet on every single page), /search and /resource/<file> on
         // every vhost page. Only the isWeblog() half is skippable there: a
         // host-resolved handle is a weblog by construction.
-        if (restricted.contains(mapped.firstSegment())) {
+        if (siteHostReservedWords.contains(mapped.firstSegment())) {
             log.debug("SKIPPED {}", mapped.firstSegment());
             return SiteHostAnswer.DECLINED;
         }
@@ -388,11 +362,7 @@ public class WeblogRequestMapper {
         if (mapped.trailingSlash() && (pathInfo == null || !pathInfo.endsWith("/"))) {
             target.append('/');
         }
-        if (request.getQueryString() != null) {
-            target.append('?').append(request.getQueryString());
-        }
-        response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
-        response.setHeader("Location", target.toString());
+        permanentRedirect(target.toString(), request, response);
         return SiteHostAnswer.HANDLED;
     }
 
@@ -404,11 +374,6 @@ public class WeblogRequestMapper {
      * @param onCustomDomain the host supplied the handle, so no url built
      *                       here may carry it
      */
-    @SuppressFBWarnings(
-            value = "UNVALIDATED_REDIRECT",
-            justification = "The Location is the context path plus a handle isWeblog() has just found "
-                    + "stored (none on a custom domain) and a locale segment LocaleSegment.isLocale admits "
-                    + "only at two or five characters: context-relative, on this host.")
     private boolean dispatchWeblogUrl(MappedPath mapped, boolean onCustomDomain,
             HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -455,14 +420,10 @@ public class WeblogRequestMapper {
             if (parsed.locale() != null) {
                 redirectUrl.append(parsed.locale()).append('/');
             }
-            if (request.getQueryString() != null) {
-                redirectUrl.append('?').append(request.getQueryString());
-            }
 
             // Permanent, like every other path-form redirect here: sendRedirect
             // answers 302, which tells a crawler to keep asking for /<weblog>.
-            response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
-            response.setHeader("Location", redirectUrl.toString());
+            permanentRedirect(redirectUrl.toString(), request, response);
             return true;
         }
 
@@ -741,9 +702,13 @@ public class WeblogRequestMapper {
     /** A 301 to {@code location} plus the request's query string. */
     @SuppressFBWarnings(
             value = "UNVALIDATED_REDIRECT",
-            justification = "Callers pass the request's own context path plus '/', or the URL "
-                    + "strategy's address for a published site page built from its stored slugs, each "
-                    + "segment encoded; only the original query string follows, after a '?'.")
+            justification = "Callers pass a location built from stored, encoded parts: "
+                    + "https:// plus a weblog's own custom domain from VirtualHostRegistry, then the "
+                    + "context path and the request's path, in which a backslash never arrives "
+                    + "(Tomcat refuses it with a 400) and a segment holds no slash; or the context path "
+                    + "plus a handle isWeblog() has just found stored and a locale LocaleSegment admits "
+                    + "only at two or five characters; or the URL strategy's address for a published "
+                    + "site page. Only the original query string follows, after a '?'.")
     private static void permanentRedirect(String location, HttpServletRequest request,
             HttpServletResponse response) {
         StringBuilder target = new StringBuilder(location);

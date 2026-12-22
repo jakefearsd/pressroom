@@ -277,11 +277,11 @@ An entry's anchor (its permalink slug) is unique within its weblog, and
 since V035 the database says so: `we_website_anchor_uq (websiteid, anchor)`,
 which also serves every lookup by anchor (permalinks, `createAnchor`'s check;
 before, a scan of the weblog's entries). **`saveWeblogEntry` claims an anchor
-under a lock** (`JPAWeblogEntryManagerImpl.claimAnchor`): whenever it
+under a lock** (`EntryAnchors.claim`): whenever it
 generates one, or the entry's anchor differs from the one it was loaded with
 (`WeblogEntry.getLoadedAnchor`, null for a new entry), it first takes
 `pg_advisory_xact_lock` on `weblogentry.anchor:<weblog id>`
-(`JPAPersistenceStrategy.lockUntilCommit`), held until the transaction ends,
+(`WeblogLock.ENTRY_ANCHORS`; the enum lists every per-weblog lock), held until the transaction ends,
 then checks. A concurrent create waits, and its check (a fresh READ
 COMMITTED snapshot) sees the committed entry, so a generated anchor takes the
 next suffix (`title`, `title1`, ...) and a chosen one is refused with

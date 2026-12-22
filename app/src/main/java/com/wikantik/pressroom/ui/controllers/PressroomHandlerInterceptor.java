@@ -52,8 +52,10 @@ import org.springframework.web.servlet.HandlerMapping;
 import java.util.Map;
 
 /**
- * Spring MVC interceptor that replaces the Struts 2 UISecurityInterceptor,
- * UIActionPrepareInterceptor, and UIWeblogInterceptor.
+ * The one authorization path of the Spring MVC controllers and {@code /api/v1}:
+ * who is acting, on which weblog, and whether {@link UISecurityEnforced} lets
+ * them. It vouches only for the action weblog, so a by-id lookup of anything
+ * else goes through {@link WeblogOwnership}.
  *
  * <p>For every request handled by a Spring MVC controller it:
  * <ol>
@@ -65,7 +67,6 @@ import java.util.Map;
  *       stores it as request attribute "actionWeblog", unless it is the site
  *       space and this request may not act on it ({@link #siteSpaceOffered}).</li>
  *   <li>Enforces security rules declared by {@link UISecurityEnforced}.</li>
- *   <li>Calls {@link UIActionPreparable#myPrepare()} if applicable.</li>
  * </ol>
  */
 @Component
@@ -240,7 +241,7 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
         // --- 1. Resolve authenticated user from Spring Security ---
         User authenticatedUser = resolveAuthenticatedUser();
         if (authenticatedUser != null) {
-            request.setAttribute("authenticatedUser", authenticatedUser);
+            request.setAttribute(ActionRequest.USER, authenticatedUser);
         }
 
         // --- 2. Resolve weblog from URI template (API) or request parameter (JSP) ---
@@ -260,22 +261,12 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
             actionWeblog = null;
         }
         if (actionWeblog != null) {
-            request.setAttribute("actionWeblog", actionWeblog);
+            request.setAttribute(ActionRequest.WEBLOG, actionWeblog);
         }
 
         // --- 3. Enforce security if controller implements UISecurityEnforced ---
-        if (controller instanceof UISecurityEnforced secured
-                && !enforceSecurity(secured, apiHandler, request, response,
-                        authenticatedUser, actionWeblog)) {
-            return false;
-        }
-
-        // --- 4. Call myPrepare() if controller implements UIActionPreparable ---
-        if (controller instanceof UIActionPreparable preparable) {
-            preparable.myPrepare();
-        }
-
-        return true;
+        return !(controller instanceof UISecurityEnforced secured)
+                || enforceSecurity(secured, apiHandler, request, response, authenticatedUser, actionWeblog);
     }
 
     /**
@@ -398,8 +389,7 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
      * handlers and a library's (springdoc's OpenAPI document at
      * /api/v1/openapi.json), and {@value #NEWSLETTER_SERVLET_PATH} the
      * newsletter controller alone (/newsletter/pressroom-ui/setup!save.rol
-     * reached the admin-only SetupController anonymously; code review,
-     * 2026-11-03). Everywhere else, anything but an API handler. An empty
+     * reached the admin-only SetupController anonymously). Everywhere else, anything but an API handler. An empty
      * servlet path is a request built without one (MockMvc); the container
      * never dispatches this servlet with one, since every mapping it has is
      * a prefix, an extension or an exact path.

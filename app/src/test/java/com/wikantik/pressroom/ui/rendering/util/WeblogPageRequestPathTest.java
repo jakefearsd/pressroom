@@ -87,7 +87,6 @@ class WeblogPageRequestPathTest {
 
         assertEquals("services/photography", request.getPagePath());
         assertEquals("photography", request.getPageSlug());
-        assertTrue(request.isOtherPageHit());
     }
 
     @ParameterizedTest

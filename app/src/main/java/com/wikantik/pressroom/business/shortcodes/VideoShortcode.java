@@ -109,23 +109,19 @@ public class VideoShortcode implements ShortcodeHandler {
     }
 
     /**
-     * The dispatch: a non-blank {@code url} (or neither attribute) goes to the embed handler,
-     * {@link #render(Map, String, ShortcodeContext)}, exactly as before; an {@code id} without one
-     * renders the uploaded file's player.
+     * The dispatch: a non-blank {@code url} (or neither attribute) is an embed of a hosted video;
+     * an {@code id} without one renders the uploaded file's player.
      */
     @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
         if (StringUtils.isNotBlank(attributes.get("url")) || StringUtils.isBlank(attributes.get("id"))) {
-            return render(attributes, body, content);
+            return embed(attributes);
         }
-        return AvMarkup.render(weblogger, true, attributes, body, content, reads);
+        return AvMarkup.render(weblogger, AvMarkup.Player.VIDEO, attributes, body, content, reads);
     }
 
-    @Override
-    public String render(Map<String, String> attributes, String body,
-            ShortcodeContext content) {
-
+    private String embed(Map<String, String> attributes) {
         String url = StringUtils.trimToNull(attributes.get("url"));
         if (url == null) {
             log.debug("[video] shortcode without a url; leaving it as written");

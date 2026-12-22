@@ -174,7 +174,7 @@ local suite is not evidence CI is healthy.
   pins it deterministically with a `dateCreated` just ahead of the clock.
 
 - **`SearchIndexQueryTest.aSearchCanBeNarrowedToACategory`** ("got: []")
-  **and `rebuildingAWeblogsIndexRestoresIt`**. `addEntryIndexOperation` only
+  **and `rebuildingAWeblogsIndexRestoresIt`**. `addEntryReIndexOperation` only
   schedules the write, and `setUp` returned with it still in flight (194-199
   times in 200), so each test's first search depended on queueing behind it.
   Even queued, it could lose: `WriteToIndexOperation` invalidated the shared

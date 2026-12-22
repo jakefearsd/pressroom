@@ -334,8 +334,7 @@ public class MediaFile implements Serializable {
     // getPermalink()/getThumbnailURL() used to live here, reaching the
     // URLStrategy through the static service locator from inside a getter.
     // They are built by whoever holds the strategy now: MediaFileWrapper for
-    // templates ($image.permalink) and AdminUrls.media()/mediaThumbnail() for
-    // the admin JSPs (${urls.media(f)}).
+    // templates ($image.permalink); the admin app builds its own links.
 
     public String getCreatorUserName() {
         return creatorUserName;

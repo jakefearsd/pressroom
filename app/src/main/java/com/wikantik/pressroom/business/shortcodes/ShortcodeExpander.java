@@ -234,7 +234,8 @@ public final class ShortcodeExpander {
         }
 
         @Override
-        public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+        public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                             ShortcodeReads reads) {
             visitor.visit(getName().toLowerCase(Locale.ROOT), attributes, body);
             return null;
         }
@@ -263,7 +264,8 @@ public final class ShortcodeExpander {
         boolean expandedAnything = false;
 
         while (last < tagEnd && matcher.region(last, tagEnd).find()) {
-            String name = matcher.group(2).toLowerCase(Locale.ROOT);
+            ShortcodeSyntax.OpenTag tag = ShortcodeSyntax.openTag(matcher);
+            String name = tag.name().toLowerCase(Locale.ROOT);
             ShortcodeHandler handler = handlers.get(name);
             expandedAnything |= appendPlainText(out, text, last, matcher.start(), marking);
             if (handler == null) {
@@ -273,7 +275,7 @@ public final class ShortcodeExpander {
                 continue;
             }
 
-            boolean doubledBracket = !matcher.group(1).isEmpty();
+            boolean doubledBracket = tag.escaped();
             if (doubledBracket && closesDoubled(text, matcher.end())) {
                 // [[name ...]] is the escape form: emit the literal [name ...]
                 int outFrom = out.length();
@@ -288,7 +290,7 @@ public final class ShortcodeExpander {
                 out.append('[');
             }
             int tagStart = matcher.start() + (doubledBracket ? 1 : 0);
-            Rendered rendered = render(content, text, reads, depth, matcher, name, handler, marking, unclosedFrom);
+            Rendered rendered = render(content, text, reads, depth, tag, name, handler, marking, unclosedFrom);
             if (rendered.replacement() != null) {
                 int outFrom = out.length();
                 out.append(marking.mark(rendered.replacement(), tagStart));
@@ -317,38 +319,26 @@ public final class ShortcodeExpander {
     }
 
     /**
-     * Renders the registered tag {@code matcher} found: its attributes, and
+     * Renders the registered tag {@code tag}: its attributes, and
      * the body up to the MATCHING {@code [/name]} (nested same-name opens
      * are balanced, and the body is expanded first) unless it is written
      * self-closing or has no closer. A handler that fails leaves the tag as
      * the author wrote it.
      */
     private Rendered render(ShortcodeContext content, String text, ShortcodeReads reads, int depth,
-            Matcher matcher, String name, ShortcodeHandler handler, Marking marking,
+            ShortcodeSyntax.OpenTag tag, String name, ShortcodeHandler handler, Marking marking,
             Map<String, Integer> unclosedFrom) {
-        boolean selfClosing = ShortcodeSyntax.isSelfClosing(matcher.group(3), matcher.group(4));
-        String attributeText = matcher.group(3);
-        if (selfClosing) {
-            // strip the explicit self-close slash so it never reads as
-            // part of a bare attribute value
-            String stripped = attributeText.stripTrailing();
-            if (stripped.endsWith("/")) {
-                attributeText = stripped.substring(0, stripped.length() - 1);
-            }
-        }
-
         String body = null;
-        int consumedEnd = matcher.end();
-        int closerAt = selfClosing ? -1 : closerOf(text, name, matcher.end(), unclosedFrom);
+        int consumedEnd = tag.end();
+        int closerAt = tag.selfClosing() ? -1 : closerOf(text, name, tag.end(), unclosedFrom);
         if (closerAt >= 0) {
-            body = expand(content, text.substring(matcher.end(), closerAt), reads, depth + 1,
-                    marking.inner(matcher.end()));
-            consumedEnd = closerAt + name.length() + 3; // "[/" + name + "]"
+            body = expand(content, text.substring(tag.end(), closerAt), reads, depth + 1,
+                    marking.inner(tag.end()));
+            consumedEnd = closerAt + ShortcodeSyntax.closer(name).length();
         }
 
         try {
-            return new Rendered(handler.render(ShortcodeSyntax.parseAttributes(attributeText), body, content, reads),
-                    consumedEnd);
+            return new Rendered(handler.render(tag.attributes(), body, content, reads), consumedEnd);
         } catch (Exception e) {
             log.warn("Shortcode [{}] handler failed; leaving the "
                     + "shortcode text as the author wrote it", name, e);
@@ -450,12 +440,8 @@ public final class ShortcodeExpander {
      * Matching is case-insensitive, like tag names everywhere else.
      * Returns -1 only when no closer exists at all.
      */
-    @SuppressFBWarnings(
-            value = "IMPROPER_UNICODE",
-            justification = "Compares shortcode names case-insensitively to pair an author's opening tag "
-                    + "with its closer; it decides only how the author's own text nests.")
     static int findMatchingCloser(String text, String name, int from) {
-        String closer = "[/" + name + "]";
+        String closer = ShortcodeSyntax.closer(name);
         CloserScan scan = new CloserScan();
         int pos = from;
         int tagEnd = text.lastIndexOf(']') + 1;
@@ -473,9 +459,9 @@ public final class ShortcodeExpander {
             }
             // A well-formed tag (any name): skip its whole span so its
             // quoted attribute values are opaque to this scan.
-            boolean escapedOpen = !open.group(1).isEmpty() && closesDoubled(text, open.end());
-            if (!escapedOpen && open.group(2).equalsIgnoreCase(name)
-                    && !ShortcodeSyntax.isSelfClosing(open.group(3), open.group(4))) {
+            ShortcodeSyntax.OpenTag tag = ShortcodeSyntax.openTag(open);
+            boolean escapedOpen = tag.escaped() && closesDoubled(text, tag.end());
+            if (!escapedOpen && tag.isNamed(name) && !tag.selfClosing()) {
                 // a same-name open that has a body
                 if (scan.depth == 0) {
                     // This tag's run of closers is over; the ones that
@@ -484,7 +470,7 @@ public final class ShortcodeExpander {
                 }
                 scan.depth++;
             }
-            pos = escapedOpen ? open.end() + 1 : open.end();
+            pos = escapedOpen ? tag.end() + 1 : tag.end();
         }
         return scan.candidate >= 0 ? scan.candidate : scan.lastCloser;
     }

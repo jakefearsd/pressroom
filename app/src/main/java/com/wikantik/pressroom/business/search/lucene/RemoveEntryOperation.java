@@ -20,67 +20,26 @@ package com.wikantik.pressroom.business.search.lucene;
 
 import java.io.IOException;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.apache.lucene.index.IndexWriter;
-import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.business.WeblogEntryManager;
-import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.pojos.WeblogEntry;
 
 /**
- * An operation that removes the weblog from the index.
- * 
+ * Removes one entry's document from the index. It is given the id and reads
+ * nothing from the database, so it works for an entry already hard-deleted,
+ * and a database error cannot leave the document behind.
+ *
  * @author Mindaugas Idzelis (min@idzelis.com)
  */
 public class RemoveEntryOperation extends WriteToIndexOperation {
 
-    // ~ Static fields/initializers
-    // =============================================
+    private final String entryId;
 
-    private static final Logger log = LoggerFactory.getLogger(
-            RemoveEntryOperation.class);
-
-    // ~ Instance fields
-    // ========================================================
-
-    private WeblogEntry data;
-    private String entryId;
-    private final Weblogger pressroom;
-
-    // ~ Constructors
-    // ===========================================================
-
-    public RemoveEntryOperation(Weblogger pressroom, LuceneIndexManager mgr,
-            WeblogEntry data) {
-        super(mgr, pressroom);
-        this.pressroom = pressroom;
-        this.data = data;
-    }
-
-    // ~ Methods
-    // ================================================================
-
-    @Override
-    protected boolean prepare() {
-        // since this operation can be run on a separate thread we must treat
-        // the weblog object passed in as a detached object which is proned to
-        // lazy initialization problems, so requery for the object now.
-        // The id is captured first: this runs after a hard delete, when the
-        // re-fetch returns null, and the document must still be removed.
-        entryId = this.data.getId();
-        try {
-            WeblogEntryManager wMgr = pressroom.getWeblogEntryManager();
-            this.data = wMgr.getWeblogEntry(entryId);
-        } catch (WebloggerException ex) {
-            log.error("Error getting weblogentry object", ex);
-            return false;
-        }
-        return true;
+    public RemoveEntryOperation(LuceneIndexManager mgr, String entryId) {
+        super(mgr, null);
+        this.entryId = entryId;
     }
 
     @Override
     protected void write(IndexWriter writer) throws IOException {
-        writer.deleteDocuments(IndexUtil.document(FieldConstants.KIND_ENTRY, entryId));
+        writer.deleteDocuments(IndexUtil.document(DocumentKind.ENTRY, entryId));
     }
 }

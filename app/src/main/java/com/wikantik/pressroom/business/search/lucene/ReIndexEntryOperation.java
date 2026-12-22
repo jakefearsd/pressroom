@@ -24,45 +24,32 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.lucene.index.IndexWriter;
 import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 
 /**
- * An operation that adds a new log entry into the index.
- * 
+ * Brings one entry's document in line with the entry as the database holds it
+ * now: the old document is dropped, and a new one added when the entry is
+ * published. It is given the id and re-reads the entry itself, because it runs
+ * on another thread and anything the caller held is detached.
+ *
  * @author Mindaugas Idzelis (min@idzelis.com)
  */
 public class ReIndexEntryOperation extends WriteToIndexOperation {
 
-    // ~ Static fields/initializers
-    // =============================================
-
     private static final Logger log = LoggerFactory.getLogger(
             ReIndexEntryOperation.class);
 
-    // ~ Instance fields
-    // ========================================================
-
-    private WeblogEntry data;
-    private String entryId;
     private final Weblogger pressroom;
+    private final String entryId;
+    /** The entry as just read; null when it no longer exists. */
+    private WeblogEntry entry;
 
-    // ~ Constructors
-    // ===========================================================
-
-    /**
-     * Adds a web log entry into the index.
-     */
-    public ReIndexEntryOperation(Weblogger pressroom, LuceneIndexManager mgr,
-            WeblogEntry data) {
+    public ReIndexEntryOperation(Weblogger pressroom, LuceneIndexManager mgr, String entryId) {
         super(mgr, pressroom);
         this.pressroom = pressroom;
-        this.data = data;
+        this.entryId = entryId;
     }
-
-    // ~ Methods
-    // ================================================================
 
     @Override
     protected boolean prepare() {
@@ -70,17 +57,11 @@ public class ReIndexEntryOperation extends WriteToIndexOperation {
             log.error("Weblogger unavailable; cannot re-index weblog entry");
             return false;
         }
-        // since this operation can be run on a separate thread we must treat
-        // the weblog object passed in as a detached object which is prone to
-        // lazy initialization problems, so requery for the object now.
-        // The id is captured first because a genuinely deleted entry
-        // re-fetches as null, and the delete-by-id still needs the id.
-        entryId = this.data.getId();
         try {
-            WeblogEntryManager wMgr = pressroom.getWeblogEntryManager();
-            this.data = wMgr.getWeblogEntry(entryId);
+            entry = pressroom.getWeblogEntryManager().getWeblogEntry(entryId);
         } catch (WebloggerException ex) {
-            log.error("Error getting weblogentry object", ex);
+            // nothing is known about the entry: its document stays as it is
+            log.error("Could not read entry {} to reindex it", entryId, ex);
             return false;
         }
         return true;
@@ -88,17 +69,17 @@ public class ReIndexEntryOperation extends WriteToIndexOperation {
 
     @Override
     protected void write(IndexWriter writer) throws IOException {
-        // Delete Doc -- always, whether or not it comes back below. A
-        // re-fetch that returns null (entry deleted out from under this
-        // queued job) or a non-PUBLISHED entry (e.g. trashed since this job
-        // was queued) must not leave a stale document behind.
-        writer.deleteDocuments(IndexUtil.document(FieldConstants.KIND_ENTRY, entryId));
+        // Delete the old document -- always, whether or not a new one follows.
+        // An entry deleted out from under this queued job (it re-reads as
+        // null) or trashed since the job was queued must not leave a stale
+        // document behind.
+        writer.deleteDocuments(IndexUtil.document(DocumentKind.ENTRY, entryId));
 
-        // Add Doc -- only a published entry belongs in the search index; by
-        // the time this runs on its own thread the entry may have moved on,
-        // so the check is enforced here rather than trusted from the caller.
-        if (data != null && data.isPublished()) {
-            writer.addDocument(IndexDocuments.entry(manager, data));
+        // Only a published entry belongs in the search index; by the time
+        // this runs on its own thread the entry may have moved on, so the
+        // check is made here and not trusted from the caller.
+        if (entry != null && entry.isPublished()) {
+            writer.addDocument(IndexDocuments.entry(manager, entry));
         }
     }
 }

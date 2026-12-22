@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +17,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.controllers.Memberships;
 import com.wikantik.pressroom.ui.controllers.core.PasswordLinkMailer;
 import com.wikantik.pressroom.ui.controllers.WeblogCreationRules;
-import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import com.wikantik.pressroom.ui.controllers.util.LocaleAndTimeZoneChoices;
 import com.wikantik.pressroom.ui.restapi.dto.ThemeDtos;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.dto.MetaDtos;
@@ -88,10 +89,7 @@ public class MetaApi {
     @Operation(operationId = "meGet")
     @GetMapping("/me")
     public ResponseEntity<MetaDtos.MeView> me(HttpServletRequest request) throws WebloggerException {
-        User user = (User) request.getAttribute("authenticatedUser");
-        if (user == null) {
-            throw ApiException.authenticationRequired();
-        }
+        User user = requireUser(request);
         ApiPrincipal principal = Caller.current().principal();
         MetaDtos.TokenScope scope = principal == null ? MetaDtos.NO_TOKEN_SCOPE : new MetaDtos.TokenScope(
                 principal.scopeWeblog() == null ? "" : principal.scopeWeblog(), principal.scopeRole().name());
@@ -148,9 +146,9 @@ public class MetaApi {
                 .map(ThemeDtos::toChoice).toList();
         String preselected = themes.stream().map(ThemeDtos.ThemeChoice::id)
                 .filter(WeblogCreationRules.DEFAULT_THEME_ID::equals).findFirst().orElse(null);
-        List<MetaDtos.LocaleChoice> locales = UIUtils.getLocales().stream()
+        List<MetaDtos.LocaleChoice> locales = LocaleAndTimeZoneChoices.getLocales().stream()
                 .map(l -> new MetaDtos.LocaleChoice(l.toString(), l.getDisplayName())).toList();
-        return ResponseEntity.ok(new MetaDtos.WeblogOptions(themes, preselected, locales, UIUtils.getTimeZones()));
+        return ResponseEntity.ok(new MetaDtos.WeblogOptions(themes, preselected, locales, LocaleAndTimeZoneChoices.getTimeZones()));
     }
 
     /**
@@ -220,7 +218,7 @@ public class MetaApi {
     }
 
     private static User requireUser(HttpServletRequest request) {
-        User user = (User) request.getAttribute("authenticatedUser");
+        User user = ActionRequest.userOf(request);
         if (user == null) {
             throw ApiException.authenticationRequired();
         }
@@ -254,7 +252,7 @@ public class MetaApi {
 
     /**
      * Whether the user holds the global {@code admin} action; a check that
-     * cannot be answered is a denial (was {@code User.hasGlobalPermission}).
+     * cannot be answered is a denial.
      */
     private boolean isGlobalAdmin(User user) {
         try {

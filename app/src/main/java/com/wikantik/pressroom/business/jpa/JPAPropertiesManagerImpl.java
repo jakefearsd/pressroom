@@ -37,7 +37,6 @@ import com.wikantik.pressroom.config.runtime.PropertyDef;
 import com.wikantik.pressroom.config.runtime.RuntimeConfigDefs;
 import com.wikantik.pressroom.pojos.RuntimeConfigProperty;
 
-
 /**
  * JPA implementation of {@link PropertiesManager}: the runtime configuration
  * rows an administrator edits, as opposed to the file and environment
@@ -63,8 +62,7 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
      * and changed only by a save through this manager, which invalidates them.
      */
     private final RuntimeConfigSnapshot committed = new RuntimeConfigSnapshot();
-    
-    
+
     /**
      * Creates a new instance of JPAPropertiesManagerImpl
      */
@@ -76,11 +74,7 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         // comes next.
         strategy.onRowWrite(RuntimeConfigProperty.class, this::invalidateCommittedValues);
     }
-    
-    
-    /**
-     * @inheritDoc
-     */
+
     @Override
     public void initialize() throws InitializationException {
         
@@ -103,8 +97,7 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         }
         
     }
-    
-    
+
     /**
      * Retrieve a single property by name.
      *
@@ -117,7 +110,7 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
     @Override
     public RuntimeConfigProperty getProperty(String name) throws WebloggerException {
         if (strategy.hasUncommittedWork()) {
-            return (RuntimeConfigProperty) strategy.load(RuntimeConfigProperty.class, name);
+            return strategy.load(RuntimeConfigProperty.class, name);
         }
         Map<String, String> values = committed.values(this::loadCommittedValues);
         return values.containsKey(name) ? new RuntimeConfigProperty(name, values.get(name)) : null;
@@ -136,7 +129,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         }
         return values;
     }
-
 
     /**
      * Retrieve all properties.
@@ -169,7 +161,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         return props;
     }
 
-
     /**
      * Save a single property. Merged, so the unmanaged copy
      * {@link #getProperty} hands out saves as well as a managed instance.
@@ -179,7 +170,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
             throws WebloggerException {
         strategy.getEntityManager(true).merge(property);
     }
-
 
     /**
      * Save all properties.
@@ -205,7 +195,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
     private void invalidateCommittedValues() {
         strategy.runAfterCommit(committed::invalidate);
     }
-    
 
     /**
      * This method compares the property definitions in the RuntimeConfigDefs
@@ -249,7 +238,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         }
     }
 
-
     /**
      * The value a property is stored with the first time it is seeded.
      *
@@ -270,7 +258,6 @@ public class JPAPropertiesManagerImpl implements PropertiesManager {
         String configured = WebloggerConfig.getProperty(propDef.getName());
         return configured != null ? configured : propDef.getDefaultValue();
     }
-
 
     @Override
     public void release() {}

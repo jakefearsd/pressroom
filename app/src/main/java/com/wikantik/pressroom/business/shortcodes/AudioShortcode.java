@@ -49,13 +49,8 @@ public class AudioShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
-        return AvMarkup.render(weblogger, false, attributes, body, content, reads);
+        return AvMarkup.render(weblogger, AvMarkup.Player.AUDIO, attributes, body, content, reads);
     }
 }

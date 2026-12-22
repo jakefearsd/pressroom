@@ -76,7 +76,7 @@ class SeoBodyTest {
     void anH1InTheBodyIsAWarningNamingIt() {
         Finding found = only(findings("# Welcome aboard\n\nText.\n"), "body_h1");
 
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertTrue(found.message().contains("Welcome aboard"), found.message());
         assertNull(found.value());
         assertNull(found.limit());
@@ -86,7 +86,7 @@ class SeoBodyTest {
     void aHeadingTwoLevelsBelowThePreviousIsASkipAtInfo() {
         Finding found = only(findings("## Route\n\n#### Detail\n"), "heading_skip");
 
-        assertEquals(EntrySeoChecks.INFO, found.severity());
+        assertEquals(EntrySeoChecks.Severity.INFO, found.severity());
         assertTrue(found.message().contains("Route") && found.message().contains("Detail"), found.message());
     }
 
@@ -105,7 +105,7 @@ class SeoBodyTest {
     void anImageWithNoAltAttributeIsMissingAlt() {
         Finding found = only(findings("<img src=\"https://images.example/a.png\">\n"), "image_alt_missing");
 
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertTrue(found.message().contains("https://images.example/a.png"), found.message());
     }
 
@@ -143,7 +143,7 @@ class SeoBodyTest {
     void aFragmentLinkToNoIdInTheBodyIsBroken() {
         Finding found = only(findings("## Route\n\nSee [fares](#fares).\n"), "fragment_link_broken");
 
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertTrue(found.message().contains("#fares"), found.message());
     }
 
@@ -155,7 +155,7 @@ class SeoBodyTest {
     @Test
     void aLinkToAnUnpublishedEntryOfThisWeblogIsBrokenRelativeOrAbsolute() {
         Finding relative = only(findings("[draft](/coast/entry/draft-post)\n"), "entry_link_broken");
-        assertEquals(EntrySeoChecks.WARNING, relative.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, relative.severity());
         assertTrue(relative.message().contains("/coast/entry/draft-post"), relative.message());
 
         assertEquals(List.of("entry_link_broken"),
@@ -212,7 +212,7 @@ class SeoBodyTest {
 
         Finding found = only(SeoBody.of(html).findings(photoSite()), "image_not_responsive");
 
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertTrue(found.message().contains("[image id=p1]"), found.message());
     }
 
@@ -268,7 +268,7 @@ class SeoBodyTest {
                 ![Ours](/coast/mediaresource/m1)
                 """), "image_hotlinked");
 
-        assertEquals(EntrySeoChecks.WARNING, found.severity());
+        assertEquals(EntrySeoChecks.Severity.WARNING, found.severity());
         assertTrue(found.message().startsWith("3 images are loaded from other sites"), found.message());
         assertTrue(found.message().contains("raw.githubusercontent.com, i.imgur.example"), found.message());
         assertFalse(found.message().contains("RAW."), found.message());

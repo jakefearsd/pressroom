@@ -22,7 +22,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogTheme;
 import com.wikantik.pressroom.util.URLUtilities;
@@ -51,13 +50,8 @@ public class PreviewURLStrategy extends MultiWeblogURLStrategy {
 
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
 
-        if (absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-
-        url.append(PREVIEW_URL_SEGMENT).append(weblog.getHandle()).append('/');
+        url.append(contextRoot(absolute))
+                .append(PREVIEW_URL_SEGMENT).append(weblog.getHandle()).append('/');
 
         if (locale != null) {
             url.append(locale).append('/');
@@ -130,13 +124,8 @@ public class PreviewURLStrategy extends MultiWeblogURLStrategy {
         
         StringBuilder url = new StringBuilder(URL_BUFFER_SIZE);
         
-        if(absolute) {
-            url.append(WebloggerRuntimeConfig.getAbsoluteContextURL());
-        } else {
-            url.append(WebloggerRuntimeConfig.getRelativeContextURL());
-        }
-        
-        url.append("/pressroom-ui/authoring/previewresource/").append(weblog.getHandle()).append('/');
+        url.append(contextRoot(absolute))
+                .append("/pressroom-ui/authoring/previewresource/").append(weblog.getHandle()).append('/');
         
         // encodePath rather than a raw append, again matching the parent: it
         // escapes each segment and leaves '/' alone, so a file name with a

@@ -110,7 +110,7 @@ public class JPACommentManagerImpl implements CommentManager {
         if (id == null) {
             return null;
         }
-        return (ReaderComment) strategy.load(ReaderComment.class, id);
+        return strategy.load(ReaderComment.class, id);
     }
 
     @Override
@@ -132,49 +132,18 @@ public class JPACommentManagerImpl implements CommentManager {
     @Override
     public List<ReaderComment> getComments(Weblog weblog, Status status, WeblogEntry entry, boolean topLevelOnly,
             int offset, int length) throws WebloggerException {
-        String jpql = "SELECT c FROM ReaderComment c WHERE c.entry.website = ?1"
-                + filters(status, entry, topLevelOnly)
-                + " ORDER BY c.created DESC, c.id";
-        TypedQuery<ReaderComment> query = strategy.getDynamicQuery(jpql, ReaderComment.class);
-        bind(query, weblog, status, entry);
-        query.setFirstResult(offset);
-        query.setMaxResults(length);
-        return query.getResultList();
+        return list(new Criteria(List.of(weblog), status, entry, topLevelOnly), offset, length);
     }
 
     @Override
     public List<ReaderComment> getComments(Collection<Weblog> weblogs, Status status, int offset, int length)
             throws WebloggerException {
-        if (weblogs.isEmpty()) {
-            return List.of();
-        }
-        TypedQuery<ReaderComment> query = strategy.getDynamicQuery(
-                "SELECT c FROM ReaderComment c WHERE c.entry.website IN ?1"
-                        + (status == null ? "" : " AND c.status = ?2") + " ORDER BY c.created DESC, c.id",
-                ReaderComment.class);
-        bindAcross(query, weblogs, status);
-        query.setFirstResult(offset);
-        query.setMaxResults(length);
-        return query.getResultList();
+        return list(new Criteria(weblogs, status, null, false), offset, length);
     }
 
     @Override
     public long countComments(Collection<Weblog> weblogs, Status status) throws WebloggerException {
-        if (weblogs.isEmpty()) {
-            return 0;
-        }
-        TypedQuery<Long> query = strategy.getDynamicQuery(
-                "SELECT COUNT(c) FROM ReaderComment c WHERE c.entry.website IN ?1"
-                        + (status == null ? "" : " AND c.status = ?2"), Long.class);
-        bindAcross(query, weblogs, status);
-        return query.getSingleResult();
-    }
-
-    private static void bindAcross(TypedQuery<?> query, Collection<Weblog> weblogs, Status status) {
-        query.setParameter(1, weblogs);
-        if (status != null) {
-            query.setParameter(2, status);
-        }
+        return count(new Criteria(weblogs, status, null, false));
     }
 
     @Override
@@ -190,50 +159,70 @@ public class JPACommentManagerImpl implements CommentManager {
     @Override
     public long countComments(Weblog weblog, Status status, WeblogEntry entry, boolean topLevelOnly)
             throws WebloggerException {
-        TypedQuery<Long> query = strategy.getDynamicQuery(
-                "SELECT COUNT(c) FROM ReaderComment c WHERE c.entry.website = ?1"
-                        + filters(status, entry, topLevelOnly), Long.class);
-        bind(query, weblog, status, entry);
-        return query.getSingleResult();
+        return count(new Criteria(List.of(weblog), status, entry, topLevelOnly));
     }
 
     @Override
     public long countForEntry(WeblogEntry entry, Status status) throws WebloggerException {
-        String jpql = "SELECT COUNT(c) FROM ReaderComment c WHERE c.entry = ?1 AND c.replyTo IS NULL"
-                + (status != null ? " AND c.status = ?2" : "");
-        TypedQuery<Long> query = strategy.getDynamicQuery(jpql, Long.class);
-        query.setParameter(1, entry);
-        if (status != null) {
-            query.setParameter(2, status);
-        }
+        JpqlParameters params = new JpqlParameters();
+        StringBuilder jpql = new StringBuilder(
+                "SELECT COUNT(c) FROM ReaderComment c WHERE c.replyTo IS NULL AND c.entry = ").append(params.bind(entry));
+        params.andIf(jpql, " AND c.status = ", status);
+        TypedQuery<Long> query = strategy.getDynamicQuery(jpql.toString(), Long.class);
+        params.setOn(query);
         return query.getSingleResult();
     }
 
-    /** The status and entry conditions after the weblog's, numbered as {@link #bind} binds them. */
-    private static String filters(Status status, WeblogEntry entry, boolean topLevelOnly) {
-        StringBuilder where = new StringBuilder(64);
-        int next = 2;
-        if (status != null) {
-            where.append(" AND c.status = ?").append(next++);
+    /**
+     * Which comments a listing or a count is about.
+     *
+     * @param weblogs on the entries of any of these; with none, no comment matches
+     * @param status only these, or null for any
+     * @param entry only on this entry, or null for any
+     * @param topLevelOnly leave out the replies
+     */
+    private record Criteria(Collection<Weblog> weblogs, Status status, WeblogEntry entry, boolean topLevelOnly) {
+
+        boolean matchesNothing() {
+            return weblogs.isEmpty();
         }
-        if (entry != null) {
-            where.append(" AND c.entry = ?").append(next);
+
+        /** The query for these comments, from {@code select} to its last condition. */
+        StringBuilder toJpql(String select, JpqlParameters params) {
+            StringBuilder jpql = new StringBuilder(select)
+                    .append(" FROM ReaderComment c WHERE c.entry.website IN (").append(params.bindAll(weblogs)).append(')');
+            params.andIf(jpql, " AND c.status = ", status);
+            params.andIf(jpql, " AND c.entry = ", entry);
+            if (topLevelOnly) {
+                jpql.append(" AND c.replyTo IS NULL");
+            }
+            return jpql;
         }
-        if (topLevelOnly) {
-            where.append(" AND c.replyTo IS NULL");
-        }
-        return where.toString();
     }
 
-    private void bind(TypedQuery<?> query, Weblog weblog, Status status, WeblogEntry entry) {
-        int next = 1;
-        query.setParameter(next++, weblog);
-        if (status != null) {
-            query.setParameter(next++, status);
+    /** The newest first; the id keeps comments made in the same instant in one order from page to page. */
+    private List<ReaderComment> list(Criteria criteria, int offset, int length) throws WebloggerException {
+        if (criteria.matchesNothing()) {
+            return List.of();
         }
-        if (entry != null) {
-            query.setParameter(next, entry);
+        JpqlParameters params = new JpqlParameters();
+        String jpql = criteria.toJpql("SELECT c", params).append(" ORDER BY c.created DESC, c.id").toString();
+        TypedQuery<ReaderComment> query = strategy.getDynamicQuery(jpql, ReaderComment.class);
+        params.setOn(query);
+        query.setFirstResult(offset);
+        query.setMaxResults(length);
+        return query.getResultList();
+    }
+
+    private long count(Criteria criteria) throws WebloggerException {
+        if (criteria.matchesNothing()) {
+            return 0;
         }
+        JpqlParameters params = new JpqlParameters();
+        TypedQuery<Long> query = strategy.getDynamicQuery(
+                criteria.toJpql("SELECT COUNT(c)", params).toString(), Long.class);
+        params.setOn(query);
+        return query.getSingleResult();
     }
 
     @Override

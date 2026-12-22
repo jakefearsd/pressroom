@@ -29,7 +29,6 @@ public final class FieldConstants {
     private FieldConstants() {
     }
 
-    public static final String ANCHOR = "anchor";
     public static final String UPDATED = "updated";
     public static final String ID = "id";
     public static final String CATEGORY = "cat";
@@ -49,9 +48,6 @@ public final class FieldConstants {
     public static final String SITE_V = "1";
     /** Publish time in epoch millis, a numeric doc value for the recency factor. */
     public static final String PUBLISHED_NUM = "pubnum";
-    public static final String CONSTANT = "constant";
-    // CONSTANT_V must be lowercase or match transform rules of analyzer
-    public static final String CONSTANT_V = "v";
     public static final String WEBSITE_HANDLE = "handle";
     public static final String LOCALE = "locale";
     /** What a document is: {@link #KIND_ENTRY} or {@link #KIND_PAGE}. Keyword, indexed not stored. */

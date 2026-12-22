@@ -345,7 +345,7 @@ class InstallControllerTest {
     @Test
     void anUpgradeThatSucceedsShowsItsLogAsSuccess() {
         try (org.mockito.MockedStatic<WebloggerStartup> startup = org.mockito.Mockito.mockStatic(WebloggerStartup.class)) {
-            startup.when(() -> WebloggerStartup.upgradeDatabase(true)).thenReturn(List.of("applied V030"));
+            startup.when(() -> WebloggerStartup.upgradeDatabase()).thenReturn(List.of("applied V030"));
 
             String view = controller.upgrade(request(), model);
 

@@ -47,10 +47,11 @@ public interface IndexManager {
     /** Does index need to be rebuilt */
     boolean isInconsistentAtStartup();
 
-    /** Add entry to index, returns immediately and operates in background */
-    void addEntryIndexOperation(WeblogEntry entry) throws WebloggerException;
-    
-    /** Re-index entry, returns immediately and operates in background */
+    /**
+     * Brings the entry's document in line with the entry as the database holds
+     * it: replaced when published, dropped otherwise. Returns at once; the work
+     * runs in the background.
+     */
     void addEntryReIndexOperation(WeblogEntry entry) throws WebloggerException;
 
     /** Rebuilds one weblog's entries in the index; returns at once, the work runs in the background. */
@@ -63,8 +64,9 @@ public interface IndexManager {
     void removeWeblogIndex(Weblog weblog) throws WebloggerException;
 
     /**
-     * Removes the entry from the index in the calling thread: it is gone from
-     * the index when this returns. Does nothing when search is disabled.
+     * Removes the entry from the index. The work runs on the index thread pool,
+     * but the caller waits for it: the entry is gone from the index when this
+     * returns. Does nothing when search is disabled.
      */
     void removeEntryIndexOperation(WeblogEntry entry) throws WebloggerException;
 

@@ -33,8 +33,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
@@ -177,7 +175,7 @@ public class JPAUserManagerImpl implements UserManager {
 
     @Override
     public User getUser(String id) throws WebloggerException {
-        return (User)this.strategy.load(User.class, id);
+        return this.strategy.load(User.class, id);
     }
 
     //------------------------------------------------------------ user queries
@@ -202,11 +200,7 @@ public class JPAUserManagerImpl implements UserManager {
         User user = userByName.find(userName, key -> {
             TypedQuery<User> query = strategy.getNamedQuery("User.getByUserName", User.class);
             query.setParameter(1, key);
-            try {
-                return query.getSingleResult();
-            } catch (NoResultException e) {
-                return null;
-            }
+            return query.getSingleResultOrNull();
         });
         return user != null && (enabled == null || enabled.equals(user.getEnabled())) ? user : null;
     }
@@ -225,11 +219,7 @@ public class JPAUserManagerImpl implements UserManager {
         // ordered deterministically and this caps it to one so a duplicate
         // cannot throw NonUniqueResultException.
         query.setMaxResults(1);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return query.getSingleResultOrNull();
     }
 
     @Override
@@ -240,11 +230,7 @@ public class JPAUserManagerImpl implements UserManager {
         TypedQuery<User> query = strategy.getNamedQuery("User.getBySsoIdentity", User.class);
         query.setParameter(1, issuer);
         query.setParameter(2, subject);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return query.getSingleResultOrNull();
     }
 
     @Override
@@ -384,30 +370,14 @@ public class JPAUserManagerImpl implements UserManager {
                 query = strategy.getNamedQuery("User.getAll", User.class);
             }
         }
-        if (offset != 0) {
-            query.setFirstResult(offset);
-        }
-        if (length != -1) {
-            query.setMaxResults(length);
-        }
+        JpqlParameters.page(query, offset, length);
         return query.getResultList();
     }
 
     
     @Override
     public Map<String, Long> getUserNameLetterMap() throws WebloggerException {
-        String lc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        Map<String, Long> results = new TreeMap<>();
-        TypedQuery<Long> query = strategy.getNamedQuery(
-                "User.getCountByUserNameLike", Long.class);
-        for (int i=0; i<26; i++) {
-            char currentChar = lc.charAt(i);
-            query.setParameter(1, currentChar + "%");
-            List<Long> row = query.getResultList();
-            Long count = row.get(0);
-            results.put(String.valueOf(currentChar), count);
-        }
-        return results;
+        return LetterIndex.counts(strategy.getNamedQuery("User.getCountByUserNameLike", Long.class));
     }
 
     
@@ -416,14 +386,8 @@ public class JPAUserManagerImpl implements UserManager {
             throws WebloggerException {
         TypedQuery<User> query = strategy.getNamedQuery(
                 "User.getByUserNameOrderByUserName", User.class);
-        // Uppercased to match the query's UPPER(userName).
-        query.setParameter(1, Character.toUpperCase(letter) + "%");
-        if (offset != 0) {
-            query.setFirstResult(offset);
-        }
-        if (length != -1) {
-            query.setMaxResults(length);
-        }
+        query.setParameter(1, LetterIndex.pattern(letter));
+        JpqlParameters.page(query, offset, length);
         return query.getResultList();
     }
 
@@ -484,11 +448,7 @@ public class JPAUserManagerImpl implements UserManager {
                 , WeblogPermission.class);
         q.setParameter(1, user.getUserName());
         q.setParameter(2, handle);
-        try {
-            return q.getSingleResult();
-        } catch (NoResultException ignored) {
-            return null;
-        }
+        return q.getSingleResultOrNull();
     }
 
     /**
@@ -545,10 +505,8 @@ public class JPAUserManagerImpl implements UserManager {
                 WeblogPermission.class);
         q.setParameter(1, user.getUserName());
         q.setParameter(2, weblog.getHandle());
-        WeblogPermission oldperm;
-        try {
-            oldperm = q.getSingleResult();
-        } catch (NoResultException ignored) {
+        WeblogPermission oldperm = q.getSingleResultOrNull();
+        if (oldperm == null) {
             throw new WebloggerException("ERROR: permission not found");
         }
 
@@ -597,12 +555,7 @@ public class JPAUserManagerImpl implements UserManager {
         TypedQuery<UserRole> q = strategy.getNamedQuery("UserRole.getByUserNameAndRole", UserRole.class);
         q.setParameter(1, user.getUserName());
         q.setParameter(2, roleName);
-        try {
-            q.getSingleResult();
-        } catch (NoResultException e) {
-            return false;
-        }
-        return true;
+        return q.getSingleResultOrNull() != null;
     }
 
     
@@ -664,12 +617,11 @@ public class JPAUserManagerImpl implements UserManager {
         TypedQuery<UserRole> q = strategy.getNamedQuery("UserRole.getByUserNameAndRole", UserRole.class);
         q.setParameter(1, user.getUserName());
         q.setParameter(2, roleName);
-        try {
-            UserRole role = q.getSingleResult();
-            this.strategy.remove(role);
-
-        } catch (NoResultException e) {
-            throw new WebloggerException("ERROR: removing role", e);
+        UserRole role = q.getSingleResultOrNull();
+        if (role == null) {
+            throw new WebloggerException("Cannot revoke role " + roleName + ": user " + user.getUserName()
+                    + " does not have it");
         }
+        this.strategy.remove(role);
     }
 }

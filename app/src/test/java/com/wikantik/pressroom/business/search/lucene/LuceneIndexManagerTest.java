@@ -18,7 +18,6 @@
 package com.wikantik.pressroom.business.search.lucene;
 
 import java.io.File;
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 
 import java.sql.Timestamp;
@@ -55,18 +54,11 @@ import static org.mockito.Mockito.when;
  * directory is expected, a non-empty directory where a plain file delete is
  * expected) rather than a permissions trick, so the failure is deterministic
  * and portable -- it does not depend on the OS or the privilege level the
- * build happens to run under. {@code indexDir}/{@code indexConsistencyMarker}
- * are reflectively swapped onto a normally-constructed manager rather than
- * routed through {@code WebloggerConfig}, so this cannot bleed into the
- * shared global config other tests read.
+ * build happens to run under. The index directory is given to the constructor
+ * rather than routed through {@code WebloggerConfig}, so this cannot bleed into
+ * the shared global config other tests read.
  */
 class LuceneIndexManagerTest {
-
-    private static void setField(Object target, String name, Object value) throws Exception {
-        Field field = LuceneIndexManager.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
 
     @Test
     void shutdownLogsRatherThanDiscardingAFailedMarkerDelete(@TempDir Path tempDir) throws Exception {
@@ -74,12 +66,11 @@ class LuceneIndexManagerTest {
         // every OS and regardless of who owns/runs the process -- unlike a
         // permissions-based failure, this is a structural impossibility, so
         // the test is not flaky under (for example) a root-run CI container.
-        File nonEmptyDir = tempDir.resolve("marker-dir").toFile();
+        File nonEmptyDir = tempDir.resolve(".index-inconsistent").toFile();
         assertTrue(nonEmptyDir.mkdir());
         assertTrue(new File(nonEmptyDir, "occupant").createNewFile());
 
-        LuceneIndexManager manager = new LuceneIndexManager(mock(Weblogger.class));
-        setField(manager, "indexConsistencyMarker", nonEmptyDir);
+        LuceneIndexManager manager = new LuceneIndexManager(mock(Weblogger.class), tempDir.toString());
 
         assertDoesNotThrow(manager::shutdown,
                 "a failed delete must be logged, not thrown");
@@ -110,9 +101,7 @@ class LuceneIndexManagerTest {
         Weblogger pressroom = mock(Weblogger.class);
         when(pressroom.getThreadManager()).thenReturn(mock(ThreadManager.class));
 
-        LuceneIndexManager manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", bogusIndexDir);
-        setField(manager, "indexConsistencyMarker", tempDir.resolve(".index-inconsistent").toFile());
+        LuceneIndexManager manager = new LuceneIndexManager(pressroom, bogusIndexDir);
 
         assertDoesNotThrow(manager::initialize,
                 "a failed mkdirs() must be logged, not thrown, and initialize() must still return "
@@ -148,11 +137,9 @@ class LuceneIndexManagerTest {
         }).when(threads).executeInForeground(any(Runnable.class));
         when(pressroom.getThreadManager()).thenReturn(threads);
 
-        LuceneIndexManager manager = new LuceneIndexManager(pressroom);
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
+        LuceneIndexManager manager = new LuceneIndexManager(pressroom, indexDir.toString());
         manager.initialize();
-        manager.addEntryIndexOperation(post);
+        manager.addEntryReIndexOperation(post);
         scheduled.clear();
         return manager;
     }
@@ -341,9 +328,8 @@ class LuceneIndexManagerTest {
         manager.shutdown();
     }
 
-    // No test drives initialize()'s createNewFile()-returns-false branch
-    // (LuceneIndexManager.java:152) directly: reaching it requires
-    // indexConsistencyMarker.exists() to be false at the enclosing check yet
+    // No test drives IndexFiles.beginRun()'s createNewFile()-returns-false
+    // branch directly: reaching it requires inUseMarker.exists() to be false at the enclosing check yet
     // createNewFile() to find it already there moments later -- a genuine
     // TOCTOU race with another process/thread, not something a single
     // sequential test can force deterministically.

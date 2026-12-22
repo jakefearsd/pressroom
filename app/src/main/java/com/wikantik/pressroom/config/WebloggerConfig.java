@@ -330,7 +330,7 @@ public final class WebloggerConfig {
      * URL ({@code database.jdbc.connectionURL} takes {@code password=...});
      * only that part is masked, so the rest stays readable.
      */
-    static String maskSecret(String key, String value) {
+    public static String maskSecret(String key, String value) {
         if (value == null || value.isEmpty()) {
             return value;
         }

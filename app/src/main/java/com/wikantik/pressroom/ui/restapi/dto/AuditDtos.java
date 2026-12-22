@@ -127,7 +127,7 @@ public final class AuditDtos {
 
     public static SeoEntryAudit toSeoEntryAudit(WeblogEntry entry, List<EntrySeoChecks.Finding> findings) {
         return new SeoEntryAudit(entry.getId(), entry.getAnchor(), EntryFieldRules.plainTitle(entry.getTitle()), findings.stream()
-                .map(f -> new SeoFinding(f.code(), f.severity(), f.message(), f.value(), f.limit()))
+                .map(f -> new SeoFinding(f.code(), f.severity().wire(), f.message(), f.value(), f.limit()))
                 .toList());
     }
 

@@ -29,7 +29,7 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.Weblog;
 
 /**
- * An index operation that rebuilds a given users index (or all indexes).
+ * Removes every document of one weblog (entries and pages) from the index.
  * 
  * @author Mindaugas Idzelis (min@idzelis.com)
  */
@@ -53,10 +53,8 @@ public class RemoveWebsiteIndexOperation extends WriteToIndexOperation {
     // ===========================================================
 
     /**
-     * Create a new operation that will recreate an index.
-     * 
      * @param website
-     *            The website to rebuild the index for, or null for all sites.
+     *            The weblog whose documents are removed.
      */
     public RemoveWebsiteIndexOperation(Weblogger pressroom, LuceneIndexManager mgr,
             Weblog website) {

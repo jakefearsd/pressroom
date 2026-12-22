@@ -29,7 +29,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
  * real.
  *
  * <p>The one other detail is for a password sent off the token resource
- * (spec 2026-11-20, Task 2): only {@code /api/v1/tokens} and
+ * (spec 2026-11-20): only {@code /api/v1/tokens} and
  * {@code /api/v1/tokens/{id}} accept HTTP Basic, so the general API chain
  * carries no Basic filter, and a request there with a Basic header is simply
  * anonymous. That chain's entry point ({@link #refusingPasswords}) says where
@@ -52,7 +52,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
  * <p>Each answer is a keyed problem ({@code auth.unauthorized},
  * {@code auth.passwordNotAcceptedHere}, {@code auth.passwordRejected}), its
  * detail in the caller's {@code Accept-Language} (spec
- * 2026-11-20-api-contract-design, Task 3).
+ * 2026-11-20-api-contract-design).
  */
 public class ApiAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

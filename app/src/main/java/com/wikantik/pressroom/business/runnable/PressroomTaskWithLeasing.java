@@ -161,6 +161,11 @@ public abstract class PressroomTaskWithLeasing extends PressroomTask {
 
         } catch (Exception ex) {
             log.error("{}: Unexpected exception", getName(), ex);
+            // What the failed task changed and did not commit is discarded now:
+            // releasing the lease flushes the same transaction, and would
+            // commit those half-done changes (or find it aborted and leave
+            // the lease held until it expires).
+            weblogger().release();
         } finally {
 
             if(lockAcquired) {

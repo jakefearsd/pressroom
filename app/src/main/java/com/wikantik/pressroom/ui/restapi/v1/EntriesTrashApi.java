@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code POST} on the weblog, as the Trash screen
  * does, while every other entry write ({@link EntriesWriteApi}) takes {@code
  * EDIT_DRAFT}, as the entry editor does, and holds a contributor to the
- * editor's rules in the handler (spec 2026-11-21 owner decisions, Task 3).
+ * editor's rules in the handler (spec 2026-11-21 owner decisions).
  * {@code UISecurityEnforced} declares a permission per controller, not per
  * method, so the two levels are two controllers on one path, and {@code
  * PressroomHandlerInterceptor} refuses a contributor here as it does on the

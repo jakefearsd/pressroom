@@ -42,7 +42,7 @@ import com.wikantik.pressroom.pojos.WeblogPermission;
  * {@link AdminLog#record} in the same words.
  *
  * <p>The decisions both screens make live here too (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 2): whether a value is a
+ * 2026-11-20-jsp-rules-and-view-models-design): whether a value is a
  * level, whether an account may hold a membership, whether group blogging
  * lets anyone new in, whether a change leaves a weblog with no Admin, and the
  * Members page's rule that nobody changes their own membership there. They

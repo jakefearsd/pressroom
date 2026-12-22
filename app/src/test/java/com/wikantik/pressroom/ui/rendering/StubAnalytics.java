@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.business.WebloggerImpl;
+import com.wikantik.pressroom.business.jpa.JPAWebloggerImpl;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.analytics.AnalyticsStatus;
 
@@ -58,7 +58,7 @@ public final class StubAnalytics implements AutoCloseable {
     private StubAnalytics(boolean configured, AnalyticsManager real) throws ReflectiveOperationException {
         // the tier may sit behind a Spring proxy: swap the manager on the real object
         weblogger = AopTestUtils.getUltimateTargetObject(TestUtils.weblogger());
-        field = WebloggerImpl.class.getDeclaredField("analyticsManager");
+        field = JPAWebloggerImpl.class.getDeclaredField("analyticsManager");
         field.setAccessible(true);
         previous = (AnalyticsManager) field.get(weblogger);
         if (real != null) {

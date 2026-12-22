@@ -8,7 +8,7 @@ import java.util.List;
  * The bodies of {@code GET /v1/ping} and {@code GET /v1/me}. They were
  * {@code Map}s, which openapi.json could only describe as a map of anything;
  * as records they serialise to the same JSON (spec
- * 2026-11-20-api-contract-design, Task 4; {@code UntypedResponsesJsonTest}).
+ * 2026-11-20-api-contract-design; {@code UntypedResponsesJsonTest}).
  */
 public final class MetaDtos {
 

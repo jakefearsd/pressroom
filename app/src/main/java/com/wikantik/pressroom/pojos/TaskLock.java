@@ -42,8 +42,8 @@ public class TaskLock implements Serializable {
     
     
     /**
-     * Calculate the next allowed time this task is allowed to run allowed to run.  
-     * i.e. lastRun + interval
+     * The earliest time this task may run again: its last run plus
+     * {@code interval} minutes, or the epoch when it has never run.
      */
     public Date getNextAllowedRun(int interval) {
         

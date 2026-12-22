@@ -492,7 +492,7 @@ index built before the removal until the entry's document is replaced
   `entry.revisions.retention`: **-1 (default) keeps everything**, 0 records
   none, n>0 prunes to the n newest. The revision (and its prune) is written
   AFTER the save commits, in its own transaction on its own EntityManager
-  (`JPAWeblogEntryManagerImpl.storeRevision`): in the save's transaction a
+  (`RevisionLog.record`): in the save's transaction a
   refused revision row failed the commit and lost the save. A failure costs
   only the revision (WARN); a save that rolls back records none. `created`
   is stamped when the save runs (`contentBeingReplaced`), not at load: the
@@ -585,7 +585,7 @@ the new dimension from spreading.
   the purge can expire.
 - **The exclusion lives in exactly one place**: `WeblogEntrySearchCriteria`'s
   `includeTrashed`, default **false**, applied in
-  `JPAWeblogEntryManagerImpl.getWeblogEntries` when no explicit status is
+  `EntrySearchQuery.addStatus` when no explicit status is
   set. The default IS the safety property; never add a status condition to a
   second query.
 - **Four status-less queries deliberately still see trash**, each commented
@@ -661,7 +661,7 @@ the new dimension from spreading.
   getPinnedEntryCount(weblog))` -- only a NEW pin can exceed 3, and the count
   is every pinned entry not TRASHED (drafts and scheduled count). Checked
   before anything is applied: the editor as a field error on
-  `entry_bean_pinned` (`weblogEdit.error.pinLimit`), the API in `checkWrite`
+  `entry_bean_pinned` (`weblogEdit.error.pinLimit`), the API in `EntryWriteRules.check`
   (400, field `pinned`). A count that cannot be read refuses the pin.
   That check is unlocked, so the save repeats it: `saveWeblogEntry` takes the
   weblog's `weblogentry.pins:` advisory lock (until commit) for an entry that
@@ -793,7 +793,7 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
     setting, so a restore cannot republish a page or move its URL.
   - `WeblogPage.snapshotLoaded` (JPA post-load) takes the baseline;
     `savePage(page, editor, note)` records `contentBeingReplaced` **after
-    the commit, in its own transaction** (`storeRevision`), where a failure
+    the commit, in its own transaction** (`RevisionLog.record`), where a failure
     is a WARN and costs only the revision. `savePage(page)` is the system
     form (null creator). Only `savePage` records: `trashPage`,
     `restorePage` and `setNavOrder` go through `persist` and leave none.
@@ -814,7 +814,7 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
 - **Revision retention, posts and pages** (V052; spec Part 3). Neither
   manager decides which revisions exist.
   - **At a write** (`RevisionRetention`, static, called from each manager's
-    `storeRevision` inside the revision's own after-commit transaction):
+    `RevisionLog.record` inside the revision's own after-commit transaction):
     `shouldStore` is coalescing (`revisions.coalesce.minutes`, default 10: no
     revision when the item's newest one is inside the window and by the same
     acting user; never for a null user, a note, or a restore), then

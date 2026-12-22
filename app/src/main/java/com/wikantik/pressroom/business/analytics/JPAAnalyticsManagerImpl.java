@@ -19,6 +19,7 @@ package com.wikantik.pressroom.business.analytics;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.URLStrategy;
+import com.wikantik.pressroom.business.BackgroundTasks;
 import com.wikantik.pressroom.business.UnitOfWork;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.analytics.SiteTraffic.BlogRow;
@@ -49,7 +50,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -154,10 +154,6 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     /** The periods every blog is read for; the discovery window joins them when it is not one. */
     private static final List<String> STANDARD_PERIODS = List.of("24h", "7d", "30d", "90d");
 
-    private static final int IDLE = 0;
-    private static final int RUNNING = 1;
-    private static final int QUEUED = 2;
-
     private final Weblogger weblogger;
     private final JPAPersistenceStrategy strategy;
     private final AnalyticsService service;
@@ -166,8 +162,8 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     private final Supplier<String> siteUrl;
     private final IntSupplier windowDays;
 
-    /** IDLE, RUNNING (a sync in flight) or QUEUED (in flight, and one more to follow). */
-    private final AtomicInteger runState = new AtomicInteger(IDLE);
+    /** Requests for a sync, folded into at most one in flight and one to follow. */
+    private final SyncQueue queue = new SyncQueue();
 
     /**
      * Serialises syncs: the request-sync executor's, which waits for it, and
@@ -205,7 +201,7 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     private final TrafficCache cache;
 
     public JPAAnalyticsManagerImpl(Weblogger weblogger, JPAPersistenceStrategy strategy, AnalyticsService service) {
-        this(weblogger, strategy, service, inBackgroundOf(weblogger), Clock.systemUTC(),
+        this(weblogger, strategy, service, BackgroundTasks.inBackgroundOf(weblogger), Clock.systemUTC(),
                 WebloggerRuntimeConfig::getAbsoluteContextURL, DiscoverySettings::windowDays);
     }
 
@@ -219,11 +215,6 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
         this.siteUrl = siteUrl;
         this.windowDays = windowDays;
         this.cache = new TrafficCache(strategy);
-    }
-
-    /** The tier's background pool; resolved per task, so the lazy {@code Weblogger} is not touched at construction. */
-    private static Executor inBackgroundOf(Weblogger weblogger) {
-        return task -> weblogger.getThreadManager().background().execute(task);
     }
 
     // ------------------------------------------------------------ startup
@@ -279,19 +270,8 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
         if (!service.isConfigured() || Thread.currentThread().equals(syncing)) {
             return;
         }
-        while (true) {
-            int state = runState.get();
-            if (state == QUEUED) {
-                return;
-            }
-            if (state == RUNNING) {
-                if (runState.compareAndSet(RUNNING, QUEUED)) {
-                    return;
-                }
-            } else if (runState.compareAndSet(IDLE, RUNNING)) {
-                schedule();
-                return;
-            }
+        if (queue.request()) {
+            schedule();
         }
     }
 
@@ -302,40 +282,11 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
      */
     private void schedule() {
         try {
-            background.execute(this::drain);
+            background.execute(() -> queue.drain(this::runOnce));
         } catch (RuntimeException e) {
-            runState.set(IDLE);
+            queue.abandon();
             log.warn("Analytics could not schedule a sync; the scheduled one will run it", e);
         }
-    }
-
-    /**
-     * Runs syncs until no request is queued. Only this leaves QUEUED. A sync
-     * that throws an Error ends the drain with the state reset to IDLE, which
-     * drops a request queued behind it; the next request or the scheduled
-     * sync picks its change up.
-     */
-    private void drain() {
-        boolean drained = false;
-        try {
-            do {
-                runOnce();
-            } while (anotherRun());
-            drained = true;
-        } finally {
-            if (!drained) {
-                runState.set(IDLE);
-            }
-        }
-    }
-
-    private boolean anotherRun() {
-        if (runState.compareAndSet(RUNNING, IDLE)) {
-            return false;
-        }
-        // QUEUED: a request came in during the run; it becomes the run in flight
-        runState.set(RUNNING);
-        return true;
     }
 
     /**
@@ -456,7 +407,7 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
             lastRead = clock.instant();
         }
         lastReadError = run.failureSummary();
-        publishRead(run.answered ? Boolean.TRUE : run.up == null ? reachable : run.up);
+        publishRead(run.answered ? Boolean.TRUE : run.pingedUp(reachable));
     }
 
     /**
@@ -572,6 +523,11 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
         int succeeded;
         int failed;
         String firstFailure;
+
+        /** The reachability to publish when nothing answered: the ping's verdict if there was one, else {@code unknown}. */
+        Boolean pingedUp(Boolean unknown) {
+            return up == null ? unknown : up;
+        }
 
         void record(String handle, String error) {
             if (error == null) {
@@ -906,14 +862,14 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     public BlogTraffic getBlogTraffic(String weblogId, String periodKey) {
         Period period = Period.of(periodKey);
         if (!service.isConfigured()) {
-            return new BlogTraffic(TrafficState.NOT_CONFIGURED, null, null, null, null, null, null, null);
+            return BlogTraffic.notConfigured();
         }
         String failure = readFailures.get(weblogId);
         AnalyticsSite site = cache.site(weblogId);
         String error = failure != null || site == null ? failure : site.getLastError();
         AnalyticsSummary summary = cache.summary(weblogId, period.key());
         if (summary == null) {
-            return new BlogTraffic(TrafficState.NO_DATA, null, null, null, null, null, null, error);
+            return BlogTraffic.noData(error);
         }
         TrafficState state;
         if (failure != null) {
@@ -934,12 +890,12 @@ public class JPAAnalyticsManagerImpl implements AnalyticsManager {
     public SiteTraffic getSiteTraffic(String periodKey) {
         Period period = Period.of(periodKey);
         if (!service.isConfigured()) {
-            return new SiteTraffic(TrafficState.NOT_CONFIGURED, null, null, 0, 0, null, null);
+            return SiteTraffic.notConfigured();
         }
         List<AnalyticsSummary> summaries = cache.summaries(period.key());
         List<BlogRow> unread = unreadRows(summaries);
         if (summaries.isEmpty()) {
-            return new SiteTraffic(TrafficState.NO_DATA, null, unread, 0, 0, null, null);
+            return SiteTraffic.noData(unread);
         }
         Map<String, String> failures = readFailures;
         return cache.siteTraffic(summaries, unread, period, longerThan(period), (Collection<String> ids) ->

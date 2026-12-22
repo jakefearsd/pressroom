@@ -128,7 +128,7 @@ public class DatabaseInstaller {
 
     /**
      * Create the schema by applying every migration. Identical in effect to
-     * {@link #upgradeDatabase(boolean)} -- with migrations there is no
+     * {@link #upgradeDatabase()} -- with migrations there is no
      * meaningful difference between creating and upgrading, both just apply
      * whatever is pending.
      */
@@ -139,13 +139,8 @@ public class DatabaseInstaller {
 
     /**
      * Apply any pending migrations.
-     *
-     * @param runScripts retained for API compatibility with callers that
-     *                   distinguish "manual" from "auto" installation. Schema
-     *                   changes now live entirely in SQL migrations, so there
-     *                   is no script-free upgrade path and this is ignored.
      */
-    public void upgradeDatabase(boolean runScripts) throws StartupException {
+    public void upgradeDatabase() throws StartupException {
         applyPendingMigrations();
     }
 

@@ -30,7 +30,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 /**
  * What a category name, description and removal must satisfy, shared by the
  * category screens and the category API (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 3). The rules touch no
+ * 2026-11-20-jsp-rules-and-view-models-design). The rules touch no
  * screen: each returns a {@link RuleViolation}, or null when the value passes,
  * and the screen or the API turns it into its own answer. The API keeps its
  * own required/blank handling (a missing name on create is {@code

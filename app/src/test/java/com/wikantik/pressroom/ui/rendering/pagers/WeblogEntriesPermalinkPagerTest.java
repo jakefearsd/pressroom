@@ -35,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -146,6 +148,31 @@ class WeblogEntriesPermalinkPagerTest extends EntriesPagerTestSupport {
                     "The oldest entry has nothing before it");
             assertNull(pager.getPrevName());
         });
+    }
+
+    @Test
+    void anAbsentNeighbourIsLookedUpOnceNotOnEveryCall() throws Exception {
+        // The first and last post have no neighbour on one side; "no neighbour" is an answer
+        // too, so the pager must remember it rather than repeat the query on each call.
+        when(entryManager.getWeblogEntryByAnchor(any(), anyString()))
+                .thenReturn(entry("hello", "Hello", PUBLISHED_AT,
+                        WeblogEntry.PubStatus.PUBLISHED));
+        when(entryManager.getNextEntry(any(), any(), any())).thenReturn(null);
+        when(entryManager.getPreviousEntry(any(), any(), any())).thenReturn(null);
+
+        withRuntimeConfig(() -> {
+            WeblogEntriesPermalinkPager pager = pager("hello");
+
+            pager.getNextLink();
+            pager.getNextName();
+            pager.getNextEntry();
+            pager.getPrevLink();
+            pager.getPrevName();
+            pager.getPrevEntry();
+        });
+
+        verify(entryManager, times(1)).getNextEntry(any(), any(), any());
+        verify(entryManager, times(1)).getPreviousEntry(any(), any(), any());
     }
 
     @Test

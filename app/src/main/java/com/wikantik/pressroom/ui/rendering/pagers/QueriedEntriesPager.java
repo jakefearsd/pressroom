@@ -19,11 +19,17 @@
 
 package com.wikantik.pressroom.ui.rendering.pagers;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.pojos.EntryOrder;
+import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 
@@ -62,6 +68,72 @@ abstract class QueriedEntriesPager extends AbstractWeblogEntriesPager {
             }
         }
         return entries;
+    }
+
+    private boolean oldestFirst() {
+        return weblog.entryOrder() == EntryOrder.OLDEST;
+    }
+
+    /**
+     * An empty day map keyed in the blog's own order: newest day first by
+     * default, oldest day first when the blog is set to {@code OLDEST}. The
+     * subclasses create their entries map here so the day headings and the
+     * query's sort order always agree.
+     */
+    private <V> Map<Date, V> newDayMap() {
+        return oldestFirst() ? new TreeMap<>() : new TreeMap<>(Collections.reverseOrder());
+    }
+
+    /**
+     * Runs the entry search described by {@code wesc} and wraps the results
+     * into {@code target}, the same way for every subclass. The caller has
+     * already set whatever date range applies -- day, month, or none at all
+     * for the latest pager -- since that part is the one thing that
+     * genuinely differs between them. Returns whether more entries exist
+     * beyond what was requested.
+     *
+     * <p>{@code target} is filled in place, so it keeps whatever entries were
+     * added before a failure part-way through; the caller logs the failure.
+     */
+    private boolean queryEntries(WeblogEntrySearchCriteria wesc,
+            Map<Date, List<WeblogEntryWrapper>> target) throws WebloggerException {
+
+        wesc.setWeblog(weblog);
+        wesc.setCatName(catName);
+        wesc.setTags(tags);
+        wesc.setStatus(WeblogEntry.PubStatus.PUBLISHED);
+        wesc.setLocale(locale);
+        wesc.setOffset(offset);
+        wesc.setMaxResults(length + 1);
+        wesc.setSortOrder(oldestFirst()
+                ? WeblogEntrySearchCriteria.SortOrder.ASCENDING
+                : WeblogEntrySearchCriteria.SortOrder.DESCENDING);
+        Map<Date, List<WeblogEntry>> mmap =
+                weblogger.getWeblogEntryManager().getWeblogEntryObjectMap(wesc);
+
+        boolean moreEntries = false;
+
+        // need to wrap pojos
+        int count = 0;
+        for (Map.Entry<Date, List<WeblogEntry>> entry : mmap.entrySet()) {
+            // now we need to go through each entry in a day and wrap
+            List<WeblogEntryWrapper> wrapped = new ArrayList<>();
+            List<WeblogEntry> unwrapped = entry.getValue();
+            for (int i = 0; i < unwrapped.size(); i++) {
+                if (count++ < length) {
+                    wrapped.add(i, WeblogEntryWrapper.wrap(unwrapped.get(i), urlStrategy, weblogger));
+                } else {
+                    moreEntries = true;
+                }
+            }
+
+            // done with that day, put it in the map
+            if (!wrapped.isEmpty()) {
+                target.put(entry.getKey(), wrapped);
+            }
+        }
+
+        return moreEntries;
     }
 
     @Override

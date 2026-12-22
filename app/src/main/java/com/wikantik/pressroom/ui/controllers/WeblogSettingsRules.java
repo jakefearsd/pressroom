@@ -21,7 +21,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -41,14 +40,14 @@ import com.wikantik.pressroom.pojos.SiteSettings;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
-import com.wikantik.pressroom.ui.controllers.util.UIUtils;
+import com.wikantik.pressroom.ui.controllers.util.LocaleAndTimeZoneChoices;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The rules a weblog's settings must satisfy: one home for the settings form
- * ({@code WeblogConfigController}) and {@code PATCH /api/v1/weblogs/{handle}},
+ * and {@code PATCH /api/v1/weblogs/{handle}},
  * so the two cannot drift. Each rule judges the settings as they will be
  * after the change. A {@link Violation} names every field its rule involves:
  * the form marks the first, and the API reports a violation only when its
@@ -81,8 +80,7 @@ public final class WeblogSettingsRules {
      * one the form marks; {@code labelKey} and {@code max} are set only for a
      * too-long value, whose message takes the field's label and the limit.
      * {@code detail} is the API's English, and {@code reason} with {@code
-     * args} what the API keys it by (spec 2026-11-20-api-contract-design,
-     * Task 3): each reason is one meaning, its args the values its text
+     * args} what the API keys it by (spec 2026-11-20-api-contract-design): each reason is one meaning, its args the values its text
      * names, as they read in {@code detail}.
      */
     public record Violation(List<String> fields, String messageKey, String labelKey, Integer max,
@@ -141,12 +139,12 @@ public final class WeblogSettingsRules {
         // Blank is refused too: stored blank, a locale reads as the server's default
         // and a time zone as GMT, so the blog would change silently.
         String locale = StringUtils.trimToNull(bean.getLocale());
-        if (locale == null || UIUtils.getLocales().stream().map(Locale::toString).noneMatch(locale::equals)) {
+        if (!LocaleAndTimeZoneChoices.offersLocale(locale)) {
             found.add(simple("locale", "websiteSettings.locale.invalid",
                     "locale must be one the settings form offers, for example en_US.", Reason.LOCALE_INVALID));
         }
         String zone = StringUtils.trimToNull(bean.getTimeZone());
-        if (zone == null || !UIUtils.getTimeZones().contains(zone)) {
+        if (!LocaleAndTimeZoneChoices.offersTimeZone(zone)) {
             found.add(simple("timeZone", "websiteSettings.timeZone.invalid",
                     "timeZone must be a time zone id, for example Europe/Berlin.", Reason.TIME_ZONE_INVALID));
         }

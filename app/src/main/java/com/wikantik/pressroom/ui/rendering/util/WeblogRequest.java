@@ -203,14 +203,9 @@ public class WeblogRequest extends ParsedRequest {
     
     
     /**
-     * Accepts the same handles the business tier does.
-     *
-     * <p>This used to be {@code StringUtils.isAlphanumeric}, while
-     * {@code JPAWeblogManagerImpl.isAlphanumeric} - whose javadoc reads "Returns
-     * true if alphanumeric or '_'" - permits an underscore. A weblog whose handle
-     * contained one could therefore be created and stored, yet every public URL
-     * for it answered 404 forever. Widening the parser to match storage can only
-     * make more weblogs reachable; it cannot break one that already worked.
+     * Whether the path segment could be a weblog's handle: letters, digits and
+     * underscores. It must admit every handle a weblog may be stored with; one
+     * refused here answers 404 at every public URL, however valid the weblog.
      */
     private static boolean isValidWeblogHandle(String handle) {
         if (StringUtils.isEmpty(handle)) {

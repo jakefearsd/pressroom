@@ -37,14 +37,20 @@ public class GenericThrottle {
     
     private static final Logger log = LoggerFactory.getLogger(GenericThrottle.class);
     
-    // threshold and interval to determine who is abusive
+    /** The most hits a client may make within one interval. */
     private int threshold = 1;
+
+    /** How long a client's hits are counted together, in milliseconds. */
     private int interval;
     
-    // a cache to maintain the data
+    /** Client id to its hits in the current interval. */
     Cache clientHistoryCache;
     
-    
+    /**
+     * @param thresh the most hits allowed within an interval; a negative one is ignored, leaving 1
+     * @param inter the interval in milliseconds
+     * @param maxEntries how many clients to remember; the least recently seen is forgotten first
+     */
     public GenericThrottle(int thresh, int inter, int maxEntries) {
         
         // threshold can't be negative, that would mean everyone is abusive
@@ -68,13 +74,22 @@ public class GenericThrottle {
         Map<String,String> cacheProps = new HashMap<>();
         cacheProps.put("id", "throttle");
         cacheProps.put("size", String.valueOf(size));
-        cacheProps.put("timeout", String.valueOf(this.interval));
+        cacheProps.put("timeout", String.valueOf(cacheSeconds(this.interval)));
         
         // get cache instance.  handler is null cuz we don't want to register it
         this.clientHistoryCache = CacheManager.constructCache(null, cacheProps);
     }
     
     
+    /**
+     * The interval as the cache takes it, in whole seconds. Rounded up: the
+     * cache must not forget a client before its interval is over, which each
+     * entry times for itself in milliseconds.
+     */
+    static int cacheSeconds(int intervalMillis) {
+        return Math.ceilDiv(intervalMillis, PressroomConstants.SEC_IN_MS);
+    }
+
     /**
      * Process a new hit from the client.
      *

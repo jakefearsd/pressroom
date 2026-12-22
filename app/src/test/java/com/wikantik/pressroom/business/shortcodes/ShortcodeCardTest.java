@@ -149,7 +149,8 @@ class ShortcodeCardTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 seen.add(name);
                 return "rendered";
             }

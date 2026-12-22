@@ -34,7 +34,7 @@ import java.util.List;
  * Whether the request comes from an editor of a weblog, for the raw rendering
  * servlets that sit outside PressroomHandlerInterceptor and so check for
  * themselves: private media (MediaResourceServlet), the authoring preview
- * of unpublished drafts (PreviewServlet; code review, 2026-11-03) and the
+ * of unpublished drafts (PreviewServlet) and the
  * page cache's {@code ?skipCache} (PageServlet).
  */
 final class WeblogEditors {

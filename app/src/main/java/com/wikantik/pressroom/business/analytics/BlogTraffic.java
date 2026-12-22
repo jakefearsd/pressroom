@@ -64,6 +64,16 @@ public record BlogTraffic(TrafficState state, Instant asOf, Summary current, Sum
         breakdowns = breakdowns == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(breakdowns));
     }
 
+    /** Analytics is not configured: no snapshot, no error. */
+    public static BlogTraffic notConfigured() {
+        return new BlogTraffic(TrafficState.NOT_CONFIGURED, null, null, null, null, null, null, null);
+    }
+
+    /** Configured, but this blog has no snapshot yet; {@code lastError} is why its last read failed, or null. */
+    public static BlogTraffic noData(String lastError) {
+        return new BlogTraffic(TrafficState.NO_DATA, null, null, null, null, null, null, lastError);
+    }
+
     /**
      * One recorded path. A path that is not an entry still counts toward the
      * blog's totals: it keeps its raw path, and {@code entryId} and

@@ -426,6 +426,26 @@ class JPAWeblogEntryManagerBranchesTest {
         }
     }
 
+    /** An underscore is legal in a tag and a wildcard in LIKE; so is a percent sign typed in a prefix. */
+    @Test
+    void aTagPrefixIsTakenLiterally() throws Exception {
+        WeblogCategory cat = TestUtils.getManagedWebsite(weblog).getWeblogCategories().iterator().next();
+        WeblogEntry tagged = TestUtils.setupWeblogEntry("embprefix", cat, PubStatus.PUBLISHED, weblog, user);
+        tagged = TestUtils.getManagedWeblogEntry(tagged);
+        tagged.setTagsAsString("em_one emxtwo");
+        entries.saveWeblogEntry(tagged);
+        TestUtils.endSession(true);
+        try {
+            Weblog w = TestUtils.getManagedWebsite(weblog);
+            assertEquals(List.of("em_one"),
+                    entries.getTags(w, null, "em_", 0, -1).stream().map(t -> t.getName()).toList());
+            assertTrue(entries.getTags(w, null, "%", 0, -1).isEmpty(), "no tag starts with a percent sign");
+        } finally {
+            TestUtils.teardownWeblogEntry(tagged.getId());
+            TestUtils.endSession(true);
+        }
+    }
+
     @Test
     void anEntryAttributeCanBeRemovedWithoutTouchingTheOthers() throws Exception {
         WeblogCategory cat = TestUtils.getManagedWebsite(weblog).getWeblogCategories().iterator().next();

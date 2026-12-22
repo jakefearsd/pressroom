@@ -142,7 +142,7 @@ public final class SeoBody {
         if (h1s.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(BODY_H1, EntrySeoChecks.WARNING, (h1s.size() == 1 ? "The body has an h1 "
+        findings.add(Finding.of(BODY_H1, EntrySeoChecks.Severity.WARNING, (h1s.size() == 1 ? "The body has an h1 "
                 + "heading, " : "The body has " + h1s.size() + " h1 headings, ") + EntrySeoChecks.named(h1s)
                 + "; the theme already shows the entry title as the page's h1. Start the body's headings at "
                 + "h2 (## in Markdown)."));
@@ -163,7 +163,7 @@ public final class SeoBody {
         if (skips.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(HEADING_SKIP, EntrySeoChecks.INFO, (skips.size() == 1 ? "A heading skips a "
+        findings.add(Finding.of(HEADING_SKIP, EntrySeoChecks.Severity.INFO, (skips.size() == 1 ? "A heading skips a "
                 + "level: " : skips.size() + " headings skip a level: ") + EntrySeoChecks.named(skips)
                 + ". Go down one level at a time, so the outline has no gaps."));
     }
@@ -185,7 +185,7 @@ public final class SeoBody {
         if (undescribed.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(IMAGE_ALT_MISSING, EntrySeoChecks.WARNING, (undescribed.size() == 1
+        findings.add(Finding.of(IMAGE_ALT_MISSING, EntrySeoChecks.Severity.WARNING, (undescribed.size() == 1
                 ? "1 image has" : undescribed.size() + " images have") + " no alt text, or only a file name: "
                 + EntrySeoChecks.named(undescribed) + ". Describe each one: in Markdown ![what it shows](url); "
                 + "for a media file, its alt text or the [image] caption. Write alt=\"\" for a purely decorative "
@@ -212,7 +212,7 @@ public final class SeoBody {
         if (placements.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(IMAGE_NOT_RESPONSIVE, EntrySeoChecks.WARNING, (placements.size() == 1
+        findings.add(Finding.of(IMAGE_NOT_RESPONSIVE, EntrySeoChecks.Severity.WARNING, (placements.size() == 1
                 ? "1 image of this weblog is" : placements.size() + " images of this weblog are") + " placed "
                 + "with a plain img, so every reader downloads the full-size file. Place "
                 + (placements.size() == 1 ? "it" : "each") + " with " + EntrySeoChecks.named(placements)
@@ -239,7 +239,7 @@ public final class SeoBody {
         if (count == 0) {
             return;
         }
-        findings.add(Finding.of(IMAGE_HOTLINKED, EntrySeoChecks.WARNING, (count == 1 ? "1 image is" : count
+        findings.add(Finding.of(IMAGE_HOTLINKED, EntrySeoChecks.Severity.WARNING, (count == 1 ? "1 image is" : count
                 + " images are") + " loaded from " + (hosts.size() == 1 ? "another site" : "other sites") + " ("
                 + EntrySeoChecks.named(List.copyOf(hosts)) + "), so readers get no resized or WebP copy and the "
                 + "picture breaks when that site moves it. Import " + (count == 1 ? "it" : "each") + " into this "
@@ -356,7 +356,7 @@ public final class SeoBody {
         if (broken.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(FRAGMENT_LINK_BROKEN, EntrySeoChecks.WARNING, (broken.size() == 1
+        findings.add(Finding.of(FRAGMENT_LINK_BROKEN, EntrySeoChecks.Severity.WARNING, (broken.size() == 1
                 ? "1 link points" : broken.size() + " links point") + " at a part of this entry that does not "
                 + "exist: " + EntrySeoChecks.named(broken) + ". No element in the body has that id; a Markdown "
                 + "heading's id is its text in lower case with hyphens for spaces (## Ferry times is "
@@ -374,7 +374,7 @@ public final class SeoBody {
         if (broken.isEmpty()) {
             return;
         }
-        findings.add(Finding.of(ENTRY_LINK_BROKEN, EntrySeoChecks.WARNING, (broken.size() == 1
+        findings.add(Finding.of(ENTRY_LINK_BROKEN, EntrySeoChecks.Severity.WARNING, (broken.size() == 1
                 ? "1 link points" : broken.size() + " links point") + " at an entry of this weblog that is not "
                 + "published: " + EntrySeoChecks.named(broken) + ". Readers get a page that is not found; "
                 + "correct the anchor, or publish that entry."));

@@ -19,6 +19,7 @@
 package com.wikantik.pressroom.business.related;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.BackgroundTasks;
 import com.wikantik.pressroom.business.UnitOfWork;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
@@ -147,7 +148,7 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     private Map<String, Text> texts = Map.of();
 
     public JPARelatedPostsManagerImpl(Weblogger weblogger, JPAPersistenceStrategy strategy, SimilarityScorer scorer) {
-        this(weblogger, strategy, scorer, searchableText(weblogger), inBackgroundOf(weblogger),
+        this(weblogger, strategy, scorer, searchableText(weblogger), BackgroundTasks.inBackgroundOf(weblogger),
                 () -> weblogger.getDiscoveryManager().refresh());
     }
 
@@ -169,11 +170,6 @@ public class JPARelatedPostsManagerImpl implements RelatedPostsManager {
     /** The search index's text rule, rendered uncached; resolved per post, so the lazy facade is not touched here. */
     static Function<WeblogEntry, String> searchableText(Weblogger weblogger) {
         return entry -> SearchableText.of(entry, weblogger.getEntryRenderer());
-    }
-
-    /** The tier's background pool; resolved per task, so the lazy {@code Weblogger} is not touched at construction. */
-    private static Executor inBackgroundOf(Weblogger weblogger) {
-        return task -> weblogger.getThreadManager().background().execute(task);
     }
 
     // ------------------------------------------------------------ matching

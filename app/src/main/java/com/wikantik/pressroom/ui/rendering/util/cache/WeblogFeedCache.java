@@ -101,7 +101,7 @@ public final class WeblogFeedCache extends LazyExpiringRenderCache {
         if(feedRequest.getPage() > 0) {
             // ?page=N is a different list of entries (FeedModel pages by it);
             // without it an anonymous ?page=9999 cached an empty feed over the
-            // real one (code review, 2026-11-03)
+            // real one
             key.append("/page=").append(feedRequest.getPage());
         }
 

@@ -41,8 +41,8 @@ import com.wikantik.pressroom.config.WebloggerConfig;
  * type is "auto", otherwise does nothing.
  *
  * <p>Whether the tier is bootstrapped is asked of the {@link WebloggerProvider}
- * this filter is constructed with (a bean in {@code ServletRegistrationConfig};
- * DI wave, plan Task 6b) rather than the static locator.
+ * this filter is constructed with (a bean in {@code ServletRegistrationConfig})
+ * rather than the static locator.
  */
 public class BootstrapFilter implements Filter {
     private ServletContext context;

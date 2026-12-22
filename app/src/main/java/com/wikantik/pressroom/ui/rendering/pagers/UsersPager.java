@@ -20,7 +20,6 @@ package com.wikantik.pressroom.ui.rendering.pagers;
 
 import com.wikantik.pressroom.WebloggerException;
 import java.util.List;
-import java.util.Map;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.UserManager;
@@ -31,17 +30,7 @@ import com.wikantik.pressroom.pojos.wrapper.UserWrapper;
 /**
  * Paging through a collection of users.
  */
-public class UsersPager extends AbstractPager<UserWrapper> {
-    
-    
-    /** The business tier this pager queries; handed in by the model that built it. */
-    private final Weblogger weblogger;
-
-    private String letter;
-    
-    // collection for the pager
-    
-    // are there more items?
+public class UsersPager extends AbstractLetterPager<UserWrapper> {
     
     
     public UsersPager(
@@ -53,9 +42,7 @@ public class UsersPager extends AbstractPager<UserWrapper> {
             int            page,
             int            length) {
         
-        super(strat, baseUrl, page, length);
-        this.weblogger = weblogger;
-        
+        super(strat, weblogger, baseUrl, null, page, length);
         
         // initialize the collection
         getItems();
@@ -72,23 +59,10 @@ public class UsersPager extends AbstractPager<UserWrapper> {
             int            page,
             int            length) {
         
-        super(strat, baseUrl, page, length);
-        this.weblogger = weblogger;
-        
-        this.letter = letter;
+        super(strat, weblogger, baseUrl, letter, page, length);
         
         // initialize the collection
         getItems();
-    }
-    
-    
-    /**
-     * A letter-filtered listing has to carry the letter across pages, or page
-     * two of "starting with B" silently becomes page two of everything.
-     */
-    @Override
-    protected Map<String, String> linkParams() {
-        return letter == null ? Map.of() : Map.of("letter", letter);
     }
     
     

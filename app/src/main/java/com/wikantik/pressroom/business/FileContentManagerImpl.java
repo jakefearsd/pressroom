@@ -220,22 +220,25 @@ public class FileContentManagerImpl implements FileContentManager {
     @Override
     public boolean overQuota(Weblog weblog) {
 
-        String maxDir = WebloggerRuntimeConfig
-                .getProperty("uploads.dir.maxsize");
+        long maxDirBytes = quotaBytes(quotaMegabytes());
+        return usedBytes(weblog) > maxDirBytes;
+    }
 
-        // maxDirSize in megabytes
-        BigDecimal maxDirSize = new BigDecimal(maxDir);
+    /** The per-weblog upload quota, in megabytes, as configured ({@code uploads.dir.maxsize}). */
+    private static BigDecimal quotaMegabytes() {
+        return new BigDecimal(WebloggerRuntimeConfig.getProperty("uploads.dir.maxsize"));
+    }
 
-        long maxDirBytes = (long) (PressroomConstants.ONE_MB_IN_BYTES * maxDirSize
-                .doubleValue());
+    private static long quotaBytes(BigDecimal megabytes) {
+        return (long) (PressroomConstants.ONE_MB_IN_BYTES * megabytes.doubleValue());
+    }
 
+    /** What the weblog's uploads directory holds that counts against its quota. */
+    private long usedBytes(Weblog weblog) {
         try {
-            File storageDirectory = this.getRealFile(weblog, null);
-            long weblogDirSize = this.getDirSize(storageDirectory, true);
-
-            return weblogDirSize > maxDirBytes;
+            return getDirSize(getRealFile(weblog, null));
         } catch (FileNotFoundException | FilePathException ex) {
-            // shouldn't ever happen, this means user's uploads dir is bad
+            // shouldn't ever happen: it means the weblog's uploads dir is bad
             throw new IllegalStateException("The uploads directory of weblog "
                     + weblog.getHandle() + " is unusable", ex);
         }
@@ -299,22 +302,10 @@ public class FileContentManagerImpl implements FileContentManager {
         }
 
         // third check, does file cause weblog to exceed quota?
-        BigDecimal maxDirMB = new BigDecimal(
-                WebloggerRuntimeConfig.getProperty("uploads.dir.maxsize"));
-        long maxDirBytes = (long) (PressroomConstants.ONE_MB_IN_BYTES * maxDirMB
-                .doubleValue());
-        try {
-            File storageDirectory = this.getRealFile(weblog, null);
-            long userDirSize = getDirSize(storageDirectory, true);
-            if (userDirSize - reclaimed + size > maxDirBytes) {
-                messages.addError("error.upload.dirmax", maxDirMB.toString());
-                return false;
-            }
-        } catch (FileNotFoundException | FilePathException ex) {
-            // shouldn't ever happen, means the weblogs uploads dir is bad
-            // somehow
-            throw new IllegalStateException("The uploads directory of weblog "
-                    + weblog.getHandle() + " is unusable", ex);
+        BigDecimal maxDirMB = quotaMegabytes();
+        if (usedBytes(weblog) - reclaimed + size > quotaBytes(maxDirMB)) {
+            messages.addError("error.upload.dirmax", maxDirMB.toString());
+            return false;
         }
 
         // fourth check, is upload type allowed?
@@ -336,15 +327,13 @@ public class FileContentManagerImpl implements FileContentManager {
     }
 
     /**
-     * Get the size in bytes of given directory.
-     *
-     * Optionally works recursively counting subdirectories if they exist.
+     * The size in bytes of the directory and everything below it.
      * Responsive-image rendition siblings ({@code <id>_480}, {@code
      * <id>_480.webp}, etc. -- see {@link RenditionSupport}) are excluded so
      * that generating them never counts against a user's upload quota; only
      * files the user actually uploaded count.
      */
-    private long getDirSize(File dir, boolean recurse) {
+    private long getDirSize(File dir) {
         if (!dir.exists() || !dir.isDirectory() || !dir.canRead()) {
             return 0;
         }
@@ -355,10 +344,7 @@ public class FileContentManagerImpl implements FileContentManager {
         long size = 0;
         for (File file : files) {
             if (file.isDirectory()) {
-                if (recurse) {
-                    // count a subdirectory
-                    size += getDirSize(file, recurse);
-                }
+                size += getDirSize(file);
             } else if (!RenditionSupport.isRenditionFileName(file.getName())) {
                 size += file.length();
             }

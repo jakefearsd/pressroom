@@ -176,7 +176,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
 
     @Override
     public String getHomeLink() {
-        return createURL(0, 0, weblog, locale, pageLink, null, null, catName, tags);
+        return linkTo(null, null, 0);
     }
 
     @Override
@@ -187,7 +187,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
     @Override
     public String getNextLink() {
         if (hasMoreEntries()) {
-            return createURL(page, 1, weblog, locale, pageLink, null, dateString, catName, tags);
+            return linkTo(null, dateString, page + 1);
         }
         return null;
     }
@@ -203,7 +203,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
     @Override
     public String getPrevLink() {
         if (page > 0) {
-            return createURL(page, -1, weblog, locale, pageLink, null, dateString, catName, tags);
+            return linkTo(null, dateString, page - 1);
         }
         return null;
     }
@@ -240,8 +240,7 @@ public class WeblogEntriesPeriodPager extends QueriedEntriesPager {
         if (target == null) {
             return null;
         }
-        return createURL(0, 0, weblog, locale, pageLink, null,
-                period.format(target, weblog.getTimeZoneInstance()), catName, tags);
+        return linkTo(null, period.format(target, weblog.getTimeZoneInstance()), 0);
     }
 
     private String named(String messageKey, Date date) {

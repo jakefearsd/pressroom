@@ -31,7 +31,7 @@ import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
  * business tier is up, which is why it takes the {@link WebloggerProvider} and
  * asks {@code isBootstrapped()} before touching the {@link VirtualHostRegistry}
  * on the (lazy) facade -- pre-bootstrap the answer is "no custom host", never
- * an attempt to build the tier (DI wave, plan Task 6b).
+ * an attempt to build the tier.
  */
 public class ControlPlaneHostFilter implements Filter {
 

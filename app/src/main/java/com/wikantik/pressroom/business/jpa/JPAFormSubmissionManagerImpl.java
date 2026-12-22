@@ -76,7 +76,7 @@ public class JPAFormSubmissionManagerImpl implements FormSubmissionManager {
 
     @Override
     public FormSubmission get(String id) throws WebloggerException {
-        return (FormSubmission) strategy.load(FormSubmission.class, id);
+        return strategy.load(FormSubmission.class, id);
     }
 
     @Override

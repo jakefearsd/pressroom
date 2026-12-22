@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>{@link #write(HttpServletRequest, HttpServletResponse, ApiException)}
  * renders the problem's keyed text in the caller's {@code Accept-Language},
  * exactly as {@code ApiExceptionHandler} does (spec
- * 2026-11-20-api-contract-design, Task 3).
+ * 2026-11-20-api-contract-design).
  */
 public class ApiProblemWriter {
 

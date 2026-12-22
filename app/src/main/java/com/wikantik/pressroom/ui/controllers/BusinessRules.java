@@ -41,7 +41,7 @@ import com.wikantik.pressroom.util.cache.CacheManager;
  * settings form so all of them refuse the same inputs. The record's rules
  * ({@link #problems}, {@link #apply}, {@link #invalidateUsers}) moved here
  * from the Businesses screen's controller (spec
- * 2026-11-20-api-gap-resources-design, Task 5). Everything here ends up in schema.org JSON-LD or an anchor on a
+ * 2026-11-20-api-gap-resources-design). Everything here ends up in schema.org JSON-LD or an anchor on a
  * public page, so a value that fails is refused rather than cleaned up.
  */
 public final class BusinessRules {

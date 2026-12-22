@@ -190,7 +190,7 @@ public final class MediaDtos {
      * has never seen) is {@code "error"}.
      *
      * <p>Delegates to {@link MediaUploads#refusal} -- the mapping is shared
-     * with the editor's session upload endpoint (Task A6) and lives in
+     * with the admin app's session upload endpoint and lives in
      * {@code ui.controllers} rather than here so both callers see exactly
      * one implementation. See {@code MediaUploads}'s class javadoc for why
      * the dependency points this direction and not the other.
@@ -231,18 +231,17 @@ public final class MediaDtos {
 
     /**
      * Whitespace-only counts as missing, matching the renderer's fallback to
-     * the filename and the admin UI's own marker ({@code MediaFileView.jsp}
-     * uses {@code fn:trim}) -- deliberately NOT EL's notion of {@code empty},
-     * which would report a whitespace-only value as "described". Task 14's
-     * media audit endpoint consumes this exact definition, so there is
-     * exactly one definition of "missing" for both to share.
+     * the filename and the admin UI's own marker (it trims) -- deliberately NOT EL's notion of {@code empty},
+     * which would report a whitespace-only value as "described". The media
+     * audit endpoint consumes this exact definition, so there is exactly one
+     * definition of "missing" for both to share.
      */
     public static boolean isAltTextMissing(MediaFile file) {
         return StringUtils.isBlank(file.getAltText());
     }
 
     /**
-     * The admin UI's focal-point rule ({@code MediaFileBean.copyTo}): each
+     * The admin UI's focal-point rule: each
      * coordinate is a fraction of the image, 0 to 1, and a file has both or
      * neither. The UI clamps a dragged marker; a caller sending a number out
      * of range has made a mistake, so it is a 400, as an out-of-range latitude

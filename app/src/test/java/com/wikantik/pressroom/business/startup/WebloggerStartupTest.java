@@ -137,7 +137,7 @@ class WebloggerStartupTest {
         assertFalse(WebloggerStartup.isDatabaseCreationRequired());
         assertFalse(WebloggerStartup.isDatabaseUpgradeRequired());
         assertEquals(List.of("Database is up to date (" + migrations + " migrations applied)"),
-                WebloggerStartup.upgradeDatabase(false));
+                WebloggerStartup.upgradeDatabase());
     }
 
     @Test
@@ -177,7 +177,7 @@ class WebloggerStartupTest {
         setField("dbProvider", unreachable());
 
         StartupException failure = assertThrows(StartupException.class,
-                () -> WebloggerStartup.upgradeDatabase(true));
+                () -> WebloggerStartup.upgradeDatabase());
 
         assertEquals("Error applying database migrations", failure.getMessage());
         assertEquals(List.of("ERROR connecting to database to apply migrations"), failure.getStartupLog());

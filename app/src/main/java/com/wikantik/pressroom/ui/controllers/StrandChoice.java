@@ -28,7 +28,7 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 
 /**
  * The strand an entry is asked to join (spec
- * 2026-11-20-jsp-rules-and-view-models-design, Task 4), judged the same way
+ * 2026-11-20-jsp-rules-and-view-models-design), judged the same way
  * for the entry editor and the entries API: nothing to join when no strand
  * is named or the entry is already in it; otherwise the id must name one of
  * this blog's strand pages. Blank handling is the caller's: the editor's

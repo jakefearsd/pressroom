@@ -32,6 +32,8 @@ import org.apache.lucene.document.SortedDocValuesField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.util.BytesRef;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
@@ -46,6 +48,8 @@ import com.wikantik.pressroom.pojos.WeblogPage;
  * operation does not inherit writer code.
  */
 final class IndexDocuments {
+
+    private static final Logger log = LoggerFactory.getLogger(IndexDocuments.class);
 
     private IndexDocuments() {
     }
@@ -121,7 +125,7 @@ final class IndexDocuments {
 
         // keyword
         if (data.getPubTime() != null) {
-            // SearchOperation sorts results by date
+            // the range filter on the publish time (future-dated posts never show) reads this
             doc.add(new SortedDocValuesField(FieldConstants.PUBLISHED, new BytesRef(data.getPubTime().toString())));
             // the recency factor reads this one
             doc.add(new NumericDocValuesField(FieldConstants.PUBLISHED_NUM, data.getPubTime().getTime()));
@@ -168,5 +172,18 @@ final class IndexDocuments {
         doc.add(new TextField(FieldConstants.PAGE_CONTENT,
                 SearchableText.of(page, manager.weblogger().getEntryRenderer()), Field.Store.YES));
         return doc;
+    }
+
+    /**
+     * The page's document, or null (logged) when it cannot be built: one bad
+     * page is left out of the index and does not stop the others.
+     */
+    static Document pageOrNull(LuceneIndexManager manager, WeblogPage page) {
+        try {
+            return page(manager, page);
+        } catch (RuntimeException e) {
+            log.warn("Could not index page {}; it is left out of the index", page.getId(), e);
+            return null;
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -115,7 +116,8 @@ public class ApiScopeInterceptor implements HandlerInterceptor {
      * scope (see {@link WeblogScopeExempt}).
      */
     private static void checkWeblogScope(HttpServletRequest request, Object handler, String scopeWeblog) {
-        if (request.getAttribute("actionWeblog") instanceof Weblog weblog) {
+        Weblog weblog = ActionRequest.weblogOf(request);
+        if (weblog != null) {
             if (!scopeWeblog.equals(weblog.getHandle())) {
                 throw ApiException.weblogNotFound();
             }

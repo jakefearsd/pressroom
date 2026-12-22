@@ -20,7 +20,6 @@ package com.wikantik.pressroom.business.jpa;
 import java.sql.Timestamp;
 import java.util.Date;
 
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 
@@ -71,10 +70,8 @@ public class JPAUserTokenManagerImpl implements UserTokenManager {
         }
         TypedQuery<UserToken> query = strategy.getNamedQuery("UserToken.getByDigest", UserToken.class);
         query.setParameter(1, TokenGenerator.sha256Hex(rawToken));
-        UserToken token;
-        try {
-            token = query.getSingleResult();
-        } catch (NoResultException e) {
+        UserToken token = query.getSingleResultOrNull();
+        if (token == null) {
             return null;
         }
         if (token.getUsedAt() != null) {
@@ -113,13 +110,9 @@ public class JPAUserTokenManagerImpl implements UserTokenManager {
         }
         TypedQuery<UserToken> query = strategy.getNamedQuery("UserToken.getByDigest", UserToken.class);
         query.setParameter(1, digest);
-        try {
-            return query.getSingleResult().getUser();
-        } catch (NoResultException e) {
-            // Cannot happen -- the update above just touched this exact row --
-            // but a manager must not throw on a lookup miss.
-            return null;
-        }
+        UserToken token = query.getSingleResultOrNull();
+        // Never null in practice: the update above has just touched this row.
+        return token == null ? null : token.getUser();
     }
 
     @Override

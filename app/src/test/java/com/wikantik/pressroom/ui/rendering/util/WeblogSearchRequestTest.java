@@ -145,6 +145,13 @@ class WeblogSearchRequestTest {
     }
 
     @Test
+    void categoryParameterKeepsALiteralPlusSign() throws Exception {
+        // The container has already decoded ?cat=C%2B%2B to "C++"; decoding it again must
+        // not turn the pluses into spaces and narrow the search to a category that is not there.
+        assertEquals("C++", parse("/myblog", "cat", "C++").getWeblogCategoryName());
+    }
+
+    @Test
     void categoryFilterIsDecodedAndBlankValuesAreIgnored() throws Exception {
         assertEquals("Java Tips", parse("/myblog", "cat", "Java%20Tips").getWeblogCategoryName());
         assertNull(parse("/myblog", "cat", "  ").getWeblogCategoryName(),

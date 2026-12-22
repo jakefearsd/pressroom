@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.config.WebloggerConfig;
 
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import java.sql.Timestamp;
@@ -35,7 +34,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 
 import com.wikantik.pressroom.business.FileContentManager;
@@ -529,7 +527,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
     
     @Override
     public Weblog getWeblog(String id) throws WebloggerException {
-        return (Weblog) this.strategy.load(Weblog.class, id);
+        return this.strategy.load(Weblog.class, id);
     }
     
     @Override
@@ -555,11 +553,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         Weblog weblog = weblogByHandle.find(handle, key -> {
             TypedQuery<Weblog> query = strategy.getNamedQuery("Weblog.getByHandle", Weblog.class);
             query.setParameter(1, key);
-            try {
-                return query.getSingleResult();
-            } catch (NoResultException e) {
-                return null;
-            }
+            return query.getSingleResultOrNull();
         });
 
         if(weblog != null &&
@@ -614,11 +608,9 @@ public class JPAWeblogManagerImpl implements WeblogManager {
      */
     @Override
     public List<Weblog> getWeblogs(
-            Boolean enabled, Boolean active,
+            Boolean visible, Boolean active,
             Date startDate, Date endDate, int offset, int length) throws WebloggerException {
         
-        //if (endDate == null) endDate = new Date();
-                      
         JpqlParameters params = new JpqlParameters();
         // the site space is hidden from every listing, so there is always a
         // predicate for the WHERE keyword to introduce
@@ -629,7 +621,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         if (endDate != null) {
             query.append(" AND w.dateCreated < ").append(params.bind(new Timestamp(endDate.getTime())));
         }
-        params.andIf(query, " AND w.visible = ", enabled);
+        params.andIf(query, " AND w.visible = ", visible);
         params.andIf(query, " AND w.active = ", active);
         query.append(" ORDER BY w.dateCreated DESC, w.handle");
 
@@ -649,6 +641,11 @@ public class JPAWeblogManagerImpl implements WeblogManager {
         List<WeblogPermission> perms = pressroom.getUserManager().getWeblogPermissions(user);
         for (WeblogPermission perm : perms) {
             Weblog weblog = getWeblogByHandle(perm.getObjectId(), null);
+            if (weblog == null) {
+                log.warn("Ignoring a permission of {} on weblog {}, which does not exist",
+                        user.getUserName(), perm.getObjectId());
+                continue;
+            }
             if ((!enabledOnly || weblog.getVisible()) && BooleanUtils.isTrue(weblog.getActive())) {
                 weblogs.add(weblog);
             }
@@ -681,7 +678,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
             return null;
         }
         
-        return (WeblogTemplate)this.strategy.load(WeblogTemplate.class,id);
+        return this.strategy.load(WeblogTemplate.class,id);
     }
     
     /**
@@ -692,7 +689,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
     throws WebloggerException {
         
         if (weblog == null) {
-            throw new WebloggerException("userName is null");
+            throw new WebloggerException("weblog is null");
         }
 
         if (templateLink == null) {
@@ -703,11 +700,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
                 WeblogTemplate.class);
         query.setParameter(1, weblog);
         query.setParameter(2, templateLink);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return query.getSingleResultOrNull();
     }
     
     /**
@@ -731,7 +724,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
             return null;
         }
         if (knownId != null) {
-            WeblogTemplate template = (WeblogTemplate) strategy.load(WeblogTemplate.class, knownId);
+            WeblogTemplate template = strategy.load(WeblogTemplate.class, knownId);
             // A row deleted without a stamp move (none should be) is a miss,
             // never an answer.
             if (template != null && template.getAction() == action
@@ -744,12 +737,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
                 WeblogTemplate.class);
         query.setParameter(1, weblog);
         query.setParameter(2, action);
-        WeblogTemplate found;
-        try {
-            found = query.getSingleResult();
-        } catch (NoResultException e) {
-            found = null;
-        }
+        WeblogTemplate found = query.getSingleResultOrNull();
 
         Map<ComponentType, String> remembered = new EnumMap<>(ComponentType.class);
         if (known != null) {
@@ -779,11 +767,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
                 WeblogTemplate.class);
         query.setParameter(1, weblog);
         query.setParameter(2, templateName);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return query.getSingleResultOrNull();
     }
 
     /**
@@ -803,18 +787,7 @@ public class JPAWeblogManagerImpl implements WeblogManager {
     
     @Override
     public Map<String, Long> getWeblogHandleLetterMap() throws WebloggerException {
-        String lc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        Map<String, Long> results = new TreeMap<>();
-        TypedQuery<Long> query = strategy.getNamedQuery(
-                "Weblog.getCountByHandleLike", Long.class);
-        for (int i=0; i<26; i++) {
-            char currentChar = lc.charAt(i);
-            query.setParameter(1, currentChar + "%");
-            List<Long> row = query.getResultList();
-            Long count = row.get(0);
-            results.put(String.valueOf(currentChar), count);
-        }
-        return results;
+        return LetterIndex.counts(strategy.getNamedQuery("Weblog.getCountByHandleLike", Long.class));
     }
     
     @Override
@@ -822,13 +795,8 @@ public class JPAWeblogManagerImpl implements WeblogManager {
     throws WebloggerException {
         TypedQuery<Weblog> query = strategy.getNamedQuery(
                 "Weblog.getByLetterOrderByHandle", Weblog.class);
-        query.setParameter(1, letter + "%");
-        if (offset != 0) {
-            query.setFirstResult(offset);
-        }
-        if (length != -1) {
-            query.setMaxResults(length);
-        }
+        query.setParameter(1, LetterIndex.pattern(letter));
+        JpqlParameters.page(query, offset, length);
         return query.getResultList();
     }
     

@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * A weblog's members: who holds a role on it, as its Members page lists them (spec
- * {@code 2026-11-20-api-gap-resources-design}, Task 2). The list is token-safe: a token can look. Changing a
+ * {@code 2026-11-20-api-gap-resources-design}). The list is token-safe: a token can look. Changing a
  * membership (grant, change level, remove) is {@code @SessionOnly} (SA-18): a role granted to another account
  * is lasting access that revoking a token does not remove, and a removal can lock the owner out. The rules
  * are {@link Memberships}, the Members page's own: one level per member from {@code ADMIN}/{@code POST}/

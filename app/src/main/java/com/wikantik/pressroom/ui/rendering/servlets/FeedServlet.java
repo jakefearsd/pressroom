@@ -124,11 +124,6 @@ public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
             return null;
         }
 
-        // Multi-locale weblogs are gone: a weblog's feed always shows every
-        // locale now, so forcing feedRequest.getLocale() to the weblog's own
-        // locale here -- the old showAllLangs=false behaviour -- no longer
-        // has anything to trigger it.
-
         // looks like we need to render content
         // Recomputed from the resolved weblog rather than reusing isSiteWide
         // above, which asks the same question of the handle parsed out of the
@@ -167,8 +162,8 @@ public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
     }
 
     /**
-     * The model the feed template renders against, or null when building it
-     * failed and a 500 has already been sent.
+     * The model the feed template renders against. A failure to build it is
+     * thrown; the caller answers 500.
      */
     private Map<String, Object> buildModel(WeblogFeedRequest feedRequest, boolean siteWide)
             throws WebloggerException {
@@ -209,10 +204,9 @@ public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
      * indication that anything went wrong.
      *
      * <ul>
-     *   <li>A locale: multi-locale weblogs are gone, so a feed request naming
+     *   <li>A locale: a weblog has one language, so a feed request naming
      *       one is never servable.</li>
-     *   <li>A search term: search feeds are gone (W2, Atom only). The template
-     *       and model that served them were deleted, so a "q" must 404 rather
+     *   <li>A search term: there are no search feeds, so a "q" must 404 rather
      *       than fall through to the unfiltered feed.</li>
      *   <li>A category that does not exist, or a tag combination nothing
      *       carries.</li>

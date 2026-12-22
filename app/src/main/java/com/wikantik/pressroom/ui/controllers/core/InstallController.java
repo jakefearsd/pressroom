@@ -134,7 +134,7 @@ public class InstallController extends BaseController {
         }
 
         try {
-            List<String> messages = WebloggerStartup.upgradeDatabase(true);
+            List<String> messages = WebloggerStartup.upgradeDatabase();
             model.addAttribute("messages", messages);
             model.addAttribute("success", true);
         } catch (StartupException se) {

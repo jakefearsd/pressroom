@@ -59,9 +59,9 @@ class RedirectProblemCodesTest {
         JPAPersistenceStrategy strategy = mock(JPAPersistenceStrategy.class);
         TypedQuery<WeblogRedirect> bySource = query(rulesFrom);
         TypedQuery<WeblogRedirect> byTarget = query(rulesTo);
-        when(strategy.getNamedQueryCommitFirst(eq("WeblogRedirect.getByWeblogAndSource"), eq(WeblogRedirect.class)))
+        when(strategy.getNamedQueryFlushFirst(eq("WeblogRedirect.getByWeblogAndSource"), eq(WeblogRedirect.class)))
                 .thenReturn(bySource);
-        when(strategy.getNamedQueryCommitFirst(eq("WeblogRedirect.getByWeblogAndTarget"), eq(WeblogRedirect.class)))
+        when(strategy.getNamedQueryFlushFirst(eq("WeblogRedirect.getByWeblogAndTarget"), eq(WeblogRedirect.class)))
                 .thenReturn(byTarget);
         WeblogRedirectManager manager = new JPAWeblogRedirectManagerImpl(strategy) { };
         when(weblogger.getWeblogRedirectManager()).thenReturn(manager);

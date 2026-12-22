@@ -25,7 +25,6 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -72,38 +71,6 @@ class BaseControllerPermissionTest {
         Weblogger weblogger = mock(Weblogger.class);
         when(weblogger.getUserManager()).thenReturn(userManager);
         controller = new Probe(weblogger);
-    }
-
-    @Test
-    void weblogPermissionCheckAsksForTheActionsRequested() throws Exception {
-        ArgumentCaptor<WeblogPermission> captor = ArgumentCaptor.forClass(WeblogPermission.class);
-        when(userManager.checkPermission(any(), eq(user))).thenReturn(true);
-
-        assertTrue(controller.hasWeblogAction(weblog, user, WeblogPermission.POST));
-
-        verify(userManager).checkPermission(captor.capture(), eq(user));
-        WeblogPermission demanded = captor.getValue();
-        assertEquals(List.of(WeblogPermission.POST), demanded.getActionsAsList(),
-                "The check must demand exactly the action the caller named");
-        assertEquals("testblog", demanded.getObjectId(),
-                "and must be scoped to this weblog, not to weblogs in general");
-        assertEquals("alice", demanded.getUserName());
-    }
-
-    @Test
-    void weblogPermissionCheckReportsADenialAsADenial() throws Exception {
-        when(userManager.checkPermission(any(), eq(user))).thenReturn(false);
-
-        assertFalse(controller.hasWeblogAction(weblog, user, WeblogPermission.ADMIN));
-    }
-
-    @Test
-    void weblogPermissionCheckDeniesWhenItCannotBeAnswered() throws Exception {
-        when(userManager.checkPermission(any(), eq(user)))
-                .thenThrow(new WebloggerException("database down"));
-
-        assertFalse(controller.hasWeblogAction(weblog, user, WeblogPermission.POST),
-                "An unanswerable permission check must deny rather than allow");
     }
 
     @Test

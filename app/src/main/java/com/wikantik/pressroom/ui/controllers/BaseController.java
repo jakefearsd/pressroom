@@ -31,7 +31,6 @@ import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
-import com.wikantik.pressroom.pojos.WeblogPermission;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.ui.Model;
@@ -46,7 +45,7 @@ import org.slf4j.LoggerFactory;
  * Replaces the Struts 2 UIAction base class, providing common utilities
  * for authentication, authorization, message resolution, and model population.
  */
-public abstract class BaseController implements UISecurityEnforced, UIActionPreparable {
+public abstract class BaseController implements UISecurityEnforced {
 
     private static final Logger log = LoggerFactory.getLogger(BaseController.class);
 
@@ -62,8 +61,8 @@ public abstract class BaseController implements UISecurityEnforced, UIActionPrep
 
     /**
      * The one place the server-rendered JSPs build weblog-content urls:
-     * {@code ${urls.weblogAbsolute(actionWeblog)}}, {@code ${urls.entry(post)}},
-     * {@code ${urls.media(f)}} and so on -- the replacement for the url getters
+     * {@code ${urls.weblogAbsolute(actionWeblog)}}, {@code ${urls.entry(post)}}
+     * -- the replacement for the url getters
      * the JPA entities used to reach the {@code URLStrategy} through. It is a
      * {@code @ModelAttribute} rather than a line in {@link #populateCommonModel}
      * so that every handler on every subclass gets it, and it resolves the
@@ -71,15 +70,8 @@ public abstract class BaseController implements UISecurityEnforced, UIActionPrep
      * business tier behind the {@code @Lazy weblogger} proxy exists.
      */
     @ModelAttribute("urls")
-    public AdminUrls urls() {
-        return new AdminUrls(weblogger::getUrlStrategy);
-    }
-
-    // --- UIActionPreparable default ---
-
-    @Override
-    public void myPrepare() {
-        // no-op by default; subclasses override as needed
+    public ReaderPageUrls urls() {
+        return new ReaderPageUrls(weblogger::getUrlStrategy);
     }
 
     // --- UISecurityEnforced defaults (safe: require login + weblog admin) ---
@@ -90,14 +82,14 @@ public abstract class BaseController implements UISecurityEnforced, UIActionPrep
      * Get the authenticated user from the request attributes (set by the interceptor).
      */
     protected User getAuthenticatedUser(HttpServletRequest request) {
-        return (User) request.getAttribute("authenticatedUser");
+        return ActionRequest.userOf(request);
     }
 
     /**
      * Get the action weblog from the request attributes (set by the interceptor).
      */
     protected Weblog getActionWeblog(HttpServletRequest request) {
-        return (Weblog) request.getAttribute("actionWeblog");
+        return ActionRequest.weblogOf(request);
     }
 
     // --- Message / i18n helpers ---
@@ -261,27 +253,8 @@ public abstract class BaseController implements UISecurityEnforced, UIActionPrep
     // --- Permission checks ---
 
     /**
-     * Whether {@code user} holds {@code action} on {@code weblog}. This used to
-     * be {@code Weblog.hasUserPermission(User, String)}, an entity method that
-     * located the user manager statically; a check that cannot be answered is
-     * a denial (logged), exactly as before.
-     */
-    protected boolean hasWeblogAction(Weblog weblog, User user, String action) {
-        try {
-            WeblogPermission userPerms =
-                    new WeblogPermission(weblog, user, Collections.singletonList(action));
-            return weblogger.getUserManager().checkPermission(userPerms, user);
-        } catch (WebloggerException ex) {
-            // something is going seriously wrong, not much we can do here
-            log.error("ERROR checking user permssion", ex);
-        }
-        return false;
-    }
-
-    /**
-     * Whether {@code user} holds the global {@code admin} action. This used to
-     * be {@code User.hasGlobalPermission("admin")}; a check that cannot be
-     * answered is a denial, as before.
+     * Whether {@code user} holds the global {@code admin} action; a check
+     * that cannot be answered is a denial (logged).
      */
     protected boolean isGlobalAdmin(User user) {
         try {

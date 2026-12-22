@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -112,9 +113,10 @@ public class MeProfileApi {
     }
 
     private static User requireUser(HttpServletRequest request) {
-        if (request.getAttribute("authenticatedUser") instanceof User user) {
-            return user;
+        User user = ActionRequest.userOf(request);
+        if (user == null) {
+            throw ApiException.authenticationRequired();
         }
-        throw ApiException.authenticationRequired();
+        return user;
     }
 }

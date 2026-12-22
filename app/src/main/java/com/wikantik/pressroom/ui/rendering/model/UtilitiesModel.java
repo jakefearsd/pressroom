@@ -171,8 +171,7 @@ public class UtilitiesModel implements Model {
         
     /**
      * Whether the request's user holds {@code action} on the weblog, asked of
-     * the user manager of the facade this model was given (was
-     * {@code Weblog.hasUserPermission}, an entity method that located it).
+     * the user manager of the facade this model was given.
      */
     private boolean hasWeblogAction(WeblogWrapper weblog, String action) throws WebloggerException {
         User user = parsedRequest.getUser();

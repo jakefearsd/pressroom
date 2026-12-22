@@ -188,7 +188,7 @@ class EntryProblemCodesTest {
     @Test
     void moreThanThirtyTagsIsTagsTooMany() throws Exception {
         List<String> tags = new ArrayList<>();
-        for (int i = 0; i <= EntriesWriteApi.MAX_TAGS; i++) {
+        for (int i = 0; i <= EntryTags.MAX_TAGS; i++) {
             tags.add("\"t" + i + "\"");
         }
         oneField(create("{\"title\":\"t\",\"text\":\"x\",\"tags\":[" + String.join(",", tags) + "]}"),
@@ -198,13 +198,13 @@ class EntryProblemCodesTest {
     @Test
     void theTagLimitCountsTagsAsTheSaveStoresThem() {
         List<String> tags = new ArrayList<>();
-        for (int i = 0; i < EntriesWriteApi.MAX_TAGS; i++) {
+        for (int i = 0; i < EntryTags.MAX_TAGS; i++) {
             tags.add("t" + i);
         }
         tags.add("T0");
         tags.add("t1 t2,t3");
         tags.add(null);
-        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> EntriesWriteApi.checkTags(tags));
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> EntryTags.checkTags(tags));
     }
 
     @Test

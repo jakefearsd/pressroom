@@ -274,8 +274,8 @@ class EntryAnchorUniquenessTest {
     void aCutBaseNeverSplitsASurrogatePair() {
         String base = "a".repeat(254) + "\uD83D\uDE00";
 
-        assertEquals("a".repeat(254), JPAWeblogEntryManagerImpl.fitAnchor(base, ""));
-        assertEquals("a".repeat(254) + "1", JPAWeblogEntryManagerImpl.fitAnchor(base, "1"));
+        assertEquals("a".repeat(254), EntryAnchors.fitToColumn(base, ""));
+        assertEquals("a".repeat(254) + "1", EntryAnchors.fitToColumn(base, "1"));
     }
 
     // ---------------------------------------------------------- chosen anchors

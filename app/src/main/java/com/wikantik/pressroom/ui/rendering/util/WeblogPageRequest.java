@@ -27,11 +27,9 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.PageTree;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.pojos.ReservedSlugs;
 import com.wikantik.pressroom.pojos.ThemeTemplate;
 import com.wikantik.pressroom.pojos.Weblog;
-import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.pojos.WeblogTemplate;
@@ -56,7 +54,7 @@ import java.util.Map;
  * site space, and it is the base class of {@link WeblogPreviewRequest}.
  * Built by {@code PageServlet}.
  */
-public class WeblogPageRequest extends WeblogRequest {
+public class WeblogPageRequest extends CategorizedWeblogRequest {
 
     private static final Logger log = LoggerFactory.getLogger(WeblogPageRequest.class);
 
@@ -69,7 +67,6 @@ public class WeblogPageRequest extends WeblogRequest {
     private String context;
     private String weblogAnchor;
     private String weblogPageName;
-    private String weblogCategoryName;
     private String weblogDate;
     private List<String> tags;
     private int pageNum;
@@ -90,14 +87,10 @@ public class WeblogPageRequest extends WeblogRequest {
     // heavyweight attributes
     private WeblogEntry weblogEntry;
     private ThemeTemplate weblogPage;
-    private WeblogCategory weblogCategory;
     private WeblogPage weblogPageContent;
     private boolean weblogPageContentResolved;
     private WeblogPage movedPage;
 
-    // Page hits
-    private boolean websitePageHit;
-    private boolean otherPageHit;
 
     public WeblogPageRequest() {
     }
@@ -140,7 +133,7 @@ public class WeblogPageRequest extends WeblogRequest {
         log.debug("context = {}", this.context);
         log.debug("weblogAnchor = {}", this.weblogAnchor);
         log.debug("weblogDate = {}", this.weblogDate);
-        log.debug("weblogCategory = {}", this.weblogCategoryName);
+        log.debug("weblogCategory = {}", getWeblogCategoryName());
         log.debug("tags = {}", this.tags);
         log.debug("weblogPage = {}", this.weblogPageName);
         log.debug("pageNum = {}", this.pageNum);
@@ -173,7 +166,6 @@ public class WeblogPageRequest extends WeblogRequest {
 
         if (pathInfo == null || pathInfo.isBlank()) {
             // default page
-            websitePageHit = true;
             return;
         }
 
@@ -197,7 +189,6 @@ public class WeblogPageRequest extends WeblogRequest {
         switch (this.context) {
             case "entry" -> {
                 this.weblogAnchor = decodeOrReject(argument, request);
-                otherPageHit = true;
             }
             case "date" -> {
                 if (!this.isValidDateString(argument)) {
@@ -205,11 +196,9 @@ public class WeblogPageRequest extends WeblogRequest {
                             + request.getRequestURL());
                 }
                 this.weblogDate = argument;
-                otherPageHit = true;
             }
             case "category" -> {
-                this.weblogCategoryName = decodeOrReject(argument, request);
-                otherPageHit = true;
+                setWeblogCategoryName(decodeOrReject(argument, request));
             }
             case "page" -> {
                 this.weblogPageName = argument;
@@ -217,14 +206,9 @@ public class WeblogPageRequest extends WeblogRequest {
                 if (tagsString != null) {
                     this.tags = parseTags(tagsString, request);
                 }
-                // we do not want css etc stuff so filter out
-                if (!argument.contains(".")) {
-                    otherPageHit = true;
-                }
             }
             case "tags" -> {
                 this.tags = parseTags(argument.replace('+', ' '), request);
-                otherPageHit = true;
             }
             default -> parsePagePath(argument, request);
         }
@@ -254,7 +238,6 @@ public class WeblogPageRequest extends WeblogRequest {
         }
         this.pagePath = path.toString();
         this.pageSlug = slug;
-        otherPageHit = true;
     }
 
     /** One segment of a page path, decoded, or the invalid request a segment no slug could be is. */
@@ -309,7 +292,6 @@ public class WeblogPageRequest extends WeblogRequest {
         }
         this.pageSlug = slug;
         this.pagePath = slug;
-        otherPageHit = true;
     }
 
     /**
@@ -346,16 +328,7 @@ public class WeblogPageRequest extends WeblogRequest {
         }
 
         // page request param is supported in all views
-        String pageInt = request.getParameter("page");
-        if (pageInt != null) {
-            try {
-                this.pageNum = Integer.parseInt(pageInt);
-            } catch (NumberFormatException ignored) {
-                // A malformed "page" parameter is routine, not a request
-                // error -- crawlers and hand-edited URLs send these
-                // constantly; parsing simply keeps the default page.
-            }
-        }
+        RequestParams.pageNumber(request).ifPresent(number -> this.pageNum = number);
     }
 
     /** The "date" and "cat" query parameters; a malformed date is not a request this weblog answers. */
@@ -369,9 +342,9 @@ public class WeblogPageRequest extends WeblogRequest {
             this.weblogDate = date;
         }
 
-        String cat = request.getParameter("cat");
+        String cat = RequestParams.category(request);
         if (cat != null) {
-            this.weblogCategoryName = decodeOrReject(cat, request);
+            setWeblogCategoryName(cat);
         }
     }
 
@@ -440,15 +413,8 @@ public class WeblogPageRequest extends WeblogRequest {
     private static List<String> parseTags(String tagsString, HttpServletRequest request)
             throws InvalidRequestException {
 
-        List<String> parsed = Utilities.splitStringAsTags(decodeOrReject(tagsString, request));
-
-        int maxSize = WebloggerConfig.getIntProperty("tags.queries.maxIntersectionSize", 3);
-        if (parsed.size() > maxSize) {
-            throw new InvalidRequestException("max number of tags allowed is "
-                    + maxSize + ", " + request.getRequestURL());
-        }
-
-        return parsed;
+        return RequestParams.requireWithinTagCeiling(
+                Utilities.splitStringAsTags(decodeOrReject(tagsString, request)), request);
     }
 
     private boolean isValidDateString(String dateString) {
@@ -517,7 +483,7 @@ public class WeblogPageRequest extends WeblogRequest {
     private boolean isPlainRoot() {
         return getPathInfo() == null && getLocale() == null && !postsPath
                 && context == null && pageSlug == null && weblogPageName == null
-                && weblogAnchor == null && weblogDate == null && weblogCategoryName == null
+                && weblogAnchor == null && weblogDate == null && getWeblogCategoryName() == null
                 && tags == null && pageNum <= 0;
     }
 
@@ -567,17 +533,6 @@ public class WeblogPageRequest extends WeblogRequest {
 
     public void setWeblogPageName(String weblogPage) {
         this.weblogPageName = weblogPage;
-    }
-
-    /**
-     * The decoded category name from {@code /category/<name>} or {@code ?cat=}; null when none. Use {@link #getWeblogCategory()} for the category itself.
-     */
-    public String getWeblogCategoryName() {
-        return weblogCategoryName;
-    }
-
-    public void setWeblogCategoryName(String weblogCategory) {
-        this.weblogCategoryName = weblogCategory;
     }
 
     /**
@@ -745,67 +700,6 @@ public class WeblogPageRequest extends WeblogRequest {
     public void setWeblogPageContent(WeblogPage weblogPageContent) {
         this.weblogPageContent = weblogPageContent;
         this.weblogPageContentResolved = true;
-    }
-
-    /**
-     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
-     */
-    public WeblogCategory getWeblogCategory() {
-
-        if (weblogCategory == null && weblogCategoryName != null) {
-            try {
-                WeblogEntryManager wmgr = weblogger()
-                        .getWeblogEntryManager();
-                weblogCategory = wmgr.getWeblogCategoryByName(getWeblog(),
-                        weblogCategoryName);
-            } catch (WebloggerException ex) {
-                log.error("Error getting weblog category {}", weblogCategoryName, ex);
-            }
-        }
-
-        return weblogCategory;
-    }
-
-    public void setWeblogCategory(WeblogCategory weblogCategory) {
-        this.weblogCategory = weblogCategory;
-    }
-
-    /**
-     * Checks if is website page hit.
-     * 
-     * @return true, if is website page hit
-     */
-    public boolean isWebsitePageHit() {
-        return websitePageHit;
-    }
-
-    /**
-     * Sets the website page hit.
-     * 
-     * @param websitePageHit
-     *            the new website page hit
-     */
-    public void setWebsitePageHit(boolean websitePageHit) {
-        this.websitePageHit = websitePageHit;
-    }
-
-    /**
-     * Checks if is other page hit.
-     * 
-     * @return true, if is other page hit
-     */
-    public boolean isOtherPageHit() {
-        return otherPageHit;
-    }
-
-    /**
-     * Sets the other page hit.
-     * 
-     * @param otherPageHit
-     *            the new other page hit
-     */
-    public void setOtherPageHit(boolean otherPageHit) {
-        this.otherPageHit = otherPageHit;
     }
 
 }

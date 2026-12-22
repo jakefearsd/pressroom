@@ -18,7 +18,6 @@
 package com.wikantik.pressroom.ui.controllers;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -573,30 +572,6 @@ class PressroomHandlerInterceptorTest {
         assertEquals(CONTEXT + LOGIN, response.getRedirectedUrl());
     }
 
-    // ------------------------------------------------------------- preparation
-
-    @Test
-    void aPreparableControllerIsPreparedOnceTheChecksHavePassed() throws Exception {
-        signedInAs("alice");
-        PreparableController controller = new PreparableController();
-
-        assertTrue(interceptor.preHandle(request, response, handlerFor(controller)));
-        assertEquals(1, controller.prepared, "myPrepare must run for a request that proceeds");
-    }
-
-    /**
-     * Preparation happens after the gate, not before it. A refused request must
-     * not run controller code, which is where lookups and defaults live.
-     */
-    @Test
-    void aRefusedRequestIsNeverPrepared() throws Exception {
-        RefusedPreparableController controller = new RefusedPreparableController();
-
-        assertFalse(interceptor.preHandle(request, response, handlerFor(controller)));
-        assertEquals(0, controller.prepared,
-                "the controller must not be prepared for a caller who was turned away");
-    }
-
     // ------------------------------------------------------------------ helpers
 
     private void signedInAs(String username) {
@@ -782,43 +757,5 @@ class PressroomHandlerInterceptorTest {
         public boolean allowsSiteSpace() {
             return true;
         }
-    }
-
-    /** Passes the gate and records that it was prepared. */
-    public static class PreparableController implements UISecurityEnforced, UIActionPreparable {
-        int prepared;
-
-        public String handle() {
-            return "ok";
-        }
-
-        @Override
-        public boolean isUserRequired() {
-            return true;
-        }
-
-        @Override
-        public boolean isWeblogRequired() {
-            return false;
-        }
-
-        @Override
-        public List<String> requiredGlobalPermissionActions() {
-            return Collections.emptyList();
-        }
-
-        @Override
-        public List<String> requiredWeblogPermissionActions() {
-            return Collections.emptyList();
-        }
-
-        @Override
-        public void myPrepare() {
-            prepared++;
-        }
-    }
-
-    /** Requires a user, so an anonymous caller never reaches preparation. */
-    public static class RefusedPreparableController extends PreparableController {
     }
 }

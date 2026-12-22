@@ -248,7 +248,7 @@ class RevisionSweepTest {
         String failing = weblog.getId();
         RevisionSweeper sweeper = new RevisionSweeper(emf()) {
             @Override
-            long[] sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
+            WeblogRemovals sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
                 if (failing.equals(weblogId)) {
                     em.createNativeQuery("DELETE FROM pressroom_weblogpage_revision WHERE pageid = ?1")
                             .setParameter(1, pageId).executeUpdate();
@@ -356,7 +356,7 @@ class RevisionSweepTest {
     void aDryRunThatFailsForAWeblogSaysSoInItsReport() throws Exception {
         RevisionSweeper sweeper = new RevisionSweeper(emf()) {
             @Override
-            long[] sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
+            WeblogRemovals sweepWeblog(EntityManager em, String weblogId, boolean dryRun, Limits limits) {
                 throw new IllegalStateException("boom");
             }
         };

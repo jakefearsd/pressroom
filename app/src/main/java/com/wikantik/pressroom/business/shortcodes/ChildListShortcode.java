@@ -72,11 +72,6 @@ abstract class ChildListShortcode implements ShortcodeHandler {
                                 ShortcodeContext content, ShortcodeReads reads);
 
     @Override
-    public final String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public final String render(Map<String, String> attributes, String body, ShortcodeContext content,
                                ShortcodeReads reads) {
         Optional<List<BlockChildren.Child>> children = BlockChildren.parse(body, childName);

@@ -67,11 +67,6 @@ public class SubpagesShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
-        return render(attributes, body, content, ShortcodeReads.IGNORED);
-    }
-
-    @Override
     public String render(Map<String, String> attributes, String body, ShortcodeContext content,
                          ShortcodeReads reads) {
         if (!(content instanceof WeblogPage host) || host.getId() == null || host.getWeblog() == null) {

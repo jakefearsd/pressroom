@@ -72,7 +72,7 @@ already allows the fetch.
   (`MailUtil.isMailConfigured()`) AND a non-blank `site.adminemail` — transport
   alone would send nowhere. Token issuance + email run off-thread via
   `ThreadManager.executeInBackground`, with `weblogger.release()` in a
-  `finally` on the worker (the `AddEntryOperation` convention; an unreleased
+  `finally` on the worker (the `ReIndexEntryOperation` convention; an unreleased
   `EntityManager` leaks a connection). Found and not-found paths share one
   timing shape and message.
 - **"Send as newsletter" is manual, synchronous, and stamped-on-success** — no
@@ -253,9 +253,8 @@ read-only Grafana contract over two databases. Spec:
   `removeHitCount`, `incrementHitCount`, `resetAllHitCounts`, `resetHitCount`,
   `Weblog.getTodaysHits()`/`WeblogWrapper`'s delegate, the Maintenance reset
   button, and the frontpage "Hot blogs" sidebar.
-  `WeblogPageRequest.isWebsitePageHit()`/`isOtherPageHit()` **survive**
-  (`PageServlet` still classifies request URLs with them); only the counting is
-  gone.
+  `WeblogPageRequest.isWebsitePageHit()`/`isOtherPageHit()` went with it:
+  nothing read them once the counting was gone.
 - **`grafana_ro` ships `NOLOGIN`.** `V017` creates it with no password (a
   migration cannot carry a secret) and grants `SELECT` on exactly the contract
   views, never the tables. Enable with

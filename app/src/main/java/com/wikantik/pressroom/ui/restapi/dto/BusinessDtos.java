@@ -14,7 +14,7 @@ import com.wikantik.pressroom.ui.restapi.Paging;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * Business profiles for the automation API (spec 2026-11-20-api-gap-resources-design, Task 5): the
+ * Business profiles for the automation API (spec 2026-11-20-api-gap-resources-design): the
  * shared records blogs point at with {@code businessId}, which every blog using one shows as
  * schema.org data. Values are judged and stored by {@link BusinessRules}, the Businesses screen's
  * rules, so the two surfaces store a value alike.

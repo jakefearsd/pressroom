@@ -25,11 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.business.Weblogger;
-import com.wikantik.pressroom.business.WeblogEntryManager;
-import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.util.Utilities;
 
 
@@ -43,7 +39,7 @@ import com.wikantik.pressroom.util.Utilities;
  * {@link InvalidRequestException}. Does not admit the site space's handle, so
  * the site space has no feed. Built by {@code FeedServlet}.
  */
-public class WeblogFeedRequest extends WeblogRequest {
+public class WeblogFeedRequest extends CategorizedWeblogRequest {
     
     private static final Logger log = LoggerFactory.getLogger(WeblogFeedRequest.class);
     
@@ -52,14 +48,12 @@ public class WeblogFeedRequest extends WeblogRequest {
     // lightweight attributes
     private String type;
     private String format;
-    private String weblogCategoryName;
     private List<String> tags;
     private int    page;
     private boolean excerpts;
     private String term;
     
     // heavyweight attributes
-    private WeblogCategory weblogCategory;
 
     public WeblogFeedRequest() {}
 
@@ -78,7 +72,7 @@ public class WeblogFeedRequest extends WeblogRequest {
 
         // let our parent take care of their business first
         // parent determines weblog handle and locale if specified
-        super(weblogger, request);
+        super(weblogger, request, false);
         
         String servlet = request.getServletPath();
         
@@ -97,13 +91,13 @@ public class WeblogFeedRequest extends WeblogRequest {
         parsePathInfo(pathInfo, request);
         parseQueryParameters(request);
 
-        if (this.tags != null && !this.tags.isEmpty() && this.weblogCategoryName != null) {
+        if (this.tags != null && !this.tags.isEmpty() && getWeblogCategoryName() != null) {
             throw new InvalidRequestException("please specify either category or tags but not both, " + request.getRequestURL());
         }
 
         log.debug("type = {}", this.type);
         log.debug("format = {}", this.format);
-        log.debug("weblogCategory = {}", this.weblogCategoryName);
+        log.debug("weblogCategory = {}", getWeblogCategoryName());
         log.debug("tags = {}", this.tags);
         log.debug("excerpts = {}", this.excerpts);
     }
@@ -151,34 +145,21 @@ public class WeblogFeedRequest extends WeblogRequest {
     private void parseQueryParameters(HttpServletRequest request)
             throws InvalidRequestException {
 
-        if (request.getParameter("cat") != null) {
-            // replacing plus sign below with its encoded equivalent (http://stackoverflow.com/a/6926987)
-            this.weblogCategoryName =
-                    decodeOrReject(request.getParameter("cat").replace("+", "%2B"), request);
+        String cat = RequestParams.category(request);
+        if (cat != null) {
+            setWeblogCategoryName(cat);
         }
 
         if (request.getParameter("tags") != null) {
-            this.tags = Utilities.splitStringAsTags(request.getParameter("tags"));
-            int maxSize = WebloggerConfig.getIntProperty("tags.queries.maxIntersectionSize", 3);
-            if (this.tags.size() > maxSize) {
-                throw new InvalidRequestException("max number of tags allowed is " + maxSize + ", "
-                        + request.getRequestURL());
-            }
+            this.tags = RequestParams.requireWithinTagCeiling(
+                    Utilities.splitStringAsTags(request.getParameter("tags")), request);
         }
 
         if (request.getParameter("excerpts") != null) {
             this.excerpts = Boolean.parseBoolean(request.getParameter("excerpts"));
         }
 
-        if (request.getParameter("page") != null) {
-            try {
-                this.page = Integer.parseInt(request.getParameter("page"));
-            } catch (NumberFormatException ignored) {
-                // A malformed "page" parameter is routine, not a request
-                // error -- crawlers and hand-edited feed URLs send these
-                // constantly; parsing simply keeps the default page.
-            }
-        }
+        RequestParams.pageNumber(request).ifPresent(number -> this.page = number);
 
         if (request.getParameter("q") != null && !request.getParameter("q").isBlank()) {
             this.term = decodeOrReject(request.getParameter("q"), request);
@@ -208,17 +189,6 @@ public class WeblogFeedRequest extends WeblogRequest {
     }
 
     /**
-     * The decoded {@code ?cat=} value; null when the feed is not narrowed to a category.
-     */
-    public String getWeblogCategoryName() {
-        return weblogCategoryName;
-    }
-
-    public void setWeblogCategoryName(String weblogCategory) {
-        this.weblogCategoryName = weblogCategory;
-    }
-    
-    /**
      * The {@code ?tags=} list, never combined with a category, at most {@code tags.queries.maxIntersectionSize}; null when absent.
      */
     public List<String> getTags() {
@@ -240,26 +210,6 @@ public class WeblogFeedRequest extends WeblogRequest {
         this.excerpts = excerpts;
     }
 
-    /**
-     * The category for {@link #getWeblogCategoryName()}, looked up on first call; null when none was named, none matches, or the lookup fails (logged).
-     */
-    public WeblogCategory getWeblogCategory() {
-        
-        if(weblogCategory == null && weblogCategoryName != null) {
-            try {
-                WeblogEntryManager wmgr = weblogger().getWeblogEntryManager();
-                weblogCategory = wmgr.getWeblogCategoryByName(getWeblog(), weblogCategoryName);
-            } catch (WebloggerException ex) {
-                log.error("Error getting weblog category {}", weblogCategoryName, ex);
-            }
-        }
-        
-        return weblogCategory;
-    }
-
-    public void setWeblogCategory(WeblogCategory weblogCategory) {
-        this.weblogCategory = weblogCategory;
-    }
 
 
     /**

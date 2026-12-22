@@ -23,6 +23,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
+import com.wikantik.pressroom.config.StaticConfigOverride;
 import com.wikantik.pressroom.business.DatabaseProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,6 +32,7 @@ import org.xml.sax.SAXException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -158,5 +161,19 @@ class JPAPersistenceStrategyBootstrapTest {
 
         Throwable reason = bootstrapFailure(serving(unencoded));
         assertEquals("Could not derive a persistence-unit root URL from " + unencoded, reason.getMessage());
+    }
+
+    /** Every setting passed on to the provider is logged at start-up; a password among them must not be readable. */
+    @Test
+    void aConfiguredProviderPasswordIsLoggedMasked() throws Exception {
+        try (var _ = StaticConfigOverride.set("jakarta.persistence.jdbc.password", "hunter2");
+                SsoLogCapture logs = SsoLogCapture.everyLogger()) {
+            // fails after the settings are read: there is no such persistence.xml
+            assertThrows(WebloggerException.class, () -> construct(serving(null), jndiProvider()));
+
+            String logged = String.join("\n", logs.everything());
+            assertTrue(logged.contains("jakarta.persistence.jdbc.password: ********"), logged);
+            assertFalse(logged.contains("hunter2"), "the password itself");
+        }
     }
 }

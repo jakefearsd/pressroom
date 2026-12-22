@@ -22,12 +22,9 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +33,6 @@ import java.util.TreeMap;
 import java.text.SimpleDateFormat;
 import java.sql.Timestamp;
 import jakarta.persistence.FlushModeType;
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceUnitUtil;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.Query;
@@ -45,13 +41,10 @@ import org.eclipse.persistence.annotations.BatchFetchType;
 import org.eclipse.persistence.config.QueryHints;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.business.AnchorLockTimeoutException;
-import com.wikantik.pressroom.business.AnchorTakenException;
 import com.wikantik.pressroom.business.DuplicateCategoryNameException;
 import com.wikantik.pressroom.business.EntryChangeListener;
 import com.wikantik.pressroom.business.EntryChanged;
@@ -67,7 +60,6 @@ import com.wikantik.pressroom.business.related.GeoBox;
 import com.wikantik.pressroom.business.related.PicksLock;
 import com.wikantik.pressroom.pojos.WeblogEntrySearchCriteria;
 import com.wikantik.pressroom.pojos.TagStat;
-import com.wikantik.pressroom.pojos.TagStatComparator;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -77,45 +69,32 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.business.BlogStanding;
 import com.wikantik.pressroom.pojos.WeblogEntryAttribute;
 import com.wikantik.pressroom.pojos.WeblogEntryRevision;
-import com.wikantik.pressroom.config.WebloggerConfig;
-import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.util.DateUtil;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 
-
 /**
- * JPAWeblogManagerImpl.java
+ * Entries, their categories, strands, revisions and trash, stored through JPA.
  *
- * Created on May 31, 2006, 4:08 PM
- *
+ * <p>This class is the facade over the entry's persistence: it owns the save
+ * and the delete, and the order of the steps within them. What needs no part
+ * in that order lives in a collaborator of its own: {@link EntryAnchors},
+ * {@link EntrySearchQuery}, {@link EntryNeighbours}, {@link EntryProjections},
+ * {@link TagAggregateStore} (writes the tag counts), {@link TagStatistics}
+ * (reads them), {@link RevisionLog} and {@link TrashLifecycle}.
  */
 public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     
     private static final Logger log = LoggerFactory.getLogger(JPAWeblogEntryManagerImpl.class);
 
-    /** Advisory-lock key prefix for a weblog's anchors; see claimAnchor. */
-    private static final String ANCHOR_LOCK_PREFIX = "weblogentry.anchor:";
-
     /** Locks one entry's row until commit and reads its committed text. */
     private static final String LOCK_ENTRY_TEXT = "SELECT text FROM weblogentry WHERE id = ?1 FOR UPDATE";
 
-    /** Advisory-lock key prefix for a weblog's category names; see claimCategoryName. */
-    private static final String CATEGORY_LOCK_PREFIX = "weblogcategory.name:";
-
-    /** Advisory-lock key prefix for a weblog's pins; see claimPin. */
-    private static final String PIN_LOCK_PREFIX = "weblogentry.pins:";
-
-    /** Startup property: the longest wait, in seconds, for a weblog's anchor (or category name, or pin) lock. */
-    private static final String ANCHOR_LOCK_TIMEOUT = "weblogentry.anchor.lockTimeoutSeconds";
-
-    private static final int DEFAULT_ANCHOR_LOCK_TIMEOUT = 10;
-
-    /** {@code weblogentry.anchor} is varchar(255) (V002__baseline_schema.sql). */
-    private static final int ANCHOR_MAX_LENGTH = 255;
-    
     private final Weblogger pressroom;
     private final JPAPersistenceStrategy strategy;
+    private final EntryAnchors anchors;
     private final TagAggregateStore tagAggregates;
+    private final TagStatistics tagStatistics;
+    private final EntryProjections projections;
     private final RevisionLog<WeblogEntry, WeblogEntryRevision> revisions;
     private final TrashLifecycle<WeblogEntry> trash;
     private final List<EntryChangeListener> listeners;
@@ -127,13 +106,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             entry -> anchorKey(entry.getWebsite(), entry.getAnchor()),
             WeblogEntry::getId);
     
-    private static final Comparator<TagStat> TAG_STAT_NAME_COMPARATOR = new TagStatComparator();
-    
-    /** Most used first; tags used equally often by name, as the query that cut the list ordered them. */
-    private static final Comparator<TagStat> TAG_STAT_COUNT_REVERSE_COMPARATOR =
-            Comparator.comparingInt(TagStat::getCount).reversed().thenComparing(TagStat::getName);
-
-
     public JPAWeblogEntryManagerImpl(Weblogger pressroom, JPAPersistenceStrategy strategy) {
         this(pressroom, strategy, List.of());
     }
@@ -145,7 +117,10 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         this.pressroom = pressroom;
         this.strategy = strategy;
         this.listeners = List.copyOf(listeners);
+        this.anchors = new EntryAnchors(strategy);
         this.tagAggregates = new TagAggregateStore(strategy);
+        this.tagStatistics = new TagStatistics(strategy);
+        this.projections = new EntryProjections(strategy);
         this.revisions = new RevisionLog<>(strategy, new RevisionLog.Binding<>(
                 RevisionRetention.Kind.ENTRY, WeblogEntry.class, WeblogEntryRevision.class,
                 "WeblogEntryRevision.getByEntry", WeblogEntry::getId,
@@ -164,9 +139,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 this::getTrashedEntries));
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public void saveWeblogCategory(WeblogCategory cat) throws WebloggerException {
         boolean exists = getWeblogCategory(cat.getId()) != null;
@@ -187,24 +159,15 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
      * it free and both stored a row, and every lookup of the name then failed
      * on the pair. Now the second waits, and its check (a fresh READ
      * COMMITTED snapshot) sees the first. {@code wc_weblog_name_uq} (V045) is
-     * the backstop for anything that bypasses this, a rename included. The
-     * wait is bounded like the anchor lock's (see claimAnchor).
+     * the backstop for anything that bypasses this, a rename included.
      */
     private void claimCategoryName(WeblogCategory cat) throws WebloggerException {
-        Weblog weblog = cat.getWeblog();
-        int timeout = WebloggerConfig.getIntProperty(ANCHOR_LOCK_TIMEOUT, DEFAULT_ANCHOR_LOCK_TIMEOUT);
-        if (!strategy.lockUntilCommit(CATEGORY_LOCK_PREFIX + weblog.getId(), timeout)) {
-            throw new WebloggerException("Gave up after " + timeout
-                    + "s waiting for the category lock of weblog " + weblog.getHandle());
-        }
+        WeblogLock.CATEGORY_NAMES.take(strategy, cat.getWeblog());
         if (isDuplicateWeblogCategoryName(cat)) {
             throw new DuplicateCategoryNameException(cat.getName());
         }
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public void removeWeblogCategory(WeblogCategory cat)
     throws WebloggerException {
@@ -236,9 +199,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         pressroom.getWeblogManager().saveWeblog(cat.getWeblog());
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public void moveWeblogCategoryContents(WeblogCategory srcCat,
             WeblogCategory destCat)
@@ -362,26 +322,16 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         pressroom.getWeblogManager().saveWeblog(strand.getWeblog());
     }
 
-    /**
-     * @inheritDoc
-     */
-    // TODO: perhaps the createAnchor() and queuePings() items should go outside this method?
     @Override
     public void saveWeblogEntry(WeblogEntry entry) throws WebloggerException {
         saveWeblogEntry(entry, null);
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public void saveWeblogEntry(WeblogEntry entry, User editor) throws WebloggerException {
         saveWeblogEntry(entry, editor, null);
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public void saveWeblogEntry(WeblogEntry entry, User editor, String revisionNote) throws WebloggerException {
         save(entry, editor, revisionNote, false);
@@ -424,7 +374,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             entry.setLocale(entry.getWebsite().getLocale());
         }
         
-        claimAnchor(entry);
+        anchors.claim(entry);
         claimPin(entry);
         
         // if the entry was published to future, set status as SCHEDULED
@@ -524,7 +474,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
      * transaction, a revision row the database refused (a constraint, a lost
      * connection) failed the commit and took the save with it, whatever was
      * caught here. So the revision is written after that commit, in a
-     * transaction of its own ({@link #storeRevision}), where a failure is
+     * transaction of its own ({@link RevisionLog#record}), where a failure is
      * logged and costs only the revision. A save that never commits records
      * nothing.
      */
@@ -650,7 +600,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     }
 
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      *
      * <p>Goes through {@code saveWeblogEntry} like every other status change
      * in this class, which takes a published entry's tags out of the tag
@@ -660,8 +610,8 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
      * {@code saveWeblog} call from the in-memory status it saw before
      * trashing, so an entry that was never loaded is covered too --
      * {@code WeblogPageCache} has no CacheHandler and expires a rendered page
-     * only by comparing it against that timestamp (see the Templates section
-     * of CLAUDE.md), so without this a reader keeps seeing a trashed post on
+     * only by comparing it against that timestamp (docs/dev/themes-and-templates.md,
+     * "Templates"), so without this a reader keeps seeing a trashed post on
      * the cached home page until something unrelated happens to bump it.
      *
      * <p>{@code saveWeblogEntry}'s revision recording compares only
@@ -681,7 +631,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     }
 
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      *
      * <p>Always DRAFT -- never the status the entry held before it was
      * trashed, because nothing records what that was. Restoring to whatever
@@ -733,17 +683,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
 
     /**
      * Whether the weblog has room for {@code entry} as one more pin: its pins
-     * other than this entry, counted under the weblog's pin lock (bounded as
-     * the anchor lock is; see claimAnchor). The lock is re-entrant within the
+     * other than this entry, counted under the weblog's pin lock ({@link
+     * WeblogLock#PINNED_ENTRIES}). The lock is re-entrant within the
      * transaction, so restore's check and the save after it take it once.
      */
     private boolean hasPinRoom(WeblogEntry entry) throws WebloggerException {
         Weblog weblog = entry.getWebsite();
-        int timeout = WebloggerConfig.getIntProperty(ANCHOR_LOCK_TIMEOUT, DEFAULT_ANCHOR_LOCK_TIMEOUT);
-        if (!strategy.lockUntilCommit(PIN_LOCK_PREFIX + weblog.getId(), timeout)) {
-            throw new WebloggerException("Gave up after " + timeout
-                    + "s waiting for the pin lock of weblog " + weblog.getHandle());
-        }
+        WeblogLock.PINNED_ENTRIES.take(strategy, weblog);
         TypedQuery<Long> q = strategy.getDynamicQuery(
                 "SELECT COUNT(e) FROM WeblogEntry e WHERE e.website = ?1 AND e.pinned = TRUE AND e.status <> ?2"
                         + " AND e.id <> ?3", Long.class);
@@ -754,7 +700,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     }
 
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      *
      * <p>Routed through {@link #getWeblogEntries(WeblogEntrySearchCriteria)}
      * like every other entry listing, rather than a hand-written query --
@@ -778,7 +724,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     }
 
     /**
-     * @inheritDoc
+     * {@inheritDoc}
      *
      * <p>Deletes one entry at a time through {@link #removeWeblogEntry},
      * deliberately: that is the only permanent-deletion path in this class
@@ -808,58 +754,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return trash.removeIfStillTrashed(entry, cutoff);
     }
 
-    private List<WeblogEntry> getNextPrevEntries(WeblogEntry current, String catName,
-            String locale, int maxEntries, boolean next)
-            throws WebloggerException {
-
-		if (current == null) {
-			log.debug("current WeblogEntry cannot be null");
-			return Collections.emptyList();
-		}
-
-        JpqlParameters params = new JpqlParameters();
-        StringBuilder whereClause = new StringBuilder(192);
-
-        whereClause.append("e.website = ").append(params.bind(current.getWebsite()))
-                .append(" AND e.status = ").append(params.bind(PubStatus.PUBLISHED));
-
-        // Chronological order is (pubTime, id): entries sharing a publication
-        // time (an import, a batch) are neighbours of one another, not skipped.
-        if (next) {
-            whereClause.append(" AND (e.pubTime > ").append(params.bind(current.getPubTime()))
-                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
-                    .append(" AND e.id > ").append(params.bind(current.getId())).append("))");
-        } else if (current.getPubTime() != null) {
-            // pub time null if current article not yet published, in Draft view
-            whereClause.append(" AND (e.pubTime < ").append(params.bind(current.getPubTime()))
-                    .append(" OR (e.pubTime = ").append(params.bind(current.getPubTime()))
-                    .append(" AND e.id < ").append(params.bind(current.getId())).append("))");
-        }
-
-        if (catName != null) {
-            WeblogCategory category = getWeblogCategoryByName(current.getWebsite(), catName);
-            if (category == null) {
-                throw new WebloggerException("Cannot find category: " + catName);
-            }
-            whereClause.append(" AND e.category = ").append(params.bind(category));
-        }
-
-        if (locale != null) {
-            whereClause.append(" AND e.locale like ").append(params.bind(locale + '%'));
-        }
-
-        whereClause.append(next ? " ORDER BY e.pubTime ASC, e.id ASC" : " ORDER BY e.pubTime DESC, e.id DESC");
-        TypedQuery<WeblogEntry> query = strategy.getDynamicQuery(
-                "SELECT e FROM WeblogEntry e WHERE " + whereClause, WeblogEntry.class);
-        params.setOn(query);
-        query.setMaxResults(maxEntries);
-
-        return query.getResultList();
-    }
-    
-    /**
-     * @inheritDoc
-     */
     @Override
     public List<WeblogCategory> getWeblogCategories(Weblog website)
     throws WebloggerException {
@@ -873,74 +767,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return q.getResultList();
     }
 
-    /**
-     * The entry carries any of the tags. EXISTS, not a join on e.tags: a join
-     * yields one row per matching tag, so an entry carrying two of the tags
-     * was listed twice and the duplicates counted against maxResults (short
-     * pages).
-     */
-    private static void appendTagCondition(StringBuilder queryString, JpqlParameters params, List<String> tags) {
-        queryString.append("EXISTS (SELECT t FROM WeblogEntryTag t WHERE t.weblogEntry = e AND (");
-        String or = "";
-        for (String tag : tags) {
-            queryString.append(or).append(" t.name = ").append(params.bind(tag));
-            or = " OR ";
-        }
-        queryString.append(")) AND ");
-    }
-
-    private static final String LIKE_ESCAPE = " ESCAPE '!'";
-
-    /** {@code value} with the LIKE wildcards and {@link #LIKE_ESCAPE}'s own character made literal. */
-    static String likeLiteral(String value) {
-        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-    }
-
-    /** By update time, trash time or (the default) publication time; newest first unless asked otherwise. */
-    private static String orderClause(WeblogEntrySearchCriteria wesc) {
-        String column;
-        if (wesc.getSortBy() == WeblogEntrySearchCriteria.SortBy.UPDATE_TIME) {
-            column = "e.updateTime";
-        } else if (wesc.getSortBy() == WeblogEntrySearchCriteria.SortBy.TRASH_TIME) {
-            column = "e.trashedAt";
-        } else {
-            column = "e.pubTime";
-        }
-        String direction = wesc.getSortOrder() == WeblogEntrySearchCriteria.SortOrder.ASCENDING ? "ASC " : "DESC ";
-        // id last: rows that tie on the column (entries imported with one
-        // time, trashed in one sweep) would otherwise come back in any order,
-        // and an offset page could repeat one and skip another.
-        return " ORDER BY " + column + " " + direction + ", e.id " + direction;
-    }
-
-    /**
-     * The status condition of an entry search. An explicit status wins
-     * outright: a caller asking for TRASHED gets trash, and a caller asking
-     * for anything else cannot get it -- that asymmetry is the property the
-     * whole trash design rests on, so it must not be second-guessed here.
-     *
-     * <p>With no explicit status, trash is excluded unless it was asked for.
-     * This is the ONE place a new, thoughtless caller is protected --
-     * getWeblogEntries() backs 23 call sites, 11 of which set no status, and
-     * every one of them must default to never seeing a deleted entry. The
-     * alternative (require every caller to remember to exclude TRASHED) fails
-     * open: forget it once and a deleted entry is back on a public page. With
-     * no status and includeTrashed true there is no status condition at all
-     * (only the trash screen does this).
-     */
-    private static String statusCondition(JpqlParameters params, WeblogEntrySearchCriteria wesc) {
-        if (wesc.getStatus() != null) {
-            return " AND e.status = " + params.bind(wesc.getStatus());
-        }
-        if (!wesc.isIncludeTrashed()) {
-            return " AND e.status <> " + params.bind(PubStatus.TRASHED);
-        }
-        return "";
-    }
-
-    /**
-     * @inheritDoc
-     */
     @Override
     public List<WeblogEntry> getWeblogEntries(WeblogEntrySearchCriteria wesc) throws WebloggerException {
 
@@ -949,73 +775,13 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
             cat = getWeblogCategoryByName(wesc.getWeblog(), wesc.getCatName());
             if (cat == null) {
                 // A category was asked for and no such category exists, so
-                // nothing can match. Previously the filter was simply left off
-                // and every entry came back -- a url naming a category that had
-                // been renamed answered with the weblog's whole archive, which
-                // reads as "here is everything" rather than "there is nothing
-                // here". Callers that do not care about a category pass no name
-                // at all and are unaffected.
+                // nothing can match. Leaving the filter off instead would answer
+                // the old URL of a renamed category with the whole archive.
                 return Collections.emptyList();
             }
         }
 
-        JpqlParameters params = new JpqlParameters();
-        StringBuilder queryString = new StringBuilder(384);
-
-        queryString.append("SELECT e FROM WeblogEntry e WHERE ");
-        if (wesc.getTags() != null && !wesc.getTags().isEmpty()) {
-            appendTagCondition(queryString, params, wesc.getTags());
-        }
-
-        if (wesc.getWeblog() != null) {
-            queryString.append("e.website.id = ").append(params.bind(wesc.getWeblog().getId()));
-        } else {
-            queryString.append("e.website.visible = ").append(params.bind(Boolean.TRUE));
-            if (wesc.isListedOnly()) {
-                // The same rule as DISCOVERY_CANDIDATES: listed blogs, not the site space, not noindex.
-                queryString.append(" AND e.website.active = ").append(params.bind(Boolean.TRUE))
-                        .append(" AND e.website.siteSpace = ").append(params.bind(Boolean.FALSE))
-                        .append(" AND (e.noindex IS NULL OR e.noindex = ").append(params.bind(Boolean.FALSE))
-                        .append(')');
-            }
-        }
-        if (wesc.getUser() != null) {
-            // Bound even when the name is null: a user was asked for, so a
-            // nameless one matches no row rather than every author's (andIf
-            // would drop the condition and widen the query).
-            queryString.append(" AND e.creatorUserName = ").append(params.bind(wesc.getUser().getUserName()));
-        }
-        params.andIf(queryString, " AND e.pubTime >= ",
-                wesc.getStartDate() == null ? null : new Timestamp(wesc.getStartDate().getTime()));
-        params.andIf(queryString, " AND e.pubTime <= ",
-                wesc.getEndDate() == null ? null : new Timestamp(wesc.getEndDate().getTime()));
-        if (cat != null) {
-            queryString.append(" AND e.category.id = ").append(params.bind(cat.getId()));
-        }
-        queryString.append(statusCondition(params, wesc));
-        if (wesc.getPinned() != null) {
-            queryString.append(" AND e.pinned = ").append(params.bind(wesc.getPinned()));
-        }
-        params.andIf(queryString, " AND e.locale like ",
-                wesc.getLocale() == null ? null : wesc.getLocale() + '%');
-
-        if (StringUtils.isNotEmpty(wesc.getText())) {
-            // The title is stored HTML-escaped, the text and summary as typed: each is
-            // matched against the form it is stored in, and a % or _ typed is a character.
-            String typed = wesc.getText();
-            String text = params.bind('%' + likeLiteral(typed) + '%');
-            String title = params.bind('%' + likeLiteral(StringEscapeUtils.escapeHtml4(typed)) + '%');
-            queryString.append(" AND ( e.text LIKE ").append(text).append(LIKE_ESCAPE)
-                    .append("    OR e.summary LIKE ").append(text).append(LIKE_ESCAPE)
-                    .append("    OR e.title LIKE ").append(title).append(LIKE_ESCAPE)
-                    .append(") ");
-        }
-
-        queryString.append(orderClause(wesc));
-
-        TypedQuery<WeblogEntry> query = strategy.getDynamicQuery(queryString.toString(), WeblogEntry.class);
-        params.setOn(query);
-
+        TypedQuery<WeblogEntry> query = EntrySearchQuery.create(strategy, wesc, cat);
         JpqlParameters.page(query, wesc.getOffset(), wesc.getMaxResults());
         if (wesc.getMaxResults() <= 0) {
             return query.getResultList();
@@ -1041,92 +807,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return page;
     }
     
-    /**
-     * Native, because the featured image is a bare id column with no mapped
-     * relationship to join through, and the point of this query is to answer
-     * the whole sitemap in one round trip: the old way built every entry as
-     * an entity and then looked each featured image up on its own. The
-     * ordering is the entity query's own ({@code pubtime DESC}, nulls first
-     * as PostgreSQL sorts them) and is served by {@code we_combo2_idx}, plus
-     * an {@code id} tiebreak the entity query never had: entries published in
-     * the same instant used to come back in whatever order the plan produced,
-     * and now come back in a stable one. No non-tied order changes.
-     */
-    private static final String SITEMAP_ENTRIES =
-            "SELECT e.anchor, e.pubtime, e.updatetime, e.noindex,"
-            + " CASE WHEN d.is_private THEN NULL ELSE m.id END,"
-            + " e.canonical_url"
-            + " FROM weblogentry e"
-            + " LEFT JOIN pressroom_mediafile m ON m.id = e.featured_image_id"
-            + " LEFT JOIN pressroom_mediafiledir d ON d.id = m.directoryid"
-            + " WHERE e.websiteid = ?1 AND e.status = ?2"
-            + " ORDER BY e.pubtime DESC, e.id"
-            + " LIMIT ?3";
-
-    /**
-     * @inheritDoc
-     */
-    @Override
-    public List<SitemapEntry> getSitemapEntries(Weblog weblog, int maxResults)
-            throws WebloggerException {
-        List<?> rows = strategy.getNativeQuery(SITEMAP_ENTRIES)
-                .setParameter(1, weblog.getId())
-                .setParameter(2, PubStatus.PUBLISHED.name())
-                .setParameter(3, maxResults)
-                .getResultList();
-        List<SitemapEntry> entries = new ArrayList<>(rows.size());
-        for (Object row : rows) {
-            Object[] columns = (Object[]) row;
-            entries.add(new SitemapEntry(
-                    (String) columns[0],
-                    instant(columns[1]),
-                    instant(columns[2]),
-                    Boolean.TRUE.equals(columns[3]),
-                    (String) columns[4],
-                    (String) columns[5]));
-        }
-        return entries;
-    }
-
-    /**
-     * The discovery candidates: the four columns the picker needs, never an
-     * entity. The weblog conditions repeat {@code getWeblogs(TRUE, TRUE, ...)}
-     * (visible, active, not the site space) so one query answers for the
-     * whole site.
-     */
-    private static final String DISCOVERY_CANDIDATES =
-            "SELECT e.id, e.website.id, e.anchor, e.pubTime FROM WeblogEntry e"
-            + " WHERE e.status = ?1 AND (e.noindex IS NULL OR e.noindex = ?2)"
-            + " AND e.website.visible = ?3 AND e.website.active = ?3 AND e.website.siteSpace = ?2";
-
-    /**
-     * @inheritDoc
-     */
-    @Override
-    public List<DiscoveryCandidate> getDiscoveryCandidates() throws WebloggerException {
-        List<Object[]> rows = strategy.getDynamicQuery(DISCOVERY_CANDIDATES, Object[].class)
-                .setParameter(1, PubStatus.PUBLISHED)
-                .setParameter(2, Boolean.FALSE)
-                .setParameter(3, Boolean.TRUE)
-                .getResultList();
-        List<DiscoveryCandidate> candidates = new ArrayList<>(rows.size());
-        for (Object[] columns : rows) {
-            candidates.add(new DiscoveryCandidate(
-                    (String) columns[0],
-                    (String) columns[1],
-                    (String) columns[2],
-                    instant(columns[3])));
-        }
-        return candidates;
-    }
-
-    private static java.time.Instant instant(Object timestamp) {
-        return timestamp == null ? null : ((Date) timestamp).toInstant();
-    }
-
-    /**
-     * @inheritDoc
-     */
     @Override
     public List<WeblogEntry> getWeblogEntriesPinnedToMain(Integer max)
     throws WebloggerException {
@@ -1144,7 +824,8 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     public void removeWeblogEntryAttribute(String name, WeblogEntry entry)
     throws WebloggerException {
 
-        // seems silly, why is this not done in WeblogEntry?
+        // Not a method of WeblogEntry, because taking the attribute out of the
+        // entry's collection does not delete its row.
 
         for (Iterator<WeblogEntryAttribute> it = entry.getEntryAttributes().iterator(); it.hasNext();) {
             WeblogEntryAttribute entryAttribute = it.next();
@@ -1167,9 +848,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return names;
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogEntry getWeblogEntryByAnchor(Weblog website,
             String anchor) throws WebloggerException {
@@ -1187,11 +865,7 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                     "WeblogEntry.getByWebsite&AnchorOrderByPubTimeDesc", WeblogEntry.class);
             q.setParameter(1, website);
             q.setParameter(2, anchor);
-            try {
-                return q.getSingleResult();
-            } catch (NoResultException e) {
-                return null;
-            }
+            return q.getSingleResultOrNull();
         });
     }
 
@@ -1200,158 +874,15 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     }
 
     /**
-     * Gives a new entry its anchor, or checks the one its caller chose, so
-     * that no two entries of a weblog ever share one.
+     * {@inheritDoc}
      *
-     * <p>Checking and then inserting is safe only if no other transaction can
-     * claim an anchor of this weblog in between; the INSERT itself happens at
-     * commit. So the check runs under a lock on the weblog's anchors
-     * ({@link JPAPersistenceStrategy#lockUntilCommit}), held until this
-     * transaction commits: a concurrent create waits, and its check, a fresh
-     * READ COMMITTED snapshot, then sees this entry. Per weblog rather than per
-     * title, because a generated {@code foo1} (title "foo", "foo" taken) and a
-     * chosen {@code foo1}, or one generated from the title "foo1", are the
-     * same anchor. Creates of one weblog are serialised from here to commit;
-     * edits, which keep the stored anchor, take no lock. The unique index
-     * {@code we_website_anchor_uq} (V035) is the backstop for any path that
-     * bypasses this.
-     *
-     * <p>Within one transaction the database cannot answer: an entry saved
-     * earlier in it is not flushed until commit, and the check's query does
-     * not flush. So the anchors this transaction has claimed are kept too
-     * ({@link ClaimedAnchors}), and are consulted alongside the database.
-     *
-     * <p>The wait is bounded by {@code weblogentry.anchor.lockTimeoutSeconds}
-     * (startup property, default 10): a save that waits longer fails, and its
-     * transaction rolls back, rather than hanging a request thread behind a
-     * stuck holder.
-     *
-     * <p>No row lock is held while waiting, unless this transaction had
-     * already flushed a write -- nothing in Pressroom saves an entry after one --
-     * and the tag recount's aggregate row locks are taken only at commit,
-     * after this lock. A wait here is therefore never part of a lock cycle
-     * with {@link TagAggregateStore}.
-     *
-     * @throws AnchorTakenException for a chosen anchor another entry of the
-     *         weblog holds, a trashed one included, or one an entry saved
-     *         earlier in this transaction claimed
-     * @throws AnchorLockTimeoutException when the lock was not granted within
-     *         the bound: transient, so a caller may tell its client to retry
-     */
-    private void claimAnchor(WeblogEntry entry) throws WebloggerException {
-        String anchor = entry.getAnchor();
-        boolean generate = anchor == null || anchor.isBlank();
-        if (!generate && anchor.equals(entry.getLoadedAnchor())) {
-            return;
-        }
-        Weblog weblog = entry.getWebsite();
-        int timeout = WebloggerConfig.getIntProperty(ANCHOR_LOCK_TIMEOUT, DEFAULT_ANCHOR_LOCK_TIMEOUT);
-        if (!strategy.lockUntilCommit(ANCHOR_LOCK_PREFIX + weblog.getId(), timeout)) {
-            log.warn("Gave up after {}s waiting for the anchor lock of weblog {}; the save is refused",
-                    timeout, weblog.getHandle());
-            throw new AnchorLockTimeoutException(weblog.getHandle(), timeout);
-        }
-        ClaimedAnchors claimed = claimedAnchors();
-        if (generate) {
-            entry.setAnchor(createAnchor(entry));
-        } else {
-            List<WeblogEntry> holders = new ArrayList<>(entriesWithAnchor(weblog, anchor));
-            WeblogEntry claimer = claimed.holder(weblog, anchor);
-            if (claimer != null) {
-                holders.add(claimer);
-            }
-            for (WeblogEntry holder : holders) {
-                if (!holder.getId().equals(entry.getId())) {
-                    throw new AnchorTakenException(anchor, holder.getStatus());
-                }
-            }
-        }
-        claimed.add(weblog, entry.getAnchor(), entry);
-    }
-
-    private ClaimedAnchors claimedAnchors() {
-        return strategy.beforeCommit(ClaimedAnchors.class, ClaimedAnchors::new);
-    }
-
-    /**
-     * The anchors the CURRENT transaction has claimed, by weblog, for checks
-     * the database cannot answer until commit. Held as a before-commit action
-     * only for its lifetime: the strategy discards it when the unit of work
-     * commits ({@link JPAPersistenceStrategy#flush()}) or is released, so a
-     * pooled thread's next request never sees it. Running it does nothing.
-     */
-    static final class ClaimedAnchors implements JPAPersistenceStrategy.BeforeCommit {
-
-        private final Map<String, WeblogEntry> byWeblogAndAnchor = new HashMap<>();
-
-        WeblogEntry holder(Weblog weblog, String anchor) {
-            return byWeblogAndAnchor.get(key(weblog, anchor));
-        }
-
-        void add(Weblog weblog, String anchor, WeblogEntry entry) {
-            byWeblogAndAnchor.put(key(weblog, anchor), entry);
-        }
-
-        private static String key(Weblog weblog, String anchor) {
-            return weblog.getId() + '/' + anchor;
-        }
-
-        @Override
-        public void run() {
-            // nothing to do at commit; the claims were only needed until then
-        }
-    }
-
-    private List<WeblogEntry> entriesWithAnchor(Weblog weblog, String anchor) throws WebloggerException {
-        TypedQuery<WeblogEntry> q = strategy.getNamedQuery(
-                "WeblogEntry.getByWebsite&Anchor", WeblogEntry.class);
-        q.setParameter(1, weblog);
-        q.setParameter(2, anchor);
-        return q.getResultList();
-    }
-
-    /**
-     * @inheritDoc
-     *
-     * <p>Free means held by no stored entry of the weblog and claimed by no
-     * entry saved earlier in the current transaction. The base is cut so that
-     * base and suffix fit {@code weblogentry.anchor}, varchar(255).
+     * <p>See {@link EntryAnchors#generate}.
      */
     @Override
     public String createAnchor(WeblogEntry entry) throws WebloggerException {
-        // Word separator for generated anchors. Read per call rather than
-        // cached in a static: the setting is runtime-settable, and a value
-        // latched at class load could not see a change made from the site
-        // settings. It only affects anchors generated from here on -- anchors
-        // already stored on entries keep whichever separator was in force when
-        // they were created, which is what keeps existing permalinks working
-        // across a change.
-        char separator = WebloggerRuntimeConfig
-                .getBooleanProperty("weblogentry.title.useUnderscoreSeparator") ? '_' : '-';
-        String base = entry.createAnchorBase(separator);
-        ClaimedAnchors claimed = claimedAnchors();
-        for (int count = 0; ; count++) {
-            String name = fitAnchor(base, count == 0 ? "" : String.valueOf(count));
-            if (claimed.holder(entry.getWebsite(), name) == null
-                    && entriesWithAnchor(entry.getWebsite(), name).isEmpty()) {
-                return name;
-            }
-        }
+        return anchors.generate(entry);
     }
 
-    /** {@code base + suffix}, the base cut (never inside a surrogate pair) to fit the column. */
-    static String fitAnchor(String base, String suffix) {
-        int room = ANCHOR_MAX_LENGTH - suffix.length();
-        if (base.length() <= room) {
-            return base + suffix;
-        }
-        int cut = Character.isHighSurrogate(base.charAt(room - 1)) ? room - 1 : room;
-        return base.substring(0, cut) + suffix;
-    }
-
-    /**
-     * @inheritDoc
-     */
     @Override
     public boolean isDuplicateWeblogCategoryName(WeblogCategory cat)
     throws WebloggerException {
@@ -1359,34 +890,25 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 cat.getWeblog(), cat.getName()) != null;
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public boolean isWeblogCategoryInUse(WeblogCategory cat)
     throws WebloggerException {
         TypedQuery<WeblogEntry> q = strategy.getNamedQuery("WeblogEntry.getByCategory", WeblogEntry.class);
         q.setParameter(1, cat);
-        // one row answers it; this used to read every entry of the category
+        // one row answers it
         q.setMaxResults(1);
         return !q.getResultList().isEmpty();
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogCategory getWeblogCategory(String id)
     throws WebloggerException {
-        return (WeblogCategory) this.strategy.load(
+        return this.strategy.load(
                 WeblogCategory.class, id);
     }
     
     //--------------------------------------------- WeblogCategory Queries
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogCategory getWeblogCategoryByName(Weblog weblog,
             String categoryName) throws WebloggerException {
@@ -1394,24 +916,14 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
                 "WeblogCategory.getByWeblog&Name", WeblogCategory.class);
         q.setParameter(1, weblog);
         q.setParameter(2, categoryName);
-        try {
-            return q.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return q.getSingleResultOrNull();
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogEntry getWeblogEntry(String id) throws WebloggerException {
-        return (WeblogEntry)strategy.load(WeblogEntry.class, id);
+        return strategy.load(WeblogEntry.class, id);
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public Map<Date, List<WeblogEntry>> getWeblogEntryObjectMap(WeblogEntrySearchCriteria wesc) throws WebloggerException {
         // Day keys follow the criteria's sort order, so a day map read oldest
@@ -1435,9 +947,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return map;
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public Map<Date, String> getWeblogEntryStringMap(WeblogEntrySearchCriteria wesc) throws WebloggerException {
         Map<Date, String> map = new TreeMap<>(Collections.reverseOrder());
@@ -1461,204 +970,52 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return map;
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogEntry getNextEntry(WeblogEntry current,
             String catName, String locale) throws WebloggerException {
-        WeblogEntry entry = null;
-        List<WeblogEntry> entryList = getNextPrevEntries(current, catName, locale, 1, true);
-        if (entryList != null && !entryList.isEmpty()) {
-            entry = entryList.get(0);
-        }
-        return entry;
+        return neighbour(current, catName, locale, EntryNeighbours.Direction.NEXT);
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public WeblogEntry getPreviousEntry(WeblogEntry current,
             String catName, String locale) throws WebloggerException {
-        WeblogEntry entry = null;
-        List<WeblogEntry> entryList = getNextPrevEntries(current, catName, locale, 1, false);
-        if (entryList != null && !entryList.isEmpty()) {
-            entry = entryList.get(0);
+        return neighbour(current, catName, locale, EntryNeighbours.Direction.PREVIOUS);
+    }
+
+    private WeblogEntry neighbour(WeblogEntry current, String catName, String locale,
+            EntryNeighbours.Direction direction) throws WebloggerException {
+        if (current == null) {
+            return null;
         }
-        return entry;
+        WeblogCategory category = null;
+        if (catName != null) {
+            category = getWeblogCategoryByName(current.getWebsite(), catName);
+            if (category == null) {
+                throw new WebloggerException("Cannot find category: " + catName);
+            }
+        }
+        return EntryNeighbours.find(strategy, current, category, locale, direction);
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public void release() {}
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public List<TagStat> getPopularTags(Weblog website, Date startDate, int offset, int limit)
-    throws WebloggerException {
-        TypedQuery<TagStat> query;
-        List<TagStat> queryResults;
-        
-        if (website != null) {
-            if (startDate != null) {
-                Timestamp start = new Timestamp(startDate.getTime());
-                query = strategy.getNamedQuery(
-                        "WeblogEntryTagAggregate.getPopularTagsByWebsite&StartDate", TagStat.class);
-                query.setParameter(1, website);
-                query.setParameter(2, start);
-            } else {
-                query = strategy.getNamedQuery(
-                        "WeblogEntryTagAggregate.getPopularTagsByWebsite", TagStat.class);
-                query.setParameter(1, website);
-            }
-        } else {
-            if (startDate != null) {
-                Timestamp start = new Timestamp(startDate.getTime());
-                query = strategy.getNamedQuery(
-                        "WeblogEntryTagAggregate.getPopularTagsByWebsiteNull&StartDate", TagStat.class);
-                query.setParameter(1, start);
-            } else {
-                query = strategy.getNamedQuery(
-                        "WeblogEntryTagAggregate.getPopularTagsByWebsiteNull", TagStat.class);
-            }
-        }
-        JpqlParameters.page(query, offset, limit);
-        queryResults = query.getResultList();
-        
-        double min = Integer.MAX_VALUE;
-        double max = Integer.MIN_VALUE;
-        
-        List<TagStat> results = new ArrayList<>(limit >= 0 ? limit : 25);
-        
-        if (queryResults != null) {
-            for (Object obj : queryResults) {
-                Object[] row = (Object[]) obj;
-                TagStat t = new TagStat();
-                t.setName((String) row[0]);
-                t.setCount(((Number) row[1]).intValue());
-
-                min = Math.min(min, t.getCount());
-                max = Math.max(max, t.getCount());
-                results.add(t);
-            }
-        }
-
-        min = Math.log(1+min);
-        max = Math.log(1+max);
-        
-        double range = Math.max(.01, max - min) * 1.0001;
-        
-        for (TagStat t : results) {
-            t.setIntensity((int) (1 + Math.floor(5 * (Math.log(1+t.getCount()) - min) / range)));
-        }
-
-        // sort results by name, because query had to sort by total
-        results.sort(TAG_STAT_NAME_COMPARATOR);
-        
-        return results;
+            throws WebloggerException {
+        return tagStatistics.mostUsed(website, startDate, offset, limit);
     }
-    
-    /**
-     * @inheritDoc
-     */
+
     @Override
-    public List<TagStat> getTags(Weblog website, String sortBy,
-            String startsWith, int offset, int limit) throws WebloggerException {
-        Query query;
-        List<?> queryResults;
-        boolean sortByName = sortBy == null || !"count".equals(sortBy);
-                
-        JpqlParameters params = new JpqlParameters();
-        StringBuilder queryString = new StringBuilder(192);
-        queryString.append("SELECT w.name, SUM(w.total) FROM WeblogEntryTagAggregate w WHERE ");
-                
-        if (website != null) {
-            queryString.append(" w.weblog.id = ").append(params.bind(website.getId()));
-        } else {
-            queryString.append(" w.weblog IS NULL"); 
-        }
-                       
-        if (startsWith != null && startsWith.length() > 0) {
-            queryString.append(" AND w.name LIKE ").append(params.bind(startsWith + '%'));
-        }
-                    
-        String orderBy = "count".equals(sortBy) ? "w.total DESC, w.name" : "w.name";
-        queryString.append(" GROUP BY w.name, w.total ORDER BY ").append(orderBy);
-
-        query = strategy.getDynamicQuery(queryString.toString());
-        params.setOn(query);
-        JpqlParameters.page(query, offset, limit);
-        queryResults = query.getResultList();
-
-        List<TagStat> results = new ArrayList<>();
-        if (queryResults != null) {
-            for (Object obj : queryResults) {
-                Object[] row = (Object[]) obj;
-                TagStat ce = new TagStat();
-                ce.setName((String) row[0]);
-                // The JPA query retrieves SUM(w.total) always as long
-                ce.setCount(((Long) row[1]).intValue());
-                results.add(ce);
-            }
-        }
-
-        if (sortByName) {
-            results.sort(TAG_STAT_NAME_COMPARATOR);
-        } else {
-            results.sort(TAG_STAT_COUNT_REVERSE_COMPARATOR);
-        }
-        
-        return results;
+    public List<TagStat> getTags(Weblog website, String sortBy, String startsWith, int offset, int limit)
+            throws WebloggerException {
+        return tagStatistics.list(website, sortBy, startsWith, offset, limit);
     }
-    
-    
-    /**
-     * @inheritDoc
-     */
+
     @Override
-    public boolean getTagComboExists(List<String> tags, Weblog weblog) throws WebloggerException{
-        
-        if (tags == null || tags.isEmpty()) {
-            return false;
-        }
-        // Compared below with the distinct names found, so a tag named twice
-        // (/tags/a+a) is counted once here too.
-        List<String> names = new ArrayList<>(new LinkedHashSet<>(tags));
-        
-        JpqlParameters params = new JpqlParameters();
-        StringBuilder queryString = new StringBuilder(128);
-        // Tags as parameter markers, to avoid escaping issues: (?1, ?2, ..)
-        queryString.append("SELECT DISTINCT w.name FROM WeblogEntryTagAggregate w WHERE w.name IN (")
-                .append(params.bindAll(names)).append(')');
-
-        if (weblog != null) {
-            queryString.append(" AND w.weblog = ").append(params.bind(weblog));
-        } else {
-            queryString.append(" AND w.weblog IS NULL");
-        }
-
-        TypedQuery<String> q = strategy.getDynamicQuery(queryString.toString(), String.class);
-        params.setOn(q);
-        List<String> results = q.getResultList();
-        
-        //TODO: DatamapperPort: Since we are only interested in knowing whether
-        //results.size() == names.size(). This query can be optimized to just fetch COUNT
-        //instead of objects as done currently
-        return results != null && results.size() == names.size();
+    public boolean getTagComboExists(List<String> tags, Weblog weblog) throws WebloggerException {
+        return tagStatistics.allInUse(tags, weblog);
     }
-
-    public static Date getStartDateNow(int sinceDays) {
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(new Date());
-        cal.add(Calendar.DATE, -1 * sinceDays);
-        return cal.getTime();
-    }
-
 
     @Override
     public boolean hasEntriesCreatedBy(User user) throws WebloggerException {
@@ -1668,9 +1025,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return !q.getResultList().isEmpty();
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public long getEntryCount() throws WebloggerException {
         TypedQuery<Long> q = strategy.getNamedQuery(
@@ -1679,17 +1033,11 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return q.getResultList().get(0);
     }
     
-    /**
-     * @inheritDoc
-     */
     @Override
     public long getEntryCount(Weblog website) throws WebloggerException {
         return getEntryCount(website, PubStatus.PUBLISHED);
     }
 
-    /**
-     * @inheritDoc
-     */
     @Override
     public long getEntryCount(Weblog website, PubStatus status) throws WebloggerException {
         TypedQuery<Long> q = strategy.getNamedQuery(
@@ -1699,44 +1047,6 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
         return q.getResultList().get(0);
     }
 
-    /**
-     * @inheritDoc
-     */
-    @Override
-    public Map<String, Long> getPublishedEntryCounts() throws WebloggerException {
-        List<Object[]> rows = strategy.getDynamicQuery(PUBLISHED_ENTRY_COUNTS, Object[].class)
-                .setParameter(1, PubStatus.PUBLISHED)
-                .getResultList();
-        Map<String, Long> counts = new HashMap<>();
-        for (Object[] columns : rows) {
-            counts.put((String) columns[0], ((Number) columns[1]).longValue());
-        }
-        return counts;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    @Override
-    public Map<String, Long> getSharedTagCounts(WeblogEntry entry) throws WebloggerException {
-        List<String> names = entry.getTags().stream().map(WeblogEntryTag::getName).toList();
-        if (names.isEmpty()) {
-            return Map.of();
-        }
-        List<Object[]> rows = strategy.getDynamicQuery(SHARED_TAG_COUNTS, Object[].class)
-                .setParameter(1, entry.getWebsite())
-                .setParameter(2, names)
-                .getResultList();
-        Map<String, Long> counts = new HashMap<>();
-        for (Object[] columns : rows) {
-            counts.put((String) columns[0], ((Number) columns[1]).longValue());
-        }
-        return counts;
-    }
-
-    /**
-     * @inheritDoc
-     */
     @Override
     public List<WeblogEntry> getPublishedEntriesInBox(Weblog excluded, GeoBox box, int max)
             throws WebloggerException {
@@ -1776,26 +1086,30 @@ public class JPAWeblogEntryManagerImpl implements WeblogEntryManager {
     private static final String ENTRIES_IN_BOX_ACROSS_180 =
             ENTRIES_IN_BAND + "(e.geoLongitude >= ?8 OR e.geoLongitude <= ?9)" + NEWEST_FIRST;
 
-    private static final String SHARED_TAG_COUNTS =
-            "SELECT t.weblogEntry.id, COUNT(t) FROM WeblogEntryTag t"
-            + " WHERE t.weblog = ?1 AND t.name IN ?2 GROUP BY t.weblogEntry.id";
+    @Override
+    public List<SitemapEntry> getSitemapEntries(Weblog weblog, int maxResults) throws WebloggerException {
+        return projections.sitemapEntries(weblog, maxResults);
+    }
 
-    private static final String BLOG_STANDING =
-            "SELECT COUNT(e), MAX(e.pubTime) FROM WeblogEntry e"
-            + " WHERE e.website = ?1 AND e.status = ?2 AND e.pubTime <= ?3";
+    @Override
+    public List<DiscoveryCandidate> getDiscoveryCandidates() throws WebloggerException {
+        return projections.discoveryCandidates();
+    }
+
+    @Override
+    public Map<String, Long> getPublishedEntryCounts() throws WebloggerException {
+        return projections.publishedCountsByWeblog();
+    }
+
+    @Override
+    public Map<String, Long> getSharedTagCounts(WeblogEntry entry) throws WebloggerException {
+        return projections.sharedTagCounts(entry);
+    }
 
     @Override
     public BlogStanding getBlogStanding(Weblog weblog, Date asOf) throws WebloggerException {
-        Object[] row = strategy.getDynamicQuery(BLOG_STANDING, Object[].class)
-                .setParameter(1, weblog)
-                .setParameter(2, PubStatus.PUBLISHED)
-                .setParameter(3, new Timestamp(asOf.getTime()))
-                .getSingleResult();
-        return new BlogStanding(((Number) row[0]).longValue(), (Date) row[1]);
+        return projections.blogStanding(weblog, asOf);
     }
-
-    private static final String PUBLISHED_ENTRY_COUNTS =
-            "SELECT e.website.id, COUNT(e) FROM WeblogEntry e WHERE e.status = ?1 GROUP BY e.website.id";
 
     /**
      * {@inheritDoc}

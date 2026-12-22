@@ -65,11 +65,11 @@ final class RevisionLog<O, R> {
             BiConsumer<R, Boolean> setKept) { }
 
     private final JPAPersistenceStrategy strategy;
-    private final Binding<O, R> b;
+    private final Binding<O, R> binding;
 
     RevisionLog(JPAPersistenceStrategy strategy, Binding<O, R> binding) {
         this.strategy = strategy;
-        this.b = binding;
+        this.binding = binding;
     }
 
     /**
@@ -86,7 +86,7 @@ final class RevisionLog<O, R> {
     // strategy; closing it here would take the whole persistence unit down.
     @SuppressWarnings("PMD.CloseResource")
     void record(O owner, Supplier<R> capture, String note, String actor, boolean restore) {
-        int retention = b.kind().retention();
+        int retention = binding.kind().retention();
         if (retention == 0) {
             return;
         }
@@ -97,8 +97,8 @@ final class RevisionLog<O, R> {
         }
         // Set every time, null included: the snapshot object is the owner's
         // own, and a note must label only the revision its save left.
-        b.setNote().accept(revision, note);
-        String ownerId = b.ownerId().apply(owner);
+        binding.setNote().accept(revision, note);
+        String ownerId = binding.ownerId().apply(owner);
         EntityManagerFactory emf = strategy.getEntityManager(false).getEntityManagerFactory();
         strategy.runAfterCommit(() -> store(emf, ownerId, revision, retention, actor, restore));
     }
@@ -115,19 +115,19 @@ final class RevisionLog<O, R> {
             EntityTransaction tx = em.getTransaction();
             tx.begin();
             try {
-                O owner = em.find(b.ownerClass(), ownerId);
+                O owner = em.find(binding.ownerClass(), ownerId);
                 if (owner == null) {
                     // deleted by the transaction that saved it: nothing to hang off
                     return;
                 }
                 // Which revisions exist is RevisionRetention's decision: a
                 // coalesced save writes none and so pushes none out.
-                if (!RevisionRetention.shouldStore(em, b.kind(), ownerId, actor,
-                        b.noteOf().apply(revision), restore)) {
+                if (!RevisionRetention.shouldStore(em, binding.kind(), ownerId, actor,
+                        binding.noteOf().apply(revision), restore)) {
                     return;
                 }
-                b.attach().accept(revision, owner);
-                RevisionRetention.pruneAtWrite(em, b.kind(), b.revisionClass(), ownerId, retention);
+                binding.attach().accept(revision, owner);
+                RevisionRetention.pruneAtWrite(em, binding.kind(), binding.revisionClass(), ownerId, retention);
                 em.persist(revision);
                 tx.commit();
             } finally {
@@ -137,15 +137,15 @@ final class RevisionLog<O, R> {
             }
         } catch (RuntimeException e) {
             log.warn("Could not record a revision for {} {}; the save itself is unaffected",
-                    b.kind().name().toLowerCase(java.util.Locale.ROOT), ownerId, e);
+                    binding.kind().name().toLowerCase(java.util.Locale.ROOT), ownerId, e);
         }
     }
 
     List<R> list(O owner) throws WebloggerException {
-        if (owner == null || b.ownerId().apply(owner) == null) {
+        if (owner == null || binding.ownerId().apply(owner) == null) {
             return Collections.emptyList();
         }
-        TypedQuery<R> query = strategy.getNamedQuery(b.listQuery(), b.revisionClass());
+        TypedQuery<R> query = strategy.getNamedQuery(binding.listQuery(), binding.revisionClass());
         query.setParameter(1, owner);
         return query.getResultList();
     }
@@ -154,18 +154,18 @@ final class RevisionLog<O, R> {
         if (id == null) {
             return null;
         }
-        return b.revisionClass().cast(strategy.load(b.revisionClass(), id));
+        return binding.revisionClass().cast(strategy.load(binding.revisionClass(), id));
     }
 
     void setKept(R revision, boolean kept) throws WebloggerException {
-        if (b.keptOf().apply(revision) == kept) {
+        if (binding.keptOf().apply(revision) == kept) {
             return;
         }
         if (kept) {
-            RevisionRetention.requireRoomToKeep(strategy.getEntityManager(true), b.kind(),
-                    b.ownerId().apply(b.ownerOf().apply(revision)));
+            RevisionRetention.requireRoomToKeep(strategy.getEntityManager(true), binding.kind(),
+                    binding.ownerId().apply(binding.ownerOf().apply(revision)));
         }
-        b.setKept().accept(revision, kept);
+        binding.setKept().accept(revision, kept);
         strategy.store(revision);
     }
 }

@@ -28,7 +28,8 @@ import com.wikantik.pressroom.pojos.Weblog;
  * until its own weblog's {@code lastModified} moves. That is only sound for
  * data the entry's weblog owns: a change to another weblog's media moves
  * that weblog's stamp, never this one's. A handler that resolves anything by
- * a global id -- today only {@code [image id=..]} -- reports the owner here.
+ * a global id -- {@code [image]}, {@code [file]}, {@code [hero]}, {@code [video]}
+ * and {@code [audio]} by media id -- reports the owner here.
  * One that reads only {@link ShortcodeContext#getWeblog()}'s data (gallery,
  * map, contact, subscribe, cta) has nothing to report, except a lookup that
  * failed: its degraded output (the shortcode left as written) must not be

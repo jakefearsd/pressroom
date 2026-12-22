@@ -264,7 +264,7 @@ class JPADiscoveryManagerImplTest {
 
     /**
      * "Popular right now" shows at most
-     * {@link JPADiscoveryManagerImpl#POPULAR_PER_BLOG} posts of one blog: a
+     * {@link FrontPagePicker#POPULAR_PER_BLOG} posts of one blog: a
      * third is passed over for the next-ranked post of another blog. The
      * headline's blog starts with one counted.
      */
@@ -288,7 +288,7 @@ class JPADiscoveryManagerImplTest {
         manager.refresh();
         FrontPageSelection page = manager.selectFrontPage();
 
-        assertEquals(2, JPADiscoveryManagerImpl.POPULAR_PER_BLOG);
+        assertEquals(2, FrontPagePicker.POPULAR_PER_BLOG);
         assertEquals(f.entries[0][0].getId(), page.headline().getId());
         assertEquals(List.of(f.entries[1][0].getId(), f.entries[1][1].getId(), f.entries[2][0].getId(),
                         f.entries[0][1].getId(), f.entries[2][1].getId()),

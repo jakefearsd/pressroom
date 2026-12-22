@@ -27,7 +27,7 @@ import java.util.Set;
  * <p>A stored file's content type is the uploader's own claim (the multipart
  * part's type), and the upload policy allows every type but exe by default,
  * so an author or an API token could store an HTML page or a scripted SVG and
- * send an admin to it on the site's own origin (code review, 2026-11-03).
+ * send an admin to it on the site's own origin.
  * So nothing is ever sniffed; passive media is served inline as before; an
  * SVG still displays, but in a sandbox where no script runs; anything else is
  * a download, in a sandbox as well.

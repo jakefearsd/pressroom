@@ -117,7 +117,7 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
     }
 
     /**
-     * Previews an existing page's unsaved text, as {@code PageEditController#pageEditPreview} does: rendered
+     * Previews an existing page's unsaved text: rendered
      * through {@code EntryRenderer.pageContent} (shortcodes, Markdown, sanitizer) on a scratch page carrying
      * the stored page's id, slug and parent, so nothing is saved. A trashed page is a 404, as for a read. With {@code edits}
      * in place of {@code text}, it renders what an update with those edits would store. With {@code sourceMarks},
@@ -169,8 +169,8 @@ public class PagesApi extends BaseApiController implements UISecurityEnforced {
         // Every field problem is collected and answered in one 400, as an
         // entry write's are. title is not a NOT NULL column the way an
         // entry's is, but a page with no title at all is not a resource an
-        // API caller meant to create -- same reasoning as
-        // EntriesWriteApi.requireTitleAndText, applied on create only; a PATCH
+        // API caller meant to create -- same reasoning as the entry write's
+        // title-and-text rule, applied on create only; a PATCH
         // omitting title leaves the stored one alone per applyWrite's "null
         // means absent" contract. clear is refused on create, as on entries.
         FieldErrors errors = new FieldErrors();

@@ -44,7 +44,7 @@ import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
  *
  * <p>Takes the {@link WebloggerProvider} and the (lazy) facade so it can ask
  * the {@link VirtualHostRegistry} whether a request arrived on a custom domain
- * -- and skip that question before the tier is up (DI wave, plan Task 6b).
+ * -- and skip that question before the tier is up.
  *
  * @web.filter name="InitFilter"
  */

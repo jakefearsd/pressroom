@@ -67,19 +67,19 @@ final class TrashLifecycle<T> {
             Step<T> remove,
             Lister<T> lister) { }
 
-    private final Binding<T> b;
+    private final Binding<T> binding;
 
     TrashLifecycle(Binding<T> binding) {
-        this.b = binding;
+        this.binding = binding;
     }
 
     /** Stamps the item trashed and saves it; refuses one already in the trash. */
     void trash(T item) throws WebloggerException {
-        if (b.isTrashed().test(item)) {
-            throw new WebloggerException(b.label() + " is already in the trash: " + b.id().apply(item));
+        if (binding.isTrashed().test(item)) {
+            throw new WebloggerException(binding.label() + " is already in the trash: " + binding.id().apply(item));
         }
-        b.markTrashed().accept(item, new Timestamp(System.currentTimeMillis()));
-        b.save().apply(item);
+        binding.markTrashed().accept(item, new Timestamp(System.currentTimeMillis()));
+        binding.save().apply(item);
     }
 
     /**
@@ -88,12 +88,12 @@ final class TrashLifecycle<T> {
      * trashed.
      */
     void restore(T item, Step<T> beforeRestore) throws WebloggerException {
-        if (!b.isTrashed().test(item)) {
-            throw new WebloggerException(b.label() + " is not in the trash: " + b.id().apply(item));
+        if (!binding.isTrashed().test(item)) {
+            throw new WebloggerException(binding.label() + " is not in the trash: " + binding.id().apply(item));
         }
         beforeRestore.apply(item);
-        b.markRestored().accept(item);
-        b.save().apply(item);
+        binding.markRestored().accept(item);
+        binding.save().apply(item);
     }
 
     /**
@@ -108,7 +108,7 @@ final class TrashLifecycle<T> {
         }
         Timestamp cutoff = Timestamp.from(Instant.now().minus(Duration.ofDays(retentionDays)));
         int purged = 0;
-        for (T item : new ArrayList<>(b.lister().trashed(weblog))) {
+        for (T item : new ArrayList<>(binding.lister().trashed(weblog))) {
             if (pastCutoff(item, cutoff) && removeIfStillTrashed(item, cutoff)) {
                 purged++;
             }
@@ -128,19 +128,19 @@ final class TrashLifecycle<T> {
      */
     boolean removeIfStillTrashed(T item, Timestamp cutoff) throws WebloggerException {
         try {
-            b.lockFresh().apply(item);
+            binding.lockFresh().apply(item);
         } catch (EntityNotFoundException gone) {
             return false;
         }
-        if (!b.isTrashed().test(item) || !pastCutoff(item, cutoff)) {
+        if (!binding.isTrashed().test(item) || !pastCutoff(item, cutoff)) {
             return false;
         }
-        b.remove().apply(item);
+        binding.remove().apply(item);
         return true;
     }
 
     private boolean pastCutoff(T item, Timestamp cutoff) {
-        Timestamp trashedAt = b.trashedAt().apply(item);
+        Timestamp trashedAt = binding.trashedAt().apply(item);
         return trashedAt != null && !trashedAt.after(cutoff);
     }
 }

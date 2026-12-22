@@ -94,14 +94,10 @@ class WeblogPageRequestTest {
     // -------------------------------------------------------------- contexts
 
     @Test
-    void weblogHomepageHasNoContextAndCountsAsAWebsiteHit() throws Exception {
+    void weblogHomepageHasNoContext() throws Exception {
         WeblogPageRequest request = parse("/myblog");
 
         assertNull(request.getContext(), "The homepage has no context segment");
-        assertTrue(request.isWebsitePageHit(),
-                "The homepage is the hit type PageServlet records against the weblog itself");
-        assertFalse(request.isOtherPageHit(),
-                "The homepage must not also be counted as an 'other' page hit");
     }
 
     @Test
@@ -110,9 +106,6 @@ class WeblogPageRequestTest {
 
         assertEquals("entry", request.getContext());
         assertEquals("hello-world", request.getWeblogAnchor());
-        assertTrue(request.isOtherPageHit());
-        assertFalse(request.isWebsitePageHit(),
-                "A permalink is not a homepage hit");
     }
 
     @Test
@@ -149,7 +142,6 @@ class WeblogPageRequestTest {
 
         assertEquals("category", request.getContext());
         assertEquals("Java & Friends", request.getWeblogCategoryName());
-        assertTrue(request.isOtherPageHit());
     }
 
     @Test
@@ -157,27 +149,8 @@ class WeblogPageRequestTest {
         WeblogPageRequest request = parse("/myblog/page/about");
 
         assertEquals("about", request.getWeblogPageName());
-        assertTrue(request.isOtherPageHit(),
-                "A custom page view is a real page view and should be counted");
     }
 
-    @Test
-    void customPageThatLooksLikeAnAssetIsNotCountedAsAPageHit() throws Exception {
-        // Stylesheets and scripts are served through the same /page/ context.
-        // Counting them would inflate every weblog's hit count by however many
-        // assets its theme happens to reference.
-        WeblogPageRequest request = parse("/myblog/page/custom.css");
-
-        assertEquals("custom.css", request.getWeblogPageName());
-        assertFalse(request.isOtherPageHit(),
-                "A page link containing a '.' is an asset and must not be counted as a hit");
-    }
-
-    /**
-     * Since sites phase 6 {@code /myblog/bogus/value} is a nested page's path
-     * ({@code WeblogPageRequestPathTest}); one segment more is deeper than pages
-     * go and still the clean 404 an unrecognised context always was.
-     */
     @Test
     void unknownContextWithAValueIsRejected() {
         assertThrows(InvalidRequestException.class, () -> parse("/myblog/bogus/value/more"),
@@ -198,7 +171,6 @@ class WeblogPageRequestTest {
 
         assertEquals("bogus", request.getContext());
         assertEquals("bogus", request.getPageSlug());
-        assertTrue(request.isOtherPageHit());
     }
 
     @Test
@@ -229,7 +201,6 @@ class WeblogPageRequestTest {
         WeblogPageRequest request = parse("/myblog/tags/java+testing");
 
         assertEquals(List.of("java", "testing"), request.getTags());
-        assertTrue(request.isOtherPageHit());
     }
 
     @Test
@@ -269,7 +240,6 @@ class WeblogPageRequestTest {
         WeblogPageRequest request = parse("/myblog/date/20240115");
 
         assertEquals("20240115", request.getWeblogDate());
-        assertTrue(request.isOtherPageHit());
     }
 
     @Test
@@ -374,6 +344,13 @@ class WeblogPageRequestTest {
         assertEquals("hello", request.getWeblogAnchor());
         assertNull(request.getWeblogCategoryName(),
                 "With an anchor present the category parameter must be ignored");
+    }
+
+    @Test
+    void categoryParameterKeepsALiteralPlusSign() throws Exception {
+        // The container has already decoded ?cat=C%2B%2B to "C++"; decoding it again must
+        // not turn the pluses into spaces, which made /posts?cat=C%2B%2B a 404.
+        assertEquals("C++", parse(null, "cat", "C++").getWeblogCategoryName());
     }
 
     @Test

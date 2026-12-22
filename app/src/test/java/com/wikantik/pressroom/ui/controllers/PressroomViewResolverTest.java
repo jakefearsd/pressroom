@@ -101,19 +101,6 @@ class PressroomViewResolverTest {
         assertNotNull(view);
     }
 
-    @Test
-    void viewDefinitionWithAttributeCreatesNewInstance() {
-        ViewDefinition def = new ViewDefinition("/layout.jsp",
-                Map.of("content", "/page.jsp"));
-        ViewDefinition updated = def.withAttribute("sidebar", "/sidebar.jsp");
-
-        // original is unchanged
-        assertFalse(def.attributes().containsKey("sidebar"));
-        // new instance has both
-        assertEquals("/page.jsp", updated.attributes().get("content"));
-        assertEquals("/sidebar.jsp", updated.attributes().get("sidebar"));
-        assertEquals("/layout.jsp", updated.layout());
-    }
     /**
      * The reader's account page is a reader's only admin-UI screen, and a
      * reader has nowhere on the rail to go: its account link opens the

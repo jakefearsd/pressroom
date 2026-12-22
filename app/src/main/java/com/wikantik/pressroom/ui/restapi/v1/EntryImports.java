@@ -90,7 +90,7 @@ final class EntryImports {
      * text, scanned when an update asks for an import without sending text.
      * {@code defaultImport} false makes the import a write gets without asking
      * a no-op (a contributor's: adding media is a publisher's, spec 2026-11-21
-     * owner decisions, Task 3, fix round 1), so its external images stay linked.
+     * owner decisions), so its external images stay linked.
      */
     Plan plan(FieldErrors errors, Weblog weblog, EntryDtos.EntryWrite body, Set<String> cleared, String storedText,
               boolean defaultImport) {

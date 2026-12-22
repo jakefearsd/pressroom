@@ -36,7 +36,7 @@ final class ImageMarkup {
 
     /**
      * The {@code <picture>..</picture>} of a resolved media file (see
-     * {@link PublicMedia#resolve}), without a trailing newline.
+     * {@link PublicMedia#image}), without a trailing newline.
      *
      * @param sizes     the browser's hint for how wide the image renders
      * @param altOrNull the alt text when the caller has one, used verbatim

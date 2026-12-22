@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.tags;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -43,8 +44,8 @@ import com.wikantik.pressroom.pojos.Weblog;
  * without a timezone argument attached. The text is the wall clock a human
  * reconciles against their own, and on this application that clock belongs to
  * <em>the weblog</em>: an entry's pubtime has always been interpreted in the
- * weblog's timezone (see {@code EntryEditController}, which parses
- * {@code bean.pubTimeLocal} against {@code getTimeZoneInstance()}), so a list
+ * weblog's timezone (the entry write parses a local publication time
+ * against {@code getTimeZoneInstance()}), so a list
  * rendered in the server's zone would show a different time than the field the
  * author typed into.
  *
@@ -143,8 +144,8 @@ public class DateTag extends SimpleTagSupport {
      */
     private ZoneId weblogZone() {
         if (getJspContext() instanceof PageContext pageContext) {
-            Object attribute = pageContext.getRequest().getAttribute("actionWeblog");
-            if (attribute instanceof Weblog weblog && weblog.getTimeZone() != null) {
+            Weblog weblog = ActionRequest.weblogOf(pageContext.getRequest());
+            if (weblog != null && weblog.getTimeZone() != null) {
                 return weblog.getTimeZoneInstance().toZoneId();
             }
         }

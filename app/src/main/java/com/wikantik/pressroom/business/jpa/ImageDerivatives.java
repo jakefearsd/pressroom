@@ -106,15 +106,14 @@ final class ImageDerivatives {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(tmp, "png", baos);
 
-        cmgr.saveFileContent(mediaFile.getWeblog(), mediaFile.getId()
-                + "_sm", new ByteArrayInputStream(baos.toByteArray()));
+        cmgr.saveFileContent(mediaFile.getWeblog(),
+                RenditionSupport.thumbnailFileId(mediaFile.getId()), new ByteArrayInputStream(baos.toByteArray()));
     }
 
     /**
      * The admin thumbnail's pixels: {@code img} scaled to exactly {@code width} x {@code height}, ARGB, by
-     * Thumbnailator, the scaler the responsive ladder uses. AWT's area-averaging getScaledInstance did this
-     * until 2026-11-27, at several times the cost on every upload; AdminThumbnailTest keeps the result within a
-     * small mean difference of what it made.
+     * Thumbnailator, the scaler the responsive ladder uses. AWT's area-averaging getScaledInstance costs
+     * several times as much on every upload; AdminThumbnailTest keeps the result close to what it makes.
      */
     static BufferedImage adminThumbnail(BufferedImage img, int width, int height) throws IOException {
         return Thumbnails.of(img).forceSize(width, height).imageType(BufferedImage.TYPE_INT_ARGB).asBufferedImage();
@@ -123,8 +122,7 @@ final class ImageDerivatives {
     /**
      * Reads EXIF/GPS metadata from the stored original ({@code fc}, re-opened
      * -- {@link FileContent#getInputStream()} returns a fresh stream backed
-     * by the on-disk file each time it's called) and encodes a BlurHash
-     * placeholder from the smallest available rendition. Records the
+     * by the on-disk file each time it's called). Records the
      * GPS coordinates with the rest (the {@code [map]} shortcode's photo pins
      * read them); the original file on disk is never modified. Never throws.
      *
@@ -134,8 +132,7 @@ final class ImageDerivatives {
      * regenerating must not blank the details the upload recorded. When it
      * yields any field, all fields are written.
      */
-    private static void extractExif(MediaFile mediaFile, FileContent fc)
-{
+    private static void extractExif(MediaFile mediaFile, FileContent fc) {
         ExifSupport.ExifData exif = ExifSupport.ExifData.EMPTY;
         try {
             exif = ExifSupport.extract(fc.getInputStream());
@@ -168,7 +165,9 @@ final class ImageDerivatives {
      * skipped it). Returns null if neither is available or decodable.
      */
     private static String computeBlurhash(FileContentManager cmgr, MediaFile mediaFile) {
-        for (String candidateId : List.of(mediaFile.getId() + "_480", mediaFile.getId() + "_sm")) {
+        for (String candidateId : List.of(
+                RenditionSupport.renditionFileId(mediaFile.getId(), RenditionSupport.LADDER_WIDTHS.get(0)),
+                RenditionSupport.thumbnailFileId(mediaFile.getId()))) {
             try {
                 FileContent candidate = cmgr.getFileContent(mediaFile.getWeblog(), candidateId);
                 BufferedImage image = ImageDecoding.read(candidate.getInputStream());

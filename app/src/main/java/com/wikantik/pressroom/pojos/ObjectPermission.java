@@ -69,14 +69,6 @@ public abstract class ObjectPermission extends PressroomPermission {
         this.userName = username;
     }
 
-    /*public String getObjectType() {
-        return objectType;
-    }
-
-    public void setObjectType(String objectType) {
-        this.objectType = objectType;
-    }*/
-
     public String getObjectId() {
         return objectId;
     }

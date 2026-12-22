@@ -118,7 +118,7 @@ public final class FaqBlocks {
         int pos = 0;
         int end = faqBody.length();
         while (true) {
-            pos = skipWhitespace(faqBody, pos);
+            pos = ShortcodeSyntax.skipWhitespace(faqBody, pos);
             if (pos >= end) {
                 break;
             }
@@ -126,7 +126,7 @@ public final class FaqBlocks {
             if (question == null) {
                 return List.of();
             }
-            pos = skipWhitespace(faqBody, afterSection(faqBody, pos, "[/q]"));
+            pos = ShortcodeSyntax.skipWhitespace(faqBody, afterSection(faqBody, pos, "[/q]"));
             String answer = section(faqBody, pos, "[a]", "[/a]");
             if (answer == null) {
                 return List.of();
@@ -168,13 +168,5 @@ public final class FaqBlocks {
             }
         }
         return -1;
-    }
-
-    private static int skipWhitespace(String text, int pos) {
-        int i = pos;
-        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
-            i++;
-        }
-        return i;
     }
 }

@@ -61,7 +61,8 @@ class ShortcodeExpanderTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 String source = body != null ? body : attributes.getOrDefault("word", "");
                 return source.toUpperCase();
             }
@@ -82,7 +83,8 @@ class ShortcodeExpanderTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 StringBuilder out = new StringBuilder("{");
                 attributes.forEach((k, v) -> out.append(k).append('=').append(v).append(';'));
                 return out.append('}').toString();
@@ -468,8 +470,8 @@ class ShortcodeExpanderTest {
                     }
 
                     @Override
-                    public String render(Map<String, String> attributes, String body,
-                            ShortcodeContext content) {
+                    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                         ShortcodeReads reads) {
                         throw new IllegalStateException("boom");
                     }
                 },
@@ -485,8 +487,8 @@ class ShortcodeExpanderTest {
                     }
 
                     @Override
-                    public String render(Map<String, String> attributes, String body,
-                            ShortcodeContext content) {
+                    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                         ShortcodeReads reads) {
                         return null;
                     }
                 },

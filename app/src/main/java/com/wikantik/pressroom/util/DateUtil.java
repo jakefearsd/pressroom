@@ -238,6 +238,16 @@ public final class DateUtil {
     }
 
     /**
+     * This moment, {@code days} days ago, by the server's calendar: the same
+     * clock time, even across a daylight-saving change.
+     */
+    public static Date daysAgo(int days) {
+        Calendar cal = Calendar.getInstance();
+        cal.add(Calendar.DATE, -days);
+        return cal.getTime();
+    }
+
+    /**
      * Whether {@code second} falls on a later calendar day than {@code first}
      * as a reader in {@code zone} counts days. The clock time between them is
      * irrelevant: 23:59 and 00:01 are a day apart, 00:01 and 23:59 are not.

@@ -46,15 +46,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The content pipeline every authored surface shares -- entry plugins, then
- * shortcode expansion, then Markdown, then sanitization -- as a service that
- * receives its collaborators, rather than behaviour reached from inside the
- * entities through the static service locator.
+ * shortcode expansion, then Markdown, then sanitization.
  *
- * <p>This is what {@code WeblogEntry.render()}/{@code getTransformedText()}/
- * {@code displayContent()} and {@code WeblogPage.getRenderedContent()} used to
- * do, with the static {@code ContentRenderer} folded in. It lives on the
- * {@link Weblogger} facade ({@link Weblogger#getEntryRenderer()}) because the
- * template wrappers, which hold the facade, are its main consumer.
+ * <p>It lives on the {@link Weblogger} facade
+ * ({@link Weblogger#getEntryRenderer()}) because the template wrappers, which
+ * hold the facade, are its main consumer.
  *
  * <p>The order is load-bearing and deliberately not the one it looks like it
  * should be. Markdown first would escape the quotes in

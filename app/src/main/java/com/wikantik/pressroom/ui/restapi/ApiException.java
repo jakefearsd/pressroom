@@ -22,7 +22,7 @@ import org.springframework.http.HttpHeaders;
  * {@link #getMessage()} is always the English, for logs.
  *
  * <p>No public factory takes a free-text detail (spec
- * 2026-11-20-api-contract-design, Task 3), so outside this package the
+ * 2026-11-20-api-contract-design), so outside this package the
  * compiler refuses an unkeyed problem. The literal factories that remain are
  * package-private: they are the mechanism's own unit tests' fixtures, and
  * {@code ApiProblemSourceScanTest} fails on any call to one from this

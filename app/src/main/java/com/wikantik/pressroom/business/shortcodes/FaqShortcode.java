@@ -67,7 +67,8 @@ public class FaqShortcode implements ShortcodeHandler {
     }
 
     @Override
-    public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+    public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                         ShortcodeReads reads) {
         if (StringUtils.isBlank(body)) {
             log.debug("[faq] shortcode without a body; leaving it as written");
             return null;

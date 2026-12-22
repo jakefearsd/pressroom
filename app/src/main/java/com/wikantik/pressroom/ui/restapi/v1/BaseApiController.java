@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import org.apache.commons.lang3.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import com.wikantik.pressroom.business.Weblogger;
@@ -44,9 +45,9 @@ public abstract class BaseApiController {
      * is already enforced by the interceptor before this method runs.
      */
     protected Weblog requireActionWeblog(HttpServletRequest request) {
-        Object weblog = request.getAttribute("actionWeblog");
-        if (weblog instanceof Weblog w) {
-            return w;
+        Weblog weblog = ActionRequest.weblogOf(request);
+        if (weblog != null) {
+            return weblog;
         }
         throw ApiException.problem(ProblemCode.WEBLOG_NOT_FOUND);
     }
@@ -85,6 +86,12 @@ public abstract class BaseApiController {
      * never fails on a file deleted since.
      */
     protected void checkImageId(FieldErrors errors, Weblog weblog, String field, String id, String stored) {
+        checkImageId(weblogger, errors, weblog, field, id, stored);
+    }
+
+    /** {@link #checkImageId(FieldErrors, Weblog, String, String, String)} for a caller that is not a controller. */
+    static void checkImageId(Weblogger weblogger, FieldErrors errors, Weblog weblog, String field, String id,
+            String stored) {
         if (id == null || id.equals(stored)) {
             return;
         }
@@ -95,9 +102,9 @@ public abstract class BaseApiController {
 
     /** The signed-in user the handler interceptor stored, or a 401. */
     protected User requireAuthenticatedUser(HttpServletRequest request) {
-        Object user = request.getAttribute("authenticatedUser");
-        if (user instanceof User u) {
-            return u;
+        User user = ActionRequest.userOf(request);
+        if (user != null) {
+            return user;
         }
         throw ApiException.problem(ProblemCode.AUTH_NOT_AUTHENTICATED);
     }

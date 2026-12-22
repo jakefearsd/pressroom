@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
+import com.wikantik.pressroom.ui.controllers.ActionRequest;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.ReaderComment;
@@ -56,7 +57,7 @@ public class MeCommentsApi {
             @RequestParam(value = "status", defaultValue = "PENDING") String status,
             @RequestParam(value = "offset", defaultValue = "0") int offset,
             @RequestParam(value = "limit", defaultValue = "50") int limit) throws WebloggerException {
-        User user = (User) request.getAttribute("authenticatedUser");
+        User user = ActionRequest.userOf(request);
         if (user == null) {
             throw ApiException.authenticationRequired();
         }

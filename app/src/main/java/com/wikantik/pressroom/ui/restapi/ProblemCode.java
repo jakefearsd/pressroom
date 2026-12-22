@@ -5,7 +5,7 @@ import java.util.Set;
 /**
  * Every {@code code} a problem body or a field error can carry: a stable,
  * case-sensitive string of dotted lowerCamel segments that clients branch on
- * (spec 2026-11-20-api-contract-design, Task 1). The code is the contract;
+ * (spec 2026-11-20-api-contract-design). The code is the contract;
  * its message key ({@code api.problem.<code>} in {@code
  * ApplicationResources.properties}) is an implementation detail, and its
  * English is what {@code detail} reads for a keyed problem.
@@ -623,10 +623,9 @@ public enum ProblemCode {
      * The codes whose text is not wholly ours: the last placeholder of its
      * English is a business exception's own message, passed through whole
      * because the business tier's messages are not a finite set this API can
-     * key. Task 3 fixed its final members (spec 2026-11-20): an image import's
+     * key. Its final members are an image import's
      * failure ({@code image.importFailed} and the media route's
-     * {@code media.importRefused}). The final review dropped
-     * {@code redirect.refused}: every redirect refusal has a reason, and any
+     * {@code media.importRefused}). {@code redirect.refused} was dropped: every redirect refusal has a reason, and any
      * other save failure is the opaque 500. 0.16.3 dropped
      * {@code image.scanRefused}: its sentence is keyed and the tag it names
      * is the argument. This set may only shrink: a code leaves it when its source is

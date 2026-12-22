@@ -32,11 +32,12 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.ListmonkClient;
 import com.wikantik.pressroom.business.NewsletterEvents;
+import com.wikantik.pressroom.business.AccountLocks;
+import com.wikantik.pressroom.business.CommentingAccounts;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
 import com.wikantik.pressroom.config.ConfigSource;
-import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -94,8 +95,6 @@ public class ReaderStateService {
     /** As CommentService's throttles: the most recently active accounts, the rest forgotten. */
     private static final int TRACKED_ACCOUNTS = 1000;
 
-    /** Per-account locks (by id hash) around the write count, as CommentService has. */
-    private static final int LOCK_STRIPES = 64;
     /** The lists whose size the caller gives. */
     private static final Set<ReaderList> CALLER_LIMITED =
             Collections.unmodifiableSet(EnumSet.of(ReaderList.SAVED, ReaderList.FOLLOWING, ReaderList.HISTORY));
@@ -107,7 +106,8 @@ public class ReaderStateService {
     private final Clock clock;
     private final GenericThrottle writes;
     private final Supplier<ListmonkClient> listmonk;
-    private final Object[] stripes = new Object[LOCK_STRIPES];
+    /** Held around the write count: {@link GenericThrottle}'s count is not atomic. */
+    private final AccountLocks accountLocks = new AccountLocks();
 
     /** What a subscribe came to; each surface words it its own way. */
     public enum SubscribeOutcome {
@@ -140,9 +140,6 @@ public class ReaderStateService {
         this.clock = clock;
         this.writes = writes;
         this.listmonk = listmonk;
-        for (int i = 0; i < stripes.length; i++) {
-            stripes[i] = new Object();
-        }
     }
 
     /**
@@ -182,9 +179,8 @@ public class ReaderStateService {
         if (user == null || user.getUserName() == null) {
             return false;
         }
-        User current = users().getUserByUserName(user.getUserName(), null);
-        return current != null && Boolean.TRUE.equals(current.getEnabled())
-                && users().checkPermission(new GlobalPermission(List.of(GlobalPermission.COMMENT)), current);
+        User current = CommentingAccounts.current(users(), user);
+        return CommentingAccounts.isEnabled(current) && CommentingAccounts.holdsCommentAction(users(), current);
     }
 
     /**
@@ -193,9 +189,9 @@ public class ReaderStateService {
      * {@code reader.throttle.window.limit} times in the window.
      */
     public boolean admitWrite(User user) {
-        // GenericThrottle's count is not atomic; under the account's stripe concurrent writes cannot
-        // overshoot the limit. 64 stripes, not a lock per account: no unbounded lock map to clean up.
-        synchronized (stripes[Math.floorMod(user.getId().hashCode(), stripes.length)]) {
+        // GenericThrottle's count is not atomic; under the account's lock concurrent writes cannot
+        // overshoot the limit.
+        synchronized (accountLocks.lockFor(user.getId())) {
             return !writes.processHit(user.getId());
         }
     }

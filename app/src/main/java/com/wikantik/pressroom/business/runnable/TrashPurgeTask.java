@@ -86,8 +86,7 @@ public class TrashPurgeTask extends PressroomTaskWithLeasing {
      * with nobody watching to retry it. Failures are therefore caught and
      * logged per weblog, and each weblog's purge is committed (or rolled
      * back) on its own; a single misbehaving weblog costs that weblog's purge
-     * for this sweep, not every other weblog's. Until 2026-11-03 the sweep
-     * committed once at the end, so a commit-time failure undid them all.
+     * for this sweep, not every other weblog's.
      */
     @Override
     public void runTask() {
@@ -104,26 +103,7 @@ public class TrashPurgeTask extends PressroomTaskWithLeasing {
             log.debug("purging trash for {} weblogs at retention {} days",
                     weblogs.size(), retentionDays);
 
-            for (Weblog weblog : weblogs) {
-                try {
-                    int purged = wemgr.purgeTrash(weblog, retentionDays);
-                    // committed per weblog: one commit for the whole sweep let
-                    // a single weblog failing at commit undo every other's
-                    weblogger().flush();
-                    if (purged > 0) {
-                        log.info("purged {} trashed entries from weblog {}",
-                                purged, weblog.getHandle());
-                    }
-                } catch (WebloggerException e) {
-                    log.error("Error purging trash for weblog {}", weblog.getHandle(), e);
-                } catch (Exception e) {
-                    log.error("Unexpected exception purging trash for weblog {}",
-                            weblog.getHandle(), e);
-                } finally {
-                    // a failed purge or commit must not leak into the next weblog's
-                    weblogger().release();
-                }
-            }
+            purgeEach(weblogs, "entries", weblog -> wemgr.purgeTrash(weblog, retentionDays));
 
             purgePages(wmgr, weblogs);
             sweepRevisions(wemgr);
@@ -174,23 +154,41 @@ public class TrashPurgeTask extends PressroomTaskWithLeasing {
         } catch (WebloggerException e) {
             log.error("Error reading the site space; its page trash is not purged this sweep", e);
         }
+        purgeEach(weblogs, "pages",
+                weblog -> weblogger().getWeblogPageManager().purgeTrash(weblog, retentionDays));
+    }
+
+    /** One weblog's purge: how many items it removed. */
+    @FunctionalInterface
+    private interface Purge {
+        int of(Weblog weblog) throws WebloggerException;
+    }
+
+    /**
+     * Runs {@code purge} on each weblog in its own transaction: committed
+     * when it succeeds, and a failure is logged and costs only that weblog's
+     * purge for this sweep. The session is released after each, so a failed
+     * purge or commit does not leak into the next weblog's.
+     *
+     * @param what the kind of item purged, for the log ("entries", "pages")
+     */
+    private void purgeEach(List<Weblog> weblogs, String what, Purge purge) {
         for (Weblog weblog : weblogs) {
             try {
-                int purged = weblogger().getWeblogPageManager().purgeTrash(weblog, retentionDays);
+                int purged = purge.of(weblog);
+                // committed per weblog: one commit for the whole sweep let a
+                // single weblog failing at commit undo every other's
                 weblogger().flush();
                 if (purged > 0) {
-                    log.info("purged {} trashed pages from weblog {}", purged, weblog.getHandle());
+                    log.info("purged {} trashed {} from weblog {}", purged, what, weblog.getHandle());
                 }
             } catch (WebloggerException e) {
-                log.error("Error purging the page trash of weblog {}", weblog.getHandle(), e);
+                log.error("Error purging trashed {} of weblog {}", what, weblog.getHandle(), e);
             } catch (Exception e) {
-                log.error("Unexpected exception purging the page trash of weblog {}",
-                        weblog.getHandle(), e);
+                log.error("Unexpected exception purging trashed {} of weblog {}", what, weblog.getHandle(), e);
             } finally {
                 weblogger().release();
             }
         }
     }
-
-
 }

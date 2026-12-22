@@ -51,21 +51,22 @@ public interface ShortcodeHandler {
      *                   (already expanded, so shortcodes may nest), or null
      *                   when the shortcode was written self-closing
      * @param content    the entry or page being rendered, for weblog context
+     * @param reads      told the owner of anything the handler looked up
+     *                   beyond {@code content}'s own weblog; a handler that
+     *                   reads only that weblog ignores it
      * @return the replacement HTML, or null to leave the shortcode text in
      *         the output exactly as the author wrote it (the "I can't render
      *         this" signal -- it keeps the problem visible to the author
      *         instead of silently swallowing their markup)
      */
-    String render(Map<String, String> attributes, String body, ShortcodeContext content);
+    String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                  ShortcodeReads reads);
 
     /**
-     * {@link #render(Map, String, ShortcodeContext)}, reporting to
-     * {@code reads} the owner of anything it looked up beyond
-     * {@code content}'s own weblog. The expander always calls this form; a
-     * handler that reads only its content's weblog keeps the default.
+     * {@link #render(Map, String, ShortcodeContext, ShortcodeReads)} for a
+     * caller with no one to report reads to.
      */
-    default String render(Map<String, String> attributes, String body, ShortcodeContext content,
-                          ShortcodeReads reads) {
-        return render(attributes, body, content);
+    default String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+        return render(attributes, body, content, ShortcodeReads.IGNORED);
     }
 }

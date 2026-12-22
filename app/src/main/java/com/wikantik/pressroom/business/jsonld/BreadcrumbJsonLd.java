@@ -37,7 +37,27 @@ import org.apache.commons.lang3.StringUtils;
 public final class BreadcrumbJsonLd {
 
     /** One step of the trail: its visible name and its absolute address, both raw. */
-    public record Crumb(String name, String url) { }
+    public record Crumb(String name, String url) {
+
+        /**
+         * The steps worth showing, names trimmed: one without a name or an address is left out, and so
+         * is one at the same address as the step kept before it (a blog that is itself the site's front
+         * page is one step, not two). The one rule behind both the visible trail and the JSON-LD.
+         */
+        public static List<Crumb> clean(List<Crumb> trail) {
+            List<Crumb> kept = new ArrayList<>();
+            String previousUrl = null;
+            for (Crumb crumb : trail == null ? List.<Crumb>of() : trail) {
+                if (crumb == null || StringUtils.isBlank(crumb.name()) || StringUtils.isBlank(crumb.url())
+                        || crumb.url().equals(previousUrl)) {
+                    continue;
+                }
+                previousUrl = crumb.url();
+                kept.add(new Crumb(crumb.name().trim(), crumb.url()));
+            }
+            return kept;
+        }
+    }
 
     private BreadcrumbJsonLd() {
         // static use only
@@ -52,17 +72,11 @@ public final class BreadcrumbJsonLd {
      */
     public static String build(List<Crumb> trail) {
         List<Object> items = new ArrayList<>();
-        String previousUrl = null;
-        for (Crumb crumb : trail == null ? List.<Crumb>of() : trail) {
-            if (crumb == null || StringUtils.isBlank(crumb.name()) || StringUtils.isBlank(crumb.url())
-                    || crumb.url().equals(previousUrl)) {
-                continue;
-            }
-            previousUrl = crumb.url();
+        for (Crumb crumb : Crumb.clean(trail)) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("@type", "ListItem");
             item.put("position", items.size() + 1);
-            item.put("name", crumb.name().trim());
+            item.put("name", crumb.name());
             item.put("item", crumb.url());
             items.add(item);
         }

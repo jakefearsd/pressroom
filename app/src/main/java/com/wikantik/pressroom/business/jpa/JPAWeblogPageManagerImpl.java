@@ -465,7 +465,7 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
 
     @Override
     public WeblogPage getPage(String id) throws WebloggerException {
-        return (WeblogPage) strategy.load(WeblogPage.class, id);
+        return strategy.load(WeblogPage.class, id);
     }
 
     @Override
@@ -514,7 +514,7 @@ public class JPAWeblogPageManagerImpl implements WeblogPageManager {
     private boolean resolvePublished(List<String> ids, List<WeblogPage> pages)
             throws WebloggerException {
         for (String id : ids) {
-            WeblogPage page = (WeblogPage) strategy.load(WeblogPage.class, id);
+            WeblogPage page = strategy.load(WeblogPage.class, id);
             if (page == null || page.getStatus() != WeblogPage.PubStatus.PUBLISHED) {
                 return false;
             }

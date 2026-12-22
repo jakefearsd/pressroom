@@ -107,4 +107,22 @@ class MailUtilNoticeIfDueTest {
         }
         assertTrue(mail.sent().isEmpty());
     }
+
+    /**
+     * The user lookup finds enabled accounts only, so a disabled author's is
+     * null. The entry is already saved by the time the notice is sent: the
+     * reviewers must still hear of it, and the save must not appear to fail.
+     */
+    @Test
+    void anEntryWhoseAuthorIsDisabledIsStillAnnounced() throws Exception {
+        MockMailProvider mail = MockMailProvider.install();
+        Weblogger[] tier = new Weblogger[1];
+        WeblogEntry entry = entry(tier, PubStatus.PENDING);
+        when(tier[0].getUserManager().getUserByUserName("author")).thenReturn(null);
+
+        MailUtil.sendPendingEntryNoticeIfDue(tier[0], entry);
+
+        assertEquals(1, mail.sent().size());
+        assertTrue(mail.sent().get(0).getContent().toString().contains("author"), "still says whose entry it is");
+    }
 }

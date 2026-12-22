@@ -124,7 +124,7 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
 
     @Override
     public WeblogRedirect getRedirect(String id) throws WebloggerException {
-        return (WeblogRedirect) strategy.load(WeblogRedirect.class, id);
+        return strategy.load(WeblogRedirect.class, id);
     }
 
     @Override
@@ -234,7 +234,7 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
 
     private List<WeblogRedirect> bySource(Weblog weblog, String source)
             throws WebloggerException {
-        TypedQuery<WeblogRedirect> query = strategy.getNamedQueryCommitFirst(
+        TypedQuery<WeblogRedirect> query = strategy.getNamedQueryFlushFirst(
                 "WeblogRedirect.getByWeblogAndSource", WeblogRedirect.class);
         query.setParameter(1, weblog);
         query.setParameter(2, source);
@@ -243,7 +243,7 @@ public class JPAWeblogRedirectManagerImpl implements WeblogRedirectManager {
 
     private List<WeblogRedirect> byTarget(Weblog weblog, String target)
             throws WebloggerException {
-        TypedQuery<WeblogRedirect> query = strategy.getNamedQueryCommitFirst(
+        TypedQuery<WeblogRedirect> query = strategy.getNamedQueryFlushFirst(
                 "WeblogRedirect.getByWeblogAndTarget", WeblogRedirect.class);
         query.setParameter(1, weblog);
         query.setParameter(2, target);

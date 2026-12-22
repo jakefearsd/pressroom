@@ -244,8 +244,8 @@ public class PasswordResetController extends BaseController {
      * nothing else releases this thread's EntityManager/connection when the
      * work is done -- {@code flush()} only commits, it does not close.
      * Every other off-request-thread JPA site in this codebase releases in a
-     * {@code finally} for the same reason ({@code AddEntryOperation},
-     * {@code ReIndexEntryOperation}, {@code ScheduledEntriesTask}); this
+     * {@code finally} for the same reason ({@code ReIndexEntryOperation},
+     * {@code ScheduledEntriesTask}); this
      * mirrors that, and it must stay in this method rather than move up into
      * {@code deferIssueAndMail} -- that method runs on the request thread,
      * before the background work has even started.

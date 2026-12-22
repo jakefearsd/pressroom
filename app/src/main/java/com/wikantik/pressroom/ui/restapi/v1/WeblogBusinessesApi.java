@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The business profiles a weblog may point at: what its settings form's picker offers, so an owner
  * can learn the id to send as {@code businessId} on {@code PATCH /v1/weblogs/{handle}} (spec
- * 2026-11-20-api-gap-resources-design, Task 5). Read only; profiles are changed by a site admin.
+ * 2026-11-20-api-gap-resources-design). Read only; profiles are changed by a site admin.
  *
  * <p>The settings form's permission, {@code WeblogPermission.ADMIN} on the weblog, as
  * {@link WeblogSettingsApi} declares it, enforced by {@code PressroomHandlerInterceptor}, with an

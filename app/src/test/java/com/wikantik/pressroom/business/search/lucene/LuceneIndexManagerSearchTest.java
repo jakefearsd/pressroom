@@ -17,7 +17,6 @@
  */
 package com.wikantik.pressroom.business.search.lucene;
 
-import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -44,7 +43,6 @@ import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import com.wikantik.pressroom.pojos.WeblogPage;
-import com.wikantik.pressroom.pojos.wrapper.WeblogEntryWrapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,7 +66,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>The tier is a Mockito {@link Weblogger} whose {@link ThreadManager} runs
  * every index operation inline on the calling thread, so there is no
- * asynchronous queue to wait on: when {@code addEntryIndexOperation} returns,
+ * asynchronous queue to wait on: when {@code addEntryReIndexOperation} returns,
  * the document is committed. Entries are plain pojos the mocked
  * {@link WeblogEntryManager} hands back by id, which is how every index
  * operation re-fetches what it was given. The index directory is a
@@ -119,9 +117,7 @@ class LuceneIndexManagerSearchTest {
 
     /** A manager over this test's index directory and tier: a second one stands for a restart. */
     private LuceneIndexManager newManager() throws Exception {
-        LuceneIndexManager made = new LuceneIndexManager(pressroom);
-        setField(made, "indexDir", indexDir.toString());
-        setField(made, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
+        LuceneIndexManager made = new LuceneIndexManager(pressroom, indexDir.toString());
         return made;
     }
 
@@ -279,14 +275,12 @@ class LuceneIndexManagerSearchTest {
     @Test
     void anEntryPublishedAtExactlyNowIsFound() throws Exception {
         Timestamp instant = new Timestamp(1_700_000_000_000L);
-        LuceneIndexManager fixed = new LuceneIndexManager(pressroom) {
+        LuceneIndexManager fixed = new LuceneIndexManager(pressroom, indexDir.toString()) {
             @Override
             Timestamp now() {
                 return instant;
             }
         };
-        setField(fixed, "indexDir", indexDir.toString());
-        setField(fixed, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
         fixed.initialize();
         Weblog blog = weblog("nowblog");
         WeblogEntry atNow = entry("now-1", blog, "General", "AtNow");
@@ -295,8 +289,8 @@ class LuceneIndexManagerSearchTest {
         later.setPubTime(new Timestamp(instant.getTime() + 1));
         when(entries.getWeblogEntry("now-1")).thenReturn(atNow);
         when(entries.getWeblogEntry("now-2")).thenReturn(later);
-        fixed.addEntryIndexOperation(atNow);
-        fixed.addEntryIndexOperation(later);
+        fixed.addEntryReIndexOperation(atNow);
+        fixed.addEntryReIndexOperation(later);
 
         assertEquals(List.of("now-1"), idsOf(fixed.find(new SearchSpec(WORD, SearchSpec.Scope.BLOG, "nowblog", null, 0, 10), null)));
         fixed.shutdown();
@@ -1673,14 +1667,12 @@ class LuceneIndexManagerSearchTest {
     @Test
     void postSearchesAreUnchangedByPagesInTheIndex() throws Exception {
         Timestamp instant = new Timestamp(System.currentTimeMillis());
-        manager = new LuceneIndexManager(pressroom) {
+        manager = new LuceneIndexManager(pressroom, indexDir.toString()) {
             @Override
             Timestamp now() {
                 return instant;
             }
         };
-        setField(manager, "indexDir", indexDir.toString());
-        setField(manager, "indexConsistencyMarker", new File(indexDir.toFile(), ".index-inconsistent"));
         scopeFixture();
         Weblog kitchen = weblog("unchangedkitchen");
         kitchenFixture(kitchen);
@@ -1755,7 +1747,7 @@ class LuceneIndexManagerSearchTest {
 
     private void index(WeblogEntry entry) throws Exception {
         when(entries.getWeblogEntry(entry.getId())).thenReturn(entry);
-        manager.addEntryIndexOperation(entry);
+        manager.addEntryReIndexOperation(entry);
     }
 
     private Weblog weblog(String handle) {

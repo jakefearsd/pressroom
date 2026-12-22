@@ -179,7 +179,8 @@ class CardsShortcodeTest {
             }
 
             @Override
-            public String render(Map<String, String> attributes, String body, ShortcodeContext content) {
+            public String render(Map<String, String> attributes, String body, ShortcodeContext content,
+                                 ShortcodeReads reads) {
                 return "\n\n<div class=\"outer\">" + body + "</div>\n\n";
             }
         };

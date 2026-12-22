@@ -100,7 +100,7 @@ class DatabaseInstallerMigrationTest {
         assertFalse(installer.isUpgradeRequired());
 
         DatabaseInstaller again = new DatabaseInstaller(provider, new ClasspathDatabaseScriptProvider());
-        again.upgradeDatabase(true);
+        again.upgradeDatabase();
         assertEquals(List.of("Database is up to date (" + versions.size() + " migrations applied)"),
                 again.getMessages());
     }
@@ -136,7 +136,7 @@ class DatabaseInstallerMigrationTest {
         assertFalse(installer.isCreationRequired(), "migrations are recorded, so this is an upgrade");
         assertTrue(installer.isUpgradeRequired());
 
-        installer.upgradeDatabase(false);
+        installer.upgradeDatabase();
 
         assertEquals(versions, recordedVersions());
         assertEquals("granted to " + PressroomPostgresContainer.getUsername(),
@@ -237,7 +237,7 @@ class DatabaseInstallerMigrationTest {
                 : failIfRead(path);
         DatabaseInstaller installer = new DatabaseInstaller(provider, scripts);
 
-        installer.upgradeDatabase(false);
+        installer.upgradeDatabase();
 
         assertTrue(tableExists("multi_a"));
         assertTrue(tableExists("multi_b"));
@@ -261,7 +261,7 @@ class DatabaseInstallerMigrationTest {
                 : failIfRead(path);
         DatabaseInstaller installer = new DatabaseInstaller(provider, scripts);
 
-        installer.upgradeDatabase(false);
+        installer.upgradeDatabase();
 
         assertTrue(tableExists("tolerant_probe"));
         assertTrue(tableExists("tolerant_probe2"),
@@ -277,7 +277,7 @@ class DatabaseInstallerMigrationTest {
         String second = MigrationCatalog.versions().get(1);
         DatabaseInstaller installer = new DatabaseInstaller(provider, onlyV001Then(null));
 
-        StartupException failure = assertThrows(StartupException.class, () -> installer.upgradeDatabase(true));
+        StartupException failure = assertThrows(StartupException.class, () -> installer.upgradeDatabase());
 
         assertEquals("Error applying migration " + second, failure.getMessage());
         StartupException cause = assertInstanceOf(StartupException.class, failure.getCause());

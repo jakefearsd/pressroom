@@ -15,9 +15,15 @@
  * copyright in this work, please see the NOTICE file in the top level
  * directory of this distribution.
  */
-package com.wikantik.pressroom.business;
+package com.wikantik.pressroom.business.jpa;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.WeblogManager;
+import com.wikantik.pressroom.business.UserManager;
+import com.wikantik.pressroom.business.PropertiesManager;
+import com.wikantik.pressroom.business.MediaFileManager;
+import com.wikantik.pressroom.business.InitializationException;
+import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
@@ -32,16 +38,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * The lifecycle {@link WebloggerImpl} runs over its managers: the start-up
+ * The lifecycle {@link JPAWebloggerImpl} runs over its managers: the start-up
  * order (properties before themes before threads before the index, which
  * later steps depend on), what a failed flush turns into, and that a manager
  * which fails to release or shut down does not stop the others.
  */
-class WebloggerImplLifecycleTest {
+class JPAWebloggerImplLifecycleTest {
 
     private final IndexManager index = mock(IndexManager.class);
     private final MediaFileManager media = mock(MediaFileManager.class);
@@ -54,18 +59,12 @@ class WebloggerImplLifecycleTest {
     private final WeblogManager weblogs = mock(WeblogManager.class);
     private final AnalyticsManager analytics = mock(AnalyticsManager.class);
 
-    private WebloggerException flushFailure;
+    private final JPAPersistenceStrategy strategy = mock(JPAPersistenceStrategy.class);
 
-    private WebloggerImpl weblogger(IndexManager indexManager, ThreadManager threadManager) throws Exception {
-        return new WebloggerImpl(indexManager, media, files, null, null, null, null, null, null, null, null, null,
-                plugins, properties, themes, threadManager, users, weblogs, null, null, null, null, null, null, analytics) {
-            @Override
-            public void flush() throws WebloggerException {
-                if (flushFailure != null) {
-                    throw flushFailure;
-                }
-            }
-        };
+    private JPAWebloggerImpl weblogger(IndexManager indexManager, ThreadManager threadManager) {
+        return new JPAWebloggerImpl(strategy, indexManager, media, files, null, null, null, null, null, null, null,
+                null, null, plugins, properties, themes, threadManager, users, weblogs, null, null, null, null, null,
+                null, analytics);
     }
 
     @Test
@@ -84,7 +83,8 @@ class WebloggerImplLifecycleTest {
 
     @Test
     void aFailedFlushAfterInitializationIsAnInitializationException() throws Exception {
-        flushFailure = new WebloggerException("db gone");
+        WebloggerException flushFailure = new WebloggerException("db gone");
+        doThrow(flushFailure).when(strategy).flush();
 
         InitializationException e = assertThrows(InitializationException.class,
                 () -> weblogger(index, threads).initialize());
@@ -100,19 +100,37 @@ class WebloggerImplLifecycleTest {
 
         verify(media).release();
         verify(files).release();
+        verify(strategy).release();
+    }
+
+    /** A task still writing to the index when it closes would be missing from an index marked complete. */
+    @Test
+    void shutdownStopsTheTasksBeforeTheIndexAndTheDatabaseLast() throws Exception {
+        weblogger(index, threads).shutdown();
+
+        InOrder order = inOrder(threads, index, strategy);
+        order.verify(strategy).release();
+        order.verify(threads).shutdown();
+        order.verify(index).shutdown();
+        order.verify(strategy).shutdown();
     }
 
     @Test
-    void shutdownStopsTheIndexAndThreadsAndToleratesMissingOrFailingOnes() throws Exception {
-        weblogger(index, threads).shutdown();
-        verify(index).shutdown();
-        verify(threads).shutdown();
+    void shutdownToleratesATierWithNeitherManager() {
+        assertDoesNotThrow(() -> weblogger(null, null).shutdown());
 
-        assertDoesNotThrow(() -> weblogger(null, null).shutdown(), "a tier with neither manager");
+        verify(strategy).shutdown();
+    }
 
+    @Test
+    void onePartThatFailsToShutDownDoesNotStopTheOthers() throws Exception {
+        doThrow(new IllegalStateException("task stuck")).when(threads).shutdown();
         doThrow(new IllegalStateException("index stuck")).when(index).shutdown();
-        ThreadManager other = mock(ThreadManager.class);
-        assertDoesNotThrow(() -> weblogger(index, other).shutdown());
-        verify(other, never()).shutdown();
+
+        assertDoesNotThrow(() -> weblogger(index, threads).shutdown());
+
+        verify(threads).shutdown();
+        verify(index).shutdown();
+        verify(strategy).shutdown();
     }
 }
