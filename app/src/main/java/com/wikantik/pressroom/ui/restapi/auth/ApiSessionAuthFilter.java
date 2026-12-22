@@ -1,12 +1,14 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
 import java.io.IOException;
+import java.time.Clock;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,8 +48,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>an account the business tier still finds enabled, as the token path
  *       requires of a token's owner; a disabled or deleted account, a failed
  *       lookup, or a tier that is not up refuses the session (fail closed);</li>
- *   <li>holding {@code admin} or {@code editor}. An SSO reader holds neither,
- *       so it stays anonymous and gets the 401 an anonymous caller gets.</li>
+ *   <li>holding {@code admin} or {@code editor}, by what {@link SessionRights}
+ *       says the session may do now. An SSO reader holds neither, so it stays
+ *       anonymous and gets the 401 an anonymous caller gets; a session limited
+ *       to a reader's rights gets a 401 that says so ({@link #isLimited}).</li>
  * </ul>
  *
  * <p>An accepted session then goes through {@link CredentialStampFilter}, so
@@ -60,20 +64,30 @@ public class ApiSessionAuthFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(ApiSessionAuthFilter.class);
 
+    /** The request attribute that marks a session refused because it is limited. */
+    private static final String LIMITED_ATTRIBUTE = ApiSessionAuthFilter.class.getName() + ".limited";
+
     private final RequestMatcher refused;
     private final CredentialStampFilter credentialStamp;
     private final WebloggerProvider webloggerProvider;
+    private final SessionRights rights;
 
     /**
      * @param refused requests that never take a session, whatever the cookie
      * @param credentialStamp ends a session whose password changed
-     * @param webloggerProvider asked whether the account is still enabled
+     * @param webloggerProvider asked whether the account is still enabled, and what its session may do
      */
     public ApiSessionAuthFilter(RequestMatcher refused, CredentialStampFilter credentialStamp,
                                 WebloggerProvider webloggerProvider) {
         this.refused = refused;
         this.credentialStamp = credentialStamp;
         this.webloggerProvider = webloggerProvider;
+        this.rights = new SessionRights(webloggerProvider, Clock.systemUTC());
+    }
+
+    /** Whether this filter refused the request's session because it is limited to a reader's rights. */
+    static boolean isLimited(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(LIMITED_ATTRIBUTE));
     }
 
     /** Whether the account behind {@code auth} still exists and is enabled; false on any doubt. */
@@ -112,7 +126,10 @@ public class ApiSessionAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = request.getHeader("Authorization") == null && !refused.matches(request)
-                ? fromSession(request) : null;
+                ? rights.effective(fromSession(request), request.getSession(false)) : null;
+        if (SessionRights.isLimited(auth)) {
+            request.setAttribute(LIMITED_ATTRIBUTE, Boolean.TRUE);
+        }
         if (mayUseApi(auth) && stillEnabled(auth)) {
             SecurityContextHolder.getContext().setAuthentication(auth);
             credentialStamp.doFilter(request, response, chain);

@@ -7,6 +7,7 @@ import com.wikantik.pressroom.pojos.MediaFile;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.core.PressroomContext;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -137,6 +138,20 @@ class MediaResourceServletAccessTest {
         MediaFile image = privateImage("ghost.jpg");
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken("no-such-account", "n/a", "editor"));
+
+        assertEquals(404, RenderingTestSupport.execute(
+                RenderingTestSupport.mediaResourceServlet(), requestFor(image)).getStatus());
+    }
+
+    /** The account may edit this weblog; its public sign-in may not open its private files. */
+    @Test
+    void aLimitedSessionSeesNoPrivateImageThoughItsAccountMayEdit() throws Exception {
+        MediaFile image = privateImage("limited.jpg");
+        SecurityContextHolder.getContext().setAuthentication(SsoSessions.publicSignIn(user.getUserName(), "editor"));
+        assertEquals(200, RenderingTestSupport.execute(
+                RenderingTestSupport.mediaResourceServlet(), requestFor(image)).getStatus(), "the account may look");
+
+        SecurityContextHolder.getContext().setAuthentication(SsoSessions.limited(user.getUserName()));
 
         assertEquals(404, RenderingTestSupport.execute(
                 RenderingTestSupport.mediaResourceServlet(), requestFor(image)).getStatus());

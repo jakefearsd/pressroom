@@ -477,6 +477,40 @@ class CommentServiceTest {
         keeps("deleting a hidden comment", () -> delete(hidden));
     }
 
+    // ------------------------------------------------------------- an owner's limited session
+
+    /**
+     * An owner whose session carries a reader's rights only: no badge, no reply, and no
+     * approval on the strength of comments that were published because they were the owner's.
+     */
+    @Test
+    void anOwnerPostingAsAReaderGetsNoneOfAnOwnersRights() throws Exception {
+        ReaderComment asOwner = fetch(post(owner, ea, BODY).comment());
+        assertEquals(Status.PUBLISHED, asOwner.getStatus());
+
+        CommentOutcome out = service.postAsReader(owner, ea.getId(), BODY, null);
+        TestUtils.endSession(true);
+
+        ReaderComment held = fetch(out.comment());
+        assertEquals(Status.PENDING, held.getStatus());
+        assertFalse(held.isAuthorIsOwner());
+
+        ReaderComment readers = trust(reader, ea);
+        assertEquals(CommentRefusal.BAD_REPLY,
+                service.postAsReader(owner, ea.getId(), BODY, readers.getId()).refusal());
+    }
+
+    /** For anyone who is no owner the two ways of posting are the same, trust included. */
+    @Test
+    void aTrustedReaderPostingAsAReaderIsPublished() throws Exception {
+        trust(reader, ea);
+
+        CommentOutcome out = service.postAsReader(reader, ea.getId(), BODY, null);
+        TestUtils.endSession(true);
+
+        assertEquals(Status.PUBLISHED, fetch(out.comment()).getStatus());
+    }
+
     // ------------------------------------------------------------- Review Focus 1 and 5
 
     @Test

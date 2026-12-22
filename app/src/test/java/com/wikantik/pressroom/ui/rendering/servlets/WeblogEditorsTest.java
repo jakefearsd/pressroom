@@ -21,10 +21,13 @@ package com.wikantik.pressroom.ui.rendering.servlets;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.pojos.GlobalPermission;
+import com.wikantik.pressroom.pojos.PressroomPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPermission;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +66,26 @@ class WeblogEditorsTest {
         when(users.checkPermission(any(GlobalPermission.class), any(User.class))).thenReturn(false);
         when(users.checkPermission(any(WeblogPermission.class), any(User.class))).thenReturn(true);
         assertFalse(WeblogEditors.userMayEdit(weblog, user, users), "a reader, demoted from author");
+    }
+
+    /** The account holds both permissions; the session it was reached through does not carry them. */
+    @Test
+    void aLimitedSessionMayNotEditWhateverItsAccountHolds() throws Exception {
+        user.setUserName("jake");
+        when(users.getUserByUserName("jake")).thenReturn(user);
+        when(users.checkPermission(any(PressroomPermission.class), any(User.class))).thenReturn(true);
+        try {
+            SecurityContextHolder.getContext().setAuthentication(SsoSessions.publicSignIn("jake", "admin"));
+            assertTrue(WeblogEditors.userMayEdit(weblog, user, users));
+            assertTrue(WeblogEditors.requesterMayEdit(weblog, users));
+
+            SecurityContextHolder.getContext().setAuthentication(SsoSessions.limited("jake"));
+            assertFalse(WeblogEditors.userMayEdit(weblog, user, users));
+            assertFalse(WeblogEditors.requesterMayEdit(weblog, users));
+            assertFalse(WeblogEditors.requesterHolds(weblog, users, WeblogPermission.POST));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

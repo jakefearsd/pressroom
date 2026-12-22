@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.rendering.servlets;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -32,6 +33,7 @@ import com.wikantik.pressroom.ui.rendering.util.cache.RenderCache;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCaches;
 import com.wikantik.pressroom.util.DiscoveryGeneration;
 import com.wikantik.pressroom.util.cache.CachedContent;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -406,6 +409,31 @@ class PageServletCachingTest {
         } finally {
             TestUtils.teardownUser(reader.getUserName());
             TestUtils.endSession(true);
+        }
+    }
+
+    /**
+     * {@code ?skipCache} is an author's right, so a limited session's is ignored. It shapes no output: the
+     * page rendered for the account is the same bytes under the same key, limited or not, edit links included.
+     */
+    @Test
+    void aLimitedSessionCannotForceARenderAndIsServedTheSamePage() throws Exception {
+        String name = user.getUserName();
+        String key = keyFor(pageRequest(null, name));
+        try {
+            SecurityContextHolder.getContext().setAuthentication(SsoSessions.publicSignIn(name, "admin"));
+            byte[] unlocked = get(null, name).getContentAsByteArray();
+            RenderingTestSupport.clearRenderCaches();
+            SecurityContextHolder.getContext().setAuthentication(SsoSessions.limited(name));
+            assertArrayEquals(unlocked, get(null, name).getContentAsByteArray());
+
+            RenderCaches.forPage(false).put(key, sentinel(), FRESH);
+            MockHttpServletRequest request = pageRequest(null, name);
+            request.setParameter("skipCache", "true");
+            assertEquals(SENTINEL, RenderingTestSupport.execute(
+                    RenderingTestSupport.pageServlet(), request).getContentAsString());
+        } finally {
+            SecurityContextHolder.clearContext();
         }
     }
 

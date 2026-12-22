@@ -6,11 +6,13 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -175,6 +177,20 @@ class PreviewServletRenderingTest {
         assertEquals(200, response.getStatus());
         assertTrue(response.getContentAsString().contains("draft-preview-entry"),
                 "draft preview must render the DRAFT entry:\n" + response.getContentAsString());
+    }
+
+    /** The account may edit this weblog; its public sign-in may not show what only an editor sees. */
+    @Test
+    void aLimitedSessionSeesNoDraftPreviewThoughItsAccountMayEdit() throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        WeblogCategory category = managed.getWeblogCategories().iterator().next();
+        TestUtils.setupWeblogEntry("limited-draft", category, PubStatus.DRAFT, managed, user);
+        TestUtils.endSession(true);
+        assertEquals(200, previewEntry("limited-draft").getStatus(), "the account itself may look");
+
+        SecurityContextHolder.getContext().setAuthentication(SsoSessions.limited(user.getUserName()));
+
+        assertEquals(404, previewEntry("limited-draft").getStatus());
     }
 
     // --- a saved page, draft or published (?previewPage=<id>) ---------------

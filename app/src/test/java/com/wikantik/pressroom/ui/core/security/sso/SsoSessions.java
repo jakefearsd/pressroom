@@ -1,0 +1,46 @@
+package com.wikantik.pressroom.ui.core.security.sso;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
+
+import com.wikantik.pressroom.business.WebloggerProvider;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+
+import static org.mockito.Mockito.mock;
+
+/** Sessions as a sign-in through the provider leaves them, for tests in any package. */
+public final class SsoSessions {
+
+    private SsoSessions() {
+    }
+
+    /** A session's sign-in through the public provider, with the roles the account held then. */
+    public static OAuth2AuthenticationToken publicSignIn(String userName, String... roles) {
+        List<SimpleGrantedAuthority> authorities = Stream.of(roles).map(SimpleGrantedAuthority::new).toList();
+        OidcIdToken idToken = OidcIdToken.withTokenValue("t").subject("sub-" + userName)
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+        PressroomOidcUser principal = new PressroomOidcUser(new DefaultOidcUser(authorities, idToken),
+                userName, authorities, false);
+        OAuth2AuthenticationToken token =
+                new OAuth2AuthenticationToken(principal, authorities, SsoSettings.REGISTRATION_ID);
+        token.setDetails(new WebAuthenticationDetailsSource().buildDetails(new MockHttpServletRequest()));
+        return token;
+    }
+
+    /**
+     * What the rule makes of a public sign-in of {@code userName}'s when it may not carry the account's
+     * rights: here because the tier is not up, so the roles cannot be read.
+     */
+    public static Authentication limited(String userName) {
+        return new SessionRights(mock(WebloggerProvider.class), Clock.systemUTC())
+                .effective(publicSignIn(userName, "admin", "editor"), null);
+    }
+}

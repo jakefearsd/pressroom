@@ -22,6 +22,7 @@ import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPermission;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -52,6 +53,9 @@ final class WeblogEditors {
      * <p>The global check matters because a weblog permission ignores global
      * roles: a reader once given "Can write" and then demoted keeps its weblog
      * membership but holds {@code reader} only, which grants no action.
+     *
+     * <p>Both checks are about the account. A session limited to a reader's
+     * rights ({@link SessionRights}) is false whatever its account holds.
      */
     static boolean requesterMayEdit(Weblog weblog, UserManager umgr) {
         return requesterHolds(weblog, umgr, WeblogPermission.EDIT_DRAFT);
@@ -88,6 +92,7 @@ final class WeblogEditors {
     private static boolean userHolds(Weblog weblog, User user, UserManager umgr, String weblogAction) {
         try {
             return user != null
+                    && !SessionRights.currentIsLimited()
                     && umgr.checkPermission(new GlobalPermission(List.of(GlobalPermission.LOGIN)), user)
                     && umgr.checkPermission(new WeblogPermission(weblog, List.of(weblogAction)), user);
         } catch (Exception e) {

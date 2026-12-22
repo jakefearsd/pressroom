@@ -40,6 +40,7 @@ import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import com.wikantik.pressroom.ui.controllers.BaseController;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.util.URLUtilities;
@@ -163,8 +164,10 @@ public class CommentsController extends BaseController {
                     ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED).build();
         }
         try {
-            CommentOutcome out = comments.post(user, payload.entry(), payload.body(),
-                    StringUtils.trimToNull(payload.replyTo()));
+            String replyTo = StringUtils.trimToNull(payload.replyTo());
+            CommentOutcome out = SessionRights.currentIsLimited()
+                    ? comments.postAsReader(user, payload.entry(), payload.body(), replyTo)
+                    : comments.post(user, payload.entry(), payload.body(), replyTo);
             if (out.ok()) {
                 ReaderComment c = out.comment();
                 return ResponseEntity.status(HttpStatus.CREATED)
@@ -229,7 +232,8 @@ public class CommentsController extends BaseController {
         body.put("signedIn", true);
         body.put("canPost", true);
         body.put("displayName", user.getScreenName());
-        body.put("isOwner", comments.isOwner(user, entry.getWebsite()));
+        // A limited session's reply would be refused, so none is offered. Never cached, unlike the page.
+        body.put("isOwner", !SessionRights.currentIsLimited() && comments.isOwner(user, entry.getWebsite()));
         body.put("csrf", Map.of("header", csrf.getHeaderName(), "token", csrf.getToken()));
         body.put("accountUrl", request.getContextPath() + "/pressroom-ui/account.rol");
         body.put("pending", pending);

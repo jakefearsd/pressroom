@@ -541,6 +541,8 @@ public enum ProblemCode {
     RELATED_BLOGS_SELF("relatedBlogs.self", ProblemType.INVALID_REQUEST, 0),
     /** A session-only route (SA-18) called by anything but an interactive signed-in session. */
     AUTH_SESSION_ONLY("auth.sessionOnly", ProblemType.FORBIDDEN, 0),
+    /** An administrator's public sign-in, held to a reader's rights until it is unlocked (SessionRights). */
+    SESSION_LIMITED("session.limited", ProblemType.UNAUTHORIZED, 0),
     /** No template has this id in the weblog. */
     TEMPLATE_NOT_FOUND("template.notFound", ProblemType.NOT_FOUND, 0),
     /** Another template of the weblog already has this name or link ({0}). */

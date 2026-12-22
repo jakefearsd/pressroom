@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
 import com.wikantik.pressroom.pojos.ApiToken;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -60,6 +61,14 @@ public record Caller(Kind kind, ApiPrincipal principal) {
     }
 
     private static final Caller NOBODY = new Caller(Kind.ANONYMOUS, null);
+
+    /**
+     * Gives {@code to} the details {@code from} carries, so both resolve to the same caller. Here
+     * because nothing else reads an authentication's details ({@code CallerKindConfinementTest}).
+     */
+    public static void copyMark(Authentication from, AbstractAuthenticationToken to) {
+        to.setDetails(from.getDetails());
+    }
 
     /** The caller of the current request. */
     public static Caller current() {

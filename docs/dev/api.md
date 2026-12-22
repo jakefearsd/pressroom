@@ -343,7 +343,7 @@ Every problem body and every field error carries `code`, the last JSON member, n
   ApiException)` renders as `ApiExceptionHandler` does (both go through `ApiException.toProblem(request,
   messages)`); the bean takes the application's `messageSource`, and the one-argument constructor builds
   the same source on `ApplicationResources` (`ProblemMessages.applicationResources`). The entry points
-  (`auth.unauthorized`, `auth.passwordNotAcceptedHere`, `auth.passwordRejected`), the access-denied
+  (`auth.unauthorized`, `auth.passwordNotAcceptedHere`, `auth.passwordRejected`, `session.limited`), the access-denied
   handler (`auth.forbidden`), the throttle (`request.throttled`), the body limit (`request.tooLarge`)
   and `ApiScopeInterceptor`'s direct write use it (`SecurityChainProblemCodesTest`, French from the test
   bundle). `applicationResources()` pins its bundle loader to `ProblemMessages`' own class loader

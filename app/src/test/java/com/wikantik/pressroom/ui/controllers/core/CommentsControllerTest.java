@@ -247,6 +247,34 @@ class CommentsControllerTest {
         ControllerTestFixture.useDefaultWeblogger();
     }
 
+    // ------------------------------------------------------------- an administrator's public sign-in
+
+    /**
+     * Through the real chain: the owner's account holds {@code admin}, so a public sign-in of
+     * it is a reader's. It comments, held like a new reader's; it neither replies nor wears the badge.
+     */
+    @Test
+    void anAdministratorSignedInPubliclyCommentsAsAReader() throws Exception {
+        ReaderComment readers = service().post(reader, entry.getId(), "Theirs", null).comment();
+        service().changeStatus(comments().getComment(readers.getId()), Status.PUBLISHED, owner);
+        TestUtils.weblogger().getUserManager().grantRole("admin", TestUtils.getManagedUser(owner));
+        TestUtils.weblogger().flush();
+        TestUtils.endSession(true);
+
+        Map<String, Object> session = json(perform(get(SESSION).param("entry", entry.getId()).with(as(owner))));
+        assertEquals(true, session.get("canPost"));
+        assertEquals(false, session.get("isOwner"));
+
+        MvcResult posted = postAs(as(owner), payload(entry.getId(), "From the public side"));
+        assertEquals(201, posted.getResponse().getStatus());
+        assertEquals("PENDING", json(posted).get("status"));
+
+        assertEquals(400, postAs(as(owner), MAPPER.writeValueAsString(Map.of("entry", entry.getId(),
+                "body", "A reply", "replyTo", readers.getId()))).getResponse().getStatus());
+        assertEquals(201, postAs(user(owner.getUserName()), MAPPER.writeValueAsString(Map.of("entry", entry.getId(),
+                "body", "A reply", "replyTo", readers.getId()))).getResponse().getStatus(), "a password session still may");
+    }
+
     // ------------------------------------------------------------- the session (criterion 20)
 
     @Test

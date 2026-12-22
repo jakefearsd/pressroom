@@ -17,6 +17,7 @@
 package com.wikantik.pressroom.boot;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +32,8 @@ import com.wikantik.pressroom.ui.core.security.PressroomRememberMeAuthentication
 import com.wikantik.pressroom.ui.core.security.PressroomRememberMeServices;
 import com.wikantik.pressroom.ui.core.security.PressroomUserDetailsService;
 import com.wikantik.pressroom.ui.core.security.ReturnPathLoginSuccessHandler;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRightsFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
 import com.wikantik.pressroom.ui.restapi.ApiProblemWriter;
@@ -334,6 +337,11 @@ public class SecurityConfig {
             // as anonymous. Built here, not as a @Bean, so Boot does not also
             // register it on every request (see apiTokenAuthFilterRegistration).
             .addFilterAfter(new CredentialStampFilter(webloggerProvider), RememberMeAuthenticationFilter.class)
+            // Then what the session may do: an administrator's public sign-in is a
+            // reader's until it is unlocked (SessionRights). Before every authorization
+            // decision; not a @Bean, for the reason above.
+            .addFilterAfter(new SessionRightsFilter(new SessionRights(webloggerProvider, Clock.systemUTC())),
+                    CredentialStampFilter.class)
             // Pressroom's media-file editor uses iframes.
             .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin));
 

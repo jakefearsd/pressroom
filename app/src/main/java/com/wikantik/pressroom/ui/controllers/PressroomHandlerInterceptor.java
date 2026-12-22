@@ -34,6 +34,7 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.controllers.core.NewsletterController;
 import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.core.security.sso.PressroomOidcUser;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import com.wikantik.pressroom.ui.restapi.auth.Caller;
@@ -50,6 +51,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The one authorization path of the Spring MVC controllers and {@code /api/v1}:
@@ -121,6 +123,13 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
                     LOGIN_URL, request, response);
         }
 
+        // Every check below is about the account, which may hold more than this session carries.
+        if (SessionRights.currentIsLimited() && !asksForCommentAtMost(secured)) {
+            log.debug("DENIED: the session of {} is limited to a reader's rights", authenticatedUser.getUserName());
+            return deny(apiHandler, ApiException::permissionDenied,
+                    ACCESS_DENIED_URL, request, response);
+        }
+
         UserManager umgr = weblogger.getUserManager();
 
         List<String> globalActions = secured.requiredGlobalPermissionActions();
@@ -170,6 +179,13 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
         }
 
         return true;
+    }
+
+    /** Whether a handler asks for nothing a reader lacks: no weblog, and no global action but {@code comment}. */
+    private static boolean asksForCommentAtMost(UISecurityEnforced secured) {
+        List<String> globalActions = secured.requiredGlobalPermissionActions();
+        return !secured.isWeblogRequired()
+                && (globalActions == null || Set.of(GlobalPermission.COMMENT).containsAll(globalActions));
     }
 
     /**
@@ -271,7 +287,8 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
 
     /**
      * Whether this request may act on the site space, the hidden weblog that
-     * owns the site's pages: only a global admin, only through a JSP handler
+     * owns the site's pages: only a global admin, in a session not limited to a
+     * reader's rights ({@link SessionRights}), only through a JSP handler
      * that {@linkplain UISecurityEnforced#allowsSiteSpace offers it} (Pages,
      * Media, Theme, Traffic), and through the API only for a signed-in session on the handlers that offer it
      * (the Pages and Media routes), never for a token.
@@ -291,7 +308,8 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
      * cannot run withholds it.
      */
     private boolean siteSpaceOffered(Object controller, boolean apiHandler, User user) {
-        if (user == null || !(controller instanceof UISecurityEnforced secured) || !secured.allowsSiteSpace()) {
+        if (user == null || SessionRights.currentIsLimited()
+                || !(controller instanceof UISecurityEnforced secured) || !secured.allowsSiteSpace()) {
             return false;
         }
         // The API offers it to an interactive session only (the React admin's Pages and Media screens), never

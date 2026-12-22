@@ -1,5 +1,7 @@
 package com.wikantik.pressroom.boot;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
+import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -343,6 +345,70 @@ class ApiSessionAccessTest {
     void aSessionPlusAnyOtherAuthorizationHeaderNeverFallsBackToTheSession() throws Exception {
         assertEquals(401, mockMvc.perform(api("GET", "/api/v1/me").session(signedUp("erin", "editor"))
                 .header("Authorization", "Basic Zm9vOmJhcg==")).andReturn().getResponse().getStatus());
+    }
+
+    // ------------------------------------------------------------ public sign-ins (two-realm sign-in)
+
+    /** A session signed in through the provider, whose account holds {@code roles} now. */
+    private static MockHttpSession publicSignIn(String name, String... roles) throws Exception {
+        MockHttpSession session = sessionOf(SsoSessions.publicSignIn(name, roles));
+        signedUp(name, roles[0]);
+        User account = USERS.getUserByUserName(name);
+        when(USERS.getUserByUserName(name, null)).thenReturn(account);
+        when(USERS.getRoles(account)).thenReturn(List.of(roles));
+        return session;
+    }
+
+    @Test
+    void aLimitedSessionIsA401ThatSaysSoAndAnonymousKeepsItsOwn() throws Exception {
+        MockHttpSession session = publicSignIn("jake", "admin", "editor");
+        for (String path : List.of("/api/v1/me", "/api/v1/tokens")) {
+            MvcResult result = mockMvc.perform(api("GET", path).session(session)).andReturn();
+            assertProblem(result, 401, "session.limited");
+            assertNoCookies(result);
+        }
+        String[] token = shellToken(session);
+        assertProblem(mockMvc.perform(api("PATCH", "/api/v1/probe").session(session).header(token[0], token[1]))
+                .andReturn(), 401, "session.limited");
+        assertEquals(0, APPLIED.get());
+
+        assertProblem(mockMvc.perform(api("GET", "/api/v1/me")).andReturn(), 401, "auth.unauthorized");
+        assertProblem(mockMvc.perform(api("GET", "/api/mcp").session(session)).andReturn(),
+                401, "auth.unauthorized");
+        assertProblem(mockMvc.perform(api("GET", "/api/v1/me").session(session)
+                .header("Authorization", "Bearer prs_nope")).andReturn(), 401, "auth.unauthorized");
+    }
+
+    /** What a reader gets today: no way into the admin app, and no sign-in form to go round. */
+    @Test
+    void aLimitedSessionIsRefusedTheAdminAppUntilItIsUnlocked() throws Exception {
+        MockHttpSession session = publicSignIn("jake", "admin");
+        for (String path : List.of("/pressroom-ui/app.rol", "/pressroom-ui/app/entries",
+                "/pressroom-ui/authoring/preview/blog", "/pressroom-ui/admin/anything")) {
+            assertEquals(403, mockMvc.perform(get(path).session(session)).andReturn().getResponse().getStatus(), path);
+        }
+
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
+                new SsoUnlock("jake", java.time.Instant.now(), "id-token", "sid"));
+
+        assertEquals(200, mockMvc.perform(get("/pressroom-ui/app.rol").session(session))
+                .andReturn().getResponse().getStatus());
+        assertEquals(404, mockMvc.perform(get("/pressroom-ui/admin/anything").session(session))
+                .andReturn().getResponse().getStatus(), "past the gate, where this test has no page");
+        assertEquals(200, mockMvc.perform(api("GET", "/api/v1/me").session(session))
+                .andReturn().getResponse().getStatus());
+    }
+
+    /** Criterion 12: no administrator, so no unlock is needed. */
+    @Test
+    void aPromotedReaderStillWrites() throws Exception {
+        MockHttpSession session = publicSignIn("rae", "reader", "editor");
+        assertEquals(200, mockMvc.perform(get("/pressroom-ui/app.rol").session(session))
+                .andReturn().getResponse().getStatus());
+        String[] token = shellToken(session);
+        assertEquals(200, mockMvc.perform(api("PATCH", "/api/v1/probe").session(session).header(token[0], token[1]))
+                .andReturn().getResponse().getStatus());
+        assertEquals(1, APPLIED.get());
     }
 
     // ------------------------------------------------------------ criterion 2: CSRF

@@ -838,6 +838,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `relatedBlogs.tooMany` | 400 | `invalid-request` | `relatedBlogs` names more than 10 blogs. |
 | `relatedBlogs.self` | 400 | `invalid-request` | `relatedBlogs` names the weblog itself. |
 | `auth.sessionOnly` | 403 | `forbidden` | A session-only route called with anything but an interactive signed-in session (a token, a password, or no session). |
+| `session.limited` | 401 | `unauthorized` | An administrator's session signed in through the public provider, which carries a reader's rights only. Browser sessions only: a token never gets it. |
 | `template.notFound` | 404 | `not-found` | No template has this id in the weblog. |
 | `template.nameInUse` | 409 | `conflict` | Another template of the weblog already has this name or link. |
 | `template.required` | 409 | `conflict` | A template a custom theme requires cannot be removed. |

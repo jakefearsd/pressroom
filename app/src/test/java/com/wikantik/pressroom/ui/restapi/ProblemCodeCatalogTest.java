@@ -307,6 +307,7 @@ class ProblemCodeCatalogTest {
                         "relatedBlogs.tooMany",
                         "relatedBlogs.self",
                         "auth.sessionOnly",
+                        "session.limited",
                         "template.notFound",
                         "template.nameInUse",
                         "template.required",

@@ -199,6 +199,20 @@ public class CommentService {
      */
     public CommentOutcome post(User user, String entryId, String body, String replyToId)
             throws WebloggerException {
+        return post(user, entryId, body, replyToId, true);
+    }
+
+    /**
+     * As {@link #post}, for a session that carries a reader's rights only, whatever its account
+     * is on the weblog: an owner gets no badge, no reply and no approval of their own.
+     */
+    public CommentOutcome postAsReader(User user, String entryId, String body, String replyToId)
+            throws WebloggerException {
+        return post(user, entryId, body, replyToId, false);
+    }
+
+    private CommentOutcome post(User user, String entryId, String body, String replyToId, boolean mayBeOwner)
+            throws WebloggerException {
         if (user == null) {
             return refused(CommentRefusal.NOT_SIGNED_IN, null, null);
         }
@@ -208,7 +222,7 @@ public class CommentService {
         if (why != null) {
             return refused(why, author, entry);
         }
-        boolean owner = isOwner(author, entry.getWebsite());
+        boolean owner = mayBeOwner && isOwner(author, entry.getWebsite());
         ReaderComment parent = null;
         if (StringUtils.isNotBlank(replyToId)) {
             parent = comments().getComment(replyToId);
@@ -304,12 +318,20 @@ public class CommentService {
         }
     }
 
+    /**
+     * Whether approved comments have earned this reader publication. Never an owner's account, which gets
+     * here only from {@link #postAsReader}: its comments were published because they were the owner's.
+     */
+    private boolean isTrustedReader(User author, Weblog weblog) throws WebloggerException {
+        return !isOwner(author, weblog) && comments().isTrusted(author, weblog);
+    }
+
     /** The new comment: a reply is PUBLISHED; anything else as {@link CommentRules#statusFor} says. */
     private ReaderComment newComment(User author, WeblogEntry entry, ReaderComment parent, boolean owner,
             String text) throws WebloggerException {
         Status status = parent != null
                 ? Status.PUBLISHED
-                : CommentRules.statusFor(owner, !owner && comments().isTrusted(author, entry.getWebsite()), text);
+                : CommentRules.statusFor(owner, !owner && isTrustedReader(author, entry.getWebsite()), text);
         Date now = new Date();
         ReaderComment c = new ReaderComment();
         c.setEntry(entry);

@@ -1,0 +1,299 @@
+package com.wikantik.pressroom.ui.core.security.sso;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+
+import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.MockWeblogger;
+import com.wikantik.pressroom.business.WebloggerProvider;
+import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.ui.restapi.auth.Caller;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.RememberMeAuthenticationToken;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * What a session may do, row by row (spec 2026-12-22-two-realm-sign-in-design,
+ * "What a session may do"): a public sign-in never carries an administrator's
+ * rights until the session is unlocked, and a check that cannot run limits it.
+ */
+class SessionRightsTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-22T12:00:00Z");
+    private static final String NAME = "jake";
+
+    private final MockWeblogger tier = MockWeblogger.create();
+    private final WebloggerProvider provider = mock(WebloggerProvider.class);
+    private final MockHttpSession session = new MockHttpSession();
+    private final SessionRights rights = new SessionRights(provider, Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @BeforeEach
+    void tierIsUp() throws Exception {
+        when(provider.isBootstrapped()).thenReturn(true);
+        when(provider.getWeblogger()).thenReturn(tier.weblogger());
+        User user = new User();
+        user.setUserName(NAME);
+        when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(user);
+    }
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void accountHolds(String... roles) throws WebloggerException {
+        when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of(roles));
+    }
+
+    private void unlocked(String userName, Instant at) {
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "id-token", "sid-1"));
+    }
+
+    private static Set<String> authorities(Authentication auth) {
+        return AuthorityUtils.authorityListToSet(auth.getAuthorities());
+    }
+
+    private void assertLimited(Authentication original) {
+        Authentication effective = rights.effective(original, session);
+        assertTrue(SessionRights.isLimited(effective), effective.getClass().getName());
+        assertEquals(Set.of("reader"), authorities(effective));
+    }
+
+    // ------------------------------------------------------------ the table
+
+    @Test
+    void aPasswordSignInKeepsWhatItHasAndAsksNothing() throws Exception {
+        accountHolds("admin");
+        Authentication form = UsernamePasswordAuthenticationToken.authenticated(
+                NAME, null, AuthorityUtils.createAuthorityList("admin"));
+
+        assertSame(form, rights.effective(form, session));
+        verify(tier.userManager(), never()).getRoles(any(User.class));
+    }
+
+    @Test
+    void aRememberedPasswordSignInKeepsWhatItHas() throws Exception {
+        accountHolds("admin");
+        Authentication remembered = new RememberMeAuthenticationToken(
+                "key", NAME, AuthorityUtils.createAuthorityList("admin"));
+
+        assertSame(remembered, rights.effective(remembered, session));
+    }
+
+    @Test
+    void aPublicSignInOfAnAccountWithoutAdminIsUnchanged() throws Exception {
+        for (String[] roles : new String[][] {{"reader"}, {"reader", "editor"}, {}}) {
+            accountHolds(roles);
+            Authentication auth = SsoSessions.publicSignIn(NAME, roles);
+            assertSame(auth, rights.effective(auth, session), String.join(",", roles));
+        }
+    }
+
+    @Test
+    void aPublicSignInOfAnAdministratorIsLimited() throws Exception {
+        accountHolds("editor", "admin");
+        assertLimited(SsoSessions.publicSignIn(NAME, "editor", "admin"));
+        assertTrue(SessionRights.isLimited(rights.effective(SsoSessions.publicSignIn(NAME, "admin"), null)),
+                "no session, no unlock");
+    }
+
+    /** Current roles, not the ones read at sign-in: an unlock also brings what was granted since. */
+    @Test
+    void anUnlockedSessionCarriesTheAccountsCurrentRoles() throws Exception {
+        accountHolds("admin", "editor");
+        unlocked(NAME, NOW.minus(SessionRights.LIFETIME).plusMillis(1));
+        OAuth2AuthenticationToken original = SsoSessions.publicSignIn(NAME, "reader");
+
+        Authentication effective = rights.effective(original, session);
+
+        assertFalse(SessionRights.isLimited(effective));
+        assertEquals(Set.of("admin", "editor"), authorities(effective));
+        assertSame(original.getPrincipal(), effective.getPrincipal());
+        assertSame(original.getDetails(), effective.getDetails());
+        assertTrue(effective.isAuthenticated());
+        assertEquals(NAME, effective.getName());
+        assertEquals(Set.of("reader"), authorities(original), "the stored sign-in is left alone");
+    }
+
+    @Test
+    void anyOtherAuthenticatedTypeIsLimited() throws Exception {
+        accountHolds("editor");
+        assertLimited(new TestingAuthenticationToken(NAME, "x", "editor"));
+    }
+
+    /** A bare provider user's name is the provider's subject, never a Pressroom username. */
+    @Test
+    void aProviderTokenWithoutPressroomsPrincipalIsLimited() throws Exception {
+        accountHolds("editor");
+        OAuth2AuthenticationToken ours = SsoSessions.publicSignIn(NAME, "editor");
+        PressroomOidcUser principal = (PressroomOidcUser) ours.getPrincipal();
+        assertLimited(new OAuth2AuthenticationToken(
+                new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(
+                        principal.getAuthorities(), principal.getIdToken()), ours.getAuthorities(), "oidc"));
+    }
+
+    @Test
+    void nobodyAnonymousAndUnauthenticatedAreLeftAlone() {
+        assertNull(rights.effective(null, session));
+        Authentication anonymous = new AnonymousAuthenticationToken(
+                "k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+        assertSame(anonymous, rights.effective(anonymous, session));
+        Authentication unproven = new TestingAuthenticationToken(NAME, "x");
+        unproven.setAuthenticated(false);
+        assertSame(unproven, rights.effective(unproven, session));
+    }
+
+    // ------------------------------------------------------------ fail closed
+
+    @Test
+    void aRoleLookupThatCannotAnswerLimitsTheSession() throws Exception {
+        unlocked(NAME, NOW);
+        Authentication editor = SsoSessions.publicSignIn(NAME, "editor");
+
+        when(tier.userManager().getRoles(any(User.class))).thenThrow(new WebloggerException("down"));
+        assertLimited(editor);
+
+        when(tier.userManager().getUserByUserName(NAME, null)).thenThrow(new IllegalStateException("down"));
+        assertLimited(editor);
+
+        org.mockito.Mockito.doReturn(null).when(tier.userManager()).getUserByUserName(NAME, null);
+        assertLimited(editor);
+
+        when(provider.isBootstrapped()).thenReturn(false);
+        assertLimited(editor);
+    }
+
+    /** A sign-out in another tab can end the session under this request. */
+    @Test
+    void aSessionThatEndedMeanwhileIsLimited() throws Exception {
+        accountHolds("admin");
+        session.invalidate();
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+    }
+
+    // ------------------------------------------------------------ the unlock
+
+    @Test
+    void anUnlockForAnotherUsernameDoesNotCount() throws Exception {
+        accountHolds("admin");
+        unlocked("someone-else", NOW);
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+    }
+
+    @Test
+    void anUnlockOfTenHoursIsOver() throws Exception {
+        accountHolds("admin");
+        assertEquals(java.time.Duration.ofHours(10), SessionRights.LIFETIME);
+        unlocked(NAME, NOW.minus(SessionRights.LIFETIME));
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+    }
+
+    @Test
+    void anAttributeThatIsNoUnlockOrLacksItsTimeDoesNotCount() throws Exception {
+        accountHolds("admin");
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, "yes");
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+        unlocked(NAME, null);
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+    }
+
+    @Test
+    void anUnlockSurvivesSerializationAndPrintsNoToken() throws Exception {
+        SsoUnlock unlock = new SsoUnlock(NAME, NOW, "secret-id-token", "secret-sid");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(unlock);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            assertEquals(unlock, in.readObject());
+        }
+        assertTrue(unlock.toString().contains(NAME));
+        assertFalse(unlock.toString().contains("secret"), unlock.toString());
+    }
+
+    // ------------------------------------------------------------ over time
+
+    /** Criterion 10: the rule asks the account on every request. */
+    @Test
+    void grantingAdminLimitsAnOpenPublicSessionAtOnce() throws Exception {
+        accountHolds("editor");
+        Authentication auth = SsoSessions.publicSignIn(NAME, "editor");
+        assertSame(auth, rights.effective(auth, session));
+
+        accountHolds("editor", "admin");
+        assertLimited(auth);
+    }
+
+    // ------------------------------------------------------------ what a limited session is
+
+    @Test
+    void aLimitedSessionIsStillTheSamePersonsSession() {
+        Authentication original = SsoSessions.publicSignIn(NAME, "admin");
+
+        Authentication limited = SsoSessions.limited(NAME);
+
+        assertEquals(NAME, limited.getName());
+        assertTrue(limited.isAuthenticated());
+        assertEquals(Caller.Kind.SESSION, Caller.of(limited).kind());
+        assertFalse(SessionRights.isLimited(original));
+        assertFalse(SessionRights.isLimited(null));
+        LimitedAuthentication ofOriginal = new LimitedAuthentication(original);
+        assertSame(original.getPrincipal(), ofOriginal.getPrincipal());
+        assertSame(original.getDetails(), ofOriginal.getDetails());
+        assertNull(ofOriginal.getCredentials());
+    }
+
+    @Test
+    void theCurrentRequestIsLimitedOnlyUnderALimitedAuthentication() {
+        assertFalse(SessionRights.currentIsLimited(), "nobody");
+        SecurityContextHolder.getContext().setAuthentication(SsoSessions.publicSignIn(NAME, "editor"));
+        assertFalse(SessionRights.currentIsLimited());
+        SecurityContextHolder.getContext().setAuthentication(SsoSessions.limited(NAME));
+        assertTrue(SessionRights.currentIsLimited());
+    }
+
+    // ------------------------------------------------------------ the persistence session
+
+    /** The rule runs inside the security chain, ahead of the filter that releases: once per lookup, no more. */
+    @Test
+    void eachLookupReleasesThePersistenceSessionOnce() throws Exception {
+        accountHolds("admin");
+        rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session);
+        verify(tier.weblogger(), times(1)).release();
+
+        when(tier.userManager().getRoles(any(User.class))).thenThrow(new WebloggerException("down"));
+        rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session);
+        verify(tier.weblogger(), times(2)).release();
+
+        rights.effective(UsernamePasswordAuthenticationToken.authenticated(NAME, null, List.of()), session);
+        verify(tier.weblogger(), times(2)).release();
+    }
+}

@@ -223,6 +223,38 @@ only to an anonymous visitor or under `userIsAuthor`, which
 `BaseController.populateCommonModel` sets from the same global `login` check. Page caches already key a signed-in
 render by principal name, so a reader's render is never shared.
 
+## What a session may do
+
+An administrator who signs in through the public provider has a reader's rights
+until the session is unlocked through the staff sign-in (spec
+`2026-12-22-two-realm-sign-in-design.md`). `SessionRights` holds the rule and
+is asked on every request, of the account's roles as stored now:
+
+| Sign-in | Runs as |
+|---|---|
+| password, remember-me | itself |
+| public, account without the global `admin` action | itself |
+| public, administrator, `SsoUnlock` for that username under 10 hours old | the account's current roles |
+| public, administrator, otherwise | `LimitedAuthentication`: same principal and details, authority `reader` |
+| any other type, or roles that cannot be read | `LimitedAuthentication` |
+
+- **Two filters apply it**: `SessionRightsFilter` (UI chain, after
+  `CredentialStampFilter`) and `ApiSessionAuthFilter`, whose 401 for a limited
+  session is `session.limited`. The result is for the request only.
+  **Never set it on the context in place**: that context is the object the
+  session holds, so the change would be saved. Put a new context there.
+- **`checkPermission` answers for the account and ignores all this.** Code that
+  *allows* something also asks `SessionRights.currentIsLimited()`:
+  `PressroomHandlerInterceptor` (a limited session reaches only handlers asking
+  for no weblog and at most `comment`, and never the site space),
+  `WeblogEditors` (drafts, private media, `?skipCache`) and `CommentsController`
+  (`CommentService.postAsReader`: no badge, no reply, and on a blog the account
+  belongs to always held). `LimitedSessionSweepTest` sweeps the controllers; a
+  gate outside them needs its own test.
+- **Code that only draws stays account-based** (Main Menu, Edit links): pages are
+  cached per username, so a limited and an unlocked session must get the same
+  bytes.
+
 ## Reader state (saves, follows, reading history)
 
 0.18.0, spec `docs/superpowers/specs/2026-11-26-reader-and-admin-experience-design.md`

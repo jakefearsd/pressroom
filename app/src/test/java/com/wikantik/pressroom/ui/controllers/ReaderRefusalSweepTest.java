@@ -93,7 +93,7 @@ class ReaderRefusalSweepTest {
     }
 
     /** Concrete UISecurityEnforced classes in the app's ui packages, built with mocked arguments. */
-    private static List<UISecurityEnforced> securedControllers() {
+    static List<UISecurityEnforced> securedControllers() {
         ClassPathScanningCandidateComponentProvider scanner =
                 new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AssignableTypeFilter(UISecurityEnforced.class));

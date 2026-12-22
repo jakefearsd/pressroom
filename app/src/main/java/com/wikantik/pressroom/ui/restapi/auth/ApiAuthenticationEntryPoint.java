@@ -50,7 +50,9 @@ import org.springframework.security.web.AuthenticationEntryPoint;
  * 0.16.0. Off the token resource nothing challenges.
  *
  * <p>Each answer is a keyed problem ({@code auth.unauthorized},
- * {@code auth.passwordNotAcceptedHere}, {@code auth.passwordRejected}), its
+ * {@code auth.passwordNotAcceptedHere}, {@code auth.passwordRejected}, and
+ * {@code session.limited} for a session {@link ApiSessionAuthFilter} refused
+ * because it is limited to a reader's rights), its
  * detail in the caller's {@code Accept-Language} (spec
  * 2026-11-20-api-contract-design).
  */
@@ -106,8 +108,12 @@ public class ApiAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException, ServletException {
-        ProblemCode answer = refusesPasswords && sentAPassword(request)
-                ? ProblemCode.AUTH_PASSWORD_NOT_ACCEPTED_HERE : code;
+        ProblemCode answer = code;
+        if (ApiSessionAuthFilter.isLimited(request)) {
+            answer = ProblemCode.SESSION_LIMITED;
+        } else if (refusesPasswords && sentAPassword(request)) {
+            answer = ProblemCode.AUTH_PASSWORD_NOT_ACCEPTED_HERE;
+        }
         if (challenges) {
             response.setHeader("WWW-Authenticate", BASIC_CHALLENGE);
         }
