@@ -4,9 +4,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import com.wikantik.pressroom.WebloggerException;
+import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.pojos.GlobalPermission;
@@ -27,7 +27,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
  * What a session may do: the one place that holds the rule (spec
  * 2026-12-22-two-realm-sign-in-design, "What a session may do"). An administrator who signed in
  * through the public provider has a reader's rights until the session is unlocked through the
- * staff sign-in ({@link SsoUnlock}).
+ * staff sign-in ({@link SsoUnlock}), and only while the account still holds an identity there.
  *
  * <p>It is asked on every request, of the account's roles as they are now, by the two filters a
  * session passes: {@link SessionRightsFilter} on the UI chain and {@code ApiSessionAuthFilter} on
@@ -46,14 +46,17 @@ public final class SessionRights {
     private static final Logger log = LoggerFactory.getLogger(SessionRights.class);
 
     private final WebloggerProvider webloggerProvider;
+    private final SsoSettings staff;
     private final Clock clock;
 
     /**
      * @param webloggerProvider asked per request: a request can arrive before the tier is up
+     * @param staff             the staff sign-in's settings; while it is off, no unlock counts
      * @param clock             tells an unlock's age
      */
-    public SessionRights(WebloggerProvider webloggerProvider, Clock clock) {
+    public SessionRights(WebloggerProvider webloggerProvider, SsoSettings staff, Clock clock) {
         this.webloggerProvider = webloggerProvider;
+        this.staff = staff;
         this.clock = clock;
     }
 
@@ -89,12 +92,7 @@ public final class SessionRights {
             return new LimitedAuthentication(auth);
         }
         try {
-            Optional<List<String>> roles = currentRoles(token.getName(), release);
-            if (roles.isPresent() && !holdsAdmin(roles.get())) {
-                return withoutRevoked(token, roles.get());
-            }
-            return roles.isPresent() && isUnlocked(token.getName(), session)
-                    ? withRoles(token, roles.get()) : new LimitedAuthentication(token);
+            return judged(token, session, release);
         } catch (WebloggerException | RuntimeException e) {
             log.warn("Could not check what the session of {} may do; limiting it", token.getName(), e);
             return new LimitedAuthentication(token);
@@ -111,16 +109,28 @@ public final class SessionRights {
         return isLimited(SecurityContextHolder.getContext().getAuthentication());
     }
 
-    /** The account's roles as stored now, disabled or not; empty when there is no account or no tier to ask. */
-    private Optional<List<String>> currentRoles(String userName, boolean release) throws WebloggerException {
+    /** By what is stored now of the account, disabled or not; limited when there is no account or no tier to ask. */
+    private Authentication judged(OAuth2AuthenticationToken token, HttpSession session, boolean release)
+            throws WebloggerException {
         if (!webloggerProvider.isBootstrapped()) {
-            return Optional.empty();
+            return new LimitedAuthentication(token);
         }
         Weblogger weblogger = webloggerProvider.getWeblogger();
         try {
+            UserManager users = weblogger.getUserManager();
             // Any enabled state: whatever answers for a disabled account downstream still does.
-            User user = weblogger.getUserManager().getUserByUserName(userName, null);
-            return user == null ? Optional.empty() : Optional.of(weblogger.getUserManager().getRoles(user));
+            User user = users.getUserByUserName(token.getName(), null);
+            if (user == null) {
+                return new LimitedAuthentication(token);
+            }
+            List<String> roles = users.getRoles(user);
+            if (!holdsAdmin(roles)) {
+                return withoutRevoked(token, roles);
+            }
+            // Disconnecting the staff sign-in ends what it unlocked, in every session.
+            return isUnlocked(token.getName(), session) && staff.enabled()
+                    && users.hasSsoIdentityAt(staff.issuer(), user)
+                    ? withRoles(token, roles) : new LimitedAuthentication(token);
         } finally {
             // Inside the security chain: a request answered here never reaches
             // PersistenceSessionFilter (see CredentialStampFilter).
@@ -136,7 +146,7 @@ public final class SessionRights {
                 .implies(new GlobalPermission(List.of(GlobalPermission.ADMIN)));
     }
 
-    /** Whether the session holds a staff sign-in of {@code userName}'s that still counts. */
+    /** Whether the session holds a staff sign-in of {@code userName}'s that is not over. */
     boolean isUnlocked(String userName, HttpSession session) {
         return session != null
                 && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock

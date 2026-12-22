@@ -36,7 +36,7 @@ class SessionRightsFilterTest {
     private final WebloggerProvider provider = mock(WebloggerProvider.class);
     private final MockHttpSession session = new MockHttpSession();
     private final SessionRightsFilter filter =
-            new SessionRightsFilter(new SessionRights(provider, Clock.systemUTC()));
+            new SessionRightsFilter(new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()));
 
     @BeforeEach
     void tierIsUp() throws Exception {
@@ -84,6 +84,7 @@ class SessionRightsFilterTest {
     @Test
     void anUnlockedRequestCarriesTheCurrentRolesAndTheSessionKeepsTheSignIn() throws Exception {
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
+        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenReturn(true);
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
                 new SsoUnlock(NAME, java.time.Instant.now(), "t", "s"));
         Authentication stored = SsoSessions.publicSignIn(NAME, "reader");

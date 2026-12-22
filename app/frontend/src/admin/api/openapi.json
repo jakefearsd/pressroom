@@ -2700,6 +2700,55 @@
         }
       }
     },
+    "/v1/me/sign-ins" : {
+      "get" : {
+        "tags" : [ "Connected sign-ins" ],
+        "summary" : "The sign-in the caller may connect to their account (session only).",
+        "operationId" : "meSignInsGet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SignInsView"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "The request failed: a problem detail (RFC 9457) whose code says why.",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Connected sign-ins" ],
+        "summary" : "Allow this session to start connecting the offered sign-in, once and within minutes (session only).",
+        "operationId" : "meSignInsConnect",
+        "responses" : {
+          "204" : {
+            "description" : "Done; no body. Go to /pressroom-ui/sso/start?connect=1 next."
+          },
+          "default" : {
+            "description" : "The request failed: a problem detail (RFC 9457) whose code says why.",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/weblogs/{handle}/actions/regenerate-renditions" : {
       "post" : {
         "tags" : [ "Maintenance" ],
@@ -5852,35 +5901,6 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MyWeblogsView"
-                }
-              }
-            }
-          },
-          "default" : {
-            "description" : "The request failed: a problem detail (RFC 9457) whose code says why.",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiProblem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/me/sign-ins" : {
-      "get" : {
-        "tags" : [ "Connected sign-ins" ],
-        "summary" : "The sign-in the caller may connect to their account (session only).",
-        "operationId" : "meSignInsGet",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/SignInsView"
                 }
               }
             }
@@ -9870,9 +9890,13 @@
           "connected" : {
             "type" : "boolean",
             "description" : "Whether the account already has the offered sign-in."
+          },
+          "disconnectsStaff" : {
+            "type" : "boolean",
+            "description" : "Whether disconnecting it disconnects the account's staff sign-in as well, which cannot work without the Google identity both share."
           }
         },
-        "required" : [ "connected" ]
+        "required" : [ "connected", "disconnectsStaff" ]
       },
       "QueueComment" : {
         "type" : "object",

@@ -282,6 +282,7 @@ public final class McpToolCatalog {
             sessionOnly("GET /v1/me/comments"),
             sessionOnly("PUT /v1/me/password"),
             sessionOnly("GET /v1/me/sign-ins"),
+            sessionOnly("POST /v1/me/sign-ins"),
             sessionOnly("DELETE /v1/me/sign-ins/{kind}"),
             sessionOnly("GET /v1/admin/site-theme"),
             sessionOnly("PUT /v1/admin/site-theme"),

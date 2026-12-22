@@ -21,7 +21,8 @@ import java.util.function.Supplier;
 /**
  * Makes one account of two that are the same person's: a reader account, made by a public sign-in, goes
  * into the account they write with. Its comments, saves, follows, history and identities move, what both
- * have is kept once, and the reader account is removed.
+ * have is kept once, and the reader account is removed. The settings are the main account's: it keeps
+ * history only if it did, but a reader who wanted no reply mail gets none here either.
  *
  * <p>Only an account that has done nothing but read and comment is merged. One that ever wrote, or holds
  * any right or credential, is refused: those are kept by username or belong to someone's work, and moving
@@ -91,7 +92,12 @@ public class ReaderMerge {
         identities.moveAll(reader.getId(), target.getId());
         // The columns' pair goes with the account. One a release before V070 made has no row to move.
         identities.add(target.getId(), reader.getSsoIssuer(), reader.getSsoSubject());
-        weblogger.getUserManager().removeUser(reader);
+        UserManager users = weblogger.getUserManager();
+        if (!reader.isNotifyReplies() && target.isNotifyReplies()) {
+            target.setNotifyReplies(false);
+            users.saveUser(target);
+        }
+        users.removeUser(reader);
         return shown;
     }
 

@@ -44,7 +44,7 @@ public final class SsoLogCapture implements AutoCloseable {
     }
 
     /** Captures {@code pressroom.sso} at INFO, as production configures it. */
-    static SsoLogCapture start() {
+    public static SsoLogCapture start() {
         return new SsoLogCapture(false);
     }
 

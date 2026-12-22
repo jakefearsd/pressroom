@@ -281,10 +281,11 @@ public class ReaderStateService {
     /**
      * Moves one account's saves, follows and history to another, in the caller's transaction (every
      * other write here commits at once). What both have is kept once, a read with its later time, and
-     * the history then keeps its newest {@value #HISTORY_CAP}.
+     * the history then keeps its newest {@value #HISTORY_CAP}. To an account that keeps no history
+     * ({@link User#isKeepHistory}) none moves, and the other's is cleared.
      */
     public void moveAll(User from, User to) throws WebloggerException {
-        store.moveAll(from.getId(), to.getId(), HISTORY_CAP);
+        store.moveAll(from.getId(), to.getId(), to.isKeepHistory(), HISTORY_CAP);
     }
 
     // ------------------------------------------------------------- lists

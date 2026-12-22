@@ -9,7 +9,9 @@ import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderClaims;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnectPermit;
 import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
+import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
@@ -22,6 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,6 +37,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /** What Profile is told about a sign-in and how it is disconnected, over the real account store. */
 class MeSignInsApiTest {
@@ -141,32 +146,114 @@ class MeSignInsApiTest {
         assertOffered(null, null, false, ask(OPEN, INTERNAL));
         assertProblem(403, "signIn.passwordRequired", drop("public"));
         assertEquals(List.of(new SsoIdentity(PUBLIC, "p-" + id)), identities.of(me.getId()));
+        MockHttpSession session = new MockHttpSession();
+        assertProblem(403, "signIn.passwordRequired", askToConnect(OPEN, session));
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
+    }
+
+    // ------------------------------------------------------------------ asking to connect
+
+    @Test
+    void askingLeavesAPermitInTheSessionForWhatIsOffered() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+
+        assertEquals(204, askToConnect(OPEN, session).getStatus());
+
+        SsoConnectPermit permit = (SsoConnectPermit) session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE);
+        assertEquals(me.getUserName(), permit.userName());
+        assertEquals(SsoConnections.Kind.PUBLIC, permit.kind());
     }
 
     @Test
-    void withNobodySignedInBothAre401() throws Exception {
+    void whereNothingIsOfferedAskingIsA404() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        assertProblem(404, "signIn.notFound", askToConnect(OFF, session));
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
+        assertProblem(404, "signIn.notFound", send(OPEN, INTERNAL, withMe(post("/v1/me/sign-ins"))));
+    }
+
+    private MockHttpServletResponse askToConnect(SsoSettings open, MockHttpSession session) throws Exception {
+        return send(open, INTERNAL, withMe(post("/v1/me/sign-ins")).session(session));
+    }
+
+    @Test
+    void withNobodySignedInEachIsA401() throws Exception {
         assertEquals(401, send(OPEN, INTERNAL, get("/v1/me/sign-ins")).getStatus());
+        assertEquals(401, send(OPEN, INTERNAL, post("/v1/me/sign-ins")).getStatus());
         assertEquals(401, send(OPEN, INTERNAL, delete("/v1/me/sign-ins/public")).getStatus());
     }
 
     // ------------------------------------------------------------------ disconnecting
 
+    /** Google's row stays for the public sign-in, and goes with it. */
     @Test
     void theGoogleRowGoesWithTheLastSignInThatNeedsIt() throws Exception {
-        identities.add(me.getId(), PUBLIC, "p-" + id);
-        identities.add(me.getId(), PUBLIC, "p2-" + id);
-        identities.add(me.getId(), STAFF, "s-" + id);
-        identities.add(me.getId(), GOOGLE, "g-" + id);
-        TestUtils.endSession(true);
+        hold(PUBLIC, "p-" + id, STAFF, "s-" + id, GOOGLE, "g-" + id);
 
         assertEquals(204, drop("staff").getStatus());
-        assertEquals(3, identities.of(me.getId()).size(), "the public sign-in still has its two and Google's");
+        assertEquals(List.of(new SsoIdentity(GOOGLE, "g-" + id), new SsoIdentity(PUBLIC, "p-" + id)),
+                identities.of(me.getId()));
 
         assertEquals(204, drop("public").getStatus());
         assertEquals(List.of(), identities.of(me.getId()));
 
         assertEquals(204, drop("public").getStatus(), "again changes nothing");
         assertEquals(TestUtils.TEST_PASSWORD_HASH, now().getPassword());
+    }
+
+    /**
+     * A public sign-in finds the account through Google's row too, and an unlock needs that row. So with the
+     * public one goes the staff one, whichever the public provider is, and Profile is told beforehand.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {PUBLIC, GOOGLE})
+    void withThePublicSignInGoesTheStaffOneThatSharesItsGoogleIdentity(String issuer) throws Exception {
+        SsoSettings open = new SsoSettings("id", "s", issuer, "Google", "google");
+        hold(STAFF, "s-" + id, GOOGLE, "g-" + id);
+        if (PUBLIC.equals(issuer)) {
+            hold(PUBLIC, "p-" + id);
+        }
+        assertTrue(body(ask(open, INTERNAL)).get("disconnectsStaff").asBoolean());
+
+        assertEquals(204, send(open, INTERNAL, withMe(delete("/v1/me/sign-ins/public"))).getStatus());
+        TestUtils.endSession(false);
+
+        assertNull(users().getUserBySsoIdentity(GOOGLE, "g-" + id), "so no sign-in there is this account's");
+        assertNull(users().getUserBySsoIdentity(PUBLIC, "p-" + id));
+        assertEquals(List.of(), identities.of(me.getId()));
+        assertFalse(body(ask(open, INTERNAL)).get("disconnectsStaff").asBoolean());
+    }
+
+    @Test
+    void whatThePublicSignInDoesNotShareStays() throws Exception {
+        hold(PUBLIC, "p-" + id, STAFF, "s-" + id);
+        assertFalse(body(ask(OPEN, INTERNAL)).get("disconnectsStaff").asBoolean());
+        assertEquals(204, drop("public").getStatus());
+        assertEquals(List.of(new SsoIdentity(STAFF, "s-" + id)), identities.of(me.getId()));
+
+        hold(GOOGLE, "g-" + id);
+        assertFalse(body(ask(OPEN, INTERNAL)).get("disconnectsStaff").asBoolean(), "it is not connected");
+        assertEquals(204, drop("public").getStatus());
+        assertEquals(2, identities.of(me.getId()).size(), "one that is not connected takes nothing along");
+    }
+
+    /** By username and nothing else, and only when something went. */
+    @Test
+    void aDisconnectIsLogged() throws Exception {
+        hold(PUBLIC, "p-" + id, STAFF, "s-" + id, GOOGLE, "g-" + id);
+        try (SsoLogCapture log = SsoLogCapture.start()) {
+            drop("public");
+            drop("public");
+            assertEquals(List.of("Connect: " + me.getUserName() + " disconnected the public sign-in and the staff one"),
+                    log.lines(org.apache.logging.log4j.Level.INFO));
+        }
+    }
+
+    private void hold(String... issuersAndSubjects) throws Exception {
+        for (int i = 0; i < issuersAndSubjects.length; i += 2) {
+            identities.add(me.getId(), issuersAndSubjects[i], issuersAndSubjects[i + 1]);
+        }
+        TestUtils.endSession(true);
     }
 
     /** The columns are looked in as well as the rows, so a pair left there would connect it all again. */
@@ -250,7 +337,7 @@ class MeSignInsApiTest {
     private MockHttpServletResponse send(SsoSettings open, SsoSettings staff, MockHttpServletRequestBuilder request)
             throws Exception {
         SsoConnections connections = new SsoConnections(open, staff, TestUtils.provider(), () -> identities,
-                () -> mock(ReaderMerge.class), () -> mock(CommentService.class));
+                () -> mock(ReaderMerge.class), () -> mock(CommentService.class), Clock.systemUTC());
         return MockMvcBuilders.standaloneSetup(new MeSignInsApi(connections))
                 .setControllerAdvice(new ApiExceptionHandler()).build().perform(request).andReturn().getResponse();
     }

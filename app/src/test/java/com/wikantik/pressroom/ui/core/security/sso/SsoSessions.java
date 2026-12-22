@@ -35,12 +35,16 @@ public final class SsoSessions {
         return token;
     }
 
+    /** The staff sign-in, on. */
+    public static final SsoSettings STAFF_REALM =
+            new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, "");
+
     /**
      * What the rule makes of a public sign-in of {@code userName}'s when it may not carry the account's
      * rights: here because the tier is not up, so the roles cannot be read.
      */
     public static Authentication limited(String userName) {
-        return new SessionRights(mock(WebloggerProvider.class), Clock.systemUTC())
+        return new SessionRights(mock(WebloggerProvider.class), STAFF_REALM, Clock.systemUTC())
                 .effective(publicSignIn(userName, "admin", "editor"), null);
     }
 }

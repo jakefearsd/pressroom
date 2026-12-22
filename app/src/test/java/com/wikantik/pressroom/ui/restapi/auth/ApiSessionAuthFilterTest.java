@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
+import java.time.Clock;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -7,6 +8,8 @@ import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import org.junit.jupiter.api.BeforeEach;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import jakarta.servlet.FilterChain;
@@ -43,7 +46,8 @@ class ApiSessionAuthFilterTest {
     private final Weblogger weblogger = mock(Weblogger.class);
     private final RequestMatcher refusesMcp = request -> request.getRequestURI().startsWith("/api/mcp");
     private final ApiSessionAuthFilter filter =
-            new ApiSessionAuthFilter(refusesMcp, new CredentialStampFilter(provider), provider);
+            new ApiSessionAuthFilter(refusesMcp, new CredentialStampFilter(provider), provider,
+                    new SessionRights(provider, SsoSettings.NONE, Clock.systemUTC()));
 
     @BeforeEach
     void tierIsUpAndKnowsEveryone() throws Exception {

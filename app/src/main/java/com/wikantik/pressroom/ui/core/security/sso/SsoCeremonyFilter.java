@@ -86,6 +86,9 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     /** How long ago the person may have signed in at the provider to connect: the round trip, no more. */
     private static final Duration FRESH = Duration.ofMinutes(5);
 
+    /** How far ahead the provider's clock may be: what the ID token's own times are allowed (JwtTimestampValidator). */
+    private static final Duration SKEW = Duration.ofSeconds(60);
+
     private final HttpSessionOAuth2AuthorizationRequestRepository requests =
             new HttpSessionOAuth2AuthorizationRequestRepository();
     private final CsrfAuthenticationStrategy newCsrfToken =
@@ -198,15 +201,20 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
             throw new ReaderSignInRefused("not a password session");
         }
         OidcUser person = person(request, sent);
-        Instant signedInThere = person.getIdToken().getAuthenticatedAt();
-        if (signedInThere != null && signedInThere.isBefore(clock.instant().minus(FRESH))) {
-            throw new ReaderSignInRefused("not a fresh sign-in");
+        if (sent.getAdditionalParameters().containsKey(PressroomAuthorizationRequestResolver.MAX_AGE)) {
+            requireFresh(person.getIdToken().getAuthenticatedAt());
         }
         SsoConnections.Kind kind = SsoSettings.STAFF_ID.equals(ceremony.registrationId())
                 ? SsoConnections.Kind.STAFF : SsoConnections.Kind.PUBLIC;
-        String result = connections.connect(signedIn, request.getSession(false), kind, claims(person)).code();
-        log.info("Connect: {} connected a sign-in ({})", ceremony.userName(), result);
-        return result;
+        return connections.connect(signedIn, request.getSession(false), kind, claims(person)).code();
+    }
+
+    /** A provider asked for a fresh sign-in must say when it was: one that does not may have ignored the request. */
+    private void requireFresh(Instant signedInThere) throws ReaderSignInRefused {
+        Instant now = clock.instant();
+        if (signedInThere == null || signedInThere.isBefore(now.minus(FRESH)) || signedInThere.isAfter(now.plus(SKEW))) {
+            throw new ReaderSignInRefused("not a fresh sign-in");
+        }
     }
 
     private static void requireSamePerson(Authentication signedIn, SsoCeremony ceremony) throws ReaderSignInRefused {

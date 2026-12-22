@@ -142,6 +142,9 @@ public interface UserManager {
      */
     User getUserBySsoIdentity(String issuer, String subject) throws WebloggerException;
 
+    /** Whether {@code SsoIdentityStore} holds an identity of the account's at this issuer, as stored now. */
+    boolean hasSsoIdentityAt(String issuer, User user) throws WebloggerException;
+
     /**
      * Store a new reader account (one already bound to an SSO identity) and
      * grant it only the {@code reader} role. Unlike addUser this never grants

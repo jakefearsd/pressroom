@@ -45,6 +45,9 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
     /** Marks a request made while a sign-in is being connected, which must never sign anybody in. */
     static final String CONNECTING = "pressroom.connecting";
 
+    /** The request parameter that obliges the provider to say when the person signed in ({@code auth_time}). */
+    static final String MAX_AGE = "max_age";
+
     private static final String IDP_HINT = "kc_idp_hint";
 
     private final OAuth2AuthorizationRequestResolver toPublic;
@@ -134,7 +137,7 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
                 .additionalParameters(parameters -> {
                     parameters.put("prompt", google ? "select_account" : "login");
                     if (!google) {
-                        parameters.put("max_age", "0");
+                        parameters.put(MAX_AGE, "0");
                     }
                 })
                 .build();

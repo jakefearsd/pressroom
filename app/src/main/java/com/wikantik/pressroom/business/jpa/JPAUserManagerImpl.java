@@ -74,6 +74,15 @@ public class JPAUserManagerImpl implements UserManager {
             + "VALUES (?1, ?2, ?3, ?4, 'Weblog', ?5) "
             + "ON CONFLICT (username, objectid, objecttype) DO NOTHING";
 
+    /**
+     * Holds an account while something is granted to it by name, which no foreign key does: a removal
+     * waits for the grant and takes it along, and a grant that comes later finds nobody.
+     */
+    private static final String HOLD = "SELECT id FROM pressroom_user WHERE id = ?1 FOR KEY SHARE";
+
+    /** Holds an account about to be removed against such a grant. */
+    private static final String HOLD_ALONE = "SELECT id FROM pressroom_user WHERE id = ?1 FOR UPDATE";
+
     private final Weblogger pressroom;
     private final JPAPersistenceStrategy strategy;
     private final SsoIdentityStore identities;
@@ -107,6 +116,8 @@ public class JPAUserManagerImpl implements UserManager {
     @Override
     public void removeUser(User user) throws WebloggerException {
         String userName = user.getUserName();
+        // First, so that the roles and permissions read below are all there will be.
+        held(HOLD_ALONE, user);
 
         // remove permissions, maintaining both sides of relationship
         List<WeblogPermission> perms = getWeblogPermissions(user);
@@ -240,6 +251,11 @@ public class JPAUserManagerImpl implements UserManager {
         query.setParameter(1, issuer);
         query.setParameter(2, subject);
         return query.getSingleResultOrNull();
+    }
+
+    @Override
+    public boolean hasSsoIdentityAt(String issuer, User user) throws WebloggerException {
+        return identities.of(user.getId()).stream().anyMatch(row -> row.issuer().equals(issuer));
     }
 
     @Override
@@ -481,9 +497,12 @@ public class JPAUserManagerImpl implements UserManager {
      * another transaction is inserting waits for it to commit, and then adds
      * its actions to that row instead. One this transaction inserted earlier
      * is found by the lookup, the insert having been written at once.
+     *
+     * @throws WebloggerException also when the account no longer exists
      */
     @Override
     public void grantWeblogPermission(Weblog weblog, User user, List<String> actions) throws WebloggerException {
+        requireStored(user);
         WeblogPermission existingPerm = getWeblogPermission(weblog.getHandle(), user);
         if (existingPerm == null) {
             WeblogPermission perm = new WeblogPermission(weblog, user, actions);
@@ -588,6 +607,8 @@ public class JPAUserManagerImpl implements UserManager {
 
     /**
      * Grant to user role specified by role name.
+     *
+     * @throws WebloggerException also when the account no longer exists
      */
     @Override
     public void grantRole(String roleName, User user) throws WebloggerException {
@@ -600,10 +621,26 @@ public class JPAUserManagerImpl implements UserManager {
         // unwritten insert). The statement writes this transaction's pending
         // changes first, so a role revoked earlier in it is gone by then and
         // is granted again rather than skipped.
+        requireStored(user);
         insertNow(strategy.getNativeQuery(INSERT_ROLE)
                 .setParameter(1, new UserRole(user.getUserName(), roleName).getId())
                 .setParameter(2, user.getUserName())
                 .setParameter(3, roleName));
+    }
+
+    private void requireStored(User user) throws WebloggerException {
+        if (!held(HOLD, user)) {
+            throw new WebloggerException("the account no longer exists");
+        }
+    }
+
+    /** Locks the account's row until the unit of work ends, after writing what is pending; false when it has none. */
+    private boolean held(String lock, User user) throws WebloggerException {
+        try {
+            return !strategy.getNativeQuery(lock).setParameter(1, user.getId()).getResultList().isEmpty();
+        } catch (PersistenceException e) {
+            throw new WebloggerException(e);
+        }
     }
 
     /**

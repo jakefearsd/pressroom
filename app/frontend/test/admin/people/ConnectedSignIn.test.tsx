@@ -5,36 +5,58 @@ import { API, fakeServer, handlers, problem, recording, renderPeople, seen, serv
 
 const { http, HttpResponse } = handlers;
 
+const leaveFor = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/admin/lib/leaveFor', () => ({ leaveFor }));
+beforeEach(() => { leaveFor.mockClear(); });
+
 fakeServer();
 
 /** Profile for an account the server answers this about. */
-function offering(offered: string | null, label: string | null = null, connected = false) {
+function offering(offered: string | null, label: string | null = null, connected = false,
+  disconnectsStaff = false) {
   server.use(
     http.get(`${API}/me/profile`, () => HttpResponse.json({ userName: 'jake', kind: 'PERSON', sso: false })),
     http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ themes: [], locales: [], timeZones: [] })),
-    http.get(`${API}/me/sign-ins`, () => HttpResponse.json({ offered, label, connected }))
+    http.get(`${API}/me/sign-ins`, () => HttpResponse.json({ offered, label, connected, disconnectsStaff }))
   );
 }
 
 const START = `${editorBoot.contextPath}/pressroom-ui/sso/start?connect=1`;
 
 describe('Connected sign-in', () => {
-  it('offers an administrator the staff sign-in, with the merge notice before the link', async () => {
+  it('offers an administrator the staff sign-in, with the merge notice before the button', async () => {
     offering('staff');
     renderPeople('/profile', editorBoot);
-    const link = await screen.findByRole('link', { name: 'Connect staff sign-in' });
-    expect(link).toHaveAttribute('href', START);
+    const button = await screen.findByRole('button', { name: 'Connect staff sign-in' });
     const notice = screen.getByText(/connecting makes it part of this one/);
-    expect(notice.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(link).toHaveAccessibleDescription(/the reader account is removed. This cannot be undone/);
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button).toHaveAccessibleDescription(/the reader account is removed. This cannot be undone/);
+    expect(screen.queryByRole('link', { name: /Connect/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
   });
 
-  it('offers an author the public sign-in under the name of its provider', async () => {
+  it('offers an author the public sign-in under the name of its provider: asks, then leaves for it', async () => {
+    const user = userEvent.setup({ delay: null });
     offering('public', 'Google');
+    server.use(http.post(`${API}/me/sign-ins`, recording(() => {
+      expect(leaveFor).not.toHaveBeenCalled();
+      return new HttpResponse(null, { status: 204 });
+    })));
     renderPeople('/profile', editorBoot);
-    expect(await screen.findByRole('link', { name: 'Connect Google sign-in' })).toHaveAttribute('href', START);
-    expect(screen.getByText(/connecting makes it part of this one/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Connect Google sign-in' }));
+    await waitFor(() => { expect(leaveFor).toHaveBeenCalledExactlyOnceWith(START); });
+    expect(seen).toEqual([{ method: 'POST', path: '/me/sign-ins', body: undefined }]);
+  });
+
+  it('stays and says why when it may not start', async () => {
+    const user = userEvent.setup({ delay: null });
+    offering('staff');
+    server.use(http.post(`${API}/me/sign-ins`, () => problem(403, 'signIn.passwordRequired', 'Use your password.')));
+    renderPeople('/profile', editorBoot);
+    await user.click(await screen.findByRole('button', { name: 'Connect staff sign-in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use your password.');
+    expect(leaveFor).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Connect staff sign-in' })).toBeEnabled();
   });
 
   it('shows nothing when the server offers nothing, as for an account a reader sign-in made', async () => {
@@ -42,7 +64,7 @@ describe('Connected sign-in', () => {
     renderPeople('/profile', editorBoot);
     await screen.findByLabelText('Username');
     await waitFor(() => { expect(screen.queryByRole('heading', { name: 'Connected sign-in' })).toBeNull(); });
-    expect(screen.queryByRole('link', { name: /Connect/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
   });
 
   it('disconnects a connected sign-in once confirmed, and offers it again', async () => {
@@ -57,6 +79,7 @@ describe('Connected sign-in', () => {
     expect(screen.queryByText(/connecting makes it part/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
     const dialog = await screen.findByRole('dialog', { name: 'Disconnect your Google sign-in?' });
+    expect(dialog).not.toHaveTextContent(/staff/);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(dialog).not.toBeInTheDocument();
     expect(seen).toEqual([]);
@@ -64,9 +87,18 @@ describe('Connected sign-in', () => {
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
     const buttons = await screen.findAllByRole('button', { name: 'Disconnect' });
     await user.click(buttons[buttons.length - 1] as HTMLElement);
-    expect(await screen.findByRole('link', { name: 'Connect Google sign-in' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Connect Google sign-in' })).toBeInTheDocument();
     expect(seen).toEqual([{ method: 'DELETE', path: '/me/sign-ins/public', body: undefined }]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says before the confirmation when the staff sign-in goes too', async () => {
+    const user = userEvent.setup({ delay: null });
+    offering('public', 'Google', true, true);
+    renderPeople('/profile', editorBoot);
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByRole('dialog', { name: 'Disconnect your Google sign-in?' }))
+      .toHaveTextContent(/Your staff sign-in uses the same Google account, so it is disconnected as well/);
   });
 
   it('says why a disconnect was refused, and keeps the sign-in', async () => {
@@ -93,7 +125,7 @@ describe('Connected sign-in', () => {
   it.each([
     ['connected', 'status', 'The sign-in is connected.'],
     ['merged', 'status', 'The sign-in is connected, and your reader account is now part of this one.'],
-    ['taken', 'alert', /belongs to another account.*writes for a blog.*Nothing was changed/],
+    ['taken', 'alert', /another account that is used for more than reading.*left alone. Nothing was changed/],
     ['failed', 'alert', /was not connected. Nothing was changed/]
   ])('says how it ended (%s) and takes that out of the address', async (result, role, text) => {
     offering('staff');
@@ -107,7 +139,7 @@ describe('Connected sign-in', () => {
   it('says nothing for a value it does not know', async () => {
     offering('staff');
     const { router } = renderPeople('/profile?signin=%3Cb%3Eowned', editorBoot);
-    await screen.findByRole('link', { name: 'Connect staff sign-in' });
+    await screen.findByRole('button', { name: 'Connect staff sign-in' });
     await waitFor(() => { expect(router.state.location.search).toBe(''); });
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();

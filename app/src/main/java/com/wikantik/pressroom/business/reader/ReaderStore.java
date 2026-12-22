@@ -164,9 +164,13 @@ final class ReaderStore {
         write(query(TRIM).setParameter(1, userId).setParameter(2, userId).setParameter(3, keep));
     }
 
-    /** Moves every row of one reader to another; where both have one, one stays, a read with its later time. */
-    void moveAll(String fromUserId, String toUserId, int keep) throws WebloggerException {
-        for (String copy : List.of(COPY_SAVES, COPY_FOLLOWS, COPY_READS)) {
+    /**
+     * Moves every row of one reader to another; where both have one, one stays, a read with its later time.
+     *
+     * @param reads whether the reads move, or are only cleared
+     */
+    void moveAll(String fromUserId, String toUserId, boolean reads, int keep) throws WebloggerException {
+        for (String copy : reads ? List.of(COPY_SAVES, COPY_FOLLOWS, COPY_READS) : List.of(COPY_SAVES, COPY_FOLLOWS)) {
             write(query(copy).setParameter(1, fromUserId).setParameter(2, toUserId));
         }
         for (String clear : List.of(CLEAR_SAVES, CLEAR_FOLLOWS, CLEAR)) {

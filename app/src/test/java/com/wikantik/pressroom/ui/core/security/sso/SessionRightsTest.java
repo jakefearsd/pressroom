@@ -34,6 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -53,7 +55,7 @@ class SessionRightsTest {
     private final MockWeblogger tier = MockWeblogger.create();
     private final WebloggerProvider provider = mock(WebloggerProvider.class);
     private final MockHttpSession session = new MockHttpSession();
-    private final SessionRights rights = new SessionRights(provider, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final SessionRights rights = new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void tierIsUp() throws Exception {
@@ -73,8 +75,14 @@ class SessionRightsTest {
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of(roles));
     }
 
-    private void unlocked(String userName, Instant at) {
+    private void unlocked(String userName, Instant at) throws WebloggerException {
+        staffIdentity(true);
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "id-token", "sid-1"));
+    }
+
+    private void staffIdentity(boolean held) throws WebloggerException {
+        when(tier.userManager().hasSsoIdentityAt(eq(SsoTestRegistrations.STAFF_PROVIDER), any(User.class)))
+                .thenReturn(held);
     }
 
     private static Set<String> authorities(Authentication auth) {
@@ -224,6 +232,56 @@ class SessionRightsTest {
 
         unlocked(NAME, NOW);
         assertFalse(SessionRights.isLimited(rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session)));
+    }
+
+    /** For a session that signed in at the staff realm as for one it unlocked: both carry an {@link SsoUnlock}. */
+    @Test
+    void anUnlockEndsWithTheStaffIdentityItCameFrom() throws Exception {
+        accountHolds("admin");
+        unlocked(NAME, NOW);
+        for (Authentication signedIn : List.of(SsoSessions.publicSignIn(NAME, "admin"), staffSignIn())) {
+            staffIdentity(true);
+            assertFalse(SessionRights.isLimited(rights.effective(signedIn, session)));
+            staffIdentity(false);
+            assertLimited(signedIn);
+        }
+    }
+
+    private static Authentication staffSignIn() {
+        OAuth2AuthenticationToken open = SsoSessions.publicSignIn(NAME, "admin");
+        return new OAuth2AuthenticationToken(open.getPrincipal(), open.getAuthorities(), SsoSettings.STAFF_ID);
+    }
+
+    @Test
+    void anIdentityThatCannotBeReadOrAStaffSignInThatIsOffLimitsTheSession() throws Exception {
+        accountHolds("admin");
+        unlocked(NAME, NOW);
+        Authentication signedIn = SsoSessions.publicSignIn(NAME, "admin");
+        assertTrue(SessionRights.isLimited(new SessionRights(provider, SsoSettings.NONE,
+                Clock.fixed(NOW, ZoneOffset.UTC)).effective(signedIn, session)));
+
+        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenThrow(new WebloggerException("down"));
+        clearInvocations(tier.weblogger());
+        assertLimited(signedIn);
+        verify(tier.weblogger(), times(1)).release();
+    }
+
+    /** Nothing more is read for a session whose answer does not turn on it. */
+    @Test
+    void theStaffIdentityIsReadOnlyForAnAdministratorWithAnUnlock() throws Exception {
+        accountHolds("editor");
+        unlocked(NAME, NOW);
+        rights.effective(SsoSessions.publicSignIn(NAME, "editor"), session);
+        accountHolds("admin");
+        rights.effective(UsernamePasswordAuthenticationToken.authenticated(
+                NAME, null, AuthorityUtils.createAuthorityList("admin")), session);
+        rights.effective(SsoSessions.publicSignIn(NAME, "admin"), null);
+        verify(tier.userManager(), never()).hasSsoIdentityAt(any(), any());
+
+        clearInvocations(tier.weblogger());
+        rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session);
+        verify(tier.userManager(), times(1)).hasSsoIdentityAt(any(), any());
+        verify(tier.weblogger(), times(1)).release();
     }
 
     @Test

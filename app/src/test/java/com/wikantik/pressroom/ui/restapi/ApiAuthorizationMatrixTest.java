@@ -374,6 +374,7 @@ class ApiAuthorizationMatrixTest {
             row("PATCH  /v1/me/profile",                              READ,  NO_GLOBAL,  NO_WEBLOG, Flag.SESSION_ONLY),
             row("PUT    /v1/me/password",                             READ,  NO_GLOBAL,  NO_WEBLOG, Flag.SESSION_ONLY),
             row("GET    /v1/me/sign-ins",                             READ,  NO_GLOBAL,  NO_WEBLOG, Flag.SESSION_ONLY),
+            row("POST   /v1/me/sign-ins",                             READ,  NO_GLOBAL,  NO_WEBLOG, Flag.SESSION_ONLY),
             row("DELETE /v1/me/sign-ins/{kind}",                      READ,  NO_GLOBAL,  NO_WEBLOG, Flag.SESSION_ONLY),
 
             // --- A weblog's shared themes: the owner's, with an ADMIN token, as the settings read

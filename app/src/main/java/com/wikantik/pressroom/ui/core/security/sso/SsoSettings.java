@@ -32,6 +32,9 @@ public record SsoSettings(String clientId, String clientSecret, String discovery
     /** The hint, and Google's alias in the realms, that leads straight to Google. */
     static final String GOOGLE_HINT = "google";
 
+    /** A sign-in that is not configured. */
+    public static final SsoSettings NONE = new SsoSettings("", "", "", "");
+
     /** Trims every value and applies the defaults for a blank discovery URI or label. */
     public SsoSettings {
         clientId = trim(clientId);

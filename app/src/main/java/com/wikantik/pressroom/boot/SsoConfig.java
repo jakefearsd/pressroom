@@ -66,7 +66,7 @@ public class SsoConfig {
             ObjectProvider<SsoIdentityStore> identities, ObjectProvider<ReaderMerge> merge,
             ObjectProvider<CommentService> comments) {
         return new SsoConnections(settings, SsoSettings.staffFromConfig(), webloggerProvider, identities::getObject,
-                merge::getObject, comments::getObject);
+                merge::getObject, comments::getObject, Clock.systemUTC());
     }
 
     /**
@@ -119,7 +119,7 @@ public class SsoConfig {
 
         @Bean
         SessionRights ssoSessionRights(WebloggerProvider webloggerProvider) {
-            return new SessionRights(webloggerProvider, Clock.systemUTC());
+            return new SessionRights(webloggerProvider, SsoSettings.staffFromConfig(), Clock.systemUTC());
         }
 
         @Bean

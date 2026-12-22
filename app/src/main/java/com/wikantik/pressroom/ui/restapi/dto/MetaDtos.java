@@ -266,7 +266,11 @@ public final class MetaDtos {
             String label,
             @Schema(description = "Whether the account already has the offered sign-in.",
                     requiredMode = Schema.RequiredMode.REQUIRED)
-            boolean connected) {
+            boolean connected,
+            @Schema(description = "Whether disconnecting it disconnects the account's staff sign-in as well, which "
+                    + "cannot work without the Google identity both share.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean disconnectsStaff) {
     }
 
     /** One locale, as the create and settings forms offer it. */

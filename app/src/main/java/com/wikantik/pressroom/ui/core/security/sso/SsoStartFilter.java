@@ -60,8 +60,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * to its return path. It moves to the Absolute URL's host first, as above.
  *
  * <p>{@code connect=1} connects a sign-in to the password account signed in ({@link SsoConnections}). Which
- * one is decided here, whatever else the request says, and it ends at Profile, whatever return it names. A
- * session that may connect none gets a 403; with nobody signed in it goes to Profile, which asks for a sign-in.
+ * one is decided here, whatever else the request says, and it ends at Profile, whatever return it names. Any page
+ * can link here, so it begins only what Profile's button has just asked for with the CSRF token
+ * ({@link SsoConnectPermit}). Without that it goes to Profile, which says what connecting does and has the button;
+ * so does the move to the Absolute URL's host, where the session may be another one.
  *
  * <p>Every request this filter answers ends inside the security chain, so it
  * releases the persistence session itself; see {@link PersistenceSession}.
@@ -81,7 +83,7 @@ public class SsoStartFilter extends OncePerRequestFilter {
     public SsoStartFilter(Supplier<String> absoluteUrl, ClientRegistrationRepository registrations,
             WebloggerProvider webloggerProvider) {
         this(absoluteUrl, registrations, webloggerProvider,
-                new SessionRights(webloggerProvider, Clock.systemUTC()), false, SsoConnections.off(webloggerProvider));
+                new SessionRights(webloggerProvider, SsoSettings.NONE, Clock.systemUTC()), false, SsoConnections.off(webloggerProvider));
     }
 
     /**
@@ -165,18 +167,14 @@ public class SsoStartFilter extends OncePerRequestFilter {
     private void startConnecting(HttpServletRequest request, HttpServletResponse response) throws IOException {
         String profile = request.getContextPath() + SsoPaths.PROFILE;
         Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
-        if (signedIn == null) {
-            response.sendRedirect(profile);
-            return;
-        }
         SsoCeremony ceremony;
         try {
-            Optional<SsoConnections.Kind> offered = connections.offerIn(signedIn, request.getSession(false));
-            if (offered.isEmpty()) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            Optional<SsoConnections.Kind> allowed = connections.usePermit(signedIn, request.getSession(false));
+            if (allowed.isEmpty()) {
+                response.sendRedirect(profile);
                 return;
             }
-            ceremony = SsoCeremony.connect(offered.get().registrationId(), signedIn.getName(), profile);
+            ceremony = SsoCeremony.connect(allowed.get().registrationId(), signedIn.getName(), profile);
         } catch (WebloggerException | RuntimeException ex) {
             response.sendRedirect(connectUnavailable(request.getContextPath(), ex.getClass().getSimpleName()));
             return;

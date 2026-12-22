@@ -13,11 +13,18 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import com.wikantik.pressroom.ui.restapi.auth.Caller;
 import jakarta.servlet.http.HttpSession;
+import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
@@ -81,12 +88,15 @@ public class SsoConnections {
     /** The refusal reason when another account holds the identity and cannot be merged. */
     static final String TAKEN = "taken";
 
+    private static final Logger log = LoggerFactory.getLogger("pressroom.sso");
+
     private final SsoSettings open;
     private final SsoSettings staff;
     private final WebloggerProvider webloggerProvider;
     private final Supplier<SsoIdentityStore> identities;
     private final Supplier<ReaderMerge> merge;
     private final Supplier<CommentService> comments;
+    private final Clock clock;
 
     /**
      * @param open              the public sign-in's settings
@@ -96,21 +106,24 @@ public class SsoConnections {
      *                          the same reason
      * @param merge             merges a reader account
      * @param comments          expires the weblogs that show a moved comment
+     * @param clock             tells a permit's age
      */
     public SsoConnections(SsoSettings open, SsoSettings staff, WebloggerProvider webloggerProvider,
-            Supplier<SsoIdentityStore> identities, Supplier<ReaderMerge> merge, Supplier<CommentService> comments) {
+            Supplier<SsoIdentityStore> identities, Supplier<ReaderMerge> merge, Supplier<CommentService> comments,
+            Clock clock) {
         this.open = open;
         this.staff = staff;
         this.webloggerProvider = webloggerProvider;
         this.identities = identities;
         this.merge = merge;
         this.comments = comments;
+        this.clock = clock;
     }
 
     /** Offers nothing to anybody. */
     static SsoConnections off(WebloggerProvider webloggerProvider) {
-        SsoSettings none = new SsoSettings("", "", "", "");
-        return new SsoConnections(none, none, webloggerProvider, () -> null, () -> null, () -> null);
+        return new SsoConnections(SsoSettings.NONE, SsoSettings.NONE, webloggerProvider, () -> null, () -> null, () -> null,
+                Clock.systemUTC());
     }
 
     // ------------------------------------------------------------------ who may, and what
@@ -157,6 +170,40 @@ public class SsoConnections {
                 ? offer(account) : Optional.empty();
     }
 
+    /**
+     * Lets this session start connecting what the account is offered: once, and within
+     * {@link SsoConnectPermit#LIFETIME}. The caller has checked that it is a password session, and that
+     * Profile asked.
+     *
+     * @return false, and no permit, when nothing is offered
+     */
+    public boolean permit(User account, HttpSession session) throws WebloggerException {
+        Optional<Kind> offered = offer(account);
+        if (session == null || offered.isEmpty()) {
+            return false;
+        }
+        session.setAttribute(SsoConnectPermit.SESSION_ATTRIBUTE,
+                new SsoConnectPermit(account.getUserName(), offered.get(), clock.instant()));
+        return true;
+    }
+
+    /**
+     * Uses up the session's permit, if it has one. What it allowed is what is offered now, or nothing: empty
+     * for another person, another offer or a late one, and for a session that may connect nothing.
+     */
+    Optional<Kind> usePermit(Authentication signedIn, HttpSession session) throws WebloggerException {
+        if (session == null) {
+            return Optional.empty();
+        }
+        Object held = session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE);
+        session.removeAttribute(SsoConnectPermit.SESSION_ATTRIBUTE);
+        if (!(held instanceof SsoConnectPermit permit)) {
+            return Optional.empty();
+        }
+        return offerIn(signedIn, session)
+                .filter(kind -> permit.allows(signedIn.getName(), kind, clock.instant()));
+    }
+
     /** Whether the account holds an identity at that sign-in's provider. */
     public boolean isConnected(User account, Kind kind) throws WebloggerException {
         String issuer = settings(kind).issuer();
@@ -187,21 +234,59 @@ public class SsoConnections {
         }
         User account = users().getUserByUserName(signedIn.getName(), null);
         User holder = otherHolder(account, claims);
-        List<Weblog> shown = List.of();
-        if (holder == null) {
-            identities.get().lockAccounts(account);
-        } else {
-            shown = merged(holder, account);
-        }
+        identities.get().lockAccounts(holder == null ? new User[] {account} : new User[] {account, holder});
+        List<SsoIdentity> before = held(account);
+        String from = holder == null ? null : holder.getUserName();
+        List<Weblog> shown = holder == null ? List.of() : merged(holder, account);
         // Again, of the account as it is now that nobody else can change it.
         requireOffered(signedIn, session, kind);
         if (claims.googleSubject() != null) {
             identities.get().add(account.getId(), ReaderClaims.GOOGLE_ISSUER, claims.googleSubject());
         }
         identities.get().add(account.getId(), claims.issuer(), claims.subject());
+        requireOneEach(before, held(account));
         webloggerProvider.getWeblogger().flush();
-        comments.get().expireAll(shown);
-        return holder == null ? Result.CONNECTED : Result.MERGED;
+        if (from == null) {
+            log.info("Connect: {} connected a sign-in ({})", signedIn.getName(), Result.CONNECTED.code());
+            return Result.CONNECTED;
+        }
+        log.info("Connect: {} connected a sign-in ({} from {})", signedIn.getName(), Result.MERGED.code(), from);
+        expire(shown);
+        return Result.MERGED;
+    }
+
+    /** After the merge is committed, so no failure here may be taken for the merge's. */
+    private void expire(List<Weblog> shown) {
+        try {
+            comments.get().expireAll(shown);
+        } catch (RuntimeException ex) {
+            log.error("Connect: the weblogs with merged comments could not be expired; their pages show the old"
+                    + " name until their next change", ex);
+        }
+    }
+
+    /**
+     * Refuses a second identity at a provider where the account had one, the token's own or one a merge
+     * brings: the person disconnects the first, or somebody else's could be slipped in beside it.
+     */
+    private static void requireOneEach(List<SsoIdentity> before, List<SsoIdentity> after) throws ReaderSignInRefused {
+        Set<String> had = issuers(before);
+        if (after.stream().anyMatch(row -> !before.contains(row) && had.contains(row.issuer()))) {
+            throw new ReaderSignInRefused("another identity at a provider already connected");
+        }
+    }
+
+    /** The account's identities: its rows, and the pair in its columns, which signs in as well. */
+    private List<SsoIdentity> held(User account) throws WebloggerException {
+        List<SsoIdentity> held = new ArrayList<>(identities.get().of(account.getId()));
+        if (account.getSsoIssuer() != null) {
+            held.add(new SsoIdentity(account.getSsoIssuer(), account.getSsoSubject()));
+        }
+        return held;
+    }
+
+    private static Set<String> issuers(List<SsoIdentity> held) {
+        return held.stream().map(SsoIdentity::issuer).collect(Collectors.toSet());
     }
 
     private void requireOffered(Authentication signedIn, HttpSession session, Kind kind)
@@ -238,8 +323,8 @@ public class SsoConnections {
     // ------------------------------------------------------------------ disconnecting
 
     /**
-     * Takes the sign-in away from the account, and Google's id with it when no other sign-in is left to
-     * need it. Quiet when there is none. Commits.
+     * Takes the sign-in away from the account, and whatever goes with it ({@link #goingWith}). Quiet when
+     * there is none. Commits.
      *
      * @throws ReaderSignInRefused for an account without a password, which would be left with no way in
      */
@@ -249,21 +334,56 @@ public class SsoConnections {
         if (!hasPassword(account)) {
             throw new ReaderSignInRefused("no password to sign in with instead");
         }
-        String issuer = settings(kind).issuer();
-        store.remove(account.getId(), issuer);
-        boolean googleAlone = Stream.concat(store.of(account.getId()).stream().map(SsoIdentity::issuer),
-                        Stream.ofNullable(account.getSsoIssuer()))
-                .allMatch(left -> issuer.equals(left) || ReaderClaims.GOOGLE_ISSUER.equals(left));
-        if (googleAlone) {
-            store.remove(account.getId(), ReaderClaims.GOOGLE_ISSUER);
+        Set<String> going = goingWith(kind, issuers(held(account)));
+        for (String issuer : going) {
+            store.remove(account.getId(), issuer);
         }
         // The columns are looked in too (getUserBySsoIdentity): a pair left there would still sign in.
-        if (account.getSsoIssuer() != null && (googleAlone || issuer.equals(account.getSsoIssuer()))) {
+        if (account.getSsoIssuer() != null && going.contains(account.getSsoIssuer())) {
             account.setSsoIssuer(null);
             account.setSsoSubject(null);
             users().saveUser(account);
         }
         webloggerProvider.getWeblogger().flush();
+        if (!going.isEmpty()) {
+            log.info("Connect: {} disconnected the {} sign-in{}", account.getUserName(), kind.wireName(),
+                    takesStaff(kind, going) ? " and the staff one" : "");
+        }
+    }
+
+    /** Whether disconnecting {@code kind} disconnects the staff sign-in as well, for Profile to say so first. */
+    public boolean disconnectsStaff(User account, Kind kind) throws WebloggerException {
+        return takesStaff(kind, goingWith(kind, issuers(held(account))));
+    }
+
+    private boolean takesStaff(Kind kind, Set<String> going) {
+        return kind == Kind.PUBLIC && staff.enabled() && going.contains(staff.issuer());
+    }
+
+    /**
+     * The issuers, of those held, whose identities go when {@code kind} is disconnected; none when it is not
+     * connected. Google's goes with the last sign-in that needs it.
+     *
+     * <p>A public sign-in finds its account through Google's as well ({@link ReaderAccounts}), so while that
+     * stayed, disconnecting it would end nothing. An unlock needs Google's too. So the staff sign-in goes with
+     * the public one when they share it.
+     */
+    private Set<String> goingWith(Kind kind, Set<String> held) {
+        String issuer = settings(kind).issuer();
+        if (!held.contains(issuer)) {
+            return Set.of();
+        }
+        Set<String> going = new TreeSet<>(Set.of(issuer));
+        if (kind == Kind.PUBLIC && held.contains(ReaderClaims.GOOGLE_ISSUER)) {
+            going.add(ReaderClaims.GOOGLE_ISSUER);
+            if (staff.enabled()) {
+                going.add(staff.issuer());
+            }
+        } else if (Set.of(issuer, ReaderClaims.GOOGLE_ISSUER).containsAll(held)) {
+            going.add(ReaderClaims.GOOGLE_ISSUER);
+        }
+        going.retainAll(held);
+        return going;
     }
 
     private SsoSettings settings(Kind kind) {

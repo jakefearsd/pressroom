@@ -12,6 +12,8 @@ import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderClaims;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremony;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnectPermit;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStubProvider;
@@ -45,7 +47,9 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.DefaultCsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -128,6 +132,7 @@ class SsoConnectWiringTest {
     @AfterEach
     void tearDown() throws Exception {
         StaffSignInWiringTest.staffRealmUp = true;
+        StaffSignInWiringTest.expiryDown = false;
         REALMS.failWith(null);
         REALMS.forge(null);
         TestUtils.endSession(false);
@@ -151,7 +156,7 @@ class SsoConnectWiringTest {
         signInWithPassword(account);
         Session before = new Session();
 
-        MvcResult authorize = follow(CONNECT + "&return=/blog/&via=staff");
+        MvcResult authorize = startConnecting("&return=/blog/&via=staff");
 
         assertTrue(target(authorize).startsWith("internal".equals(realm) ? STAFF : PUBLIC), target(authorize));
         assertEquals("login", param(authorize, "prompt"));
@@ -236,6 +241,21 @@ class SsoConnectWiringTest {
         assertEquals(people, users().getUserCount());
     }
 
+    /** It is done, and cannot be undone: pages that keep the old name for a while are no reason to deny it. */
+    @Test
+    void aMergeWhosePagesCannotBeExpiredIsStillAMerge() throws Exception {
+        signInPublicly();
+        User reader = holder(PUBLIC, "pub-" + id);
+        signInWithPassword(admin);
+        StaffSignInWiringTest.expiryDown = true;
+
+        assertEquals(PROFILE + "?signin=merged", connect());
+
+        TestUtils.endSession(false);
+        assertNull(users().getUserByUserName(reader.getUserName(), null));
+        assertEquals(3, rows(admin).size());
+    }
+
     @Test
     void aReaderWhoWritesForABlogIsLeftAlone() throws Exception {
         signInPublicly();
@@ -275,7 +295,7 @@ class SsoConnectWiringTest {
     @Test
     void aConnectWhoseSessionChangedPersonFails() throws Exception {
         signInWithPassword(admin);
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         hold(session, password(author));
 
         assertFailsAndChangesNothing(() -> callback("internal", authorize));
@@ -285,13 +305,13 @@ class SsoConnectWiringTest {
     @Test
     void whatChangedMeanwhileFails() throws Exception {
         signInWithPassword(author);
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         users().grantRole("admin", users().getUser(author.getId()));
         TestUtils.endSession(true);
         assertFailsAndChangesNothing(() -> callback("oidc", authorize));
 
         signInWithPassword(admin);
-        MvcResult second = follow(CONNECT);
+        MvcResult second = startConnecting();
         User changed = user(admin.getUserName());
         changed.setPassword(changed.getPassword() + "x");
         users().saveUser(changed);
@@ -300,7 +320,7 @@ class SsoConnectWiringTest {
 
         User gone = account("disabled" + id, "editor");
         signInWithPassword(gone);
-        MvcResult third = follow(CONNECT);
+        MvcResult third = startConnecting();
         gone = user(gone.getUserName());
         gone.setEnabled(Boolean.FALSE);
         users().saveUser(gone);
@@ -308,17 +328,64 @@ class SsoConnectWiringTest {
         assertFailsAndChangesNothing(() -> callback("oidc", third));
     }
 
-    @Test
-    void aSignInThatIsNotFreshFails() throws Exception {
+    /** Long ago, not said, or not yet: none shows that whoever is at the browser has just signed in there. */
+    @ParameterizedTest
+    @CsvSource(value = {"-3600", "-330", "none", "90"}, nullValues = "none")
+    void aSignInThatIsNotFreshFails(Long secondsFromNow) throws Exception {
         signInWithPassword(admin);
-        Map<String, Object> claims = person("g-" + id);
-        claims.put("auth_time", Instant.now().minusSeconds(3600).getEpochSecond());
-        REALMS.signedInAt(STAFF, "staff-" + id, claims);
+        signedInAtTheStaffRealm(secondsFromNow);
         assertFailsAndChangesNothing(this::connect);
+    }
 
-        claims.put("auth_time", Instant.now().minusSeconds(20).getEpochSecond());
-        REALMS.signedInAt(STAFF, "staff-" + id, claims);
+    /** The clocks may differ by what the ID token's own times are allowed. */
+    @ParameterizedTest
+    @ValueSource(longs = {-20, 30})
+    void aFreshOneConnects(long secondsFromNow) throws Exception {
+        signInWithPassword(admin);
+        signedInAtTheStaffRealm(secondsFromNow);
         assertEquals(PROFILE + "?signin=connected", connect());
+    }
+
+    private void signedInAtTheStaffRealm(Long secondsFromNow) {
+        Map<String, Object> claims = person("g-" + id);
+        claims.put("auth_time", secondsFromNow == null ? null : Instant.now().getEpochSecond() + secondsFromNow);
+        REALMS.signedInAt(STAFF, "staff-" + id, claims);
+    }
+
+    // ------------------------------------------------------------------ one identity at each provider
+
+    /** Otherwise whoever is signed in there at the time could be added beside the owner. */
+    @ParameterizedTest
+    @ValueSource(strings = {STAFF, GOOGLE})
+    void aSecondIdentityAtAProviderIsRefused(String issuer) throws Exception {
+        identities().add(admin.getId(), issuer, "first-" + id);
+        TestUtils.endSession(true);
+        signInWithPassword(admin);
+
+        assertFailsAndChangesNothing(this::connect);
+    }
+
+    @Test
+    void norDoesAMergeBringOneAlong() throws Exception {
+        signInPublicly();
+        holder(PUBLIC, "pub-" + id);
+        identities().add(admin.getId(), PUBLIC, "first-" + id);
+        TestUtils.endSession(true);
+        signInWithPassword(admin);
+
+        assertFailsAndChangesNothing(this::connect);
+    }
+
+    @Test
+    void aPairInTheColumnsCountsAsHeld() throws Exception {
+        User mine = user(admin.getUserName());
+        mine.setSsoIssuer(GOOGLE);
+        mine.setSsoSubject("first-" + id);
+        users().saveUser(mine);
+        TestUtils.endSession(true);
+        signInWithPassword(admin);
+
+        assertFailsAndChangesNothing(this::connect);
     }
 
     @ParameterizedTest
@@ -333,7 +400,7 @@ class SsoConnectWiringTest {
     @Test
     void theProvidersOwnRefusalAndSilenceFail() throws Exception {
         signInWithPassword(admin);
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         assertFailsAndChangesNothing(() -> redirect("/pressroom-ui/sso/internal/callback?error=access_denied&state="
                 + param(authorize, "state")));
 
@@ -345,12 +412,12 @@ class SsoConnectWiringTest {
     @Test
     void aSpentCallbackNeverReachesTheOrdinarySignIn() throws Exception {
         signInWithPassword(author);
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         session.removeAttribute(SsoCeremony.SESSION_ATTRIBUTE);
         assertFailsAndChangesNothing(() -> callback("oidc", authorize));
 
-        MvcResult overtaken = follow(CONNECT);
-        MvcResult current = follow(CONNECT);
+        MvcResult overtaken = startConnecting();
+        MvcResult current = startConnecting();
         assertFailsAndChangesNothing(() -> callback("oidc", overtaken));
         assertEquals(PROFILE + "?signin=connected", callback("oidc", current));
         assertInstanceOfPassword(author);
@@ -364,11 +431,11 @@ class SsoConnectWiringTest {
         User second = account("boss2" + id, "admin");
         signInWithPassword(admin);
         MockHttpSession first = session;
-        MvcResult one = follow(CONNECT);
+        MvcResult one = startConnecting();
         session = new MockHttpSession();
         signInWithPassword(second);
         MockHttpSession other = session;
-        MvcResult two = follow(CONNECT);
+        MvcResult two = startConnecting();
 
         FutureTask<String> a = new FutureTask<>(() -> callback(first, "internal", one));
         FutureTask<String> b = new FutureTask<>(() -> callback(other, "internal", two));
@@ -406,14 +473,20 @@ class SsoConnectWiringTest {
         mvc.perform(on(session, "/pressroom-ui/whoami.rol")).andReturn();
         List<String> before = stored();
 
+        // Whatever a password sign-in left in the session.
+        permit(admin, SsoConnections.Kind.STAFF, Instant.now());
         MvcResult start = mvc.perform(on(session, CONNECT)).andReturn();
 
-        assertEquals(403, start.getResponse().getStatus());
+        assertEquals(PROFILE, target(start));
         assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+        // Nor may it ask to.
+        int asked = askToConnect(true).getStatus();
+        assertTrue(asked == 401 || asked == 403, "answered " + asked);
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
 
         // Nor by a ceremony begun under a password sign-in that this one has replaced.
         hold(session, password(admin));
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         hold(session, signedIn);
         assertEquals(PROFILE + "?signin=failed", callback("internal", authorize));
         assertEquals(before, stored());
@@ -422,44 +495,121 @@ class SsoConnectWiringTest {
     @Test
     void aSessionWhosePasswordHasChangedMayNotStart() throws Exception {
         signInWithPassword(admin);
+        askToConnect(true);
         User changed = user(admin.getUserName());
         changed.setPassword(changed.getPassword() + "x");
         users().saveUser(changed);
         TestUtils.endSession(true);
 
-        assertEquals(403, mvc.perform(on(session, CONNECT)).andReturn().getResponse().getStatus());
+        assertStartsNothing();
+    }
+
+    // ------------------------------------------------------------------ only from Profile's button
+
+    /** Any page can send a signed-in browser there: the session cookie goes along. */
+    @Test
+    void aLinkToTheStartStartsNothing() throws Exception {
+        signInWithPassword(admin);
+
+        assertStartsNothing();
+    }
+
+    @Test
+    void askingOnceStartsOnce() throws Exception {
+        signInWithPassword(admin);
+        Session before = new Session();
+        MockHttpServletResponse asked = askToConnect(true);
+        assertEquals(204, asked.getStatus(), asked.getContentAsString());
+        assertEquals("", asked.getContentAsString());
+        before.assertUnchanged();
+
+        assertEquals("/pressroom-ui/sso/authorize/internal", redirect(CONNECT));
+
+        session.removeAttribute(SsoCeremony.SESSION_ATTRIBUTE);
+        assertStartsNothing();
+    }
+
+    @Test
+    void askingWithoutTheCsrfTokenIsRefused() throws Exception {
+        signInWithPassword(admin);
+
+        assertEquals(403, askToConnect(false).getStatus());
+
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
+        assertStartsNothing();
+    }
+
+    @Test
+    void aPermitCountsForItsMinutesItsPersonAndWhatWasOffered() throws Exception {
+        signInWithPassword(admin);
+        Instant now = Instant.now();
+        permit(admin, SsoConnections.Kind.STAFF, now.minus(SsoConnectPermit.LIFETIME));
+        assertStartsNothing();
+        permit(admin, SsoConnections.Kind.STAFF, now.plusSeconds(60));
+        assertStartsNothing();
+        permit(author, SsoConnections.Kind.STAFF, now);
+        assertStartsNothing();
+        permit(admin, SsoConnections.Kind.PUBLIC, now);
+        assertStartsNothing();
+
+        permit(admin, SsoConnections.Kind.STAFF, now.minus(SsoConnectPermit.LIFETIME).plusSeconds(30));
+        assertEquals("/pressroom-ui/sso/authorize/internal", redirect(CONNECT));
+    }
+
+    @Test
+    void anOfferThatChangedSinceStartsNothing() throws Exception {
+        signInWithPassword(author);
+        assertEquals(204, askToConnect(true).getStatus());
+        users().grantRole("admin", users().getUser(author.getId()));
+        TestUtils.endSession(true);
+
+        assertStartsNothing();
+    }
+
+    private void permit(User who, SsoConnections.Kind kind, Instant at) {
+        session.setAttribute(SsoConnectPermit.SESSION_ATTRIBUTE, new SsoConnectPermit(who.getUserName(), kind, at));
+    }
+
+    /** It leads to Profile, where the notice and the button are, and uses up whatever permit there was. */
+    private void assertStartsNothing() throws Exception {
+        assertEquals(PROFILE, redirect(CONNECT));
+        assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
     }
 
     @Test
     void withNobodySignedInItLeadsToTheProfileWhichAsksForASignIn() throws Exception {
-        assertEquals(PROFILE, redirect(CONNECT));
-        assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+        assertStartsNothing();
     }
 
+    /** Where the session may be another one, so Profile there asks again. */
     @Test
     void itStartsOnTheAbsoluteUrlsHost() throws Exception {
         signInWithPassword(admin);
+        askToConnect(true);
 
         assertEquals("https://blog.example" + CONNECT, mvc.perform(get(URI.create("http://blog-host.lan:8080"
                 + CONNECT + "&return=/a")).session(session)).andReturn().getResponse().getRedirectedUrl());
 
-        assertNull(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
+        assertStartsNothing();
     }
 
     @Test
     void aRealmThatCannotBeReachedSaysItFailed() throws Exception {
         signInWithPassword(admin);
+        askToConnect(true);
         StaffSignInWiringTest.staffRealmUp = false;
 
         assertFailsAndChangesNothing(() -> redirect(CONNECT));
     }
 
-    /** At every level of every logger, over a connection, a merge and two refusals. */
+    /** At every level of every logger, over a connection, a merge, two refusals and a disconnect. */
     @Test
     void noSecretTokenOrEmailIsLogged() throws Exception {
         List<String> never = new ArrayList<>(List.of(EMAIL, "g-" + id, "staff-" + id, "pub-" + id,
                 SsoTestRegistrations.STAFF_CLIENT_SECRET, SsoTestRegistrations.CLIENT_SECRET));
         signInPublicly();
+        String reader = holder(PUBLIC, "pub-" + id).getUserName();
         signInWithPassword(admin);
         try (SsoLogCapture log = SsoLogCapture.everyLogger()) {
             assertEquals(PROFILE + "?signin=merged", connect());
@@ -469,12 +619,14 @@ class SsoConnectWiringTest {
             assertEquals(PROFILE + "?signin=taken", connect());
             at(STAFF, "staff-late-" + id, null);
             assertEquals(PROFILE + "?signin=failed", connect());
+            context.getBean(SsoConnections.class).disconnect(user(admin.getUserName()), SsoConnections.Kind.STAFF);
 
             List<String> lines = log.everything().stream()
                     // Parameters bound to SQL, which production never turns on.
                     .filter(line -> !line.contains("bind =>")).toList();
-            assertTrue(lines.contains("Connect: " + admin.getUserName() + " connected a sign-in (merged)"));
+            assertTrue(lines.contains("Connect: " + admin.getUserName() + " connected a sign-in (merged from " + reader + ")"));
             assertTrue(lines.contains("Connect: " + admin.getUserName() + " connected a sign-in (connected)"));
+            assertTrue(lines.contains("Connect: " + admin.getUserName() + " disconnected the staff sign-in"));
             assertTrue(lines.stream().anyMatch(l -> l.startsWith("Connect refused or failed: taken")));
             for (String line : lines) {
                 for (String secret : never) {
@@ -676,6 +828,26 @@ class SsoConnectWiringTest {
         return mvc.perform(on(session, authorize)).andReturn();
     }
 
+    /** As Profile's button does it: asks, then goes to the start. */
+    private MvcResult startConnecting(String... more) throws Exception {
+        MockHttpServletResponse asked = askToConnect(true);
+        assertEquals(204, asked.getStatus(), asked.getContentAsString());
+        return follow(CONNECT + String.join("", more));
+    }
+
+    private MockHttpServletResponse askToConnect(boolean withToken) throws Exception {
+        org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder ask =
+                post(URI.create(HOST + "/api/v1/me/sign-ins")).servletPath("/api").session(session);
+        if (withToken) {
+            String token = csrfToken();
+            MockHttpServletRequest page = new MockHttpServletRequest();
+            new XorCsrfTokenRequestAttributeHandler().handle(page, new MockHttpServletResponse(),
+                    () -> new DefaultCsrfToken(SecurityConfig.CSRF_HEADER_NAME, "_csrf", token));
+            ask.header(SecurityConfig.CSRF_HEADER_NAME, ((CsrfToken) page.getAttribute("_csrf")).getToken());
+        }
+        return mvc.perform(ask).andReturn().getResponse();
+    }
+
     private String callback(String realm, MvcResult authorize) throws Exception {
         return callback(session, realm, authorize);
     }
@@ -687,7 +859,7 @@ class SsoConnectWiringTest {
 
     /** The whole of it, at whichever provider this account is offered. */
     private String connect() throws Exception {
-        MvcResult authorize = follow(CONNECT);
+        MvcResult authorize = startConnecting();
         return callback(target(authorize).startsWith(STAFF) ? "internal" : "oidc", authorize);
     }
 

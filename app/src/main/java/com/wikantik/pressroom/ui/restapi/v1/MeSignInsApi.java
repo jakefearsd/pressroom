@@ -20,14 +20,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The provider sign-in a password account may use besides its password, for the Profile screen. Connecting
- * starts at {@code /pressroom-ui/sso/start?connect=1}, since it leaves for the provider.
+ * goes on at {@code /pressroom-ui/sso/start?connect=1}, since it leaves for the provider.
  *
- * <p>Both methods ask for themselves that this session signed in with the password ({@link SsoConnections#isPasswordSession}):
+ * <p>Each method asks for itself that this session signed in with the password ({@link SsoConnections#isPasswordSession}):
  * {@link SessionOnly} lets a remembered session and a provider's through as well.
  */
 @Tag(name = "Connected sign-ins", description = "The provider sign-in the caller may use besides their password "
@@ -52,10 +53,30 @@ public class MeSignInsApi {
         User user = requireUser(request);
         Optional<Kind> offered = signedInWithPassword() ? connections.offer(user) : Optional.empty();
         if (offered.isEmpty()) {
-            return new MetaDtos.SignInsView(null, null, false);
+            return new MetaDtos.SignInsView(null, null, false, false);
         }
         Kind kind = offered.get();
-        return new MetaDtos.SignInsView(kind.wireName(), connections.label(kind), connections.isConnected(user, kind));
+        return new MetaDtos.SignInsView(kind.wireName(), connections.label(kind), connections.isConnected(user, kind),
+                connections.disconnectsStaff(user, kind));
+    }
+
+    /**
+     * What Profile's button calls before it goes to the start, which does nothing without this. A POST, so the
+     * CSRF token proves that Profile asked. Nothing that identifies it is returned: it is this session's.
+     */
+    @Operation(operationId = "meSignInsConnect", summary = "Allow this session to start connecting the offered "
+            + "sign-in, once and within minutes (session only).")
+    @ApiResponse(responseCode = "204", description = "Done; no body. Go to /pressroom-ui/sso/start?connect=1 next.")
+    @PostMapping
+    public ResponseEntity<Void> connect(HttpServletRequest request) throws WebloggerException {
+        User user = requireUser(request);
+        if (!signedInWithPassword()) {
+            throw ApiException.problem(ProblemCode.SIGN_IN_PASSWORD_REQUIRED);
+        }
+        if (!connections.permit(user, request.getSession(false))) {
+            throw ApiException.problem(ProblemCode.SIGN_IN_NOT_FOUND);
+        }
+        return ResponseEntity.noContent().build();
     }
 
     /** Disconnecting one the account does not have changes nothing and is a 204 as well. */

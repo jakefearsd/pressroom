@@ -338,7 +338,7 @@ class SsoStartFilterTest {
 
     private SsoStartFilter staffFilter(ClientRegistrationRepository repo, boolean staffOn) {
         return new SsoStartFilter(() -> "https://blog.example", repo, provider,
-                new SessionRights(provider, Clock.systemUTC()), staffOn, SsoConnections.off(provider));
+                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), staffOn, SsoConnections.off(provider));
     }
 
     private static MockHttpServletRequest viaStaff(MockHttpServletRequest request) {
@@ -428,6 +428,7 @@ class SsoStartFilterTest {
         when(weblogger.getUserManager()).thenReturn(users);
         when(users.getUserByUserName("jake", null)).thenReturn(new User());
         when(users.getRoles(any(User.class))).thenReturn(List.of("admin"));
+        when(users.hasSsoIdentityAt(any(), any())).thenReturn(true);
         List<Authentication> nothingToUnlock = List.of(SsoSessions.publicSignIn("jake", "admin"),
                 UsernamePasswordAuthenticationToken.authenticated("jake", null, List.of()),
                 new RememberMeAuthenticationToken("k", "jake", List.of()));
@@ -453,7 +454,7 @@ class SsoStartFilterTest {
         MockFilterChain chain = new MockFilterChain();
         clearInvocations(weblogger);
         new SsoStartFilter(() -> "https://blog.example", SsoTestRegistrations.both(), provider,
-                new SessionRights(provider, Clock.systemUTC()), true, connections).doFilter(req, res, chain);
+                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), true, connections).doFilter(req, res, chain);
         assertNull(chain.getRequest(), "answered here");
         verify(weblogger, times(1)).release();
         return res;
@@ -465,15 +466,14 @@ class SsoStartFilterTest {
         SsoConnections offers = mock(SsoConnections.class);
         Authentication signedIn = new TestingAuthenticationToken("jake", null, "admin");
 
+        when(offers.usePermit(any(), any())).thenReturn(Optional.empty());
         assertEquals("/pressroom/pressroom-ui/app/profile", connect(offers, null).getRedirectedUrl());
+        assertEquals("/pressroom/pressroom-ui/app/profile", connect(offers, signedIn).getRedirectedUrl());
 
-        when(offers.offerIn(any(), any())).thenReturn(Optional.empty());
-        assertEquals(403, connect(offers, signedIn).getStatus());
-
-        when(offers.offerIn(any(), any())).thenReturn(Optional.of(SsoConnections.Kind.STAFF));
+        when(offers.usePermit(any(), any())).thenReturn(Optional.of(SsoConnections.Kind.STAFF));
         assertEquals("/pressroom/pressroom-ui/sso/authorize/internal", connect(offers, signedIn).getRedirectedUrl());
 
-        when(offers.offerIn(any(), any())).thenThrow(new WebloggerException("store down"));
+        when(offers.usePermit(any(), any())).thenThrow(new WebloggerException("store down"));
         assertEquals("/pressroom/pressroom-ui/app/profile?signin=failed", connect(offers, signedIn).getRedirectedUrl());
     }
 }

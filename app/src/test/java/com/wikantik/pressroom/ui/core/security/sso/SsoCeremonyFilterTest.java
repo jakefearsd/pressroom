@@ -77,7 +77,7 @@ class SsoCeremonyFilterTest {
             exchanges.incrementAndGet();
             throw new IllegalStateException("not reached in these tests");
         }, new StaffSignIns(staff, provider, () -> identities), SsoConnections.off(provider),
-                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC());
+                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC());
     }
 
     private MockHttpServletRequest callback(String path, String registrationId) {
@@ -206,7 +206,7 @@ class SsoCeremonyFilterTest {
                 sent -> new TestingAuthenticationToken(new DefaultOidcUser(List.of(), nameless), null),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                SsoConnections.off(provider), new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
                 .doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), response, chain);
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
@@ -233,7 +233,7 @@ class SsoCeremonyFilterTest {
                 SsoLogin.oidcManager(realm::exchange, realm::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                SsoConnections.off(provider), new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
                 .doFilter(request, response, chain);
     }
 
@@ -266,6 +266,7 @@ class SsoCeremonyFilterTest {
         when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(user);
         when(tier.userManager().getUser("u1")).thenReturn(user);
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
+        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenReturn(true);
         when(identities.of("u1")).thenReturn(List.of(
                 new SsoIdentity(SsoTestRegistrations.STAFF_PROVIDER, "s1"),
                 new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, "g1")));

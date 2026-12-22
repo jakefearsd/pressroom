@@ -11,6 +11,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -47,7 +49,10 @@ public final class SsoStubProvider {
     private String lastIdToken;
     private Forgery forgery;
 
-    /** Who is signed in at this issuer from now on: the token's {@code sub} and its other claims. */
+    /**
+     * Who is signed in at this issuer from now on: the token's {@code sub} and its other claims. The token
+     * says they signed in just now, unless the claims give another {@code auth_time}, or null for none.
+     */
     public void signedInAt(String issuer, String subject, Map<String, Object> claims) {
         Map<String, Object> person = new HashMap<>(claims);
         person.put("sub", subject);
@@ -87,7 +92,11 @@ public final class SsoStubProvider {
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
                 .claim(OidcParameterNames.NONCE, sha256(forgery == Forgery.NONCE ? "another" : nonce))
-                .claims(all -> all.putAll(people.get(issuer)))
+                .claim(IdTokenClaimNames.AUTH_TIME, now.getEpochSecond())
+                .claims(all -> {
+                    all.putAll(people.get(issuer));
+                    all.values().removeIf(Objects::isNull);
+                })
                 .build();
         lastIdToken = NimbusJwtEncoder
                 .withKeyPair((RSAPublicKey) keys.getPublic(), (RSAPrivateKey) keys.getPrivate()).build()

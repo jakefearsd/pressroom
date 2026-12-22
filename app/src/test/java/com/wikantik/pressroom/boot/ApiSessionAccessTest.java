@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.boot;
 
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
 import java.util.List;
@@ -50,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
@@ -121,6 +123,11 @@ class ApiSessionAccessTest {
         @Bean
         WebloggerProvider webloggerProvider() {
             return PROVIDER;
+        }
+
+        @Bean
+        SessionRights sessionRights() {
+            return new SessionRights(PROVIDER, SsoSessions.STAFF_REALM, java.time.Clock.systemUTC());
         }
 
         @Bean
@@ -388,6 +395,7 @@ class ApiSessionAccessTest {
             assertEquals(403, mockMvc.perform(get(path).session(session)).andReturn().getResponse().getStatus(), path);
         }
 
+        when(USERS.hasSsoIdentityAt(any(), any())).thenReturn(true);
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
                 new SsoUnlock("jake", java.time.Instant.now(), "id-token", "sid"));
 

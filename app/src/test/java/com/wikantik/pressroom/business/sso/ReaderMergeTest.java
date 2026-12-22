@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
@@ -37,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -169,6 +171,34 @@ class ReaderMergeTest {
         Set<String> kept = held("read", "entry_id", main);
         assertEquals(500, kept.size());
         assertTrue(kept.contains("bulk11-" + id) && !kept.contains("bulk10-" + id), "the oldest ten went");
+    }
+
+    /** The main account has said it keeps none; the reader's goes with the reader account. */
+    @Test
+    void anAccountThatKeepsNoHistoryIsGivenNone() throws Exception {
+        row("read", reader, "entry_id", both.getId(), EARLY);
+        row("save", reader, "entry_id", both.getId(), EARLY);
+        settings(main, true, false);
+        settings(reader, true, true);
+
+        merged();
+
+        assertEquals(Set.of(), held("read", "entry_id", main));
+        assertEquals(0L, count("pressroom_reader_read", "user_id", reader.getId()));
+        assertEquals(Set.of(both.getId()), held("save", "entry_id", main), "the rest moves all the same");
+        assertFalse(managed(main).isKeepHistory());
+    }
+
+    /** Having asked for no reply mail counts for the one account there is now, whichever of the two asked. */
+    @ParameterizedTest
+    @CsvSource({"true, false, false", "false, true, false", "true, true, true", "false, false, false"})
+    void anOptOutOfReplyMailSurvives(boolean mainWants, boolean readerWants, boolean after) throws Exception {
+        settings(main, mainWants, true);
+        settings(reader, readerWants, true);
+
+        merged();
+
+        assertEquals(after, managed(main).isNotifyReplies());
     }
 
     // ------------------------------------------------------------------ what is refused
@@ -355,6 +385,66 @@ class ReaderMergeTest {
         assertEquals(0L, count("pressroom_reader_comment", "author_id", reader.getId()));
     }
 
+    /** Kept by name, with no foreign key to stop it: it would be the next account's of that name. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void nothingIsGrantedToAnAccountBeingRemoved(boolean role) throws Exception {
+        merge.merge(managed(reader), managed(main));
+
+        Future<?> granting = elsewhere(() -> {
+            try {
+                grant(role);
+                TestUtils.weblogger().flush();
+                return null;
+            } finally {
+                TestUtils.endSession(false);
+            }
+        });
+        assertThrows(TimeoutException.class, () -> granting.get(700, TimeUnit.MILLISECONDS), "it waits");
+        TestUtils.endSession(true);
+
+        assertInstanceOf(WebloggerException.class,
+                assertThrows(ExecutionException.class, () -> granting.get(20, TimeUnit.SECONDS)).getCause());
+        assertNothingIsHeldByName();
+    }
+
+    /** The other order, for any removal: one that a grant is ahead of waits, and takes it along. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aRemovalTakesAlongWhatWasBeingGranted(boolean role) throws Exception {
+        grant(role);
+
+        Future<?> removing = elsewhere(() -> {
+            try {
+                users().removeUser(managed(reader));
+                TestUtils.weblogger().flush();
+                return null;
+            } finally {
+                TestUtils.endSession(false);
+            }
+        });
+        assertThrows(TimeoutException.class, () -> removing.get(700, TimeUnit.MILLISECONDS), "it waits");
+        TestUtils.endSession(true);
+        removing.get(20, TimeUnit.SECONDS);
+
+        assertNull(users().getUserByUserName(reader.getUserName(), null));
+        assertNothingIsHeldByName();
+    }
+
+    private void grant(boolean role) throws Exception {
+        if (role) {
+            users().grantRole("editor", managed(reader));
+        } else {
+            users().grantWeblogPermission(TestUtils.getManagedWebsite(blog), managed(reader),
+                    List.of(WeblogPermission.EDIT_DRAFT));
+        }
+    }
+
+    private void assertNothingIsHeldByName() {
+        assertEquals(0L, count("userrole", "username", reader.getUserName()));
+        assertEquals(0L, count("pressroom_permission", "username", reader.getUserName()));
+    }
+
     // ------------------------------------------------------------------ every reference to an account
 
     /**
@@ -469,6 +559,14 @@ class ReaderMergeTest {
         execute("INSERT INTO pressroom_reader_" + kind + " (user_id, " + column + ", "
                 + ("read".equals(kind) ? "read_at" : "created") + ") VALUES (?1, ?2, CAST(?3 AS timestamptz))",
                 who.getId(), what, at);
+    }
+
+    private static void settings(User who, boolean notifyReplies, boolean keepHistory) throws Exception {
+        User user = managed(who);
+        user.setNotifyReplies(notifyReplies);
+        user.setKeepHistory(keepHistory);
+        users().saveUser(user);
+        TestUtils.endSession(true);
     }
 
     private static void execute(String sql, Object... values) throws Exception {

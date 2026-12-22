@@ -114,7 +114,7 @@ class OpenApiContractTest {
             "stylesheetGet", "stylesheetSave", "stylesheetCopyFromShared", "stylesheetRevert", "stylesheetDelete",
             "submissionsList", "submissionsDelete", "submissionsMarkRead", "weblogsDelete",
             "agentsList", "agentsCreate", "agentsGet", "agentsUpdate", "agentsMintToken", "agentsRevokeToken",
-            "siteTokensList", "siteTokensRevoke", "meProfileUpdate", "mePasswordChange", "meSignInsGet", "meSignInsDelete",
+            "siteTokensList", "siteTokensRevoke", "meProfileUpdate", "mePasswordChange", "meSignInsGet", "meSignInsConnect", "meSignInsDelete",
             "userWeblogsGrant", "userWeblogsChange", "userWeblogsRemove", "siteThemeGet", "siteThemeSet");
 
     /**

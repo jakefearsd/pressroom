@@ -1,7 +1,10 @@
 package com.wikantik.pressroom.boot;
 
 import static org.mockito.Mockito.mock;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
+import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
+import com.wikantik.pressroom.ui.restapi.v1.MeSignInsApi;
 import com.wikantik.pressroom.business.comments.CommentService;
 import com.wikantik.pressroom.business.comments.CommentNotifier;
 import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
@@ -14,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremony;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -121,6 +125,7 @@ class StaffSignInWiringTest {
 
     static final SsoStubProvider REALMS = new SsoStubProvider();
     static boolean staffRealmUp = true;
+    static boolean expiryDown;
 
     private static AnnotationConfigWebApplicationContext context;
     private static MockMvc mvc;
@@ -168,7 +173,8 @@ class StaffSignInWiringTest {
     @EnableWebSecurity
     @EnableWebMvc
     @Import({SecurityConfig.class, Pages.class, SecuredPage.class, AdminLockedController.class,
-            SsoIdentityStore.class, ReaderStateService.class, ReaderMerge.class})
+            SsoIdentityStore.class, ReaderStateService.class, ReaderMerge.class,
+            MeSignInsApi.class, ApiExceptionHandler.class})
     static class TestConfig {
 
         private final ClientRegistrationRepository both = id ->
@@ -209,7 +215,7 @@ class StaffSignInWiringTest {
 
         @Bean
         SessionRights sessionRights(WebloggerProvider provider) {
-            return new SessionRights(provider, Clock.systemUTC());
+            return new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC());
         }
 
         @Bean
@@ -228,7 +234,12 @@ class StaffSignInWiringTest {
             CommentService comments = new CommentService(TestUtils.weblogger(), mock(CommentNotifier.class));
             return new SsoConnections(new SsoSettings("id", "s", SsoTestRegistrations.PROVIDER, "Google"),
                     new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
-                    () -> identities, () -> merge, () -> comments);
+                    () -> identities, () -> merge, () -> {
+                        if (expiryDown) {
+                            throw new IllegalStateException("no comment service");
+                        }
+                        return comments;
+                    }, Clock.systemUTC());
         }
 
         @Bean
@@ -311,6 +322,25 @@ class StaffSignInWiringTest {
     }
 
     // ------------------------------------------------------------------ the unlock
+
+    /** Whichever way the session came by the staff realm's word: by an unlock, or by signing in there. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void disconnectingTheStaffSignInElsewhereLimitsTheSessionAtItsNextRequest(boolean unlock) throws Exception {
+        if (unlock) {
+            signInPublicly();
+        }
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami());
+
+        context.getBean(SsoConnections.class).disconnect(
+                TestUtils.weblogger().getUserManager().getUserByUserName(admin.getUserName()),
+                SsoConnections.Kind.STAFF);
+        TestUtils.endSession(true);
+
+        assertEquals(admin.getUserName() + "[reader]", whoami());
+        assertNotEquals(200, status("/pressroom-ui/secured.rol"));
+    }
 
     @Test
     void openingAnAdminPageUnlocksItAndLandsThere() throws Exception {

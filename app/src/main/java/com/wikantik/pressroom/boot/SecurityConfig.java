@@ -36,6 +36,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRightsFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
 import com.wikantik.pressroom.ui.restapi.ApiProblemWriter;
@@ -258,7 +259,8 @@ public class SecurityConfig {
             HttpSecurity http, AuthenticationManager authenticationManager,
             PressroomRememberMeServices rememberMeServices, ObjectProvider<SsoLogin> ssoLogin,
             ObjectProvider<SsoCeremonyFilter> ssoCeremonies, ObjectProvider<UnlockRedirectHandler> unlockRedirect,
-            WebloggerProvider webloggerProvider, LoginThrottle loginThrottle) throws Exception {
+            ObjectProvider<SessionRights> sessionRights, WebloggerProvider webloggerProvider,
+            LoginThrottle loginThrottle) throws Exception {
 
         AuthenticationSuccessHandler signInSuccess = new ReturnPathLoginSuccessHandler();
         AuthenticationFailureHandler signInFailure =
@@ -344,7 +346,7 @@ public class SecurityConfig {
             // Then what the session may do: an administrator's public sign-in is a
             // reader's until it is unlocked (SessionRights). Before every authorization
             // decision; not a @Bean, for the reason above.
-            .addFilterAfter(new SessionRightsFilter(new SessionRights(webloggerProvider, Clock.systemUTC())),
+            .addFilterAfter(new SessionRightsFilter(rights(sessionRights, webloggerProvider)),
                     CredentialStampFilter.class)
             // Pressroom's media-file editor uses iframes.
             .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin));
@@ -405,10 +407,12 @@ public class SecurityConfig {
             ApiAuthenticationEntryPoint apiAuthenticationEntryPoint,
             ApiAccessDeniedHandler apiAccessDeniedHandler,
             AuthenticationManager authenticationManager,
-            ApiProblemWriter apiProblemWriter, WebloggerProvider webloggerProvider) throws Exception {
+            ApiProblemWriter apiProblemWriter, ObjectProvider<SessionRights> sessionRights,
+            WebloggerProvider webloggerProvider) throws Exception {
 
         apiChain(http.securityMatcher(TOKEN_RESOURCE), apiTokenAuthFilter, apiAuthenticationEntryPoint,
-                apiAccessDeniedHandler, authenticationManager, apiProblemWriter, webloggerProvider)
+                apiAccessDeniedHandler, authenticationManager, apiProblemWriter,
+                rights(sessionRights, webloggerProvider), webloggerProvider)
             .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
             .httpBasic(basic -> basic
                 .authenticationDetailsSource(PasswordCallerDetails.SOURCE)
@@ -450,11 +454,13 @@ public class SecurityConfig {
             HttpSecurity http, ApiTokenAuthFilter apiTokenAuthFilter,
             ApiAccessDeniedHandler apiAccessDeniedHandler,
             AuthenticationManager authenticationManager,
-            ApiProblemWriter apiProblemWriter, WebloggerProvider webloggerProvider) throws Exception {
+            ApiProblemWriter apiProblemWriter, ObjectProvider<SessionRights> sessionRights,
+            WebloggerProvider webloggerProvider) throws Exception {
 
         apiChain(http.securityMatcher("/api/**"), apiTokenAuthFilter,
                 ApiAuthenticationEntryPoint.refusingPasswords(apiProblemWriter),
-                apiAccessDeniedHandler, authenticationManager, apiProblemWriter, webloggerProvider)
+                apiAccessDeniedHandler, authenticationManager, apiProblemWriter,
+                rights(sessionRights, webloggerProvider), webloggerProvider)
             // Only the API itself: /api/* is a prefix mapping on the same
             // DispatcherServlet as *.rol, so /api/pressroom-ui/... would reach
             // the JSP controllers with an API credential, no CSRF check and no
@@ -466,6 +472,12 @@ public class SecurityConfig {
                 .anyRequest().denyAll());
 
         return http.build();
+    }
+
+    /** Single sign-on's, which knows the staff realm; with that off there is no unlock to recognise. */
+    private static SessionRights rights(ObjectProvider<SessionRights> configured, WebloggerProvider webloggerProvider) {
+        return configured.getIfAvailable(
+                () -> new SessionRights(webloggerProvider, SsoSettings.NONE, Clock.systemUTC()));
     }
 
     /**
@@ -506,7 +518,7 @@ public class SecurityConfig {
             HttpSecurity http, ApiTokenAuthFilter apiTokenAuthFilter,
             AuthenticationEntryPoint entryPoint, ApiAccessDeniedHandler apiAccessDeniedHandler,
             AuthenticationManager authenticationManager, ApiProblemWriter apiProblemWriter,
-            WebloggerProvider webloggerProvider) throws Exception {
+            SessionRights rights, WebloggerProvider webloggerProvider) throws Exception {
         HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
         csrfTokens.setHeaderName(CSRF_HEADER_NAME);
         return http
@@ -536,7 +548,8 @@ public class SecurityConfig {
             // session only; never /api/mcp (bearer only).
             .addFilterAfter(new ApiSessionAuthFilter(
                     PathPatternRequestMatcher.withDefaults().matcher(McpServerConfig.ENDPOINT + "/**"),
-                    new CredentialStampFilter(webloggerProvider), webloggerProvider), SecurityContextHolderFilter.class)
+                    new CredentialStampFilter(webloggerProvider), webloggerProvider, rights),
+                    SecurityContextHolderFilter.class)
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(entryPoint)
                 .accessDeniedHandler(apiAccessDeniedHandler))

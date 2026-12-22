@@ -1,7 +1,6 @@
 package com.wikantik.pressroom.ui.restapi.auth;
 
 import java.io.IOException;
-import java.time.Clock;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
@@ -75,14 +74,15 @@ public class ApiSessionAuthFilter extends OncePerRequestFilter {
     /**
      * @param refused requests that never take a session, whatever the cookie
      * @param credentialStamp ends a session whose password changed
-     * @param webloggerProvider asked whether the account is still enabled, and what its session may do
+     * @param webloggerProvider asked whether the account is still enabled
+     * @param rights what the session may do
      */
     public ApiSessionAuthFilter(RequestMatcher refused, CredentialStampFilter credentialStamp,
-                                WebloggerProvider webloggerProvider) {
+                                WebloggerProvider webloggerProvider, SessionRights rights) {
         this.refused = refused;
         this.credentialStamp = credentialStamp;
         this.webloggerProvider = webloggerProvider;
-        this.rights = new SessionRights(webloggerProvider, Clock.systemUTC());
+        this.rights = rights;
     }
 
     /** Whether this filter refused the request's session because it is limited to a reader's rights. */

@@ -39,8 +39,8 @@ class ApiRouteTableTest {
         // + GET /v1/me/comments, the cross-blog approval queue (0.18.0 Part B).
         // + GET /v1/weblogs/{handle}/related-posts, the stored related-blog picks (2026-12-17).
         // + GET /v1/weblogs/{handle}/related-blogs/candidates, the blogs the settings form offers (2026-12-17).
-        // + GET /v1/me/sign-ins and DELETE /v1/me/sign-ins/{kind}, the Profile screen (2026-12-22).
-        assertEquals(143, table.all().size(), "the /api/v1 surface as of this plan: " + table.all());
+        // + GET and POST /v1/me/sign-ins and DELETE /v1/me/sign-ins/{kind}, the Profile screen (2026-12-22).
+        assertEquals(144, table.all().size(), "the /api/v1 surface as of this plan: " + table.all());
         assertTrue(table.find("POST /v1/admin/revisions/sweep").isPresent());
         assertTrue(table.find("POST /v1/weblogs/{handle}/entries/{id}/revisions/{revisionId}/keep").isPresent());
         assertTrue(table.find("POST /v1/weblogs/{handle}/pages/{id}/revisions/{revisionId}/unkeep").isPresent());

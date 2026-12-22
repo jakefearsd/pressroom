@@ -9,6 +9,7 @@ import { ProblemBanner } from '../../components/ProblemBanner';
 import { retryFailed } from '../../components/QueryBoundary';
 import { useApi, useBoot } from '../../context';
 import { useT, type Translate } from '../../i18n/messages';
+import { leaveFor } from '../../lib/leaveFor';
 import { useAction } from '../../lib/useAction';
 
 const PARAMETER = 'signin';
@@ -50,7 +51,8 @@ export function SignInResult() {
 
 /**
  * The provider sign-in a password account may use as well: the staff one for an administrator, the
- * public one for anyone else, as the server decides. Connecting is a link, since it leaves for the provider.
+ * public one for anyone else, as the server decides. Connecting leaves for the provider, once the server has
+ * let this session start: a link alone would let any other page start it.
  */
 export function ConnectedSignIn() {
   const t = useT();
@@ -60,6 +62,10 @@ export function ConnectedSignIn() {
   const signIns = useSignIns();
   const [asking, setAsking] = useState(false);
   const offered = signIns.data?.offered;
+  const connect = useAction(async () => {
+    await call(api.POST('/v1/me/sign-ins'));
+    leaveFor(`${contextPath}/pressroom-ui/sso/start?connect=1`);
+  });
   const disconnect = useAction(async () => {
     if (offered) {
       await call(api.DELETE('/v1/me/sign-ins/{kind}', { params: { path: { kind: offered } } }));
@@ -77,7 +83,7 @@ export function ConnectedSignIn() {
   return (
     <section className="mt-4" aria-labelledby="signInHeading">
       <h2 className="section-head" id="signInHeading">{t('yourProfile.signIn.title')}</h2>
-      <ProblemBanner error={disconnect.error} />
+      <ProblemBanner error={connect.error ?? disconnect.error} />
       {signIns.data.connected ? (
         <>
           <p>{staff ? t('yourProfile.signIn.staff.connected') : t('yourProfile.signIn.public.connected', provider)}</p>
@@ -88,10 +94,10 @@ export function ConnectedSignIn() {
       ) : (
         <>
           <p className="form-text" id="signInMergeNotice">{t('yourProfile.signIn.mergeNotice')}</p>
-          <a className="btn btn-secondary" id="connectSignIn" aria-describedby="signInMergeNotice"
-             href={`${contextPath}/pressroom-ui/sso/start?connect=1`}>
+          <button type="button" className="btn btn-secondary" id="connectSignIn" aria-describedby="signInMergeNotice"
+                  disabled={connect.pending} onClick={() => { void connect.run(); }}>
             {staff ? t('yourProfile.signIn.staff.connect') : t('yourProfile.signIn.public.connect', provider)}
-          </a>
+          </button>
         </>
       )}
       {asking ? (
@@ -100,6 +106,7 @@ export function ConnectedSignIn() {
                          : t('yourProfile.signIn.public.disconnect.confirm', provider)}
                        onCancel={() => { setAsking(false); }}
                        onConfirm={() => { void disconnect.run().then(() => { setAsking(false); }); }}>
+          {signIns.data.disconnectsStaff ? <p>{t('yourProfile.signIn.disconnect.staffToo')}</p> : null}
           {t('yourProfile.signIn.disconnect.detail')}
         </ConfirmDialog>
       ) : null}

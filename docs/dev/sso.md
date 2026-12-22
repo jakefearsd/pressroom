@@ -247,15 +247,17 @@ is asked on every request, of the account's roles as stored now:
 |---|---|
 | password, remember-me | itself |
 | public, account without the global `admin` action | itself, less any role revoked since the sign-in; a role granted since is not added |
-| public, administrator, `SsoUnlock` for that username under 10 hours old | the account's current roles |
-| public, administrator, otherwise | `LimitedAuthentication`: same principal and details, authority `reader` |
-| any other type, or roles that cannot be read | `LimitedAuthentication` |
+| public or staff, administrator, `SsoUnlock` for that username under 10 hours old, and the account still holds a row at the staff issuer | the account's current roles |
+| public or staff, administrator, otherwise | `LimitedAuthentication`: same principal and details, authority `reader` |
+| any other type, or roles or rows that cannot be read | `LimitedAuthentication` |
 
 - **Two filters apply it**: `SessionRightsFilter` (UI chain, after
   `CredentialStampFilter`) and `ApiSessionAuthFilter`, whose 401 for a limited
   session is `session.limited`. The result is for the request only.
   **Never set it on the context in place**: that context is the object the
   session holds, so the change would be saved. Put a new context there.
+- **Disconnecting the staff sign-in ends every unlock it gave**, at each session's next request. The row is read
+  with the roles, in the same unit of work, and only for an administrator whose session holds an unlock.
 - **`checkPermission` answers for the account and ignores all this.** Code that
   *allows* something also asks `SessionRights.currentIsLimited()`:
   `PressroomHandlerInterceptor` (a limited session reaches only handlers asking
@@ -306,29 +308,50 @@ From Profile (`ConnectedSignIn.tsx`), once: the staff sign-in for an administrat
 account with a password. `SsoConnections` holds the rules; `start?connect=1` asks it at the start and
 `SsoCeremonyFilter` again at the callback, under a lock on the account.
 
+- **It starts from Profile's button only.** The session cookie is `SameSite=Lax`, so any page can send a signed-in
+  browser to `start?connect=1`. The button first calls `POST /api/v1/me/sign-ins` (CSRF-protected), which leaves an
+  `SsoConnectPermit` in the session: username, offered kind, 3 minutes, used up by the next start whatever comes of
+  it, never in a URL or an answer. A start without one stores nothing and goes to Profile. So does one that had to move
+  to the Absolute URL's host, where the session may be another; the person presses the button again there.
+
 - **What is offered**: nothing to an account with no password, a disabled one or an agent. The public sign-in only
   once the staff sign-in or `sso.oidc.idp.hint` is configured, so with the new settings blank Profile is unchanged.
 - **Only a session that signed in with the password** (`SsoConnections.isPasswordSession`, and the password must not
   have changed since: `CredentialStampFilter.isCurrent`) may connect or disconnect. Not remember-me, not a provider's
   session, not a token. The start, the callback and both API methods each check.
-- **It asks for a fresh sign-in** (`prompt=login`, `max_age=0`; an `auth_time` over 5 minutes old is refused). Google
-  itself supports neither and gets `prompt=select_account`.
+- **It asks for a fresh sign-in** (`prompt=login`, `max_age=0`), and an ID token whose `auth_time` is missing, over 5
+  minutes old or more than 60 seconds ahead is refused. **Both `pressroom` clients, in `accounts` and in `internal`,
+  must therefore put `auth_time` in the ID token**, or every connect ends in `failed`. With Google brokered by
+  Keycloak, `auth_time` dates Keycloak's own login, not a fresh one at Google: Google may have signed the person in
+  from its open session. Google itself as the public provider supports neither parameter, gets
+  `prompt=select_account`, and is the one exemption.
 - **The session does not change**: not who is signed in, its id or its CSRF token, and nothing is unlocked. A request
   made while connecting is marked (`PressroomAuthorizationRequestResolver.CONNECTING`), so Spring's `oauth2Login`
   never gets its callback, even when the ceremony is gone.
 - **It stores the token's row and Google's**; the account's two columns stay null. A staff identity without a
   `google_sub` is refused, since it could never unlock.
+- **One identity at each provider.** An account that has one at the token's issuer, or another Google ID, is not given
+  a second (`failed`); nor does a merge bring one. The person disconnects the first. The same one again is quiet.
 - **A reader account that holds the identity is merged** (`business.sso.ReaderMerge`): comments, saves, follows,
   history and identities move, and it is removed. Same transaction as the rows. Both accounts are locked
   (`SsoIdentityStore.lockAccounts`, by id order), so a comment or save under way is waited for, and a later one fails
   on its foreign key. A holder that is more than a reader (a password, any other role, a membership, an API token,
   anything written, disabled) is not merged, and the answer is `taken`.
+  The history does not move to an account with `keep_history` off; it goes with the reader account. A reader account
+  with `notify_replies` off turns it off for the main account too, never the other way round. Expiring the pages that
+  show a moved comment comes after the commit, so its failure is logged and the answer is still `merged`.
+- **Roles and memberships are kept by username, with no foreign key.** `grantRole` and `grantWeblogPermission` hold the
+  account's row (`FOR KEY SHARE`) and fail when it is gone, and `removeUser` holds it `FOR UPDATE` before it reads
+  them, so none can outlive a merged or deleted account and pass to the next one of that name.
   **A new column that names an account must be decided on**: `ReaderMergeTest` lists them all and fails on a new one.
 - **An open session of the merged account** is limited and can do nothing (`SessionRights` finds no account); its next
   sign-in is the main account's.
-- **Disconnecting** removes the provider's rows, Google's when no other sign-in is left, and a pair in the columns that
-  `getUserBySsoIdentity` would still find. While a staff sign-in stays, Google's row stays with it, and the public
-  sign-in still finds the account through that.
+- **Disconnecting** removes the provider's rows, and with them a pair in the columns that `getUserBySsoIdentity` would
+  still find. Disconnecting the staff sign-in leaves Google's row to a connected public one, and takes it otherwise.
+  **Disconnecting the public one takes Google's row, and the staff sign-in too when both are there**: a public sign-in
+  finds the account through Google's row, from Keycloak as from Google itself, and an unlock needs that row, so keeping
+  it for one keeps it for both. `disconnectsStaff` in the API has Profile say so before the confirmation.
+- **The log** (`pressroom.sso`) names the username of a connect and a disconnect, and both usernames of a merge.
 - The result is `profile?signin=connected|merged|taken|failed`; the screen reads it once and removes it.
 
 ## Reader state (saves, follows, reading history)
