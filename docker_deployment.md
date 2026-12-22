@@ -1707,9 +1707,9 @@ modified or deleted by the script**.
 
 **Rollback** is redeploying the previous release. With the staff sign-in or the realm
 `accounts` in use, undo their settings first (see
-[Two-realm sign-in](#two-realm-sign-in-keycloak), "From step 2 on"). To redeploy it, use (the `.bak-<stamp>` files
-`upgrade.sh` kept, then `./deploy.sh`, or `./upgrade.sh <previous version>`):
-its compose file runs PostgreSQL 18, which starts happily on a volume that also
+[Two-realm sign-in](#two-realm-sign-in-keycloak), "From step 2 on"). Then redeploy it: put back the `.bak-<stamp>` files
+`upgrade.sh` kept and run `./deploy.sh`, or run `./upgrade.sh <previous version>`.
+Its compose file runs PostgreSQL 18, which starts happily on a volume that also
 holds a `19/` directory, on the pre-upgrade data. Anything written after the
 upgrade is not in it.
 

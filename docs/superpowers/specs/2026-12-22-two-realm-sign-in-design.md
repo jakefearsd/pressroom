@@ -1,6 +1,6 @@
 # Two-realm sign-in: readers through `accounts`, admin through `internal`
 
-Status: approved by Jake 2026-12-22. Not yet built.
+Status: approved by Jake 2026-12-22. Built the same day; not yet released.
 
 Builds on `2026-10-11-reader-sign-in-design.md`; how sign-in works today is in
 `docs/dev/sso.md`. Suite decisions: SA-63, SA-65, SA-66, SA-69 on the wiki page
@@ -205,8 +205,9 @@ A sign-out during an outage is missed; the session then ends by its 30 idle minu
 | `sso.internal.oidc.client.id`, `.client.secret`, `.discovery.uri` (new) | The staff sign-in. Off unless all three are set |
 
 Each has its `PRESSROOM_...` variable. With the new ones blank, sign-in behaves as it does now,
-**except that an administrator's account reached by a public sign-in is limited**. No such
-account can exist before Connect does.
+**except that an administrator's account reached by a public sign-in is limited**.
+Pressroom cannot make such an account before Connect exists; one made by hand in the database would be
+locked out, so the runbook checks for it before the first deploy.
 
 Google's mark shows when the issuer is Google **or** the hint is `google`. Without that the
 button would lose it at the switch.
