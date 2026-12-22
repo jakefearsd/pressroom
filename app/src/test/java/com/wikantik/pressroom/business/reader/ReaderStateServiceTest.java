@@ -17,7 +17,6 @@
  */
 package com.wikantik.pressroom.business.reader;
 
-import java.lang.reflect.Field;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -35,7 +34,6 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
-import com.wikantik.pressroom.business.jpa.JPAWebloggerImpl;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
@@ -646,14 +644,7 @@ class ReaderStateServiceTest {
     }
 
     static JPAPersistenceStrategy strategy() {
-        try {
-            Weblogger real = TestUtils.weblogger();
-            Field field = JPAWebloggerImpl.class.getDeclaredField("strategy");
-            field.setAccessible(true);
-            return (JPAPersistenceStrategy) field.get(real);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
+        return TestUtils.persistenceStrategy();
     }
 
     private static WeblogEntry managed(WeblogEntry e) throws Exception {

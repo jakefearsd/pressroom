@@ -37,6 +37,7 @@ import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import com.wikantik.pressroom.config.WebloggerConfig;
+import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.pojos.GlobalPermission;
 import com.wikantik.pressroom.pojos.PressroomPermission;
 import com.wikantik.pressroom.pojos.User;
@@ -75,6 +76,7 @@ public class JPAUserManagerImpl implements UserManager {
 
     private final Weblogger pressroom;
     private final JPAPersistenceStrategy strategy;
+    private final SsoIdentityStore identities;
     
     // cached mapping of userNames -> userIds
     // NOTE: if we ever allow changing usernames, evict the old one
@@ -86,6 +88,7 @@ public class JPAUserManagerImpl implements UserManager {
         log.debug("Instantiating JPA User Manager");
         this.pressroom = pressroom;
         this.strategy = strat;
+        this.identities = new SsoIdentityStore(strat);
     }
 
 
@@ -227,10 +230,8 @@ public class JPAUserManagerImpl implements UserManager {
         if (issuer == null || subject == null) {
             throw new WebloggerException("issuer and subject cannot be null");
         }
-        TypedQuery<User> query = strategy.getNamedQuery("User.getBySsoIdentity", User.class);
-        query.setParameter(1, issuer);
-        query.setParameter(2, subject);
-        return query.getSingleResultOrNull();
+        String id = identities.findUserId(issuer, subject).orElse(null);
+        return id == null ? null : getUser(id);
     }
 
     @Override
@@ -246,6 +247,7 @@ public class JPAUserManagerImpl implements UserManager {
         }
         this.strategy.store(newUser);
         grantRole("reader", newUser);
+        identities.add(newUser.getId(), newUser.getSsoIssuer(), newUser.getSsoSubject());
     }
 
     @Override

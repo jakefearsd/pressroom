@@ -3,6 +3,8 @@ package com.wikantik.pressroom.ui.core.security.sso;
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.sso.SsoIdentityStore;
+import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.util.HTMLSanitizer;
@@ -14,7 +16,15 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReaderAccountsTest {
 
     private static final String ISSUER = "https://issuer.test";
+    private static final String GOOGLE = "https://accounts.google.com";
     private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
     private final List<String> created = new ArrayList<>();
@@ -51,7 +62,7 @@ class ReaderAccountsTest {
     }
 
     private ReaderClaims claims(String email, String name) {
-        return new ReaderClaims(ISSUER, sub, email, true, name);
+        return new ReaderClaims(ISSUER, sub, email, true, name, null);
     }
 
     private ReaderAccounts.SignIn signIn(ReaderAccounts accounts, ReaderClaims c) throws Exception {
@@ -64,7 +75,7 @@ class ReaderAccountsTest {
 
     @Test
     void firstSignInCreatesAReaderAndTheSecondReusesIt() throws Exception {
-        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger());
+        ReaderAccounts accounts = accounts();
         ReaderClaims c = claims("ada@example.com", "Ada Lovelace");
         ReaderAccounts.SignIn first = signIn(accounts, c);
         TestUtils.endSession(true);
@@ -93,7 +104,7 @@ class ReaderAccountsTest {
         String passwordBefore = mgr.getUserByUserName(local.getUserName()).getPassword();
         List<String> rolesBefore = mgr.getRoles(mgr.getUserByUserName(local.getUserName()));
 
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger()), claims(email, "Local"));
+        ReaderAccounts.SignIn s = signIn(accounts(), claims(email, "Local"));
         TestUtils.endSession(true);
 
         assertTrue(s.created());
@@ -106,7 +117,7 @@ class ReaderAccountsTest {
 
     @Test
     void aDisabledBoundAccountIsRefusedAndNotReplaced() throws Exception {
-        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger());
+        ReaderAccounts accounts = accounts();
         ReaderClaims c = claims("d@example.com", "D");
         ReaderAccounts.SignIn first = signIn(accounts, c);
         TestUtils.endSession(true);
@@ -126,7 +137,7 @@ class ReaderAccountsTest {
     /** Spec 2026-10-13, section 2: SSO never signs in as an agent. */
     @Test
     void aBoundAccountThatIsAnAgentIsRefused() throws Exception {
-        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger());
+        ReaderAccounts accounts = accounts();
         ReaderClaims c = claims("agent-sso@example.com", "A");
         signIn(accounts, c);
         TestUtils.endSession(true);
@@ -141,7 +152,7 @@ class ReaderAccountsTest {
 
     @Test
     void laterSignInRefreshesEmailButKeepsAnEditedScreenName() throws Exception {
-        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger());
+        ReaderAccounts accounts = accounts();
         signIn(accounts, claims("old@example.com", "Orig"));
         TestUtils.endSession(true);
         UserManager mgr = TestUtils.weblogger().getUserManager();
@@ -167,14 +178,14 @@ class ReaderAccountsTest {
         TestUtils.endSession(true);
 
         RandomGenerator fixed = sequence("aaaaaaaaaa", "bbbbbbbbbb");
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger(), fixed),
+        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger(), store(), fixed),
                 claims("x@example.com", "X"));
         assertEquals("reader-bbbbbbbbbb", s.user().getUserName());
     }
 
     @Test
     void aConcurrentFirstSignInEndsWithOneAccount() throws Exception {
-        ReaderAccounts.SignIn winner = signIn(new ReaderAccounts(TestUtils.weblogger()),
+        ReaderAccounts.SignIn winner = signIn(accounts(),
                 claims("w@example.com", "W"));
         TestUtils.endSession(true);
 
@@ -184,9 +195,190 @@ class ReaderAccountsTest {
         Weblogger spied = Mockito.spy(TestUtils.weblogger());
         Mockito.doReturn(users).when(spied).getUserManager();
 
-        ReaderAccounts.SignIn loser = new ReaderAccounts(spied).signIn(claims("w@example.com", "W"));
+        ReaderAccounts.SignIn loser = accounts(spied).signIn(claims("w@example.com", "W"));
         assertEquals(winner.user().getUserName(), loser.user().getUserName());
         assertFalse(loser.created());
+    }
+
+    // ------------------------------------------------------------- several identities (spec 2026-12-22)
+
+    @Test
+    void aKnownIdentitySignsInItsAccount() throws Exception {
+        User local = localAccount("known@example.com");
+        store().add(local.getId(), ISSUER, sub);
+        TestUtils.endSession(true);
+
+        ReaderAccounts.SignIn s = signIn(accounts(), claims("known@example.com", "K"));
+
+        assertFalse(s.created());
+        assertEquals(local.getUserName(), s.user().getUserName());
+    }
+
+    @Test
+    void aReaderFromBeforeTheMoveIsFoundByGoogleSub() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User before = bound("reader-" + google.substring(2, 12), google);
+        before.setSsoIssuer(GOOGLE);
+        TestUtils.weblogger().getUserManager().addReader(before);
+        created.add(before.getUserName());
+        TestUtils.endSession(true);
+
+        ReaderAccounts.SignIn s = signIn(accounts(), moved("new-address@example.com", google));
+        TestUtils.endSession(true);
+
+        assertFalse(s.created());
+        assertEquals(before.getUserName(), s.user().getUserName());
+        assertEquals(Set.of(new SsoIdentity(GOOGLE, google), new SsoIdentity(ISSUER, sub)),
+                Set.copyOf(store().of(before.getId())));
+    }
+
+    @Test
+    void aNewReaderGetsBothRowsAndTheGooglePairInTheColumns() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+
+        ReaderAccounts.SignIn s = signIn(accounts(), moved("both@example.com", google));
+        TestUtils.endSession(true);
+
+        assertTrue(s.created());
+        assertEquals(GOOGLE, s.user().getSsoIssuer());
+        assertEquals(google, s.user().getSsoSubject());
+        assertEquals(Set.of(new SsoIdentity(GOOGLE, google), new SsoIdentity(ISSUER, sub)),
+                Set.copyOf(store().of(s.user().getId())));
+    }
+
+    @Test
+    void aNewReaderWithNoGoogleSubHasTheTokensOwnPair() throws Exception {
+        ReaderAccounts.SignIn s = signIn(accounts(), claims("own@example.com", "O"));
+        TestUtils.endSession(true);
+
+        assertEquals(ISSUER, s.user().getSsoIssuer());
+        assertEquals(sub, s.user().getSsoSubject());
+        assertEquals(List.of(new SsoIdentity(ISSUER, sub)), store().of(s.user().getId()));
+    }
+
+    @Test
+    void anEmailMatchingAPasswordAccountTouchesNothing() throws Exception {
+        String email = "local-" + UUID.randomUUID() + "@example.com";
+        User local = localAccount(email);
+        String passwordBefore = local.getPassword();
+
+        ReaderAccounts.SignIn s = signIn(accounts(), moved(email, "g-" + UUID.randomUUID()));
+        TestUtils.endSession(true);
+
+        assertTrue(s.created());
+        User after = TestUtils.weblogger().getUserManager().getUserByUserName(local.getUserName());
+        assertEquals(passwordBefore, after.getPassword());
+        assertEquals(email, after.getEmailAddress());
+        assertFalse(after.isSsoBound());
+        assertEquals(List.of(), store().of(after.getId()));
+    }
+
+    /** A password account's address receives its password reset, so a provider cannot move it. */
+    @Test
+    void aPasswordAccountsEmailIsNeverRefreshed() throws Exception {
+        User local = localAccount("mine@example.com");
+        store().add(local.getId(), ISSUER, sub);
+        TestUtils.endSession(true);
+
+        signIn(accounts(), claims("theirs@example.com", "T"));
+        TestUtils.endSession(true);
+
+        assertEquals("mine@example.com",
+                TestUtils.weblogger().getUserManager().getUserByUserName(local.getUserName()).getEmailAddress());
+    }
+
+    @Test
+    void aDisabledAccountFoundByGoogleSubIsRefusedAndGainsNoRow() throws Exception {
+        assertRefusedByGoogleSub(account -> account.setEnabled(Boolean.FALSE));
+    }
+
+    @Test
+    void anAgentAccountFoundByGoogleSubIsRefusedAndGainsNoRow() throws Exception {
+        assertRefusedByGoogleSub(account -> account.setKind(User.Kind.AGENT));
+    }
+
+    private void assertRefusedByGoogleSub(Consumer<User> change) throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User local = localAccount("refused@example.com");
+        change.accept(local);
+        TestUtils.weblogger().getUserManager().saveUser(local);
+        store().add(local.getId(), GOOGLE, google);
+        TestUtils.endSession(true);
+        long before = TestUtils.weblogger().getUserManager().getUserCount();
+
+        assertThrows(ReaderSignInRefused.class, () -> accounts().signIn(moved("refused@example.com", google)));
+        TestUtils.endSession(true);
+
+        assertEquals(List.of(new SsoIdentity(GOOGLE, google)), store().of(local.getId()));
+        assertEquals(before, TestUtils.weblogger().getUserManager().getUserCount());
+    }
+
+    /** Both pass the lookup before either writes: the database decides, and the loser reads the winner. */
+    @Test
+    void twoFirstSignInsAtOnceMakeOneAccount() throws Exception {
+        ReaderClaims c = moved("race@example.com", "g-" + UUID.randomUUID());
+        CyclicBarrier bothMissed = new CyclicBarrier(2);
+        UserManager users = Mockito.spy(TestUtils.weblogger().getUserManager());
+        Mockito.doAnswer(call -> {
+            bothMissed.await(30, TimeUnit.SECONDS);
+            return call.callRealMethod();
+        }).when(users).addReader(Mockito.any());
+        Weblogger spied = Mockito.spy(TestUtils.weblogger());
+        Mockito.doReturn(users).when(spied).getUserManager();
+        TestUtils.endSession(true);
+        ReaderAccounts accounts = accounts(spied);
+        Callable<ReaderAccounts.SignIn> first = () -> {
+            try {
+                return accounts.signIn(c);
+            } finally {
+                spied.release();
+            }
+        };
+
+        List<ReaderAccounts.SignIn> both = new ArrayList<>();
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            for (Future<ReaderAccounts.SignIn> done : threads.invokeAll(List.of(first, first), 60, TimeUnit.SECONDS)) {
+                both.add(done.get());
+            }
+        }
+
+        both.stream().filter(ReaderAccounts.SignIn::created).forEach(s -> created.add(s.user().getUserName()));
+        assertEquals(1, both.stream().filter(ReaderAccounts.SignIn::created).count());
+        assertEquals(both.get(0).user().getId(), both.get(1).user().getId());
+        assertEquals(2, store().of(both.get(0).user().getId()).size());
+    }
+
+    @Test
+    void aMissingNameStillSignsIn() throws Exception {
+        ReaderAccounts.SignIn s = signIn(accounts(), claims("noname.reader@example.com", null));
+
+        assertEquals("noname.reader", s.user().getScreenName());
+    }
+
+    /** Claims as the accounts realm sends them: its own subject, Google's in {@code google_sub}. */
+    private ReaderClaims moved(String email, String googleSubject) {
+        return new ReaderClaims(ISSUER, sub, email, true, "Moved", googleSubject);
+    }
+
+    private User localAccount(String email) throws Exception {
+        User local = TestUtils.setupUser("local" + System.nanoTime());
+        created.add(local.getUserName());
+        local.setEmailAddress(email);
+        TestUtils.weblogger().getUserManager().saveUser(local);
+        TestUtils.endSession(true);
+        return TestUtils.weblogger().getUserManager().getUserByUserName(local.getUserName());
+    }
+
+    private static SsoIdentityStore store() throws Exception {
+        return new SsoIdentityStore(TestUtils.persistenceStrategy());
+    }
+
+    private static ReaderAccounts accounts() throws Exception {
+        return accounts(TestUtils.weblogger());
+    }
+
+    private static ReaderAccounts accounts(Weblogger weblogger) throws Exception {
+        return new ReaderAccounts(weblogger, store());
     }
 
     // ------------------------------------------------------------- the display name (ruling R8)
@@ -200,7 +392,7 @@ class ReaderAccountsTest {
     void aClaimNameThatIsAMembersNameFallsBackToTheEmailLocalPart() throws Exception {
         String ownerName = member("Owner " + sub.substring(4, 12));
 
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+        ReaderAccounts.SignIn s = signIn(accounts(),
                 claims("ann.reader@example.com", ownerName.toUpperCase(java.util.Locale.ROOT)));
 
         assertEquals("ann.reader", s.user().getScreenName());
@@ -212,7 +404,7 @@ class ReaderAccountsTest {
         String local = "taken" + sub.substring(4, 12);
         member(local);
 
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+        ReaderAccounts.SignIn s = signIn(accounts(),
                 claims(local + "@example.com", local));
 
         assertEquals("Reader", s.user().getScreenName());
@@ -224,7 +416,7 @@ class ReaderAccountsTest {
         member(local);
         member("Reader");
 
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+        ReaderAccounts.SignIn s = signIn(accounts(),
                 claims(local + "@example.com", local));
 
         assertEquals(s.user().getUserName(), s.user().getScreenName());
@@ -238,7 +430,7 @@ class ReaderAccountsTest {
         ReaderAccounts.SignIn s;
         try {
             HTMLSanitizer.xssEnabled = Boolean.TRUE;
-            s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+            s = signIn(accounts(),
                     claims("ann.reader@example.com", "<i>" + ownerName + "&lt;b&gt;&lt;/b&gt;</i>"));
         } finally {
             HTMLSanitizer.xssEnabled = sanitizing;
@@ -253,7 +445,7 @@ class ReaderAccountsTest {
         ReaderAccounts.SignIn s;
         try {
             HTMLSanitizer.xssEnabled = Boolean.TRUE;
-            s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+            s = signIn(accounts(),
                     claims("ann.reader@example.com", "<i>&lt;b&gt;&lt;/b&gt;</i>"));
         } finally {
             HTMLSanitizer.xssEnabled = sanitizing;
@@ -266,7 +458,7 @@ class ReaderAccountsTest {
     void aLongClaimNameIsCutToFiftyCodePoints() throws Exception {
         String sixty = "Ann " + "x".repeat(56);
 
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger()),
+        ReaderAccounts.SignIn s = signIn(accounts(),
                 claims("ann.reader@example.com", sixty));
 
         assertEquals(sixty.substring(0, 50), s.user().getScreenName());
@@ -275,9 +467,9 @@ class ReaderAccountsTest {
     @Test
     void refusedClaimsCreateNothing() throws Exception {
         long before = TestUtils.weblogger().getUserManager().getUserCount();
-        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger());
+        ReaderAccounts accounts = accounts();
         assertThrows(ReaderSignInRefused.class,
-                () -> accounts.signIn(new ReaderClaims(ISSUER, sub, "u@example.com", false, "U")));
+                () -> accounts.signIn(new ReaderClaims(ISSUER, sub, "u@example.com", false, "U", null)));
         assertEquals(before, TestUtils.weblogger().getUserManager().getUserCount());
     }
 

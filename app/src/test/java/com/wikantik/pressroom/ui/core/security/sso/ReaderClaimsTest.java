@@ -24,19 +24,19 @@ class ReaderClaimsTest {
         "''|ada@example.com|ada",
         "'   '|@example.com|Reader"})
     void displayNameRule(String name, String email, String expected) {
-        assertEquals(expected, new ReaderClaims("i", "s", email, true, name).displayName());
+        assertEquals(expected, new ReaderClaims("i", "s", email, true, name, null).displayName());
     }
 
     @Test
     void displayNameIsCutAt100CodePoints() {
         String longName = "😀".repeat(150);
-        String shown = new ReaderClaims("i", "s", "a@b.c", true, longName).displayName();
+        String shown = new ReaderClaims("i", "s", "a@b.c", true, longName, null).displayName();
         assertEquals(100, shown.codePointCount(0, shown.length()));
     }
 
     @Test
     void nullNameAndEmailFallBackToReader() {
-        assertEquals("Reader", new ReaderClaims("i", "s", null, true, null).displayName());
+        assertEquals("Reader", new ReaderClaims("i", "s", null, true, null, null).displayName());
     }
 
     @Test
@@ -52,6 +52,29 @@ class ReaderClaimsTest {
     void firstScalarOfEmptyCollectionIsNull() {
         assertNull(ReaderClaims.firstScalar(List.of()));
         assertEquals("x", ReaderClaims.firstScalar("x"));
+    }
+
+    @Test
+    void googlesOwnSubjectIsTheGoogleSubject() {
+        ReaderClaims c = ReaderClaims.from("https://accounts.google.com", "g-1", Map.of("google_sub", "g-other"));
+        assertEquals("g-1", c.googleSubject());
+    }
+
+    @Test
+    void anotherProviderNamesTheGoogleSubjectInAClaim() {
+        assertEquals("g-1", ReaderClaims.from("i", "s", Map.of("google_sub", "g-1")).googleSubject());
+        assertEquals("g-1", ReaderClaims.from("i", "s", Map.of("google_sub", List.of("g-1"))).googleSubject());
+    }
+
+    @ParameterizedTest
+    @MethodSource("unusableGoogleSubjects")
+    void anUnusableGoogleSubjectClaimIsNoGoogleSubject(Map<String, Object> claims) {
+        assertNull(ReaderClaims.from("i", "s", claims).googleSubject());
+    }
+
+    static Stream<Map<String, Object>> unusableGoogleSubjects() {
+        return Stream.of(Map.of(), Map.of("google_sub", " "), Map.of("google_sub", 17),
+                Map.of("google_sub", "g".repeat(256)));
     }
 
     @Test

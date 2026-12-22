@@ -130,13 +130,13 @@ public interface UserManager {
     User getUserByEmail(String emailAddress) throws WebloggerException;
 
     /**
-     * Lookup the account bound to an OpenID Connect identity, enabled or not
+     * Lookup the account holding an OpenID Connect identity, enabled or not
      * (a disabled account must still be found, or a sign-in would create a
      * replacement for it).
      *
      * @param issuer The provider's issuer URL.
      * @param subject The provider's stable subject id for the person.
-     * @return The bound user, or null if none.
+     * @return The account holding it (see {@code SsoIdentityStore}), or null if none.
      * @throws WebloggerException If either argument is null or on a store problem.
      */
     User getUserBySsoIdentity(String issuer, String subject) throws WebloggerException;
@@ -144,10 +144,11 @@ public interface UserManager {
     /**
      * Store a new reader account (one already bound to an SSO identity) and
      * grant it only the {@code reader} role. Unlike addUser this never grants
-     * "editor", and never "admin" to a first user.
+     * "editor", and never "admin" to a first user. The pair in its columns is
+     * recorded as its first identity.
      *
      * @param newUser A user whose {@link User#isSsoBound()} is true.
-     * @throws WebloggerException If the user is not SSO-bound, the username is taken, or on a store problem.
+     * @throws WebloggerException If the user is not SSO-bound, the username or identity is taken, or on a store problem.
      */
     void addReader(User newUser) throws WebloggerException;
 

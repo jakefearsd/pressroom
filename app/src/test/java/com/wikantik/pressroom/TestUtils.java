@@ -23,6 +23,7 @@
 
 package com.wikantik.pressroom;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,8 @@ import com.wikantik.pressroom.business.SpringWebloggerProvider;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.WeblogManager;
+import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
+import com.wikantik.pressroom.business.jpa.JPAWebloggerImpl;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.startup.WebloggerStartup;
 import com.wikantik.pressroom.testing.PressroomDatabaseExtension;
@@ -115,6 +118,17 @@ public final class TestUtils {
                     "The test business tier is not up: call TestUtils.setupWeblogger() first");
         }
         return p.getWeblogger();
+    }
+
+    /** The business tier's persistence strategy, for stores that write native SQL. */
+    public static JPAPersistenceStrategy persistenceStrategy() {
+        try {
+            Field field = JPAWebloggerImpl.class.getDeclaredField("strategy");
+            field.setAccessible(true);
+            return (JPAPersistenceStrategy) field.get(weblogger());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The provider behind {@link #weblogger()}, for the tests that exercise the provider itself. */

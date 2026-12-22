@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.comments.DisplayNames;
+import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.User;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,16 +27,21 @@ public class ReaderAccounts {
     private static final String FALLBACK_NAME = "Reader";
 
     private final Weblogger weblogger;
+    private final SsoIdentityStore identities;
     private final RandomGenerator random;
 
-    /** @param weblogger the lazily-resolved business tier */
+    /**
+     * @param weblogger  the lazily-resolved business tier
+     * @param identities which account holds each provider identity
+     */
     @Autowired
-    public ReaderAccounts(@Lazy Weblogger weblogger) {
-        this(weblogger, new SecureRandom());
+    public ReaderAccounts(@Lazy Weblogger weblogger, SsoIdentityStore identities) {
+        this(weblogger, identities, new SecureRandom());
     }
 
-    ReaderAccounts(Weblogger weblogger, RandomGenerator random) {
+    ReaderAccounts(Weblogger weblogger, SsoIdentityStore identities, RandomGenerator random) {
         this.weblogger = weblogger;
+        this.identities = identities;
         this.random = random;
     }
 
@@ -43,37 +49,51 @@ public class ReaderAccounts {
     public record SignIn(User user, List<String> roles, boolean created) { }
 
     /**
-     * Signs the identity in, creating a reader on first sight.
+     * Signs the identity in, creating a reader on first sight. The account is
+     * the one holding this issuer and subject, else the one holding the Google
+     * id, which then gains this identity. Never found by username or email.
      *
      * @throws ReaderSignInRefused when the claims are unusable or the account is disabled
      * @throws WebloggerException when the account store fails
      */
     public SignIn signIn(ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
         claims.requireUsable();
-        UserManager users = weblogger.getUserManager();
-        User existing = users.getUserBySsoIdentity(claims.issuer(), claims.subject());
-        if (existing != null) {
-            return existingAccount(users, existing, claims);
+        SignIn known = knownAccount(claims);
+        if (known != null) {
+            return known;
         }
+        UserManager users = weblogger.getUserManager();
         User created = newReader(users, claims);
         try {
             users.addReader(created);
+            // The columns' pair is stored by addReader; this adds the token's own when it differs.
+            identities.add(created.getId(), claims.issuer(), claims.subject());
             weblogger.flush();
             return new SignIn(created, List.of("reader"), true);
         } catch (WebloggerException race) {
-            // The unique (sso_issuer, sso_subject) index decides a concurrent first
-            // sign-in: the loser's flush fails, and the winner's row is the answer.
+            // The unique indexes decide a concurrent first sign-in: the loser's
+            // writes fail, and the winner's account is the answer.
             weblogger.release();
-            User winner = weblogger.getUserManager().getUserBySsoIdentity(claims.issuer(), claims.subject());
+            SignIn winner = knownAccount(claims);
             if (winner == null) {
                 throw race;
             }
-            return existingAccount(weblogger.getUserManager(), winner, claims);
+            return winner;
         }
     }
 
-    private SignIn existingAccount(UserManager users, User account, ReaderClaims claims)
-            throws ReaderSignInRefused, WebloggerException {
+    /** The sign-in of the account these claims already name, or null when there is none. */
+    private SignIn knownAccount(ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
+        UserManager users = weblogger.getUserManager();
+        User account = users.getUserBySsoIdentity(claims.issuer(), claims.subject());
+        boolean unrecorded = false;
+        if (account == null && claims.googleSubject() != null) {
+            account = users.getUserBySsoIdentity(ReaderClaims.GOOGLE_ISSUER, claims.googleSubject());
+            unrecorded = account != null;
+        }
+        if (account == null) {
+            return null;
+        }
         if (account.isAgent()) {
             // An agent never signs in, through a provider or otherwise
             // (spec 2026-10-13, section 2).
@@ -82,11 +102,18 @@ public class ReaderAccounts {
         if (!Boolean.TRUE.equals(account.getEnabled())) {
             throw new ReaderSignInRefused("account disabled");
         }
-        // The provider owns the email, so it is refreshed on every sign-in; the display name is the
-        // reader's to edit and is set once at creation, never overwritten here.
-        if (!claims.email().equals(account.getEmailAddress())) {
+        if (unrecorded) {
+            identities.add(account.getId(), claims.issuer(), claims.subject());
+        }
+        // The provider owns a reader's email, so it is refreshed on every sign-in; the display name is
+        // the reader's to edit and is set once at creation. A password account's address receives its
+        // password reset, so a provider never moves it.
+        boolean moved = account.isSsoBound() && !claims.email().equals(account.getEmailAddress());
+        if (moved) {
             account.setEmailAddress(claims.email());
             users.saveUser(account);
+        }
+        if (moved || unrecorded) {
             weblogger.flush();
         }
         return new SignIn(account, users.getRoles(account), false);
@@ -124,8 +151,10 @@ public class ReaderAccounts {
         user.setPassword(User.SSO_PASSWORD_MARKER);
         user.setDateCreated(new Date());
         user.setEnabled(Boolean.TRUE);
-        user.setSsoIssuer(claims.issuer());
-        user.setSsoSubject(claims.subject());
+        // Google's pair where it is known, so a release without the identity table still finds the account.
+        boolean google = claims.googleSubject() != null;
+        user.setSsoIssuer(google ? ReaderClaims.GOOGLE_ISSUER : claims.issuer());
+        user.setSsoSubject(google ? claims.googleSubject() : claims.subject());
         return user;
     }
 

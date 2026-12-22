@@ -153,14 +153,26 @@ email, token or secret is ever logged; `WebloggerConfig` masks `secret` keys.
 
 ## Account binding
 
-Migration `V030__user_sso_identity.sql` adds `sso_issuer` and `sso_subject` to
-`pressroom_user` (null together or set together, partial unique index on the
-pair).
+An account may hold several identities. `pressroom_sso_identity` (V070:
+issuer, subject, account, created; (issuer, subject) is the primary key, rows
+go with their account) says which account each belongs to, and
+`business.sso.SsoIdentityStore` is its only reader and writer, in native SQL.
+The `sso_issuer`/`sso_subject` columns of V030 stay: set, they mean a sign-in
+made the account and it has no password (`User.isSsoBound`), so a password
+account may hold identity rows with both columns null. V070 copied every pair
+into the table.
 
-- **The lookup is by `(iss, sub)` only** (`UserManager.getUserBySsoIdentity`),
-  including disabled accounts. Never by username or email: an email claim is
-  not an identity, and matching it would let a provider account take over a
-  local author who shares the address. A local account is never adopted.
+- **The lookup is by identity only** (`UserManager.getUserBySsoIdentity`,
+  which reads the table), including disabled accounts. Never by username or
+  email: an email claim is not an identity, and matching it would let a
+  provider account take over a local author who shares the address.
+- **First match wins** (`ReaderAccounts`): the token's `(iss, sub)`; else the
+  Google id under `https://accounts.google.com`, which then gains the token's
+  pair; else a new reader. The Google id (`ReaderClaims.googleSubject`) is
+  `sub` from Google itself and the claim `google_sub` from any other
+  configured provider; blank, not a string or over 255 characters counts as
+  absent. A new reader gets a row for the token's pair and one for Google, and
+  **Google's pair in the columns**, so a release without the table finds it.
 - A disabled bound account is refused (`sso=refused`); no replacement is made.
 - **`addReader`, not `addUser`.** `addUser` grants `editor` to everyone and
   `admin` to the first user under `users.firstUserAdmin`. `addReader` gives the
@@ -176,9 +188,10 @@ pair).
   member's screen name; `docs/dev/comments.md`): the `name` claim, else the
   email's local part, else `Reader`, else the generated username. A
   candidate the rule refuses is skipped for the next.
-- Two first sign-ins at once: the unique index decides. The loser's flush
-  fails, it releases the persistence session and re-reads the winner's row.
-- Later sign-ins refresh `email` and leave the name alone.
+- Two first sign-ins at once: the unique indexes decide. The loser's write
+  fails, it releases the persistence session and repeats the whole lookup.
+- Later sign-ins refresh `email`, on an `isSsoBound` account only (a password
+  account's address receives its password reset), and leave the name alone.
 - **`getUserByEmail` is local-accounts-only.** Forgot-password uses it, so a
   reader sharing an author's email cannot capture the author's reset.
 

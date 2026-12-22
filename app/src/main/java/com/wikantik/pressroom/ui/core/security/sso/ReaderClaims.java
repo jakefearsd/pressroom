@@ -11,10 +11,18 @@ import java.util.Map;
  * @param email         the email claim, possibly null
  * @param emailVerified true only when the provider sent boolean {@code true}
  * @param name          the name claim, possibly null
+ * @param googleSubject the person's Google id: the subject when Google itself
+ *                      is the provider, else the {@code google_sub} claim; null
+ *                      when neither gives one
  */
-public record ReaderClaims(String issuer, String subject, String email, boolean emailVerified, String name) {
+public record ReaderClaims(String issuer, String subject, String email, boolean emailVerified, String name,
+                           String googleSubject) {
+
+    /** The issuer whose subjects are Google ids. */
+    public static final String GOOGLE_ISSUER = "https://accounts.google.com";
 
     private static final int MAX_EMAIL = 255;
+    private static final int MAX_SUBJECT = 255;
     private static final int MAX_NAME_CODE_POINTS = 100;
     private static final String FALLBACK_NAME = "Reader";
 
@@ -25,7 +33,14 @@ public record ReaderClaims(String issuer, String subject, String email, boolean 
         return new ReaderClaims(issuer, subject,
                 email == null ? null : email.toString(),
                 Boolean.TRUE.equals(firstScalar(claims.get("email_verified"))),
-                name == null ? null : name.toString());
+                name == null ? null : name.toString(),
+                GOOGLE_ISSUER.equals(issuer) ? subject : googleSubjectClaim(claims));
+    }
+
+    /** Anything but a non-blank string that fits the column counts as not sent. */
+    private static String googleSubjectClaim(Map<String, Object> claims) {
+        return firstScalar(claims.get("google_sub")) instanceof String id
+                && !id.isBlank() && id.length() <= MAX_SUBJECT ? id : null;
     }
 
     static Object firstScalar(Object value) {
