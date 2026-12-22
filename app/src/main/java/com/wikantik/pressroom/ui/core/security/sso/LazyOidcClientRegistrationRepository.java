@@ -6,7 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.registration.ClientRegistrations;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 
 /**
@@ -33,7 +32,7 @@ public class LazyOidcClientRegistrationRepository implements ClientRegistrationR
      * @param callbackPath   where that provider returns the browser, one of {@link SsoPaths}
      */
     public LazyOidcClientRegistrationRepository(SsoSettings settings, String registrationId, String callbackPath) {
-        this(settings, registrationId, callbackPath, ClientRegistrations::fromOidcIssuerLocation);
+        this(settings, registrationId, callbackPath, SsoHttp::discover);
     }
 
     LazyOidcClientRegistrationRepository(SsoSettings settings,

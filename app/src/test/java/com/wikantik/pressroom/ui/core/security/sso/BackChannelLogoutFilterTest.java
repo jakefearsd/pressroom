@@ -86,7 +86,7 @@ class BackChannelLogoutFilterTest {
     }
 
     private static SsoUnlock unlocked(String sid) {
-        return new SsoUnlock("boss", Instant.now(), sid);
+        return new SsoUnlock("boss", Instant.now(), sid, "staff-1", 7L);
     }
 
     private void unlock(MockHttpSession session, String sid) {

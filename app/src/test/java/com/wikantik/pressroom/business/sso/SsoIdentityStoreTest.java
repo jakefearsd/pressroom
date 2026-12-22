@@ -17,7 +17,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -93,6 +95,27 @@ class SsoIdentityStoreTest {
         assertEquals(List.of(new SsoIdentity(ISSUER, sub + "-bob")), store.of(bob.getId()));
     }
 
+    /** What tells a connection from a later one of the same identity (SessionRights). */
+    @Test
+    void aRowAddedAgainIsAnotherConnection() throws Exception {
+        store.add(ada.getId(), ISSUER, sub);
+        TestUtils.endSession(true);
+        Optional<Long> first = store.connectedAt(ada.getId(), ISSUER, sub);
+        assertTrue(first.isPresent());
+        store.add(ada.getId(), ISSUER, sub);
+        TestUtils.endSession(true);
+        assertEquals(first, store.connectedAt(ada.getId(), ISSUER, sub), "held already, so unchanged");
+        assertEquals(Optional.empty(), store.connectedAt(bob.getId(), ISSUER, sub));
+        assertEquals(Optional.empty(), store.connectedAt(ada.getId(), OTHER, sub));
+
+        store.remove(ada.getId(), ISSUER);
+        TestUtils.endSession(true);
+        assertEquals(Optional.empty(), store.connectedAt(ada.getId(), ISSUER, sub));
+        store.add(ada.getId(), ISSUER, sub);
+        TestUtils.endSession(true);
+        assertNotEquals(first, store.connectedAt(ada.getId(), ISSUER, sub));
+    }
+
     @Test
     void moveAllGivesEveryRowToTheOtherAccount() throws Exception {
         store.add(ada.getId(), ISSUER, sub);
@@ -128,6 +151,7 @@ class SsoIdentityStoreTest {
 
         assertThrows(WebloggerException.class, () -> failing.findUserId(ISSUER, sub));
         assertThrows(WebloggerException.class, () -> failing.of("u"));
+        assertThrows(WebloggerException.class, () -> failing.connectedAt("u", ISSUER, sub));
         assertThrows(WebloggerException.class, () -> failing.add("u", ISSUER, sub));
         assertThrows(WebloggerException.class, () -> failing.remove("u", ISSUER));
         assertThrows(WebloggerException.class, () -> failing.moveAll("u", "v"));

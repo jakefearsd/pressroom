@@ -57,9 +57,10 @@ public class StaffSignIns {
      * Refuses unless these claims are the account's own: both the staff identity and the Google id must
      * be among its rows, so neither realm can unlock an account on its word alone.
      *
+     * @return the account
      * @throws ReaderSignInRefused with {@link #NOT_CONNECTED} when the account has no staff identity
      */
-    void requireMayUnlock(String userName, ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
+    User requireMayUnlock(String userName, ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
         User account = users().getUserByUserName(userName, null);
         if (account == null) {
             throw new ReaderSignInRefused("no such account");
@@ -78,6 +79,13 @@ public class StaffSignIns {
         if (!held.contains(new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, claims.googleSubject()))) {
             throw new ReaderSignInRefused("another Google account");
         }
+        return account;
+    }
+
+    /** When the account was connected to this staff identity, for {@link SsoUnlock}; refuses if it is not by now. */
+    long connectedAt(User account, ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
+        return identities.get().connectedAt(account.getId(), claims.issuer(), claims.subject())
+                .orElseThrow(() -> new ReaderSignInRefused(NOT_CONNECTED));
     }
 
     /** The account holding this staff identity, with its roles as stored now. */

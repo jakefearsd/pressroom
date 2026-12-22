@@ -20,6 +20,7 @@ package com.wikantik.pressroom.business;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.PressroomPermission;
@@ -142,8 +143,11 @@ public interface UserManager {
      */
     User getUserBySsoIdentity(String issuer, String subject) throws WebloggerException;
 
-    /** Whether {@code SsoIdentityStore} holds an identity of the account's at this issuer, as stored now. */
-    boolean hasSsoIdentityAt(String issuer, User user) throws WebloggerException;
+    /**
+     * When {@code SsoIdentityStore} was given this identity for the account, as stored now; empty when the
+     * account does not hold it. A later connection of the same identity has another value.
+     */
+    Optional<Long> ssoIdentityConnectedAt(User user, String issuer, String subject) throws WebloggerException;
 
     /**
      * Store a new reader account (one already bound to an SSO identity) and

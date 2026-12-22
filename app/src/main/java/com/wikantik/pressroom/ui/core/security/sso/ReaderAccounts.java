@@ -21,6 +21,9 @@ import java.util.random.RandomGenerator;
 @Component
 public class ReaderAccounts {
 
+    /** The refusal reason of a sign-in through a realm that leads to Google, with no Google id and no account. */
+    static final String NO_GOOGLE_ID = "no Google id";
+
     private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final String PREFIX = "reader-";
     private static final int SUFFIX_LENGTH = 10;
@@ -29,20 +32,23 @@ public class ReaderAccounts {
 
     private final Weblogger weblogger;
     private final SsoIdentityStore identities;
+    private final SsoSettings open;
     private final RandomGenerator random;
 
     /**
      * @param weblogger  the lazily-resolved business tier
      * @param identities which account holds each provider identity
+     * @param open       the public sign-in's settings
      */
     @Autowired
-    public ReaderAccounts(@Lazy Weblogger weblogger, SsoIdentityStore identities) {
-        this(weblogger, identities, new SecureRandom());
+    public ReaderAccounts(@Lazy Weblogger weblogger, SsoIdentityStore identities, SsoSettings open) {
+        this(weblogger, identities, open, new SecureRandom());
     }
 
-    ReaderAccounts(Weblogger weblogger, SsoIdentityStore identities, RandomGenerator random) {
+    ReaderAccounts(Weblogger weblogger, SsoIdentityStore identities, SsoSettings open, RandomGenerator random) {
         this.weblogger = weblogger;
         this.identities = identities;
+        this.open = open;
         this.random = random;
     }
 
@@ -55,7 +61,8 @@ public class ReaderAccounts {
      * id; it gains whichever of the two it lacks. Never found by username or
      * email.
      *
-     * @throws ReaderSignInRefused when the claims are unusable or the account is disabled
+     * @throws ReaderSignInRefused when the claims are unusable or the account is disabled, and with
+     *                             {@link #NO_GOOGLE_ID}
      * @throws WebloggerException when the account store fails
      */
     public SignIn signIn(ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
@@ -63,6 +70,10 @@ public class ReaderAccounts {
         SignIn known = knownAccount(claims);
         if (known != null) {
             return known;
+        }
+        if (open.isGoogle() && claims.googleSubject() == null) {
+            // Everybody there has one, so this may be a reader we know by it: a new account would be their second.
+            throw new ReaderSignInRefused(NO_GOOGLE_ID);
         }
         UserManager users = weblogger.getUserManager();
         User created = newReader(users, claims);

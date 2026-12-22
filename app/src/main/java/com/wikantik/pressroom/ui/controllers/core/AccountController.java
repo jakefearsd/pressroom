@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.controllers.core;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.EnumSet;
@@ -27,6 +28,7 @@ import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -48,6 +50,10 @@ import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.view.EntryListView;
 import com.wikantik.pressroom.ui.core.PressroomLoginSessionManager;
 import com.wikantik.pressroom.ui.core.security.LocalSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.StoredSignIn;
+import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -57,6 +63,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.RequestContextUtils;
 
 /**
  * The reader's account page ("Your account"), in the spec's order (0.18.0,
@@ -99,14 +106,18 @@ public class AccountController extends BaseController {
 
     private final CommentService comments;
     private final ReaderStateService readers;
+    private final ObjectProvider<SsoSignOut> providers;
 
     /**
      * @param comments deletes the account's own comments and expires the weblogs that show them
      * @param readers  the account's saves, follows and reading history
+     * @param providers knows where to sign out besides here; there is none with single sign-on off
      */
-    public AccountController(CommentService comments, ReaderStateService readers) {
+    public AccountController(CommentService comments, ReaderStateService readers,
+            ObjectProvider<SsoSignOut> providers) {
         this.comments = comments;
         this.readers = readers;
+        this.providers = providers;
     }
 
     // ------------------------------------------------------------- security
@@ -317,6 +328,8 @@ public class AccountController extends BaseController {
                                 RedirectAttributes redirectAttributes) {
         User account = getAuthenticatedUser(request);
         String userName = account.getUserName();
+        // From the session while there is one, and before there is no account.
+        List<String> alsoSignOutAt = signOutAddresses(request);
         List<Weblog> shown;
         try {
             String refusal = deletionRefusal(account);
@@ -338,7 +351,42 @@ public class AccountController extends BaseController {
         comments.expireAll(shown);
         endSession(request, response, userName);
         addFlashMessage(redirectAttributes, "account.deleted", request);
-        return "redirect:/";
+        return signsOutAtProvider(request, response, redirectAttributes, alsoSignOutAt) ? null : "redirect:/";
+    }
+
+    /** Where the browser is to sign out besides here; a failure costs only that, never the deletion. */
+    private List<String> signOutAddresses(HttpServletRequest request) {
+        try {
+            SsoSignOut provider = providers.getIfAvailable();
+            HttpSession session = request.getSession(false);
+            return provider == null ? List.of() : provider.addresses(StoredSignIn.of(session), session);
+        } catch (RuntimeException ex) {
+            // The class name only: a message could carry the ID token.
+            log.warn("No provider sign-out after deleting an account: {}", ex.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    /**
+     * Sends the browser to the providers' sign-out, or the next person there would be signed in as this one, with a
+     * new account. They send it back to the login page, which then says that the account is gone.
+     *
+     * @return false when there is nowhere to go; this has then answered nothing
+     */
+    private boolean signsOutAtProvider(HttpServletRequest request, HttpServletResponse response,
+                                       RedirectAttributes redirectAttributes, List<String> addresses) {
+        if (addresses.isEmpty()) {
+            return false;
+        }
+        try {
+            RequestContextUtils.getOutputFlashMap(request).putAll(redirectAttributes.getFlashAttributes());
+            RequestContextUtils.saveOutputFlashMap(request.getContextPath() + SsoPaths.LOGIN_PAGE, request, response);
+            providers.getObject().begin(request, response, addresses);
+            return true;
+        } catch (IOException | RuntimeException ex) {
+            log.warn("Account deleted, but not signed out at the provider: {}", ex.getClass().getSimpleName());
+            return response.isCommitted();
+        }
     }
 
     // ------------------------------------------------------------- rules

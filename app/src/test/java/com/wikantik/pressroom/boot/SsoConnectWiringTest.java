@@ -249,7 +249,7 @@ class SsoConnectWiringTest {
     @Test
     void connectingAfterAnotherPersonsUnlockEndsTheLaterOne() throws Exception {
         signInWithPassword(admin);
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid"));
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid", "staff-1", 7L));
         assertEquals(PROFILE + "?signin=connected", connect());
 
         assertSigningOutEnds(STAFF);
@@ -276,6 +276,17 @@ class SsoConnectWiringTest {
         assertNotNull(signedIn);
         assertEquals("/pressroom-ui/login.rol",
                 target(mvc.perform(on(signedIn, "/pressroom-ui/sso/signed-out")).andReturn()));
+    }
+
+    @Test
+    void aPasswordSignInEndsAnUnlockTheBrowserStillHolds() throws Exception {
+        MockHttpSession held = new MockHttpSession();
+        held.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(admin.getUserName(), Instant.now(), "sid", "staff-1", 7L));
+
+        MockHttpSession signedIn = formLogin(admin.getUserName(), held);
+
+        assertNotNull(signedIn);
+        assertNull(signedIn.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
     }
 
     // ------------------------------------------------------------------ the merge
@@ -544,7 +555,7 @@ class SsoConnectWiringTest {
         hold(session, signedIn);
         if ("staff".equals(how)) {
             session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                    new SsoUnlock(admin.getUserName(), Instant.now(), "sid"));
+                    new SsoUnlock(admin.getUserName(), Instant.now(), "sid", "staff-1", 7L));
         }
         mvc.perform(on(session, "/pressroom-ui/whoami.rol")).andReturn();
         List<String> before = stored();

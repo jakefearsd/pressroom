@@ -2,6 +2,7 @@ package com.wikantik.pressroom.ui.core.security.sso;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.wikantik.pressroom.business.WebloggerProvider;
@@ -14,7 +15,9 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 /**
  * Sends a failed or refused sign-in to the login page with {@code ?sso=<code>}.
  *
- * <p>{@link ReaderOidcUserService#REFUSED} becomes {@code refused}; everything
+ * <p>{@link ReaderOidcUserService#REFUSED} becomes {@code refused}, or {@code no_google_id} where a
+ * second try can help. The provider has signed the browser in all the same, so the session keeps the ID
+ * token for signing out, and the next attempt asks the provider who is there. Everything
  * else -- a forged or missing {@code state}, a failed code exchange, an
  * invalid ID token, the provider's own error answer, the account store
  * failing -- becomes {@code failed} (spec, Errors).
@@ -49,18 +52,31 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
     @Override
     @SuppressFBWarnings(
             value = "UNVALIDATED_REDIRECT",
-            justification = "The target is SsoPaths.loginError with one of two fixed codes, under the "
+            justification = "The target is SsoPaths.loginError with one of three fixed codes, under the "
                     + "container's own context path.")
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException exception) throws IOException {
         try {
-            String code = ReaderOidcUserService.REFUSED.equals(oauthErrorCode(exception))
-                    ? SsoPaths.ERROR_REFUSED : SsoPaths.ERROR_FAILED;
+            if (exception instanceof RefusedAtHome refused) {
+                HttpSession session = request.getSession();
+                SsoSignOut.keep(session, SsoSettings.PUBLIC_ID, refused.idToken());
+                session.setAttribute(PressroomAuthorizationRequestResolver.ASK_WHO, true);
+            }
+            String code = code(exception);
             log.warn("Reader sign-in refused or failed: {} ({})", code, reason(exception));
             response.sendRedirect(SsoPaths.loginError(request.getContextPath(), code));
         } finally {
             PersistenceSession.release(webloggerProvider);
         }
+    }
+
+    private static String code(AuthenticationException exception) {
+        if (!ReaderOidcUserService.REFUSED.equals(oauthErrorCode(exception))) {
+            return SsoPaths.ERROR_FAILED;
+        }
+        return exception.getCause() instanceof ReaderSignInRefused refused
+                && ReaderAccounts.NO_GOOGLE_ID.equals(refused.reason())
+                ? SsoPaths.ERROR_NO_GOOGLE_ID : SsoPaths.ERROR_REFUSED;
     }
 
     /**

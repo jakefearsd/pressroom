@@ -8,6 +8,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.core.GrantedAuthority;
+import java.util.Optional;
 import java.util.Set;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -49,6 +53,11 @@ import static org.mockito.Mockito.when;
  */
 class SessionRightsTest {
 
+    private static final String STAFF_SUBJECT = "staff-1";
+    /** When the database says the account was connected; only equality counts. */
+    private static final long CONNECTED = 7;
+
+
     private static final Instant NOW = Instant.parse("2026-12-22T12:00:00Z");
     private static final String NAME = "jake";
 
@@ -77,12 +86,16 @@ class SessionRightsTest {
 
     private void unlocked(String userName, Instant at) throws WebloggerException {
         staffIdentity(true);
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "sid-1"));
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(userName, at, "sid-1", STAFF_SUBJECT, CONNECTED));
     }
 
     private void staffIdentity(boolean held) throws WebloggerException {
-        when(tier.userManager().hasSsoIdentityAt(eq(SsoTestRegistrations.STAFF_PROVIDER), any(User.class)))
-                .thenReturn(held);
+        staffConnectedAt(held ? Optional.of(CONNECTED) : Optional.empty());
+    }
+
+    private void staffConnectedAt(Optional<Long> at) throws WebloggerException {
+        when(tier.userManager().ssoIdentityConnectedAt(any(User.class), eq(SsoTestRegistrations.STAFF_PROVIDER),
+                eq(STAFF_SUBJECT))).thenReturn(at);
     }
 
     private static Set<String> authorities(Authentication auth) {
@@ -164,7 +177,7 @@ class SessionRightsTest {
         OAuth2AuthenticationToken ours = SsoSessions.publicSignIn(NAME, "editor");
         PressroomOidcUser principal = (PressroomOidcUser) ours.getPrincipal();
         assertLimited(new OAuth2AuthenticationToken(
-                new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(
+                new DefaultOidcUser(
                         principal.getAuthorities(), principal.getIdToken()), ours.getAuthorities(), "oidc"));
     }
 
@@ -247,6 +260,73 @@ class SessionRightsTest {
         }
     }
 
+    /** Equality, not order: the value is the database's clock's, and says nothing beside this one's. */
+    @Test
+    void anUnlockDoesNotCountForALaterOrOtherConnection() throws Exception {
+        accountHolds("admin");
+        unlocked(NAME, NOW);
+        for (long other : new long[] {CONNECTED - 1, CONNECTED + 1}) {
+            staffConnectedAt(Optional.of(other));
+            assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+        }
+        staffIdentity(true);
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(NAME, NOW, "sid-1", "another", CONNECTED));
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock(NAME, NOW, "sid-1", null, CONNECTED));
+        assertLimited(SsoSessions.publicSignIn(NAME, "admin"));
+    }
+
+    // ------------------------------------------------------------ the sign-in's own identity
+
+    private static OAuth2AuthenticationToken signedInAs(String issuer, String subject) {
+        List<GrantedAuthority> roles = AuthorityUtils.createAuthorityList("editor");
+        OidcIdToken.Builder idToken = OidcIdToken.withTokenValue("t").subject(subject);
+        if (issuer != null) {
+            idToken.issuer(issuer);
+        }
+        return new OAuth2AuthenticationToken(new PressroomOidcUser(new DefaultOidcUser(roles, idToken.build()),
+                NAME, roles, false), roles, SsoSettings.PUBLIC_ID);
+    }
+
+    private User withPassword(String stored) throws WebloggerException {
+        User user = new User();
+        user.setUserName(NAME);
+        user.setPassword(stored);
+        when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(user);
+        return user;
+    }
+
+    @Test
+    void aProvidersSessionOfAPasswordAccountCountsWhileTheAccountHoldsItsIdentity() throws Exception {
+        accountHolds("editor");
+        User author = withPassword("{bcrypt}x");
+        when(tier.userManager().ssoIdentityConnectedAt(author, "https://a.test", "s1")).thenReturn(Optional.of(1L));
+
+        Authentication own = signedInAs("https://a.test", "s1");
+        assertSame(own, rights.effective(own, session));
+        for (Authentication other : List.of(signedInAs("https://a.test", "s2"), signedInAs("https://b.test", "s1"),
+                signedInAs(null, "s1"))) {
+            assertLimited(other);
+        }
+
+        when(tier.userManager().ssoIdentityConnectedAt(any(), any(), any())).thenThrow(new WebloggerException("down"));
+        assertLimited(own);
+    }
+
+    @Test
+    void anAccountWithoutAPasswordAndAPasswordSessionAreNotAskedForAnIdentity() throws Exception {
+        accountHolds("editor");
+        withPassword(User.SSO_PASSWORD_MARKER);
+        Authentication bound = signedInAs("https://a.test", "s1");
+        assertSame(bound, rights.effective(bound, session));
+
+        withPassword("{bcrypt}x");
+        Authentication form = UsernamePasswordAuthenticationToken.authenticated(
+                NAME, null, AuthorityUtils.createAuthorityList("editor"));
+        assertSame(form, rights.effective(form, session));
+        verify(tier.userManager(), never()).ssoIdentityConnectedAt(any(), any(), any());
+    }
+
     private static Authentication staffSignIn() {
         OAuth2AuthenticationToken open = SsoSessions.publicSignIn(NAME, "admin");
         return new OAuth2AuthenticationToken(open.getPrincipal(), open.getAuthorities(), SsoSettings.STAFF_ID);
@@ -260,7 +340,7 @@ class SessionRightsTest {
         assertTrue(SessionRights.isLimited(new SessionRights(provider, SsoSettings.NONE,
                 Clock.fixed(NOW, ZoneOffset.UTC)).effective(signedIn, session)));
 
-        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenThrow(new WebloggerException("down"));
+        when(tier.userManager().ssoIdentityConnectedAt(any(), any(), any())).thenThrow(new WebloggerException("down"));
         clearInvocations(tier.weblogger());
         assertLimited(signedIn);
         verify(tier.weblogger(), times(1)).release();
@@ -276,11 +356,11 @@ class SessionRightsTest {
         rights.effective(UsernamePasswordAuthenticationToken.authenticated(
                 NAME, null, AuthorityUtils.createAuthorityList("admin")), session);
         rights.effective(SsoSessions.publicSignIn(NAME, "admin"), null);
-        verify(tier.userManager(), never()).hasSsoIdentityAt(any(), any());
+        verify(tier.userManager(), never()).ssoIdentityConnectedAt(any(), any(), any());
 
         clearInvocations(tier.weblogger());
         rights.effective(SsoSessions.publicSignIn(NAME, "admin"), session);
-        verify(tier.userManager(), times(1)).hasSsoIdentityAt(any(), any());
+        verify(tier.userManager(), times(1)).ssoIdentityConnectedAt(any(), any(), any());
         verify(tier.weblogger(), times(1)).release();
     }
 
@@ -295,7 +375,7 @@ class SessionRightsTest {
 
     @Test
     void anUnlockSurvivesSerializationAndPrintsNoSid() throws Exception {
-        SsoUnlock unlock = new SsoUnlock(NAME, NOW, "secret-sid");
+        SsoUnlock unlock = new SsoUnlock(NAME, NOW, "secret-sid", "secret-subject", CONNECTED);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
             out.writeObject(unlock);

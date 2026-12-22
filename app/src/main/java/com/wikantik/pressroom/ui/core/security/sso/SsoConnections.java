@@ -369,9 +369,12 @@ public class SsoConnections {
         return takesPublic(kind, goingWith(kind, issuers(held(account))));
     }
 
-    /** With Google itself as the public provider, Google's row, which goes with the staff one, is that sign-in. */
+    /**
+     * Google's row, when it goes with the staff one, is the public sign-in: with Google itself as the provider, and
+     * with a realm in between, where the account has no row yet and is found by its Google id.
+     */
     private boolean takesPublic(Kind kind, Set<String> going) {
-        return kind == Kind.STAFF && open.enabled() && going.contains(open.issuer());
+        return kind == Kind.STAFF && open.enabled() && going.contains(ReaderClaims.GOOGLE_ISSUER);
     }
 
     private boolean takesStaff(Kind kind, Set<String> going) {

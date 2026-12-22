@@ -395,9 +395,9 @@ class ApiSessionAccessTest {
             assertEquals(403, mockMvc.perform(get(path).session(session)).andReturn().getResponse().getStatus(), path);
         }
 
-        when(USERS.hasSsoIdentityAt(any(), any())).thenReturn(true);
+        when(USERS.ssoIdentityConnectedAt(any(), any(), any())).thenReturn(java.util.Optional.of(7L));
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                new SsoUnlock("jake", java.time.Instant.now(), "sid"));
+                new SsoUnlock("jake", java.time.Instant.now(), "sid", "staff-1", 7L));
 
         assertEquals(200, mockMvc.perform(get("/pressroom-ui/app.rol").session(session))
                 .andReturn().getResponse().getStatus());

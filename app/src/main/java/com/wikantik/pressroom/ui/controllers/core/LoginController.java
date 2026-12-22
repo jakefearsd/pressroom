@@ -49,6 +49,7 @@ public class LoginController extends BaseController {
             "unavailable", "login.sso.unavailable",
             "failed", "login.sso.failed",
             "refused", "login.sso.refused",
+            "no_google_id", "login.sso.noGoogleId",
             "unknown_staff", "login.sso.unknownStaff");
 
     private final SsoSettings sso;

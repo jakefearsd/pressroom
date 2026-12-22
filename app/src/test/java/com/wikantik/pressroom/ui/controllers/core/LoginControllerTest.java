@@ -269,4 +269,11 @@ class LoginControllerTest {
                 .execute(ControllerTestFixture.requestFor(null), model, null, "unknown_staff", null, null);
         assertEquals(List.of("login.sso.unknownStaff"), ControllerTestFixture.errors(model));
     }
+
+    @Test
+    void aSignInWithoutAGoogleIdSaysWhatToDo() {
+        ControllerTestFixture.withMessages(new LoginController(GOOGLE))
+                .execute(ControllerTestFixture.requestFor(null), model, null, "no_google_id", null, null);
+        assertEquals(List.of("login.sso.noGoogleId"), ControllerTestFixture.errors(model));
+    }
 }

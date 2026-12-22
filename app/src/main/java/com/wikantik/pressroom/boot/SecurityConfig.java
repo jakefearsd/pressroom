@@ -40,6 +40,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignedOutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
@@ -332,6 +333,7 @@ public class SecurityConfig {
                 .successHandler((request, response, authentication) -> {
                     loginThrottle.clear(request.getRemoteAddr());
                     SsoSignOut.forget(request.getSession(false));
+                    SsoUnlock.forget(request.getSession(false));
                     signInSuccess.onAuthenticationSuccess(request, response, authentication);
                 })
                 .failureHandler((request, response, exception) -> {

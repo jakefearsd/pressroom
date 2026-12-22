@@ -4,7 +4,6 @@ import com.wikantik.pressroom.WebloggerException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -27,7 +26,7 @@ public class ReaderOidcUserService implements OAuth2UserService<OidcUserRequest,
 
     /** @param accounts the reader account binding */
     public ReaderOidcUserService(ReaderAccounts accounts) {
-        this(accounts, new OidcUserService());
+        this(accounts, SsoHttp.userInfo());
     }
 
     ReaderOidcUserService(ReaderAccounts accounts, OAuth2UserService<OidcUserRequest, OidcUser> delegate) {
@@ -43,7 +42,7 @@ public class ReaderOidcUserService implements OAuth2UserService<OidcUserRequest,
         URL issuer = idToken == null ? null : idToken.getIssuer();
         // Refused, not failed: with no (issuer, subject) there is no identity to bind an account to.
         if (issuer == null || fromProvider.getSubject() == null) {
-            throw new OAuth2AuthenticationException(new OAuth2Error(REFUSED, "no issuer or subject", null));
+            throw new RefusedAtHome("no issuer or subject", userRequest.getIdToken().getTokenValue(), null);
         }
         ReaderClaims claims = ReaderClaims.from(issuer.toString(), fromProvider.getSubject(),
                 fromProvider.getClaims());
@@ -53,8 +52,7 @@ public class ReaderOidcUserService implements OAuth2UserService<OidcUserRequest,
                     .map(SimpleGrantedAuthority::new).map(GrantedAuthority.class::cast).toList();
             return new PressroomOidcUser(fromProvider, signIn.user().getUserName(), authorities, signIn.created());
         } catch (ReaderSignInRefused refused) {
-            throw new OAuth2AuthenticationException(new OAuth2Error(REFUSED, refused.reason(), null),
-                    refused.reason(), refused);
+            throw new RefusedAtHome(refused.reason(), userRequest.getIdToken().getTokenValue(), refused);
         } catch (WebloggerException ex) {
             throw new OAuth2AuthenticationException(new OAuth2Error(FAILED), "reader account store failed", ex);
         }

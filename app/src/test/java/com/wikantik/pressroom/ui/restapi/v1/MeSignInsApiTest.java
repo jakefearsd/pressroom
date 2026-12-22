@@ -227,25 +227,26 @@ class MeSignInsApiTest {
 
     /**
      * With Google itself as the public provider, its row is the public sign-in, and it goes with the staff one.
-     * With a realm in between it is not: whoever has not connected that has nothing of the kind to lose.
+     * With a realm in between, the public sign-in of an account with no row there finds it through Google's too,
+     * and stops with it.
      */
     @ParameterizedTest
-    @CsvSource({GOOGLE + ", true", PUBLIC + ", false"})
-    void profileIsToldWhenThePublicSignInGoesWithTheStaffOne(String issuer, boolean goes) throws Exception {
-        SsoSettings open = new SsoSettings("id", "s", issuer, "Google");
+    @CsvSource({GOOGLE + ", ''", PUBLIC + ", google"})
+    void profileIsToldWhenThePublicSignInGoesWithTheStaffOne(String issuer, String hint) throws Exception {
+        SsoSettings open = new SsoSettings("id", "s", issuer, "Google", hint);
         users().grantRole("admin", now());
         TestUtils.endSession(true);
         assertFalse(body(ask(open, INTERNAL)).get("disconnectsPublic").asBoolean(), "nothing is connected");
         hold(STAFF, "s-" + id, GOOGLE, "g-" + id);
         JsonNode view = body(ask(open, INTERNAL));
         assertEquals("staff", view.get("offered").asString());
-        assertEquals(goes, view.get("disconnectsPublic").asBoolean());
+        assertTrue(view.get("disconnectsPublic").asBoolean());
         assertFalse(view.get("disconnectsStaff").asBoolean(), "that is the one it asks about");
 
         try (SsoLogCapture log = SsoLogCapture.start()) {
             assertEquals(204, send(open, INTERNAL, withMe(delete("/v1/me/sign-ins/staff"))).getStatus());
             assertEquals(List.of("Connect: " + me.getUserName() + " disconnected the staff sign-in"
-                    + (goes ? " and the public one" : "")), log.lines(org.apache.logging.log4j.Level.INFO));
+                    + " and the public one"), log.lines(org.apache.logging.log4j.Level.INFO));
         }
         TestUtils.endSession(false);
         assertEquals(List.of(), identities.of(me.getId()));

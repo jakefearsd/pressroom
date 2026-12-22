@@ -28,6 +28,9 @@ public class SsoIdentityStore {
             "SELECT user_id FROM pressroom_sso_identity WHERE issuer = ?1 AND subject = ?2";
     private static final String OF = "SELECT issuer, subject FROM pressroom_sso_identity"
             + " WHERE user_id = ?1 ORDER BY issuer, subject";
+    /** To the millisecond the column holds. A row deleted and added again has another. */
+    private static final String CONNECTED_AT = "SELECT CAST(extract(epoch FROM created) * 1000 AS bigint)"
+            + " FROM pressroom_sso_identity WHERE user_id = ?1 AND issuer = ?2 AND subject = ?3";
     /** A conflict waits for an overlapping insert of the same pair, then stores nothing. */
     private static final String ADD = "INSERT INTO pressroom_sso_identity (issuer, subject, user_id)"
             + " VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
@@ -68,6 +71,17 @@ public class SsoIdentityStore {
             identities.add(new SsoIdentity((String) columns[0], (String) columns[1]));
         }
         return identities;
+    }
+
+    /**
+     * When the account was given this identity, by the database's clock: for telling one connection from a
+     * later one of the same identity by equality, never for comparing with another clock.
+     *
+     * @return epoch milliseconds, or empty when the account does not hold it
+     */
+    public Optional<Long> connectedAt(String userId, String issuer, String subject) throws WebloggerException {
+        return rows(query(CONNECTED_AT).setParameter(1, userId).setParameter(2, issuer).setParameter(3, subject))
+                .stream().findFirst().map(at -> ((Number) at).longValue());
     }
 
     /**

@@ -54,6 +54,7 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
             HttpSession session = request.getSession(false);
             if (session != null) {
                 SsoSignOut.forget(session);
+                SsoUnlock.forget(session);
                 Object stored = session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 if (isOverAlready(session, authentication)) {

@@ -12,7 +12,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
-import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcAuthorizationCodeAuthenticationProvider;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -161,11 +160,9 @@ public class SsoLogin {
             JwtDecoderFactory<ClientRegistration> jwtDecoderFactory,
             OAuth2UserService<OidcUserRequest, OidcUser> userService) {
         OidcAuthorizationCodeAuthenticationProvider oidc = new OidcAuthorizationCodeAuthenticationProvider(
-                tokenResponseClient != null ? tokenResponseClient : new RestClientAuthorizationCodeTokenResponseClient(),
+                tokenResponseClient != null ? tokenResponseClient : SsoHttp.tokens(),
                 userService);
-        if (jwtDecoderFactory != null) {
-            oidc.setJwtDecoderFactory(jwtDecoderFactory);
-        }
+        oidc.setJwtDecoderFactory(jwtDecoderFactory != null ? jwtDecoderFactory : SsoHttp::idTokens);
         ProviderManager providers = new ProviderManager(oidc);
         return authentication -> {
             try {

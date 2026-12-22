@@ -128,6 +128,17 @@ class SsoSignOutTest {
         assertEquals(1, signOut.addresses(byPassword(), session).size());
     }
 
+    /** Somebody else was refused in this browser since, and the realm's session is theirs now. */
+    @Test
+    void theLatestPublicTokenDecidesNotTheSignInItself() {
+        session.setAttribute(SsoSignOut.PUBLIC_ID_TOKEN, "latest.token");
+
+        List<String> addresses = signOut.addresses(signedInAt("oidc", "own.token"), session);
+
+        assertEquals(1, addresses.size());
+        assertAddress(PUBLIC_LOGOUT, "latest.token", SsoTestRegistrations.CLIENT_ID, addresses.get(0));
+    }
+
     /** A password session that connected: its own sign-in names no realm, and the staff one is ended first. */
     @Test
     void whatConnectingSignedInToIsEndedToo() {
@@ -144,7 +155,7 @@ class SsoSignOutTest {
     /** The realm has one session with a browser, and it is whoever passed there last: not the unlock's holder. */
     @Test
     void theLatestStaffTokenDecidesNotTheUnlock() {
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid"));
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("someone", Instant.now(), "sid", "staff-1", 7L));
         session.setAttribute(SsoSignOut.STAFF_ID_TOKEN, "latest.staff");
 
         for (Authentication signedIn : List.of(byPassword(), signedInAt("internal", "own.token"))) {

@@ -9897,7 +9897,7 @@
           },
           "disconnectsPublic" : {
             "type" : "boolean",
-            "description" : "Whether disconnecting it, the staff sign-in, disconnects the account's public sign-in as well: so when Google itself is the public provider, as both then share one identity."
+            "description" : "Whether disconnecting it, the staff sign-in, disconnects the account's public sign-in as well: so when that one finds the account by the Google identity both share, and by nothing else."
           }
         },
         "required" : [ "connected", "disconnectsPublic", "disconnectsStaff" ]

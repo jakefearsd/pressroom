@@ -37,6 +37,8 @@ public final class SsoPaths {
     /** Pressroom declined the sign-in: no usable email, or the account is disabled. */
     public static final String ERROR_REFUSED = "refused";
 
+    /** The public sign-in only: the realm did not pass on the Google id, and nobody is known without it. */
+    public static final String ERROR_NO_GOOGLE_ID = "no_google_id";
     /** The staff sign-in only: no account holds the staff identity. */
     public static final String ERROR_UNKNOWN_STAFF = "unknown_staff";
     /** {@link #LOCKED} only: the account has no identity at the staff realm. */

@@ -59,6 +59,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.time.Clock;
+import java.io.IOException;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -128,6 +137,11 @@ class AccountControllerTest {
     private static final String DELETE_ACCOUNT = "/pressroom-ui/account!deleteAccount.rol";
     private static final String SAVE_EMAIL = "/pressroom-ui/account!saveEmailSetting.rol";
     private static final String ISSUER = "https://issuer.test/account-page";
+
+    /** The providers with a sign-out address; null while there is none, as with Google itself. */
+    private static ClientRegistrationRepository realm;
+    private static boolean signOutBroken;
+    private static boolean redirectBroken;
 
     private static AnnotationConfigWebApplicationContext context;
     private static MockMvc mvc;
@@ -206,8 +220,32 @@ class AccountControllerTest {
         }
 
         @Bean
-        AccountController accountController(CommentService comments, ReaderStateService readers) {
-            return new AccountController(comments, readers);
+        AccountController accountController(CommentService comments, ReaderStateService readers,
+                ObjectProvider<SsoSignOut> providers) {
+            return new AccountController(comments, readers, providers);
+        }
+
+        @Bean
+        SsoSignOut ssoSignOut() {
+            return new SsoSignOut(id -> realm == null ? null : realm.findByRegistrationId(id),
+                    () -> "https://blog.example/pressroom", Clock.systemUTC()) {
+                @Override
+                public List<String> addresses(Authentication auth, HttpSession session) {
+                    if (signOutBroken) {
+                        throw new IllegalStateException("no address");
+                    }
+                    return super.addresses(auth, session);
+                }
+
+                @Override
+                public void begin(HttpServletRequest request, HttpServletResponse response, List<String> addresses)
+                        throws IOException {
+                    if (redirectBroken) {
+                        throw new IOException("gone");
+                    }
+                    super.begin(request, response, addresses);
+                }
+            };
         }
 
         @Bean
@@ -259,6 +297,9 @@ class AccountControllerTest {
 
     @AfterEach
     void tearDown() throws Exception {
+        realm = null;
+        signOutBroken = false;
+        redirectBroken = false;
         if (mocked != null) {
             mocked.detach();
         }
@@ -657,6 +698,61 @@ class AccountControllerTest {
                 "the next request is anonymous");
     }
 
+    /** Or the next person at this browser would be signed in as the one who has just left for good. */
+    @Test
+    void deletingTheAccountSignsOutAtTheRealmToo() throws Exception {
+        realm = SsoTestRegistrations.both();
+        MockHttpSession browser = signedInSession(reader);
+
+        MvcResult result = perform(post("/pressroom" + DELETE_ACCOUNT).contextPath("/pressroom")
+                .with(csrf()).session(browser));
+
+        assertNull(TestUtils.weblogger().getUserManager().getUserByUserName(reader.getUserName(), null));
+        String to = result.getResponse().getRedirectedUrl();
+        assertTrue(to.startsWith(SsoTestRegistrations.PROVIDER + "/logout?id_token_hint="), to);
+        assertTrue(browser.isInvalid(), "ended here first");
+        MvcResult login = perform(get("/pressroom/pressroom-ui/login.rol").contextPath("/pressroom")
+                .session((MockHttpSession) result.getRequest().getSession(false)));
+        assertEquals(List.of("account.deleted"),
+                org.springframework.web.servlet.support.RequestContextUtils.getInputFlashMap(login.getRequest())
+                        .get("messages"), "said where the realm sends the browser back to");
+    }
+
+    @Test
+    void aSignOutAddressThatCannotBeHadStopsNoDeletion() throws Exception {
+        signOutBroken = true;
+
+        MvcResult result = perform(post(DELETE_ACCOUNT).with(csrf()).session(signedInSession(reader)));
+
+        assertEquals("/", result.getResponse().getRedirectedUrl());
+        assertEquals(List.of("account.deleted"), flash(result, "messages"));
+        assertNull(TestUtils.weblogger().getUserManager().getUserByUserName(reader.getUserName(), null));
+    }
+
+    @Test
+    void aProviderSignOutThatCannotBeStartedStopsNoDeletion() throws Exception {
+        realm = SsoTestRegistrations.both();
+        redirectBroken = true;
+
+        MvcResult result = perform(post(DELETE_ACCOUNT).with(csrf()).session(signedInSession(reader)));
+
+        assertEquals("/", result.getResponse().getRedirectedUrl());
+        assertNull(TestUtils.weblogger().getUserManager().getUserByUserName(reader.getUserName(), null));
+    }
+
+    @Test
+    void aRefusedDeletionSignsOutNowhere() throws Exception {
+        realm = SsoTestRegistrations.both();
+        TestUtils.weblogger().getUserManager().grantRole("admin", TestUtils.getManagedUser(reader));
+        TestUtils.endSession(true);
+        MockHttpSession browser = signedInSession(reader);
+
+        MvcResult result = perform(post(DELETE_ACCOUNT).with(csrf()).session(browser));
+
+        assertEquals("/pressroom-ui/account.rol", result.getResponse().getRedirectedUrl());
+        assertFalse(browser.isInvalid());
+    }
+
     // ------------------------------------------------------------- failing closed
 
     @Test
@@ -1005,7 +1101,8 @@ class AccountControllerTest {
         } catch (WebloggerException e) {
             throw new IllegalStateException(e);
         }
-        return withMessages(new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers));
+        return withMessages(new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers,
+                context.getBeanProvider(SsoSignOut.class)));
     }
 
     private static Weblog weblog(String handle) {

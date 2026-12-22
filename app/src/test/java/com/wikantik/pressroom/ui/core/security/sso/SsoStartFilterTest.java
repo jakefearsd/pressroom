@@ -428,7 +428,7 @@ class SsoStartFilterTest {
         when(weblogger.getUserManager()).thenReturn(users);
         when(users.getUserByUserName("jake", null)).thenReturn(new User());
         when(users.getRoles(any(User.class))).thenReturn(List.of("admin"));
-        when(users.hasSsoIdentityAt(any(), any())).thenReturn(true);
+        when(users.ssoIdentityConnectedAt(any(), any(), any())).thenReturn(java.util.Optional.of(7L));
         List<Authentication> nothingToUnlock = List.of(SsoSessions.publicSignIn("jake", "admin"),
                 UsernamePasswordAuthenticationToken.authenticated("jake", null, List.of()),
                 new RememberMeAuthenticationToken("k", "jake", List.of()));
@@ -436,7 +436,7 @@ class SsoStartFilterTest {
             SecurityContextHolder.setContext(new SecurityContextImpl(signedIn));
             MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/x"));
             req.getSession().setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                    new SsoUnlock("jake", Instant.now().minusSeconds(1), "s"));
+                    new SsoUnlock("jake", Instant.now().minusSeconds(1), "s", "staff-1", 7L));
             MockHttpServletResponse res = new MockHttpServletResponse();
             staffFilter(SsoTestRegistrations.both(), true).doFilter(req, res, new MockFilterChain());
             assertEquals("/pressroom-ui/app/x", res.getRedirectedUrl(), signedIn.getClass().getSimpleName());

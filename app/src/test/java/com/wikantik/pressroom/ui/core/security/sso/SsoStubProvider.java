@@ -130,7 +130,16 @@ public final class SsoStubProvider {
 
     /** The key made for the test, as the provider's JWK set gives them. */
     public JWKSource<SecurityContext> keys(ClientRegistration registration) {
-        return new ImmutableJWKSet<>(new JWKSet(new RSAKey.Builder((RSAPublicKey) KEYS.getPublic()).build()));
+        return new ImmutableJWKSet<>(keySet());
+    }
+
+    /** The same key as a provider's JWK set address answers it. */
+    static String publicKeys() {
+        return keySet().toString();
+    }
+
+    private static JWKSet keySet() {
+        return new JWKSet(new RSAKey.Builder((RSAPublicKey) KEYS.getPublic()).build());
     }
 
     /** What a realm's logout token says when it is right: for this person, in this session there. */

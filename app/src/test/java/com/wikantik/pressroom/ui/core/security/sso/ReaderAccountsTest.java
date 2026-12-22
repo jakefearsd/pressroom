@@ -39,6 +39,10 @@ class ReaderAccountsTest {
 
     private static final String ISSUER = "https://issuer.test";
     private static final String GOOGLE = "https://accounts.google.com";
+    /** A provider that is nobody's stand-in for Google. */
+    private static final SsoSettings REALM = new SsoSettings("id", "s", ISSUER, "Realm");
+    /** One that leads to Google, as {@code accounts} does. */
+    private static final SsoSettings VIA_GOOGLE = new SsoSettings("id", "s", ISSUER, "Google", "google");
     private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
     private final List<String> created = new ArrayList<>();
@@ -180,7 +184,7 @@ class ReaderAccountsTest {
         TestUtils.endSession(true);
 
         RandomGenerator fixed = sequence("aaaaaaaaaa", "bbbbbbbbbb");
-        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger(), store(), fixed),
+        ReaderAccounts.SignIn s = signIn(new ReaderAccounts(TestUtils.weblogger(), store(), REALM, fixed),
                 claims("x@example.com", "X"));
         assertEquals("reader-bbbbbbbbbb", s.user().getUserName());
     }
@@ -258,6 +262,57 @@ class ReaderAccountsTest {
         assertEquals(ISSUER, s.user().getSsoIssuer());
         assertEquals(sub, s.user().getSsoSubject());
         assertEquals(List.of(new SsoIdentity(ISSUER, sub)), store().of(s.user().getId()));
+    }
+
+    /**
+     * Behind a realm that leads to Google everybody has a Google id. Without it an existing reader cannot be
+     * told from a new one, and would get a second account.
+     */
+    @Test
+    void whereEverybodyHasAGoogleIdNobodyNewIsMadeWithoutOne() throws Exception {
+        long before = TestUtils.weblogger().getUserManager().getUserCount();
+        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger(), store(), VIA_GOOGLE);
+
+        ReaderSignInRefused refusal = assertThrows(ReaderSignInRefused.class,
+                () -> accounts.signIn(claims("lost@example.com", "L")));
+        TestUtils.endSession(true);
+
+        assertEquals("no Google id", refusal.reason());
+        assertEquals(before, TestUtils.weblogger().getUserManager().getUserCount());
+        assertTrue(signIn(accounts, moved("lost@example.com", "g-" + UUID.randomUUID())).created(), "with one, as before");
+        TestUtils.endSession(true);
+        assertFalse(signIn(accounts, claims("lost@example.com", "L")).created(), "known by its own pair by now");
+    }
+
+    /** Characterisation: what SessionRights asks of a password account's session, with Google as the provider. */
+    @Test
+    void aPasswordAccountSignedInThroughGoogleHoldsThatIdentityFromThenOn() throws Exception {
+        String google = "g-" + UUID.randomUUID();
+        User local = localAccount("mine@example.com");
+        local.setSsoIssuer(GOOGLE);
+        local.setSsoSubject(google);
+        TestUtils.weblogger().getUserManager().saveUser(local);
+        TestUtils.endSession(true);
+
+        ReaderClaims claims = ReaderClaims.from(GOOGLE, google,
+                java.util.Map.of("email", "mine@example.com", "email_verified", true));
+        ReaderAccounts accounts = new ReaderAccounts(TestUtils.weblogger(), store(), new SsoSettings("id", "s", "", ""));
+        assertEquals(local.getUserName(), signIn(accounts, claims).user().getUserName());
+        TestUtils.endSession(true);
+
+        assertTrue(TestUtils.weblogger().getUserManager().ssoIdentityConnectedAt(local, GOOGLE, google).isPresent());
+    }
+
+    /** Google's own subject is the Google id, whatever else is configured. */
+    @Test
+    void googleItselfStillMakesNewReaders() throws Exception {
+        for (String hint : List.of("", "google")) {
+            SsoSettings google = new SsoSettings("id", "s", "", "", hint);
+            ReaderClaims c = ReaderClaims.from(GOOGLE, "g-" + UUID.randomUUID(),
+                    java.util.Map.of("email", "new@example.com", "email_verified", true));
+            assertTrue(signIn(new ReaderAccounts(TestUtils.weblogger(), store(), google), c).created(), hint);
+            TestUtils.endSession(true);
+        }
     }
 
     @Test
@@ -480,7 +535,7 @@ class ReaderAccountsTest {
     }
 
     private static ReaderAccounts accounts(Weblogger weblogger) throws Exception {
-        return new ReaderAccounts(weblogger, store());
+        return new ReaderAccounts(weblogger, store(), REALM);
     }
 
     /** Characterisation: a failed create that no other sign-in explains is reported, not swallowed. */

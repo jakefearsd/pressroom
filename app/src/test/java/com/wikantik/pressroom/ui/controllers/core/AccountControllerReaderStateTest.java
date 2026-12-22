@@ -54,6 +54,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -182,7 +185,7 @@ class AccountControllerReaderStateTest {
 
         @Bean
         AccountController accountController(CommentService comments, ReaderStateService readers) {
-            return new AccountController(comments, readers);
+            return new AccountController(comments, readers, noProvider());
         }
 
         @Bean
@@ -194,6 +197,11 @@ class AccountControllerReaderStateTest {
         WebMvcConfig webMvcConfig(PressroomHandlerInterceptor interceptor) {
             return new WebMvcConfig(interceptor);
         }
+    }
+
+    /** Single sign-on is off here. */
+    private static ObjectProvider<SsoSignOut> noProvider() {
+        return new DefaultListableBeanFactory().getBeanProvider(SsoSignOut.class);
     }
 
     @BeforeAll
@@ -473,7 +481,7 @@ class AccountControllerReaderStateTest {
         when(failing.lists(any(), any(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenThrow(new WebloggerException("down"));
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), failing));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), failing, noProvider()));
         User account = account("reader-x");
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
 
@@ -501,7 +509,7 @@ class AccountControllerReaderStateTest {
         when(mocked.userManager().getWeblogPermissions(any(User.class)))
                 .thenReturn(List.of(mock(com.wikantik.pressroom.pojos.WeblogPermission.class)));
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), failing));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), failing, noProvider()));
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
 
         controller.execute(requestFor(account("reader-x")), model);
@@ -518,7 +526,7 @@ class AccountControllerReaderStateTest {
         ControllerTestFixture.useWeblogger(mocked.weblogger());
         when(mocked.userManager().getWeblogPermissions(any(User.class))).thenThrow(new WebloggerException("down"));
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), emptyLists()));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), emptyLists(), noProvider()));
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
 
         controller.execute(requestFor(account("reader-x")), model);
@@ -533,7 +541,7 @@ class AccountControllerReaderStateTest {
         ControllerTestFixture.useWeblogger(mocked.weblogger());
         ReaderStateService readers = mock(ReaderStateService.class);
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers, noProvider()));
         User account = account("reader-x");
         doThrow(new WebloggerException("down")).when(mocked.userManager()).saveUser(account);
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
@@ -557,7 +565,7 @@ class AccountControllerReaderStateTest {
         ControllerTestFixture.useWeblogger(mocked.weblogger());
         ReaderStateService readers = mock(ReaderStateService.class);
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers, noProvider()));
         User account = account("reader-x");
         doThrow(new WebloggerException("down")).when(readers).clearHistory(account);
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
@@ -580,7 +588,7 @@ class AccountControllerReaderStateTest {
         doThrow(new WebloggerException("down")).when(readers).unfollow(any(), anyString());
         doThrow(new WebloggerException("down")).when(readers).clearHistory(any());
         AccountController controller = withMessages(
-                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers));
+                new AccountController(new CommentService(mocked.weblogger(), comment -> { }), readers, noProvider()));
         User account = account("reader-x");
 
         RedirectAttributesModelMap unsave = new RedirectAttributesModelMap();

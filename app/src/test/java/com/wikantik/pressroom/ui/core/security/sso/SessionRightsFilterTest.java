@@ -84,9 +84,9 @@ class SessionRightsFilterTest {
     @Test
     void anUnlockedRequestCarriesTheCurrentRolesAndTheSessionKeepsTheSignIn() throws Exception {
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
-        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenReturn(true);
+        when(tier.userManager().ssoIdentityConnectedAt(any(), any(), any())).thenReturn(java.util.Optional.of(7L));
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE,
-                new SsoUnlock(NAME, java.time.Instant.now(), "s"));
+                new SsoUnlock(NAME, java.time.Instant.now(), "s", "staff-1", 7L));
         Authentication stored = SsoSessions.publicSignIn(NAME, "reader");
 
         assertEquals("admin", seenWith(stored).getAuthorities().iterator().next().getAuthority());

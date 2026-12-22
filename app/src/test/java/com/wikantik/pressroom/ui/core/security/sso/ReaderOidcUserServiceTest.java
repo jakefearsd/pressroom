@@ -24,6 +24,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -84,6 +85,8 @@ class ReaderOidcUserServiceTest {
         OAuth2AuthenticationException ex = assertThrows(OAuth2AuthenticationException.class,
                 () -> service(accounts).loadUser(request()));
         assertEquals("sso_refused", ex.getError().getErrorCode());
+        assertEquals(request().getIdToken().getTokenValue(), ((RefusedAtHome) ex).idToken(), "for signing out there");
+        assertFalse(ex.toString().contains(request().getIdToken().getTokenValue()));
     }
 
     @Test

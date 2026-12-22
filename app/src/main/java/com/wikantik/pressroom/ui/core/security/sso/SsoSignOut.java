@@ -41,8 +41,8 @@ import org.springframework.web.util.WebUtils;
 public class SsoSignOut {
 
     /**
-     * The ID token of the session's latest public sign-in, kept because a staff or password sign-in may replace
-     * that, and because one that only connected an account was never the session's own.
+     * The ID token of the browser's latest visit to the public provider: a sign-in, one that only connected an
+     * account, or one Pressroom refused. Of the session's own sign-in only while nothing came after it.
      */
     static final String PUBLIC_ID_TOKEN = "pressroom.sso.public.token";
 
@@ -182,7 +182,7 @@ public class SsoSignOut {
     }
 
     private static Optional<String> publicToken(Authentication auth, HttpSession session) {
-        return ownToken(auth, SsoSettings.PUBLIC_ID).or(() -> kept(session, PUBLIC_ID_TOKEN));
+        return kept(session, PUBLIC_ID_TOKEN).or(() -> ownToken(auth, SsoSettings.PUBLIC_ID));
     }
 
     private static Optional<String> kept(HttpSession session, String attribute) {

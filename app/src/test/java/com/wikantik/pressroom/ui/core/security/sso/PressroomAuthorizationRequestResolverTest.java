@@ -268,6 +268,33 @@ class PressroomAuthorizationRequestResolverTest {
         assertFalse(sent.containsKey("max_age"));
     }
 
+    /** Once, and of the public provider only: the staff realm asks by its own rules. */
+    @Test
+    void afterARefusalTheNextPublicSignInAsksWhoIsThere() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PressroomAuthorizationRequestResolver.ASK_WHO, true);
+
+        assertFalse(authorize(session, "internal").getAdditionalParameters().containsKey("prompt"));
+        OAuth2AuthorizationRequest sent = authorize(session, "oidc");
+        assertEquals("login", sent.getAdditionalParameters().get("prompt"));
+        assertTrue(sent.getAuthorizationRequestUri().contains("prompt=login"), sent.getAuthorizationRequestUri());
+        assertFalse(sent.getAdditionalParameters().containsKey("max_age"), "not a ceremony that must be fresh");
+        assertNull(sent.getAttribute(PressroomAuthorizationRequestResolver.CONNECTING), "it does sign in");
+        assertTrue(sent.getAdditionalParameters().containsKey("code_challenge"), "PKCE is kept");
+        assertFalse(authorize(session, "oidc").getAdditionalParameters().containsKey("prompt"));
+    }
+
+    @Test
+    void afterARefusalGoogleItselfOffersItsAccounts() {
+        ClientRegistration google = ClientRegistration.withClientRegistration(SsoTestRegistrations.registration())
+                .authorizationUri("https://accounts.google.com/o/oauth2/v2/auth").build();
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/oidc");
+        request.getSession().setAttribute(PressroomAuthorizationRequestResolver.ASK_WHO, true);
+
+        assertEquals("select_account", new PressroomAuthorizationRequestResolver(id -> google,
+                () -> "https://blog.example", provider, "", false).resolve(request).getAdditionalParameters().get("prompt"));
+    }
+
     private OAuth2AuthorizationRequest authorize(MockHttpSession session, String realm) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/" + realm);
         request.setSession(session);

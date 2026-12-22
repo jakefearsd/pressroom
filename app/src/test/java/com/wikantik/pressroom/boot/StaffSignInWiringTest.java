@@ -16,6 +16,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -284,7 +285,8 @@ class StaffSignInWiringTest {
                 SsoSessionIndex sessions) {
             return new SsoLogin(SsoTestRegistrations.present(),
                     new PressroomAuthorizationRequestResolver(both, absoluteUrl, provider, "", true),
-                    new ReaderOidcUserService(new ReaderAccounts(TestUtils.weblogger(), identities())),
+                    new ReaderOidcUserService(new ReaderAccounts(TestUtils.weblogger(), identities(),
+                            new SsoSettings("id", "s", SsoTestRegistrations.PROVIDER, "Google", "google"))),
                     new SsoSuccessHandler(provider, sessions), new SsoFailureHandler(provider),
                     new SsoStartFilter(absoluteUrl, both, provider, rights, true, connections),
                     REALMS::exchange, REALMS::decoder);
@@ -553,6 +555,191 @@ class StaffSignInWiringTest {
 
         assertEquals(admin.getUserName() + "[reader]", whoami());
         assertNotEquals(200, status("/pressroom-ui/secured.rol"));
+    }
+
+    /** The old session may be a thief's, whom disconnecting was to end: no later connection may let it back in. */
+    @ParameterizedTest
+    @CsvSource({"true, true", "true, false", "false, true", "false, false"})
+    void anUnlockDoesNotComeBackWithANewConnection(boolean unlock, boolean sameIdentity) throws Exception {
+        if (unlock) {
+            signInPublicly();
+        }
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami());
+        disconnect(admin, SsoConnections.Kind.STAFF);
+        assertEquals(admin.getUserName() + "[reader]", whoami());
+
+        String staff = sameIdentity ? "staff-" + id : "staff-other-" + id;
+        connect(admin, SsoTestRegistrations.STAFF_PROVIDER, staff);
+        TestUtils.endSession(true);
+
+        assertEquals(admin.getUserName() + "[reader]", whoami(), "the old unlock was the old connection's");
+        atStaff(staff, "g-" + id);
+        assertEquals(APP, callback(authorize(open(APP))));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami(), "a new unlock is the new one's");
+    }
+
+    private static void disconnect(User account, SsoConnections.Kind kind) throws Exception {
+        context.getBean(SsoConnections.class).disconnect(user(account.getUserName()), kind);
+        TestUtils.endSession(true);
+    }
+
+    // ------------------------------------------------------------------ an author's public session
+
+    /** An author with a password, connected at the public realm, whom it has signed in. */
+    private User author() throws Exception {
+        User author = account("author" + id, "editor");
+        connect(author, SsoTestRegistrations.PROVIDER, "pub-author-" + id);
+        TestUtils.endSession(true);
+        atPublic("pub-author-" + id, null);
+        return author;
+    }
+
+    @Test
+    void disconnectingThePublicSignInLimitsAnAuthorsOpenSession() throws Exception {
+        User author = author();
+        signInPublicly();
+        assertEquals(author.getUserName() + "[editor]", whoami());
+
+        disconnect(author, SsoConnections.Kind.PUBLIC);
+        assertEquals(author.getUserName() + "[reader]", whoami());
+        assertLocked("not_connected", open(APP));
+
+        connect(author, SsoTestRegistrations.PROVIDER, "pub-someone-else-" + id);
+        TestUtils.endSession(true);
+        assertEquals(author.getUserName() + "[reader]", whoami(), "another identity there is not this session's");
+    }
+
+    /** The same hole through the other door: a staff sign-in of an account that is no administrator. */
+    @Test
+    void disconnectingTheStaffSignInLimitsAnAuthorWhoCameThroughIt() throws Exception {
+        User author = account("author" + id, "editor");
+        connect(author, SsoTestRegistrations.STAFF_PROVIDER, "staff-author-" + id);
+        TestUtils.endSession(true);
+        atStaff("staff-author-" + id, null);
+        staffSignIn();
+        assertEquals(author.getUserName() + "[editor]", whoami());
+
+        disconnect(author, SsoConnections.Kind.STAFF);
+
+        assertEquals(author.getUserName() + "[reader]", whoami());
+    }
+
+    /** Nobody is limited for a row that was never there: every way of finding the account has written it by then. */
+    @ParameterizedTest
+    @ValueSource(strings = {"google row", "google columns", "own columns"})
+    void anAuthorFoundInAnotherWayKeepsTheirRights(String how) throws Exception {
+        User author = account("author" + id, "editor");
+        if ("google row".equals(how)) {
+            connect(author, ReaderClaims.GOOGLE_ISSUER, "g-author-" + id);
+        } else {
+            boolean google = "google columns".equals(how);
+            author.setSsoIssuer(google ? ReaderClaims.GOOGLE_ISSUER : SsoTestRegistrations.PROVIDER);
+            author.setSsoSubject(google ? "g-author-" + id : "pub-author-" + id);
+            users().saveUser(author);
+        }
+        TestUtils.endSession(true);
+        atPublic("pub-author-" + id, "g-author-" + id);
+
+        signInPublicly();
+
+        assertEquals(author.getUserName() + "[editor]", whoami());
+    }
+
+    /** It has no other way in, and nobody can disconnect it. */
+    @Test
+    void anAccountWithoutAPasswordIsNotAskedForItsRow() throws Exception {
+        User author = author();
+        User managed = user(author.getUserName());
+        managed.setPassword(User.SSO_PASSWORD_MARKER);
+        users().saveUser(managed);
+        TestUtils.endSession(true);
+        signInPublicly();
+        identities().remove(author.getId(), SsoTestRegistrations.PROVIDER);
+        TestUtils.endSession(true);
+
+        assertEquals(author.getUserName() + "[editor]", whoami());
+    }
+
+    // ------------------------------------------------------------------ a public sign-in that is refused
+
+    private String signInPubliclyAs() throws Exception {
+        redirect(at("/pressroom-ui/sso/start").param("return", "/blog/"));
+        String state = state(perform("/pressroom-ui/sso/authorize/oidc"));
+        return redirect(at("/pressroom-ui/sso/callback").param("code", "c").param("state", state));
+    }
+
+    /** What the next click on the provider's button asks of the provider. */
+    private String nextPrompt() throws Exception {
+        redirect(at("/pressroom-ui/sso/start").param("return", "/blog/"));
+        return uri(perform("/pressroom-ui/sso/authorize/oidc")).getQueryParams().getFirst("prompt");
+    }
+
+    /** The provider has signed the browser in all the same: at a shared one, the next person would be them. */
+    @Test
+    void afterARefusedPublicSignInTheProviderAsksWhoIsThereOnce() throws Exception {
+        setEnabled(admin, false);
+        assertEquals("/pressroom-ui/login.rol?sso=refused", signInPubliclyAs());
+        String token = REALMS.lastIdToken();
+        assertNull(stored());
+
+        assertEquals("login", nextPrompt());
+        assertNull(nextPrompt(), "one attempt");
+
+        UriComponents out = uri(perform("/pressroom-ui/logout.rol"));
+        assertEquals("provider.test", out.getHost());
+        assertEquals(token, param(out, "id_token_hint"));
+    }
+
+    @Test
+    void aCancelledOrFailedPublicSignInIsNoRefusal() throws Exception {
+        String state = state(perform("/pressroom-ui/sso/authorize/oidc"));
+        assertEquals("/pressroom-ui/login.rol?sso=failed", redirect(at("/pressroom-ui/sso/callback")
+                .param("error", "access_denied").param("state", state)));
+        assertNull(nextPrompt());
+
+        REALMS.forge(SsoStubProvider.Forgery.KEY);
+        assertEquals("/pressroom-ui/login.rol?sso=failed", signInPubliclyAs());
+        assertNull(nextPrompt());
+        assertEquals("/pressroom-ui/login.rol", redirect(at("/pressroom-ui/logout.rol")), "and no token is kept");
+    }
+
+    /** Going to Google fills the claim in; until then the reader must not get a second account. */
+    @Test
+    void aReaderWithoutTheirGoogleIdIsSentToGoogleNotGivenAnAccount() throws Exception {
+        User reader = account("reader" + id, "reader");
+        connect(reader, ReaderClaims.GOOGLE_ISSUER, "g-reader-" + id);
+        TestUtils.endSession(true);
+        long before = users().getUserCount();
+        atPublic("pub-reader-" + id, null);
+
+        try (SsoLogCapture log = SsoLogCapture.start()) {
+            assertEquals("/pressroom-ui/login.rol?sso=no_google_id", signInPubliclyAs());
+            assertEquals(List.of("Reader sign-in refused or failed: no_google_id (sso_refused: no Google id)"),
+                    log.lines(org.apache.logging.log4j.Level.WARN));
+        }
+        assertNull(stored());
+        assertEquals(before, users().getUserCount());
+
+        assertEquals("login", nextPrompt());
+        atPublic("pub-reader-" + id, "g-reader-" + id);
+        signInPublicly();
+        assertEquals(reader.getUserName() + "[reader]", whoami());
+        assertEquals(before, users().getUserCount());
+        assertNull(nextPrompt());
+    }
+
+    /** Another person's sign-in, or the same one's anew: what was unlocked before is not theirs to find open. */
+    @Test
+    void aNewPublicSignInEndsTheUnlock() throws Exception {
+        signInPublicly();
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami());
+
+        signInPublicly();
+
+        assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertEquals(admin.getUserName() + "[reader]", whoami());
     }
 
     @Test

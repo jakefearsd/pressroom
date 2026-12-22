@@ -48,7 +48,14 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
     /** The request parameter that obliges the provider to say when the person signed in ({@code auth_time}). */
     static final String MAX_AGE = "max_age";
 
+    /**
+     * Session attribute: the next public sign-in asks the provider who is there, once. A refused one leaves the
+     * browser signed in there, and would otherwise be repeated without a question ({@link SsoFailureHandler}).
+     */
+    static final String ASK_WHO = "pressroom.sso.ask";
+
     private static final String IDP_HINT = "kc_idp_hint";
+    private static final String PROMPT = "prompt";
 
     private final OAuth2AuthorizationRequestResolver toPublic;
     private final OAuth2AuthorizationRequestResolver toStaff;
@@ -109,7 +116,31 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
             return null;
         }
         OAuth2AuthorizationRequest sent = (staff ? toStaff : toPublic).resolve(request, clientRegistrationId);
-        return releasedIfAnswered(sent == null ? null : forCeremony(request.getSession(false), clientRegistrationId, sent));
+        if (sent == null) {
+            return null;
+        }
+        HttpSession session = request.getSession(false);
+        return released(forCeremony(session, clientRegistrationId, staff ? sent : askingWho(session, sent)));
+    }
+
+    /** Uses up {@link #ASK_WHO}: one refusal, one question, whatever comes of it. */
+    private static OAuth2AuthorizationRequest askingWho(HttpSession session, OAuth2AuthorizationRequest sent) {
+        if (session == null || session.getAttribute(ASK_WHO) == null) {
+            return sent;
+        }
+        session.removeAttribute(ASK_WHO);
+        return OAuth2AuthorizationRequest.from(sent)
+                .additionalParameters(parameters -> parameters.put(PROMPT, askingPrompt(sent)))
+                .build();
+    }
+
+    private static boolean toGoogleItself(OAuth2AuthorizationRequest sent) {
+        return sent.getAuthorizationUri().startsWith(ReaderClaims.GOOGLE_ISSUER + "/");
+    }
+
+    /** Google has no {@code prompt=login}; choosing the account is the most it can be asked for. */
+    private static String askingPrompt(OAuth2AuthorizationRequest sent) {
+        return toGoogleItself(sent) ? "select_account" : "login";
     }
 
     /**
@@ -128,15 +159,13 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
 
     /**
      * Whoever connects shows who they are now: an open session at the provider may be someone else's.
-     * Google has no {@code prompt=login}; choosing the account is the most it can be asked for.
      */
     private static OAuth2AuthorizationRequest freshSignIn(OAuth2AuthorizationRequest sent) {
-        boolean google = sent.getAuthorizationUri().startsWith(ReaderClaims.GOOGLE_ISSUER + "/");
         return OAuth2AuthorizationRequest.from(sent)
                 .attributes(attributes -> attributes.put(CONNECTING, true))
                 .additionalParameters(parameters -> {
-                    parameters.put("prompt", google ? "select_account" : "login");
-                    if (!google) {
+                    parameters.put(PROMPT, askingPrompt(sent));
+                    if (!toGoogleItself(sent)) {
                         parameters.put(MAX_AGE, "0");
                     }
                 })
@@ -144,10 +173,8 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
     }
 
     /** A returned request ends this request in the security chain, so its persistence session goes now. */
-    private OAuth2AuthorizationRequest releasedIfAnswered(OAuth2AuthorizationRequest authorizationRequest) {
-        if (authorizationRequest != null) {
-            PersistenceSession.release(webloggerProvider);
-        }
+    private OAuth2AuthorizationRequest released(OAuth2AuthorizationRequest authorizationRequest) {
+        PersistenceSession.release(webloggerProvider);
         return authorizationRequest;
     }
 

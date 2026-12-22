@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import java.net.URL;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,12 +23,14 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
  * What a session may do: the one place that holds the rule (spec
  * 2026-12-22-two-realm-sign-in-design, "What a session may do"). An administrator who signed in
  * through the public provider has a reader's rights until the session is unlocked through the
- * staff sign-in ({@link SsoUnlock}), and only while the account still holds an identity there.
+ * staff sign-in ({@link SsoUnlock}), and only while the account keeps the very connection that gave it. A
+ * provider's session of an account with a password counts only while the account holds that identity.
  *
  * <p>It is asked on every request, of the account's roles as they are now, by the two filters a
  * session passes: {@link SessionRightsFilter} on the UI chain and {@code ApiSessionAuthFilter} on
@@ -124,12 +127,18 @@ public final class SessionRights {
                 return new LimitedAuthentication(token);
             }
             List<String> roles = users.getRoles(user);
-            if (!holdsAdmin(roles)) {
+            boolean admin = holdsAdmin(roles);
+            // Disconnecting a sign-in ends what it signed in. Every such sign-in wrote its row (ReaderAccounts).
+            // An administrator's staff sign-in is judged by its unlock, which a new one may have replaced.
+            boolean byUnlockAlone = admin && SsoSettings.STAFF_ID.equals(token.getAuthorizedClientRegistrationId());
+            if (!byUnlockAlone && SsoConnections.hasPassword(user) && !holdsOwnIdentity(token, user, users)) {
+                return new LimitedAuthentication(token);
+            }
+            if (!admin) {
                 return withoutRevoked(token, roles);
             }
-            // Disconnecting the staff sign-in ends what it unlocked, in every session.
-            return isUnlocked(token.getName(), session) && staff.enabled()
-                    && users.hasSsoIdentityAt(staff.issuer(), user)
+            SsoUnlock unlock = currentUnlock(token.getName(), session);
+            return unlock != null && staff.enabled() && isStillConnected(unlock, user, users)
                     ? withRoles(token, roles) : new LimitedAuthentication(token);
         } finally {
             // Inside the security chain: a request answered here never reaches
@@ -140,6 +149,27 @@ public final class SessionRights {
         }
     }
 
+    /** Whether the account holds the identity this session signed in with. */
+    private static boolean holdsOwnIdentity(OAuth2AuthenticationToken token, User user, UserManager users)
+            throws WebloggerException {
+        if (!(token.getPrincipal() instanceof OidcUser person)) {
+            return false;
+        }
+        URL issuer = person.getIssuer();
+        return issuer != null
+                && users.ssoIdentityConnectedAt(user, issuer.toString(), person.getSubject()).isPresent();
+    }
+
+    /**
+     * Whether the account keeps the staff connection that gave this unlock: a disconnected one ends what it
+     * unlocked, in every session, and connecting again, the same identity or another, brings none of it back.
+     */
+    private boolean isStillConnected(SsoUnlock unlock, User user, UserManager users) throws WebloggerException {
+        return unlock.subject() != null
+                && users.ssoIdentityConnectedAt(user, staff.issuer(), unlock.subject())
+                        .filter(at -> at == unlock.connectedAt()).isPresent();
+    }
+
     /** By the action the roles imply, as checkPermission judges it, so a role of another name counts too. */
     static boolean holdsAdmin(List<String> roles) throws WebloggerException {
         return GlobalPermission.impliedByRoles(new User(), roles)
@@ -148,10 +178,14 @@ public final class SessionRights {
 
     /** Whether the session holds a staff sign-in of {@code userName}'s that is not over. */
     boolean isUnlocked(String userName, HttpSession session) {
+        return currentUnlock(userName, session) != null;
+    }
+
+    private SsoUnlock currentUnlock(String userName, HttpSession session) {
         return session != null
                 && session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE) instanceof SsoUnlock unlock
                 && userName.equals(unlock.userName())
-                && isCurrent(unlock.at());
+                && isCurrent(unlock.at()) ? unlock : null;
     }
 
     /** From the moment of the unlock until {@link #LIFETIME} later; one dated in the future is no unlock. */

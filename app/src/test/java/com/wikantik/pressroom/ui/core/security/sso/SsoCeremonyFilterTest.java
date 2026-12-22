@@ -199,11 +199,25 @@ class SsoCeremonyFilterTest {
         when(identities.of("u1")).thenReturn(List.of(
                 new SsoIdentity(SsoTestRegistrations.STAFF_PROVIDER, "s1"),
                 new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, "g1")));
+        when(identities.connectedAt("u1", SsoTestRegistrations.STAFF_PROVIDER, "s1")).thenReturn(Optional.of(7L));
         SsoStubProvider realm = new SsoStubProvider();
         realm.signedInAt(SsoTestRegistrations.STAFF_PROVIDER, "s1", Map.of("google_sub", "g1"));
         throughTheRealm(realm, new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
+                response.getRedirectedUrl());
+        assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+    }
+
+    /** Disconnected in another tab between the check and the unlock: there is no connection left to tie it to. */
+    @Test
+    void aStaffIdentityGoneMeanwhileUnlocksNothing() throws Exception {
+        SsoStubProvider realm = aConnectedAdministrator();
+        when(identities.connectedAt("u1", SsoTestRegistrations.STAFF_PROVIDER, "s1")).thenReturn(Optional.empty());
+
+        throughTheRealm(realm, new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
+
+        assertEquals("/pressroom-ui/admin-locked.rol?reason=not_connected&return=%2Fpressroom-ui%2Fapp%2F",
                 response.getRedirectedUrl());
         assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
     }
@@ -277,7 +291,8 @@ class SsoCeremonyFilterTest {
         when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(user);
         when(tier.userManager().getUser("u1")).thenReturn(user);
         when(tier.userManager().getRoles(any(User.class))).thenReturn(List.of("admin"));
-        when(tier.userManager().hasSsoIdentityAt(any(), any())).thenReturn(true);
+        when(tier.userManager().ssoIdentityConnectedAt(any(), any(), any())).thenReturn(Optional.of(7L));
+        when(identities.connectedAt("u1", SsoTestRegistrations.STAFF_PROVIDER, "s1")).thenReturn(Optional.of(7L));
         when(identities.of("u1")).thenReturn(List.of(
                 new SsoIdentity(SsoTestRegistrations.STAFF_PROVIDER, "s1"),
                 new SsoIdentity(ReaderClaims.GOOGLE_ISSUER, "g1")));

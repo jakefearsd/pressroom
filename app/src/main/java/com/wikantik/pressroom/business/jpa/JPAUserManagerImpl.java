@@ -31,6 +31,7 @@ import com.wikantik.pressroom.business.Weblogger;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import jakarta.persistence.PersistenceException;
@@ -254,8 +255,8 @@ public class JPAUserManagerImpl implements UserManager {
     }
 
     @Override
-    public boolean hasSsoIdentityAt(String issuer, User user) throws WebloggerException {
-        return identities.of(user.getId()).stream().anyMatch(row -> row.issuer().equals(issuer));
+    public Optional<Long> ssoIdentityConnectedAt(User user, String issuer, String subject) throws WebloggerException {
+        return identities.connectedAt(user.getId(), issuer, subject);
     }
 
     @Override

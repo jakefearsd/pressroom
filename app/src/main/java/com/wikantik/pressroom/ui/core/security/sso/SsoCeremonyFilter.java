@@ -2,6 +2,7 @@ package com.wikantik.pressroom.ui.core.security.sso;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WebloggerProvider;
+import com.wikantik.pressroom.pojos.User;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -41,7 +42,6 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationExch
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationResponse;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -239,9 +239,8 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
         String userName = ceremony.userName();
         requireSamePerson(signedIn, ceremony);
-        staff.requireMayUnlock(userName, claims(person));
+        SsoUnlock unlock = unlockOf(staff.requireMayUnlock(userName, claims(person)), person);
         HttpSession session = request.getSession();
-        SsoUnlock unlock = unlockOf(userName, person);
         unlock.keepIn(session);
         if (SessionRights.isLimited(rights.effectiveUnreleased(signedIn, session))) {
             // Sent back to its page, such a session would be sent here again, for ever.
@@ -261,6 +260,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
             throws ReaderSignInRefused, WebloggerException {
         ReaderAccounts.SignIn account = staff.signIn(claims(person));
         String userName = account.user().getUserName();
+        SsoUnlock unlock = unlockOf(account.user(), person);
         List<GrantedAuthority> authorities = AuthorityUtils.createAuthorityList(account.roles());
         OAuth2AuthenticationToken signedIn = new OAuth2AuthenticationToken(
                 new PressroomOidcUser(person, userName, authorities, false), authorities, SsoSettings.STAFF_ID);
@@ -271,7 +271,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         newSessionId(request);
         newCsrfToken.onAuthentication(signedIn, request, response);
         SsoSignOut.forget(session);
-        unlockOf(userName, person).keepIn(session);
+        unlock.keepIn(session);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(signedIn);
         contexts.saveContext(context, request, response);
@@ -289,9 +289,9 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         request.changeSessionId();
     }
 
-    private SsoUnlock unlockOf(String userName, OidcUser person) {
-        OidcIdToken idToken = person.getIdToken();
-        return new SsoUnlock(userName, clock.instant(), idToken.getClaimAsString("sid"));
+    private SsoUnlock unlockOf(User account, OidcUser person) throws ReaderSignInRefused, WebloggerException {
+        return new SsoUnlock(account.getUserName(), clock.instant(), person.getIdToken().getClaimAsString("sid"),
+                person.getSubject(), staff.connectedAt(account, claims(person)));
     }
 
     // ------------------------------------------------------------------ the provider's answer
