@@ -27,6 +27,7 @@ import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -161,7 +162,7 @@ class SsoLoginWiringTest {
             return new SsoLogin(registrations,
                     new PressroomAuthorizationRequestResolver(registrations, absoluteUrl, provider),
                     userService,
-                    new SsoSuccessHandler(provider, new SsoSessionIndex()),
+                    new SsoSuccessHandler(provider, new SsoSessionIndex(Clock.systemUTC())),
                     new SsoFailureHandler(provider),
                     new SsoStartFilter(absoluteUrl, registrations, provider),
                     SsoLoginWiringTest::cannedTokenResponse,

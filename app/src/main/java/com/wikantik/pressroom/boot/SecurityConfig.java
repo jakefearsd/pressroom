@@ -331,6 +331,7 @@ public class SecurityConfig {
                 // toward its block (LoginThrottle), which the filter below enforces.
                 .successHandler((request, response, authentication) -> {
                     loginThrottle.clear(request.getRemoteAddr());
+                    SsoSignOut.forget(request.getSession(false));
                     signInSuccess.onAuthenticationSuccess(request, response, authentication);
                 })
                 .failureHandler((request, response, exception) -> {
@@ -370,8 +371,8 @@ public class SecurityConfig {
         // A provider's own sign-out calls, ahead of everything that asks who is signed in.
         backChannelLogout.ifAvailable(calls -> http.addFilterAfter(calls, CsrfFilter.class));
         // Where the provider returns a browser it has signed out; built here, so Boot does not register it too.
-        ssoSignOut.ifAvailable(_ ->
-                http.addFilterBefore(new SsoSignedOutFilter(), OAuth2LoginAuthenticationFilter.class));
+        ssoSignOut.ifAvailable(signOut ->
+                http.addFilterBefore(new SsoSignedOutFilter(signOut), OAuth2LoginAuthenticationFilter.class));
         // An administrator's public session opening an admin page is sent to unlock it; any other refusal
         // stays the 403 it is without this.
         unlockRedirect.ifAvailable(unlock ->

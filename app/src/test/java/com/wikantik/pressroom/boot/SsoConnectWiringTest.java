@@ -10,6 +10,7 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
+import com.wikantik.pressroom.ui.core.security.sso.LogoutTokens;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderClaims;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremony;
 import com.wikantik.pressroom.ui.core.security.sso.SsoConnectPermit;
@@ -17,6 +18,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSessionIndex;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStubProvider;
 import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
 import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
@@ -169,8 +171,9 @@ class SsoConnectWiringTest {
                 "internal".equals(realm) ? new SsoIdentity(STAFF, "staff-" + id) : new SsoIdentity(PUBLIC, "pub-" + id)),
                 rows(account));
         before.assertUnchanged();
-        assertEquals(Set.of(), context.getBean(SsoSessionIndex.class).find("internal".equals(realm) ? STAFF : PUBLIC,
-                ("internal".equals(realm) ? "staff-" : "pub-") + id, null), "the password session is not the provider's to end");
+        assertEquals(Set.of(), context.getBean(SsoSessionIndex.class).find(new LogoutTokens.Logout(
+                "internal".equals(realm) ? STAFF : PUBLIC, ("internal".equals(realm) ? "staff-" : "pub-") + id, null,
+                Instant.now().plusSeconds(5))), "the password session is not the provider's to end");
         User now = user(account.getUserName());
         assertNull(now.getSsoSubject(), "rows only: the columns are a reader account's");
         assertEquals("TestUser@dev.null", now.getEmailAddress(), "a provider never moves the address");
@@ -204,6 +207,65 @@ class SsoConnectWiringTest {
         assertEquals(PROFILE + "?signin=connected", connect());
 
         assertEquals(List.of(new SsoIdentity(PUBLIC, "pub-" + id)), rows(author));
+    }
+
+    // ------------------------------------------------------------------ signing out after it
+
+    /** Criterion 15: connecting signed the browser in at that realm, whatever came of it here. */
+    private void assertSigningOutEnds(String realm) throws Exception {
+        String token = REALMS.lastIdToken();
+        MvcResult out = mvc.perform(on(session, "/pressroom-ui/logout.rol")).andReturn();
+
+        assertTrue(target(out).startsWith(realm + "/logout?"), target(out));
+        assertEquals(token, param(out, "id_token_hint"));
+        assertTrue(session.isInvalid());
+        assertNull(out.getRequest().getSession(false), "one realm, so nothing waits");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"admin, internal", "author, oidc"})
+    void signingOutAfterConnectingEndsThatRealmToo(String who, String realm) throws Exception {
+        signInWithPassword("admin".equals(who) ? admin : author);
+        assertEquals(PROFILE + "?signin=connected", connect());
+
+        assertSigningOutEnds("internal".equals(realm) ? STAFF : PUBLIC);
+    }
+
+    @Test
+    void signingOutAfterARefusedConnectEndsThatRealmToo() throws Exception {
+        identities().add(author.getId(), STAFF, "staff-" + id);
+        TestUtils.endSession(true);
+        signInWithPassword(admin);
+        assertEquals(PROFILE + "?signin=taken", connect());
+        assertSigningOutEnds(STAFF);
+
+        signInWithPassword(admin);
+        signedInAtTheStaffRealm(-3600L);
+        assertEquals(PROFILE + "?signin=failed", connect());
+        assertSigningOutEnds(STAFF);
+    }
+
+    @Test
+    void withoutConnectingAPasswordSessionJustSignsOut() throws Exception {
+        signInWithPassword(admin);
+        startConnecting();
+
+        assertEquals("/pressroom-ui/login.rol", redirect("/pressroom-ui/logout.rol"));
+        assertTrue(session.isInvalid());
+    }
+
+    /** Given up at the first realm's page, then signed in with the password in the browser session it left. */
+    @Test
+    void aPasswordSignInForgetsAHalfDoneSignOut() throws Exception {
+        MockHttpServletRequest signingOut = new MockHttpServletRequest();
+        context.getBean(SsoSignOut.class).begin(signingOut, new MockHttpServletResponse(),
+                List.of(STAFF + "/logout", PUBLIC + "/logout"));
+
+        MockHttpSession signedIn = formLogin(author.getUserName(), (MockHttpSession) signingOut.getSession(false));
+
+        assertNotNull(signedIn);
+        assertEquals("/pressroom-ui/login.rol",
+                target(mvc.perform(on(signedIn, "/pressroom-ui/sso/signed-out")).andReturn()));
     }
 
     // ------------------------------------------------------------------ the merge
@@ -729,10 +791,14 @@ class SsoConnectWiringTest {
 
     /** @return the session a real form login with the test password makes, or null when it is refused */
     private static MockHttpSession formLogin(String userName) throws Exception {
+        return formLogin(userName, new MockHttpSession());
+    }
+
+    private static MockHttpSession formLogin(String userName, MockHttpSession in) throws Exception {
         PasswordEncoder previous = PressroomContext.getPasswordEncoder();
         PressroomContext.setPasswordEncoder(context.getBean(PasswordEncoder.class));
         try {
-            MvcResult result = mvc.perform(post("/pressroom_j_security_check")
+            MvcResult result = mvc.perform(post("/pressroom_j_security_check").session(in)
                     .param("j_username", userName).param("j_password", TestUtils.TEST_PASSWORD)
                     .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
                             .csrf())).andReturn();

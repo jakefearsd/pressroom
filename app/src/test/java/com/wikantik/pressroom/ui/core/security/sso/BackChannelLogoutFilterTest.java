@@ -5,6 +5,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +27,9 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextImpl;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
@@ -45,7 +47,9 @@ class BackChannelLogoutFilterTest {
     private static final ClientRegistration STAFF = SsoTestRegistrations.staff();
     private static final String FORM = "application/x-www-form-urlencoded";
 
-    private final SsoSessionIndex index = new SsoSessionIndex();
+    private static final Instant SIGNED_IN = Instant.now().minusSeconds(60);
+
+    private final SsoSessionIndex index = new SsoSessionIndex(Clock.systemUTC());
     private final LogoutTokens tokens = new LogoutTokens(SsoTestRegistrations.both(), new SsoStubProvider()::keys,
             Clock.systemUTC());
     private final MockFilterChain chain = new MockFilterChain();
@@ -55,24 +59,36 @@ class BackChannelLogoutFilterTest {
     /** One person, signed in publicly in two browsers, and unlocked in the first. */
     @BeforeEach
     void twoBrowsers() {
-        laptop = signedIn(SsoSettings.PUBLIC_ID);
-        phone = signedIn(SsoSettings.PUBLIC_ID);
-        index.register(laptop, SsoTestRegistrations.PROVIDER, "sub", "sid-1");
-        index.register(phone, SsoTestRegistrations.PROVIDER, "sub", "sid-2");
+        laptop = signedIn(SsoSettings.PUBLIC_ID, "sid-1");
+        phone = signedIn(SsoSettings.PUBLIC_ID, "sid-2");
+        index.register(laptop, SsoTestRegistrations.PROVIDER, "sub", "sid-1", SIGNED_IN);
+        index.register(phone, SsoTestRegistrations.PROVIDER, "sub", "sid-2", SIGNED_IN);
         unlock(laptop, "staff-sid-1");
     }
 
-    private static MockHttpSession signedIn(String registrationId) {
-        OAuth2AuthenticationToken open = SsoSessions.publicSignIn("boss", "admin");
+    private static MockHttpSession signedIn(String registrationId, String sid) {
         MockHttpSession session = new MockHttpSession();
-        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(
-                new OAuth2AuthenticationToken(open.getPrincipal(), open.getAuthorities(), registrationId)));
+        hold(session, registrationId, sid);
         return session;
     }
 
+    /** Whoever was signed in in this session before, now it is this. */
+    private static void hold(MockHttpSession session, String registrationId, String sid) {
+        hold(session, SsoSessions.signInAt(registrationId, "boss", sid));
+    }
+
+    private static void hold(MockHttpSession session, Authentication signedIn) {
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(signedIn));
+    }
+
+    private static SsoUnlock unlocked(String sid) {
+        return new SsoUnlock("boss", Instant.now(), "t", sid);
+    }
+
     private void unlock(MockHttpSession session, String sid) {
-        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", Instant.now(), "t", sid));
-        index.register(session, SsoTestRegistrations.STAFF_PROVIDER, "staff", sid);
+        unlocked(sid).keepIn(session);
+        index.register(session, SsoTestRegistrations.STAFF_PROVIDER, "staff", sid, SIGNED_IN);
     }
 
     private static MockHttpServletRequest call(String path, String body) {
@@ -140,13 +156,101 @@ class BackChannelLogoutFilterTest {
 
     @Test
     void aStaffLogoutEndsAStaffSignIn() throws Exception {
-        MockHttpSession office = signedIn(SsoSettings.STAFF_ID);
+        MockHttpSession office = signedIn(SsoSettings.STAFF_ID, "staff-sid-2");
         unlock(office, "staff-sid-2");
 
         assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-2")));
 
         assertTrue(office.isInvalid());
         assertNothingEnded();
+    }
+
+    /** A person may sign in otherwise in the same browser session; that sign-in is not the public realm's to end. */
+    @Test
+    void aPublicLogoutLeavesASessionSinceTakenOver() throws Exception {
+        hold(laptop, UsernamePasswordAuthenticationToken.authenticated("boss", null, List.of()));
+        hold(phone, SsoSettings.STAFF_ID, "staff-sid-2");
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", null)));
+
+        assertNothingEnded();
+    }
+
+    /** The new sign-in is stored a moment before the index learns of it. */
+    @Test
+    void aLogoutLeavesASignInThatHasJustReplacedTheOneItNames() throws Exception {
+        hold(phone, SsoSettings.PUBLIC_ID, "sid-3");
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-2")));
+
+        MockHttpSession office = signedIn(SsoSettings.STAFF_ID, "staff-sid-2");
+        unlock(office, "staff-sid-2");
+        hold(office, SsoSettings.STAFF_ID, "staff-sid-3");
+        unlocked("staff-sid-3").keepIn(office);
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-2")));
+
+        assertNothingEnded();
+        assertFalse(office.isInvalid());
+        assertNotNull(office.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+    }
+
+    @Test
+    void aStaffLogoutEndsAStaffSignInByItsLaterUnlock() throws Exception {
+        MockHttpSession office = signedIn(SsoSettings.STAFF_ID, "staff-sid-2");
+        unlock(office, "staff-sid-3");
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-3")));
+
+        assertTrue(office.isInvalid());
+    }
+
+    @Test
+    void aStaffLogoutLeavesANewerUnlock() throws Exception {
+        unlocked("staff-sid-9").keepIn(laptop);
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-1")));
+
+        assertNothingEnded();
+    }
+
+    @Test
+    void aStaffLogoutWithoutASidTakesWhateverUnlockThereIs() throws Exception {
+        unlocked("staff-sid-9").keepIn(laptop);
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", null)));
+
+        assertNull(laptop.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+        assertFalse(laptop.isInvalid());
+    }
+
+    /** One made between reading the old unlock and removing it: it must come before both or after both. */
+    @Test
+    void anUnlockMadeDuringAStaffLogoutStays() throws Exception {
+        List<Thread> unlocking = new ArrayList<>();
+        MockHttpSession busy = new MockHttpSession() {
+            @Override
+            public Object getAttribute(String name) {
+                Object read = super.getAttribute(name);
+                if (SsoUnlock.SESSION_ATTRIBUTE.equals(name) && unlocking.isEmpty()) {
+                    Thread other = new Thread(() -> unlocked("staff-sid-9").keepIn(this));
+                    unlocking.add(other);
+                    other.start();
+                    try {
+                        other.join(300);
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                return read;
+            }
+        };
+        hold(busy, SsoSettings.PUBLIC_ID, "sid-1");
+        unlock(busy, "staff-sid-2");
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-2")));
+
+        assertEquals(1, unlocking.size(), "the unlock was read");
+        unlocking.get(0).join();
+        assertEquals("staff-sid-9", ((SsoUnlock) busy.getAttribute(SsoUnlock.SESSION_ATTRIBUTE)).sid());
     }
 
     @Test

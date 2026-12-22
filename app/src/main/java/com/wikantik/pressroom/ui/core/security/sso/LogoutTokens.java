@@ -3,8 +3,10 @@ package com.wikantik.pressroom.ui.core.security.sso;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.jwk.source.RateLimitReachedException;
 import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
@@ -28,6 +30,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -43,7 +46,7 @@ import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 public class LogoutTokens {
 
     /** Whom a provider signed out: one of its sessions, or with no {@code sid} all of the person's. */
-    public record Logout(String issuer, String sub, String sid) {
+    public record Logout(String issuer, String sub, String sid, Instant issuedAt) {
 
         /** Without the names: neither may reach a log line. */
         @Override
@@ -111,27 +114,53 @@ public class LogoutTokens {
 
     /**
      * @param registrationId the provider whose path the token came to
-     * @return whom to sign out, or empty (with one WARN that says why) for a token that does not count
+     * @return whom to sign out, or empty (the log says why) for a token that does not count
      */
     public Optional<Logout> check(String registrationId, String token) {
-        String refusal;
-        try {
-            ClientRegistration registration = known.findByRegistrationId(registrationId);
-            if (registration == null) {
-                refusal = "provider not known yet";
-            } else {
-                JWTClaimsSet claims = signatures.computeIfAbsent(registrationId, _ -> processor(registration))
-                        .process(SignedJWT.parse(token), null);
-                refusal = refusal(claims, registration);
-                if (refusal == null) {
-                    return Optional.of(new Logout(claims.getIssuer(), named(claims, "sub"), named(claims, "sid")));
-                }
-            }
-        } catch (ParseException | BadJOSEException | JOSEException | RuntimeException ex) {
-            // The class name only: a message could quote the token.
-            refusal = ex.getClass().getSimpleName();
+        ClientRegistration registration = known.findByRegistrationId(registrationId);
+        if (registration == null) {
+            // Its discovery has a warning of its own (OidcDiscoverySelfCheck).
+            return refused(Level.DEBUG, registrationId, "provider not known yet");
         }
-        log.warn("Sign-out call for {} refused: {}", registrationId, refusal);
+        SignedJWT jwt;
+        try {
+            jwt = SignedJWT.parse(token);
+        } catch (ParseException | RuntimeException ex) {
+            return refused(Level.DEBUG, registrationId, ex);
+        }
+        JWTClaimsSet claims;
+        try {
+            claims = signatures.computeIfAbsent(registrationId, _ -> processor(registration))
+                    .process(jwt, null);
+        } catch (RateLimitReachedException ex) {
+            // Junk naming unknown keys brings this about too; the fetches that failed before it were warned of.
+            return refused(Level.DEBUG, registrationId, ex);
+        } catch (KeySourceException | RuntimeException ex) {
+            return refused(Level.WARN, registrationId, ex);
+        } catch (BadJOSEException | JOSEException ex) {
+            return refused(Level.DEBUG, registrationId, ex);
+        }
+        try {
+            String refusal = refusal(claims, registration);
+            return refusal != null ? refused(Level.WARN, registrationId, refusal)
+                    : Optional.of(new Logout(claims.getIssuer(), named(claims, "sub"), named(claims, "sid"),
+                            claims.getIssueTime().toInstant()));
+        } catch (ParseException ex) {
+            return refused(Level.WARN, registrationId, ex);
+        }
+    }
+
+    /** By its class name only: a message could quote the token. */
+    private static Optional<Logout> refused(Level level, String registrationId, Exception why) {
+        return refused(level, registrationId, why.getClass().getSimpleName());
+    }
+
+    /**
+     * @param level WARN for what the provider itself signed and for its keys being out of reach; DEBUG for anything
+     *              else, which anybody can post, as often as they like
+     */
+    private static Optional<Logout> refused(Level level, String registrationId, String why) {
+        log.atLevel(level).log("Sign-out call for {} refused: {}", registrationId, why);
         return Optional.empty();
     }
 

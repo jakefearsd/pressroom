@@ -9,6 +9,7 @@ import com.wikantik.pressroom.business.WebloggerProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 /**
@@ -52,11 +53,18 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
             String target = contextPath + "/";
             HttpSession session = request.getSession(false);
             if (session != null) {
+                SsoSignOut.forget(session);
                 Object stored = session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 if (authentication.getPrincipal() instanceof PressroomOidcUser reader) {
                     session.setAttribute(SsoSignOut.PUBLIC_ID_TOKEN, reader.getIdToken().getTokenValue());
-                    sessions.register(session, reader.getIdToken());
+                    if (sessions.register(session, reader.getIdToken())) {
+                        session.invalidate();
+                        SecurityContextHolder.clearContext();
+                        log.info("Reader {} not signed in: signed out at the provider meanwhile", authentication.getName());
+                        response.sendRedirect(SsoPaths.loginError(contextPath, SsoPaths.ERROR_FAILED));
+                        return;
+                    }
                 }
                 if (stored instanceof String path) {
                     target = ReturnPaths.sanitize(path, contextPath);

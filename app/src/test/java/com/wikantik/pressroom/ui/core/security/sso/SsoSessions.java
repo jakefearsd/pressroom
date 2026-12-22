@@ -35,6 +35,13 @@ public final class SsoSessions {
         return token;
     }
 
+    /** A sign-in at either provider, in the session that provider calls {@code sid}. */
+    static OAuth2AuthenticationToken signInAt(String registrationId, String userName, String sid) {
+        OidcIdToken idToken = OidcIdToken.withTokenValue("t").subject("sub-" + userName).claim("sid", sid).build();
+        PressroomOidcUser person = new PressroomOidcUser(new DefaultOidcUser(List.of(), idToken), userName, List.of(), false);
+        return new OAuth2AuthenticationToken(person, List.of(), registrationId);
+    }
+
     /** The staff sign-in, on. */
     public static final SsoSettings STAFF_REALM =
             new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, "");

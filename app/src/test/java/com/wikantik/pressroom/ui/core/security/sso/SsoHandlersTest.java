@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -44,7 +46,7 @@ class SsoHandlersTest {
 
     private final WebloggerProvider provider = mock(WebloggerProvider.class);
     private final Weblogger weblogger = mock(Weblogger.class);
-    private final SsoSessionIndex sessions = new SsoSessionIndex();
+    private final SsoSessionIndex sessions = new SsoSessionIndex(Clock.systemUTC());
 
     @BeforeEach
     void bootstrapped() {
@@ -142,7 +144,42 @@ class SsoHandlersTest {
         new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, new MockHttpServletResponse(),
                 reader("reader-abcdefghij", false));
 
-        assertEquals(Set.of(req.getSession()), sessions.find("https://accounts.google.com", "subject-1", null));
+        assertEquals(Set.of(req.getSession()), sessions.find(signedOutThere(5)));
+    }
+
+    /** The provider's word that this person signed out there, so many seconds from now. */
+    private static LogoutTokens.Logout signedOutThere(int seconds) {
+        return new LogoutTokens.Logout("https://accounts.google.com", "subject-1", null, Instant.now().plusSeconds(seconds));
+    }
+
+    /** Its call came while the code was being exchanged, so there was no session to end yet. */
+    @Test
+    void aReaderSignedOutThereMeanwhileIsNotSignedInHere() throws Exception {
+        sessions.signedOut(signedOutThere(5));
+        MockHttpServletRequest req = callback("/pressroom", "/pressroom/blog/");
+        MockHttpSession session = (MockHttpSession) req.getSession();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        Authentication reader = reader("reader-abcdefghij", false);
+        SecurityContextHolder.getContext().setAuthentication(reader);
+
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, res, reader);
+
+        assertTrue(session.isInvalid());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(SsoPaths.loginError("/pressroom", SsoPaths.ERROR_FAILED), res.getRedirectedUrl());
+        verify(weblogger).release();
+    }
+
+    @Test
+    void aReaderWhoSignedInAgainAfterThatIsSignedIn() throws Exception {
+        sessions.signedOut(signedOutThere(-5));
+        MockHttpServletRequest req = callback("", null);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, res, reader("reader-abcdefghij", false));
+
+        assertFalse(((MockHttpSession) req.getSession()).isInvalid());
+        assertEquals("/", res.getRedirectedUrl());
     }
 
     // ------------------------------------------------------------- failure

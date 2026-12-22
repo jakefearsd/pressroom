@@ -138,7 +138,7 @@ class StaffSignInWiringTest {
     private static MockMvc mvc;
 
     private final List<String> accounts = new ArrayList<>();
-    private final MockHttpSession session = new MockHttpSession();
+    private MockHttpSession session = new MockHttpSession();
     private String id;
     private User admin;
 
@@ -264,7 +264,7 @@ class StaffSignInWiringTest {
 
         @Bean
         SsoSessionIndex ssoSessionIndex() {
-            return new SsoSessionIndex();
+            return new SsoSessionIndex(Clock.systemUTC());
         }
 
         @Bean
@@ -274,7 +274,7 @@ class StaffSignInWiringTest {
 
         @Bean
         SsoSignOut ssoSignOut() {
-            return new SsoSignOut(both, absoluteUrl);
+            return new SsoSignOut(both, absoluteUrl, Clock.systemUTC());
         }
 
         @Bean
@@ -400,6 +400,25 @@ class StaffSignInWiringTest {
         MvcResult back = mvc.perform(get(HOST + "/pressroom-ui/sso/signed-out")
                 .session((MockHttpSession) out.getRequest().getSession(false))).andReturn();
         assertEquals(publicToken, param(uri(back), "id_token_hint"));
+    }
+
+    /** Given up at the staff realm's page, then signed in again in the browser session it left. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void signingInAgainForgetsAHalfDoneSignOut(boolean staff) throws Exception {
+        signInPublicly();
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        MvcResult out = perform("/pressroom-ui/logout.rol");
+        session = (MockHttpSession) out.getRequest().getSession(false);
+
+        if (staff) {
+            staffSignIn();
+        } else {
+            signInPublicly();
+        }
+
+        assertEquals("/pressroom-ui/login.rol",
+                redirect(get(HOST + "/pressroom-ui/sso/signed-out").session(session)));
     }
 
     // ------------------------------------------------------------------ sign-out calls from the realms

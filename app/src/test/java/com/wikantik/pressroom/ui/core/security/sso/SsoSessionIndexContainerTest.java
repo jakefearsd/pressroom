@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -31,6 +32,8 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -65,7 +68,7 @@ class SsoSessionIndexContainerTest {
         /** As {@code SsoConfig} has it: the bean alone, with no registration of its own. */
         @Bean
         SsoSessionIndex ssoSessionIndex() {
-            return new SsoSessionIndex();
+            return new SsoSessionIndex(Clock.systemUTC());
         }
 
         @Bean
@@ -104,7 +107,10 @@ class SsoSessionIndexContainerTest {
         protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
             switch (request.getPathInfo()) {
                 case "/sign-in" -> {
-                    index.register(request.getSession(), SsoTestRegistrations.PROVIDER, "sub", request.getQueryString());
+                    request.getSession().setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                            new SecurityContextImpl(SsoSessions.signInAt(SsoSettings.PUBLIC_ID, "reader", request.getQueryString())));
+                    index.register(request.getSession(), SsoTestRegistrations.PROVIDER, "sub", request.getQueryString(),
+                            Instant.now().minusSeconds(5));
                     request.changeSessionId();
                 }
                 case "/sign-out" -> request.getSession().invalidate();
@@ -158,7 +164,7 @@ class SsoSessionIndexContainerTest {
     }
 
     private static Set<HttpSession> found(String sid) {
-        return index.find(SsoTestRegistrations.PROVIDER, "sub", sid);
+        return index.find(new LogoutTokens.Logout(SsoTestRegistrations.PROVIDER, "sub", sid, Instant.now()));
     }
 
     private static StandardManager manager() {
