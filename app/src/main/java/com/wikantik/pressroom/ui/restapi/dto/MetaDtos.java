@@ -255,6 +255,20 @@ public final class MetaDtos {
             boolean sso) {
     }
 
+    /** The provider sign-in a password account may use besides its password. */
+    public record SignInsView(
+            @Schema(description = "The sign-in this account may connect: staff for an administrator, public for "
+                    + "anyone else. Null when there is none: the site has none to offer, the account has no "
+                    + "password, or this session did not sign in with it.")
+            String offered,
+            @Schema(description = "The provider's name for people, such as Google; null for staff and when nothing "
+                    + "is offered.")
+            String label,
+            @Schema(description = "Whether the account already has the offered sign-in.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean connected) {
+    }
+
     /** One locale, as the create and settings forms offer it. */
     public record LocaleChoice(
             @Schema(description = "The locale id the forms post, such as en_US.",

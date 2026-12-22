@@ -326,6 +326,8 @@ class ProblemCodeCatalogTest {
                         "agent.notFound",
                         "password.tooShort",
                         "profile.currentPasswordWrong",
+                        "signIn.passwordRequired",
+                        "signIn.notFound",
                         "user.ssoAdmin",
                         "user.cantDisableSelf",
                         "user.cantChangeOwnRole",

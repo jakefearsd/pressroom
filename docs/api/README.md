@@ -857,6 +857,8 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `agent.notFound` | 404 | `not-found` | No agent account has this user name (a person's account is not one). |
 | `password.tooShort` | 400 | `invalid-request` | A password is shorter than the minimum length (`{0}`, at present 8). |
 | `profile.currentPasswordWrong` | 400 | `invalid-request` | The `currentPassword` sent to change one is not the signed-in account's. |
+| `signIn.passwordRequired` | 403 | `forbidden` | Disconnecting a sign-in takes a session that signed in with the account's own password; this one did not, or the account has none. |
+| `signIn.notFound` | 404 | `not-found` | `{kind}` names no sign-in this site has: it is `public` or `staff`, and only while that one is configured. |
 | `user.ssoAdmin` | 400 | `invalid-request` | A single-sign-on account must never hold the administrator role. |
 | `user.cantDisableSelf` | 409 | `conflict` | An administrator cannot disable their own account. |
 | `user.ownPasswordUseProfile` | 409 | `conflict` | `password` was sent for the caller's own account on `PATCH /v1/admin/users/{userName}`; use `PUT /v1/me/password`, which asks for the current password. |
@@ -3216,6 +3218,8 @@ Site administration and the caller's own account (a site admin, or any signed-in
 | `GET /v1/me/comments[?status=PENDING&offset=&limit=]` | The comment approval queue across every blog where the caller holds `post` or better (the main menu's `canModerate`; a site admin sees only blogs they are a member of): `{items, offset, limit, hasMore, total}`, newest first, limit at most 100. Each item is a comment (as `GET /v1/weblogs/{handle}/comments` returns it) plus `weblog` (`{handle, name}`) and `entryPermalink`. Act on it with that blog's comment routes. |
 | `PATCH /v1/me/profile` | The caller's own `{screenName, fullName, emailAddress, locale, timeZone}`; a field left out is left alone. Answers the profile. |
 | `PUT /v1/me/password` | Change the caller's own password: `{currentPassword, newPassword}`. 204; the account's other sessions end. |
+| `GET /v1/me/sign-ins` | The provider sign-in the caller may connect: `{offered, label, connected}`. `offered` is `staff` for an administrator, `public` for another account with a password, or null: also for a session that did not sign in with the password. Connecting itself is a page, `/pressroom-ui/sso/start?connect=1`. |
+| `DELETE /v1/me/sign-ins/{kind}` | Disconnect it (204, also when it was not connected). `signIn.passwordRequired` (403) unless the session signed in with the password; `signIn.notFound` (404) for a kind this site has not. |
 | `GET`, `PUT /v1/admin/site-theme` | The theme of the site's own pages (the hidden site space, which the weblog routes withhold): the site themes on offer with the one in use (the `GET /v1/weblogs/{handle}/themes` shape), and the switch `{theme}`; a theme that is no site theme is 400 `theme.notOffered`. Session only. |
 
 `PATCH /v1/admin/users/{userName}` also takes `administrator` and `password`, and `POST /v1/admin/users` takes

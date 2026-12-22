@@ -84,6 +84,12 @@ export function useMyTokens() {
   return useQuery({ queryKey: ['myTokens'], queryFn: () => call(api.GET('/v1/tokens')) });
 }
 
+/** The provider sign-in this account may use besides its password. */
+export function useSignIns() {
+  const api = useApi();
+  return useQuery({ queryKey: ['signIns'], queryFn: () => call(api.GET('/v1/me/sign-ins')) });
+}
+
 export function useProfile() {
   const api = useApi();
   return useQuery({ queryKey: ['profile'], queryFn: () => call(api.GET('/v1/me/profile')) });

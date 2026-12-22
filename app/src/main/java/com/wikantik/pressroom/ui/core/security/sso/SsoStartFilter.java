@@ -9,8 +9,10 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Supplier;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +59,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * ({@link SessionRights}), otherwise a staff sign-in. A session with nothing to gain there goes straight
  * to its return path. It moves to the Absolute URL's host first, as above.
  *
+ * <p>{@code connect=1} connects a sign-in to the password account signed in ({@link SsoConnections}). Which
+ * one is decided here, whatever else the request says, and it ends at Profile, whatever return it names. A
+ * session that may connect none gets a 403; with nobody signed in it goes to Profile, which asks for a sign-in.
+ *
  * <p>Every request this filter answers ends inside the security chain, so it
  * releases the persistence session itself; see {@link PersistenceSession}.
  */
@@ -69,12 +75,13 @@ public class SsoStartFilter extends OncePerRequestFilter {
     private final WebloggerProvider webloggerProvider;
     private final SessionRights rights;
     private final boolean staffOn;
+    private final SsoConnections connections;
 
     /** The public sign-in alone. */
     public SsoStartFilter(Supplier<String> absoluteUrl, ClientRegistrationRepository registrations,
             WebloggerProvider webloggerProvider) {
         this(absoluteUrl, registrations, webloggerProvider,
-                new SessionRights(webloggerProvider, Clock.systemUTC()), false);
+                new SessionRights(webloggerProvider, Clock.systemUTC()), false, SsoConnections.off(webloggerProvider));
     }
 
     /**
@@ -83,14 +90,17 @@ public class SsoStartFilter extends OncePerRequestFilter {
      * @param webloggerProvider answers "is the tier up?" for the release on the way out
      * @param rights            tells an unlock from a staff sign-in: this runs before {@link SessionRightsFilter}
      * @param staffOn           whether {@code via=staff} is answered; off, it is passed on (a 404)
+     * @param connections       which sign-in {@code connect=1} may connect, if any
      */
     public SsoStartFilter(Supplier<String> absoluteUrl, ClientRegistrationRepository registrations,
-            WebloggerProvider webloggerProvider, SessionRights rights, boolean staffOn) {
+            WebloggerProvider webloggerProvider, SessionRights rights, boolean staffOn,
+            SsoConnections connections) {
         this.absoluteUrl = absoluteUrl;
         this.registrations = registrations;
         this.webloggerProvider = webloggerProvider;
         this.rights = rights;
         this.staffOn = staffOn;
+        this.connections = connections;
     }
 
     @Override
@@ -108,6 +118,14 @@ public class SsoStartFilter extends OncePerRequestFilter {
                     + "a return path that ReturnPaths.sanitize has confined and URLEncoder has encoded.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if ("1".equals(request.getParameter(SsoPaths.CONNECT))) {
+            try {
+                startConnecting(request, response);
+            } finally {
+                PersistenceSession.release(webloggerProvider);
+            }
+            return;
+        }
         boolean staff = SsoPaths.VIA_STAFF.equals(request.getParameter(SsoPaths.VIA));
         if (staff && !staffOn) {
             chain.doFilter(request, response);
@@ -140,6 +158,38 @@ public class SsoStartFilter extends OncePerRequestFilter {
         }
     }
 
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "Each target is Profile or the authorization path under the context path, or this start "
+                    + "on the configured Absolute URL; none carries anything from the request.")
+    private void startConnecting(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String profile = request.getContextPath() + SsoPaths.PROFILE;
+        Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
+        if (signedIn == null) {
+            response.sendRedirect(profile);
+            return;
+        }
+        SsoCeremony ceremony;
+        try {
+            Optional<SsoConnections.Kind> offered = connections.offerIn(signedIn, request.getSession(false));
+            if (offered.isEmpty()) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            ceremony = SsoCeremony.connect(offered.get().registrationId(), signedIn.getName(), profile);
+        } catch (WebloggerException | RuntimeException ex) {
+            response.sendRedirect(connectUnavailable(request.getContextPath(), ex.getClass().getSimpleName()));
+            return;
+        }
+        String elsewhere = notHere(request, profile, ceremony);
+        if (elsewhere != null) {
+            response.sendRedirect(elsewhere);
+            return;
+        }
+        request.getSession().setAttribute(SsoCeremony.SESSION_ATTRIBUTE, ceremony);
+        response.sendRedirect(request.getContextPath() + SsoPaths.AUTHORIZE_BASE + "/" + ceremony.registrationId());
+    }
+
     /**
      * An unlock for a session limited to a reader's rights; a sign-in of its own when nobody is signed in,
      * or a reader who asked for it. Null for a session the staff realm has nothing to add to, one unlocked
@@ -159,7 +209,7 @@ public class SsoStartFilter extends OncePerRequestFilter {
     }
 
     private static String registrationId(SsoCeremony ceremony) {
-        return ceremony == null ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID;
+        return ceremony == null ? SsoSettings.PUBLIC_ID : ceremony.registrationId();
     }
 
     /**
@@ -181,7 +231,11 @@ public class SsoStartFilter extends OncePerRequestFilter {
                 return unavailable(contextPath, ceremony, "absolute_url_invalid");
             }
             if (!isSameOrigin(request, canonical)) {
-                return SsoPaths.onAbsoluteUrl(absolute, SsoPaths.START)
+                String start = SsoPaths.onAbsoluteUrl(absolute, SsoPaths.START);
+                if (isConnecting(ceremony)) {
+                    return start + "?" + SsoPaths.CONNECT + "=1";
+                }
+                return start
                         + "?return=" + SsoPaths.encoded(returnPath)
                         + (ceremony == null ? "" : "&" + SsoPaths.VIA + "=" + SsoPaths.VIA_STAFF);
             }
@@ -195,13 +249,25 @@ public class SsoStartFilter extends OncePerRequestFilter {
         }
     }
 
+    private static boolean isConnecting(SsoCeremony ceremony) {
+        return ceremony != null && ceremony.kind() == SsoCeremony.Kind.CONNECT;
+    }
+
     private static String unavailable(String contextPath, SsoCeremony ceremony, String reason) {
+        if (isConnecting(ceremony)) {
+            return connectUnavailable(contextPath, reason);
+        }
         log.warn("{} sign-in refused or failed: {} ({})", ceremony == null ? "Reader" : "Staff",
                 SsoPaths.ERROR_UNAVAILABLE, reason);
         if (ceremony != null && ceremony.kind() == SsoCeremony.Kind.UNLOCK) {
             return SsoPaths.locked(contextPath, SsoPaths.ERROR_UNAVAILABLE, ceremony.returnPath());
         }
         return SsoPaths.loginError(contextPath, SsoPaths.ERROR_UNAVAILABLE);
+    }
+
+    private static String connectUnavailable(String contextPath, String reason) {
+        log.warn("Connect refused or failed: {} ({})", SsoPaths.ERROR_UNAVAILABLE, reason);
+        return SsoPaths.connectEnded(contextPath, SsoPaths.CONNECT_FAILED);
     }
 
     /** @return true when the request's scheme, host and port are the Absolute URL's */

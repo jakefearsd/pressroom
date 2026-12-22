@@ -11,7 +11,7 @@ import org.apache.commons.lang3.StringUtils;
  */
 public final class SsoPaths {
 
-    /** Starts a sign-in; takes {@code ?return=}, and {@code via=staff} for the staff realm. */
+    /** Starts a sign-in; takes {@code ?return=}, {@code via=staff} for the staff realm, {@code connect=1} to connect. */
     public static final String START = "/pressroom-ui/sso/start";
     /** Spring's authorization endpoint, moved; the registration id follows. */
     public static final String AUTHORIZE_BASE = "/pressroom-ui/sso/authorize";
@@ -39,6 +39,14 @@ public final class SsoPaths {
     /** The start parameter that chooses the staff realm, with {@link #VIA_STAFF}. */
     static final String VIA = "via";
     static final String VIA_STAFF = "staff";
+    /** The start parameter, with the value 1, that connects a sign-in to the account signed in. */
+    static final String CONNECT = "connect";
+    /** Where connecting starts and ends: the Profile screen, with {@code ?signin=} and one of the below. */
+    static final String PROFILE = "/pressroom-ui/app/profile";
+    /** {@link #PROFILE}: another account holds the identity, and cannot be merged. */
+    static final String CONNECT_TAKEN = "taken";
+    /** {@link #PROFILE}: nothing was connected, for any other reason. */
+    static final String CONNECT_FAILED = "failed";
 
     private SsoPaths() {
     }
@@ -51,6 +59,11 @@ public final class SsoPaths {
     /** @return the page that says why the admin area stayed locked, offering {@code returnPath} again */
     static String locked(String contextPath, String reason, String returnPath) {
         return contextPath + LOCKED + "?reason=" + reason + "&return=" + encoded(returnPath);
+    }
+
+    /** @return Profile, told what connecting came to */
+    static String connectEnded(String contextPath, String result) {
+        return contextPath + PROFILE + "?signin=" + result;
     }
 
     static String encoded(String returnPath) {

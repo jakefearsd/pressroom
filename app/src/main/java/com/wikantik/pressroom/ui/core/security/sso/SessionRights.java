@@ -131,7 +131,7 @@ public final class SessionRights {
     }
 
     /** By the action the roles imply, as checkPermission judges it, so a role of another name counts too. */
-    private static boolean holdsAdmin(List<String> roles) throws WebloggerException {
+    static boolean holdsAdmin(List<String> roles) throws WebloggerException {
         return GlobalPermission.impliedByRoles(new User(), roles)
                 .implies(new GlobalPermission(List.of(GlobalPermission.ADMIN)));
     }

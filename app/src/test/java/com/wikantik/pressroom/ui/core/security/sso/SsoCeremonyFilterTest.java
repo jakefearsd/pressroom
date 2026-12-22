@@ -1,7 +1,6 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
 import java.util.Optional;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.clearInvocations;
 import java.time.Clock;
 import java.util.List;
@@ -77,8 +76,8 @@ class SsoCeremonyFilterTest {
         return new SsoCeremonyFilter(SsoTestRegistrations.both(), authentication -> {
             exchanges.incrementAndGet();
             throw new IllegalStateException("not reached in these tests");
-        }, new StaffSignIns(staff, provider, () -> identities), new SessionRights(provider, Clock.systemUTC()),
-                provider, event -> { }, Clock.systemUTC());
+        }, new StaffSignIns(staff, provider, () -> identities), SsoConnections.off(provider),
+                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC());
     }
 
     private MockHttpServletRequest callback(String path, String registrationId) {
@@ -97,6 +96,14 @@ class SsoCeremonyFilterTest {
     /** A ceremony whose request is the one {@link #callback} answers. */
     private void started(SsoCeremony.Kind kind) {
         session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, new SsoCeremony(kind, NAME, "/pressroom-ui/app/").sentWith("st"));
+    }
+
+    /** Connecting at the provider that answers on {@code path}. */
+    private SsoCeremony connecting(String path, String state) {
+        SsoCeremony connecting = SsoCeremony.connect(SsoPaths.CALLBACK.equals(path) ? SsoSettings.PUBLIC_ID
+                : SsoSettings.STAFF_ID, NAME, "/pressroom-ui/app/profile").sentWith(state);
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, connecting);
+        return connecting;
     }
 
     @ParameterizedTest
@@ -137,17 +144,17 @@ class SsoCeremonyFilterTest {
         assertNotNull(chain.getRequest());
     }
 
-    /** Nothing starts one yet; until something does, one can neither connect nor sign anybody in. */
+    /** A session with no password sign-in, here: whatever its provider then answers is never asked for. */
     @ParameterizedTest
     @ValueSource(strings = {SsoPaths.CALLBACK, SsoPaths.STAFF_CALLBACK})
     void aConnectCallbackFailsAndChangesNothing(String path) throws Exception {
-        started(SsoCeremony.Kind.CONNECT);
+        connecting(path, "st");
         String before = session.getId();
         filter(true).doFilter(callback(path,
                 SsoPaths.CALLBACK.equals(path) ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID), response, chain);
 
         assertNull(chain.getRequest(), "never Spring's sign-in, which would replace the session's");
-        assertEquals("/pressroom-ui/login.rol?sso=refused", response.getRedirectedUrl());
+        assertEquals("/pressroom-ui/app/profile?signin=failed", response.getRedirectedUrl());
         assertEquals(0, exchanges.get());
         assertEquals(before, session.getId());
         assertNull(session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
@@ -199,7 +206,7 @@ class SsoCeremonyFilterTest {
                 sent -> new TestingAuthenticationToken(new DefaultOidcUser(List.of(), nameless), null),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
                 .doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), response, chain);
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2Fpressroom-ui%2Fapp%2F",
@@ -226,7 +233,7 @@ class SsoCeremonyFilterTest {
                 SsoLogin.oidcManager(realm::exchange, realm::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
                 new StaffSignIns(new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
                         () -> identities),
-                new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
+                SsoConnections.off(provider), new SessionRights(provider, Clock.systemUTC()), provider, event -> { }, Clock.systemUTC())
                 .doFilter(request, response, chain);
     }
 
@@ -235,8 +242,7 @@ class SsoCeremonyFilterTest {
     @ValueSource(strings = {SsoPaths.CALLBACK, SsoPaths.STAFF_CALLBACK})
     void aRequestTheCeremonyDidNotStartIsStrayAndUsesUpNothing(String path) throws Exception {
         for (String state : new String[] {null, "another"}) {
-            SsoCeremony connecting = new SsoCeremony(SsoCeremony.Kind.CONNECT, NAME, "/a").sentWith(state);
-            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, connecting);
+            SsoCeremony connecting = connecting(path, state);
             MockHttpServletResponse answer = new MockHttpServletResponse();
             MockHttpServletRequest request = callback(path,
                     SsoPaths.CALLBACK.equals(path) ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID);
@@ -245,7 +251,7 @@ class SsoCeremonyFilterTest {
             assertNull(chain.getRequest(), "nor is it Spring's");
             assertSame(connecting, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
             assertNotNull(new HttpSessionOAuth2AuthorizationRequestRepository().loadAuthorizationRequest(request));
-            assertFalse(answer.getRedirectedUrl().contains("login.rol"), answer.getRedirectedUrl());
+            assertEquals("/pressroom-ui/app/profile?signin=failed", answer.getRedirectedUrl());
             assertEquals(0, exchanges.get());
         }
     }

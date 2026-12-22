@@ -300,6 +300,37 @@ session, otherwise `STAFF_SIGN_IN`) and goes to the staff realm, always with
   hand at the authorize path cannot. A callback that matches neither uses up
   nothing, so the Back button or a second tab cannot spoil the one under way.
 
+## Connecting a sign-in to a password account
+
+From Profile (`ConnectedSignIn.tsx`), once: the staff sign-in for an administrator, the public one for any other
+account with a password. `SsoConnections` holds the rules; `start?connect=1` asks it at the start and
+`SsoCeremonyFilter` again at the callback, under a lock on the account.
+
+- **What is offered**: nothing to an account with no password, a disabled one or an agent. The public sign-in only
+  once the staff sign-in or `sso.oidc.idp.hint` is configured, so with the new settings blank Profile is unchanged.
+- **Only a session that signed in with the password** (`SsoConnections.isPasswordSession`, and the password must not
+  have changed since: `CredentialStampFilter.isCurrent`) may connect or disconnect. Not remember-me, not a provider's
+  session, not a token. The start, the callback and both API methods each check.
+- **It asks for a fresh sign-in** (`prompt=login`, `max_age=0`; an `auth_time` over 5 minutes old is refused). Google
+  itself supports neither and gets `prompt=select_account`.
+- **The session does not change**: not who is signed in, its id or its CSRF token, and nothing is unlocked. A request
+  made while connecting is marked (`PressroomAuthorizationRequestResolver.CONNECTING`), so Spring's `oauth2Login`
+  never gets its callback, even when the ceremony is gone.
+- **It stores the token's row and Google's**; the account's two columns stay null. A staff identity without a
+  `google_sub` is refused, since it could never unlock.
+- **A reader account that holds the identity is merged** (`business.sso.ReaderMerge`): comments, saves, follows,
+  history and identities move, and it is removed. Same transaction as the rows. Both accounts are locked
+  (`SsoIdentityStore.lockAccounts`, by id order), so a comment or save under way is waited for, and a later one fails
+  on its foreign key. A holder that is more than a reader (a password, any other role, a membership, an API token,
+  anything written, disabled) is not merged, and the answer is `taken`.
+  **A new column that names an account must be decided on**: `ReaderMergeTest` lists them all and fails on a new one.
+- **An open session of the merged account** is limited and can do nothing (`SessionRights` finds no account); its next
+  sign-in is the main account's.
+- **Disconnecting** removes the provider's rows, Google's when no other sign-in is left, and a pair in the columns that
+  `getUserBySsoIdentity` would still find. While a staff sign-in stays, Google's row stays with it, and the public
+  sign-in still finds the account through that.
+- The result is `profile?signin=connected|merged|taken|failed`; the screen reads it once and removes it.
+
 ## Reader state (saves, follows, reading history)
 
 0.18.0, spec `docs/superpowers/specs/2026-11-26-reader-and-admin-experience-design.md`
@@ -453,7 +484,7 @@ provider. Sign-in changes the session id.
 
 ## Tests
 
-Unit tests sit beside each class; `SsoLoginWiringTest` drives the whole
+Unit tests sit beside each class; `SsoConnectWiringTest` does the same for connecting and the merge; `SsoLoginWiringTest` drives the whole
 start-authorize-callback round trip with a signed ID token.
 Browser ITs: `SsoSignInIT`, against Keycloak 26 in `it-selenium`, at both
 context paths; see `browser-its.md`, "The IT harness cleans up by identity".

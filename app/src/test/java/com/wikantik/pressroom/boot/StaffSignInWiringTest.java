@@ -1,5 +1,12 @@
 package com.wikantik.pressroom.boot;
 
+import static org.mockito.Mockito.mock;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
+import com.wikantik.pressroom.business.comments.CommentService;
+import com.wikantik.pressroom.business.comments.CommentNotifier;
+import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
+import com.wikantik.pressroom.business.reader.ReaderStateService;
+import com.wikantik.pressroom.business.sso.ReaderMerge;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -112,8 +119,8 @@ class StaffSignInWiringTest {
     private static final String LOCKED = "/pressroom-ui/admin-locked.rol";
     private static final String EMAIL = "staff.person@mail.example";
 
-    private static final SsoStubProvider REALMS = new SsoStubProvider();
-    private static boolean staffRealmUp = true;
+    static final SsoStubProvider REALMS = new SsoStubProvider();
+    static boolean staffRealmUp = true;
 
     private static AnnotationConfigWebApplicationContext context;
     private static MockMvc mvc;
@@ -160,7 +167,8 @@ class StaffSignInWiringTest {
     @Configuration
     @EnableWebSecurity
     @EnableWebMvc
-    @Import({SecurityConfig.class, Pages.class, SecuredPage.class, AdminLockedController.class})
+    @Import({SecurityConfig.class, Pages.class, SecuredPage.class, AdminLockedController.class,
+            SsoIdentityStore.class, ReaderStateService.class, ReaderMerge.class})
     static class TestConfig {
 
         private final ClientRegistrationRepository both = id ->
@@ -210,26 +218,39 @@ class StaffSignInWiringTest {
                     StaffSignInWiringTest::identities);
         }
 
+        @Bean(destroyMethod = "")
+        JPAPersistenceStrategy persistenceStrategy() {
+            return TestUtils.persistenceStrategy();
+        }
+
+        @Bean
+        SsoConnections ssoConnections(WebloggerProvider provider, SsoIdentityStore identities, ReaderMerge merge) {
+            CommentService comments = new CommentService(TestUtils.weblogger(), mock(CommentNotifier.class));
+            return new SsoConnections(new SsoSettings("id", "s", SsoTestRegistrations.PROVIDER, "Google"),
+                    new SsoSettings("id", "s", SsoTestRegistrations.STAFF_PROVIDER, ""), provider,
+                    () -> identities, () -> merge, () -> comments);
+        }
+
         @Bean
         UnlockRedirectHandler unlockRedirectHandler(StaffSignIns staff, WebloggerProvider provider) {
             return new UnlockRedirectHandler(staff, provider);
         }
 
         @Bean
-        SsoCeremonyFilter ssoCeremonyFilter(StaffSignIns staff, SessionRights rights, WebloggerProvider provider,
-                ApplicationEventPublisher events) {
+        SsoCeremonyFilter ssoCeremonyFilter(StaffSignIns staff, SsoConnections connections, SessionRights rights,
+                WebloggerProvider provider, ApplicationEventPublisher events) {
             return new SsoCeremonyFilter(both,
                     SsoLogin.oidcManager(REALMS::exchange, REALMS::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
-                    staff, rights, provider, events, Clock.systemUTC());
+                    staff, connections, rights, provider, events, Clock.systemUTC());
         }
 
         @Bean
-        SsoLogin ssoLogin(WebloggerProvider provider, SessionRights rights) {
+        SsoLogin ssoLogin(WebloggerProvider provider, SessionRights rights, SsoConnections connections) {
             return new SsoLogin(SsoTestRegistrations.present(),
                     new PressroomAuthorizationRequestResolver(both, absoluteUrl, provider, "", true),
                     new ReaderOidcUserService(new ReaderAccounts(TestUtils.weblogger(), identities())),
                     new SsoSuccessHandler(provider), new SsoFailureHandler(provider),
-                    new SsoStartFilter(absoluteUrl, both, provider, rights, true),
+                    new SsoStartFilter(absoluteUrl, both, provider, rights, true, connections),
                     REALMS::exchange, REALMS::decoder);
         }
 

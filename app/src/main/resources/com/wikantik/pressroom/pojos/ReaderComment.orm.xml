@@ -49,6 +49,9 @@
                    AND c.status = com.wikantik.pressroom.pojos.ReaderComment.Status.PUBLISHED
                    ORDER BY w.handle</query>
         </named-query>
+        <named-query name="ReaderComment.reassign">
+            <query>UPDATE ReaderComment c SET c.author = ?2 WHERE c.author = ?1</query>
+        </named-query>
         <attributes>
             <id name="id">
                 <column name="id"/>

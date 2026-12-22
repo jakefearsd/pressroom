@@ -16,6 +16,7 @@ import { useWeblogOptions } from '../../api/queries';
 import { useProfile } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
 import { browserStorage, countsMyVisits, setCountMyVisits } from '../../lib/staffDevice';
+import { ConnectedSignIn, SignInResult } from './ConnectedSignIn';
 import { invalidateMe, invalidateProfile } from '../../api/invalidate';
 
 /** Request field -> control id (the JSP's). */
@@ -42,6 +43,7 @@ export function Profile() {
   return (
     <>
       <PageTitle>{t('yourProfile.title')}</PageTitle>
+      <SignInResult />
       {profile.data === undefined || options.data === undefined
         ? (
           <>
@@ -177,6 +179,7 @@ function ProfileForm({ profile, options }: {
         {' '}<Link className="btn btn-secondary" to="/">{t('generic.cancel')}</Link>
       </form>
 
+      <ConnectedSignIn />
       <CountMyVisits />
 
       <p className="mt-4">

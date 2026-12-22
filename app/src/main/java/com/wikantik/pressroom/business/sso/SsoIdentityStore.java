@@ -2,6 +2,7 @@ package com.wikantik.pressroom.business.sso;
 
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.jpa.JPAPersistenceStrategy;
+import com.wikantik.pressroom.pojos.User;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import org.springframework.beans.factory.ObjectProvider;
@@ -9,9 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The SQL of {@code pressroom_sso_identity} (V070): which account each
@@ -32,6 +35,8 @@ public class SsoIdentityStore {
             "DELETE FROM pressroom_sso_identity WHERE user_id = ?1 AND issuer = ?2";
     private static final String MOVE_ALL =
             "UPDATE pressroom_sso_identity SET user_id = ?2 WHERE user_id = ?1";
+    /** Stronger than the share a foreign key takes, so nobody else can add a row that names the account. */
+    private static final String LOCK = "SELECT id FROM pressroom_user WHERE id = ?1 FOR UPDATE";
 
     /** One identity at a provider. */
     public record SsoIdentity(String issuer, String subject) { }
@@ -85,6 +90,28 @@ public class SsoIdentityStore {
     /** Gives every identity of one account to another. */
     public void moveAll(String fromUserId, String toUserId) throws WebloggerException {
         write(query(MOVE_ALL).setParameter(1, fromUserId).setParameter(2, toUserId));
+    }
+
+    /**
+     * Holds these accounts until the unit of work ends, and reads them again as they are now. A write
+     * elsewhere that names one of them (a comment, a save) is either waited for here or waits for this.
+     * Always in one order, so two callers cannot each hold what the other wants.
+     *
+     * @param accounts managed in this unit of work, with no unsaved change
+     * @throws WebloggerException when one of them no longer exists, or on a store problem
+     */
+    public void lockAccounts(User... accounts) throws WebloggerException {
+        List<User> ordered = Stream.of(accounts).sorted(Comparator.comparing(User::getId)).toList();
+        for (User account : ordered) {
+            if (rows(query(LOCK).setParameter(1, account.getId())).isEmpty()) {
+                throw new WebloggerException("the account no longer exists");
+            }
+            try {
+                strategy.get().getEntityManager(true).refresh(account);
+            } catch (PersistenceException e) {
+                throw new WebloggerException("the account could not be read again", e);
+            }
+        }
     }
 
     private static List<?> rows(Query q) throws WebloggerException {

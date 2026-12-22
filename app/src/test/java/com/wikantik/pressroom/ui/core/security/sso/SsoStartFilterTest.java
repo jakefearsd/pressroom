@@ -1,5 +1,8 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import java.util.Optional;
+import com.wikantik.pressroom.WebloggerException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
@@ -335,7 +338,7 @@ class SsoStartFilterTest {
 
     private SsoStartFilter staffFilter(ClientRegistrationRepository repo, boolean staffOn) {
         return new SsoStartFilter(() -> "https://blog.example", repo, provider,
-                new SessionRights(provider, Clock.systemUTC()), staffOn);
+                new SessionRights(provider, Clock.systemUTC()), staffOn, SsoConnections.off(provider));
     }
 
     private static MockHttpServletRequest viaStaff(MockHttpServletRequest request) {
@@ -438,5 +441,39 @@ class SsoStartFilterTest {
             assertEquals("/pressroom-ui/app/x", res.getRedirectedUrl(), signedIn.getClass().getSimpleName());
             assertNull(ceremony(req));
         }
+    }
+
+    // ------------------------------------------------------------- connecting
+
+    private MockHttpServletResponse connect(SsoConnections connections, Authentication signedIn) throws Exception {
+        SecurityContextHolder.setContext(new SecurityContextImpl(signedIn));
+        MockHttpServletRequest req = get("/pressroom", "/pressroom/pressroom-ui/sso/start", "/pressroom/elsewhere");
+        req.setParameter("connect", "1");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        clearInvocations(weblogger);
+        new SsoStartFilter(() -> "https://blog.example", SsoTestRegistrations.both(), provider,
+                new SessionRights(provider, Clock.systemUTC()), true, connections).doFilter(req, res, chain);
+        assertNull(chain.getRequest(), "answered here");
+        verify(weblogger, times(1)).release();
+        return res;
+    }
+
+    /** What is offered to whom is {@code SsoConnectWiringTest}'s; here, each way out and its one release. */
+    @Test
+    void everyWayOutOfConnectingReleasesOnce() throws Exception {
+        SsoConnections offers = mock(SsoConnections.class);
+        Authentication signedIn = new TestingAuthenticationToken("jake", null, "admin");
+
+        assertEquals("/pressroom/pressroom-ui/app/profile", connect(offers, null).getRedirectedUrl());
+
+        when(offers.offerIn(any(), any())).thenReturn(Optional.empty());
+        assertEquals(403, connect(offers, signedIn).getStatus());
+
+        when(offers.offerIn(any(), any())).thenReturn(Optional.of(SsoConnections.Kind.STAFF));
+        assertEquals("/pressroom/pressroom-ui/sso/authorize/internal", connect(offers, signedIn).getRedirectedUrl());
+
+        when(offers.offerIn(any(), any())).thenThrow(new WebloggerException("store down"));
+        assertEquals("/pressroom/pressroom-ui/app/profile?signin=failed", connect(offers, signedIn).getRedirectedUrl());
     }
 }

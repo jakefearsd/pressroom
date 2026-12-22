@@ -12,6 +12,7 @@ fakeServer();
 beforeEach(() => {
   server.use(
     http.get(`${API}/me/profile`, () => HttpResponse.json(profile)),
+    http.get(`${API}/me/sign-ins`, () => HttpResponse.json({ offered: null, label: null, connected: false })),
     http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ themes: [],
       locales: [{ id: 'en_US', name: 'English (United States)' }, { id: 'de', name: 'German' }], timeZones: ['Europe/London', 'UTC'] }))
   );

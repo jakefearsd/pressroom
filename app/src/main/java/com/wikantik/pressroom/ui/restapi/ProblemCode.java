@@ -579,6 +579,10 @@ public enum ProblemCode {
     PASSWORD_TOO_SHORT("password.tooShort", ProblemType.INVALID_REQUEST, 1),
     /** The current password sent to change one is not the signed-in account's. */
     PROFILE_CURRENT_PASSWORD_WRONG("profile.currentPasswordWrong", ProblemType.INVALID_REQUEST, 0),
+    /** Connecting and disconnecting a sign-in take a session that signed in with the account's password. */
+    SIGN_IN_PASSWORD_REQUIRED("signIn.passwordRequired", ProblemType.FORBIDDEN, 0),
+    /** {@code kind} names no sign-in this site has. */
+    SIGN_IN_NOT_FOUND("signIn.notFound", ProblemType.NOT_FOUND, 0),
     /** A single-sign-on account must never hold the administrator role. */
     USER_SSO_ADMIN("user.ssoAdmin", ProblemType.INVALID_REQUEST, 0),
     /** An administrator tried to disable their own account. */

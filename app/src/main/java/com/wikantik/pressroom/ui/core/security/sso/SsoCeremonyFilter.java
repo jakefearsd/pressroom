@@ -11,6 +11,8 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URL;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -50,10 +52,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Finishes the round trips that are not an ordinary public sign-in ({@link SsoCeremony}): the staff
- * realm's callback always, and the public one only while the session is connecting an identity.
+ * realm's callback always, and the public one only for a request made to connect an identity
+ * ({@link SsoConnections}): Spring's sign-in would replace the password session with the provider's.
  *
  * <p>Not a second {@code oauth2Login()}: Spring's sign-in filter replaces the session's sign-in on
- * success and drops the request's on failure. An unlock must do neither. Here only a staff sign-in ever
+ * success and drops the request's on failure. An unlock and a connection must do neither. Here only a staff sign-in ever
  * writes the stored sign-in, and only once everything has been checked; any failure, of any kind, leaves
  * the session as it was, less the ceremony it used up.
  *
@@ -80,6 +83,9 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     private static final Set<String> NOT_NOW =
             Set.of(OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE, OAuth2ErrorCodes.SERVER_ERROR);
 
+    /** How long ago the person may have signed in at the provider to connect: the round trip, no more. */
+    private static final Duration FRESH = Duration.ofMinutes(5);
+
     private final HttpSessionOAuth2AuthorizationRequestRepository requests =
             new HttpSessionOAuth2AuthorizationRequestRepository();
     private final CsrfAuthenticationStrategy newCsrfToken =
@@ -89,6 +95,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     private final ClientRegistrationRepository registrations;
     private final AuthenticationManager tokens;
     private final StaffSignIns staff;
+    private final SsoConnections connections;
     private final SessionRights rights;
     private final WebloggerProvider webloggerProvider;
     private final ApplicationEventPublisher events;
@@ -98,17 +105,19 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
      * @param registrations     both providers' registrations
      * @param tokens            exchanges the code and checks the ID token ({@link SsoLogin#oidcManager})
      * @param staff             whom the staff realm vouches for
+     * @param connections       connects an identity to a password account
      * @param rights            whether the session is limited
      * @param webloggerProvider answers "is the tier up?" for the release on the way out
      * @param events            told of a staff sign-in, as of every other sign-in
-     * @param clock             dates an unlock
+     * @param clock             dates an unlock, and tells how long ago a person signed in
      */
     public SsoCeremonyFilter(ClientRegistrationRepository registrations, AuthenticationManager tokens,
-            StaffSignIns staff, SessionRights rights, WebloggerProvider webloggerProvider,
-            ApplicationEventPublisher events, Clock clock) {
+            StaffSignIns staff, SsoConnections connections, SessionRights rights,
+            WebloggerProvider webloggerProvider, ApplicationEventPublisher events, Clock clock) {
         this.registrations = registrations;
         this.tokens = tokens;
         this.staff = staff;
+        this.connections = connections;
         this.rights = rights;
         this.webloggerProvider = webloggerProvider;
         this.events = events;
@@ -122,10 +131,8 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         }
         return switch (SsoPaths.pathWithinApplication(request)) {
             case SsoPaths.STAFF_CALLBACK -> !staff.enabled();
-            case SsoPaths.CALLBACK -> {
-                SsoCeremony ceremony = ceremony(request.getSession(false));
-                yield ceremony == null || ceremony.kind() != SsoCeremony.Kind.CONNECT;
-            }
+            case SsoPaths.CALLBACK -> !isConnecting(ceremony(request.getSession(false)),
+                    requests.loadAuthorizationRequest(request));
             default -> true;
         };
     }
@@ -134,7 +141,8 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
     @SuppressFBWarnings(
             value = "UNVALIDATED_REDIRECT",
             justification = "The target is the login page or the locked page with a fixed code, the context "
-                    + "root, or a return path ReturnPaths.sanitize has confined to a path under the context.")
+                    + "root, Profile with a fixed result, or a return path ReturnPaths.sanitize has confined to a path "
+                    + "under the context.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         try {
@@ -153,14 +161,14 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
                 ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID;
         if (ceremony == null || sent == null
                 || ceremony.state() == null || !ceremony.state().equals(sent.getState())
+                || !registrationId.equals(ceremony.registrationId())
                 || !registrationId.equals(sent.getAttribute(OAuth2ParameterNames.REGISTRATION_ID))) {
-            return stray(request, ceremony);
+            return isConnecting(ceremony, sent) ? connectFailed(request, "no matching request") : stray(request, ceremony);
         }
         requests.removeAuthorizationRequest(request, response);
         session.removeAttribute(SsoCeremony.SESSION_ATTRIBUTE);
         try {
-            finish(ceremony, sent, request, response);
-            return ReturnPaths.sanitize(ceremony.returnPath(), request.getContextPath());
+            return finish(ceremony, sent, request, response);
         } catch (ReaderSignInRefused | WebloggerException | RuntimeException ex) {
             return refused(request, ceremony, ex);
         }
@@ -168,13 +176,42 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
 
     // ------------------------------------------------------------------ the ceremonies
 
-    private void finish(SsoCeremony ceremony, OAuth2AuthorizationRequest sent, HttpServletRequest request,
+    /** @return where the browser goes next */
+    private String finish(SsoCeremony ceremony, OAuth2AuthorizationRequest sent, HttpServletRequest request,
             HttpServletResponse response) throws ReaderSignInRefused, WebloggerException {
         switch (ceremony.kind()) {
             case UNLOCK -> unlock(request, ceremony, person(request, sent));
             case STAFF_SIGN_IN -> signIn(request, response, person(request, sent));
-            // Connecting an identity to a password account: nothing starts one yet.
-            case CONNECT -> throw new ReaderSignInRefused("connecting is not offered");
+            case CONNECT -> {
+                return SsoPaths.connectEnded(request.getContextPath(), connect(request, ceremony, sent));
+            }
+        }
+        return ReturnPaths.sanitize(ceremony.returnPath(), request.getContextPath());
+    }
+
+    /** Connects whoever came back to the account signed in. The session is the same afterwards, to the letter. */
+    private String connect(HttpServletRequest request, SsoCeremony ceremony, OAuth2AuthorizationRequest sent)
+            throws ReaderSignInRefused, WebloggerException {
+        Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
+        requireSamePerson(signedIn, ceremony);
+        if (!SsoConnections.isPasswordSession(signedIn)) {
+            throw new ReaderSignInRefused("not a password session");
+        }
+        OidcUser person = person(request, sent);
+        Instant signedInThere = person.getIdToken().getAuthenticatedAt();
+        if (signedInThere != null && signedInThere.isBefore(clock.instant().minus(FRESH))) {
+            throw new ReaderSignInRefused("not a fresh sign-in");
+        }
+        SsoConnections.Kind kind = SsoSettings.STAFF_ID.equals(ceremony.registrationId())
+                ? SsoConnections.Kind.STAFF : SsoConnections.Kind.PUBLIC;
+        String result = connections.connect(signedIn, request.getSession(false), kind, claims(person)).code();
+        log.info("Connect: {} connected a sign-in ({})", ceremony.userName(), result);
+        return result;
+    }
+
+    private static void requireSamePerson(Authentication signedIn, SsoCeremony ceremony) throws ReaderSignInRefused {
+        if (signedIn == null || !signedIn.getName().equals(ceremony.userName())) {
+            throw new ReaderSignInRefused("the session changed hands");
         }
     }
 
@@ -183,9 +220,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
             throws ReaderSignInRefused, WebloggerException {
         Authentication signedIn = SecurityContextHolder.getContext().getAuthentication();
         String userName = ceremony.userName();
-        if (signedIn == null || !signedIn.getName().equals(userName)) {
-            throw new ReaderSignInRefused("the session changed hands");
-        }
+        requireSamePerson(signedIn, ceremony);
         staff.requireMayUnlock(userName, claims(person));
         HttpSession session = request.getSession();
         session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, unlockOf(userName, person));
@@ -276,7 +311,25 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
                 : root;
     }
 
+    /** Whether this is about connecting: by the ceremony, or by a request that outlived its own. */
+    private static boolean isConnecting(SsoCeremony ceremony, OAuth2AuthorizationRequest sent) {
+        return ceremony != null && ceremony.kind() == SsoCeremony.Kind.CONNECT
+                || sent != null && sent.getAttribute(PressroomAuthorizationRequestResolver.CONNECTING) != null;
+    }
+
+    private static String connectFailed(HttpServletRequest request, String reason) {
+        log.warn("Connect refused or failed: {} ({})", SsoPaths.CONNECT_FAILED, reason);
+        return SsoPaths.connectEnded(request.getContextPath(), SsoPaths.CONNECT_FAILED);
+    }
+
     private static String refused(HttpServletRequest request, SsoCeremony ceremony, Exception ex) {
+        if (ceremony.kind() == SsoCeremony.Kind.CONNECT) {
+            if (ex instanceof ReaderSignInRefused refused && SsoConnections.TAKEN.equals(refused.reason())) {
+                log.warn("Connect refused or failed: {}", SsoPaths.CONNECT_TAKEN);
+                return SsoPaths.connectEnded(request.getContextPath(), SsoPaths.CONNECT_TAKEN);
+            }
+            return connectFailed(request, SsoFailureHandler.reason(ex));
+        }
         String code = code(ex);
         log.warn("Staff sign-in refused or failed: {} ({})", code, SsoFailureHandler.reason(ex));
         if (ceremony.kind() != SsoCeremony.Kind.UNLOCK) {

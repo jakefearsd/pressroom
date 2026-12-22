@@ -63,7 +63,7 @@ import org.springframework.stereotype.Component;
  *       stays, and shows again once it is visible.</li>
  *   <li>Saves and follows are idempotent; a read is an upsert of its time,
  *       and a reader's history keeps the newest {@value #HISTORY_CAP}.</li>
- *   <li>Each write commits at once. Deleting an account, entry or weblog
+ *   <li>Each write commits at once, but for {@link #moveAll}. Deleting an account, entry or weblog
  *       removes its rows by the database's cascade (V056).</li>
  *   <li>Writes are rate limited per account ({@link #admitWrite}).</li>
  *   <li>A newsletter subscribe goes to listmonk with the account's own email
@@ -274,6 +274,17 @@ public class ReaderStateService {
         store.clearReads(user.getId());
         weblogger.flush();
         log.info("reading history cleared for {}", user.getUserName());
+    }
+
+    // ------------------------------------------------------------- two accounts of one person
+
+    /**
+     * Moves one account's saves, follows and history to another, in the caller's transaction (every
+     * other write here commits at once). What both have is kept once, a read with its later time, and
+     * the history then keeps its newest {@value #HISTORY_CAP}.
+     */
+    public void moveAll(User from, User to) throws WebloggerException {
+        store.moveAll(from.getId(), to.getId(), HISTORY_CAP);
     }
 
     // ------------------------------------------------------------- lists

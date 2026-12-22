@@ -87,6 +87,16 @@ final class ReaderStore {
             + " ORDER BY read_at DESC, entry_id OFFSET ?3)";
     private static final String CLEAR = "DELETE FROM pressroom_reader_read WHERE user_id = ?1";
 
+    private static final String COPY_SAVES = "INSERT INTO pressroom_reader_save (user_id, entry_id, created)"
+            + " SELECT ?2, entry_id, created FROM pressroom_reader_save WHERE user_id = ?1 ON CONFLICT DO NOTHING";
+    private static final String COPY_FOLLOWS = "INSERT INTO pressroom_reader_follow (user_id, weblog_id, created)"
+            + " SELECT ?2, weblog_id, created FROM pressroom_reader_follow WHERE user_id = ?1 ON CONFLICT DO NOTHING";
+    private static final String COPY_READS = "INSERT INTO pressroom_reader_read AS kept (user_id, entry_id, read_at)"
+            + " SELECT ?2, entry_id, read_at FROM pressroom_reader_read WHERE user_id = ?1"
+            + " ON CONFLICT (user_id, entry_id) DO UPDATE SET read_at = GREATEST(kept.read_at, EXCLUDED.read_at)";
+    private static final String CLEAR_SAVES = "DELETE FROM pressroom_reader_save WHERE user_id = ?1";
+    private static final String CLEAR_FOLLOWS = "DELETE FROM pressroom_reader_follow WHERE user_id = ?1";
+
     private final Supplier<JPAPersistenceStrategy> strategy;
 
     ReaderStore(Supplier<JPAPersistenceStrategy> strategy) {
@@ -147,7 +157,22 @@ final class ReaderStore {
     /** Upserts the read, then keeps only the newest {@code keep} of this reader's. */
     void read(String userId, String entryId, Instant at, int keep) throws WebloggerException {
         write(query(READ).setParameter(1, userId).setParameter(2, entryId).setParameter(3, Timestamp.from(at)));
+        trim(userId, keep);
+    }
+
+    private void trim(String userId, int keep) throws WebloggerException {
         write(query(TRIM).setParameter(1, userId).setParameter(2, userId).setParameter(3, keep));
+    }
+
+    /** Moves every row of one reader to another; where both have one, one stays, a read with its later time. */
+    void moveAll(String fromUserId, String toUserId, int keep) throws WebloggerException {
+        for (String copy : List.of(COPY_SAVES, COPY_FOLLOWS, COPY_READS)) {
+            write(query(copy).setParameter(1, fromUserId).setParameter(2, toUserId));
+        }
+        for (String clear : List.of(CLEAR_SAVES, CLEAR_FOLLOWS, CLEAR)) {
+            write(query(clear).setParameter(1, fromUserId));
+        }
+        trim(toUserId, keep);
     }
 
     void clearReads(String userId) throws WebloggerException {

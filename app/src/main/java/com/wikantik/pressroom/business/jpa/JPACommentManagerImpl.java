@@ -91,6 +91,13 @@ public class JPACommentManagerImpl implements CommentManager {
         removeAll(doomed);
     }
 
+    @Override
+    public void reassignComments(User from, User to) throws WebloggerException {
+        // A bulk update, not setAuthor on each: it reaches a comment committed since the list was read,
+        // and EclipseLink drops the class from the shared cache when it commits.
+        strategy.getNamedUpdate("ReaderComment.reassign").setParameter(1, from).setParameter(2, to).executeUpdate();
+    }
+
     /** Replies first, each unhooked from its parent, so no cached parent keeps pointing at a removed row. */
     private void removeAll(Set<ReaderComment> doomed) throws WebloggerException {
         for (ReaderComment c : doomed) {

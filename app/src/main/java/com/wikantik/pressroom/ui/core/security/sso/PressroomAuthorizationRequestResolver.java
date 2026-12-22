@@ -42,6 +42,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  */
 public class PressroomAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 
+    /** Marks a request made while a sign-in is being connected, which must never sign anybody in. */
+    static final String CONNECTING = "pressroom.connecting";
+
     private static final String IDP_HINT = "kc_idp_hint";
 
     private final OAuth2AuthorizationRequestResolver toPublic;
@@ -103,17 +106,38 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
             return null;
         }
         OAuth2AuthorizationRequest sent = (staff ? toStaff : toPublic).resolve(request, clientRegistrationId);
-        if (sent != null) {
-            tieCeremony(request.getSession(false), clientRegistrationId, sent.getState());
-        }
-        return releasedIfAnswered(sent);
+        return releasedIfAnswered(sent == null ? null : forCeremony(request.getSession(false), clientRegistrationId, sent));
     }
 
-    /** The ceremony this request is made for can be finished by it and by no other ({@link SsoCeremonyFilter}). */
-    private static void tieCeremony(HttpSession session, String registrationId, String state) {
-        if (session != null && session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE) instanceof SsoCeremony held) {
-            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, held.tiedTo(registrationId, state));
+    /**
+     * The ceremony this request is made for can be finished by it and by no other ({@link SsoCeremonyFilter}).
+     *
+     * @return the request to send: while something is being connected, one that asks for a fresh sign-in
+     */
+    private static OAuth2AuthorizationRequest forCeremony(HttpSession session, String registrationId,
+            OAuth2AuthorizationRequest sent) {
+        if (session == null || !(session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE) instanceof SsoCeremony held)) {
+            return sent;
         }
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, held.tiedTo(registrationId, sent.getState()));
+        return held.kind() == SsoCeremony.Kind.CONNECT ? freshSignIn(sent) : sent;
+    }
+
+    /**
+     * Whoever connects shows who they are now: an open session at the provider may be someone else's.
+     * Google has no {@code prompt=login}; choosing the account is the most it can be asked for.
+     */
+    private static OAuth2AuthorizationRequest freshSignIn(OAuth2AuthorizationRequest sent) {
+        boolean google = sent.getAuthorizationUri().startsWith(ReaderClaims.GOOGLE_ISSUER + "/");
+        return OAuth2AuthorizationRequest.from(sent)
+                .attributes(attributes -> attributes.put(CONNECTING, true))
+                .additionalParameters(parameters -> {
+                    parameters.put("prompt", google ? "select_account" : "login");
+                    if (!google) {
+                        parameters.put("max_age", "0");
+                    }
+                })
+                .build();
     }
 
     /** A returned request ends this request in the security chain, so its persistence session goes now. */

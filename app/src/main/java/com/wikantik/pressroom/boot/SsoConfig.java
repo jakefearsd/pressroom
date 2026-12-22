@@ -1,6 +1,8 @@
 package com.wikantik.pressroom.boot;
 
 import com.wikantik.pressroom.business.WebloggerProvider;
+import com.wikantik.pressroom.business.comments.CommentService;
+import com.wikantik.pressroom.business.sso.ReaderMerge;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.ui.core.security.sso.LazyOidcClientRegistrationRepository;
@@ -10,6 +12,7 @@ import com.wikantik.pressroom.ui.core.security.sso.ReaderOidcUserService;
 import com.wikantik.pressroom.ui.core.security.sso.PressroomAuthorizationRequestResolver;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
@@ -55,6 +58,15 @@ public class SsoConfig {
     @Bean
     public SsoSettings ssoSettings() {
         return SsoSettings.fromConfig();
+    }
+
+    /** Always there, as {@link #ssoSettings}: the Profile screen asks it, and with SSO off it offers nothing. */
+    @Bean
+    public SsoConnections ssoConnections(SsoSettings settings, WebloggerProvider webloggerProvider,
+            ObjectProvider<SsoIdentityStore> identities, ObjectProvider<ReaderMerge> merge,
+            ObjectProvider<CommentService> comments) {
+        return new SsoConnections(settings, SsoSettings.staffFromConfig(), webloggerProvider, identities::getObject,
+                merge::getObject, comments::getObject);
     }
 
     /**
@@ -127,11 +139,11 @@ public class SsoConfig {
         @Bean
         SsoCeremonyFilter ssoCeremonyFilter(LazyOidcClientRegistrationRepository registrations,
                 @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations,
-                StaffSignIns staffSignIns, SessionRights ssoSessionRights, WebloggerProvider webloggerProvider,
-                ApplicationEventPublisher events) {
+                StaffSignIns staffSignIns, SsoConnections ssoConnections, SessionRights ssoSessionRights,
+                WebloggerProvider webloggerProvider, ApplicationEventPublisher events) {
             return new SsoCeremonyFilter(both(registrations, staffRegistrations),
                     SsoLogin.oidcManager(null, null, SsoCeremonyFilter.ID_TOKEN_ONLY), staffSignIns,
-                    ssoSessionRights, webloggerProvider, events, Clock.systemUTC());
+                    ssoConnections, ssoSessionRights, webloggerProvider, events, Clock.systemUTC());
         }
 
         /** As {@link #ssoStartFilterRegistration}: this one too runs inside the UI security chain only. */
@@ -176,9 +188,10 @@ public class SsoConfig {
         @Bean
         SsoStartFilter ssoStartFilter(LazyOidcClientRegistrationRepository registrations,
                 @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations,
-                StaffSignIns staffSignIns, SessionRights ssoSessionRights, WebloggerProvider webloggerProvider) {
+                StaffSignIns staffSignIns, SsoConnections ssoConnections, SessionRights ssoSessionRights,
+                WebloggerProvider webloggerProvider) {
             return new SsoStartFilter(SsoConfig::configuredAbsoluteUrl, both(registrations, staffRegistrations),
-                    webloggerProvider, ssoSessionRights, staffSignIns.enabled());
+                    webloggerProvider, ssoSessionRights, staffSignIns.enabled(), ssoConnections);
         }
 
         /**

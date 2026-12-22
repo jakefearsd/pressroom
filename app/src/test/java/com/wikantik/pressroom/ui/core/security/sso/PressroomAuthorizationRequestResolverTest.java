@@ -1,5 +1,7 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import java.util.Map;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.mock.web.MockHttpSession;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -214,16 +216,56 @@ class PressroomAuthorizationRequestResolverTest {
         assertEquals(tied, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
     }
 
-    /** Task 4 connects at either realm. */
+    /** Which of the two was decided at the start; the browser's choice of address does not change it. */
     @Test
-    void connectingIsTiedToARequestToEitherRealm() {
+    void connectingIsTiedToARequestToItsOwnRealmOnly() {
         for (String realm : new String[] {"oidc", "internal"}) {
             MockHttpSession session = new MockHttpSession();
-            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
-                    new SsoCeremony(SsoCeremony.Kind.CONNECT, "jake", "/a"));
+            SsoCeremony connecting = SsoCeremony.connect(realm, "jake", "/a");
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, connecting);
+            authorize(session, "oidc".equals(realm) ? "internal" : "oidc");
+            assertEquals(connecting, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
             String state = authorize(session, realm).getState();
-            assertEquals(state, ((SsoCeremony) session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE)).state());
+            assertEquals(connecting.sentWith(state), session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE));
         }
+    }
+
+    @Test
+    void onlyConnectingAsksForAFreshSignIn() {
+        for (String realm : new String[] {"oidc", "internal"}) {
+            MockHttpSession session = new MockHttpSession();
+            Map<String, Object> ordinary = authorize(session, realm).getAdditionalParameters();
+            assertFalse(ordinary.containsKey("prompt") || ordinary.containsKey("max_age"), realm);
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
+                    new SsoCeremony(SsoCeremony.Kind.UNLOCK, "jake", "/a"));
+            assertFalse(authorize(session, realm).getAdditionalParameters().containsKey("prompt"), realm);
+
+            session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, SsoCeremony.connect(realm, "jake", "/a"));
+            OAuth2AuthorizationRequest sent = authorize(session, realm);
+            assertEquals("login", sent.getAdditionalParameters().get("prompt"));
+            assertEquals("0", sent.getAdditionalParameters().get("max_age"));
+            assertTrue(sent.getAuthorizationRequestUri().contains("prompt=login"), sent.getAuthorizationRequestUri());
+            assertTrue(sent.getAdditionalParameters().containsKey("code_challenge"), "PKCE is kept");
+            assertNotNull(sent.getAttribute("code_verifier"));
+            assertNotNull(sent.getAttribute("nonce"));
+        }
+    }
+
+    /** Google knows no {@code prompt=login} and answers it with an error page. */
+    @Test
+    void googleItselfIsAskedToOfferItsAccounts() {
+        ClientRegistration google = ClientRegistration.withClientRegistration(SsoTestRegistrations.registration())
+                .authorizationUri("https://accounts.google.com/o/oauth2/v2/auth").build();
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, SsoCeremony.connect("oidc", "jake", "/a"));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/oidc");
+        request.setSession(session);
+
+        Map<String, Object> sent = new PressroomAuthorizationRequestResolver(id -> google,
+                () -> "https://blog.example", provider, "", true).resolve(request).getAdditionalParameters();
+
+        assertEquals("select_account", sent.get("prompt"));
+        assertFalse(sent.containsKey("max_age"));
     }
 
     private OAuth2AuthorizationRequest authorize(MockHttpSession session, String realm) {

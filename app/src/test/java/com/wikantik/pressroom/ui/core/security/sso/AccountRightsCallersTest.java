@@ -54,6 +54,7 @@ class AccountRightsCallersTest {
             entry("business/CommentingAccounts", gate("asks for comment, which a limited session keeps")),
             entry("business/comments/DisplayNames",
                     gate("lets a member keep the name it has; a reader may set its own name too")),
+            entry("business/sso/ReaderMerge", gate("refuses a merge because the account is a weblog's member")),
             entry("ui/controllers/core/AccountController",
                     gate("refuses deletion because the account is a member's or an administrator's")),
             entry("ui/controllers/AgentAccounts", gate(API)),

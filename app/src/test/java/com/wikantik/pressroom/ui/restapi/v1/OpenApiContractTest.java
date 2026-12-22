@@ -15,6 +15,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.comments.CommentService;
+import com.wikantik.pressroom.ui.core.security.sso.SsoConnections;
 import com.wikantik.pressroom.business.fetch.RemoteImageFetcher;
 import com.wikantik.pressroom.ui.restapi.ApiDocumentCustomizer;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
@@ -113,7 +114,7 @@ class OpenApiContractTest {
             "stylesheetGet", "stylesheetSave", "stylesheetCopyFromShared", "stylesheetRevert", "stylesheetDelete",
             "submissionsList", "submissionsDelete", "submissionsMarkRead", "weblogsDelete",
             "agentsList", "agentsCreate", "agentsGet", "agentsUpdate", "agentsMintToken", "agentsRevokeToken",
-            "siteTokensList", "siteTokensRevoke", "meProfileUpdate", "mePasswordChange",
+            "siteTokensList", "siteTokensRevoke", "meProfileUpdate", "mePasswordChange", "meSignInsGet", "meSignInsDelete",
             "userWeblogsGrant", "userWeblogsChange", "userWeblogsRemove", "siteThemeGet", "siteThemeSet");
 
     /**
@@ -156,6 +157,11 @@ class OpenApiContractTest {
         @Bean
         RemoteImageFetcher remoteImageFetcher() {
             return mock(RemoteImageFetcher.class);
+        }
+
+        @Bean
+        SsoConnections ssoConnections() {
+            return mock(SsoConnections.class);
         }
 
         @Bean

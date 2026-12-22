@@ -89,6 +89,7 @@ export const invalidateWeblogList = (qc: QueryClient) => Promise.all([
 ]);
 
 export const invalidateProfile = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['profile'] });
+export const invalidateSignIns = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['signIns'] });
 export const invalidateMyTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['myTokens'] });
 export const invalidateUsers = (qc: QueryClient) => Promise.all([
   qc.invalidateQueries({ queryKey: ['users'] }),

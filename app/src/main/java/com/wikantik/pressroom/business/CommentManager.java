@@ -117,4 +117,10 @@ public interface CommentManager {
 
     /** Remove every comment by this author and every reply to one, so the persistence context stays in step. */
     void removeCommentsByAuthor(User author) throws WebloggerException;
+
+    /**
+     * Makes {@code to} the author of every comment by {@code from}, whatever its status. The comments
+     * cached before are read again once the unit of work commits.
+     */
+    void reassignComments(User from, User to) throws WebloggerException;
 }

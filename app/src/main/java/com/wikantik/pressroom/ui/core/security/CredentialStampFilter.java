@@ -99,6 +99,15 @@ public class CredentialStampFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * Whether the session was stamped as {@code user}'s and the password has not changed since: for a
+     * filter that runs before this one and acts on the session itself. No stamp is no.
+     */
+    public static boolean isCurrent(HttpSession session, User user) {
+        return session != null && user.getUserName().equals(session.getAttribute(OWNER_ATTRIBUTE))
+                && stampOf(user).equals(session.getAttribute(SESSION_ATTRIBUTE));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

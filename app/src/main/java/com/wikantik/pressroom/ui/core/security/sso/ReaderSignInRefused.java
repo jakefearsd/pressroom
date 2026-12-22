@@ -9,7 +9,12 @@ public class ReaderSignInRefused extends Exception {
 
     /** @param reason a short code or phrase; never carries an email address */
     public ReaderSignInRefused(String reason) {
-        super(reason);
+        this(reason, null);
+    }
+
+    /** @param cause what made it refuse, or null */
+    ReaderSignInRefused(String reason, Throwable cause) {
+        super(reason, cause);
         this.reason = reason;
     }
 
