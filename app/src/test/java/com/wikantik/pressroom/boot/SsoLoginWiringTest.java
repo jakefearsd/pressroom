@@ -197,8 +197,9 @@ class SsoLoginWiringTest {
     // ------------------------------------------------------------ criterion 1
 
     @Test
-    void ssoOffAnswers404OnAllThreePaths() throws Exception {
-        for (String p : List.of("/pressroom-ui/sso/start", "/pressroom-ui/sso/authorize/oidc", "/pressroom-ui/sso/callback")) {
+    void ssoOffAnswers404OnAllItsPaths() throws Exception {
+        for (String p : List.of("/pressroom-ui/sso/start", "/pressroom-ui/sso/authorize/oidc", "/pressroom-ui/sso/callback",
+                "/pressroom-ui/sso/signed-out")) {
             offMvc.perform(get(p)).andExpect(status().isNotFound());
         }
     }

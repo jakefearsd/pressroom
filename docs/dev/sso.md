@@ -43,8 +43,8 @@ screen) or `PRESSROOM_SITE_ABSOLUTEURL` (`SsoConfig.configuredAbsoluteUrl`, via
 the value `InitFilter` latches from the first request: a visitor on
 `http://blog-host.lan:8080` would produce a callback the provider refuses.
 
-Sign-out is the existing `logout.rol`; the provider session stays. There is
-no remember-me for SSO sign-ins.
+Sign-out is `logout.rol` ("Signing out", below). There is no remember-me for
+SSO sign-ins.
 
 **Return path for both kinds of sign-in** (2026-11-24). `login.rol?return=`
 (added by the page's Sign in link, `docs/dev/discovery.md`) puts a path that
@@ -353,6 +353,26 @@ account with a password. `SsoConnections` holds the rules; `start?connect=1` ask
   it for one keeps it for both. `disconnectsStaff` in the API has Profile say so before the confirmation.
 - **The log** (`pressroom.sso`) names the username of a connect and a disconnect, and both usernames of a merge.
 - The result is `profile?signin=connected|merged|taken|failed`; the screen reads it once and removes it.
+
+## Signing out
+
+`logout.rol` (`RedirectController`) ends the session here first (`LocalSignOut`), then sends the browser through the
+`end_session_endpoint` of each realm the session used, staff before public, and to the login page (`SsoSignOut`).
+A password session, or one on Google directly (Google has no such endpoint), goes straight to the login page.
+
+- **What is recorded decides, not what still counts.** The staff token comes from `SsoUnlock`, expired or not; the
+  public one from the stored sign-in (`StoredSignIn`, never the request's `LimitedAuthentication`), or from
+  `SsoSignOut.PUBLIC_ID_TOKEN` when a staff or password sign-in replaced it in the same session.
+- **It never waits for a provider.** Only a registration discovered already is used
+  (`LazyOidcClientRegistrationRepository.known`); a realm that is unknown, or an address that cannot be built, is
+  skipped with a WARN naming the exception's class. With the realm down the browser ends at its error page, already
+  signed out here.
+- **The way back is `/pressroom-ui/sso/signed-out`** (`SsoSignedOutFilter`), an exact address each client must allow
+  after sign-out. The second address waits in the fresh anonymous session, used once. The path reads no parameter, so
+  it is no open redirect.
+- **An address carries `id_token_hint`**: never log one. Those redirects are `no-store` and `no-referrer`. With a
+  Keycloak ID token of 1 to 2 KB the address stays far below the 8 KB that common proxies allow; more claims in the ID
+  token eat into that.
 
 ## Reader state (saves, follows, reading history)
 

@@ -25,14 +25,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 import org.apache.commons.lang3.StringUtils;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.comments.CommentRules;
@@ -50,11 +47,9 @@ import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.view.EntryListView;
 import com.wikantik.pressroom.ui.core.PressroomLoginSessionManager;
-import com.wikantik.pressroom.ui.core.PressroomSession;
+import com.wikantik.pressroom.ui.core.security.LocalSignOut;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -391,28 +386,10 @@ public class AccountController extends BaseController {
         comments.expireAll(shown);
     }
 
-    /**
-     * Signs the browser out, as {@code logout-redirect.jsp} does: the session
-     * goes, the security context is cleared, and any remember-me cookie is
-     * cancelled so that it cannot try to sign the deleted account back in.
-     */
-    @SuppressFBWarnings(
-            value = {"HTTPONLY_COOKIE", "INSECURE_COOKIE"},
-            justification = "This cookie only cancels the remember-me cookie: no value and Max-Age 0, so "
-                    + "the browser deletes it and holds nothing a script or a plain-http hop could read.")
+    /** Signs the browser out ({@link LocalSignOut}), so that no cookie tries to sign the deleted account back in. */
     private static void endSession(HttpServletRequest request, HttpServletResponse response, String userName) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.removeAttribute(PressroomSession.PRESSROOM_SESSION);
-            session.invalidate();
-        }
-        SecurityContextHolder.clearContext();
+        LocalSignOut.end(request, response);
         PressroomLoginSessionManager.getInstance().invalidate(userName);
-        Cookie cancel = new Cookie(TokenBasedRememberMeServices.SPRING_SECURITY_REMEMBER_ME_COOKIE_KEY, null);
-        String contextPath = request.getContextPath();
-        cancel.setPath(contextPath == null || contextPath.isEmpty() ? "/" : contextPath);
-        cancel.setMaxAge(0);
-        response.addCookie(cancel);
     }
 
     // ------------------------------------------------------------- the model

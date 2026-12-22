@@ -19,14 +19,37 @@ package com.wikantik.pressroom.ui.controllers.core;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
+import com.wikantik.pressroom.ui.core.security.sso.SsoUnlock;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -41,16 +64,143 @@ class RedirectControllerTest {
 
     private static final Path WEBAPP = findWebapp();
 
-    private final RedirectController controller = new RedirectController();
+    private static final String LOGIN = "/pressroom/pressroom-ui/login.rol";
+
+    private final RedirectController controller = signingOutWith(null);
+    private final MockHttpSession session = new MockHttpSession();
+    private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/pressroom/pressroom-ui/logout.rol");
+    private final MockHttpServletResponse response = new MockHttpServletResponse();
+
+    /** @param signOut the sign-in providers' sign-out, or null for single sign-on off */
+    private static RedirectController signingOutWith(SsoSignOut signOut) {
+        StaticListableBeanFactory beans = new StaticListableBeanFactory();
+        if (signOut != null) {
+            beans.addBean("signOut", signOut);
+        }
+        return new RedirectController(beans.getBeanProvider(SsoSignOut.class));
+    }
+
+    private static SsoSignOut bothRealms() {
+        return new SsoSignOut(SsoTestRegistrations.both(), () -> "https://blog.example/pressroom");
+    }
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /** A request of a session that signed in as {@code signedIn}, running under {@code now}. */
+    private void signedIn(Authentication signedIn, Authentication now) {
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(signedIn));
+        SecurityContextHolder.setContext(new SecurityContextImpl(now));
+        request.setContextPath("/pressroom");
+        request.setSession(session);
+    }
+
+    private void unlocked() {
+        session.setAttribute(SsoUnlock.SESSION_ATTRIBUTE, new SsoUnlock("boss", Instant.now(), "staff.token", "sid"));
+    }
+
+    /** What signing out does whoever signs out: the session and the remember-me cookie are gone. */
+    private void assertEndedHere() {
+        assertTrue(session.isInvalid());
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        Cookie cancelled = response.getCookie("remember-me");
+        assertNotNull(cancelled);
+        assertEquals(0, cancelled.getMaxAge());
+        assertEquals("/pressroom", cancelled.getPath());
+        assertTrue(cancelled.getValue() == null || cancelled.getValue().isEmpty());
+    }
+
+    private void assertSignsOutAsToday(SsoSignOut signOut) throws Exception {
+        signingOutWith(signOut).logout(request, response);
+
+        assertEndedHere();
+        assertEquals(LOGIN, response.getRedirectedUrl());
+        assertNull(response.getHeader("Referrer-Policy"));
+        assertNull(request.getSession(false), "nothing is left waiting");
+    }
 
     @Test
     void loginRedirectForwardsToItsJsp() {
         assertForwardsToExistingJsp("/pressroom-ui/login-redirect.jsp", controller.loginRedirect());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aPasswordSessionSignsOutAsToday(boolean ssoOn) throws Exception {
+        Authentication author = UsernamePasswordAuthenticationToken.authenticated("author", null, List.of());
+        signedIn(author, author);
+
+        assertSignsOutAsToday(ssoOn ? bothRealms() : null);
+    }
+
     @Test
-    void logoutForwardsToItsJsp() {
-        assertForwardsToExistingJsp("/pressroom-ui/logout-redirect.jsp", controller.logout());
+    void googleDirectlySignsOutAsToday() throws Exception {
+        Authentication reader = SsoSessions.publicSignIn("reader", "reader");
+        signedIn(reader, reader);
+
+        assertSignsOutAsToday(new SsoSignOut(id -> SsoTestRegistrations.withoutSignOut(),
+                () -> "https://blog.example/pressroom"));
+    }
+
+    @Test
+    void anUnlockedSessionEndsStaffThenPublic() throws Exception {
+        Authentication boss = SsoSessions.publicSignIn("boss", "admin");
+        signedIn(boss, boss);
+        unlocked();
+
+        signingOutWith(bothRealms()).logout(request, response);
+
+        assertEndedHere();
+        assertTrue(response.getRedirectedUrl().startsWith(SsoTestRegistrations.STAFF_PROVIDER + "/logout?"));
+        assertEquals("no-referrer", response.getHeader("Referrer-Policy"));
+        HttpSession fresh = request.getSession(false);
+        assertNotSame(session, fresh);
+        List<String> waiting = Collections.list(fresh.getAttributeNames());
+        assertEquals(1, waiting.size(), "nothing of the old session is carried over");
+        assertTrue(fresh.getAttribute(waiting.get(0)).toString()
+                .startsWith(SsoTestRegistrations.PROVIDER + "/logout?"));
+    }
+
+    /** The request runs under the limited copy, which knows neither the provider nor the token. */
+    @Test
+    void aLimitedSessionEndsPublicOnly() throws Exception {
+        signedIn(SsoSessions.publicSignIn("boss", "admin"), SsoSessions.limited("boss"));
+
+        signingOutWith(bothRealms()).logout(request, response);
+
+        assertEndedHere();
+        assertTrue(response.getRedirectedUrl().startsWith(SsoTestRegistrations.PROVIDER + "/logout?id_token_hint=t&"),
+                response.getRedirectedUrl());
+        assertNull(request.getSession(false));
+    }
+
+    @Test
+    void theSessionEndsEvenWhenTheAddressCannotBeBuilt() throws Exception {
+        Authentication boss = SsoSessions.publicSignIn("boss", "admin");
+        signedIn(boss, boss);
+        unlocked();
+
+        assertSignsOutAsToday(new SsoSignOut(SsoTestRegistrations.both(), () -> {
+            throw new IllegalStateException("no database");
+        }));
+    }
+
+    @Test
+    void signingOutTwiceLandsOnTheLoginPage() throws Exception {
+        signedIn(SsoSessions.publicSignIn("boss", "admin"), null);
+        session.invalidate();
+
+        signingOutWith(bothRealms()).logout(request, response);
+        assertEquals(LOGIN, response.getRedirectedUrl(), "a session that ended in the meantime");
+
+        request.setSession(null);
+        MockHttpServletResponse again = new MockHttpServletResponse();
+        signingOutWith(bothRealms()).logout(request, again);
+        assertEquals(LOGIN, again.getRedirectedUrl(), "no session at all");
+        assertNull(request.getSession(false), "and none is made");
     }
 
     @Test

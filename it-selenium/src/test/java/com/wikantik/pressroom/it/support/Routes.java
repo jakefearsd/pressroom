@@ -277,7 +277,7 @@ public final class Routes {
             // --- would break the sweep itself ---
 
             new SkippedRoute("/pressroom-ui/logout.rol", Role.ANONYMOUS,
-                    "logout-redirect.jsp calls session.invalidate() and cancels the "
+                    "It ends the session and cancels the "
                             + "remember-me cookie. Visiting it mid-sweep logs the sweep out and "
                             + "cascade-fails every later route. Needs its own test."),
 

@@ -58,6 +58,7 @@ import com.wikantik.pressroom.ui.controllers.PressroomHandlerInterceptor;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.controllers.core.AdminLockedController;
+import com.wikantik.pressroom.ui.controllers.core.RedirectController;
 import com.wikantik.pressroom.ui.core.security.sso.PressroomAuthorizationRequestResolver;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderAccounts;
 import com.wikantik.pressroom.ui.core.security.sso.ReaderClaims;
@@ -68,6 +69,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogCapture;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStubProvider;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSuccessHandler;
@@ -174,7 +176,7 @@ class StaffSignInWiringTest {
     @EnableWebMvc
     @Import({SecurityConfig.class, Pages.class, SecuredPage.class, AdminLockedController.class,
             SsoIdentityStore.class, ReaderStateService.class, ReaderMerge.class,
-            MeSignInsApi.class, ApiExceptionHandler.class})
+            MeSignInsApi.class, ApiExceptionHandler.class, RedirectController.class})
     static class TestConfig {
 
         private final ClientRegistrationRepository both = id ->
@@ -256,6 +258,11 @@ class StaffSignInWiringTest {
         }
 
         @Bean
+        SsoSignOut ssoSignOut() {
+            return new SsoSignOut(both, absoluteUrl);
+        }
+
+        @Bean
         SsoLogin ssoLogin(WebloggerProvider provider, SessionRights rights, SsoConnections connections) {
             return new SsoLogin(SsoTestRegistrations.present(),
                     new PressroomAuthorizationRequestResolver(both, absoluteUrl, provider, "", true),
@@ -319,6 +326,64 @@ class StaffSignInWiringTest {
             TestUtils.teardownUser(name);
         }
         TestUtils.endSession(true);
+    }
+
+    // ------------------------------------------------------------------ signing out
+
+    /** Criterion 15, through the real chain: staff, then public, then the login page, each token at its own realm. */
+    @Test
+    void signingOutOfAnUnlockedSessionVisitsBothRealms() throws Exception {
+        signInPublicly();
+        String publicToken = REALMS.lastIdToken();
+        callback(authorize("/pressroom-ui/sso/start?via=staff&return=/"));
+        String staffToken = REALMS.lastIdToken();
+
+        MvcResult out = perform("/pressroom-ui/logout.rol");
+        assertTrue(session.isInvalid(), "ended here first");
+        UriComponents staff = uri(out);
+        assertEquals("staff.test", staff.getHost());
+        assertEquals(staffToken, param(staff, "id_token_hint"));
+        assertEquals("https://blog.example/pressroom-ui/sso/signed-out", param(staff, "post_logout_redirect_uri"));
+
+        MockHttpSession fresh = (MockHttpSession) out.getRequest().getSession(false);
+        MvcResult back = mvc.perform(get(HOST + "/pressroom-ui/sso/signed-out").session(fresh)).andReturn();
+        UriComponents open = uri(back);
+        assertEquals("provider.test", open.getHost());
+        assertEquals(publicToken, param(open, "id_token_hint"));
+
+        assertEquals("/pressroom-ui/login.rol",
+                redirect(get(HOST + "/pressroom-ui/sso/signed-out").session(fresh)));
+    }
+
+    @Test
+    void signingOutOfALimitedSessionVisitsThePublicRealmOnly() throws Exception {
+        signInPublicly();
+        assertEquals(admin.getUserName() + "[reader]", whoami(), "limited");
+
+        MvcResult out = perform("/pressroom-ui/logout.rol");
+
+        assertTrue(session.isInvalid());
+        assertEquals("provider.test", uri(out).getHost());
+        assertNull(out.getRequest().getSession(false));
+    }
+
+    /** A reader's public session that then signed in as staff used both realms, though it holds one sign-in. */
+    @Test
+    void aStaffSignInOverAReadersEndsBothOnTheWayOut() throws Exception {
+        User reader = account("reader" + id, "reader");
+        connect(reader, SsoTestRegistrations.PROVIDER, "pub-reader-" + id);
+        TestUtils.endSession(true);
+        atPublic("pub-reader-" + id, null);
+        signInPublicly();
+        String publicToken = REALMS.lastIdToken();
+        staffSignIn();
+        assertEquals(SsoSettings.STAFF_ID, storedRegistration());
+
+        MvcResult out = perform("/pressroom-ui/logout.rol");
+        assertEquals("staff.test", uri(out).getHost());
+        MvcResult back = mvc.perform(get(HOST + "/pressroom-ui/sso/signed-out")
+                .session((MockHttpSession) out.getRequest().getSession(false))).andReturn();
+        assertEquals(publicToken, param(uri(back), "id_token_hint"));
     }
 
     // ------------------------------------------------------------------ the unlock

@@ -2,6 +2,16 @@ package com.wikantik.pressroom.ui.controllers.core;
 
 import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
+import com.wikantik.pressroom.ui.core.security.LocalSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.StoredSignIn;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,11 +20,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
  * Handles simple redirect actions that had no Struts action class —
- * they were just result mappings to JSP pages.
+ * they were just result mappings to JSP pages -- and signing out.
  */
 @Controller
 @RequestMapping("/pressroom-ui")
 public class RedirectController extends BaseController {
+
+    private final ObjectProvider<SsoSignOut> providers;
+
+    /** @param providers knows where to sign out besides here; there is none with single sign-on off */
+    public RedirectController(ObjectProvider<SsoSignOut> providers) {
+        this.providers = providers;
+    }
 
     @Override
     public SecurityRequirements securityRequirements() {
@@ -31,9 +48,23 @@ public class RedirectController extends BaseController {
         return "redirect:/";
     }
 
+    /**
+     * Signs out here first, whatever becomes of the rest, and then at the providers the session used.
+     *
+     * <p>It ends on the login page, not the site root: the root forwards to setup.rol when no frontpage weblog
+     * is configured, and that needs the admin authority, so signing out would lead through a 403.
+     */
     @GetMapping("/logout.rol")
-    public String logout() {
-        return "forward:/pressroom-ui/logout-redirect.jsp";
+    public void logout(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        HttpSession session = request.getSession(false);
+        SsoSignOut provider = providers.getIfAvailable();
+        List<String> addresses = provider == null ? List.of() : provider.addresses(StoredSignIn.of(session), session);
+        LocalSignOut.end(request, response);
+        if (addresses.isEmpty()) {
+            response.sendRedirect(request.getContextPath() + SsoPaths.LOGIN_PAGE);
+        } else {
+            provider.begin(request, response, addresses);
+        }
     }
 
     /**

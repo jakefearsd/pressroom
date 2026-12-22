@@ -37,6 +37,8 @@ import com.wikantik.pressroom.ui.core.security.sso.SessionRightsFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignedOutFilter;
 import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
 import com.wikantik.pressroom.ui.restapi.ApiProblemWriter;
@@ -258,7 +260,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http, AuthenticationManager authenticationManager,
             PressroomRememberMeServices rememberMeServices, ObjectProvider<SsoLogin> ssoLogin,
-            ObjectProvider<SsoCeremonyFilter> ssoCeremonies, ObjectProvider<UnlockRedirectHandler> unlockRedirect,
+            ObjectProvider<SsoCeremonyFilter> ssoCeremonies, ObjectProvider<SsoSignOut> ssoSignOut,
+            ObjectProvider<UnlockRedirectHandler> unlockRedirect,
             ObjectProvider<SessionRights> sessionRights, WebloggerProvider webloggerProvider,
             LoginThrottle loginThrottle) throws Exception {
 
@@ -331,8 +334,8 @@ public class SecurityConfig {
             // its password being checked.
             .addFilterBefore(new LoginThrottleFilter(loginThrottle, LOGIN_PROCESSING_URL),
                     UsernamePasswordAuthenticationFilter.class)
-            // Logout is handled entirely at the application level (/logout.rol forwards
-            // to logout-redirect.jsp, which calls session.invalidate()).
+            // Logout is handled entirely at the application level
+            // (RedirectController's logout.rol).
             // Boot's default LogoutFilter must stay off, or a bare /logout
             // would appear and behave differently from the app's own.
             .logout(AbstractHttpConfigurer::disable)
@@ -357,6 +360,9 @@ public class SecurityConfig {
         // Ahead of Spring's sign-in filter, which would replace the session's sign-in or answer for it.
         ssoCeremonies.ifAvailable(ceremonies ->
                 http.addFilterBefore(ceremonies, OAuth2LoginAuthenticationFilter.class));
+        // Where the provider returns a browser it has signed out; built here, so Boot does not register it too.
+        ssoSignOut.ifAvailable(_ ->
+                http.addFilterBefore(new SsoSignedOutFilter(), OAuth2LoginAuthenticationFilter.class));
         // An administrator's public session opening an admin page is sent to unlock it; any other refusal
         // stays the 403 it is without this.
         unlockRedirect.ifAvailable(unlock ->

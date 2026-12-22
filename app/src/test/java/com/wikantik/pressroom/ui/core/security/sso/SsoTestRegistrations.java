@@ -1,5 +1,7 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import java.util.Map;
+
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -40,6 +42,11 @@ public final class SsoTestRegistrations {
                 SsoPaths.STAFF_CALLBACK);
     }
 
+    /** @return the {@code oidc} registration of a provider that offers no sign-out address, as Google does not */
+    public static ClientRegistration withoutSignOut() {
+        return ClientRegistration.withClientRegistration(registration()).providerConfigurationMetadata(Map.of()).build();
+    }
+
     private static ClientRegistration registration(String id, String clientId, String clientSecret, String provider,
             String callback) {
         return ClientRegistration.withRegistrationId(id)
@@ -53,6 +60,7 @@ public final class SsoTestRegistrations {
                 .tokenUri(provider + "/token")
                 .jwkSetUri(provider + "/jwks")
                 .issuerUri(provider)
+                .providerConfigurationMetadata(Map.of("end_session_endpoint", provider + "/logout"))
                 .userNameAttributeName("sub")
                 .clientName("Google")
                 .build();

@@ -19,6 +19,8 @@ public final class SsoPaths {
     public static final String CALLBACK = "/pressroom-ui/sso/callback";
     /** Where the staff realm sends the browser back. */
     public static final String STAFF_CALLBACK = "/pressroom-ui/sso/internal/callback";
+    /** Where a provider sends the browser back after signing it out ({@link SsoSignedOutFilter}). */
+    public static final String SIGNED_OUT = "/pressroom-ui/sso/signed-out";
     /** Why the admin area stayed locked ({@code AdminLockedController}). */
     public static final String LOCKED = "/pressroom-ui/admin-locked.rol";
     /** The login page, which shows the {@code ?sso=} message. */

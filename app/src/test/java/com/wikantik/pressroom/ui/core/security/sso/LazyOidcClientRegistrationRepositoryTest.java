@@ -206,4 +206,21 @@ class LazyOidcClientRegistrationRepositoryTest {
         assertEquals("{baseUrl}/pressroom-ui/sso/internal/callback",
                 repo.findByRegistrationId("internal").getRedirectUri());
     }
+
+    /** For signing out, where nobody may wait on a provider. */
+    @Test
+    void whatIsKnownIsToldWithoutAsking() {
+        AtomicInteger asked = new AtomicInteger();
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, iss -> {
+            asked.incrementAndGet();
+            return ClientRegistration.withClientRegistration(SsoTestRegistrations.registration());
+        });
+
+        assertNull(repo.known());
+        assertEquals(0, asked.get());
+
+        var found = repo.findByRegistrationId(SsoSettings.PUBLIC_ID);
+        assertSame(found, repo.known());
+        assertEquals(1, asked.get());
+    }
 }

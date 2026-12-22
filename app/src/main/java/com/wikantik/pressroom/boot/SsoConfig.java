@@ -17,6 +17,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SsoFailureHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
+import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoStartFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSuccessHandler;
 import com.wikantik.pressroom.ui.core.security.sso.StaffSignIns;
@@ -172,6 +173,14 @@ public class SsoConfig {
         @Bean
         SsoSuccessHandler ssoSuccessHandler(WebloggerProvider webloggerProvider) {
             return new SsoSuccessHandler(webloggerProvider);
+        }
+
+        /** Asks only what is known: signing out never waits for a provider's discovery document. */
+        @Bean
+        SsoSignOut ssoSignOut(LazyOidcClientRegistrationRepository registrations,
+                @Qualifier(STAFF_REGISTRATIONS) LazyOidcClientRegistrationRepository staffRegistrations) {
+            return new SsoSignOut(both(_ -> registrations.known(), _ -> staffRegistrations.known()),
+                    SsoConfig::configuredAbsoluteUrl);
         }
 
         @Bean

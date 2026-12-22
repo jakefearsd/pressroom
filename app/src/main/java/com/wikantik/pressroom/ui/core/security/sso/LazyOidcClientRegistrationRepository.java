@@ -64,6 +64,11 @@ public class LazyOidcClientRegistrationRepository implements ClientRegistrationR
         return cached.get();
     }
 
+    /** The registration if discovery has succeeded since the start, or null. Asks nobody. */
+    public ClientRegistration known() {
+        return cached.get();
+    }
+
     /** One discovery attempt; caches success. */
     public boolean tryResolveOnce() {
         if (cached.get() != null) {

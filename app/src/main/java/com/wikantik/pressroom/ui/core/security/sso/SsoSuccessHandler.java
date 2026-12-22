@@ -49,6 +49,9 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
             if (session != null) {
                 Object stored = session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
+                if (authentication.getPrincipal() instanceof PressroomOidcUser reader) {
+                    session.setAttribute(SsoSignOut.PUBLIC_ID_TOKEN, reader.getIdToken().getTokenValue());
+                }
                 if (stored instanceof String path) {
                     target = ReturnPaths.sanitize(path, contextPath);
                 }

@@ -150,6 +150,8 @@ class SsoConfigTest {
                         .andExpect(redirectedUrl("/pressroom-ui/login.rol?sso=unavailable"));
                 mvc.perform(get("/pressroom-ui/sso/callback"))
                         .andExpect(redirectedUrl("/pressroom-ui/login.rol?sso=failed"));
+                mvc.perform(get("/pressroom-ui/sso/signed-out"))
+                        .andExpect(redirectedUrl("/pressroom-ui/login.rol"));
             } finally {
                 ctx.close();
             }
