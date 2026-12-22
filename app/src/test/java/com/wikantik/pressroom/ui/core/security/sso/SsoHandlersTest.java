@@ -66,7 +66,7 @@ class SsoHandlersTest {
                 Map.of("iss", "https://accounts.google.com", "sub", "subject-1", "email", "jo@example.com"));
         PressroomOidcUser user = new PressroomOidcUser(new DefaultOidcUser(List.of(), idToken), userName,
                 List.of(new SimpleGrantedAuthority("reader")), newAccount);
-        return new OAuth2AuthenticationToken(user, user.getAuthorities(), SsoSettings.REGISTRATION_ID);
+        return new OAuth2AuthenticationToken(user, user.getAuthorities(), SsoSettings.PUBLIC_ID);
     }
 
     // ------------------------------------------------------------- success

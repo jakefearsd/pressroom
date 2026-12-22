@@ -102,6 +102,9 @@ public class LoginController extends BaseController {
         model.addAttribute("ssoLabelArgs", new Object[] {label});
 
         if (sso.enabled()) {
+            // The staff link's landing: the page the visitor came from, else the admin home.
+            Object back = model.getAttribute("returnPath");
+            model.addAttribute("staffReturnPath", back != null ? back : request.getContextPath() + "/pressroom-ui/app/");
             readerFirst(request, model, error != null || author != null);
         }
         return ".Login";
@@ -122,5 +125,6 @@ public class LoginController extends BaseController {
         model.addAttribute("pageTitle", getText("login.reader.title", new Object[] {siteName}, request));
         model.addAttribute("ssoMark", SignInMark.forProvider(sso));
         model.addAttribute("authorSignInOpen", authorFormOpen);
+        model.addAttribute("staffSignIn", SsoSettings.staffFromConfig().enabled());
     }
 }

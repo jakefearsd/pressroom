@@ -246,6 +246,11 @@ public class PressroomViewResolver implements ViewResolver, Ordered {
                 .content("/WEB-INF/jsps/core/Unsubscribe.jsp")
                 .register();
 
+        // Why the staff sign-in did not open the admin area, for a session with a reader's rights.
+        define(".AdminLocked").on(SIMPLE)
+                .content("/WEB-INF/jsps/core/AdminLocked.jsp")
+                .register();
+
         define(".GenericError").on(SIMPLE)
                 .content("/WEB-INF/jsps/core/GenericError.jsp")
                 .register();

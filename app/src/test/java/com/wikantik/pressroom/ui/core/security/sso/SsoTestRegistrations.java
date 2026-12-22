@@ -19,22 +19,40 @@ public final class SsoTestRegistrations {
     /** The stub registration's client secret, distinctive so a test can look for it anywhere. */
     public static final String CLIENT_SECRET = "stub-client-secret-7c41e9";
 
+    /** The stub staff realm's issuer. */
+    public static final String STAFF_PROVIDER = "http://staff.test/realms/internal";
+    /** The staff registration's client id. */
+    public static final String STAFF_CLIENT_ID = "pressroom-staff-test";
+    /** The staff registration's client secret, distinctive for the same reason. */
+    public static final String STAFF_CLIENT_SECRET = "stub-staff-secret-e08b52";
+
     private SsoTestRegistrations() {
     }
 
     /** @return the {@code oidc} registration */
     public static ClientRegistration registration() {
-        return ClientRegistration.withRegistrationId(SsoSettings.REGISTRATION_ID)
-                .clientId(CLIENT_ID)
-                .clientSecret(CLIENT_SECRET)
+        return registration(SsoSettings.PUBLIC_ID, CLIENT_ID, CLIENT_SECRET, PROVIDER, SsoPaths.CALLBACK);
+    }
+
+    /** @return the {@code internal} registration */
+    public static ClientRegistration staff() {
+        return registration(SsoSettings.STAFF_ID, STAFF_CLIENT_ID, STAFF_CLIENT_SECRET, STAFF_PROVIDER,
+                SsoPaths.STAFF_CALLBACK);
+    }
+
+    private static ClientRegistration registration(String id, String clientId, String clientSecret, String provider,
+            String callback) {
+        return ClientRegistration.withRegistrationId(id)
+                .clientId(clientId)
+                .clientSecret(clientSecret)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .redirectUri("{baseUrl}/pressroom-ui/sso/callback")
+                .redirectUri("{baseUrl}" + callback)
                 .scope("openid", "profile", "email")
-                .authorizationUri(PROVIDER + "/authorize")
-                .tokenUri(PROVIDER + "/token")
-                .jwkSetUri(PROVIDER + "/jwks")
-                .issuerUri(PROVIDER)
+                .authorizationUri(provider + "/authorize")
+                .tokenUri(provider + "/token")
+                .jwkSetUri(provider + "/jwks")
+                .issuerUri(provider)
                 .userNameAttributeName("sub")
                 .clientName("Google")
                 .build();
@@ -43,6 +61,13 @@ public final class SsoTestRegistrations {
     /** @return a repository that knows only the {@code oidc} registration */
     public static ClientRegistrationRepository present() {
         ClientRegistration registration = registration();
-        return id -> SsoSettings.REGISTRATION_ID.equals(id) ? registration : null;
+        return id -> SsoSettings.PUBLIC_ID.equals(id) ? registration : null;
+    }
+
+    /** @return a repository that knows both registrations */
+    public static ClientRegistrationRepository both() {
+        ClientRegistration open = registration();
+        ClientRegistration staff = staff();
+        return id -> SsoSettings.STAFF_ID.equals(id) ? staff : SsoSettings.PUBLIC_ID.equals(id) ? open : null;
     }
 }

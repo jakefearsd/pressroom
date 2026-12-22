@@ -30,7 +30,7 @@ public final class SsoSessions {
         PressroomOidcUser principal = new PressroomOidcUser(new DefaultOidcUser(authorities, idToken),
                 userName, authorities, false);
         OAuth2AuthenticationToken token =
-                new OAuth2AuthenticationToken(principal, authorities, SsoSettings.REGISTRATION_ID);
+                new OAuth2AuthenticationToken(principal, authorities, SsoSettings.PUBLIC_ID);
         token.setDetails(new WebAuthenticationDetailsSource().buildDetails(new MockHttpServletRequest()));
         return token;
     }

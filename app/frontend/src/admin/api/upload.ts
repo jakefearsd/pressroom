@@ -14,7 +14,7 @@ export type Progress = (loaded: number, total: number) => void;
  */
 function sendFile<T>(
   boot: Bootstrap, method: 'POST' | 'PUT', path: string, fields: Record<string, string | undefined>, file: File,
-  ok: readonly number[], onProgress?: Progress, onUnauthorized?: () => void, makeRequest: () => XMLHttpRequest = () => new XMLHttpRequest()
+  ok: readonly number[], onProgress?: Progress, onUnauthorized?: (code: string) => void, makeRequest: () => XMLHttpRequest = () => new XMLHttpRequest()
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = makeRequest();
@@ -42,7 +42,7 @@ function sendFile<T>(
         parsed = undefined;
       }
       if (xhr.status === 401) {
-        onUnauthorized?.();
+        onUnauthorized?.(toApiError(401, parsed).code);
       }
       if (ok.includes(xhr.status)) {
         resolve(parsed as T);
@@ -60,7 +60,7 @@ function sendFile<T>(
  */
 export function uploadFile(
   boot: Bootstrap, handle: string, directoryId: string | undefined, file: File,
-  onProgress?: Progress, onUnauthorized?: () => void, makeRequest?: () => XMLHttpRequest
+  onProgress?: Progress, onUnauthorized?: (code: string) => void, makeRequest?: () => XMLHttpRequest
 ): Promise<UploadResponse> {
   return sendFile(boot, 'POST', `${encodeURIComponent(handle)}/media`, { directoryId }, file, [201, 207],
     onProgress, onUnauthorized, makeRequest);
@@ -68,7 +68,7 @@ export function uploadFile(
 
 /** Replaces the bytes of one media file (PUT .../media/{id}/content); resolves to the file as it now is. */
 export function replaceFile(
-  boot: Bootstrap, handle: string, id: string, file: File, onUnauthorized?: () => void, makeRequest?: () => XMLHttpRequest
+  boot: Bootstrap, handle: string, id: string, file: File, onUnauthorized?: (code: string) => void, makeRequest?: () => XMLHttpRequest
 ): Promise<MediaView> {
   return sendFile(boot, 'PUT', `${encodeURIComponent(handle)}/media/${encodeURIComponent(id)}/content`, {}, file, [200],
     undefined, onUnauthorized, makeRequest);

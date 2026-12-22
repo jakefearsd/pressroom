@@ -61,6 +61,7 @@ describe('uploadFile', () => {
     FakeXhr.last.onload?.();
     await expect(refused).rejects.toMatchObject({ status: 401, code: 'auth.notAuthenticated', detail: 'Sign in.' });
     expect(expire).toHaveBeenCalledTimes(1);
+    expect(expire).toHaveBeenCalledWith('auth.notAuthenticated');
     const garbled = start('d');
     Object.assign(FakeXhr.last, { status: 502, responseText: '<html>' });
     FakeXhr.last.onload?.();

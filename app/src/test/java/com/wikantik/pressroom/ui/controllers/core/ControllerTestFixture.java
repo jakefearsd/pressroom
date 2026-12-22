@@ -131,6 +131,7 @@ final class ControllerTestFixture {
     static HttpServletRequest requestFor(User authenticatedUser, Weblog actionWeblog) {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getLocale()).thenReturn(Locale.ENGLISH);
+        when(request.getContextPath()).thenReturn("");
         when(request.getAttribute("authenticatedUser")).thenReturn(authenticatedUser);
         when(request.getAttribute("actionWeblog")).thenReturn(actionWeblog);
         return request;

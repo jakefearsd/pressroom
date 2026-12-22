@@ -1,20 +1,26 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * The reader sign-in URLs, each relative to the context path, and the
+ * The sign-in URLs, each relative to the context path, and the
  * {@code ?sso=} codes the login page understands.
  */
 public final class SsoPaths {
 
-    /** Starts a sign-in; takes {@code ?return=}. */
+    /** Starts a sign-in; takes {@code ?return=}, and {@code via=staff} for the staff realm. */
     public static final String START = "/pressroom-ui/sso/start";
     /** Spring's authorization endpoint, moved; the registration id follows. */
     public static final String AUTHORIZE_BASE = "/pressroom-ui/sso/authorize";
     /** Where the provider sends the reader back. */
     public static final String CALLBACK = "/pressroom-ui/sso/callback";
+    /** Where the staff realm sends the browser back. */
+    public static final String STAFF_CALLBACK = "/pressroom-ui/sso/internal/callback";
+    /** Why the admin area stayed locked ({@code AdminLockedController}). */
+    public static final String LOCKED = "/pressroom-ui/admin-locked.rol";
     /** The login page, which shows the {@code ?sso=} message. */
     public static final String LOGIN_PAGE = "/pressroom-ui/login.rol";
 
@@ -25,7 +31,28 @@ public final class SsoPaths {
     /** Pressroom declined the sign-in: no usable email, or the account is disabled. */
     public static final String ERROR_REFUSED = "refused";
 
+    /** {@link #LOCKED} only: the account has no identity at the staff realm. */
+    public static final String LOCKED_NOT_CONNECTED = "not_connected";
+
+    /** The start parameter that chooses the staff realm, with {@link #VIA_STAFF}. */
+    static final String VIA = "via";
+    static final String VIA_STAFF = "staff";
+
     private SsoPaths() {
+    }
+
+    /** @return the start of the staff sign-in under {@code contextPath}, coming back to {@code returnPath} */
+    public static String staffStart(String contextPath, String returnPath) {
+        return contextPath + START + "?" + VIA + "=" + VIA_STAFF + "&return=" + encoded(returnPath);
+    }
+
+    /** @return the page that says why the admin area stayed locked, offering {@code returnPath} again */
+    static String locked(String contextPath, String reason, String returnPath) {
+        return contextPath + LOCKED + "?reason=" + reason + "&return=" + encoded(returnPath);
+    }
+
+    static String encoded(String returnPath) {
+        return URLEncoder.encode(returnPath, StandardCharsets.UTF_8);
     }
 
     /** @return the login page under {@code contextPath}, carrying {@code ?sso=code} */

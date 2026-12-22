@@ -4,16 +4,18 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Locale;
 import java.util.function.Supplier;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -49,6 +51,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * another host to itself. An Absolute URL with no scheme or host cannot be
  * compared, and answers unavailable.
  *
+ * <p>{@code via=staff} goes to the staff realm instead, and leaves an {@link SsoCeremony} in the
+ * session for {@link SsoCeremonyFilter}: an unlock for a session limited to a reader's rights
+ * ({@link SessionRights}), otherwise a staff sign-in. It moves to the Absolute URL's host first, as above.
+ *
  * <p>Every request this filter answers ends inside the security chain, so it
  * releases the persistence session itself; see {@link PersistenceSession}.
  */
@@ -59,17 +65,30 @@ public class SsoStartFilter extends OncePerRequestFilter {
     private final Supplier<String> absoluteUrl;
     private final ClientRegistrationRepository registrations;
     private final WebloggerProvider webloggerProvider;
+    private final SessionRights rights;
+    private final boolean staffOn;
+
+    /** The public sign-in alone. */
+    public SsoStartFilter(Supplier<String> absoluteUrl, ClientRegistrationRepository registrations,
+            WebloggerProvider webloggerProvider) {
+        this(absoluteUrl, registrations, webloggerProvider,
+                new SessionRights(webloggerProvider, Clock.systemUTC()), false);
+    }
 
     /**
      * @param absoluteUrl       the configured Absolute URL, read per sign-in (never the request's host)
-     * @param registrations     the provider registration; resolving it may fetch discovery
+     * @param registrations     the providers' registrations; resolving one may fetch discovery
      * @param webloggerProvider answers "is the tier up?" for the release on the way out
+     * @param rights            tells an unlock from a staff sign-in: this runs before {@link SessionRightsFilter}
+     * @param staffOn           whether {@code via=staff} is answered; off, it is passed on (a 404)
      */
     public SsoStartFilter(Supplier<String> absoluteUrl, ClientRegistrationRepository registrations,
-            WebloggerProvider webloggerProvider) {
+            WebloggerProvider webloggerProvider, SessionRights rights, boolean staffOn) {
         this.absoluteUrl = absoluteUrl;
         this.registrations = registrations;
         this.webloggerProvider = webloggerProvider;
+        this.rights = rights;
+        this.staffOn = staffOn;
     }
 
     @Override
@@ -82,58 +101,90 @@ public class SsoStartFilter extends OncePerRequestFilter {
     @SuppressFBWarnings(
             value = "UNVALIDATED_REDIRECT",
             justification = "Both targets are fixed: the authorization path under the context path, or "
-                    + "(notHere) the login page or the configured Absolute URL's own start path, carrying "
+                    + "(notHere) the login page, the locked page or the configured Absolute URL's own start path, carrying "
                     + "a return path that ReturnPaths.sanitize has confined and URLEncoder has encoded.")
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        boolean staff = SsoPaths.VIA_STAFF.equals(request.getParameter(SsoPaths.VIA));
+        if (staff && !staffOn) {
+            chain.doFilter(request, response);
+            return;
+        }
         String contextPath = request.getContextPath();
         try {
             String returnPath = ReturnPaths.sanitize(request.getParameter("return"), contextPath);
-            String elsewhere = notHere(request, returnPath);
+            SsoCeremony ceremony = staff ? staffCeremony(request, returnPath) : null;
+            String elsewhere = notHere(request, returnPath, ceremony);
             if (elsewhere != null) {
                 response.sendRedirect(elsewhere);
                 return;
             }
-            request.getSession().setAttribute(ReturnPaths.SESSION_ATTRIBUTE, returnPath);
-            response.sendRedirect(contextPath + SsoPaths.AUTHORIZE_BASE + "/" + SsoSettings.REGISTRATION_ID);
+            HttpSession session = request.getSession();
+            if (staff) {
+                session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, ceremony);
+            } else {
+                // An abandoned ceremony must not claim the public callback that follows.
+                session.removeAttribute(SsoCeremony.SESSION_ATTRIBUTE);
+                session.setAttribute(ReturnPaths.SESSION_ATTRIBUTE, returnPath);
+            }
+            response.sendRedirect(contextPath + SsoPaths.AUTHORIZE_BASE + "/" + registrationId(ceremony));
         } finally {
             PersistenceSession.release(webloggerProvider);
         }
     }
 
+    /** An unlock for a session limited to a reader's rights; for anyone else, a sign-in of its own. */
+    private SsoCeremony staffCeremony(HttpServletRequest request, String returnPath) {
+        Authentication now = rights.effective(SecurityContextHolder.getContext().getAuthentication(),
+                request.getSession(false));
+        return SessionRights.isLimited(now)
+                ? new SsoCeremony(SsoCeremony.Kind.UNLOCK, now.getName(), returnPath)
+                : new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, returnPath);
+    }
+
+    private static String registrationId(SsoCeremony ceremony) {
+        return ceremony == null ? SsoSettings.PUBLIC_ID : SsoSettings.STAFF_ID;
+    }
+
     /**
+     * @param ceremony what the start is for; null for an ordinary public sign-in
      * @return where to send the browser instead of the provider -- the login page
-     *         when sign-in cannot complete, or this start on the Absolute URL's
+     *         (for an unlock, the page that explains) when sign-in cannot complete, or this start on the Absolute URL's
      *         host -- or null to go ahead. A check that throws has not passed: it
      *         answers unavailable too.
      */
-    private String notHere(HttpServletRequest request, String returnPath) {
+    private String notHere(HttpServletRequest request, String returnPath, SsoCeremony ceremony) {
         String contextPath = request.getContextPath();
         try {
             String absolute = absoluteUrl.get();
             if (absolute == null || absolute.isBlank()) {
-                return unavailable(contextPath, "absolute_url_unset");
+                return unavailable(contextPath, ceremony, "absolute_url_unset");
             }
             URI canonical = URI.create(absolute.trim());
             if (canonical.getScheme() == null || canonical.getHost() == null) {
-                return unavailable(contextPath, "absolute_url_invalid");
+                return unavailable(contextPath, ceremony, "absolute_url_invalid");
             }
             if (!isSameOrigin(request, canonical)) {
                 return SsoPaths.onAbsoluteUrl(absolute, SsoPaths.START)
-                        + "?return=" + URLEncoder.encode(returnPath, StandardCharsets.UTF_8);
+                        + "?return=" + SsoPaths.encoded(returnPath)
+                        + (ceremony == null ? "" : "&" + SsoPaths.VIA + "=" + SsoPaths.VIA_STAFF);
             }
-            if (registrations.findByRegistrationId(SsoSettings.REGISTRATION_ID) == null) {
-                return unavailable(contextPath, "registration_unresolved");
+            if (registrations.findByRegistrationId(registrationId(ceremony)) == null) {
+                return unavailable(contextPath, ceremony, "registration_unresolved");
             }
             return null;
         } catch (RuntimeException ex) {
             // The class name only: the message could carry configuration or provider text.
-            return unavailable(contextPath, ex.getClass().getSimpleName());
+            return unavailable(contextPath, ceremony, ex.getClass().getSimpleName());
         }
     }
 
-    private static String unavailable(String contextPath, String reason) {
-        log.warn("Reader sign-in refused or failed: {} ({})", SsoPaths.ERROR_UNAVAILABLE, reason);
+    private static String unavailable(String contextPath, SsoCeremony ceremony, String reason) {
+        log.warn("{} sign-in refused or failed: {} ({})", ceremony == null ? "Reader" : "Staff",
+                SsoPaths.ERROR_UNAVAILABLE, reason);
+        if (ceremony != null && ceremony.kind() == SsoCeremony.Kind.UNLOCK) {
+            return SsoPaths.locked(contextPath, SsoPaths.ERROR_UNAVAILABLE, ceremony.returnPath());
+        }
         return SsoPaths.loginError(contextPath, SsoPaths.ERROR_UNAVAILABLE);
     }
 

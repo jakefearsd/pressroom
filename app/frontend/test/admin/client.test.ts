@@ -58,6 +58,7 @@ describe('call and the 401 hook', () => {
     await expect(call(client.GET('/v1/me'))).rejects.toMatchObject({ status: 401, code: 'auth.notAuthenticated' });
     await expect(call(client.GET('/v1/me'))).rejects.toBeInstanceOf(ApiError);
     expect(onUnauthorized).toHaveBeenCalledTimes(2);
+    expect(onUnauthorized).toHaveBeenCalledWith('auth.notAuthenticated');
   });
 
   it('does not call the hook for other statuses', async () => {
@@ -65,5 +66,12 @@ describe('call and the 401 hook', () => {
     const onUnauthorized = vi.fn();
     await expect(call(createApiClient(boot, undefined, onUnauthorized).GET('/v1/me'))).rejects.toMatchObject({ status: 403 });
     expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('reports a 401 without a readable body too', async () => {
+    server.use(http.get('http://pressroom.test/pressroom/api/v1/me', () => new HttpResponse('<html>', { status: 401 })));
+    const onUnauthorized = vi.fn();
+    await createApiClient(boot, undefined, onUnauthorized).GET('/v1/me').catch(() => undefined);
+    expect(onUnauthorized).toHaveBeenCalledWith('http.401');
   });
 });

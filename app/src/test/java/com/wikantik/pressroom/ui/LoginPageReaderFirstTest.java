@@ -102,4 +102,16 @@ class LoginPageReaderFirstTest {
         int start = page.lastIndexOf("<a ", at);
         return page.substring(start, page.indexOf("</a>", at) + 4);
     }
+
+    /** Beside the password, inside the authors' section, and only with the staff sign-in on. */
+    @Test
+    void theStaffSignInSitsInTheAuthorSection() {
+        String page = page();
+        String section = page.substring(page.indexOf("<details id=\"authorSignIn\""), page.indexOf("</details>"));
+        String staff = section.substring(section.indexOf("<c:if test=\"${staffSignIn}\">"));
+        assertTrue(staff.contains("<c:param name=\"via\" value=\"staff\"/>"), staff);
+        assertTrue(staff.contains("<c:param name=\"return\" value=\"${staffReturnPath}\"/>"), staff);
+        assertTrue(staff.contains("id=\"staffSignIn\" href=\"${fn:escapeXml(staffStartUrl)}\""), staff);
+        assertTrue(staff.contains("<spring:message code=\"login.staffSignIn\"/>"), staff);
+    }
 }

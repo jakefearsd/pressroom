@@ -24,12 +24,18 @@ function useAppContext(): AppContextValue {
 export const useBoot = (): Bootstrap => useAppContext().boot;
 export const useApi = (): ApiClient => useAppContext().api;
 /** Reports a 401 from a call that bypasses the API client (multipart upload progress). */
-export const useExpire = (): (() => void) => useAppContext().session.expire;
+export const useExpire = (): ((code?: string) => void) => useAppContext().session.expire;
 
 /** True once any API call has answered 401. */
 export function useSessionExpired(): boolean {
   const { session } = useAppContext();
   return useSyncExternalStore(session.subscribe, session.expired);
+}
+
+/** True when that 401 said the session is only limited: opening the page again unlocks it. */
+export function useSessionLimited(): boolean {
+  const { session } = useAppContext();
+  return useSyncExternalStore(session.subscribe, session.limited);
 }
 
 /** A 4xx is the answer, not a glitch: retrying it only delays the message. */

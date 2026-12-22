@@ -1,5 +1,9 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.junit.jupiter.api.AfterEach;
+import java.time.Clock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -317,5 +321,71 @@ class SsoStartFilterTest {
                 get("", "/pressroom-ui/sso/start", null), res, new MockFilterChain());
         assertEquals("/pressroom-ui/sso/authorize/oidc", res.getRedirectedUrl());
         verify(provider, never()).getWeblogger();
+    }
+
+    // ------------------------------------------------------------- the staff sign-in
+
+    private SsoStartFilter staffFilter(ClientRegistrationRepository repo, boolean staffOn) {
+        return new SsoStartFilter(() -> "https://blog.example", repo, provider,
+                new SessionRights(provider, Clock.systemUTC()), staffOn);
+    }
+
+    private static MockHttpServletRequest viaStaff(MockHttpServletRequest request) {
+        request.setParameter("via", "staff");
+        return request;
+    }
+
+    private static Object ceremony(MockHttpServletRequest request) {
+        return request.getSession().getAttribute(SsoCeremony.SESSION_ATTRIBUTE);
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void aLimitedSessionStartsAnUnlockAndAnyoneElseAStaffSignIn() throws Exception {
+        MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/x"));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        staffFilter(SsoTestRegistrations.both(), true).doFilter(req, res, new MockFilterChain());
+        assertEquals("/pressroom-ui/sso/authorize/internal", res.getRedirectedUrl());
+        assertEquals(new SsoCeremony(SsoCeremony.Kind.STAFF_SIGN_IN, null, "/pressroom-ui/app/x"), ceremony(req));
+
+        when(weblogger.getUserManager()).thenThrow(new IllegalStateException("roles unreadable, so limited"));
+        SecurityContextHolder.setContext(new SecurityContextImpl(SsoSessions.publicSignIn("jake", "admin")));
+        req = viaStaff(get("", "/pressroom-ui/sso/start", "https://evil.example/"));
+        staffFilter(SsoTestRegistrations.both(), true)
+                .doFilter(req, new MockHttpServletResponse(), new MockFilterChain());
+        assertEquals(new SsoCeremony(SsoCeremony.Kind.UNLOCK, "jake", "/"), ceremony(req));
+    }
+
+    /** Otherwise the public callback that follows could be taken for an abandoned ceremony's. */
+    @Test
+    void anOrdinaryStartForgetsAnAbandonedCeremony() throws Exception {
+        MockHttpServletRequest req = get("", "/pressroom-ui/sso/start", "/blog/");
+        req.getSession().setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
+                new SsoCeremony(SsoCeremony.Kind.CONNECT, "jake", "/"));
+        staffFilter(SsoTestRegistrations.both(), true)
+                .doFilter(req, new MockHttpServletResponse(), new MockFilterChain());
+        assertNull(ceremony(req));
+    }
+
+    @Test
+    void movingToTheAbsoluteUrlKeepsTheStaffChoice() throws Exception {
+        MockHttpServletRequest req = viaStaff(on("http", "blog-host.lan", 8080, "", "/pressroom-ui/sso/start", "/a"));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        staffFilter(SsoTestRegistrations.both(), true).doFilter(req, res, new MockFilterChain());
+        assertEquals("https://blog.example/pressroom-ui/sso/start?return=%2Fa&via=staff", res.getRedirectedUrl());
+        assertNull(req.getSession(false));
+    }
+
+    @Test
+    void withTheStaffSignInOffItsStartIsPassedOn() throws Exception {
+        MockHttpServletRequest req = viaStaff(get("", "/pressroom-ui/sso/start", "/a"));
+        MockFilterChain chain = new MockFilterChain();
+        staffFilter(SsoTestRegistrations.both(), false).doFilter(req, new MockHttpServletResponse(), chain);
+        assertNotNull(chain.getRequest(), "a 404, not a public sign-in the visitor did not ask for");
+        verify(weblogger, never()).release();
     }
 }

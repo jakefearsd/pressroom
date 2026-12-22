@@ -74,7 +74,8 @@ public class SsoLogin {
     /**
      * Production wiring: the provider's real token endpoint and ID token keys.
      *
-     * @param registrations  the provider registration
+     * @param registrations  the public provider's registration alone: a code from the staff realm,
+     *                       brought here by hand, must find none, or it would make a reader account
      * @param resolver       builds the authorization request (callback from the Absolute URL)
      * @param userService    binds the provider identity to a Pressroom reader
      * @param successHandler where a signed-in reader lands
@@ -114,7 +115,7 @@ public class SsoLogin {
     // javac rejects the diamond on this anonymous class: its generic postProcess(O) method cannot be inferred
     @SuppressWarnings("PMD.UseDiamondOperator")
     public void applyTo(HttpSecurity http) {
-        AuthenticationManager signIn = signInManager();
+        AuthenticationManager signIn = oidcManager(tokenResponseClient, jwtDecoderFactory, userService);
         http.oauth2Login(oauth -> oauth
                 .loginPage(SsoPaths.LOGIN_PAGE)
                 .clientRegistrationRepository(registrations)
@@ -150,8 +151,15 @@ public class SsoLogin {
      * authentication failure -- the account store's own exceptions, say --
      * becomes one, so the failure handler answers it rather than a 500 that
      * skips the handler and its persistence-session release.
+     *
+     * @param tokenResponseClient the token endpoint, or null for the provider's own
+     * @param jwtDecoderFactory   the ID token decoder, or null for one built from the provider's JWK set
+     * @param userService         what a valid ID token becomes
      */
-    private AuthenticationManager signInManager() {
+    public static AuthenticationManager oidcManager(
+            OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient,
+            JwtDecoderFactory<ClientRegistration> jwtDecoderFactory,
+            OAuth2UserService<OidcUserRequest, OidcUser> userService) {
         OidcAuthorizationCodeAuthenticationProvider oidc = new OidcAuthorizationCodeAuthenticationProvider(
                 tokenResponseClient != null ? tokenResponseClient : new RestClientAuthorizationCodeTokenResponseClient(),
                 userService);

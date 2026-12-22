@@ -84,6 +84,18 @@ public class ReaderAccounts {
         }
     }
 
+    /** Refuses an account that no provider may sign in or unlock. */
+    static void requireMaySignIn(User account) throws ReaderSignInRefused {
+        if (account.isAgent()) {
+            // An agent never signs in, through a provider or otherwise
+            // (spec 2026-10-13, section 2).
+            throw new ReaderSignInRefused("agent account");
+        }
+        if (!Boolean.TRUE.equals(account.getEnabled())) {
+            throw new ReaderSignInRefused("account disabled");
+        }
+    }
+
     /** The sign-in of the account these claims already name, or null when there is none. */
     private SignIn knownAccount(ReaderClaims claims) throws ReaderSignInRefused, WebloggerException {
         UserManager users = weblogger.getUserManager();
@@ -94,14 +106,7 @@ public class ReaderAccounts {
         if (account == null) {
             return null;
         }
-        if (account.isAgent()) {
-            // An agent never signs in, through a provider or otherwise
-            // (spec 2026-10-13, section 2).
-            throw new ReaderSignInRefused("agent account");
-        }
-        if (!Boolean.TRUE.equals(account.getEnabled())) {
-            throw new ReaderSignInRefused("account disabled");
-        }
+        requireMaySignIn(account);
         boolean recorded = recordIdentities(users, account, claims);
         // The provider owns a reader's email, so it is refreshed on every sign-in; the display name is
         // the reader's to edit and is set once at creation. A password account's address receives its

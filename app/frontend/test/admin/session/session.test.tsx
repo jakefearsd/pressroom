@@ -25,6 +25,17 @@ describe('createSessionStore', () => {
     off();
     expect(createSessionStore().expired()).toBe(false);
   });
+
+  it('remembers whether the session ended or was only limited, by the first answer', () => {
+    const limited = createSessionStore();
+    limited.expire('session.limited');
+    limited.expire('auth.unauthorized');
+    expect([limited.expired(), limited.limited()]).toEqual([true, true]);
+    const ended = createSessionStore();
+    expect(ended.limited()).toBe(false);
+    ended.expire('auth.unauthorized');
+    expect(ended.limited()).toBe(false);
+  });
 });
 
 describe('signInHref', () => {
@@ -61,5 +72,21 @@ describe('SessionExpiredBar', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href',
       'http://pressroom.test/pressroom/pressroom-ui/login.rol?return=' +
       encodeURIComponent('/pressroom/pressroom-ui/app/weblogs/x/traffic?q=1'));
+  });
+
+  it('on session.limited links to the current address itself, where opening the page unlocks it', async () => {
+    server.use(http.get('http://pressroom.test/pressroom/api/v1/me',
+      () => HttpResponse.json({ code: 'session.limited' }, { status: 401 })));
+    window.history.replaceState({}, '', '/pressroom/pressroom-ui/app/weblogs/x/traffic?q=1#top');
+    renderInApp(<Caller />, { boot: { ...editorBoot, contextPath: 'http://pressroom.test/pressroom' } });
+
+    await act(async () => { screen.getByText('go').click(); });
+
+    // Without the hash: a link that differs from the address by nothing but a hash loads nothing.
+    expect(await screen.findByRole('link', { name: 'Unlock' }))
+      .toHaveAttribute('href', '/pressroom/pressroom-ui/app/weblogs/x/traffic?q=1');
+    expect(screen.getByRole('alert')).toHaveTextContent('The admin area is locked again.');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    server.resetHandlers();
   });
 });

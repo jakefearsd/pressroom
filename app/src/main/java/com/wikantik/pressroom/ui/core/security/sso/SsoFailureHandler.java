@@ -54,12 +54,9 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException exception) throws IOException {
         try {
-            String oauthErrorCode = exception instanceof OAuth2AuthenticationException oauth
-                    ? loggable(oauth.getError().getErrorCode())
-                    : null;
-            String code = ReaderOidcUserService.REFUSED.equals(oauthErrorCode)
+            String code = ReaderOidcUserService.REFUSED.equals(oauthErrorCode(exception))
                     ? SsoPaths.ERROR_REFUSED : SsoPaths.ERROR_FAILED;
-            log.warn("Reader sign-in refused or failed: {} ({})", code, reason(exception, oauthErrorCode));
+            log.warn("Reader sign-in refused or failed: {} ({})", code, reason(exception));
             response.sendRedirect(SsoPaths.loginError(request.getContextPath(), code));
         } finally {
             PersistenceSession.release(webloggerProvider);
@@ -70,7 +67,8 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
      * @return Pressroom's refusal reason if the cause chain carries one, otherwise the
      *         OAuth2 error code (or the exception's class) and its causes' class names
      */
-    private static String reason(AuthenticationException exception, String oauthErrorCode) {
+    static String reason(Exception exception) {
+        String oauthErrorCode = oauthErrorCode(exception);
         String head = oauthErrorCode != null ? oauthErrorCode : exception.getClass().getSimpleName();
         for (Throwable cause : CauseChain.below(exception)) {
             if (cause instanceof ReaderSignInRefused refused) {
@@ -78,6 +76,12 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
             }
         }
         return head + CauseChain.causeNames(exception);
+    }
+
+    /** @return the OAuth2 error code, cut down to what a log line may hold, or null when it is no OAuth2 error */
+    static String oauthErrorCode(Exception exception) {
+        return exception instanceof OAuth2AuthenticationException oauth
+                ? loggable(oauth.getError().getErrorCode()) : null;
     }
 
     /** A Pressroom refusal reason is a fixed phrase; control characters are dropped all the same. */

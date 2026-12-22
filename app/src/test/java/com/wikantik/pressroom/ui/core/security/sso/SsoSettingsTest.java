@@ -1,5 +1,9 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import org.mockito.MockedStatic;
+import com.wikantik.pressroom.config.WebloggerConfig;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -74,5 +78,50 @@ class SsoSettingsTest {
     @Test
     void theDefaultProviderIsGoogle() {
         assertTrue(new SsoSettings("id", "s", "", "").isGoogle());
+    }
+
+    private static MockedStatic<WebloggerConfig> staff(String id, String secret, String uri) {
+        MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS);
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.id")).thenReturn(id);
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.secret")).thenReturn(secret);
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri")).thenReturn(uri);
+        return config;
+    }
+
+    /** Above all a blank discovery value: the public sign-in's default would make Google the staff realm. */
+    @ParameterizedTest
+    @CsvSource(value = {"id,s,http://k.test/realms/internal,true", "'',s,http://k.test/realms/internal,false",
+        "id,' ',http://k.test/realms/internal,false", "id,s,' ',false", ",,,false"})
+    void staffSettingsNeedAllThree(String id, String secret, String uri, boolean on) {
+        try (MockedStatic<WebloggerConfig> _ = staff(id, secret, uri)) {
+            assertEquals(on, SsoSettings.staffFromConfig().enabled());
+        }
+    }
+
+    @Test
+    void theStaffSignInIsOffByDefaultAndAlwaysHintsAtGoogle() {
+        assertFalse(SsoSettings.staffFromConfig().enabled());
+        try (MockedStatic<WebloggerConfig> _ = staff("id", "s", "http://k.test/realms/internal/")) {
+            assertEquals("google", SsoSettings.staffFromConfig().idpHint());
+            assertEquals("http://k.test/realms/internal", SsoSettings.staffFromConfig().issuer());
+        }
+    }
+
+    @Test
+    void theHintIsBlankByDefaultAndReadFromItsProperty() {
+        assertEquals("", SsoSettings.fromConfig().idpHint());
+        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS)) {
+            config.when(() -> WebloggerConfig.getProperty("sso.oidc.idp.hint")).thenReturn(" google ");
+            assertEquals("google", SsoSettings.fromConfig().idpHint());
+        }
+    }
+
+    /** Behind Keycloak the button still leads to Google when the hint says so. */
+    @Test
+    void theGoogleHintMakesItGoogle() {
+        String realm = "http://k.test/realms/accounts";
+        assertTrue(new SsoSettings("id", "s", realm, "Google", "google").isGoogle());
+        assertFalse(new SsoSettings("id", "s", realm, "Google", "github").isGoogle());
+        assertFalse(new SsoSettings("id", "s", realm, "Google", "").isGoogle());
     }
 }

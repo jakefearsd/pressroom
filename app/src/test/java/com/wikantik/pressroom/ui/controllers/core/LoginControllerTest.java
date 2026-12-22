@@ -17,6 +17,10 @@
  */
 package com.wikantik.pressroom.ui.controllers.core;
 
+import org.mockito.MockedStatic;
+import com.wikantik.pressroom.config.WebloggerConfig;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import java.util.List;
 
 import com.wikantik.pressroom.business.MockWeblogger;
@@ -237,5 +241,25 @@ class LoginControllerTest {
         model = new ExtendedModelMap();
         open(GOOGLE, null, "");
         assertEquals(Boolean.TRUE, model.getAttribute("authorSignInOpen"), "?author");
+    }
+
+    /** The link's landing: the page the visitor came from, else the admin home, as a password sign-in's. */
+    @Test
+    void theStaffSignInIsOfferedOnlyWhenItIsOn() {
+        open(GOOGLE, null, null);
+        assertEquals(Boolean.FALSE, model.getAttribute("staffSignIn"));
+
+        try (MockedStatic<WebloggerConfig> config = mockStatic(WebloggerConfig.class, CALLS_REAL_METHODS)) {
+            for (String key : List.of("client.id", "client.secret", "discovery.uri")) {
+                config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc." + key)).thenReturn("x");
+            }
+            open(GOOGLE, null, null);
+            assertEquals(Boolean.TRUE, model.getAttribute("staffSignIn"));
+            assertEquals("/pressroom-ui/app/", model.getAttribute("staffReturnPath"));
+
+            ControllerTestFixture.withMessages(new LoginController(GOOGLE))
+                    .execute(ControllerTestFixture.requestFor(null), model, null, null, "/blog/x", null);
+            assertEquals("/blog/x", model.getAttribute("staffReturnPath"));
+        }
     }
 }

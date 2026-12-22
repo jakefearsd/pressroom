@@ -1,5 +1,10 @@
 package com.wikantik.pressroom.boot;
 
+import org.springframework.mock.web.MockHttpServletResponse;
+import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
+import java.util.List;
+import java.util.ArrayList;
+import java.net.URI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -184,5 +189,63 @@ class SsoConfigTest {
         Set<Thread> now = selfChecks();
         now.removeAll(before);
         return now;
+    }
+
+    private static void staffOn(MockedStatic<WebloggerConfig> config) {
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.id")).thenReturn("staff-id");
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.client.secret")).thenReturn("staff-secret");
+        config.when(() -> WebloggerConfig.getProperty("sso.internal.oidc.discovery.uri")).thenReturn("not-a-url");
+    }
+
+    private static final List<String> STAFF_PATHS = List.of("/pressroom-ui/sso/start?via=staff",
+            "/pressroom-ui/sso/authorize/internal", "/pressroom-ui/sso/internal/callback");
+
+    private static List<String> answersOf(List<String> paths) throws Exception {
+        AnnotationConfigWebApplicationContext ctx = new AnnotationConfigWebApplicationContext();
+        ctx.setServletContext(new MockServletContext());
+        ctx.register(ChainHarness.class);
+        ctx.refresh();
+        try {
+            MockMvc mvc = webAppContextSetup(ctx).apply(springSecurity()).build();
+            List<String> answers = new ArrayList<>();
+            for (String path : paths) {
+                MockHttpServletResponse response = mvc.perform(get(URI.create("http://blog.example:80" + path)))
+                        .andReturn().getResponse();
+                answers.add(response.getStatus() + " " + response.getRedirectedUrl());
+            }
+            return answers;
+        } finally {
+            ctx.close();
+        }
+    }
+
+    /** Criterion 20, through the production beans: the public sign-in on, the staff settings blank. */
+    @Test
+    void withThemBlankTheStaffPathsAnswer404() throws Exception {
+        try (MockedStatic<WebloggerConfig> config = ssoOn()) {
+            config.when(() -> WebloggerConfig.getProperty("site.absoluteurl")).thenReturn("http://blog.example");
+            assertEquals(List.of("404 null", "404 null", "404 null"), answersOf(STAFF_PATHS));
+        }
+    }
+
+    @Test
+    void withThemSetTheProductionBeansAnswerTheStaffPaths() throws Exception {
+        try (MockedStatic<WebloggerConfig> config = ssoOn()) {
+            config.when(() -> WebloggerConfig.getProperty("site.absoluteurl")).thenReturn("http://blog.example");
+            staffOn(config);
+            assertEquals(List.of("302 /pressroom-ui/login.rol?sso=unavailable",
+                    "302 /pressroom-ui/login.rol?sso=failed", "302 /pressroom-ui/login.rol?sso=failed"),
+                    answersOf(STAFF_PATHS));
+        }
+    }
+
+    @Test
+    void theCeremonyFilterIsNotAContainerWideFilterEither() {
+        try (MockedStatic<WebloggerConfig> _ = ssoOn(); AnnotationConfigApplicationContext ctx = context()) {
+            FilterRegistrationBean<?> registration =
+                    ctx.getBean("ssoCeremonyFilterRegistration", FilterRegistrationBean.class);
+            assertFalse(registration.isEnabled());
+            assertSame(ctx.getBean(SsoCeremonyFilter.class), registration.getFilter());
+        }
     }
 }

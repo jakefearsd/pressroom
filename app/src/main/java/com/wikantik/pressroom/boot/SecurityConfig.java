@@ -34,7 +34,9 @@ import com.wikantik.pressroom.ui.core.security.PressroomUserDetailsService;
 import com.wikantik.pressroom.ui.core.security.ReturnPathLoginSuccessHandler;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRightsFilter;
+import com.wikantik.pressroom.ui.core.security.sso.SsoCeremonyFilter;
 import com.wikantik.pressroom.ui.core.security.sso.SsoLogin;
+import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import com.wikantik.pressroom.ui.restapi.ApiBodyLimitFilter;
 import com.wikantik.pressroom.ui.restapi.ApiProblemWriter;
 import com.wikantik.pressroom.ui.restapi.auth.ApiAccessDeniedHandler;
@@ -60,6 +62,7 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -254,6 +257,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http, AuthenticationManager authenticationManager,
             PressroomRememberMeServices rememberMeServices, ObjectProvider<SsoLogin> ssoLogin,
+            ObjectProvider<SsoCeremonyFilter> ssoCeremonies, ObjectProvider<UnlockRedirectHandler> unlockRedirect,
             WebloggerProvider webloggerProvider, LoginThrottle loginThrottle) throws Exception {
 
         AuthenticationSuccessHandler signInSuccess = new ReturnPathLoginSuccessHandler();
@@ -348,6 +352,13 @@ public class SecurityConfig {
         // Reader sign-in (single sign-on): the bean exists only when SSO is on --
         // see SsoConfig. With it off, nothing is added and the sign-in paths 404.
         ssoLogin.ifAvailable(sso -> sso.applyTo(http));
+        // Ahead of Spring's sign-in filter, which would replace the session's sign-in or answer for it.
+        ssoCeremonies.ifAvailable(ceremonies ->
+                http.addFilterBefore(ceremonies, OAuth2LoginAuthenticationFilter.class));
+        // An administrator's public session opening an admin page is sent to unlock it; any other refusal
+        // stays the 403 it is without this.
+        unlockRedirect.ifAvailable(unlock ->
+                http.exceptionHandling(refusals -> refusals.accessDeniedHandler(unlock)));
 
         return http.build();
     }

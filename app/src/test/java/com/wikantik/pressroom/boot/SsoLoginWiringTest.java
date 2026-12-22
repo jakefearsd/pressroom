@@ -326,7 +326,7 @@ class SsoLoginWiringTest {
                 .andReturn();
 
         Authentication reader = new TestingAuthenticationToken(READER, null, "reader");
-        assertNull(signInFilterClients().loadAuthorizedClient(SsoSettings.REGISTRATION_ID, reader, r.getRequest()),
+        assertNull(signInFilterClients().loadAuthorizedClient(SsoSettings.PUBLIC_ID, reader, r.getRequest()),
                 "no authorized client (access token) is kept after sign-in");
     }
 

@@ -1,5 +1,7 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -158,5 +160,39 @@ class PressroomAuthorizationRequestResolverTest {
         verify(weblogger, times(1)).release();
         assertNull(resolver(() -> "").resolve(req, "oidc"));
         verify(weblogger, times(1)).release();
+    }
+
+    private OAuth2AuthorizationRequest sentTo(String registrationId, String publicHint, boolean staffOn) {
+        return new PressroomAuthorizationRequestResolver(SsoTestRegistrations.both(), () -> "https://blog.example",
+                provider, publicHint, staffOn)
+                .resolve(new MockHttpServletRequest("GET", "/pressroom-ui/sso/authorize/" + registrationId));
+    }
+
+    @Test
+    void theStaffRequestCarriesTheHintPkceStateAndNonce() {
+        OAuth2AuthorizationRequest staff = sentTo("internal", "", true);
+
+        String uri = staff.getAuthorizationRequestUri();
+        assertTrue(uri.contains("kc_idp_hint=google"), uri);
+        assertTrue(uri.contains("code_challenge_method=S256"), uri);
+        assertNotNull(staff.getState());
+        assertNotNull(staff.getAttributes().get(OidcParameterNames.NONCE));
+        assertEquals("https://blog.example/pressroom-ui/sso/internal/callback", staff.getRedirectUri());
+        assertEquals(Set.of("openid", "profile", "email"), staff.getScopes());
+        verify(weblogger, times(1)).release();
+    }
+
+    @Test
+    void theHintIsAbsentWhenBlank() {
+        assertFalse(sentTo("oidc", "", true).getAuthorizationRequestUri().contains("kc_idp_hint"));
+
+        String hinted = sentTo("oidc", "google", true).getAuthorizationRequestUri();
+        assertTrue(hinted.contains("kc_idp_hint=google") && hinted.contains("code_challenge="), hinted);
+    }
+
+    @Test
+    void withTheStaffSignInOffItsAuthorizePathResolvesNothing() {
+        assertNull(sentTo("internal", "", false));
+        verify(weblogger, never()).release();
     }
 }

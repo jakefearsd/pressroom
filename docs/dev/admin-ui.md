@@ -160,7 +160,8 @@ the table names and drops the rest (the old `page` number is dropped: first page
 Login, forgot/reset password, the installer and database pages (`InstallStart`, `CreateDatabase`,
 `UpgradeDatabase`, `Bootstrap`, `DatabaseError`: they run before the business tier exists, so there is no API to
 call), `GenericError`, `SiteDirectory` (public), the reader `Account` page (a signed-in reader holds no admin
-authority, so the admin API refuses them), the shell, and the tiles they render with: `.tiles-loginpage`,
+authority, so the admin API refuses them), `AdminLocked` (why the staff sign-in did not open the admin area, for a
+session just as limited), the shell, and the tiles they render with: `.tiles-loginpage`,
 `.tiles-installpage`, `.tiles-errorpage`, `.tiles-simplepage` and the fragments `head`, `bannerStatus`,
 `bannerInstallation`, `messages`, `footer`, `empty`, `passwordFields`. `PressroomViewResolver` registers exactly
 those. `theme/scripts/pressroom.js` keeps the cookie helpers the sign-in page uses, the `data-confirm` handler the

@@ -8,9 +8,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /**
  * The typed /api/v1 client. The session cookie authenticates (same origin);
  * every unsafe method carries the CSRF header the shell named; any 401 is
- * reported to `onUnauthorized` (the session-expired treatment).
+ * reported to `onUnauthorized` with its problem code (the session-expired treatment).
  */
-export function createApiClient(boot: Bootstrap, fetchImpl?: typeof fetch, onUnauthorized?: () => void) {
+export function createApiClient(boot: Bootstrap, fetchImpl?: typeof fetch, onUnauthorized?: (code: string) => void) {
   const middleware: Middleware = {
     onRequest({ request }) {
       if (!SAFE_METHODS.has(request.method)) {
@@ -18,9 +18,10 @@ export function createApiClient(boot: Bootstrap, fetchImpl?: typeof fetch, onUna
       }
       return request;
     },
-    onResponse({ response }) {
+    async onResponse({ response }) {
       if (response.status === 401) {
-        onUnauthorized?.();
+        const body: unknown = await response.clone().json().catch(() => undefined);
+        onUnauthorized?.(toApiError(401, body).code);
       }
       return response;
     }

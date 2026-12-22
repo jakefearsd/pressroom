@@ -20,23 +20,38 @@ public class LazyOidcClientRegistrationRepository implements ClientRegistrationR
     private static final int ATTEMPTS = 3;
 
     private final SsoSettings settings;
+    private final String registrationId;
+    private final String callbackPath;
     private final Function<String, ClientRegistration.Builder> fetcher;
     private final AtomicReference<ClientRegistration> cached = new AtomicReference<>();
 
-    /** Production constructor: discovery over HTTP. */
-    public LazyOidcClientRegistrationRepository(SsoSettings settings) {
-        this(settings, ClientRegistrations::fromOidcIssuerLocation);
+    /**
+     * Discovery over HTTP.
+     *
+     * @param settings       the provider; while it is not {@link SsoSettings#enabled()}, nothing is found
+     * @param registrationId the one id this answers to
+     * @param callbackPath   where that provider returns the browser, one of {@link SsoPaths}
+     */
+    public LazyOidcClientRegistrationRepository(SsoSettings settings, String registrationId, String callbackPath) {
+        this(settings, registrationId, callbackPath, ClientRegistrations::fromOidcIssuerLocation);
     }
 
     LazyOidcClientRegistrationRepository(SsoSettings settings,
             Function<String, ClientRegistration.Builder> fetcher) {
+        this(settings, SsoSettings.PUBLIC_ID, SsoPaths.CALLBACK, fetcher);
+    }
+
+    LazyOidcClientRegistrationRepository(SsoSettings settings, String registrationId, String callbackPath,
+            Function<String, ClientRegistration.Builder> fetcher) {
         this.settings = settings;
+        this.registrationId = registrationId;
+        this.callbackPath = callbackPath;
         this.fetcher = fetcher;
     }
 
     @Override
-    public ClientRegistration findByRegistrationId(String registrationId) {
-        if (!SsoSettings.REGISTRATION_ID.equals(registrationId) || !settings.enabled()) {
+    public ClientRegistration findByRegistrationId(String wanted) {
+        if (!registrationId.equals(wanted) || !settings.enabled()) {
             return null;
         }
         // Synchronous on purpose: the sign-in needs the registration now, a success is cached for
@@ -56,14 +71,14 @@ public class LazyOidcClientRegistrationRepository implements ClientRegistrationR
         }
         try {
             ClientRegistration built = fetcher.apply(settings.issuer())
-                    .registrationId(SsoSettings.REGISTRATION_ID)
+                    .registrationId(registrationId)
                     .clientId(settings.clientId())
                     .clientSecret(settings.clientSecret())
                     .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                     .scope("openid", "profile", "email")
                     // Replaced per request by PressroomAuthorizationRequestResolver with the
                     // configured Absolute URL; the template only satisfies the builder.
-                    .redirectUri("{baseUrl}/pressroom-ui/sso/callback")
+                    .redirectUri("{baseUrl}" + callbackPath)
                     .userNameAttributeName("sub")
                     .clientName(settings.providerLabel())
                     .build();

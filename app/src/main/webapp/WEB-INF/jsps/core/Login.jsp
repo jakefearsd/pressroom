@@ -97,6 +97,14 @@
 <p class="mt-3"><a href="<c:url value='/pressroom-ui/forgotPassword.rol'/>">
     <spring:message code="loginPage.forgotPassword"/></a></p>
 <c:if test="${ssoEnabled}">
+    <%-- Straight to the staff realm, for whoever is connected there (SsoStartFilter). --%>
+    <c:if test="${staffSignIn}">
+    <c:url var="staffStartUrl" value="/pressroom-ui/sso/start">
+        <c:param name="via" value="staff"/>
+        <c:param name="return" value="${staffReturnPath}"/>
+    </c:url>
+    <p><a id="staffSignIn" href="${fn:escapeXml(staffStartUrl)}"><spring:message code="login.staffSignIn"/></a></p>
+    </c:if>
     </details>
 </c:if>
 </div><%-- .form-signin --%>

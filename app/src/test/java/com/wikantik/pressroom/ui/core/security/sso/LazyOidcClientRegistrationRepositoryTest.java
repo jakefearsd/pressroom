@@ -195,4 +195,15 @@ class LazyOidcClientRegistrationRepositoryTest {
             assertFalse(line.contains(SECRET), line);
         }
     }
+
+    @Test
+    void theStaffRegistrationAnswersToItsOwnIdAndCallback() {
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, SsoSettings.STAFF_ID, SsoPaths.STAFF_CALLBACK,
+                LazyOidcClientRegistrationRepositoryTest::stubBuilder);
+
+        assertNull(repo.findByRegistrationId("oidc"));
+        assertEquals("internal", repo.findByRegistrationId("internal").getRegistrationId());
+        assertEquals("{baseUrl}/pressroom-ui/sso/internal/callback",
+                repo.findByRegistrationId("internal").getRedirectUri());
+    }
 }

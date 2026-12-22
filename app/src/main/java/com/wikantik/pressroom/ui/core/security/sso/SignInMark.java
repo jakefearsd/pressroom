@@ -3,7 +3,8 @@ package com.wikantik.pressroom.ui.core.security.sso;
 /**
  * The icon on every reader sign-in button (the login page, the blog header,
  * the comments and the places nudge): Google's multicolour G when the
- * provider is Google ({@link SsoSettings#isGoogle()}), otherwise a neutral
+ * button leads to Google ({@link SsoSettings#isGoogle()}: directly, or through
+ * a Keycloak realm hinted to go straight there), otherwise a neutral
  * "sign in" arrow drawn in the button's own ink. Inline SVG, so a page needs
  * no extra request and the CSP's img-src is not involved.
  *

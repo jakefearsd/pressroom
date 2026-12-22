@@ -25,8 +25,8 @@ class SsoLoginTest {
                         Instant.now(), Instant.now().plusSeconds(60)));
 
         repository.saveAuthorizedClient(client, reader, request, response);
-        assertNull(repository.loadAuthorizedClient(SsoSettings.REGISTRATION_ID, reader, request));
-        repository.removeAuthorizedClient(SsoSettings.REGISTRATION_ID, reader, request, response);
-        assertNull(repository.loadAuthorizedClient(SsoSettings.REGISTRATION_ID, reader, request));
+        assertNull(repository.loadAuthorizedClient(SsoSettings.PUBLIC_ID, reader, request));
+        repository.removeAuthorizedClient(SsoSettings.PUBLIC_ID, reader, request, response);
+        assertNull(repository.loadAuthorizedClient(SsoSettings.PUBLIC_ID, reader, request));
     }
 }

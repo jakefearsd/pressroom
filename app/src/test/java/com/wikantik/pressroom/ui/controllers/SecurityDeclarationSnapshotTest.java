@@ -50,6 +50,7 @@ class SecurityDeclarationSnapshotTest {
             Map.entry("AccountController", "user=true weblog=false weblogActions=[] globalActions=[comment] siteSpace=false"),
             Map.entry("AdminActionsApi", "user=true weblog=true weblogActions=[] globalActions=[admin] siteSpace=false"),
             Map.entry("AdminApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),
+            Map.entry("AdminLockedController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("AdminSiteStatusApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),
             Map.entry("AdminSiteThemeApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),
             Map.entry("AdminTrafficApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),

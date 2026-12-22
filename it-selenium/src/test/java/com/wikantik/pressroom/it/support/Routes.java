@@ -152,6 +152,10 @@ public final class Routes {
             // logged out or logged in. Login.jsp's form is unconditional.
             new Route("/pressroom-ui/login.rol", Role.ANONYMOUS, "", "#loginForm"),
 
+            // AdminLockedController is PUBLIC and renders without parameters:
+            // no reason shows as "refused", no return path as the admin home.
+            new Route("/pressroom-ui/admin-locked.rol", Role.ANONYMOUS, "", "#adminLockedPage"),
+
             // PasswordResetController.isUserRequired() is false, matching
             // LoginController; the form is unconditional.
             new Route("/pressroom-ui/forgotPassword.rol", Role.ANONYMOUS, "",

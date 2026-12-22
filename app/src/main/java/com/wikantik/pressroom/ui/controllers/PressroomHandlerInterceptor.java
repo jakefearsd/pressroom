@@ -35,6 +35,7 @@ import com.wikantik.pressroom.ui.controllers.core.NewsletterController;
 import com.wikantik.pressroom.pojos.WeblogPermission;
 import com.wikantik.pressroom.ui.core.security.sso.PressroomOidcUser;
 import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
+import com.wikantik.pressroom.ui.core.security.sso.UnlockRedirectHandler;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ApiExceptionHandler;
 import com.wikantik.pressroom.ui.restapi.auth.Caller;
@@ -44,6 +45,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.function.Supplier;
 import java.util.List;
 import java.io.IOException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -81,6 +84,12 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
 
     private final WebloggerProvider provider;
     private final Weblogger weblogger;
+    private final Supplier<UnlockRedirectHandler> unlock;
+
+    /** Without an unlock: every refusal of a limited session is "access denied". */
+    public PressroomHandlerInterceptor(WebloggerProvider provider, Weblogger weblogger) {
+        this(provider, weblogger, () -> null);
+    }
 
     /**
      * @param provider  answers "is the business tier up?" -- the install and
@@ -91,10 +100,19 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
      *                  context refresh, before {@code WebloggerStartup.prepare()}
      *                  has run, and a non-lazy injection would build the
      *                  business tier then and there.
+     * @param unlock    sends a limited session to the staff sign-in; the bean exists only with SSO on
      */
-    public PressroomHandlerInterceptor(WebloggerProvider provider, @Lazy Weblogger weblogger) {
+    @Autowired
+    public PressroomHandlerInterceptor(WebloggerProvider provider, @Lazy Weblogger weblogger,
+            ObjectProvider<UnlockRedirectHandler> unlock) {
+        this(provider, weblogger, unlock::getIfAvailable);
+    }
+
+    private PressroomHandlerInterceptor(WebloggerProvider provider, Weblogger weblogger,
+            Supplier<UnlockRedirectHandler> unlock) {
         this.provider = provider;
         this.weblogger = weblogger;
+        this.unlock = unlock;
     }
 
     /**
@@ -126,8 +144,7 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
         // Every check below is about the account, which may hold more than this session carries.
         if (SessionRights.currentIsLimited() && !asksForCommentAtMost(secured)) {
             log.debug("DENIED: the session of {} is limited to a reader's rights", authenticatedUser.getUserName());
-            return deny(apiHandler, ApiException::permissionDenied,
-                    ACCESS_DENIED_URL, request, response);
+            return refuseLimited(apiHandler, request, response);
         }
 
         UserManager umgr = weblogger.getUserManager();
@@ -179,6 +196,16 @@ public class PressroomHandlerInterceptor implements HandlerInterceptor {
         }
 
         return true;
+    }
+
+    /** Refuses a limited session: a browser opening a page goes to unlock it, anything else is denied. */
+    private boolean refuseLimited(boolean apiHandler, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        UnlockRedirectHandler staffSignIn = apiHandler ? null : unlock.get();
+        if (staffSignIn != null && staffSignIn.redirect(request, response)) {
+            return false;
+        }
+        return deny(apiHandler, ApiException::permissionDenied, ACCESS_DENIED_URL, request, response);
     }
 
     /** Whether a handler asks for nothing a reader lacks: no weblog, and no global action but {@code comment}. */

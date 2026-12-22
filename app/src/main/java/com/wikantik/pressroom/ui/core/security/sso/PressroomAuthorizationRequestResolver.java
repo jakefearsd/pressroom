@@ -16,6 +16,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * confidential, and a callback built from the configured Absolute URL.
  *
  * <p>The callback is {@code <Absolute URL without trailing slashes>/pressroom-ui/sso/callback},
+ * or the staff realm's own ({@link SsoPaths#STAFF_CALLBACK}),
  * never derived from the request (spec criterion 7): a visitor on
  * {@code http://blog-host.lan:8080} would otherwise send the provider a callback it
  * refuses. With no Absolute URL this resolves nothing, so no reader is ever sent
@@ -40,47 +41,67 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  */
 public class PressroomAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 
-    private final DefaultOAuth2AuthorizationRequestResolver delegate;
+    private static final String IDP_HINT = "kc_idp_hint";
+
+    private final OAuth2AuthorizationRequestResolver toPublic;
+    private final OAuth2AuthorizationRequestResolver toStaff;
+    private final boolean staffOn;
     private final RequestMatcher authorizationEndpoint = PathPatternRequestMatcher.withDefaults()
             .matcher(SsoPaths.AUTHORIZE_BASE + "/{registrationId}");
     private final Supplier<String> absoluteUrl;
     private final WebloggerProvider webloggerProvider;
 
-    /**
-     * @param registrations     the provider registration
-     * @param absoluteUrl       the configured Absolute URL, read per sign-in
-     * @param webloggerProvider answers "is the tier up?" for the release when this ends the request
-     */
+    /** The public sign-in alone, with no hint. */
     public PressroomAuthorizationRequestResolver(ClientRegistrationRepository registrations,
             Supplier<String> absoluteUrl, WebloggerProvider webloggerProvider) {
+        this(registrations, absoluteUrl, webloggerProvider, "", false);
+    }
+
+    /**
+     * @param registrations     the providers' registrations
+     * @param absoluteUrl       the configured Absolute URL, read per sign-in
+     * @param webloggerProvider answers "is the tier up?" for the release when this ends the request
+     * @param publicHint        the public sign-in's {@code kc_idp_hint}; blank sends none
+     * @param staffOn           whether the staff sign-in is on; off, its path resolves nothing (a 404)
+     */
+    public PressroomAuthorizationRequestResolver(ClientRegistrationRepository registrations,
+            Supplier<String> absoluteUrl, WebloggerProvider webloggerProvider, String publicHint, boolean staffOn) {
         this.absoluteUrl = absoluteUrl;
         this.webloggerProvider = webloggerProvider;
-        this.delegate = new DefaultOAuth2AuthorizationRequestResolver(registrations, SsoPaths.AUTHORIZE_BASE);
+        this.staffOn = staffOn;
+        this.toPublic = delegate(registrations, SsoPaths.CALLBACK, publicHint);
+        this.toStaff = delegate(registrations, SsoPaths.STAFF_CALLBACK, SsoSettings.GOOGLE_HINT);
+    }
+
+    private OAuth2AuthorizationRequestResolver delegate(ClientRegistrationRepository registrations, String callback,
+            String hint) {
+        DefaultOAuth2AuthorizationRequestResolver delegate =
+                new DefaultOAuth2AuthorizationRequestResolver(registrations, SsoPaths.AUTHORIZE_BASE);
         // Set once, never per request: the delegate is shared by every request
         // thread. The lambda reads the Absolute URL each time it runs.
         delegate.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce()
-                .andThen(builder -> builder.redirectUri(callbackUrl())));
+                .andThen(builder -> {
+                    builder.redirectUri(callbackUrl(callback));
+                    if (!hint.isBlank()) {
+                        builder.additionalParameters(parameters -> parameters.put(IDP_HINT, hint));
+                    }
+                }));
+        return delegate;
     }
 
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-        if (!authorizationEndpoint.matches(request) || callbackUrl() == null) {
-            return null;
-        }
-        return releasedIfAnswered(delegate.resolve(request));
+        RequestMatcher.MatchResult endpoint = authorizationEndpoint.matcher(request);
+        return endpoint.isMatch() ? resolve(request, endpoint.getVariables().get("registrationId")) : null;
     }
 
-    /**
-     * Reached only through {@code ClientAuthorizationRequiredException}, which
-     * belongs to {@code oauth2Client()}; Pressroom configures {@code oauth2Login()}
-     * alone. Kept consistent with {@link #resolve(HttpServletRequest)} all the same.
-     */
     @Override
     public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
-        if (callbackUrl() == null) {
+        boolean staff = SsoSettings.STAFF_ID.equals(clientRegistrationId);
+        if (staff && !staffOn || callbackUrl(SsoPaths.CALLBACK) == null) {
             return null;
         }
-        return releasedIfAnswered(delegate.resolve(request, clientRegistrationId));
+        return releasedIfAnswered((staff ? toStaff : toPublic).resolve(request, clientRegistrationId));
     }
 
     /** A returned request ends this request in the security chain, so its persistence session goes now. */
@@ -91,12 +112,12 @@ public class PressroomAuthorizationRequestResolver implements OAuth2Authorizatio
         return authorizationRequest;
     }
 
-    /** @return the callback for the configured Absolute URL, or null when none is set */
-    private String callbackUrl() {
+    /** @return {@code callback} on the configured Absolute URL, or null when none is set */
+    private String callbackUrl(String callback) {
         String absolute = absoluteUrl.get();
         if (absolute == null || absolute.isBlank()) {
             return null;
         }
-        return SsoPaths.onAbsoluteUrl(absolute, SsoPaths.CALLBACK);
+        return SsoPaths.onAbsoluteUrl(absolute, callback);
     }
 }

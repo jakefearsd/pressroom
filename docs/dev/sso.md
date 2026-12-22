@@ -118,11 +118,21 @@ blogs, which run with the suite's SSO-off config).
 | `sso.oidc.client.secret` | `PRESSROOM_SSO_OIDC_CLIENT_SECRET` | empty |
 | `sso.oidc.discovery.uri` | `PRESSROOM_SSO_OIDC_DISCOVERY_URI` | Google's `/.well-known/openid-configuration` |
 | `sso.provider.label` | `PRESSROOM_SSO_PROVIDER_LABEL` | `Google` |
+| `sso.oidc.idp.hint` | `PRESSROOM_SSO_OIDC_IDP_HINT` | empty: no `kc_idp_hint` sent |
+| `sso.internal.oidc.client.id` | `PRESSROOM_SSO_INTERNAL_OIDC_CLIENT_ID` | empty |
+| `sso.internal.oidc.client.secret` | `PRESSROOM_SSO_INTERNAL_OIDC_CLIENT_SECRET` | empty |
+| `sso.internal.oidc.discovery.uri` | `PRESSROOM_SSO_INTERNAL_OIDC_DISCOVERY_URI` | empty |
 
 SSO is on when the id and the secret are both non-blank (`SsoSettings.enabled`).
 The scope is fixed at `openid profile email`; client authentication is
 `client_secret_basic`. `SsoSettings.issuer()` accepts either the issuer URL or
 the full discovery URI. The registration id is `oidc`.
+
+The three `sso.internal.oidc.*` turn on the staff sign-in (registration id
+`internal`, callback `/pressroom-ui/sso/internal/callback`), and only together:
+a blank discovery value must not fall back to Google, or anyone with a Google
+account would be staff. With any blank, `start?via=staff` and the staff
+authorize and callback paths answer 404. It also needs the public sign-in on.
 
 `SsoSettings` and `ReaderAccounts` are always beans (the login page reads the
 settings; `ReaderAccounts` is component-scanned). Every OAuth2 bean lives in
@@ -258,6 +268,28 @@ is asked on every request, of the account's roles as stored now:
 - **Code that only draws stays account-based** (Main Menu, Edit links): pages are
   cached per username, so a limited and an unlocked session must get the same
   bytes.
+
+## The staff sign-in and the unlock
+
+`start?via=staff` stores an `SsoCeremony` in the session (`UNLOCK` for a limited
+session, otherwise `STAFF_SIGN_IN`) and goes to the staff realm, always with
+`kc_idp_hint=google`. `SsoCeremonyFilter` answers its callback.
+
+- **It is not a second `oauth2Login()`.** Spring's filter replaces the stored
+  sign-in on success and drops it on failure; an unlock may do neither. A
+  failed ceremony leaves the session as it was.
+- **An unlock needs two rows of the account**: the staff pair and
+  `(https://accounts.google.com, google_sub)`. A staff sign-in needs the staff
+  pair and never creates an account (`StaffSignIns`).
+- **`SsoLogin` knows the public registration only.** A staff code taken by hand
+  to the public callback would otherwise create a reader account.
+- **`UnlockRedirectHandler` turns a limited session's refused page GET into the
+  unlock**, from the UI chain and from `PressroomHandlerInterceptor`. An unlock
+  that cannot succeed goes straight to `/pressroom-ui/admin-locked.rol`, and so
+  does every failed one. That page never redirects, and the filter refuses an
+  unlock that would leave the session limited: either would be a loop.
+- **A callback whose `state` matches no request in flight uses up nothing**, so
+  the Back button or a second tab cannot spoil the ceremony under way.
 
 ## Reader state (saves, follows, reading history)
 
