@@ -11,7 +11,9 @@ changes for anyone.
 
 Further reading:
 - `docker_deployment.md`, section "Reader sign-in (Google)": the deployment
-  runbook.
+  runbook. Its part "Two-realm sign-in (Keycloak)" adds a staff sign-in for
+  administrators, and later moves readers from Google to a Keycloak realm. This
+  page describes Google as the provider.
 - `docs/dev/sso.md`: how the code works.
 - `docs/superpowers/specs/2026-10-11-reader-sign-in-design.md`: the design.
 
@@ -143,13 +145,15 @@ app. Two settings are optional and rarely needed:
 
   They then write in the admin UI only. With no password they cannot mint an
   API token, so the `pressroom-api` CLI and MCP are not for them.
-- **Admin is never possible:** an account that signs in with Google can never
-  be made an administrator. Admins keep password accounts.
+- **Admin is never possible this way:** an account that a Google sign-in made can
+  never be made an administrator. Admins keep password accounts, and can connect
+  the staff sign-in to them once it is set up.
 - **Disabling a reader:** in Server admin → Users, untick **Enabled**. Their next
   sign-in is refused, and no new account is created in its place.
 - **Same email as an author:** if you sign in with Google using the email of
   your password account, you get a separate reader account. Google sign-ins
-  never take over a password account.
+  never take over a password account. Once Keycloak is set up, the author can
+  connect the sign-in in Profile, which merges the two.
 - **Passwords:** a Google-bound account never gets one. Forgot-password sends
   it nothing, and the Users screen hides its password fields.
 - **Turning sign-in off:** remove the two `PRESSROOM_SSO_OIDC_*` lines from

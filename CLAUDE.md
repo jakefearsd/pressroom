@@ -159,8 +159,8 @@ Details and history: `docs/dev/quality-gates.md`, `docs/dev/build-and-ci.md`.
   weblog, so every by-id lookup goes through `WeblogOwnership`. The API
   answers 404, never 403, for anything the caller may not see.
 - **The admin is a React app** (`app/frontend/src/admin`, served by one JSP
-  shell at `/pressroom-ui/app/`); only login, password reset, the installer,
-  `GenericError`, `SiteDirectory`, `Unsubscribe` and the reader `Account` page are JSP
+  shell at `/pressroom-ui/app/`); only login, password reset, installer,
+  `GenericError`, `SiteDirectory`, `Unsubscribe`, `AdminLocked`, `Account` are JSP
   (`docs/dev/admin-ui.md`). Old `.rol` admin URLs live on as
   `LegacyAdminRedirects` rows: never delete them.
 - **Content**: shortcodes expand, then commonmark, then `HTMLSanitizer` —

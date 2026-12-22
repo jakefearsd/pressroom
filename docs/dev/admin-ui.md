@@ -114,6 +114,8 @@ server-rendered is listed under "What stays JSP, and why".
 - **A session read of `/api` needs no CSRF header, a write does** (the client sets it). An unauthenticated call is
   a 401 the session-expired bar handles; the signed-in session's warning bar (`#sessionExpiringBar`) appears two
   minutes before the container's timeout and never for a session of three minutes or less.
+  When the 401 is `session.limited`, the staff unlock is over: the bar's link opens the page again, which unlocks it
+  (`context.tsx`; `sso.md`, "What a session may do").
 - **A token's secret lives in component state only** (`people/tokens.tsx`, `TokenReveal`); writes go through
   `useAction`, not a TanStack mutation (whose result stays in the cache for minutes). Tests assert the secret is in
   no storage and no cache after Done.
@@ -300,7 +302,9 @@ Current facts about screens, by area.
   Template action labels are `ComponentType`'s names copied into `Templates.tsx` (`TemplateActionNamesDriftTest`).
 - **People and site screens**: `RequireAdmin` guards the admin routes; `UserView` carries `weblogCount` and
   `lastActive`; the create form offers the emailed link only while `features.mailConfigured`; Profile hides the
-  password fields for a single-sign-on account (`ProfileView.sso`); Global Config saves only the keys that changed;
+  password fields for a single-sign-on account (`ProfileView.sso`), and its section "Connected sign-in"
+  (`people/ConnectedSignIn.tsx`) connects and disconnects a provider's, saying before a disconnect which other sign-in
+  goes with it (`sso.md`, "Connecting a sign-in to a password account"); Global Config saves only the keys that changed;
   Setup counts users and weblogs over every page of the list routes; the ITs reach Global Config through
   `PressroomIT.openGlobalConfig` and `clickAndAwaitSavedMessage` (a React save is an API call, so the barrier is the
   success message, not a new page).

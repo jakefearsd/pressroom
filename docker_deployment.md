@@ -28,6 +28,7 @@ public IP.
 9. [Analytics](#analytics)
 10. [Newsletter](#newsletter)
 11. [Reader sign-in (Google)](#reader-sign-in-google)
+    - [Two-realm sign-in (Keycloak)](#two-realm-sign-in-keycloak)
 12. [Comments](#comments)
 13. [Backup and restore](#backup-and-restore)
 14. [Test a release locally before deploying it](#test-a-release-locally-before-deploying-it)
@@ -1051,6 +1052,164 @@ sign in again**: their roles are read when they sign in, so until then the
 menu still refuses them. They write in the admin UI only: with no password
 they cannot mint an API token, so the `pressroom-api` CLI and the MCP endpoint
 are not for them.
+
+### Two-realm sign-in (Keycloak)
+
+Two Keycloak realms can take part. `accounts` holds readers' accounts and can
+replace Google as the public sign-in. `internal` holds the staff, and is the
+only provider that vouches for an administrator. Administrators keep their
+password in every step, so Keycloak being down never locks anybody out.
+
+`<Keycloak>` below is Keycloak's public address. It, the realms and the script
+that sets them up are described in the back-office suite's `docs/keycloak.md`.
+
+Do the steps in this order, and check each before the next:
+
+| Step | What changes |
+|---|---|
+| 1 | The release, with today's Google settings |
+| 2 | The staff sign-in, through `internal` |
+| 3 | Readers move from Google to `accounts` |
+
+#### The settings
+
+All go into `.env` on the deploy host. `./deploy.sh` applies them.
+
+| Variable | Step 1 | Step 2 | Step 3 |
+|---|---|---|---|
+| `PRESSROOM_SSO_OIDC_CLIENT_ID` | Google's | unchanged | `pressroom` |
+| `PRESSROOM_SSO_OIDC_CLIENT_SECRET` | Google's | unchanged | the secret of `pressroom` in `accounts` |
+| `PRESSROOM_SSO_OIDC_DISCOVERY_URI` | blank (Google) | unchanged | `<Keycloak>/realms/accounts` |
+| `PRESSROOM_SSO_PROVIDER_LABEL` | blank (`Google`) | unchanged | blank (`Google`) |
+| `PRESSROOM_SSO_OIDC_IDP_HINT` | blank | blank | `google` |
+| `PRESSROOM_SSO_INTERNAL_OIDC_CLIENT_ID` | blank | `pressroom` | unchanged |
+| `PRESSROOM_SSO_INTERNAL_OIDC_CLIENT_SECRET` | blank | the secret of `pressroom` in `internal` | unchanged |
+| `PRESSROOM_SSO_INTERNAL_OIDC_DISCOVERY_URI` | blank | `<Keycloak>/realms/internal` | unchanged |
+
+The staff sign-in is off until all three of its values are set, and while the
+public sign-in is off. It is also off, with an ERROR in the log, when its
+discovery address is the public sign-in's or Google's.
+
+#### What Keycloak needs
+
+- **A fixed hostname** (`KEYCLOAK_HOSTNAME` in the suite). Pressroom compares
+  issuers by their text. A Keycloak that answers under any name could pass the
+  public realm off as the staff one.
+- **A client `pressroom` in each realm**, with a secret, browser sign-in only and
+  PKCE `S256` required:
+
+  | | In `accounts` | In `internal` |
+  |---|---|---|
+  | Redirect address | `https://blog.wikantik.com/pressroom-ui/sso/callback` | `https://blog.wikantik.com/pressroom-ui/sso/internal/callback` |
+  | After sign-out | `https://blog.wikantik.com/pressroom-ui/sso/signed-out` | the same |
+  | Back-channel logout, session ID included | `https://blog.wikantik.com/pressroom-ui/sso/backchannel/public` | `https://blog.wikantik.com/pressroom-ui/sso/backchannel/staff` |
+
+  Each address is matched exactly. No wildcard.
+- **`google_sub` and `auth_time` in the ID token of both clients.** `google_sub` is
+  Google's own ID for the person: by it Pressroom finds the account a reader
+  already has, and an unlock needs it. Without `auth_time` nobody can connect a
+  sign-in. The client scope `basic` writes it.
+- **Keycloak reaches Pressroom's back-channel address** through its public name.
+  From the Keycloak host:
+
+  ```bash
+  curl -s -o /dev/null -w '%{http_code}\n' -d logout_token=x https://blog.wikantik.com/pressroom-ui/sso/backchannel/staff
+  ```
+
+  Once the step is deployed, 400 is right: Pressroom answered and refused the
+  junk. 404 means that the staff sign-in is off; 403 means that something in
+  front refuses the call. Not yet tried through the tunnel.
+
+The suite's `bin/keycloak-products.py` sets all of this up; `--check` says what
+differs.
+
+#### Step 1: ship with today's Google settings
+
+1. Leave the four new variables blank, and deploy as usual ([Upgrades](#upgrades)).
+   The migration `V070` runs by itself.
+2. **Check:** the log has "OIDC discovery reachable" once. The login page shows
+   "Sign in with Google" and no "Staff sign-in". A reader from before the release
+   signs in and finds their account, with the same name and comments.
+
+**Going back:** deploy the previous release. It ignores the new table, and every
+reader keeps their Google identity in the columns that release reads.
+
+#### Step 2: turn on the staff sign-in through `internal`
+
+1. Run `keycloak-products.py` in the suite. Give each administrator an account in
+   `internal` with the email address of their Google account.
+2. **Replace Keycloak's temporary bootstrap administrator** with a permanent one
+   that has two-factor. From this step on, whoever administers Keycloak can let
+   themselves into the admin area. Run the script first, because it signs in as
+   the temporary one.
+3. Set the three `PRESSROOM_SSO_INTERNAL_OIDC_*` variables and run `./deploy.sh`.
+4. **Check the start:** the log has "OIDC discovery reachable" twice, and the login
+   page shows "Staff sign-in".
+5. **Connect once with a real Google account.** Sign in with the password, open
+   Profile, and connect the staff sign-in. This is a trial as well as a step.
+   Connecting asks for a fresh sign-in (`prompt=login`), and Keycloak 26.8.4 passes
+   that on to Google. Google does not document it, and how it reacts is
+   **untested**. If Google refuses, set `prompt` to `select_account` on the Google
+   provider of that realm in Keycloak, and connect again. Step 2 is not done
+   before this has worked.
+6. **Check the unlock:** sign out. Sign in with the Google button and read a page.
+   Open an admin page: it goes through the staff realm and comes back to that
+   page.
+7. **Check signing out:** sign out in Pressroom. "Staff sign-in" then goes to
+   Google again. Then unlock once more, and sign out on the realm's own account
+   page, `<Keycloak>/realms/internal/account/`. The next admin page asks for the
+   unlock again, and the log says "Signed out at the staff realm".
+
+**If connecting ends in "failed"**, the log line on `pressroom.sso` names the
+reason. "not a fresh sign-in" means that `auth_time` is missing or old. "no Google
+id" means that `google_sub` is missing: sign in to that realm with Google once
+more, which fills it in.
+
+**Going back:** blank the three variables and run `./deploy.sh`. Administrators sign
+in with their password. What was connected stays stored and works again when the
+variables are back.
+
+#### Step 3: move readers to `accounts`
+
+**Only once the wiki is live on `accounts`, and signing out works in both
+directions there**: signing out of the wiki ends the realm's session, and ending
+the realm's session signs the person out of the wiki. Readers have one account
+for both sites from here on.
+
+1. Publish the privacy policy that describes the sign-in account
+   (`docs/legal/blog-privacy-policy.md`) at the same time, not before.
+2. Copy `.env` first: going back needs Google's client ID and secret. Leave that
+   client in the Google console.
+3. Set the public variables as in the table and run `./deploy.sh`. Readers who were
+   signed in sign in again.
+4. **Check the account:** a reader from before the switch signs in, goes straight
+   to Google, and finds the same name, comments and saves. A person new to the site
+   gets one new account.
+5. **Connect once with a real Google account here too**, from an author's Profile
+   (an account with a password that is not an administrator). It is the same trial
+   as in step 2, with the other realm's Google provider.
+6. **Check signing out in both directions:** signing out of Pressroom makes the next
+   sign-in go to Google again. Signing out at `<Keycloak>/realms/accounts/account/`
+   ends the session in Pressroom.
+
+An address that a person changes at Google does not reach Pressroom afterwards:
+the realm keeps the one from their first sign-in. The account stays the same.
+
+**Going back:** put Google's client ID and secret back, blank
+`PRESSROOM_SSO_OIDC_DISCOVERY_URI` and `PRESSROOM_SSO_OIDC_IDP_HINT`, and run
+`./deploy.sh`. Every reader is found by their Google ID, also one whose account was
+made in the meantime. The staff sign-in is not affected. Restore the earlier
+privacy policy.
+
+#### When a person is stuck on a Keycloak page
+
+Keycloak shows some refusals itself, and its page does not lead back. Nothing has
+changed in Pressroom.
+
+| Keycloak says | What to do |
+|---|---|
+| "User ... does not exist. Please contact your administrator." | That Google account is not in `internal`. Open Pressroom again and choose the right one, or add the person to the realm. |
+| "You are already authenticated as different user", or "Unexpected error when authenticating with identity provider" | Another person's session is open in that realm in this browser. Sign out at `<Keycloak>/realms/<realm>/account/`, then start again from Pressroom. In `internal`, it also ends after 30 idle minutes. |
 
 ## Comments
 

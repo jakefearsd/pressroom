@@ -30,7 +30,7 @@ then [architecture.md](architecture.md).
 | [content-features.md](content-features.md) | SEO and structured data, breadcrumbs, travel, plugins, shortcodes |
 | [admin-ui.md](admin-ui.md) | The React admin: structure, routes, shared components, cutover checklist, what stays JSP |
 | [comments.md](comments.md) | Reader comments, moderation, the rulings that amend the spec |
-| [sso.md](sso.md) | Reader sign-in with Google/OIDC |
+| [sso.md](sso.md) | Reader and staff sign-in with Google/Keycloak, what a session may do, signing out, reader state |
 | [passwords.md](passwords.md) | Password hashing, the dev credential, the admin account tool |
 | [routing.md](routing.md) | Site root, blog front doors, redirects, virtual hosts |
 | [discovery.md](discovery.md) | The discovery front page, "more from the site", places |
