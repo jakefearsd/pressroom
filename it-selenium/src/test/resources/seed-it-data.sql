@@ -115,7 +115,9 @@ ON CONFLICT (id) DO NOTHING;
 -- issuer comes from it-selenium/pom.xml (staff_issuer). tr_before is a reader who signed in with Google itself
 -- before the realms: Google's pair in the columns, no password, an address Google has changed since. The
 -- others are administrators with it_admin's password: tr_owner, tr_leaver and tr_signout have connected
--- their staff sign-in, tr_unconnected has only Google's identity, tr_merge connects during the test.
+-- their staff sign-in, tr_unconnected has only Google's identity, tr_merge connects during the test. Two have one
+-- half right for other-it: tr_othergoogle other-it's staff identity but stranger-it's Google one, tr_otherstaff
+-- other-it's Google identity but a staff one that is nobody's.
 INSERT INTO pressroom_user (id, username, passphrase, screenname, fullname,
                          emailaddress, datecreated, locale, timezone, isenabled, sso_issuer, sso_subject)
 VALUES ('it-two-realm-before', 'tr_before', '{bcrypt}!sso-bound', 'Bea of old', 'Bea of old',
@@ -127,7 +129,7 @@ INSERT INTO pressroom_user (id, username, passphrase, screenname, fullname,
                          emailaddress, datecreated, locale, timezone, isenabled)
 SELECT 'it-two-realm-' || who, 'tr_' || who, a.passphrase, 'Two realms ' || who, 'Two realms ' || who,
        'tr-' || who || '@example.invalid', NOW(), 'en_US', 'UTC', true
-FROM unnest(ARRAY['owner', 'leaver', 'signout', 'unconnected', 'merge']) AS who,
+FROM unnest(ARRAY['owner', 'leaver', 'signout', 'unconnected', 'merge', 'othergoogle', 'otherstaff']) AS who,
      (SELECT passphrase FROM pressroom_user WHERE username = 'it_admin') AS a
 ON CONFLICT (username) DO NOTHING;
 
@@ -135,15 +137,17 @@ INSERT INTO userrole (id, rolename, username)
 SELECT 'it-role-two-realm-' || rolename || '-' || who, rolename, 'tr_' || who
 FROM (VALUES ('before', 'reader'), ('owner', 'admin'), ('owner', 'editor'), ('leaver', 'admin'), ('leaver', 'editor'),
              ('signout', 'admin'), ('signout', 'editor'), ('unconnected', 'admin'), ('unconnected', 'editor'),
-             ('merge', 'admin'), ('merge', 'editor')) AS held(who, rolename)
+             ('merge', 'admin'), ('merge', 'editor'), ('othergoogle', 'admin'), ('othergoogle', 'editor'),
+             ('otherstaff', 'admin'), ('otherstaff', 'editor')) AS held(who, rolename)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO pressroom_sso_identity (issuer, subject, user_id)
 SELECT 'https://accounts.google.com', 'a0000000-0000-4000-8000-00000000000' || n, 'it-two-realm-' || who
-FROM (VALUES ('before', 1), ('owner', 3), ('unconnected', 6), ('leaver', 7), ('signout', 8)) AS google(who, n)
+FROM (VALUES ('before', 1), ('owner', 3), ('unconnected', 6), ('leaver', 7), ('signout', 8),
+             ('othergoogle', 5), ('otherstaff', 4)) AS google(who, n)
 UNION ALL
 SELECT :'staff_issuer', 'b0000000-0000-4000-8000-00000000000' || n, 'it-two-realm-' || who
-FROM (VALUES ('owner', 3), ('leaver', 7), ('signout', 8)) AS staff(who, n)
+FROM (VALUES ('owner', 3), ('leaver', 7), ('signout', 8), ('othergoogle', 4), ('otherstaff', 9)) AS staff(who, n)
 ON CONFLICT DO NOTHING;
 
 -- tr_owner's own weblog, which no other class writes to, so that its page can be compared byte for byte.

@@ -93,7 +93,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * failure means the assembled WAR does not behave as those said it would. The first run
  * found one: a promoted reader was sent back to log in from the app home, because
  * the UI interceptor resolved only {@code UserDetails} principals (docs/dev/sso.md,
- * "Hazards found while building it").
+ * "Hazards").
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ResourceLock(value = PressroomIT.GLOBAL_CONFIG, mode = ResourceAccessMode.READ)

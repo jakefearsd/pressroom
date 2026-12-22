@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -73,8 +74,10 @@ class PackagingNamesTest {
         assertTrue(pom.contains("pressroom-it-postgres"));
         assertTrue(pom.contains("pressroom-it-keycloak"));
         assertTrue(pom.contains("internal-it"));
+        for (String realm : List.of("google-it", "accounts-it", "internal-it")) {
+            assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/keycloak/" + realm + "-realm.json")), realm);
+        }
         assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/pressroom-it.properties")));
-        assertTrue(Files.exists(REPO.resolve("it-selenium/src/test/resources/keycloak/accounts-it-realm.json")));
         assertTrue(read("it-selenium/src/test/script/start-app.sh").contains("pressroom.log"));
     }
 }

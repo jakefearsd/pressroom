@@ -36,7 +36,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceAccessMode;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -87,6 +89,12 @@ class TwoRealmSignInIT extends PressroomIT {
     private static final int ADMINISTRATOR = 200;
     private static final int READER = 403;
     private static final int NOBODY = 302;
+
+    /**
+     * A token lifetime, in seconds, short enough to wait for. It holds for the whole realm, so it must also
+     * leave another class that signs somebody in meanwhile the time to use its tokens.
+     */
+    private static final int SHORT_LIVED = 10;
 
     private static final Duration PATIENCE = Duration.ofSeconds(20);
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -174,7 +182,8 @@ class TwoRealmSignInIT extends PressroomIT {
     /**
      * Criterion 7: an administrator who signed in publicly has a reader's rights; opening an admin page
      * unlocks it with no page to answer and lands on that page, in a session with another id, and a
-     * blog page is the same to the byte before and after.
+     * blog page is the same to the byte before and after. The second one is rendered anew ({@code skipCache}, which
+     * counts for an unlocked session only): the page cache is keyed by username, and would hand back the first.
      */
     @Test
     void openingAnAdminPageUnlocksIt() throws Exception {
@@ -192,7 +201,7 @@ class TwoRealmSignInIT extends PressroomIT {
         String unlocked = sessionCookie();
         assertNotEquals(limited, unlocked, "the session id survived the unlock");
         assertEquals(ADMINISTRATOR, menu(unlocked));
-        assertEquals(before, get(BLOG, unlocked).body(), "the blog page differs once unlocked");
+        assertEquals(before, get(BLOG + "?skipCache=true", unlocked).body(), "the blog page differs once unlocked");
     }
 
     // ----------------------------------------------------------- criterion 8
@@ -214,12 +223,37 @@ class TwoRealmSignInIT extends PressroomIT {
         assertStillReading("Two realms owner");
     }
 
+    /** Criterion 8: the staff identity is the account's, but the Google account behind it is not. */
+    @Test
+    void theRightStaffPersonWithAnotherGoogleAccountUnlocksNothing() throws Exception {
+        signInWithKeycloak("stranger-it", contextPath() + "/");
+        assertStillReading("Two realms othergoogle");
+        assertUnlocksNothingAsOther("Two realms othergoogle");
+    }
+
+    /** Criterion 8: the Google account is the account's own, but the staff identity it leads to is not. */
+    @Test
+    void theRightGoogleAccountWithAnotherStaffIdentityUnlocksNothing() throws Exception {
+        signInWithKeycloak("other-it", contextPath() + "/");
+        assertStillReading("Two realms otherstaff");
+        assertUnlocksNothingAsOther("Two realms otherstaff");
+    }
+
+    private void assertUnlocksNothingAsOther(String reader) throws Exception {
+        forgetRealm(GOOGLE);
+        openPath(ADMIN_PAGE);
+        google.signIn("other-it", KeycloakLoginPage.passwordOf("other-it"));
+        assertLocked("did not confirm that you are the owner");
+        assertStillReading(reader);
+    }
+
     /** Criterion 8: an account with no staff identity is told so without a visit to the staff realm. */
     @Test
     void anUnconnectedAccountUnlocksNothing() throws Exception {
         signInWithKeycloak("unconnected-it", contextPath() + "/");
-        openPath(ADMIN_PAGE);
+        whileUnreachable(INTERNAL, () -> openPath(ADMIN_PAGE));
         assertLocked("not connected to the staff sign-in");
+        assertEquals(Map.of(), realmCookies(INTERNAL), "the browser has been at the staff realm");
         assertStillReading("Two realms unconnected");
     }
 
@@ -263,6 +297,10 @@ class TwoRealmSignInIT extends PressroomIT {
         } finally {
             setEnabled("tr_leaver", true);
         }
+        // Being disabled was all that stood in the way: the same person now unlocks it.
+        openPath(ADMIN_PAGE);
+        assertOn(ADMIN_PAGE);
+        assertEquals(ADMINISTRATOR, menu(sessionCookie()));
     }
 
     // ------------------------------------------------------- two tabs, again
@@ -328,6 +366,7 @@ class TwoRealmSignInIT extends PressroomIT {
     @Test
     void signingOutEndsBothRealmsSessions() throws Exception {
         String session = signInAndUnlock();
+        assertBothRealmsKnowTheBrowser();
         signOutFromTheMenu();
         assertSignedOutEverywhere(session);
     }
@@ -339,15 +378,20 @@ class TwoRealmSignInIT extends PressroomIT {
         int internal = keycloak().tokenLifetime(INTERNAL);
         String session;
         try {
-            keycloak().setTokenLifetime(ACCOUNTS, 1);
-            keycloak().setTokenLifetime(INTERNAL, 1);
+            keycloak().setTokenLifetime(ACCOUNTS, SHORT_LIVED);
+            keycloak().setTokenLifetime(INTERNAL, SHORT_LIVED);
             session = signInAndUnlock();
         } finally {
-            keycloak().setTokenLifetime(ACCOUNTS, accounts);
-            keycloak().setTokenLifetime(INTERNAL, internal);
+            try {
+                keycloak().setTokenLifetime(ACCOUNTS, accounts);
+            } finally {
+                keycloak().setTokenLifetime(INTERNAL, internal);
+            }
         }
-        Instant expired = Instant.now().plusSeconds(2);
+        // Both tokens were issued before now, by a clock that is this one's.
+        Instant expired = Instant.now().plusSeconds(SHORT_LIVED + 1L);
         await("the tokens to expire", () -> Instant.now().isAfter(expired));
+        assertBothRealmsKnowTheBrowser();
         signOutFromTheMenu();
         assertSignedOutEverywhere(session);
     }
@@ -433,9 +477,33 @@ class TwoRealmSignInIT extends PressroomIT {
         awaitNewPageAfter(() -> $("a[href$='/pressroom-ui/logout.rol']").shouldBe(visible).click());
     }
 
+    /** What {@link #assertSignedOutEverywhere} finds gone is there before: each realm signs the browser in unasked. */
+    private void assertBothRealmsKnowTheBrowser() throws Exception {
+        assertTrue(signsInUnasked(ACCOUNTS, "/pressroom-ui/sso/callback"), "no session to end in " + ACCOUNTS);
+        assertTrue(signsInUnasked(INTERNAL, "/pressroom-ui/sso/internal/callback"), "no session to end in " + INTERNAL);
+    }
+
+    /**
+     * Whether the realm answers a sign-in with a code at once, on its own cookies alone, so with nothing of Google's.
+     * Asked over HTTP with the browser's cookies, because in the browser it would change the session under test.
+     */
+    private boolean signsInUnasked(String realm, String callback) throws IOException, InterruptedException {
+        String cookies = realmCookies(realm).entrySet().stream()
+                .map(cookie -> cookie.getKey() + "=" + cookie.getValue()).collect(Collectors.joining("; "));
+        HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create(KeycloakAdmin.realmUrl(realm)
+                        + "/protocol/openid-connect/auth?client_id=pressroom&response_type=code&scope=openid&state=s"
+                        + "&kc_idp_hint=google&code_challenge_method=S256&code_challenge=" + "c".repeat(43)
+                        + "&redirect_uri=" + URLEncoder.encode(baseUrl() + callback, UTF_8)))
+                .timeout(PATIENCE).header("Cookie", cookies).GET().build(), HttpResponse.BodyHandlers.ofString());
+        String to = answer.headers().firstValue("Location").orElse("");
+        return to.startsWith(baseUrl() + callback + "?") && to.contains("code=");
+    }
+
     private void assertSignedOutEverywhere(String session) throws Exception {
         assertAtLogin();
         assertEquals(NOBODY, menu(session), "the session outlived its sign-out");
+        assertFalse(signsInUnasked(ACCOUNTS, "/pressroom-ui/sso/callback"), "the public realm still knows the browser");
+        assertFalse(signsInUnasked(INTERNAL, "/pressroom-ui/sso/internal/callback"), "the staff realm still knows the browser");
         // Without Google's own session, a realm that still had one would sign the person in and one that has none cannot.
         forgetRealm(GOOGLE);
         openPath(START + "?return=" + URLEncoder.encode(contextPath() + "/", UTF_8));

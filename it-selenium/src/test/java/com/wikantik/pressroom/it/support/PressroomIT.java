@@ -658,6 +658,11 @@ public abstract class PressroomIT {
         return BrowserHealth.readCookies(baseUrl() + "/");
     }
 
+    /** This browser's cookies for that Keycloak realm, whatever page it is on. */
+    protected static Map<String, String> realmCookies(String realm) {
+        return BrowserHealth.readCookies(KeycloakAdmin.realmUrl(realm) + "/");
+    }
+
     /** Signs the browser out here by forgetting its cookies alone: the server's sessions stay open. */
     protected static void becomeAnotherBrowser() {
         BrowserHealth.current().settle();

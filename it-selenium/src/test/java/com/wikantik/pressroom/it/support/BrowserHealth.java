@@ -31,6 +31,7 @@ import org.openqa.selenium.devtools.v159.network.model.Cookie;
 import org.openqa.selenium.devtools.v159.network.model.ErrorReason;
 import org.openqa.selenium.devtools.v159.page.Page;
 import org.openqa.selenium.devtools.v159.page.model.Frame;
+import org.openqa.selenium.devtools.v159.runtime.Runtime;
 import org.openqa.selenium.devtools.v159.storage.Storage;
 
 import java.net.URI;
@@ -391,6 +392,9 @@ public final class BrowserHealth {
         DevTools devTools = devTools();
         devTools.createSessionIfThereIsNotOne();
         enableRecording(devTools);
+        // What the idealized listeners in listen() did for the first session, and the click script with it.
+        devTools.send(Runtime.enable());
+        delayNavigatingClicksIfAsked(devTools);
     }
 
     private static void enableRecording(DevTools devTools) {
