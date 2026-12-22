@@ -237,10 +237,11 @@ rules only for a page with a parent).
 - **The entry-plugin seam has nothing registered, on purpose.**
   `ConvertLineBreaksPlugin` (the only `WeblogEntryPlugin` ever shipped,
   `pressroom.properties` `plugins.page`), the "Plugins to apply" card and
-  `WeblogConfig.jsp`'s per-weblog default are deleted;
+  the per-weblog default are deleted;
   `weblogentry.plugins`/`weblog.defaultplugins` drop via V021 (idempotent),
-  discarding live `"ConvertLineBreaks"` data. `PluginManagerImpl`,
-  `WeblogEntryPlugin` and `Weblog.getInitializedPlugins()` **stay**;
+  discarding live `"ConvertLineBreaks"` data. `PluginManagerImpl` and
+  `WeblogEntryPlugin` **stay** (`EntryRenderer` asks
+  `PluginManager.getWeblogEntryPlugins` per render);
   `EntryRenderer` is the only render pipeline (the old
   `applyWeblogEntryPlugins` seam is deleted) and applies every registered
   plugin unconditionally. See Entry editing.

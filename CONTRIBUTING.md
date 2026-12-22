@@ -40,7 +40,8 @@ path, so to reproduce a prefixed deployment use
 ```
 app/src/main/java/com/wikantik/pressroom/
 ├── boot/            Spring Boot entry point and Java config (servlets, security, MVC)
-├── business/        managers behind the Weblogger facade; jpa/, search/ (Lucene), themes/, plugins/
+├── business/        managers behind the Weblogger facade; jpa/, search/ (Lucene), themes/, shortcodes/,
+│                    discovery/ (front page), analytics/, comments/, seo/, jsonld/
 ├── pojos/           JPA entities; data and invariants only, no business-tier imports
 ├── config/          static and runtime configuration
 ├── ui/controllers/  Spring MVC controllers for the remaining *.rol pages, plus the rules the API shares

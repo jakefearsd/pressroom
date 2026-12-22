@@ -49,7 +49,7 @@ already allows the fetch.
   `weblogentry.newsletter_sent_at`. List uuids are **not** unique across
   weblogs: `getWeblogByNewsletterListUuid` orders by handle, so a shared uuid
   credits one weblog rather than throwing `NonUniqueResultException`.
-- **`pressroom_event`** (V015) — `FORM_SUBMITTED` (`ContactController`),
+- **`pressroom_event`** (V015, renamed by V041) — `FORM_SUBMITTED` (`ContactController`),
   `NEWSLETTER_SUBSCRIBED` (`NewsletterController`, not on an already-subscribed
   409), `ENTRY_PUBLISHED` (`JPAWeblogEntryManagerImpl.saveWeblogEntry`, gated
   on `entry.getLoadedStatus() != PubStatus.PUBLISHED`, the revisions' post-load
@@ -60,7 +60,7 @@ already allows the fetch.
   `business/EventRecording.recordQuietly` (record, flush, log), the entry save
   keeps its own in-transaction catch. `metadata`
   (jsonb) stays unmapped in JPA until something writes it.
-- **`pressroom_user_token`** (V015) stores a SHA-256 digest only, never the raw
+- **`pressroom_user_token`** (V015, renamed by V041) stores a SHA-256 digest only, never the raw
   token — a database read must not yield working reset links. `consume` is an
   atomic rows-affected `UPDATE ... WHERE used_at IS NULL AND ...`, not
   validate-then-mark, closing the double-redemption race; tokens expire after
@@ -117,7 +117,7 @@ read-only Grafana contract over two databases. Spec:
   counts them; a view that needs another range reads that period's snapshot.
   Day boundaries follow the site space's time zone. A failed read keeps the old
   snapshot and marks it stale (shown, not hidden).
-- **What the pages say when there is no number.** Global › Traffic lists
+- **What the pages say when there is no number.** Server admin → Traffic lists
   every weblog, the site space included: one with no snapshot says "No
   numbers yet", or "Not registered with Umami yet" when its registration
   failed, and counts toward no total. A blog's Traffic page says "Not

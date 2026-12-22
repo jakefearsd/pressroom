@@ -55,6 +55,9 @@ public IP.
   (`mail.hostname`/`mail.port`/optional `mail.username`/`mail.password`).
   Pressroom runs fine without mail configured; that feature just won't send
   anything.
+- A folder for backups on a disk other than the one holding Docker's volumes
+  (`BACKUP_HOST_DIR`). It must exist before the first deploy; see [First
+  run](#first-run).
 - Nothing needs to be pre-installed on the host besides Docker: the app image
   bakes in its own JRE, themes, and migration SQL (see `Dockerfile`); Caddy
   and Postgres run from their own images. The app image also bakes in
@@ -83,6 +86,10 @@ curl -LO https://github.com/jakefearsd/pressroom/releases/latest/download/deploy
 chmod +x deploy.sh
 mv env.example .env
 ```
+
+The release also carries `upgrade.sh`, which [Upgrades](#upgrades) uses, and
+`pressroom-api`, the command-line client for the automation API
+(`docs/api/README.md`); a first deploy needs neither.
 
 (The release asset is named `env.example`, not `.env.example` — GitHub
 renames any release asset whose filename starts with a dot, so a link built
@@ -246,10 +253,10 @@ over the LAN. For that layout:
    The app takes its whole configuration from `.env`, so any `.env` change
    recreates the app as well as Caddy: expect a short restart.
 3. **Point the connector** at `http://<this host>:<SITE_HTTP_PORT>`, for
-   for example `http://<host>.lan:8080`, and let it pass the request's `Host`
+   example `http://<host>.lan:8080`, and let it pass the request's `Host`
    header through unchanged. `cloudflared` does by default.
-4. **Set the site's address.** In Admin -> Global Config, set **Absolute URL
-   to site (if required)** to the public `https://` address. Feed ids, the
+4. **Set the site's address.** In Server admin → Configuration, set **Absolute URL
+   of the site (if required)** to the public `https://` address. Feed ids, the
    sitemap and password-reset links are built from it. A value saved there
    wins over `PRESSROOM_SITE_ABSOLUTEURL`.
 
@@ -282,7 +289,7 @@ Images, documents and captions keep their own limit, `uploads.file.maxsize`
 
 To take larger files:
 
-1. **Raise `uploads.av.maxsize`** in Admin -> Global Config (Uploads), or with
+1. **Raise `uploads.av.maxsize`** in Server admin → Configuration (Uploads), or with
    `PATCH /api/v1/admin/config` or the MCP `config` tool. The server's own
    multipart limit, about 953 MB (1,000,000,000 bytes), is the ceiling: a
    larger value is refused when you save it, and the limit the upload screen
@@ -323,7 +330,15 @@ clicks.
 
 ## First run
 
-With `.env` filled in, deploy with the script, not a bare `up -d`:
+With `.env` filled in, first create the backup folder `BACKUP_HOST_DIR` names.
+Nothing creates it for you, and `deploy.sh` refuses to start while it is missing
+(see [Backup and restore](#backup-and-restore)):
+
+```bash
+sudo install -d -m 0700 /data/backups/pressroom   # the value of BACKUP_HOST_DIR, on a disk other than Docker's
+```
+
+Then deploy with the script, from the directory holding the three files:
 
 ```bash
 ./deploy.sh
@@ -335,8 +350,8 @@ via `migrate.sh`, grants `grafana_ro` — see `deploy/provision.sh`), and
 `app` declares `depends_on: { provision: { condition: service_completed_successfully } }`,
 so it does not start until provisioning has exited successfully. `deploy.sh`
 (see [Upgrades](#upgrades)) wraps this same `up -d` with a health-check wait
-and is safe to use for first run too, but the plain compose command above is
-equally correct. Umami and listmonk are not part of this stack; see [The
+and is the command to use for a first run as well as an upgrade; a plain
+`docker compose up -d` starts the same stack, without the checks. Umami and listmonk are not part of this stack; see [The
 back-office suite](#the-back-office-suite).
 
 When it finishes, browse to `https://<your-domain>/` (or `http://<host>/` in
@@ -358,9 +373,9 @@ the first administrator is made from the host, in this order:
    characters. The `admin` service is in the `tools` profile, so `up -d`
    never starts it. Being able to run it at all means controlling this host
    and its `.env`, which is the trust it relies on.
-2. **Log in** at `/pressroom-ui/login.rol`, then in Admin -> Global Config set
-   **Absolute URL to site (if required)** (`PRESSROOM_SITE_ABSOLUTEURL`) and
-   **Site Administrator's email address** (`site.adminemail`). That address is the From address of every mail Pressroom sends, and
+2. **Log in** at `/pressroom-ui/login.rol`, then in Server admin → Configuration set
+   **Absolute URL of the site (if required)** (`PRESSROOM_SITE_ABSOLUTEURL`) and
+   **Site administrator's email address** (`site.adminemail`). That address is the From address of every mail Pressroom sends, and
    password-reset mail cannot go out without it.
 3. **Set up mail**, next section: [Mail and account recovery](#mail-and-account-recovery).
 4. **Check it.** `docker compose run --rm admin status`
@@ -384,14 +399,14 @@ PRESSROOM_MAIL_PASSWORD=<Brevo SMTP key>
 
 `mail.security` defaults to `starttls`, which is what port 587 wants (`ssl`
 for a port-465 relay, `none` only for a local relay). The From address is the
-Site Administrator's email address, so it must be a sender or domain you have verified in Brevo
+Site administrator's email address, so it must be a sender or domain you have verified in Brevo
 or the relay will refuse the mail.
 
 Reset mail needs **both** halves: the SMTP settings above **and** the site
-admin email (`site.adminemail`, labelled **Site Administrator's email address**
-in Admin -> Global Config). Until both are set, the forgot-password page says
+admin email (`site.adminemail`, labelled **Site administrator's email address**
+in Server admin → Configuration). Until both are set, the forgot-password page says
 the server has no outgoing mail configured (or no site email address set). The reset link
-is built from **Absolute URL to site (if required)** (`PRESSROOM_SITE_ABSOLUTEURL`), lasts 1 hour, works
+is built from **Absolute URL of the site (if required)** (`PRESSROOM_SITE_ABSOLUTEURL`), lasts 1 hour, works
 once, and goes to the email address on the account.
 
 **Applying changes.** A change to `.env` needs
@@ -456,7 +471,7 @@ A weblog can serve from its own domain — `blog.example.org` instead of
 `https://<SITE_DOMAIN>/<handle>/` — with no per-blog deploy step. This works
 by putting a **wildcard** certificate on the proxy for a whole DNS zone, so
 adding another weblog's custom domain later needs only a DNS record and a
-Weblog Settings edit, not a new certificate or a Caddy change.
+blog Settings edit, not a new certificate or a Caddy change.
 
 A wildcard can only be proven with the ACME **DNS-01** challenge (unlike
 `SITE_DOMAIN` above, which uses ordinary HTTP-01) — `*.example.org` has no
@@ -469,7 +484,7 @@ and `ProductionComposeTest` fails the build if that stops being true.
 Five steps, in order:
 
 0. **Set `site.absoluteurl`** (`PRESSROOM_SITE_ABSOLUTEURL` in `.env`, or
-   Admin → Global Config → "Absolute URL to site"; a value saved on that page
+   Server admin → Configuration → "Absolute URL of the site"; a value saved on that page
    wins over the variable) to the site's own address, e.g.
    `https://blog.example.com`. This becomes required the moment ANY weblog
    has a custom domain — with it blank, `InitFilter` latches the absolute
@@ -482,7 +497,7 @@ Five steps, in order:
    admin UI/API on the weblog's own domain; startup logs a warning if it
    finds a weblog with a domain and this still unset.
 1. **Tell the app which domains are covered**, so a mistyped custom domain is
-   caught on Weblog Settings instead of surfacing later as a browser TLS
+   caught on the blog's Settings instead of surfacing later as a browser TLS
    error. `vhost.cert.zones` is a startup property (`pressroom.properties`), not
    a runtime one — it isn't on Admin Settings and a change needs a restart —
    so set it via the environment override in `.env`:
@@ -505,7 +520,7 @@ Five steps, in order:
    own record). Caddy requests the certificate the first time it needs it and
    retries with backoff if the record isn't live yet, the same as any other
    domain in this stack.
-4. **Set the domain on the weblog**: Weblog Settings → Custom domain
+4. **Set the domain on the weblog**: the blog's Settings → Custom domain
    (`blog.example.org`) → Save. The weblog is then reachable at that host
    immediately — `VirtualHostRegistry` resolves the `Host` header to a weblog
    on every request, so there is nothing else to deploy.
@@ -716,7 +731,7 @@ nothing more.
   days and the front-page discovery window. Day boundaries follow the site
   space's time zone. A failed read keeps the previous snapshot and marks it
   stale.
-- **Where the numbers show.** Blog, Traffic; Global, Traffic; a Views (30d)
+- **Where the numbers show.** The blog's Traffic; Server admin → Traffic; a Views (30d)
   column on the entries list; and Maintenance, Analytics (with **Sync now**).
   They all read the local copy; no page request ever calls Umami, so a slow
   or stopped Umami costs nothing but fresh numbers. The front page's
@@ -772,7 +787,7 @@ is not configured.
 
 ### Checking that it works
 
-Open Global Config, then Maintenance, and read the Analytics block: it shows
+Open Server admin → Maintenance and read the Analytics block: it shows
 how many blogs are registered: one more than the number of blogs, because the
 site pages count as one (a host with six blogs shows 7 of 7), when the last read ran
 and whether it failed. **Sync now** runs a registration and read at once.
@@ -814,10 +829,10 @@ popular posts with random ones. Popularity comes from the same local copy of
 Umami's numbers that the Traffic pages read (the discovery window), so it
 needs no setting of its own. With analytics off, or before the first read,
 nothing is scored and the front page is built from the newest and random
-posts, with no error. To verify, open Global Config, then Maintenance, and
+posts, with no error. To verify, open Server admin → Maintenance and
 read "Front page discovery": it shows whether scores are being read, when the
 last refresh ran and whether it failed. "Refresh now" rebuilds at once;
-otherwise it rebuilds hourly (Global Config, "Front page discovery", also
+otherwise it rebuilds hourly (Server admin → Configuration, "Front page discovery", also
 sets the window, the share of random slots and the refresh interval).
 
 Each blog is its own Umami website, so traffic is credited to the right blog.
@@ -905,7 +920,7 @@ listmonk's API.
 
 ### Putting a subscribe form on a blog
 
-Two ways, both feeding the same weblog field (Weblog Settings → Newsletter
+Two ways, both feeding the same weblog field (the blog's Settings → Newsletter
 list UUID) and the same client-side injection
 (`#showAudienceAssets`/`data-list-uuid`):
 
@@ -1006,7 +1021,7 @@ Developer notes: `docs/dev/sso.md`.
 2. **Update the consent screen**, which is shared by the project. Give it a
    suite-level app name, and make its privacy policy cover the blog. The
    blog stores readers' names and email addresses.
-3. **Set the Absolute URL** in Global Config to `https://blog.wikantik.com`.
+3. **Set the Absolute URL** in Server admin → Configuration to `https://blog.wikantik.com`.
    Setting `PRESSROOM_SITE_ABSOLUTEURL` in `.env` does the same; the Global
    Config value wins when both are set. The callback is built from this
    address, never from the visitor's host, and with none set sign-in answers
@@ -1014,7 +1029,7 @@ Developer notes: `docs/dev/sso.md`.
 4. **Add the credentials** to `.env` on the deploy host as
    `PRESSROOM_SSO_OIDC_CLIENT_ID` and `PRESSROOM_SSO_OIDC_CLIENT_SECRET`, then run
    `./deploy.sh`. The compose file does not change. The client secret goes
-   only into `.env`: never into Global Config, a commit, a chat or a ticket.
+   only into `.env`: never into Configuration, a commit, a chat or a ticket.
 5. **Check it.** The login page shows "Sign in with Google", and the app
    log has the self-check's success line ("OIDC discovery reachable"):
 
@@ -1030,7 +1045,7 @@ Developer notes: `docs/dev/sso.md`.
 `PRESSROOM_SSO_OIDC_DISCOVERY_URI` and `PRESSROOM_SSO_PROVIDER_LABEL` are optional;
 the defaults are Google's discovery document and the label "Google".
 
-**Letting a reader write.** User Admin, open the account (marked "Signs in
+**Letting a reader write.** Server admin → Users, open the account (marked "Signs in
 with Google"), tick "Can write", save. The reader must then **sign out and
 sign in again**: their roles are read when they sign in, so until then the
 menu still refuses them. They write in the admin UI only: with no password
@@ -1042,7 +1057,7 @@ are not for them.
 Signed-in readers (see "Reader sign-in" above) can comment once an owner turns
 comments on, per weblog.
 
-- **Turn them on:** Weblog Settings, "Allow comments". A single entry can be
+- **Turn them on:** in the blog's Settings, "Allow comments". A single entry can be
   closed with "Comments closed" in its editor. Comments are not offered on
   custom-domain weblogs.
 - **Mail:** held-comment notices go to each weblog admin only when mail is
@@ -1050,7 +1065,7 @@ comments on, per weblog.
   needs approval" is ticked. Without mail, nothing is lost; check the Comments
   page.
 - **Held comments:** a reader's first comment on a weblog waits for approval.
-  It appears on the weblog's Comments page (also a count on Main Menu) and
+  It appears on the weblog's Comments page (also a count on Main menu) and
   through MCP (`comments list`, status `PENDING`).
 - **Rate limit:** each account may post 5 comments or replies in 10 minutes
   and 30 a day; the next is refused. To change it, set in `.env` (read at
@@ -1283,20 +1298,22 @@ against a scratch copy of the stack, not production.
 ## Test a release locally before deploying it
 
 The deploy files and images are the same in both places; only `.env` differs.
-On your workstation, in a directory holding the same two files:
+On your workstation, in a directory holding the same compose file and a
+`.env` (the release's `env.example`, filled in):
 
 ```bash
-IMAGE_VERSION=0.1.1 docker compose pull
-IMAGE_VERSION=0.1.1 docker compose up -d
+IMAGE_VERSION=<version> docker compose pull
+IMAGE_VERSION=<version> docker compose up -d
 ```
 
 (The prefix has to be on **both** lines, or `export`ed first — an
-`IMAGE_VERSION=0.1.1` prefix on the `pull` line alone only scopes the
+`IMAGE_VERSION=<version>` prefix on the `pull` line alone only scopes the
 override to that one command, so `up -d` would fall back to whatever
 `IMAGE_VERSION` is already in `.env`, silently defeating the point of this
 snippet.)
 
-with a local `.env` carrying `SITE_DOMAIN=:80` and throwaway secrets. The
+with a local `.env` carrying `SITE_DOMAIN=:80`, throwaway secrets and a
+`BACKUP_HOST_DIR` that exists (compose refuses to start without one). The
 blog is at `http://localhost/`. Analytics and the newsletter need the
 back-office suite; without it the blog still runs, with no tracker and
 `/newsletter/subscribe` answering 503.
@@ -1537,8 +1554,8 @@ one-off DB access for debugging, use `docker compose exec postgres psql
 **The forgot-password page says the server has no outgoing mail configured**
 
 Reset mail needs both the `PRESSROOM_MAIL_*` SMTP settings in `.env` (applied
-with `up -d --force-recreate app`) and the **Site Administrator's email address** in Admin -> Global
-Config (`site.adminemail`). Check both; see [Mail and account recovery](#mail-and-account-recovery).
+with `up -d --force-recreate app`) and the **Site administrator's email address** in Server admin → Configuration
+(`site.adminemail`). Check both; see [Mail and account recovery](#mail-and-account-recovery).
 If the relay did not answer when the app started, the log has one line,
 `Mail is unavailable: the mail server at <host>:<port> did not answer (...)`.
 The app tries the relay again on the next mail it sends, at most once a

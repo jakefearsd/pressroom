@@ -3,8 +3,8 @@
 This is the design spec used to build the admin UI's preview cards and, from
 there, the shipped tokens/components.
 
-**This repository is the source of record.** All twenty-seven preview cards are
-committed under this directory (see [The cards](#the-cards-27) below) — spec
+**This repository is the source of record.** All twenty-eight preview cards are
+committed under this directory (see [The cards](#the-cards-28) below) — spec
 text and rendered cards travel together, so a checkout is enough to see the
 whole system and nothing can drift somewhere the repo cannot see. The
 companion claude.ai/design project "Pressroom Design System"
@@ -109,13 +109,13 @@ build, write or title anything for a social feed.
 - Each panel labeled "Light" / "Dark" in caps-label style.
 - Realistic Pressroom content ONLY (weblog "Coastal Guides", handle coastal-guides; entries like "Field Notes from the Coast", "Harbor Cottage Guide"; pages About/Contact; inquiry from "Maren Vole <maren@example.com>"). No lorem.
 
-## The cards (27)
+## The cards (28)
 
 All committed in this directory. The twelve below are the foundational set
-(built before the JSPs, as the spec for them); the five listed under *Shipped
-reference cards* further down were built alongside their templates. Paths are
+(built before the screens, as the spec for them); the cards listed under *Shipped
+reference cards* further down were built alongside their templates or screens. Paths are
 grouped to match each card's `@dsCard group=`.
-The three agent-account cards (2026-10-13) and the five site-theme cards (2026-11-28) are in their own sections near the end of this file; they are counted here too.
+The three agent-account cards (2026-10-13), the five site-theme cards (2026-11-28) and the Rich editor card are in their own sections; they are counted here too.
 
 1. `foundations/`tokens-colors.html      group="Foundations" — both palettes as labeled swatch grids (name, hex, usage note per token).
 2. `foundations/`tokens-type.html        group="Foundations" — type specimen: caps-label, body para, section head, page title, mono data row; the self-hosting note.
@@ -152,8 +152,8 @@ treat these as the worked examples for any future theme's reference card.
 ## Shipped reference card: the editor (Editor Rebuild)
 
 `docs/design/editor/editor-writing-surface.html` is the approved card the
-admin-side `EntryEdit.jsp` rebuild was built against — drawn alongside the
-JSP like the journal/frontpage cards above rather than ahead of it, because
+admin-side entry editor rebuild was built against — drawn alongside the
+editor like the journal/frontpage cards above rather than ahead of it, because
 the editor is admin chrome, not a public theme, and its rail is a shape
 ("writing surface
 + 252px publish rail": Publish/Organize boxes, an SEO drawer, quiet
@@ -167,7 +167,7 @@ convention as the twelve preview cards; treat it as the worked example for
 
 `docs/design/editor/editor-markdown-surface.html` is the approved card for
 the CodeMirror rebuild of the editor's writing surface itself (Package A of
-the Editor wave) — drawn alongside the JSP/JS work rather than ahead of it,
+the Editor wave) — drawn alongside the editor work rather than ahead of it,
 the same convention as the editor rail card above. It depicts the toolbar row,
 the Write/Split/Preview segmented control, a split pane whose right half is
 the weblog's OWN theme rendering (not a generic markdown-to-HTML dump — the
@@ -199,33 +199,27 @@ card itself.
 ## Cards drawn ahead of a rebuild (Consistency Pass, 2026-08-10)
 
 Two screens were too far off-spec to fix by restyling, and the repo's rule is
-that a card comes first. These are those cards; the JSPs are rebuilt against
+that a card comes first. These are those cards; the screens are rebuilt against
 them, not the other way round.
 
-One of the two shipped. The other was overtaken by events and is recorded here
-so nobody redraws it.
+Both are settled:
 
-- `forms/`settings-with-rail.html — group="Forms" — **still pending.**
-  `WeblogConfig.jsp` today carries `.form-stacked` from the Task 7 sweep, so
-  its labels sit above its fields, but it has no rail: one Save at the bottom
-  and no section index. The card applies the editor's two-column shape to a
-  settings form — fields on the left, and a 252px rail holding a section index
-  (the spine marks where you are, exactly as the nav rail does) plus a Save
-  that is always reachable. The delete action is a quiet text link, matching
-  the editor.
+- `forms/`settings-with-rail.html — group="Forms" — **shipped.** The card applies
+  the editor's two-column shape to a settings form: fields on the left, and a
+  252px rail holding a section index (the spine marks where you are, exactly as
+  the nav rail does) plus a Save that is always reachable. The delete action is
+  a quiet text link, matching the editor. The weblog settings screen
+  (`app/frontend/src/admin/screens/WeblogSettings.tsx`) is built to it.
 - **A comment-moderation table card once sat here, and was withdrawn.** It was
-  drawn against `Comments.jsp`, and the entire comment subsystem was removed in
-  W1 — servlet, manager, moderation screens, pojos, schema and all. It is not
-  coming back (see CLAUDE.md's Comments section for why: the feature was
-  unreachable by design, not unused by accident). The card file was deleted
-  along with it; the reader-facing channels are the contact form and the
-  newsletter now. Deliberately not naming the old filename here —
-  `DesignCardsTest` fails the build when this spec names a card that is not on
-  disk, and that check is worth more than the breadcrumb.
+  drawn for an older comment feature that was removed before the current reader
+  comments existed, and the card file was deleted with it. Comment moderation
+  today is the React admin's Comments screen (see `docs/dev/comments.md`).
+  Deliberately not naming the old filename here — `DesignCardsTest` fails the
+  build when this spec names a card that is not on disk.
 
 ## Agent accounts and API tokens (2026-10-13)
 
-Drawn ahead of the JSPs, per the cards-first rule
+Drawn ahead of the screens, per the cards-first rule
 (`docs/superpowers/specs/2026-10-13-agent-accounts-and-token-ui-design.md`, section 7):
 
 - `tables/tables-users.html` — group="Tables" — Admin → Users: New person (the one primary) and New agent, All / People / Agents tabs over a server-side filter, and rows with the name over its mono username, kind, role, an Enabled/Disabled pill, a weblog count and a mono last-active.

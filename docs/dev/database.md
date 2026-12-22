@@ -59,7 +59,7 @@ its own AES-encrypted passwords. An even-length all-hex plaintext (`openssl
 rand -hex 24`) then fails decryption and the unit never deploys:
 `EclipseLink-7360 ... encrypted by deprecated algorithm`, a message that
 points everywhere but the cause. Plain JDBC with the same credentials works,
-so `DatabaseProvider`'s startup check passes. `JPAPersistenceStrategy` now sets
+so `DatabaseProvider`'s startup check passes. `PressroomPersistenceUnit` sets
 `eclipselink.login.encryptor` to `PlaintextPasswordEncryptor` (identity both
 ways); `JPAPersistenceStrategyPasswordTest` bootstraps against a real role
 with a hex password. Anything else that builds an EMF must do the same.
@@ -176,7 +176,7 @@ Every entity's id field is initialised from `EntityIds.newId()`, so `new X()`
 has a random UUID before anything reads it (id-keyed maps, URLs, anchor
 claims). EclipseLink builds loaded rows, unit-of-work clones and backup
 clones through the same constructor; `MaterialisingInstantiationCustomizer`
-(set as `eclipselink.session.customizer` in `JPAPersistenceStrategy`) has it
+(set as `eclipselink.session.customizer` in `PressroomPersistenceUnit`) has it
 construct them inside `EntityIds.materialise`, where `newId()` answers null
 and the stored id is set straight after through `setId` (all mappings are
 PROPERTY access). Before this, each loaded entry drew ~3 UUIDs under the

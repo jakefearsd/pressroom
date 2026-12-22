@@ -52,7 +52,11 @@ post.
   publishes it, marked as the author's. Each comment can have one reply.
 - Tick several rows to approve, hide or delete in bulk.
 
-The Main menu and the entry editor show how many comments are waiting.
+The Main menu and the entry editor show how many comments are waiting, the
+**Comments** number in the rail counts them for the blog you are in, and the
+**Comments** card on the Main menu opens **Comments awaiting approval**: one
+list of every held comment on all your blogs, where you can **Approve**,
+**Hide** or **Delete** without opening each blog.
 
 ### A reader's own account page
 
@@ -77,11 +81,35 @@ posts they have read. Signed-out pages stay the same for every visitor (apart fr
 Follow buttons themselves). A
 blog on its own custom domain does not offer these yet.
 
+## Related blogs
+
+A blog can name other blogs of the same site as related. Under each of its
+posts, up to two posts from those blogs that continue the subject then appear
+under the heading **From related blogs**. Nobody picks or approves a link:
+Pressroom compares the text of posts in the same language and offers only close
+matches, and a post is offered only when it fits the other post too.
+
+1. Open **Settings** and find **Related blogs** in the general settings.
+2. Tick the blogs (at most 10; the list says "At most 10 blogs: untick one to
+   choose another.").
+3. Choose **Save**.
+
+Choices are refreshed about hourly, and when you save the settings. The list
+only has effect while the blog shows posts from the site's other blogs (**Show
+popular posts from the site's other blogs on this blog**, in Settings) and does
+not have its own domain; otherwise it says "Off" and keeps your list. A blog
+you name that is hidden or unlisted is marked "not shown at present". The link
+goes one way: for links in both directions, set it on the other blog too.
+
 ## Contact messages (Inquiries)
 
 Put a `[contact]` shortcode in a post or page to show a contact form. Messages
-land under **Inquiries**, newest first, with who sent them, subject, message
-and the page they came from. Select rows to delete them. The form stores every
+land under **Inquiries** (titled **Contact inquiries**), newest first, with
+**Received**, **From**, **Subject**, **Message** (**Show full message** opens a
+long one) and the **Page** they came from. A **New** label marks messages you
+have not seen, and the Main menu counts them. Tick rows and choose **Delete
+selected** to remove them; they are deleted permanently and do not go to the
+Trash. The form stores every
 message before anything else happens, so a mail outage does not lose one.
 Spam bots that fill a hidden field are silently dropped.
 

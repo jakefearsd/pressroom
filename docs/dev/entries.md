@@ -483,7 +483,7 @@ index built before the removal until the entry's document is replaced
   - **Preview click** calls `focusCardAt` first (a card as a unit, its first position takes the caret so it stays drawn)
     and falls back to the caret in Source or on a section's body or a paragraph.
 - **List actions**: bulk actions loop per id through the ownership lookup;
-  delete goes through `trashEntry` so the Lucene index cannot be orphaned.
+  delete goes through `EntryDeletion.trashEntry` so the Lucene index cannot be orphaned.
   **Delete moves an entry to the trash** (see Trash), and the flash copy says so.
 - **Revisions**: `weblogentry_revision` (V010) keeps the pre-save title/text/
   summary of every content-changing save, snapshotted by a JPA `post-load`
@@ -597,7 +597,7 @@ the new dimension from spreading.
 - **Restore always goes to `DRAFT`, never `PUBLISHED`** — silent republishing
   to feeds, sitemap and subscribers is worse than one extra click; hence no
   column remembers the pre-trash status.
-- **`BaseController.trashEntry`** is the single authoring-side deletion seam,
+- **`EntryDeletion.trashEntry`** (`ui/controllers`) is the single authoring-side deletion seam,
   with `deleteEntryForever` beside it. `WeblogEntryManager.removeWeblogEntry`
   remains the one permanent-deletion path — `purgeTrash` calls it per entry,
   never a bulk DELETE.
@@ -669,7 +669,7 @@ the new dimension from spreading.
   counts the others, and throws `PinLimitException`, which the API answers
   as the same 400. Restore from the trash counts under the same lock.
 - **Who may pin**: `WeblogPermission.POST`. The editor renders the checkbox
-  only for `userAnAuthor` and applies `bean.pinned` only for a POST user, so
+  only when `canPublish` (a POST user) and applies the pin only for a POST user, so
   an EDIT_DRAFT author's save (no field) keeps a publisher's pin; never move
   the pin into the shared field copy. The API needs nothing extra: every entry
   write declares POST, so a draft-only member is refused (403).
@@ -707,7 +707,7 @@ and each part shows "Part N of M" with steps to the parts either side.
 - **Editor surfaces** (all need `WeblogPermission.POST`): the page editor's
   strand switch and Parts panel (every member any status, trashed shown;
   reorder, remove, "Add posts" of this blog's live posts in no strand; the
-  server trusts only the posted order of `bean.partIds`); the entry editor's
+  server trusts only the posted order of the `entries` ids of `PUT ./pages/{id}/parts`); the entry editor's
   Strand select (this blog's strand pages, drafts included; a plain page,
   another blog's page or an unknown id is one field error,
   `weblogEdit.error.notAStrand`; re-sending the current strand changes
@@ -769,7 +769,7 @@ purpose: merging would touch all 25 of `WeblogEntryManager`'s query paths.
   - **`getPages` excludes trash; `getTrashedPages` is only trash.**
     `getPage(id)` and `getPageBySlug` still see it, so every serving caller
     names `PUBLISHED` (`WeblogPageRequest`, `PageReference`, the strand bar,
-    search results, `IndexOperation.isIndexable`). `WeblogCreationRules`
+    search results, `IndexDocuments.isIndexable`). `WeblogCreationRules`
     reads both lists, so a trashed site page still blocks a blog handle.
   - **Two ownership lookups.** `WeblogOwnership.page` answers
     null for a trashed page, which closes the editor, preview, strand parts

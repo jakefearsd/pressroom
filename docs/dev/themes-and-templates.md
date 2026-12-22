@@ -42,18 +42,15 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   (`$utils.escapeHTML` double-encodes to `&amp;amp;`); `WeblogPage.getTitle()` is
   raw, so every page template calls `$utils.escapeHTML($model.page.title)` (or
   `#showPageTitle`), as all three themes' `page.vm` do — skipping it is stored
-  XSS. `EditorJspEscapingTest` pins the admin-JSP side: every author-controlled
+  XSS. `EditorJspEscapingTest` pins the remaining JSPs: every author-controlled
   EL expression, `entry.title` included, goes through `fn:escapeXml`.
-- **The `bean.*` form expressions are the dangerous twins of the display
-  expressions** (`value="${bean.name}"`, `<textarea>${bean.text}</...>`,
-  inline-JS `'${bean.link}'`: stored/reflected XSS). The admin editor
-  unescapes the title (the author edits what they typed), so `bean.title` is
-  raw though `entry.title` is stored escaped; and a wrapper that escapes does
-  not make the pojo safe — `Weblog.getName()` is raw, `WeblogWrapper.getName()`
-  escapes on read. Guard a field by adding it to `EditorJspEscapingTest`'s
-  `AUTHOR_CONTROLLED` list in **both** spellings. `<spring:message
-  arguments>` does **not** escape (`defaultHtmlEscape` is unset), so an
-  argument is an injection point too.
+- **A wrapper that escapes does not make the pojo safe**: `Weblog.getName()` is
+  raw, `WeblogWrapper.getName()` escapes on read. The admin is React (it renders
+  text, not markup), so the remaining JSPs are the only server-side form
+  surface; `EditorJspEscapingTest` fails on any author-controlled EL expression
+  (listed in its `AUTHOR_CONTROLLED`, e.g. `bean.name`) that is not wrapped in
+  `fn:escapeXml`. `<spring:message arguments>` does **not** escape
+  (`defaultHtmlEscape` is unset), so an argument is an injection point too.
 
 ## Themes
 - A weblog runs either a **shared** theme (id from `themes/<id>/theme.xml`) or

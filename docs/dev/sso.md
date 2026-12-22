@@ -37,8 +37,8 @@ setup: `docker_deployment.md`, "Reader sign-in (Google)". Code:
 `ReturnPaths.sanitize` accepts only a path under `<context>/`, at most 2000
 characters, not starting `//` or `/\`, with no control character.
 
-**The callback comes from the Absolute URL**, `site.absoluteurl` (Global
-Config) or `PRESSROOM_SITE_ABSOLUTEURL` (`SsoConfig.configuredAbsoluteUrl`, via
+**The callback comes from the Absolute URL**, `site.absoluteurl` (the Configuration
+screen) or `PRESSROOM_SITE_ABSOLUTEURL` (`SsoConfig.configuredAbsoluteUrl`, via
 `getPropertyWithConfigFallback`), with the trailing `/` stripped. It is never
 the value `InitFilter` latches from the first request: a visitor on
 `http://docker2.lan:8080` would produce a callback the provider refuses.
@@ -276,9 +276,9 @@ authors included.
 ## Passwords and administration
 
 A bound account never gets or uses a password: `PressroomUserDetailsService`
-refuses it, forgot-password and reset-password skip it, User Admin's
+refuses it, forgot-password and reset-password skip it, the Users screen's
 set-password link and password fields and Profile's password change are
-hidden and refused server-side (`User.isSsoBound`). User Admin marks it
+hidden and refused server-side (`User.isSsoBound`). The Users screen marks it
 "Signs in with Google", can disable it, and can grant `editor` ("Can write");
 granting `admin` is refused (`userAdmin.error.ssoAdmin`). A promoted reader
 keeps `reader`. **A promoted reader must sign out and in again**: the

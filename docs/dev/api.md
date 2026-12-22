@@ -100,7 +100,7 @@ unstable while Pressroom is 0.x.
   (`CallerKindConfinementTest`; the one other `getDetails()` read allowed is
   `instanceof WeblogPinnedCredential`, a token's pin, in
   `PressroomHandlerInterceptor`).
-- **The API and the JSP admin UI share exactly one authorization path:
+- **The API and the remaining JSP controllers share exactly one authorization path:
   `PressroomHandlerInterceptor`.** Every `*Api` controller implements
   `UISecurityEnforced` and declares `GlobalPermission`/`WeblogPermission` by
   returning a named `SecurityRequirements` set (`WEBLOG_POST`, `GLOBAL_ADMIN`, ...)
@@ -126,56 +126,53 @@ unstable while Pressroom is 0.x.
 - **`ApiAuthorizationMatrixTest` is the oracle for who may call what.** One
   hand-written row per route of the API route table states what it requires (least token role,
   global permission, weblog permission; flags for no credential, a password too, and pin-exempt),
-  and a few-line rule (`expected`) turns each row into the answer for each of 14 callers (anonymous,
+  and a few-line rule (`expected`) turns each row into the answer for each of 19 callers (anonymous,
   a password, site-admin tokens of each role and one pinned, an owner's token unpinned/pinned here/pinned
-  elsewhere, members below the level, no role, an agent). Requests go through the real chains and
+  elsewhere, members below the level, no role, an agent, and five signed-in sessions). Requests go through the real chains and
   `WebMvcConfig` interceptors; a test-only terminal interceptor answers 299 where the handler would run,
   so each cell is 299, 401, 403 or 404 (problem+json) and no business code runs. Refusals a handler makes itself (`TokensApi`
   refusing every token, `AdminAccountGuard`) stay pinned in their own tests. One MCP tool action
   per controller must answer as its route's cell. **Adding a route means adding its row**, written
-  from the README and the JSP page the route mirrors, never copied from its annotations; a route
+  from the README and the screen the route mirrors, never copied from its annotations; a route
   with no row fails by method and path, and a cell that disagrees means either the row or the
   route is wrong: deciding which is the point. Entry writes take `EDIT_DRAFT` (next point);
   what a contributor's write then saves is decided in the handler, past the sentinel, so
   `EntriesWriteApiDispatchTest` carries those cells.
 - **Contributors write drafts over the API.**
   `EntriesWriteApi` declares `EDIT_DRAFT`, the entry editor's level, and holds a caller without `POST`
-  on the weblog to the editor's rules in the handler, through `ContributorRules` (`ui.controllers`),
-  the one home the editor uses too (`SaveIntent.status` calls `ceiling`,
-  `BaseController.lookupChangeableEntry` calls `mayChange`): a write's status is capped at `PENDING`
-  (`EntryWriteRules.holdToCeiling`, after `applyWrite` and before the publish-now and schedule checks, on the
+  on the weblog to the editor's rules in the handler, through `ContributorRules` (`ui.controllers`: `ceiling` caps a status
+  at `PENDING`, `mayChange` says whether the caller's own entry may still be changed): a write's status is capped
+  at `PENDING` (`EntryWriteRules.holdToCeiling`, after `applyWrite` and before the publish-now and schedule checks, on the
   scratch copy and again on the entry); update, trash and revision restore/keep need the caller's own
   `DRAFT`/`PENDING` entry (`requireChangeable`, a 403 `entry.notChangeable`: the caller can read the
   entry, so a 404 would hide nothing); changing `pinned` or `strand` is a 403
   `entry.needsPublishRights` (`refusePublishersFields`, thrown before the import step), and so is
   asking to import an image (`featuredImageUrl`, `importExternalImages: true`: adding media takes
-  POST on the JSP side); the default import is off for them (`EntryImports.plan`'s `defaultImport`),
+  `POST` on the weblog); the default import is off for them (`EntryImports.plan`'s `defaultImport`),
   so their external images stay linked. Preview needs only the weblog, as the editor's preview.
   `mayPublish` asks `UserManager` for `POST` and reads a failed check as no (fail closed).
-  **One controller, not a draft-only twin**: the editor is one controller gated on `EDIT_DRAFT`
-  deciding the status from the caller's permission, and a second controller would duplicate the
-  write path. Restore and delete-forever are the exception, moved to `EntriesTrashApi` (`POST`),
-  because the Trash page (`TrashController`) takes `POST` and the declaration is per controller.
+  **One controller, not a draft-only twin**: `EntriesWriteApi` is gated on `EDIT_DRAFT` and decides
+  the status from the caller's permission, and a second controller would duplicate the write path. Restore and delete-forever are the exception, moved to `EntriesTrashApi` (`POST`),
+  because the Trash screen's verbs are `POST` and the declaration is per controller.
   The token role stays the ceiling (`ApiScopeInterceptor`, by HTTP method): a `READ` token writes
   nothing. The reviewers' notice goes out only when a write moves the entry into `PENDING`
   (`notifyReviewers` takes the status before the write; otherwise a contributor's agent patching
   its pending entry mailed them on every PATCH).
 - **Entry actions.** `EntryActionsApi` holds the two POST-level actions on an
   existing entry, `POST .../entries/{id}/duplicate` and `.../send-newsletter`, in a controller of their own for the
-  same per-controller-permission reason: the entries page's Duplicate (`EntriesController`) and the editor's "Send as
-  newsletter" both need `POST`, where the rest of the entry writes take `EDIT_DRAFT`. Each calls the code the JSP
-  controller calls (`EntryDuplication`, `EntryNewsletter`: the newsletter's outcomes are an enum each screen words
+  same per-controller-permission reason: the entries list's Duplicate and the editor's "Send as
+  newsletter" both need `POST`, where the rest of the entry writes take `EDIT_DRAFT`. Each calls shared code
+  (`EntryDuplication`, `EntryNewsletter`: the newsletter's outcomes are an enum the caller words
   its own way, and its "stamp only after the send" rule lives there). Both are MCP `Exclusion`s: duplicate is an
   editing-screen convenience, and a send emails every subscriber, so it stays a person's decision. Send-newsletter
   is `@SessionOnly`: irreversible mail to every subscriber, so a token never sends it;
   [SA-25](https://wiki.wikantik.com/SimpleAgilityDecisionLog).
-  `GET .../entries` takes `startDate`/`endDate`, the JSP filter's bounds (`EntryListQuery.startOfDay`/`endOfDay`,
+  `GET .../entries` takes `startDate`/`endDate`, the entries page's date bounds (`EntryListQuery.startOfDay`/`endOfDay`,
   server time zone), strictly parsed. An entry's `pinnedToMain` is a site administrator's (`ContributorRules.isSiteAdmin`,
   `entry.needsSiteAdmin`, refused only when the value would change); `locale` is anyone's. A category's `image`
-  is checked as the Categories page's browser check is (`CategoryRules.isValidImageUrl`).
+  is checked as the Categories screen checks it (`CategoryRules.isValidImageUrl`).
 - **A contributor reads what the editor shows them.**
-  The editor lists the categories and tags, and its image chooser (`MediaFileImageChooserController`,
-  `EDIT_DRAFT`) the media files and directories, so those five `GET`s live in `CategoriesReadApi`
+  The editor lists the categories and tags, and its image chooser the media files and directories, so those five `GET`s live in `CategoriesReadApi`
   and `MediaReadApi`, which declare `EDIT_DRAFT`; every change stays on `CategoriesApi`/`MediaApi`
   (`POST`). Same split as `EntriesApi`/`EntriesWriteApi`, same reason. The OpenAPI tags are
   one per controller (`OpenApiContractTest`): the reads keep "Categories and tags" and "Media",
@@ -184,16 +181,14 @@ unstable while Pressroom is 0.x.
   directories and `GET .../media?directoryId=` is blind without them. Pinned by the matrix rows
   (`ON_DRAFT`) and `ContributorReadsDispatchTest`.
 - **`EntryFieldRules` and `WeblogOwnership`
-  (`com.wikantik.pressroom.ui.controllers`) are shared by JSP editor and
-  API — one home each for entry-field rules and by-id ownership checks.**
-  `EntryBean` and `EntryDtos.applyWrite` both call
+  (`com.wikantik.pressroom.ui.controllers`) are the one home each for entry-field rules and by-id
+  ownership checks.** `EntryDtos.applyWrite` calls
   `EntryFieldRules.escapeTitle` and `EntryFieldRules.parsePubTime`
-  (weblog-timezone), so the surfaces cannot drift. Entry titles are stored escaped but plain text over the API
+  (weblog-timezone), so every surface that writes an entry applies the same rules. Entry titles are stored escaped but plain text over the API
   both ways: every DTO that carries one goes through
   `EntryFieldRules.plainTitle` (add any new entry-title output to it, with a test). `WeblogOwnership` is the one
-  IDOR defense for a by-id lookup (see Categories): the
-  `BaseController.lookup*` family and
-  `BaseApiController.requireEntry`/`CategoriesApi`/`PagesApi` all delegate to
+  IDOR defense for a by-id lookup (see Categories):
+  `BaseApiController.requireEntry`, `CategoriesApi` and `PagesApi` all delegate to
   `WeblogOwnership.entry`/`category`/`template`/`page`.
 - **A resource the caller may not see is 404, never 403**, in every `*Api`
   controller: a pin-excluded weblog, a foreign entry/category/media/page id and
@@ -406,7 +401,7 @@ whose violations go out through `RuleProblems.refuseViolations` (one 400 naming 
 two front-door rows even when the patch names one, because "both non-empty" counts the stored value.
 Codes: `config.frontDoorSiteSpace`, `config.frontDoorPageUnpublished`, `config.frontDoorBothSet` (the form
 cannot reach it: its select blanks one setting), `config.privacyPageUnpublished`. `AdminConfigCharacterisationTest` pins
-the wire bodies; `GlobalConfigCharacterisationTest` the screen's.
+the wire bodies.
 
 ## Accounts over the API
 
@@ -436,7 +431,7 @@ screen's own rule. `PasswordLinkService` (`ui.controllers.core`) is who may be m
 `GET .../users/{userName}/weblogs` (read only; writes are SA-18 session-only). `GET /v1/admin/users` with
 `q` or `kind` uses `UserManager.getAccounts` (the screen's search) and pages in memory. `AdminSiteStatusApi`
 serves discovery and analytics status, `discovery/refresh` and `analytics/sync` from the same managers
-`MaintenanceController` calls. MCP: `users.weblogs` is a tool action; password-link and the four Maintenance
+`MaintenanceService` calls. MCP: `users.weblogs` is a tool action; password-link and the four Maintenance
 routes are `Exclusion`s (mail to a person; operator maintenance). Not here, by SA-18: admin flag,
 memberships, another user's email.
 
@@ -507,18 +502,16 @@ session-only on purpose: no token route changes a member.
 ## Business profiles
 
 `/v1/admin/businesses` is `BusinessesApi` (`GlobalPermission.ADMIN`, no weblog,
-`@AdminScoped`, as `BusinessesController`); the owner's picker `GET
+`@AdminScoped`); the owner's picker `GET
 /v1/weblogs/{handle}/businesses` is `WeblogBusinessesApi` (weblog `ADMIN`, `@AdminScoped`,
 as `WeblogSettingsApi`). Matrix rows equal `GET`/`POST /v1/admin/users`, `PATCH
 .../users/{userName}` and `GET /v1/weblogs/{handle}` (`businessRowsEqualTheirReferenceRows`).
 
 - **One set of rules**: `BusinessRules.problems/apply/invalidateUsers` over a
-  `BusinessRules.Values` record (raw strings; `sameAs` newline-separated). The JSP save maps
-  its bean to `Values` and marks `bean_<field>`; the API lays the body over
+  `BusinessRules.Values` record (raw strings; `sameAs` newline-separated). The API lays the body over
   `Values.of(business)` (`BusinessDtos.overlay`) and refuses through
   `RuleProblems.refuseViolations`, so every violation is one 400. Nothing touches the
-  managed entity before the rules pass. `BusinessesControllerRulesTest` is the
-  characterisation pin of the screen's messages.
+  managed entity before the rules pass.
 - **A label argument is a `RuleViolation.Label`**: the shared adapter
   (`BaseController.addError(RuleViolation)`) resolves it with `getText` and does not escape it
   (bundle text); every other argument is escaped. A message whose label used to be
@@ -610,7 +603,7 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   and each named rule class imports no `jakarta.servlet`, `org.springframework.ui`/`web`, `ui.restapi`
   (except `ProblemCode`) or `*Bean` under `ui.controllers`; a class added to the list that does not
   exist fails it. Add a new rule class to the test's list. A view model also imports nothing from
-  `ui.controllers`: `WeblogPermissionView`, `EntryListQuery` and `KeyValueObject` are in
+  `ui.controllers`: `EntryListQuery` and `EntryListView` are in
   `ui.view`, and the count format and em dash the traffic screens share are `ui.view.Figures`.
 - **One rule per shared field, one home each**: `SeoFields` (meta title, search description,
   canonical URL, og image id length) serves `EntryDtos` and `PageDtos`;
@@ -777,7 +770,7 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   and again in `apply`, which calls `WeblogEntryManager.appendToStrand` (append, or move from
   another strand). The strand the entry is already in resolves to nothing, so re-sending it keeps
   its position, as in the entry editor. Leaving is `clear: ["strand"]`, applied by
-  `EntryDtos.clearField` on both fields (the pure twin of `leaveStrand`). `FormBodyParityTest`
+  `EntryDtos.ENTRY_CLEAR` on both fields (the pure twin of `leaveStrand`). `FormBodyParityTest`
   renames the editor's `strandPageId` to `strand`.
 
 ## Strands over the API
@@ -943,7 +936,7 @@ carries the displayed image size); every other `WebloggerException` stays the op
 message. The size guard (`expectedWidth`/`expectedHeight`, 409 `media.cropStale`) runs in the controller
 before the manager, as does the rectangle validation. A crop touches
 the weblog (`saveWeblog` -> `lastModified`) so rendered pages expire; `cropMediaFile` does this for
-both surfaces, and `MediaFileCropTest.aCropMovesTheWeblogsLastModified...`
+both surfaces, and `MediaFileCropTest.aCropMovesTheWeblogsLastModifiedSoRenderedPagesExpire`
 pins it (red when the `saveWeblog` call is removed).
 
 ## Session-only (not over tokens)
@@ -968,7 +961,7 @@ Decision: SA-18 in `SimpleAgilityDecisionLog` (Wikantik); drafting record in
   `WeblogAdminApi` (ADMIN on the weblog, global login) is the base for the template, stylesheet and theme routes;
   `SubmissionsApi` asks POST as the inbox does. Its `POST .../submissions/read` stamps the shared `read_at` (ids of other
   weblogs ignored, 204); the list flags `unread`.
-- The rules and writes are shared with the JSP controllers, so the two cannot drift: `Memberships`
+- The rules and writes live in shared classes, so a screen and the API cannot drift: `Memberships`
   (`grant`/`change`/`remove` beside the existing rules), `CustomTemplates`, `ThemeStylesheets`,
   `SharedThemeRules` (`customViolation`, `importTemplates`, `enableCustom`), `WeblogRemoval`,
   `WeblogCreationRules.offeredThemes`. The API's problem codes are in the README's table
@@ -987,10 +980,9 @@ Whole-controller `@SessionOnly` (class level, plus `@AdminScoped`):
 (`/v1/admin/tokens`), `MeProfileApi` (`PATCH /v1/me/profile`, `PUT /v1/me/password`; no `@AdminScoped`, any signed-in
 caller) and `UserWeblogsApi` (`/v1/admin/users/{userName}/weblogs`, per method). The shared code is in
 `ui.controllers`: `AgentAccounts` (name and notes rules, create, update, enable, with the audit lines), `TokenOps`
-(mint and revoke with `token.minted`/`token.revoked`; `TokenFormController` delegates), `AccountRules`
-(`passwordViolation`, `ssoAdminProblem`, `selfLockoutProblems`, shared by `UserEditController` and the API),
-`PasswordRules.matchesCurrent`, `TokenRow.loadOrThrow`, `Memberships` (`UserWeblogsController` uses
-its primitives). Three more things share the pattern but are **field-level, not route-level**: on
+(mint and revoke with `token.minted`/`token.revoked`), `AccountRules`
+(`passwordViolation`, `ssoAdminProblem`, `selfLockoutProblems`, shared by the API routes),
+`PasswordRules.matchesCurrent`, `TokenRow.loadOrThrow`, `Memberships` (`grant`, `change` and `remove` over the account's roles). Three more things share the pattern but are **field-level, not route-level**: on
 `/v1/admin/users` the `administrator`, `password` and `writer` fields are refused to a non-session caller through
 `AdminAccountGuard.requireSessionToChange` / `requireSessionToSetPassword` (403 `auth.sessionOnly`, before anything is
 applied; a token resending the stored value passes), so the routes themselves stay token-reachable for the

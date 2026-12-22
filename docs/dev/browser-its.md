@@ -8,7 +8,7 @@ timestamp + reserved HTTP port); the app JVM's command line adds
 build). A pidfile scheme silently leaked an app JVM, a
 chromedriver and a Docker volume per abnormal run.
 
-Five mechanisms in `it-selenium/src/test/script/`:
+The harness scripts live in `it-selenium/src/test/script/`:
 
 - **`start-app.sh` kills what it started on every failure path** (`trap
   cleanup EXIT`; INT/TERM become exits). A readiness timeout that `exit 1`s with the JVM running would skip `post-integration-test` and so
@@ -48,7 +48,7 @@ supervisor is handed both, and the sweep looks under both prefixes (the
 Keycloak one is derived from `IT_CONTAINER_PREFIX`, never defaulted on its
 own, so a test's sweep cannot reach a real run's Keycloak);
 `pg-stop` passes `<removeVolumes>true</removeVolumes>` (the
-default leaked an anonymous volume even on success: `postgres:18` declares
+default leaked an anonymous volume even on success: `postgres:19` declares
 `VOLUME /var/lib/postgresql`); pidfiles, logs and work dirs, so a leaked
 run's `app.log`/`app.pid` survive; `it-work/app-latest.log` symlinks the
 newest.
@@ -136,14 +136,10 @@ Four classes carry the configuration matrix:
   feature-refusal switch (uploads/weblog-creation off, batched),
   `groupblogging.enabled`'s own refusal (a user who already owns a weblog is
   refused a second one — its own test, so the assertion cannot pass for the
-  wrong reason), and the entry-URL word-separator. One of six classes that
+  wrong reason), and the entry-URL word-separator. One of the classes that
   call `setGlobalFlag`; "Browser ITs run class-parallel" lists them.
 - `ScheduledEntryIT` — a future-dated entry is withheld from pages, its Atom
   feed, and the sitemap.
-
-The invite/accept ceremony (`invite.rol`) is gone — `POST /v1/weblogs/{handle}/members` adds a
-collaborator directly and has no `groupblogging.enabled` check of its own
-(only the menu entry is gated).
 
 No reachable browser coverage, documented rather than silently skipped:
 - `user.hideUserNames` — every bundled theme and feed uses
@@ -166,30 +162,29 @@ built in `@BeforeAll`; the parallelism worth having is across classes.
 Two resource locks, whose failure modes both look like something other than
 a race:
 
-- **`PressroomIT.GLOBAL_CONFIG`** — held **write** by the six classes that
+- **`PressroomIT.GLOBAL_CONFIG`** — held **write** by the classes that
   call `setGlobalFlag`: `GlobalConfigMatrixIT`, `ThemeIT`
-  (`CUSTOM_THEMES_ALLOWED`), `ThemeMatrixIT` (`uploads.enabled`), `ApiIT`,
-  `VirtualHostIT`, and `McpIT` (`uploads.enabled`, on its one import-refusal
+  (`CUSTOM_THEMES_ALLOWED`), `ThemeMatrixIT`, `BlockScreensIT` and `SiteHomeScreensIT`
+  (both `uploads.enabled`), `ApiIT`, `VirtualHostIT`, and `McpIT` (`uploads.enabled`, on its one import-refusal
   method only; its two weblog-creating methods hold it **read**, the rest
   none); `VirtualHostIT` also writes `site.absoluteurl` (seeded to the base
   URL, see Keycloak above) and restores what it found. One shared app instance holds
   one set of runtime properties, so two overlapping would each see the
-  other's flag. **A seventh `setGlobalFlag` class must take this lock** —
+  other's flag. **A new `setGlobalFlag` class must take this lock** —
   nothing enforces it,
   and the symptom is a wrong-looking assertion, not a concurrency error.
   Held **read** by `PublicSurfaceIT`'s site-root test (`/` is the
   discovery page only while no front-page weblog is set, and `ColophonIT` sets
   one), and by `RouteSweepIT`, which visits every admin route and so is
-  exposed to every site-wide flag (on a `/pressroom`-prefix run with
-  `groupblogging.enabled` off, `createWeblog.rol` returned a healthy 200
-  with no form — the `categoryEdit.rol` failure mode the sweep exists to
-  catch — because the create controller answered `.GenericError` to an
-  admin who already owns a weblog; the React create screen shows that refusal
-  in place too, and its sweep marker is `#handlePreview`, which the refusal omits), and by the media classes, which need
+  exposed to every site-wide flag (with
+  `groupblogging.enabled` off, the create-weblog screen shows its refusal in
+  place of the form to an admin who already owns a weblog, so its sweep marker,
+  `#handlePreview`, is missing: a healthy 200 with no form is the failure
+  the sweep exists to catch), and by the media classes, which need
   `uploads.enabled` true (`GlobalConfigMatrixIT` sets
   `uploads.enabled=false`; with uploads off the media page renders no
-  buttons, and the failure reads
-  `Element not found {button[formaction$='entryAddWithMediaFile.rol']}`).
+  buttons, and the failure is an
+  `Element not found` on a media button).
   `MarkdownContentIT`'s publishing test holds it read too, as McpIT's
   weblog-creating methods do: it creates a weblog. So do the five classes
   that sign readers in through Keycloak (`SsoSignInIT`, `CommentsIT`,
@@ -235,8 +230,8 @@ silently falling back to its nearest binding and logging a line nobody reads.
   is on `about:blank`; `getCurrentUrl()` goes over the WebDriver protocol,
   and the two disagreeing is the signal. A test that never navigates stays
   on `about:blank` and is correctly exempt. Proof: with the
-  `Network.responseReceived` listener disabled, 29 of `RouteSweepIT`'s 31
-  tests fail.
+  `Network.responseReceived` listener disabled, nearly every `RouteSweepIT`
+  route case fails.
 - **Keep `selenium-devtools-vNNN` at the newest version the pinned Selenium
   ships.** It is pinned explicitly in `it-selenium/pom.xml`, not taken
   transitively, so a Selenium bump that drops that version breaks the build
@@ -260,7 +255,7 @@ silently falling back to its nearest binding and logging a line nobody reads.
 ## A click is not a barrier: wait for the answer
 
 **Symptoms, all one defect:** a 403 on a form's POST target reported by `BrowserHealth`
-(`ErrorCasesIT.aDuplicateUserNameIsRefused`, `createUser!save.rol`); "the browser is on <POST target> but this recorder
+(`ErrorCasesIT.aDuplicateUserNameIsRefused`, the create-user form's POST target); "the browser is on <POST target> but this recorder
 saw no network traffic at all" in the NEXT test of the class
 (`ErrorCasesIT.anUnknownWeblogIsNotFound`, which never touches the browser);
 `Element not found {#entry}` right after signing in as another user

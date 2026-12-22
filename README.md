@@ -9,7 +9,7 @@ publish through the same rules as people, over a REST API and an MCP endpoint.
 It runs as one Spring Boot executable WAR on PostgreSQL, and production
 deploys from a published container image.
 
-**Releases:** [GitHub Releases](https://github.com/jakefearsd/pressroom/releases) ·
+**Releases:** [GitHub Releases](https://github.com/jakefearsd/pressroom/releases) ([notes](docs/releases)) ·
 **License:** Apache 2.0 · **Java:** 25 · **Database:** PostgreSQL 19
 
 **Origins.** Pressroom is an independent fork of [Apache Roller](https://roller.apache.org), <!-- rebrand:keep -->
@@ -37,15 +37,19 @@ The full map of the documentation is [docs/README.md](docs/README.md).
 ## What it does
 
 ### Writing
-- Markdown editor (CodeMirror 6) with live preview, syntax-highlighted code
+- Markdown editor (CodeMirror 6) in two modes: **Rich**, which draws the text
+  as it will look, with cards for embedded blocks and a slash menu to insert
+  them, and **Source**, plain Markdown. Live preview, syntax-highlighted code
   blocks, GitHub-style alerts and heading anchors
 - Drafts, review (pending), scheduled and published entries; revision history
   with restore; a trash you can recover from
 - Categories, tags, pinned posts, a hand-set post order, and **strands**
   (series of posts, each part linked to the others)
-- Site pages and per-blog pages with their own order, revisions and trash
-- Shortcodes for galleries and other embeds; featured images; per-entry SEO
-  fields with built-in checks
+- Site pages and per-blog pages with their own order, subpages, revisions and
+  trash, and a menu the blog's owner arranges
+- Shortcodes for page blocks and embeds: galleries, video, audio, files, maps,
+  timelines, cards, FAQs, calls to action, contact and subscribe forms
+- Featured images; per-entry SEO fields with built-in checks
 
 ### Media
 - Uploads in folders; responsive image renditions (WebP when `cwebp` is
@@ -59,6 +63,8 @@ The full map of the documentation is [docs/README.md](docs/README.md).
   stylesheet for the brave
 - A front page that is either a chosen blog, a site page, or a discovery page
   that surfaces posts from every blog
+- Posts from related blogs under an article: a blog's owner names the blogs,
+  and Pressroom picks the fitting posts by their text
 
 ### Readers
 - Comments from readers signed in with Google; there are no anonymous comments
@@ -73,7 +79,9 @@ The full map of the documentation is [docs/README.md](docs/README.md).
 ### Running a site
 - Many blogs on one install, each with its own members as Admin, Author or
   Limited (drafts only)
-- Custom domains per blog (virtual hosts) and 301 redirects for moved URLs (automatic on a page rename, others via the API)
+- Custom domains per blog: such a blog becomes a self-contained website, with
+  none of the installation's own navigation or accounts on its pages
+- 301 redirects for moved URLs (automatic on a page rename, others via the API)
 - Admin-managed accounts; passwords are always hashed (bcrypt by default),
   with no setting anywhere that stores one in plain text
 - Production stack: the app container behind Caddy (automatic TLS), nightly

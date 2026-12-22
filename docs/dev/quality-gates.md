@@ -10,7 +10,8 @@ Section names are stable: code and `CLAUDE.md` quote them.
   `ui.rendering.*` and one for the security boundary). Floors only move up;
   "raise" means where there is slack, not all three.
 - Current floors: **LINE 0.9720 / BRANCH 0.9260**. Security-boundary rule
-  (`ui.core.security.sso`, `business.comments`, `ui.restapi.auth`,
+  (`ui.core.security.sso`, `business.comments`, `business.reader`,
+  `ui.restapi.auth`,
   `ui.restapi.v1`, `ui.restapi.mcp`) LINE 0.96 (sso binds) / BRANCH 0.90 (mcp
   binds). Rendering rule LINE 0.90 (servlets binds) / BRANCH 0.82 (velocity
   binds). The React admin's Vitest floors (`app/frontend/vitest.config.ts`):

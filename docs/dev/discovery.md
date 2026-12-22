@@ -16,16 +16,15 @@ sticky sidebar (house slot B, then "Recently updated"), shelves,
 newsletter band, something different, house slot C, places, all blogs,
 footer (site pages, directory, colophon).
 
-- **Section sizes** (`JPADiscoveryManagerImpl`): headline 1, popular 5,
+- **Section sizes** (`FrontPagePicker`): headline 1, popular 5,
   three cards of 3, different 3, latest 8. **Latest is picked last**, from
   the newest posts no other section took, so it never changes the others;
   on a small site it can be short or empty (the template hides it).
 - **Popular takes at most two posts of one blog** (`POPULAR_PER_BLOG`, a
   constant): a third is passed over for the next-ranked post of another
-  blog, and random picks keep to it too (`DiscoverySlots.fill` with a group
-  and a cap). **The headline's blog starts with one counted** (0.9.1: the
+  blog, and random picks keep to it too (`SlotFill.capPerGroup`). **The headline's blog starts with one counted** (0.9.1: the
   lead sits beside the rail, so uncounted it gave one blog three places
-  above the fold; `fill`'s `alreadyShown` map), so that blog gets one more
+  above the fold; `capPerGroup`'s `alreadyShown` map), so that blog gets one more
   post in the rail, ranked or random. The cap is relaxed only when no other
   blog has a post left, passed-over posts first in rank order, so the rail
   is never shorter for it. No other section is capped.
@@ -245,7 +244,7 @@ Deploy notes: `docker_deployment.md`, "Front page popularity".
 
 ## The promotion seam
 
-`JPADiscoveryManagerImpl.pickFrontPage` has a "promoted first" comment: the
+`FrontPagePicker.pick` has a "promoted first" comment: the
 next project (hand-promoted posts) fills slots there, before ranking.
 Nothing is built for it yet.
 

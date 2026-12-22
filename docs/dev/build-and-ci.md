@@ -15,7 +15,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
   `appVersion`; weblog.vm via the config model's colophon): names are
   unversioned and no Cache-Control is sent, so a release must change the URL.
 - Outputs `app/src/main/webapp/pressroom-ui/app/admin.js` and
-  `.../scripts/pressroom-content.js` (git-ignored, regenerated) live under `src/main/webapp`, not
+  `app/src/main/webapp/pressroom-ui/scripts/pressroom-content.js` (git-ignored, regenerated) live under `src/main/webapp`, not
   `target/classes/static`: with `DispatcherServlet` on `*.rol` only, neither
   classpath static resources nor `WEB-INF/classes` nesting can serve it; only
   that path both `maven-war-plugin` and `spring-boot:run` serve.
@@ -40,14 +40,15 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
     like esbuild). `npm ls typescript` must show only the 6.0.2 alias.
     `openapi-typescript` 7.13 still declares `typescript ^5.x`, so the
     `overrides` entry (`"$typescript"`) stays, or `npm ci` fails with ERESOLVE.
-    Type check: ~4.4 s with 6.0.3, ~0.65 s cold / ~0.15 s warm with 7.0.2.
+    Type check: ~4.4 s with the 6.x JS compiler, ~0.65 s cold / ~0.15 s warm with 7.x.
     **Collapse it** (one `typescript` at 7.x, drop the alias, the override and
     `tsc6`) once `typescript-eslint` and `openapi-typescript` support the TS 7.x
     API (typescript-eslint issue 10940).
     Output `admin.js` (git-ignored, unhashed, loaded by the `app.rol` shell as `admin.js?v=<version>`).
   - `npm test` = the `node --test "test/*.test.mjs"` suite, `eslint
     --max-warnings=0` (React admin only), `vitest run --coverage` with floors
-    on `src/admin` lines 90 / branches 80 (ratchet up only; `main.tsx`, the
+    on `src/admin` (the numbers are in `app/frontend/vitest.config.ts`: lines 98.2 / branches 91.3 /
+    functions 95.8 / statements 98.0; ratchet up only; `main.tsx`, the
     two-line entry, is excluded). Runs in the Maven `test` phase.
   - **API snapshot:** `src/admin/api/openapi.json` is a committed copy of
     `/api/v1/openapi.json`; `OpenApiSnapshotTest` fails when the live document
@@ -61,7 +62,7 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
     the real session and CSRF token apply, no proxy. Run the first `npm run build`
     (or `mvn -pl app -DskipTests generate-resources`) once so `schema.d.ts` exists.
   - **Shell and strings:** `GET /pressroom-ui/app.rol` (`AppShellController`,
-    `app/Shell.jsp`) carries one JSON bootstrap block (context path, version,
+    `WEB-INF/jsps/app/Shell.jsp`) carries one JSON bootstrap block (context path, version,
     CSRF header and token, user, UI locale, messages URL);
     `AppShellForwardFilter` (order 75) forwards any other GET under
     `/pressroom-ui/app/` to it. `GET /pressroom-ui/app-messages.rol?locale=&v=`
@@ -85,10 +86,10 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
   to signed-in admins from the one shell; accepted. The editor's fenced-code highlighting is the bulk
   of what a split would save.
 - **A second bundle, `pressroom-content.js`, serves readers** (entry
-  `app/frontend/src/content.js`, same directory, same git-ignore, pinned by
-  `EditorBundlePomTest`): highlight.js `11.12.0` core with 20 explicitly
-  registered grammars, copy buttons, line numbers, heading anchors. ~83 KB
-  minified / ~27 KB gzipped, injected by the content-asset macro only on a
+  `app/frontend/src/content.js`, built to `pressroom-ui/scripts/`, git-ignored, pinned by
+  `EditorBundlePomTest`): highlight.js `11.13.0` core with 21 explicitly
+  registered grammars (`src/highlighter.js`), copy buttons, line numbers, heading anchors. ~89 KB
+  minified / ~29 KB gzipped, injected by the content-asset macro only on a
   page with a code block or content heading. Its pure halves
   (`content-core.js`, `highlighter.js`) are covered by
   `test/content.test.mjs`. Being public, it is the one file under
@@ -262,11 +263,11 @@ bin/deploy-host.sh docker1 --url https://blog.wikantik.com/wikantik/
   the real scripts against stub `mvn`/`gh`/`ssh`/`docker`, a scratch git repo and a
   `file://` release.
 
-**The 403 on `POST /pressroom-ui/admin/createUser!save.rol` (fixed).**
+**A 403 on a form POST in the browser ITs (fixed).**
 Seen in `ErrorCasesIT.aDuplicateUserNameIsRefused` (via `BrowserHealth`) and
 in disguise in `ErrorCasesIT.anUnknownWeblogIsNotFound` (never touches the
-browser; runs straight after it) as "The browser is on .../createUser!save.rol
-but this recorder saw no network traffic at all". The test clicked Save,
+browser; runs straight after it) as "The browser is on ... but this recorder
+saw no network traffic at all". The test clicked Save,
 called `settle()`, asserted that no success banner showed, and signed out.
 Neither the click nor `settle()` waits for a submission that has not started,
 so the assertion read the FORM (an absence, so it passed), `logout()`

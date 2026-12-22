@@ -16,6 +16,7 @@ configuration file instead; your systems administrator changes those.
 | Site settings | Site name, Short name, Site description | Used on the front page, in feeds and in browser tab titles. |
 | | Bing Webmaster Tools verification code | Optional. |
 | | What to show at the site front | The discovery page, a site page, or one weblog. See "The front page". |
+| | Show entries from every weblog on the front page | With a weblog chosen as the front, shows entries from every weblog on it. |
 | | Privacy policy page | See "Privacy page and footer". |
 | | Site administrator's email address | Used for the site's emails, such as password links. Set it, or email features report they cannot send. |
 | | Absolute URL of the site | The site's public address, for example `https://blog.example.com`. Required for Google sign-in and for custom domains. |
@@ -23,15 +24,23 @@ configuration file instead; your systems administrator changes those.
 | User settings | Allow users to create new weblogs | Lets any author create a weblog. |
 | | Allow group blogging | Lets a weblog have several members and an author own several weblogs; turns on the **Members** screen. |
 | | Keep usernames private in templates | Themes see screen names instead. |
-| Weblog rendering | Most entries allowed per page, Number of entries to provide in feeds, underscores in entry URLs | Defaults. |
-| Revisions and trash | Entry revisions to keep, Revisions to keep for each page, minutes within which repeated saves share a revision, Remove revisions older than, Most revisions the site keeps, Days to keep trashed entries / pages | How much history to keep and how long the trash holds things. `-1` means keep forever; `0` means none or purge at the next sweep. |
-| File upload settings | Enable file uploads, Allowed and Forbidden extensions, Maximum file size, Maximum folder size, Strip GPS location data from uploaded photos | Limits for media uploads. Enable uploads only if you trust every author. |
-| Theme settings | Allow custom themes | Shows **Stylesheet** and **Templates** to blog admins. |
+| Weblog rendering | Most entries allowed per page, Number of entries to provide in feeds, whether new entry URLs separate words with underscores instead of hyphens | Defaults. |
+| Revisions and trash | Entry revisions to keep, Revisions to keep for each page (50 unless changed), minutes within which repeated saves share a revision, Remove revisions older than, Most revisions the site keeps, Days to keep trashed entries / pages | How much history to keep and how long the trash holds things. `-1` means keep forever; `0` means none or purge at the next sweep. |
+| File upload settings | Enable file uploads, Allowed and Forbidden extensions, Maximum file size (25 MB unless changed), Maximum video and audio file size (90 MB unless changed), Maximum folder size | Limits for media uploads. Enable uploads only if you trust every author. Files above the limits can be uploaded over the local network; see "Large uploads" in [`docker_deployment.md`](../../docker_deployment.md). |
+| Theme settings | Themes directory, Allow custom themes | Allow custom themes shows **Stylesheet** and **Templates** to blog admins. |
 | Automation API settings | Throttle automation API requests | Rate-limits API tokens. |
 
 Changing the site name, front page, privacy page or Absolute URL refreshes
 every blog's cached pages. Changing a value that is out of range shows an error
 and saves nothing.
+
+## The overview
+
+**Server admin** opens an overview (`/pressroom-ui/app/admin`). **Status**
+shows front page discovery, revisions and analytics at a glance; **Features**
+says whether Email, Search, Uploads, Analytics and Reader sign-in are on, and
+for each one that is off, why and that it is set in the server's configuration
+file; **Screens** links to every admin screen.
 
 ## Users
 
@@ -78,8 +87,8 @@ tool". There is no way to do this from the browser, on purpose.
 
 ## Businesses
 
-A business is a record (name, type, address, contact details, links) stored
-once and shared by the weblogs that run it. Its details appear in the weblog's
+A business is a record (name, type, website, booking link, telephone, email,
+logo, profile links, area served, description) stored once and shared by the weblogs that run it. Its details appear in the weblog's
 footer card and in structured data for search engines.
 
 - **Server admin → Businesses**: **New business**, edit or **Delete**. A
@@ -125,7 +134,9 @@ page, or `blog-handle/slug` for a published page of one weblog. The setting is
 checked when you save; an unknown or draft page is refused. If you unpublish
 the page later, the link goes dead until you change the setting.
 [`docs/legal/blog-privacy-policy.md`](../legal/blog-privacy-policy.md) holds a
-policy text you can adapt.
+policy text you can adapt. A weblog's Admin can choose its own privacy page
+under **Settings → Privacy page**; with none chosen, the blog's footer links
+this site-wide one.
 
 ## Custom domains
 
@@ -153,8 +164,10 @@ Things that change for a custom-domain blog:
 ## Redirects
 
 Pressroom adds a permanent redirect automatically when you rename a page's
-slug. Other redirects (for example from an old blog's URLs after a migration) can
-be created only through the API; there is no admin screen. See the Redirects
+slug. Each weblog's Admins see and manage its redirects on the **Redirects**
+screen (under **Site** in the weblog's menu), where a rule can also be added by
+hand, for example for an old blog's URLs after a migration; see
+[Pages and media](pages-and-media.md#redirects). Scripts can use the Redirects
 section of [`docs/api/README.md`](../api/README.md).
 
 ## Search
@@ -165,7 +178,8 @@ blogs and matching pages. Posts marked noindex, drafts and inactive blogs do not
 appear in site-wide results.
 
 If search results look stale, rebuild the index for one weblog in
-**Maintenance**.
+**Maintenance**. A blog with **Weblog is active** unticked stays readable but
+is left out of site-wide search, the sitemap and the front page.
 
 ## Maintenance
 
@@ -176,13 +190,15 @@ If search results look stale, rebuild the index for one weblog in
 |---|---|
 | **Flush cache** | Drop the blog's cached pages. |
 | **Rebuild search index** | Rebuild search for that blog. Can take a while on a large blog. |
-| **Regenerate image renditions** | Re-encode every uploaded photo's smaller copies, for example after an upgrade. |
+| **Regenerate image renditions** | Re-encode every uploaded photo's smaller copies, and record the location of photos uploaded before locations were always kept, for example after an upgrade. A second run for the same weblog is refused while one is going. |
 
 And site-wide blocks:
 
 - **Revisions**: sizes, the biggest items, what the next clean-up would
-  remove, and **Sweep now**.
-- **Front page discovery**: popularity state and **Refresh now**.
+  remove, and **Sweep now**. Saving **Configuration** also tells you how many
+  revisions the next sweep will remove under the limits as they now stand.
+- **Front page discovery**: popularity state and **Refresh now**. This also
+  refreshes the choices behind [related blogs](readers.md#related-blogs).
 - **Analytics**: whether Umami is reachable, how many blogs are registered, and
   **Sync now**.
 

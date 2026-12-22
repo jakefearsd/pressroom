@@ -2,25 +2,72 @@
 
 Pressroom's automation API (`/api/v1`) lets a script or an agent create and edit
 entries, upload media, run SEO/media audits, and administer weblogs and
-users — everything the JSP admin UI can do, callable without a browser.
+users: most of what the admin app does, callable without a browser. What only a signed-in person may do
+is listed under [Session-only](#session-only).
 
 > **`/api/v1` is unstable while Pressroom is 0.x.** Paths, fields and status
 > codes here can change release to release with no deprecation window. Pin a
 > Pressroom version if you automate against this; do not assume forward
 > compatibility.
 
-Mint a token in the admin UI: **Your profile → Your API tokens** for yourself, or an
-agent's page (**Server admin → Users →** the agent) for an agent account. The secret
-is shown once. A script can mint one with the CLI instead:
-
-```
-bin/pressroom-api auth login --url http://localhost:8083
-```
-
-Everything below assumes a Pressroom running at that URL (the default for
+Everything below assumes a Pressroom running at `http://localhost:8083` (the default for
 `./pressroom dev`, which serves from the root; see the repository's
 `CLAUDE.md`, "Build and Development Commands"). In production, substitute
 your site's own origin.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Changes since 0.22.4](#changes-since-0224), [since 0.16.3](#changes-since-0163), [in 0.16.3](#changes-in-0163) and [in 0.16.0](#changes-in-0160)
+- [Getting a token](#getting-a-token)
+- [Token scopes](#token-scopes)
+- [Making a request](#making-a-request), [Removing a value](#removing-a-value), [Pagination](#pagination)
+- [Errors](#errors) (every problem code)
+- [The throttle](#the-throttle)
+- [Site facts and your profile](#site-facts-and-your-profile)
+- [Entries](#entries)
+- [Categories and tags](#categories-and-tags)
+- [Media](#media)
+- [Pages](#pages) and [Page blocks](#page-blocks)
+- [Redirects](#redirects)
+- [Menu](#menu)
+- [Comments](#comments)
+- [Audits](#audits)
+- [Traffic](#traffic)
+- [Members](#members)
+- [Site administration](#site-administration), [Business profiles](#business-profiles), [Related blogs](#related-blogs)
+- [Maintenance actions](#maintenance-actions)
+- [MCP](#mcp) (agent tools over the same routes)
+- [Session-only](#session-only) (what a token may never do)
+- [The OpenAPI document](#the-openapi-document)
+- [`bin/pressroom-api`](#binpressroom-api) (the command-line client)
+- [Reading one weblog](#reading-one-weblog)
+
+## Quick start
+
+1. Get a token (the secret is shown once): **Your profile → Your API tokens** in the admin app (for an agent
+   account, the agent's page under **Server admin → Users**), or
+   `bin/pressroom-api auth login --url https://your-site.example`.
+2. Send it as a bearer token. `GET /api/v1/me` says who you are and which weblogs the token reaches:
+
+   ```bash
+   export PRESSROOM_API_TOKEN=prs_...
+   curl -sS -H "Authorization: Bearer $PRESSROOM_API_TOKEN" https://your-site.example/api/v1/me
+   ```
+
+3. Write a draft entry to one of those weblogs (`myblog` is its handle):
+
+   ```bash
+   curl -sS -X POST -H "Authorization: Bearer $PRESSROOM_API_TOKEN" -H 'Content-Type: application/json' \
+     https://your-site.example/api/v1/weblogs/myblog/entries \
+     -d '{"title": "Hello", "text": "First **post**."}'
+   ```
+
+4. When a call fails, branch on the problem body's `code`, never on its text ([Errors](#errors)). Agents that speak
+   the Model Context Protocol use `POST /api/mcp` with the same token ([MCP](#mcp)).
+
+The routes need a token role of `READ` (reads), `POST` (writes) or `ADMIN` (site administration); see
+[Token scopes](#token-scopes).
 
 ### Local development
 
@@ -165,36 +212,6 @@ Additive or narrower changes:
 - The OpenAPI document gained operation ids and tags. See
   [The OpenAPI document](#the-openapi-document).
 
-## Contents
-
-- [Changes in 0.16.3](#changes-in-0163)
-- [Changes in 0.16.0](#changes-in-0160)
-- [Session-only](#session-only)
-- [Getting a token](#getting-a-token)
-- [Token scopes](#token-scopes)
-- [Making a request](#making-a-request)
-- [Removing a value](#removing-a-value)
-- [Pagination](#pagination)
-- [Errors](#errors)
-- [The throttle](#the-throttle)
-- [Site facts and your profile](#site-facts-and-your-profile)
-- [Entries](#entries)
-- [Categories and tags](#categories-and-tags)
-- [Media](#media)
-- [Pages](#pages)
-- [Page blocks](#page-blocks)
-- [Redirects](#redirects)
-- [Menu](#menu)
-- [Comments](#comments)
-- [Audits](#audits)
-- [Traffic](#traffic)
-- [Members](#members)
-- [Site administration](#site-administration)
-- [Maintenance actions](#maintenance-actions)
-- [MCP](#mcp)
-- [The OpenAPI document](#the-openapi-document)
-- [`bin/pressroom-api`](#binpressroom-api)
-
 ## Getting a token
 
 ### In the admin UI
@@ -288,7 +305,8 @@ curl -sS -u alice:hunter2 \
 
 The raw secret is in the **`token`** field, and it is shown exactly once —
 neither this endpoint nor `GET /api/v1/tokens` will ever show it again. The
-`info` object is a `TokenView`, the same shape each item of
+`info` object is a `TokenView` (`id`, `label`, `scopeWeblog`, `scopeRole`, `created`,
+`lastUsedAt`, `expiresAt`, `revokedAt`), the same shape each item of
 `GET /api/v1/tokens` has. (`DELETE` answers 204 with no body.)
 
 `role` is one of `READ`, `POST`, `ADMIN` (see [Token scopes](#token-scopes)).
@@ -354,7 +372,9 @@ weblog a pinned token is limited to, or every weblog its user belongs to.
 This is how a token that is not a site admin finds its weblogs, since listing
 every weblog (`GET /api/v1/weblogs`) needs the `ADMIN` role; creating one
 (`POST /api/v1/weblogs`) needs only a writing token (`POST` or `ADMIN`).
-`GET /api/v1/me` also reports the account's `kind`: `PERSON` or `AGENT`. Every
+`GET /api/v1/me` answers `userName`, `screenName`, `kind` (`PERSON` or `AGENT`), `globalAdmin` (a site admin),
+`tokenScope` (`{weblog, role}`: the token's pin, an empty string when it has none, and its role; the object is empty for
+a caller that did not use a token) and `weblogs`. Every
 other route
 that resolves no weblog defaults to **deny**, not "unlimited because there
 was nothing to check": `/api/v1/admin/**` and the site-wide weblog list
@@ -1292,6 +1312,12 @@ curl -sS -H "Authorization: Bearer $PRESSROOM_API_TOKEN" \
  "offset": 0, "limit": 200, "hasMore": false}
 ```
 
+The names are `id`, `anchor`, `title`, `summary`, `text`, `contentHash`, `status`, `category`, `tags`,
+`pubTime`, `updateTime` (when the entry was last changed), `permalink`, `metaTitle`, `searchDescription`,
+`canonicalUrl`, `noindex`, `featuredImageId`, `ogImageId`, `jsonLdType`, `geoLatitude`, `geoLongitude`, `eventStart`,
+`eventEnd`, `eventLocation`, `commentsClosed`, `pinned`, `strand`, `locale`, `pinnedToMain`, `newsletterSentAt`,
+`trashedAt` and `views30d` (only a list asked for it with `fields=views30d` carries it).
+
 A name `EntryView` does not have is a 400 on `fields` whose message lists the
 valid names. On create and update it is reported with the write's other field
 problems, and nothing is written.
@@ -1615,7 +1641,7 @@ curl -sS -H "Authorization: Bearer $PRESSROOM_API_TOKEN" \
   -F 'file=@photo1.jpg' -F 'file=@photo2.jpg'
 ```
 
-The response is a `results` array, one entry per file, each with its own
+The response is a `results` array, one entry per file, each with its `fileName`, its own
 `status` (`"created"`, `"quota_exceeded"`, `"forbidden_extension"`, or
 `"error"`) and, only for a created file, its `MediaView`. **The HTTP status
 is 201 only when every file in the batch landed; the moment any one file
@@ -1677,7 +1703,8 @@ split on spaces and commas as the edit form's are; `[]` removes them all).
 400 `field.tooLong` on that field. `MediaView` carries all three (`tags`
 sorted, never null).
 
-**Directories.** `PATCH .../media/directories/{id}` with `{"isPrivate": true}`
+**Directories.** A directory reads `id`, `name`, `description`, `isPrivate` and `fileCount`.
+`PATCH .../media/directories/{id}` with `{"isPrivate": true}`
 (or `false`) hides the directory from every public surface (the base media
 path, inline galleries, the sitemap's images) while the weblog's members still
 see it; `isPrivate` is required, and the call states the value rather than
@@ -2238,7 +2265,7 @@ the field without a table of codes. There is no update verb: delete and recreate
 > anything else is the opaque 500 problem (`server.internalError`), with the
 > cause logged on the server only.
 
-The list echoes each rule's `hitCount` and `lastHitAt` — the way to see
+The list echoes each rule's `hitCount`, `lastHitAt` and `createdAt` — the way to see
 whether a stale URL is still being asked for — and every *served* redirect
 also logs one line to the `pressroom.redirects` logger with the requested URI,
 referer, and user-agent for diagnosis.
@@ -2308,8 +2335,8 @@ defaults to 50 with a maximum of 200.
 **The comment view:** `id`, `entryId`, `entryTitle`, `status`, `body`,
 `created`, `statusChanged`, `authorUserName`, `authorDisplayName`,
 `authorIsOwner` (the author holds a role on this weblog), `replyTo` (the id of
-the comment this answers) and `reply` (the id of its reply, whatever that
-reply's status). An email address or account id is never part of a view.
+the comment this answers), `reply` (the id of its reply, whatever that
+reply's status) and `replyBody` (that reply's text, absent when there is no reply). An email address or account id is never part of a view.
 `entryTitle` is the entry's plain-text title, as in the entry view. An empty
 `body` on a `HIDDEN` comment means its author
 deleted it.
@@ -2713,11 +2740,13 @@ clearable weblog fields are `tagline`, `copyright`, `customDomain`, `icon`, `abo
 `newsletterListUuid`, `businessId`, `frontPage`, `privacyPage`, `siteLogo`, `favicon`,
 `placeType`, `placeLocality`, `placeRegion`, `placeCountry`, `placeLat`,
 `placeLng` and `bookingUrl`; `placeLat` and `placeLng` clear together, as a
-pair. The weblog view shows all of the fields below. The eleven settings
-added to `PATCH`, with the rules the settings form applies (the old `analyticsSiteId` and
+pair. The weblog view shows all of the fields below. These settings
+are also written by `PATCH`, with the rules the settings form applies (the old `analyticsSiteId` and
 `analyticsShareUrl` are gone: Pressroom registers every blog with Umami itself, so a body
 property of either name is ignored and naming one in `clear` is a 400 on `clear`):
 
+- `active`: `false` leaves the weblog out of community listings (discovery, site search, the sitemap, the site-wide
+  feed); it stays readable at its own address.
 - `icon`: at most 255 characters.
 - `about`: at most 255 characters.
 - `newsletterListUuid`: the newsletter list's UUID.
@@ -2794,14 +2823,13 @@ to the screen name), `locale` and `timeZone` (one the settings forms offer; refu
 screen's "can write" box does; only a single-sign-on account has one to edit, so on any other account it is a 400
 `user.writerSsoOnly`. Every field is judged before any is saved.
 
-> **Changed in the React admin migration (wave 4): the administrator flag, a typed password and `writer` are
-> session-only fields.** `PATCH` takes `administrator` (grant or revoke the site administrator role) and `password`
+> **The administrator flag, a typed password and `writer` are session-only fields.** `PATCH` takes `administrator` (grant or revoke the site administrator role) and `password`
 > (a new password for another person's account, at least 8 characters; it ends that account's other sessions; for
 > your own account it is refused with 409 `user.ownPasswordUseProfile`, use `PUT /v1/me/password`); `POST` takes `password` (the account is created
 > enabled and no mail is needed) and `administrator`. A token that sends `password`, or an `administrator` or `writer`
 > value that differs from the stored one, gets **403** `auth.sessionOnly` before anything is applied; resending the
-> stored value passes (the email rule's pattern). The `writer` role was token-settable before: it is lasting access
-> that revoking a token does not remove (owner decision 2026-11-25). A session is refused, as the person screen
+> stored value passes (the email rule's pattern). The `writer` role is lasting access
+> that revoking a token does not remove, so a token cannot set it. A session is refused, as the person screen
 > refuses it, for an admin who would disable their own account (409 `user.cantDisableSelf`) or untick their own
 > administrator role (409 `user.cantChangeOwnRole`); for `administrator: true` on a single-sign-on account (400
 > `user.ssoAdmin`); and for `password` on a single-sign-on account (400 `user.ssoBound`), an agent (400
@@ -3069,8 +3097,15 @@ POST /api/v1/admin/analytics/sync      ask for a registration sync; 202, the syn
 
 What the Maintenance screen shows beside its buttons, from the same managers; a site admin with an `ADMIN` token.
 `discovery/refresh` is synchronous, and a failed analytics read is a 200 whose `state` is `FAILED` with `lastError`,
-as the screen reports it. Neither status calls the analytics service. None of the four is an MCP tool: they are
-operator maintenance.
+as the screen reports it. Neither status calls the analytics service.
+
+The discovery status is `{state, lastAttempt, lastSuccess, scoredEntries, candidates, lastError}`: `state` is `DISABLED`
+(no analytics to read), `NEVER`, `OK` or `FAILED`; `scoredEntries` counts entries with a popularity score and
+`candidates` those eligible for the front page. The analytics status is `{configured, reachable, registered, total,
+failures, lastRead, lastReadError}`: `reachable` says whether the last call got through (absent before any call),
+`registered` of `total` weblogs are registered, and `failures` names the weblogs that failed, each with its error.
+
+None of these four routes is an MCP tool: they are operator maintenance.
 
 ## MCP
 
@@ -3163,7 +3198,7 @@ call them. A caller who may not see the weblog still gets the 404 every weblog r
 | `POST /v1/weblogs/{handle}/submissions/read` | Mark messages read for every member of the weblog: body `{"ids":[...]}`, 204. Ids that are not this weblog's are ignored, never an error. Session only. | post |
 | `DELETE /v1/weblogs/{handle}/submissions/{id}` | Delete one message (204); a bulk delete is a loop. | post |
 | `DELETE /v1/weblogs/{handle}` | Delete the weblog with everything on it, irreversibly (204). Confirming is the client's job. | admin |
-| `POST /v1/weblogs/{handle}/entries/{id}/send-newsletter` | Email the entry to the weblog's newsletter list (as before; **moved here from the token-reachable routes**, owner decision 2026-11-25: the mail goes to every subscriber and cannot be recalled). | post |
+| `POST /v1/weblogs/{handle}/entries/{id}/send-newsletter` | Email the entry to the weblog's newsletter list (**not reachable with a token**: the mail goes to every subscriber and cannot be recalled). | post |
 
 Site administration and the caller's own account (a site admin, or any signed-in caller for the profile):
 
@@ -3215,11 +3250,9 @@ every `locales[]` `{id, name}` and `timeZones[]`, exactly as the create form lis
 `GET /v1/weblogs/{handle}/themes` (an ADMIN token: the shared themes the weblog may switch to, the `current` one,
 `custom`, `customAllowed`, `sharedStylesheetCustomised`, `firstCustomization`; switch with `PATCH` on the weblog).
 
-Every SA-18 resource is now behind these routes (wave 4 added agents, the site-wide token list, profile writes, the
-administrator flag, typed passwords, a user's memberships and `site.absoluteurl`; none is an MCP tool). The rule for
-a token is unchanged: a person does them in the admin app. Policy: SA-18 in the Simple Agility decision log;
-send-newsletter and the `writer` role grant were added to its list by owner decision 2026-11-25 (decision-log
-entry drafted, not yet posted).
+None of these is an MCP tool. The rule for a token is that a person does them in the admin app; sending the
+newsletter and granting the `writer` role are on the list because their effects (mail to every subscriber, a role for
+another account) cannot be undone by revoking the credential that caused them.
 
 ## The OpenAPI document
 
@@ -3252,14 +3285,20 @@ method names when regenerated.
 
 ## `bin/pressroom-api`
 
-A thin `curl`+`jq` wrapper covering most of the above:
-`auth login`/`auth status`, `entries {list,get,create,patch,trash,restore,
-delete-forever,preview}`, `media {list,get,upload,patch,delete,dirs,
-create-dir}`, `audit {seo,media}`, and `admin {rebuild-index,flush-cache,
-regenerate-renditions,users,config,weblogs}` (`admin reindex` is the old
-name of `rebuild-index` and still works). `bin/pressroom-api <group> --help`
-prints that group's full usage. It does not wrap categories and tags, pages,
-redirects, comments, weblog creation (`POST /api/v1/weblogs`), media imports
+A thin `curl`+`jq` wrapper covering most of the above. Its commands, by group
+(`bin/pressroom-api <group> --help` prints a group's flags):
+
+| Group | Subcommands |
+|---|---|
+| `auth` | `login`, `status` |
+| `entries` | `list`, `get`, `create`, `patch`, `trash`, `restore`, `delete-forever`, `preview` |
+| `media` | `list`, `get`, `upload`, `patch`, `delete`, `dirs`, `create-dir` |
+| `audit` | `seo`, `media` |
+| `weblogs` | `get`, `patch` |
+| `admin` | `rebuild-index` (the old name `reindex` still works), `flush-cache`, `regenerate-renditions`, `users {list,create,patch}`, `config {list,set}`, `weblogs {list,get,patch}` |
+
+It does not wrap categories and tags, pages,
+redirects, comments, weblog creation (`POST /api/v1/weblogs`), replacing a media file's content, media imports
 by URL, the one-entry SEO audit, traffic, or listing and revoking tokens: call those with `curl`, using the
 paths documented above, or through MCP.
 
@@ -3272,7 +3311,6 @@ The CLI, REST and MCP name some operations differently:
 | `media patch` | `PATCH .../media/{id}` | `media` `update` |
 | `media dirs` / `media create-dir` | `GET`/`POST .../media/directories` | `media` `list_directories` / `create_directory` |
 | `media upload` | `POST .../media` (multipart) | not available; `media` `import` fetches from a URL instead |
-| `media replace` | `PUT .../media/{id}/content` (multipart) | not available |
 | `admin rebuild-index` | `POST /api/v1/admin/weblogs/{handle}/actions/rebuild-index` | `maintenance` `rebuild_index` |
 | `admin flush-cache` | `.../actions/flush-cache` | `maintenance` `flush_cache` |
 | `admin users patch` | `PATCH /api/v1/admin/users/{userName}` | `users` `update` |

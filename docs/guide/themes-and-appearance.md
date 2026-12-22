@@ -9,6 +9,7 @@ A theme sets how a weblog looks: layout, type, colours. Each weblog picks one.
 | **Quiet Journal** (`journal`) | Reading-first list of posts with dates in the margin, serif titles, neutral. The default. | Writing-led blogs |
 | **Portfolio** (`portfolio`) | Dark and image-first: a full-width grid of featured images on the front page, large images on post pages. Built for `[gallery]`. | Photography |
 | **Travel Guide** (`travel`) | Light, readable cards with a hero image and excerpt, and a wide reading column on posts. Styles `[map]`, `[faq]` and `[cta]` as itinerary, question and booking blocks. | Travel and place guides |
+| **Site** (`site`) | A small standalone website: a logo or wordmark with a menu, pages built from blocks, a posts list and a footer with the business card. You set its palette, typefaces, header, spacing and image corners yourself (see "The Site theme" below). Not the default and never switched to automatically. | Business and brochure sites |
 | **Frontpage** (`frontpage`) | For the aggregated front page of a multi-blog site. Offered for the site's own pages, not for ordinary weblogs. | The site space |
 
 Shared themes are
@@ -27,6 +28,32 @@ gets the improvements.
 The same screen shows which theme the weblog uses now and whether its
 stylesheet is your own edited copy.
 
+## The Site theme
+
+The **Site** theme has its own look settings, at the end of the blog's
+**Settings** page under **Site look**. They apply only while the blog uses the
+Site theme; your choices are kept and ignored by other themes, so you can switch
+back and forth safely. On any other theme the section says so and links to
+**Go to the Theme screen**.
+
+| Setting | Choices |
+|---|---|
+| **Palette** | **Chalk** (the default), **Harbor**, **Linen**, **Sage**, **Plum**, **Newsprint**, **Slate (dark)**, **Ember (dark)** |
+| **Typefaces** | **System** (the default), **Studio**, **Editorial**, **Plex**, **Gallery**, **Warm** |
+| **Header** | **Inline** (name left, menu right), **Centred** (name above menu), **Minimal** (menu behind a button) |
+| **Spacing** | **Comfortable** (roomy) or **Compact** |
+| **Image corners** | **Rounded corners** or **Square corners** |
+| **Logo** | An image from your media library, shown in the header in place of the blog name. **Remove logo** clears it. |
+| **Favicon** | The small icon browsers show in the tab and in bookmarks; a square image works best. This one applies on every theme. **Remove favicon** clears it. |
+
+Fonts are served from the site itself, so no reader's browser contacts a font
+provider. The typefaces cover Latin text; a Cyrillic, Greek or Chinese,
+Japanese or Korean blog falls back to the system fonts.
+
+The Site theme's navigation is the blog's [menu](pages-and-media.md#the-blogs-menu)
+when it has one, otherwise its categories and pages. Logo and favicon images
+must be public images from this blog's own media files.
+
 ## Page width
 
 **Settings** has a **Page width** choice:
@@ -43,6 +70,8 @@ own widths, so the setting has no effect on a theme you have edited.
 All in **Settings**:
 
 - **Title**, **Tagline**, **About this weblog** and **Icon**.
+- **Order posts**: **Newest first** or **Oldest first** (see
+  [Writing](writing.md#order-pins-and-strands)).
 - **Copyright notice**: shown in the footer of every page. Leave it blank to
   get "(c) year, blog name. All rights reserved."
 - **Entries shown per page**.
@@ -92,4 +121,4 @@ Developer notes for theme authors are in
 
 Site admins choose the theme of the site's own pages from **Site → Theme** on
 the Main menu. It offers `journal`, `portfolio`, `travel` and `frontpage`, and
-never a custom theme.
+never the `site` theme or a custom theme.

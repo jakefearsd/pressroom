@@ -34,7 +34,14 @@ Choose the section for what you are doing.
   file before you change that area.
 - [`design/`](design/README.md): the admin UI design system and approved
   component mockups.
-- `superpowers/`: specs (`specs/`), implementation plans (`plans/`) and
-  reports for past and current work. These are records of decisions at the
-  time they were written. The code and `dev/` describe what is true now.
-- `readme-images/`: screenshots from earlier revisions of the top-level README.
+- [`superpowers/`](superpowers): design specs (`specs/`) and reports for past
+  and current work. These are records of decisions at the time they were
+  written. The code and `dev/` describe what is true now.
+- `readme-images/`: old screenshots, kept for the record; they do not show the
+  current interface.
+
+## What changed
+
+- [`releases/`](releases): notes for the releases that needed explaining. Every
+  release, with its files and container images, is on
+  [GitHub Releases](https://github.com/jakefearsd/pressroom/releases).

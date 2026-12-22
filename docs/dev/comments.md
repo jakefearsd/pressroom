@@ -84,8 +84,8 @@ moderation page, the account page, the API. Nothing else saves a
   code points, non-empty.
 - **Rate limit (ruling R9: configurable):** by default 5 per 10 minutes and 30
   per day per account, keyed by user id, two `GenericThrottle`s under a striped
-  per-account lock. Owners' replies count (the moderation page says so with its
-  own message, `comments.reply.rateLimited`). The window is fixed, not sliding:
+  per-account lock. Owners' replies count (the API says so with its
+  own message, the `comment.replyRateLimited` problem code). The window is fixed, not sliding:
   a burst across a reset can store up to twice the window's limit in a little
   over one window. Configured in pressroom.properties as ALLOWED counts, read once
   at startup by `CommentLimits`:

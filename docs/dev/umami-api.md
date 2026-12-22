@@ -8,7 +8,7 @@ from them. Where 3.5.1 answers differently the text says so; the changes are
 listed together under "What 3.5.1 changed".
 
 **What is pinned and what was only observed.** `UmamiApiContractTest` runs
-against that image via `UmamiContainer` (scratch PostgreSQL 18 on a private
+against that image via `UmamiContainer` (scratch PostgreSQL 19 on a private
 network) and pins: everything in the
 decisions table; the account script (role, bcrypt cost, idempotence, password
 rotation, nothing in the server log on failure); registration and the domain

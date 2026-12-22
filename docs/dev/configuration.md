@@ -65,8 +65,8 @@ Read before changing this area. "See CLAUDE.md, <section>" pointers resolve thro
   `docker_deployment.md`.
 
 ## Configuration scope
-- **Runtime** (`runtimeConfigDefs.xml` → `pressroom_properties` → Admin
-  Settings): `WebloggerRuntimeConfig`, DB row first, else `WebloggerConfig`.
+- **Runtime** (`runtimeConfigDefs.xml` → `pressroom_properties` → the Configuration
+  screen): `WebloggerRuntimeConfig`, DB row first, else `WebloggerConfig`.
   Hot. `JPAPropertiesManagerImpl` remembers every row's committed value
   (`RuntimeConfigSnapshot`, one projection query) and drops them whenever a
   commit writes a `pressroom_properties` row (an EclipseLink row-write listener,
@@ -96,7 +96,7 @@ Read before changing this area. "See CLAUDE.md, <section>" pointers resolve thro
   via `WebloggerConfig`; needs a restart. Among them `related.scorer`,
   `related.tfidf.minScore` and `related.tfidf.duplicateScore`, which fail
   startup when wrong (discovery.md, "Related blogs").
-- **Per-weblog** (`Weblog` columns, Weblog Settings) and **per-entry**.
+- **Per-weblog** (`Weblog` columns, the blog's Settings) and **per-entry**.
 - **Old names are refused.** <!-- rebrand:keep -->
   `LegacyConfigNames.refuse` runs first in `WebloggerConfig.loadLayers`: any <!-- rebrand:keep -->
   `ROLLER_*` environment variable or `roller.*` system property aborts <!-- rebrand:keep -->

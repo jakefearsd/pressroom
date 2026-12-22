@@ -106,8 +106,26 @@ attributes.
 | `[faq]` with `[q]` and `[a]` | Questions and answers (also reported to search engines). |
 | `[contact]` | A contact form. Messages arrive under **Inquiries**. Not available on site pages. |
 | `[subscribe]` | A newsletter sign-up form. Shows only when the blog has a newsletter list. |
+| `[file]` | **Document download**: a card to download any public media file of the weblog (a PDF, a spreadsheet), with a type icon and the file size. |
+| `[subpages]` | **Child pages**: a list of this page's published subpages that are shown in navigation, with their titles. Shows nothing in a post or on a page without such subpages; see [Pages and media](pages-and-media.md#subpages). |
 
 To show a shortcode literally, double the brackets: `[[image]]`.
+
+### Page blocks
+
+The **Page blocks** group of the **Insert** menu builds richer pages. They work
+in posts as well as pages, and each opens a form in Rich mode. A block that is
+malformed (a missing required field, or text between its items) is left on the
+page as written text rather than breaking it.
+
+| Insert menu name | Produces |
+|---|---|
+| **Hero banner** | A large banner with a picture (to the right, left, or behind the text), text and an optional button. A button links to a page of the blog, a web address, an email or a place on the page. Needs text. |
+| **Feature columns** | Two, three or four columns, each with an icon or picture, a title and text. |
+| **Cards** | Items as a list, a grid or large cards, each with a picture, title, link and text. |
+| **Timeline** | Dated events, each with when, a title, a place and text. |
+| **Latest posts** | The blog's newest published posts (1 to 12, three by default), optionally from one category and under a heading you choose. |
+| **Section** | A band that holds other blocks and text, with a **soft**, **strong** or **accent** tone. |
 
 ## Publication states
 
@@ -142,9 +160,13 @@ The **Organize** group in the rail holds:
 - **Category.** A post has one category. Manage the list under **Categories**
   (**Add category**). Deleting a category that has posts asks where to move
   them first.
-- **Tags.** Separate tags with spaces or commas.
+- **Tags.** Separate tags with spaces or commas. As you type, the blog's
+  existing tags are offered; use the arrow keys with Enter or Tab to take one,
+  or Escape to ignore them. An entry holds at most 30 tags.
 - **Strand**, and **Pin to the top of this blog** (Author and Admin only); see
   "Order, pins and strands" below.
+
+Category names may not contain `& < > "` or the characters `+ % ; \`.
 
 Under the writing surface, **Summary (optional)** is the line shown under the
 title in lists and in feeds. Leave it empty and lists show the post's first
@@ -173,6 +195,19 @@ private folder. The place and event types add fields for latitude and
 longitude, event start and end, and venue name. An event needs a start time;
 without one the page keeps ordinary post markup.
 
+### SEO checks
+
+Once an entry is saved, the rail also has an **SEO checks** card. **Run checks**
+(then **Run again**) tests the entry as last saved, with its text as it
+publishes, and lists what to fix, each marked **Warning** or **Note**, or says
+"No findings." The checks include a missing or very short or long search
+description, a title that is too long, a missing featured image, a missing
+image description, headings that skip a level, an `h1` inside the text, broken
+links to another entry or to a place on the page, images that are not
+responsive or are loaded from another site, and a title or description another
+entry already uses. Saving clears the findings; run the checks again. To see
+the same gaps for the whole blog at once, open **Audit** (below).
+
 ## Revisions
 
 Every save that changes a post's title, summary or text keeps a copy of what it
@@ -191,18 +226,30 @@ How many revisions the site holds is set under **Configuration** (see
 ## Entries list
 
 **Entries** lists posts, 30 to a page, with status, category, publish and
-update times and **Views (30d)** when traffic numbers are available. Filters
-let you narrow by start and end date, **Category**, **Tags**, **Search text**
-and status (**All entries**, **Drafts**, **Published**, **Pending**,
-**Scheduled**).
+update times and **Views (30d)** when traffic numbers are available. Each row
+has **View**, **Duplicate** and **Delete** actions. Type in **Search text** and
+choose **Filter**, or pick a status chip (**All entries**, **Drafts**,
+**Published**, **Pending**, **Scheduled**). **More filters** adds **Category**,
+**Tags**, **Start date**, **End date** and **Sort by** (**Publish time** or
+**Update time**).
 
 Tick rows to show the selection bar: **Publish selected**, **Submit selected
 for review**, **Add tag**, **Delete selected**.
 
+## Audit
+
+**Audit** (under **Write**, Author level and up) lists what to fix across the
+whole blog. The **SEO** tab shows every published entry with a search gap
+(counted by kind of gap, each entry with a link **Open in the editor**); the
+**Images** tab shows every media file with no alt text, with a link to edit
+it. Both tabs say "Nothing to fix." or "Every image is described." when clean.
+
 ## Trash
 
-Deleting an entry (**Delete entry** in the editor, **Delete selected** in the
-list) moves it to **Trash**. Nothing is lost yet.
+Deleting an entry (**Delete entry** in the editor, **Delete** on a row or
+**Delete selected** in the list) moves it to **Trash**. Nothing is lost yet.
+Reach the Trash from the **Trash** link on the **Entries** screen (Author level
+and up).
 
 - **Restore** brings it back as a **draft**, never as published, so it cannot
   reappear on the site by surprise.

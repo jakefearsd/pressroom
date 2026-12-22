@@ -219,7 +219,7 @@ button and checks the icon font loaded).
   pages through `GET /v1/admin/site-pages` (admin-scoped, token-readable, read-only), its traffic through
   `GET /v1/admin/traffic/{handle}`. Covered by `SiteSpaceAccessTest`, `AdminSiteThemeApiTest`, `SitePagesIT`.
 - **A message argument reaches the reader UNESCAPED on the JSPs that remain**: `tiles/messages.jsp` renders the
-  message bare, so the controller is the escaping boundary (`StringEscapeUtils.escapeHtml4` on every user-typed
+  message bare, so the controller is the escaping boundary (`escapeHtml4` on every user-typed
   argument; `MessageArgumentEscapingTest` is the ratchet). The React screens render messages through `Markup`,
   which escapes.
 - **Businesses** (`/admin/businesses`): list, create/edit (`/new`, `/:id`) and delete behind a confirmation
@@ -429,12 +429,11 @@ Cards `docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `fo
   a count that throws refuses). They answer in message keys and booleans, each screen keeping its own wording
   (`memberPermissions.error.groupBloggingDisabled` vs `userWeblogs.groupBloggingOff`). Neither controller counts
   admins itself.
-- **The account rules live in `AccountRules`**: username (present, 255, `username.allowedChars`, taken in any case;
-  `newUserNameProblem` throws when the taken-check cannot run; both create screens log it and refuse with a
-  page-level `generic.error.check.logs`, no field marked), email (`EmailValidator`, trimmed, 255; `EmailUse`
-  REQUIRED / REPLACEMENT / OPTIONAL), screen name (not blank, 255) and the password key (`PasswordRules`). Screens
-  show a violation with `BaseController.addFieldError(model, id, violation, request)` (arguments escaped). The
-  full-name requirement and the agent's name/notes checks stay in their controllers.
+- **The account rules live in `AccountRules`**: username (present, 255, `username.allowedChars`, taken in any case:
+  `userNameTaken`, which the person and agent create endpoints in `AdminApi` and `AgentsApi` call), email (`EmailValidator`, trimmed, 255; `EmailUse`
+  REQUIRED / REPLACEMENT / OPTIONAL), screen name (not blank, 255) and the password key (`PasswordRules`). The API
+  endpoints turn each `RuleViolation` into a field problem with `RuleProblems.add`. The agent's name/notes
+  checks stay in `AgentsApi`.
 - **Column limits on the create screens**: the new-person and new-agent forms refuse a username, screen name or
   email over 255 characters on its own field (`personForm.error.userNameTooLong`, `screenNameTooLong`,
   `emailTooLong`), as the API does; the username's length is judged before its characters.

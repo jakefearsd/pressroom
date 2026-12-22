@@ -37,8 +37,8 @@ per public app.
    trailing slash and no query string. Any difference makes Google show
    `redirect_uri_mismatch`. **Authorized JavaScript origins** stays empty.
 5. Create the client and copy its **Client ID** and **Client secret**. The
-   secret goes only into `.env` on docker1 (step 4). Never put it in Global
-   Config, a commit, a chat or a ticket.
+   secret goes only into `.env` on docker1 (step 4). Never put it in the
+   Configuration screen, a commit, a chat or a ticket.
 
 ### 2. Check the consent screen
 
@@ -58,7 +58,7 @@ project shares it. Readers see its app name and links.
 
 ### 3. Set the site's Absolute URL
 
-In Pressroom, go to **Server admin → Configuration** and set **Absolute URL** to
+In Pressroom, go to **Server admin → Configuration** and set **Absolute URL of the site (if required)** to
 `https://blog.wikantik.com`. Alternatively, set `PRESSROOM_SITE_ABSOLUTEURL` in
 `.env`. When both are set, the Configuration screen wins.
 
@@ -117,7 +117,7 @@ app. Two settings are optional and rarely needed:
    admins, starting from the public URL. A sign-in started on
    `http://docker1.lan:8084` is sent to the public host first, because Google
    always returns the browser there. You should land back where you started,
-   signed in. In User Admin the new account appears as `reader-…`, marked
+   signed in. In Server admin → Users the new account appears as `reader-…`, marked
    "Signs in with Google".
 
 ## Running it
@@ -136,7 +136,7 @@ app. Two settings are optional and rarely needed:
     comments. An account that holds a weblog role or admin, or that created any
     entry, cannot delete itself this way.
 - **Letting a reader write:**
-  1. In **User Admin**, open the account, tick **Can write (editor)** and
+  1. In **Server admin → Users**, open the account, tick **Can write (editor)** and
      save.
   2. The person must **sign out and sign in again**, because roles are read
      at sign-in.
@@ -145,13 +145,13 @@ app. Two settings are optional and rarely needed:
   API token, so the `pressroom-api` CLI and MCP are not for them.
 - **Admin is never possible:** an account that signs in with Google can never
   be made an administrator. Admins keep password accounts.
-- **Disabling a reader:** in User Admin, untick **Enabled**. Their next
+- **Disabling a reader:** in Server admin → Users, untick **Enabled**. Their next
   sign-in is refused, and no new account is created in its place.
 - **Same email as an author:** if you sign in with Google using the email of
   your `jake` account, you get a separate reader account. Google sign-ins
   never take over a password account.
 - **Passwords:** a Google-bound account never gets one. Forgot-password sends
-  it nothing, and User Admin hides its password fields.
+  it nothing, and the Users screen hides its password fields.
 - **Turning sign-in off:** remove the two `PRESSROOM_SSO_OIDC_*` lines from
   `.env` and run `./deploy.sh`. Existing reader accounts stay, but they
   cannot sign in.
@@ -168,7 +168,7 @@ logs app`):
 |---|---|---|
 | Google shows `redirect_uri_mismatch` | The redirect URI in the Google client is not exactly `https://blog.wikantik.com/pressroom-ui/sso/callback`. | Correct it in the Google console (step 1). |
 | "Sign-in with your account provider is not available right now" (`sso=unavailable`) | No Absolute URL is set, or Google's discovery document could not be fetched. The log then shows `OIDC discovery for … failed`. | Set the Absolute URL (step 3); check the deploy host's outbound network. The next sign-in retries; no restart needed. |
-| "This account cannot sign in here…" (`sso=refused`) | The account is disabled, or Google did not confirm the email address. The log line names the reason. | Re-enable it in User Admin, or ask the reader to verify their email with Google. |
+| "This account cannot sign in here…" (`sso=refused`) | The account is disabled, or Google did not confirm the email address. The log line names the reason. | Re-enable it in Server admin → Users, or ask the reader to verify their email with Google. |
 | "Sign-in did not complete" (`sso=failed`) | The return from Google was invalid: an expired or forged request, a cancelled consent, or a token exchange failure. | Try again from the public URL. If it repeats, check the log line's reason and that the client secret in `.env` is current. |
 | The browser keeps redirecting to `/pressroom-ui/sso/start` | The proxy reports the wrong scheme or host (see step 5.1). | Fix `TRUSTED_PROXIES`. |
 | Signed out after returning from Google | The session cookie did not survive the return. Pressroom sets it `SameSite=Lax` for exactly this reason. | Check that nothing in front of Pressroom rewrites the cookie to `SameSite=Strict`. |

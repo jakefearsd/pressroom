@@ -14,10 +14,10 @@ Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built w
 - **Web Framework**: Spring MVC, `@Controller` classes, `*.rol` mappings
 - **Security**: Spring Security, role-based access control, built-in CSRF
 - **Persistence**: JPA/EclipseLink on PostgreSQL
-- **Templating**: Velocity for blog rendering, JSP/JSTL for admin UI
+- **Templating**: Velocity for blog rendering, a React single-page app for the admin (JSP/JSTL only for the few remaining pages, `admin-ui.md`)
 - **Entry content**: Markdown, always; no per-entry format flag or column
   (no `content_type`/`content_src`). commonmark-java runs in
-  `WeblogEntry.render()` **after** shortcode expansion, before sanitization
+  `EntryRenderer` / `MarkdownRenderer.render` **after** shortcode expansion, before sanitization
   (load-bearing: markdown-first escapes the quotes in `[gallery dir="x"]`).
   Raw HTML passes through commonmark by design; `HTMLSanitizer` (OWASP
   policy) is the only boundary.
@@ -32,7 +32,7 @@ Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built w
   after `WebloggerStartup.prepare()`, from `PressroomLifecycle` (phase 0) or
   the install wizard. **How a class reaches the tier depends only on how it
   is constructed:**
-  - Container-managed (controllers, the nine rendering/ajax servlets, filters,
+  - Container-managed (controllers, the seven rendering servlets, filters,
     interceptors, business beans): `@Lazy Weblogger` in the constructor. The
     `@Lazy` is load-bearing (beans are created at context refresh, before
     `prepare()`); `ContextRefreshDoesNotBootstrapTest` fails the build on a
@@ -53,7 +53,7 @@ Pressroom, derived from Apache Roller 6.1.5, is a multi-user blog server built w
     facade). Rendering: `EntryRenderer` (`Weblogger.getEntryRenderer()`).
     Queries/identity/authorisation: managers and wrappers.
   - `StaticServiceLocatorTest` pins this as a source scan: nothing names
-    `WebloggerFactory`; no main-source `static` field has a business-tier
+    `WebloggerFactory` (the class no longer exists); no main-source `static` field has a business-tier
     type except `WebloggerRuntimeConfig`'s attached `PropertiesManager`
     (until the config wave retires it) and `PressroomVelocity`'s engine; no
     entity references one.
@@ -74,10 +74,9 @@ com.wikantik.pressroom.
 │   └── search/      # Lucene
 ├── pojos/           # Domain entities
 ├── config/          # WebloggerConfig, WebloggerRuntimeConfig
-├── ui/controllers/  # Spring MVC controllers
-│   ├── admin/
-│   ├── ajax/        # the user/theme data servlets
-│   ├── core/        # Login, profile, reader account and comments
+├── ui/controllers/  # Spring MVC controllers and the *Rules/*Ops helpers they share with the API
+│   ├── admin/       # React shell (AppShellController, AppBootstrap)
+│   ├── core/        # Login, install, password reset, reader account and comments
 │   └── editor/
 ├── ui/core/         # filters, security (incl. sso/), PressroomSession
 ├── ui/rendering/    # blog rendering: servlets, models, Velocity
@@ -191,9 +190,10 @@ templates).
   shows its list excerpt (`WeblogEntryWrapper.getExcerpt`, plain text)
   escaped once.
 - **Blog rename**: the blog's name and tagline are in each of its posts'
-  `blog` field. `IndexManager.noteWeblog` (called after commit from
-  `JPAWeblogManagerImpl.saveWeblog`) remembers them per handle in memory and
-  schedules `rebuildWeblogIndex` when a known handle's text changed. Every
+  `blog` field, and its category names in `cattext`. `IndexManager.noteWeblog`
+  (called after commit by `WeblogIndexer`, a `WeblogChangeListener`) has
+  `IndexedWeblogNames` remember them per handle in memory and
+  schedules `rebuildWeblogIndex` when a known handle's text or a category name changed. Every
   blog's text is learned (`noteEveryWeblog`) at startup over a current index
   and when a full rebuild commits, so the first rename after a restart (every
   deploy) is caught too; if the blogs cannot be read then, that is logged and
@@ -214,7 +214,7 @@ templates).
   recorded as the query's parse error and logged at DEBUG, not ERROR.
 - **A site-wide rebuild replaces every document** (`writer.deleteAll()`, not a delete by a field no document carries, which duplicated every entry).
 - **Index schema v3** (`LuceneIndexManager.SCHEMA_VERSION`; v3 added document kinds, so an index at v2 is emptied and rebuilt at the next start by the path below, `LuceneIndexManagerStartupTest`), stamped as text in
-  `.index-schema` in the index directory, deleted with the index). The stamp
+  `.index-schema` in the index directory (read and written by `IndexFiles`), deleted with the index). The stamp
   certifies a **completed** build: it is written only when a full rebuild
   commits (a site with nothing to index still completes one), never when the
   empty index is created. Anything but the current version at startup, a
@@ -227,7 +227,7 @@ templates).
   A rebuild skips (WARN, entry id, throwable) a post whose document cannot be
   built and commits the rest; only an index-level failure (the entry query,
   the writer) rolls it back. A post with no locale is indexed with no
-  `locale` term. Fields (`IndexOperation.getDocument`, names in `FieldConstants`):
+  `locale` term. Fields (`IndexDocuments.entry`, names in `FieldConstants`):
   `title`, `content` (stored; the plain text a reader sees, from
   `SearchableText.of`: uncached render, tags stripped, entities decoded; a
   post that fails to render is indexed by title only), `summary`, `tags`,
@@ -258,7 +258,7 @@ templates).
   existing post query (find, counts, per-blog counts, "similar"/MoreLikeThis,
   the eligible set) is restricted to `kind:entry`, so post results, ranking
   and counts are unchanged. A page is indexed when it is PUBLISHED and not
-  `noindex` (`IndexOperation.isIndexable`, the one rule a save and a rebuild
+  `noindex` (`IndexDocuments.isIndexable`, the one rule a save and a rebuild
   share), for blog pages and for site-space pages (which the blog listing
   leaves out; a rebuild reads them through `getSiteSpace`).
   **A page's words go in their own fields**, `pagetitle` and `pagecontent`
@@ -294,7 +294,8 @@ templates).
   site-wide "N articles" count. Rendering: `themes-and-templates.md`,
   "Search results".
 - **Index Location**: configurable work directory
-- **Searches never wait for writes** (`LuceneIndexManager`): searches share
+- **Searches never wait for writes** (`LuceneIndexManager`, with the shared
+  searchers in `SharedSearchers`): searches share
   a Lucene `SearcherManager` and take no lock; index writes serialise on
   `getWriteLock()` (one `IndexWriter` per operation, opened, committed and
   closed inside it) and nothing else touches that lock. Before a write
@@ -313,7 +314,7 @@ templates).
   index unreadable at startup is replaced by an empty one before the full
   rebuild is scheduled (as after an unclean shutdown), so searches during
   that rebuild find nothing rather than fail.
-- **Reader lifecycle**: references are counted. The `SearcherManager` owns
+- **Reader lifecycle**: references are counted. The `SearcherManager` (held by `SharedSearchers`) owns
   one on the current reader and drops it on refresh, re-`initialize()` and
   `shutdown()`; a search takes its own with `acquireSearcher()` and must hand
   it to `releaseSearcher()` exactly once, in a `finally`. That is required,

@@ -3,15 +3,17 @@
 0.5.0 renames the database, the role, the tables (V041), the images, the
 volumes, the compose project and the deploy directory. A 0.4.x host therefore
 does not upgrade: it cuts over, once. `upgrade.sh` refuses the move in either
-direction and points here. Today there is one such host, docker1.
+direction and points here. The one host this was written for, docker1, was cut
+over with 0.5.0 (report: `docs/superpowers/reports/2026-10-29-pressroom-0.5.0-cutover.md`);
+this page stays for any install still on 0.4.x.
 
 The cutover copies the old stack into a new project and renames the copy.
 Nothing in the old directory and nothing in the old volumes is modified, so
 until the cleanup the rollback puts the old stack back as it was at step 5.
 The scripts are `deploy/cutover-pressroom.sh` and `deploy/rollback-pressroom.sh`,
 and each one's header is its manual. They are tested against a stub `docker`
-in `CutoverScriptTest` and `RollbackScriptTest`, and rehearsed for real on a
-copy of production (plan Task 12).
+in `CutoverScriptTest` and `RollbackScriptTest`, and were rehearsed for real on
+a copy of production.
 
 ## What the cutover does, in order
 
@@ -20,7 +22,10 @@ serving throughout.
 
 1. It refuses unless all of these hold: `.env` is on 0.4.x; `POSTGRES_USER`
    and `POSTGRES_DB` are the old defaults, given or absent; `~/pressroom` does
-   not exist; every old volume exists; and no new volume exists.
+   not exist; every old volume exists; no new volume exists; and
+   `BACKUP_HOST_DIR` (from the environment, else the old `.env`) is an absolute,
+   existing, **empty** folder. Nothing creates it: make it first, as root, mode
+   0700, on a disk other than Docker's.
 2. It fetches the release's `docker-compose.prod.yml`, `deploy.sh`,
    `env.example` and `upgrade.sh` into `~/pressroom`.
 3. It takes a backup through the old stack's `backup` service, and refuses
@@ -49,7 +54,10 @@ serving throughout.
 5. It stops the old stack with `down`, which keeps the volumes. From here the
    site is down.
 6. It copies each old volume into its new name with `cp -a`, then compares the
-   two with `diff -r`. The source is mounted read-only.
+   two with `diff -r`. The source is mounted read-only. The old backups volume
+   is the exception: its files go to `BACKUP_HOST_DIR`, where the new stack
+   keeps its backups (and the script adds that key to the new `.env` when it
+   has none).
 7. It starts the new postgres alone.
 8. It renames the database and the role. A temporary superuser does this,
    because a role cannot rename itself. If the rename cleared an MD5 password,
@@ -93,6 +101,8 @@ copy.
 - **Jake knows the gap is coming:** the site is down from step 5 to step 9.
 - **Open editor drafts are saved or published.** Their localStorage keys
   change with 0.5.0, so an unsaved draft is not offered back afterwards.
+- **`BACKUP_HOST_DIR` is ready** (see step 1): an empty folder on another
+  disk, named in the old `.env` or in the environment the cutover runs in.
 - **docker1 has room for the copies.** It needs a second copy of every old
   volume under Docker's data root, plus the host-side copy of the
   pre-cutover backup (the app, umami and listmonk dumps and the volumes

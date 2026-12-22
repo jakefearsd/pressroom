@@ -66,10 +66,10 @@ resolves through the index at the end of `CLAUDE.md`.
   re-encodes the original (orientation composed first, atomic temp+move
   write) and regenerates the whole ladder + thumbnail + blurhash; stored
   EXIF fields are kept. Focal point (`MediaFile.focalX/Y`,
-  set on MediaFileEdit) emits `object-position` via `#showResponsiveImage`
+  set in the media editor, `MediaEdit.tsx`) emits `object-position` via `#showResponsiveImage`
   only — never into entry content.
-- Private directories (`MediaFileDirectory.isPrivate()`, toggled on
-  MediaFileView): 404 on the base media path except for logged-in editors of
+- Private directories (`MediaFileDirectory.isPrivate()`, toggled in the
+  media library): 404 on the base media path except for logged-in editors of
   the owning weblog (a permission on it **and** the global `login` action:
   a reader demoted from "Can write" keeps its weblog membership but holds no
   `login`), excluded from sitemaps, refused by `[gallery]`. The toggle
@@ -79,7 +79,7 @@ resolves through the index at the end of `CLAUDE.md`.
   the id is global, so it also refuses another weblog's file, the rule the
   API applies to `featuredImageId`. A pure
   visibility flag with no bypass of any kind. The share-link feature that
-  once punched a tokened hole through it (a `ShareController` and the
+  once punched a tokened hole through it (a share-link controller and the
   `roller_share_link` table) is gone and not coming back. <!-- rebrand:keep -->
 - **Alt text (W4): `MediaFile.altText`.** Before W4 every alt fell back to
   `MediaFile.getName()`, the filename. The chain:
@@ -101,7 +101,7 @@ resolves through the index at the end of `CLAUDE.md`.
   - **The filename stays the last fallback rather than `alt=""`**: empty alt
     asserts "decorative", wrong for a photograph, and would hide undescribed
     images from the marker.
-- **The media library (React; it was `MediaFileView.jsp`) renders the "no alt text" marker** for both the
+- **The media library (React) renders the "no alt text" marker** for both the
   unpaged folder-browse view and search results. Its
   gate trims, so whitespace-only alt text counts as missing,
   matching the renderer's `isNotBlank`.

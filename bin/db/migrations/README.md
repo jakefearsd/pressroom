@@ -13,6 +13,8 @@ schema-version row in the runtime properties table — has been removed.
 
 - `V001__schema_migrations.sql` — tracking table used by `migrate.sh`
 - `V002__baseline_schema.sql` — the complete baseline schema (20 tables)
+- `V003` onward — one change each; the chain currently runs to `V069`
+  (`V069__related_blogs.sql`). `SchemaMigrationTest` replays all of it.
 
 The companion scripts live one directory up (`bin/db/`):
 
@@ -69,7 +71,7 @@ V<NNN>__<snake_case_description>.sql
    on an earlier one.
 
 6. **Keep the JPA mappings in step.** Pressroom maps entities through
-   `app/src/main/resources/META-INF/*.orm.xml`. A migration that adds or
+   `app/src/main/resources/com/wikantik/pressroom/pojos/*.orm.xml`. A migration that adds or
    renames a column without the matching mapping change will pass
    `migrate.sh` and fail at runtime. `SchemaMigrationTest` applies the full
    chain to a throwaway container and checks the result against what JPA
