@@ -134,7 +134,7 @@ public class LogoutTokens {
                     .process(jwt, null);
         } catch (RateLimitReachedException ex) {
             // Junk naming unknown keys brings this about too; the fetches that failed before it were warned of.
-            return refused(Level.DEBUG, registrationId, ex);
+            return refused(Level.DEBUG, registrationId, "its keys were fetched too often just now");
         } catch (KeySourceException | RuntimeException ex) {
             return refused(Level.WARN, registrationId, ex);
         } catch (BadJOSEException | JOSEException ex) {

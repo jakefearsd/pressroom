@@ -47,6 +47,13 @@ public final class SsoTestRegistrations {
         return ClientRegistration.withClientRegistration(registration()).providerConfigurationMetadata(Map.of()).build();
     }
 
+    /** @return the {@code oidc} registration when Google itself is the public sign-in's provider */
+    public static ClientRegistration google() {
+        return ClientRegistration.withClientRegistration(withoutSignOut())
+                .authorizationUri(ReaderClaims.GOOGLE_ISSUER + "/o/oauth2/v2/auth")
+                .issuerUri(ReaderClaims.GOOGLE_ISSUER).build();
+    }
+
     private static ClientRegistration registration(String id, String clientId, String clientSecret, String provider,
             String callback) {
         return ClientRegistration.withRegistrationId(id)

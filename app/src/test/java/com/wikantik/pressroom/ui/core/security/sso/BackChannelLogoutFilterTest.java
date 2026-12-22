@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -17,10 +18,12 @@ import com.nimbusds.jwt.PlainJWT;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockFilterChain;
@@ -222,17 +225,15 @@ class BackChannelLogoutFilterTest {
         assertFalse(laptop.isInvalid());
     }
 
-    /** One made between reading the old unlock and removing it: it must come before both or after both. */
-    @Test
-    void anUnlockMadeDuringAStaffLogoutStays() throws Exception {
-        List<Thread> unlocking = new ArrayList<>();
-        MockHttpSession busy = new MockHttpSession() {
+    /** A session in which something else happens, once, between reading that attribute and what follows. */
+    private static MockHttpSession busy(String attribute, List<Thread> meanwhile, Consumer<HttpSession> step) {
+        return new MockHttpSession() {
             @Override
             public Object getAttribute(String name) {
                 Object read = super.getAttribute(name);
-                if (SsoUnlock.SESSION_ATTRIBUTE.equals(name) && unlocking.isEmpty()) {
-                    Thread other = new Thread(() -> unlocked("staff-sid-9").keepIn(this));
-                    unlocking.add(other);
+                if (attribute.equals(name) && meanwhile.isEmpty()) {
+                    Thread other = new Thread(() -> step.accept(this));
+                    meanwhile.add(other);
                     other.start();
                     try {
                         other.join(300);
@@ -243,6 +244,14 @@ class BackChannelLogoutFilterTest {
                 return read;
             }
         };
+    }
+
+    /** One made between reading the old unlock and removing it: it must come before both or after both. */
+    @Test
+    void anUnlockMadeDuringAStaffLogoutStays() throws Exception {
+        List<Thread> unlocking = new ArrayList<>();
+        MockHttpSession busy = busy(SsoUnlock.SESSION_ATTRIBUTE, unlocking,
+                session -> unlocked("staff-sid-9").keepIn(session));
         hold(busy, SsoSettings.PUBLIC_ID, "sid-1");
         unlock(busy, "staff-sid-2");
 
@@ -251,6 +260,77 @@ class BackChannelLogoutFilterTest {
         assertEquals(1, unlocking.size(), "the unlock was read");
         unlocking.get(0).join();
         assertEquals("staff-sid-9", ((SsoUnlock) busy.getAttribute(SsoUnlock.SESSION_ATTRIBUTE)).sid());
+    }
+
+    // ------------------------------------------------------------- the ID token kept for signing out there
+
+    /** An ID token of the staff realm's for its session {@code sid}. */
+    private static String staffToken(String sid) {
+        return SsoStubProvider.signed(Map.of("sub", "staff", "sid", sid), "JWT", true);
+    }
+
+    /** That realm session is over, so a sign-out here has nothing left to end there. */
+    @Test
+    void aStaffLogoutDropsTheTokenOfTheSessionItNames() throws Exception {
+        SsoSignOut.keep(laptop, SsoSettings.STAFF_ID, staffToken("staff-sid-1"));
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-1")));
+
+        assertNull(laptop.getAttribute(SsoSignOut.STAFF_ID_TOKEN));
+        assertEquals(1, new SsoSignOut(SsoTestRegistrations.both(), () -> "https://blog.example", Clock.systemUTC())
+                .addresses(StoredSignIn.of(laptop), laptop).size(), "only the public realm is visited");
+    }
+
+    /** A later visit, refused or to connect, began another session there. Nor does a call without a sid name one. */
+    @ParameterizedTest
+    @CsvSource(value = {"staff-sid-9, staff-sid-1", "staff-sid-1, none"}, nullValues = "none")
+    void aStaffLogoutLeavesATokenItDoesNotName(String kept, String named) throws Exception {
+        String token = staffToken(kept);
+        SsoSignOut.keep(laptop, SsoSettings.STAFF_ID, token);
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", named)));
+
+        assertEquals(token, laptop.getAttribute(SsoSignOut.STAFF_ID_TOKEN));
+    }
+
+    /** What cannot be read is not known to be over: at worst the browser visits the realm once for nothing. */
+    @Test
+    void aTokenThatCannotBeReadIsLeft() throws Exception {
+        SsoSessions.beenAtTheStaffRealm(laptop);
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-1")));
+
+        assertNotNull(laptop.getAttribute(SsoSignOut.STAFF_ID_TOKEN));
+        assertNull(laptop.getAttribute(SsoUnlock.SESSION_ATTRIBUTE));
+    }
+
+    @Test
+    void aPublicLogoutLeavesTheStaffToken() throws Exception {
+        String token = staffToken("sid-1");
+        hold(laptop, UsernamePasswordAuthenticationToken.authenticated("boss", null, List.of()));
+        SsoSignOut.keep(laptop, SsoSettings.STAFF_ID, token);
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_PUBLIC, form(SsoStubProvider.logoutToken(OPEN, "sub", "sid-1")));
+
+        assertEquals(token, laptop.getAttribute(SsoSignOut.STAFF_ID_TOKEN));
+    }
+
+    /** As with the unlock: one that comes between reading the old token and dropping it must stay. */
+    @Test
+    void aTokenKeptDuringAStaffLogoutStays() throws Exception {
+        List<Thread> visiting = new ArrayList<>();
+        String newer = staffToken("staff-sid-9");
+        MockHttpSession busy = busy(SsoSignOut.STAFF_ID_TOKEN, visiting,
+                session -> SsoSignOut.keep(session, SsoSettings.STAFF_ID, newer));
+        hold(busy, SsoSettings.PUBLIC_ID, "sid-1");
+        unlock(busy, "staff-sid-2");
+        SsoSignOut.keep(busy, SsoSettings.STAFF_ID, staffToken("staff-sid-2"));
+
+        assertAnswers(200, SsoPaths.BACKCHANNEL_STAFF, form(SsoStubProvider.logoutToken(STAFF, "staff", "staff-sid-2")));
+
+        assertEquals(1, visiting.size(), "the token was read");
+        visiting.get(0).join();
+        assertEquals(newer, busy.getAttribute(SsoSignOut.STAFF_ID_TOKEN));
     }
 
     @Test

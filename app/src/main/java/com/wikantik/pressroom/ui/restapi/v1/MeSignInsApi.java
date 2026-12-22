@@ -53,11 +53,11 @@ public class MeSignInsApi {
         User user = requireUser(request);
         Optional<Kind> offered = signedInWithPassword() ? connections.offer(user) : Optional.empty();
         if (offered.isEmpty()) {
-            return new MetaDtos.SignInsView(null, null, false, false);
+            return new MetaDtos.SignInsView(null, null, false, false, false);
         }
         Kind kind = offered.get();
         return new MetaDtos.SignInsView(kind.wireName(), connections.label(kind), connections.isConnected(user, kind),
-                connections.disconnectsStaff(user, kind));
+                connections.disconnectsStaff(user, kind), connections.disconnectsPublic(user, kind));
     }
 
     /**

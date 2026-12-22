@@ -56,15 +56,12 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
                 SsoSignOut.forget(session);
                 Object stored = session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
-                if (authentication.getPrincipal() instanceof PressroomOidcUser reader) {
-                    session.setAttribute(SsoSignOut.PUBLIC_ID_TOKEN, reader.getIdToken().getTokenValue());
-                    if (sessions.register(session, reader.getIdToken())) {
-                        StoredSignIn.end(session);
-                        SecurityContextHolder.clearContext();
-                        log.info("Reader {} not signed in: signed out at the provider meanwhile", authentication.getName());
-                        response.sendRedirect(SsoPaths.loginError(contextPath, SsoPaths.ERROR_FAILED));
-                        return;
-                    }
+                if (isOverAlready(session, authentication)) {
+                    StoredSignIn.end(session);
+                    SecurityContextHolder.clearContext();
+                    log.info("Reader {} not signed in: signed out at the provider meanwhile", authentication.getName());
+                    response.sendRedirect(SsoPaths.loginError(contextPath, SsoPaths.ERROR_FAILED));
+                    return;
                 }
                 if (stored instanceof String path) {
                     target = ReturnPaths.sanitize(path, contextPath);
@@ -77,5 +74,14 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
         } finally {
             PersistenceSession.release(webloggerProvider);
         }
+    }
+
+    /** Keeps the sign-in's token and enters it in the index; true when the provider has ended it meanwhile. */
+    private boolean isOverAlready(HttpSession session, Authentication authentication) {
+        if (!(authentication.getPrincipal() instanceof PressroomOidcUser reader)) {
+            return false;
+        }
+        SsoSignOut.keep(session, SsoSettings.PUBLIC_ID, reader.getIdToken().getTokenValue());
+        return sessions.register(session, reader.getIdToken());
     }
 }

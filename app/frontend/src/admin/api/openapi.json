@@ -9894,9 +9894,13 @@
           "disconnectsStaff" : {
             "type" : "boolean",
             "description" : "Whether disconnecting it disconnects the account's staff sign-in as well, which cannot work without the Google identity both share."
+          },
+          "disconnectsPublic" : {
+            "type" : "boolean",
+            "description" : "Whether disconnecting it, the staff sign-in, disconnects the account's public sign-in as well: so when Google itself is the public provider, as both then share one identity."
           }
         },
-        "required" : [ "connected", "disconnectsStaff" ]
+        "required" : [ "connected", "disconnectsPublic", "disconnectsStaff" ]
       },
       "QueueComment" : {
         "type" : "object",

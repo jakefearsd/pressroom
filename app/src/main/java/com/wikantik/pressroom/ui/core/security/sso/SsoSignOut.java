@@ -1,5 +1,6 @@
 package com.wikantik.pressroom.ui.core.security.sso;
 
+import com.nimbusds.jwt.JWTParser;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -7,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.Serializable;
 import java.net.URI;
+import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +24,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.util.WebUtils;
 
 /**
  * Takes a browser that signs out here through the sign-out address of each provider its session used
@@ -127,6 +130,36 @@ public class SsoSignOut {
     public static void forget(HttpSession session) {
         if (session != null) {
             session.removeAttribute(WAITING);
+        }
+    }
+
+    /** Keeps the ID token of the session's latest visit to that provider, in place of the one before. */
+    static void keep(HttpSession session, String registrationId, String idToken) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            session.setAttribute(SsoSettings.STAFF_ID.equals(registrationId) ? STAFF_ID_TOKEN : PUBLIC_ID_TOKEN, idToken);
+        }
+    }
+
+    /**
+     * Drops the staff realm's ID token if it is of the realm session that is over, so that signing out here does not
+     * go there for nothing. Any other stays, also one kept meanwhile: this and {@link #keep} hold the session.
+     *
+     * @param sid the realm's session that is over, or null when the realm did not say which
+     */
+    static void staffSessionOver(HttpSession session, String sid) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (sid != null && kept(session, STAFF_ID_TOKEN).filter(token -> sid.equals(sidOf(token))).isPresent()) {
+                session.removeAttribute(STAFF_ID_TOKEN);
+            }
+        }
+    }
+
+    /** @return the token's {@code sid}; null for none, or for a token that cannot be read, which is then kept */
+    private static String sidOf(String idToken) {
+        try {
+            return JWTParser.parse(idToken).getJWTClaimsSet().getStringClaim("sid");
+        } catch (ParseException e) {
+            return null;
         }
     }
 

@@ -347,13 +347,31 @@ public class SsoConnections {
         webloggerProvider.getWeblogger().flush();
         if (!going.isEmpty()) {
             log.info("Connect: {} disconnected the {} sign-in{}", account.getUserName(), kind.wireName(),
-                    takesStaff(kind, going) ? " and the staff one" : "");
+                    alongWith(kind, going));
         }
+    }
+
+    /** For the log: what went besides {@code kind}'s own sign-in. */
+    private String alongWith(Kind kind, Set<String> going) {
+        if (takesStaff(kind, going)) {
+            return " and the staff one";
+        }
+        return takesPublic(kind, going) ? " and the public one" : "";
     }
 
     /** Whether disconnecting {@code kind} disconnects the staff sign-in as well, for Profile to say so first. */
     public boolean disconnectsStaff(User account, Kind kind) throws WebloggerException {
         return takesStaff(kind, goingWith(kind, issuers(held(account))));
+    }
+
+    /** Whether disconnecting {@code kind} disconnects the public sign-in as well, for Profile to say so first. */
+    public boolean disconnectsPublic(User account, Kind kind) throws WebloggerException {
+        return takesPublic(kind, goingWith(kind, issuers(held(account))));
+    }
+
+    /** With Google itself as the public provider, Google's row, which goes with the staff one, is that sign-in. */
+    private boolean takesPublic(Kind kind, Set<String> going) {
+        return kind == Kind.STAFF && open.enabled() && going.contains(open.issuer());
     }
 
     private boolean takesStaff(Kind kind, Set<String> going) {

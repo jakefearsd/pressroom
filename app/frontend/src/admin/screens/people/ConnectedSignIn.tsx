@@ -107,6 +107,7 @@ export function ConnectedSignIn() {
                        onCancel={() => { setAsking(false); }}
                        onConfirm={() => { void disconnect.run().then(() => { setAsking(false); }); }}>
           {signIns.data.disconnectsStaff ? <p>{t('yourProfile.signIn.disconnect.staffToo')}</p> : null}
+          {signIns.data.disconnectsPublic ? <p>{t('yourProfile.signIn.disconnect.publicToo')}</p> : null}
           {t('yourProfile.signIn.disconnect.detail')}
         </ConfirmDialog>
       ) : null}

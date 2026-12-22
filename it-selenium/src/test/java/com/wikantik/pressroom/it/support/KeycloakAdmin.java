@@ -69,6 +69,11 @@ public final class KeycloakAdmin {
         call("PUT", realm, "", JSON.writeValueAsString(Map.of("accessTokenLifespan", seconds)));
     }
 
+    /** How many sessions the person has open in the realm, in any browser. */
+    public int sessions(String realm, String userName) throws IOException, InterruptedException {
+        return JSON.readTree(call("GET", realm, "/users/" + userId(realm, userName) + "/sessions", null)).size();
+    }
+
     private String userId(String realm, String userName) throws IOException, InterruptedException {
         JsonNode found = JSON.readTree(call("GET", realm, "/users?exact=true&username=" + userName, null));
         assertEquals(1, found.size(), userName + " in " + realm + ": " + found);

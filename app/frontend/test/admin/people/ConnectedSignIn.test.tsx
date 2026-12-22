@@ -13,11 +13,11 @@ fakeServer();
 
 /** Profile for an account the server answers this about. */
 function offering(offered: string | null, label: string | null = null, connected = false,
-  disconnectsStaff = false) {
+  disconnectsStaff = false, disconnectsPublic = false) {
   server.use(
     http.get(`${API}/me/profile`, () => HttpResponse.json({ userName: 'jake', kind: 'PERSON', sso: false })),
     http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ themes: [], locales: [], timeZones: [] })),
-    http.get(`${API}/me/sign-ins`, () => HttpResponse.json({ offered, label, connected, disconnectsStaff }))
+    http.get(`${API}/me/sign-ins`, () => HttpResponse.json({ offered, label, connected, disconnectsStaff, disconnectsPublic }))
   );
 }
 
@@ -101,6 +101,20 @@ describe('Connected sign-in', () => {
       .toHaveTextContent(/Your staff sign-in uses the same Google account, so it is disconnected as well/);
   });
 
+  it.each([[true], [false]])('says before the confirmation when the public sign-in goes too, and only then (%s)', async (goes) => {
+    const user = userEvent.setup({ delay: null });
+    offering('staff', null, true, false, goes);
+    renderPeople('/profile', editorBoot);
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Disconnect your staff sign-in?' });
+    const said = /Signing in to the blogs with Google uses the same Google account, so it is disconnected as well/;
+    if (goes) {
+      expect(dialog).toHaveTextContent(said);
+    } else {
+      expect(dialog).not.toHaveTextContent(said);
+    }
+  });
+
   it('says why a disconnect was refused, and keeps the sign-in', async () => {
     const user = userEvent.setup({ delay: null });
     offering('staff', null, true);
@@ -125,7 +139,7 @@ describe('Connected sign-in', () => {
   it.each([
     ['connected', 'status', 'The sign-in is connected.'],
     ['merged', 'status', 'The sign-in is connected, and your reader account is now part of this one.'],
-    ['taken', 'alert', /another account that is used for more than reading.*left alone. Nothing was changed/],
+    ['taken', 'alert', /^That sign-in, or the Google account behind it, is already in use elsewhere on this site and could not be moved to this account. Nothing was changed.$/],
     ['failed', 'alert', /was not connected. Nothing was changed/]
   ])('says how it ended (%s) and takes that out of the address', async (result, role, text) => {
     offering('staff');

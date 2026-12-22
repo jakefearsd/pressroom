@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -222,6 +223,44 @@ class MeSignInsApiTest {
         assertNull(users().getUserBySsoIdentity(PUBLIC, "p-" + id));
         assertEquals(List.of(), identities.of(me.getId()));
         assertFalse(body(ask(open, INTERNAL)).get("disconnectsStaff").asBoolean());
+    }
+
+    /**
+     * With Google itself as the public provider, its row is the public sign-in, and it goes with the staff one.
+     * With a realm in between it is not: whoever has not connected that has nothing of the kind to lose.
+     */
+    @ParameterizedTest
+    @CsvSource({GOOGLE + ", true", PUBLIC + ", false"})
+    void profileIsToldWhenThePublicSignInGoesWithTheStaffOne(String issuer, boolean goes) throws Exception {
+        SsoSettings open = new SsoSettings("id", "s", issuer, "Google");
+        users().grantRole("admin", now());
+        TestUtils.endSession(true);
+        assertFalse(body(ask(open, INTERNAL)).get("disconnectsPublic").asBoolean(), "nothing is connected");
+        hold(STAFF, "s-" + id, GOOGLE, "g-" + id);
+        JsonNode view = body(ask(open, INTERNAL));
+        assertEquals("staff", view.get("offered").asString());
+        assertEquals(goes, view.get("disconnectsPublic").asBoolean());
+        assertFalse(view.get("disconnectsStaff").asBoolean(), "that is the one it asks about");
+
+        try (SsoLogCapture log = SsoLogCapture.start()) {
+            assertEquals(204, send(open, INTERNAL, withMe(delete("/v1/me/sign-ins/staff"))).getStatus());
+            assertEquals(List.of("Connect: " + me.getUserName() + " disconnected the staff sign-in"
+                    + (goes ? " and the public one" : "")), log.lines(org.apache.logging.log4j.Level.INFO));
+        }
+        TestUtils.endSession(false);
+        assertEquals(List.of(), identities.of(me.getId()));
+    }
+
+    /** A public sign-in at the realm, connected in its own right, keeps Google's row and stays. */
+    @Test
+    void aPublicSignInOfItsOwnStaysWhenTheStaffOneGoes() throws Exception {
+        users().grantRole("admin", now());
+        TestUtils.endSession(true);
+        hold(PUBLIC, "p-" + id, STAFF, "s-" + id, GOOGLE, "g-" + id);
+
+        JsonNode view = body(ask(OPEN, INTERNAL));
+        assertEquals("staff", view.get("offered").asString());
+        assertFalse(view.get("disconnectsPublic").asBoolean());
     }
 
     @Test

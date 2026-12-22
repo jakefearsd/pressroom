@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -15,6 +16,7 @@ import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore;
 import com.wikantik.pressroom.business.sso.SsoIdentityStore.SsoIdentity;
 import com.wikantik.pressroom.pojos.User;
+import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,20 +28,24 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -363,5 +369,57 @@ class SsoCeremonyFilterTest {
 
         assertEquals("/pressroom-ui/admin-locked.rol?reason=refused&return=%2F", response.getRedirectedUrl());
         verify(tier.weblogger(), times(1)).release();
+    }
+
+    // ------------------------------------------------------------------ connecting at Google itself
+
+    /**
+     * Google is not asked for a fresh sign-in, as it knows no {@code max_age}, and does not say when there was one.
+     * With a realm as the provider the same answer is refused ({@code SsoConnectWiringTest}).
+     */
+    @Test
+    void googleItselfConnectsWithoutSayingWhenThePersonSignedIn() throws Exception {
+        User author = new User();
+        author.setId("u2");
+        author.setUserName(NAME);
+        author.setPassword("{bcrypt}hash");
+        author.setEnabled(Boolean.TRUE);
+        when(tier.userManager().getUserByUserName(NAME, null)).thenReturn(author);
+        when(tier.userManager().getRoles(author)).thenReturn(List.of("editor"));
+        when(identities.of("u2")).thenReturn(List.of());
+        UsernamePasswordAuthenticationToken byPassword = UsernamePasswordAuthenticationToken.authenticated(NAME, null, List.of());
+        byPassword.setDetails(new WebAuthenticationDetailsSource().buildDetails(new MockHttpServletRequest()));
+        SecurityContextHolder.setContext(new SecurityContextImpl(byPassword));
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
+                SsoCeremony.connect(SsoSettings.PUBLIC_ID, NAME, "/pressroom-ui/app/profile"));
+        ClientRegistrationRepository registrations = id -> SsoTestRegistrations.google();
+        MockHttpServletRequest authorize =
+                new MockHttpServletRequest("GET", SsoPaths.AUTHORIZE_BASE + "/" + SsoSettings.PUBLIC_ID);
+        authorize.setSession(session);
+        CredentialStampFilter.restamp(authorize, author);
+        OAuth2AuthorizationRequest sent = new PressroomAuthorizationRequestResolver(registrations,
+                () -> "https://blog.example", provider, "", true).resolve(authorize);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", SsoPaths.CALLBACK);
+        request.setSession(session);
+        new HttpSessionOAuth2AuthorizationRequestRepository().saveAuthorizationRequest(sent, request, response);
+        request.setParameter("code", "c");
+        request.setParameter("state", sent.getState());
+        SsoStubProvider google = new SsoStubProvider();
+        Map<String, Object> claims = new HashMap<>(Map.of("email", "a@mail.example", "email_verified", true));
+        claims.put("auth_time", null);
+        google.signedInAt(ReaderClaims.GOOGLE_ISSUER, "g2", claims);
+
+        new SsoCeremonyFilter(registrations,
+                SsoLogin.oidcManager(google::exchange, google::decoder, SsoCeremonyFilter.ID_TOKEN_ONLY),
+                new StaffSignIns(SsoSessions.STAFF_REALM, provider, () -> identities),
+                new SsoConnections(new SsoSettings("id", "s", ReaderClaims.GOOGLE_ISSUER, "Google"), SsoSessions.STAFF_REALM,
+                        provider, () -> identities, () -> null, () -> null, Clock.systemUTC()),
+                new SessionRights(provider, SsoSessions.STAFF_REALM, Clock.systemUTC()), sessions, provider, event -> { },
+                Clock.systemUTC()).doFilter(request, response, chain);
+
+        assertEquals("select_account", sent.getAdditionalParameters().get("prompt"));
+        assertEquals("/pressroom-ui/app/profile?signin=connected", response.getRedirectedUrl());
+        verify(identities, atLeastOnce()).add("u2", ReaderClaims.GOOGLE_ISSUER, "g2");
+        assertSame(byPassword, SecurityContextHolder.getContext().getAuthentication());
     }
 }

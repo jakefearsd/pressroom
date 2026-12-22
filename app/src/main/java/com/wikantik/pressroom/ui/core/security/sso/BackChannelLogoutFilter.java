@@ -19,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -86,11 +87,16 @@ public class BackChannelLogoutFilter extends OncePerRequestFilter {
         Authentication signedIn = StoredSignIn.of(session);
         String userName = signedIn == null ? "nobody" : signedIn.getName();
         try {
+            if (staff) {
+                SsoSignOut.staffSessionOver(session, sid);
+            }
             boolean unlockOver = staff && SsoUnlock.takeFrom(session, sid);
             String realm = staff ? SsoSettings.STAFF_ID : SsoSettings.PUBLIC_ID;
             if (signedIn instanceof OAuth2AuthenticationToken own
                     && realm.equals(own.getAuthorizedClientRegistrationId())
-                    && (unlockOver || sid == null || sid.equals(own.getPrincipal().getAttribute("sid")))) {
+                    && (unlockOver || sid == null
+                            || own.getPrincipal() instanceof OidcUser person
+                                    && sid.equals(person.getClaimAsString("sid")))) {
                 session.invalidate();
                 log.info("Signed out at the provider: a session of {} is over", userName);
             } else if (unlockOver) {

@@ -270,7 +270,11 @@ public final class MetaDtos {
             @Schema(description = "Whether disconnecting it disconnects the account's staff sign-in as well, which "
                     + "cannot work without the Google identity both share.",
                     requiredMode = Schema.RequiredMode.REQUIRED)
-            boolean disconnectsStaff) {
+            boolean disconnectsStaff,
+            @Schema(description = "Whether disconnecting it, the staff sign-in, disconnects the account's public "
+                    + "sign-in as well: so when Google itself is the public provider, as both then share one identity.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean disconnectsPublic) {
     }
 
     /** One locale, as the create and settings forms offer it. */

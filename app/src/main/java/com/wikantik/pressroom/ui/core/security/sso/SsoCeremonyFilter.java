@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -314,10 +315,9 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         }
         OAuth2AuthorizationResponse answered = OAuth2AuthorizationResponse.success(code)
                 .redirectUri(sent.getRedirectUri()).state(sent.getState()).build();
-        OidcUser person = (OidcUser) tokens.authenticate(new OAuth2LoginAuthenticationToken(registration,
-                new OAuth2AuthorizationExchange(sent, answered))).getPrincipal();
-        request.getSession(false).setAttribute(SsoSettings.STAFF_ID.equals(registrationId)
-                ? SsoSignOut.STAFF_ID_TOKEN : SsoSignOut.PUBLIC_ID_TOKEN, person.getIdToken().getTokenValue());
+        OidcUser person = (OidcUser) Objects.requireNonNull(tokens.authenticate(new OAuth2LoginAuthenticationToken(
+                registration, new OAuth2AuthorizationExchange(sent, answered))).getPrincipal());
+        SsoSignOut.keep(request.getSession(false), registrationId, person.getIdToken().getTokenValue());
         return person;
     }
 

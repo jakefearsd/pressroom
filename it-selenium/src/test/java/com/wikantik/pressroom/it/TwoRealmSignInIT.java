@@ -126,7 +126,8 @@ class TwoRealmSignInIT extends PressroomIT {
     /**
      * An administrator who has been reading with a Google sign-in connects it from Profile: Google asks for
      * the password again although its session is open, the reader account goes into the main one with
-     * what it saved, the password still works, and the sign-in then finds the main account and unlocks it.
+     * what it saved, signing out ends the staff realm's session too, the password still works, and the sign-in
+     * then finds the main account and unlocks it.
      */
     @Test
     void connectingFromProfileMergesTheReaderAccount() throws Exception {
@@ -148,7 +149,12 @@ class TwoRealmSignInIT extends PressroomIT {
         assertEquals(List.of(), accountsWith("merge-it@example.com"), "the reader account is still there");
         assertEquals(List.of("tr_merge"), accountsWith("tr-merge@example.invalid"), "the main account's address moved");
         assertTrue(readerState("?entry=" + SEEDED_ENTRY).get("saved").asBoolean(), "the saved entry did not move");
-        logout();
+
+        // Criterion 15 for a password session: connecting signed the browser in at the staff realm as well.
+        assertEquals(1, keycloak().sessions(INTERNAL, "merge-it"), "connecting left no session to end");
+        signOutFromTheMenu();
+        assertAtLogin();
+        assertEquals(0, keycloak().sessions(INTERNAL, "merge-it"), "signing out left the staff realm's session open");
 
         signInAs("tr_merge", ADMIN_PASSWORD);
         openPath(PROFILE);
