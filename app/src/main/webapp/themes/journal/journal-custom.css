@@ -217,6 +217,10 @@ body.qj :focus-visible { outline: 2px solid var(--qj-focus); outline-offset: 2px
  * this selector was written for markup no template has ever produced. */
 .qj-nav li.selected a { color: var(--qj-accent); box-shadow: inset 0 -2px var(--qj-accent); }
 
+/* A long word in a title, or in a page's name in the nav, breaks instead of
+ * making the page wider than a phone. */
+.qj-site, .qj-nav, .qj-title, .qj-h1, .qj-crumb, .qj-step-title { overflow-wrap: anywhere; }
+
 /* ---- entry list: date marginalia ---- */
 
 .qj-main { max-width: var(--qj-page); margin: 0 auto; padding: .5rem 1.25rem 3rem; }
@@ -371,7 +375,7 @@ body.qj :focus-visible { outline: 2px solid var(--qj-focus); outline-offset: 2px
  * default rather than part of the theme. */
 .qj-search,
 .qj-head .site-search { margin: 0; }
-.qj-head .site-search { margin-top: .9rem; }
+.qj-head .site-search { position: relative; margin-top: .9rem; }
 .qj-search input,
 .qj-head .site-search input {
     width: 100%;
@@ -384,6 +388,7 @@ body.qj :focus-visible { outline: 2px solid var(--qj-focus); outline-offset: 2px
     color: var(--qj-ink);
     font-family: "IBM Plex Serif", Georgia, serif;
     font-size: .90625rem;
+    text-overflow: ellipsis;
 }
 .qj-search input::placeholder,
 .qj-head .site-search input::placeholder { color: var(--qj-ink-soft); }
@@ -393,9 +398,24 @@ body.qj :focus-visible { outline: 2px solid var(--qj-focus); outline-offset: 2px
 .qj-head .site-search input:focus { border-bottom-color: var(--qj-accent); }
 
 /* The home page's search box sits in the header (the showSearchBox macro);
- * Enter searches and the button stays for assistive technology only. */
+ * Enter searches. The button stays for assistive technology and the keyboard:
+ * hidden until it has the focus, then shown over the end of the box, out of
+ * the flow, so nothing moves. */
 .qj-head .site-search-go {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    position: absolute;
+    top: 0;
+    left: min(100%, 20rem);
+    transform: translateX(-100%);
+    height: 100%;
+    padding: 0 .75rem;
+    border: 1px solid var(--qj-line);
+    border-radius: var(--qj-radius);
+    background: var(--qj-surface);
+    color: var(--qj-ink);
+    font: 600 .8125rem "IBM Plex Sans", system-ui, sans-serif;
+}
+.qj-head .site-search-go:not(:focus) {
+    width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
 }
 
@@ -829,7 +849,7 @@ body.qj { --site-bar-surface: var(--qj-surface); --site-bar-line: var(--qj-line)
 .reader-follow-line, .entry-save-row { margin: 1.5rem 0 0; font-size: .875rem; }
 
 /* Page trail (sites phase 6): where a child page sits, quiet above its title. */
-.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--qj-ink-soft); }
+.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--qj-ink-soft); overflow-wrap: anywhere; }
 .page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
 .page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--qj-line); }
 .page-trail a { color: inherit; text-decoration-color: var(--qj-line); text-underline-offset: .2em; }

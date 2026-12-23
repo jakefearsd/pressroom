@@ -10,6 +10,16 @@
 #else
     #set($fdTab = "home")
 #end
+## A later page of either list says so, after the view and before the name.
+#if($model.pageNumber > 0)
+    #set($fdPageNumber = $model.pageNumber + 1)
+    #set($fdPageLabel = $text.get("macro.weblog.titlePage", ["$fdPageNumber"]))
+    #if($fdPageTitle)
+    #set($fdPageTitle = "$fdPageTitle — $fdPageLabel")
+    #else
+    #set($fdPageTitle = $fdPageLabel)
+    #end
+#end
 #includeTemplate($model.weblog "_header")
 
 #set($maxResults = 25)
@@ -124,7 +134,7 @@
     ## exception text is internal detail and never printed.
     #if($utils.isNotEmpty($model.errorMessage))
     <p class="fd-search-error">Search is temporarily unavailable. Please try again shortly.</p>
-    #elseif($model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
+    #elseif($utils.isNotEmpty($model.term) && $model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
     <p class="fd-search-empty">No posts matched that search. Try a different word, or a shorter phrase.</p>
     #end
 

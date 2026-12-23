@@ -198,10 +198,14 @@ body.fd :focus-visible { outline: 2px solid var(--fd-focus); outline-offset: 2px
     text-decoration: none;
     color: var(--fd-ink);
 }
+/* A long word in a title, or in a page's name in the tabs, breaks instead of
+ * making the page wider than a phone. */
+.fd-site, .fd-tabs, .fd-page-title { overflow-wrap: anywhere; }
 .fd-tag { margin: .25rem 0 0; color: var(--fd-ink-soft); font-size: .90625rem; text-wrap: pretty; }
 
 .fd-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 1.25rem;
     margin: 0 0 1.75rem;
     font-size: .90625rem;
@@ -459,7 +463,7 @@ body.fd .more-from-site-home { margin: 1rem 0 0; font-size: .8125rem; }
 body.fd .more-from-site-home a { color: var(--fd-accent); }
 
 /* Page trail (sites phase 6): where a child page sits, quiet above its title. */
-.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--fd-ink-soft); }
+.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--fd-ink-soft); overflow-wrap: anywhere; }
 .page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
 .page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--fd-line); }
 .page-trail a { color: inherit; text-decoration-color: var(--fd-line); text-underline-offset: .2em; }

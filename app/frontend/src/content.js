@@ -13,7 +13,7 @@
    every block and heading it finishes is marked, and the selectors it is
    given skip marked ones. The editor's live preview depends on that, calling
    it again after each swap of the article's innerHTML. */
-import { mergeLabels, languageOf, lineCount, gutterText, copyableText, copyText } from './content-core.js';
+import { mergeLabels, languageOf, lineCount, gutterText, copyableText, copyText, scrollStop } from './content-core.js';
 import { highlight } from './highlighter.js';
 
 /* How long the copy button says what happened before it says Copy again. */
@@ -111,6 +111,10 @@ function enhanceCodeBlock(doc, code, labels) {
     body.appendChild(gutter);
   }
   body.appendChild(pre);
+
+  scrollStop(pre);
+  const Observer = doc.defaultView && doc.defaultView.ResizeObserver;
+  if (Observer) new Observer(() => scrollStop(pre)).observe(pre);
 }
 
 function addHeadingAnchor(doc, heading, labels) {

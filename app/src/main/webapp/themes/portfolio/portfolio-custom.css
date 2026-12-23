@@ -177,6 +177,16 @@ body.pf a:hover {
     text-underline-offset: 0.45em;
 }
 
+/* A long word in a title, or in a page's name in the nav, breaks instead of
+   making the page wider than a phone. */
+.pf-name,
+.pf-nav,
+.pf-card-title,
+.pf-entry-title,
+.pf-step-title {
+    overflow-wrap: anywhere;
+}
+
 /* justified front-page grid (same --ar convention as .jgrid) */
 
 .pf-main {
@@ -366,6 +376,16 @@ body.pf a:hover {
 
 .pf-main-entry {
     padding: 0;
+}
+
+/* What the after-entry macro prints is a sibling of the post, not inside
+   .pf-entry-body, and the main has no padding of its own (the hero runs edge
+   to edge): it takes the text's edges here, as .comments does below. */
+body.pf .pf-main-entry > :is(.entry-share, .entry-more, .entry-subscribe, .entry-save-row, .reader-follow-line) {
+    width: calc(100% - 2.5rem);
+    max-width: calc(var(--pf-measure) - 2.5rem);
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .pf-hero {
@@ -599,7 +619,7 @@ body.pf .comments {
     padding: 1rem 1rem 3rem;
 }
 
-.pf-header .site-search { margin: .9rem auto 0; max-width: 18rem; }
+.pf-header .site-search { position: relative; margin: .9rem auto 0; max-width: 18rem; }
 .pf-header .site-search input { width: 100%; }
 
 .pf-search input,
@@ -611,7 +631,14 @@ body.pf .comments {
     padding: 0.5rem 0.9rem;
     font-family: inherit;
     font-size: .90625rem;
+    text-overflow: ellipsis;
     border-radius: 2px;
+}
+
+/* The browser's grey for a hint is 3.9:1 on this surface; the muted ink is 5.6. */
+body.pf ::placeholder {
+    color: var(--pf-muted);
+    opacity: 1;
 }
 
 .pf-search input:focus,
@@ -623,9 +650,24 @@ body.pf .comments {
 }
 
 /* The home page's search box sits in the header (the showSearchBox macro);
- * Enter searches and the button stays for assistive technology only. */
+ * Enter searches. The button stays for assistive technology and the keyboard:
+ * hidden until it has the focus, then shown over the end of the box, out of
+ * the flow, so nothing moves. */
 .pf-header .site-search-go {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    padding: 0 0.9rem;
+    border: 1px solid var(--pf-line);
+    border-radius: 2px;
+    background: var(--pf-surface);
+    color: var(--pf-fg);
+    font: inherit;
+    font-size: .90625rem;
+}
+.pf-header .site-search-go:not(:focus) {
+    width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
 }
 
@@ -978,7 +1020,7 @@ body.pf { --site-bar-surface: var(--pf-surface); --site-bar-line: var(--pf-line)
 .reader-follow-line, .entry-save-row { margin: 1.5rem 0 0; font-size: .875rem; }
 
 /* Page trail (sites phase 6): where a child page sits, quiet above its title. */
-.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--pf-muted); }
+.page-trail { margin: 0 0 1rem; font-size: .875rem; color: var(--pf-muted); overflow-wrap: anywhere; }
 .page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
 .page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--pf-line); }
 .page-trail a { color: inherit; text-decoration-color: var(--pf-line); text-underline-offset: .2em; }
@@ -1010,4 +1052,19 @@ body.pf { --site-bar-surface: var(--pf-surface); --site-bar-line: var(--pf-line)
     .pf-nav .nav-sub summary { position: absolute; top: 0; right: 0; padding: .1rem .75rem; }
     .pf-nav .nav-sub > ul { position: static; min-width: 0; margin: .25rem 0 .25rem 1rem; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
     .pf-nav .nav-sub > ul a { padding: .3rem 0; white-space: normal; }
+}
+
+/* print --------------------------------------------------
+   Paper is white: the canvas colour becomes the ink. What is left out of a
+   printed post is the showContentAssets macro's rule, for every theme. */
+@media print {
+    :root {
+        color-scheme: light;
+        --pf-bg: #ffffff;
+        --pf-surface: #ffffff;
+        --pf-fg: #0e0e10;
+        --pf-muted: #55555c;
+        --pf-line: #c8c8cc;
+        --pf-accent: #0F6E68;
+    }
 }

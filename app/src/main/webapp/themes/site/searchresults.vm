@@ -7,9 +7,9 @@
     ## $model.weblog.name is pre-escaped by WeblogWrapper#getName and
     ## $model.term by SearchResultsModel#getTerm: both are emitted bare.
     #if($utils.isNotEmpty($model.term))
-    <title>Search: $model.term — $model.weblog.name</title>
+    <title>Search: $model.term — #showTitlePage()$model.weblog.name</title>
     #else
-    <title>Search results — $model.weblog.name</title>
+    <title>Search results — #showTitlePage()$model.weblog.name</title>
     #end
     #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)
@@ -45,7 +45,7 @@
     ## with a fixed sentence: the exception text is internal detail.
     #if($utils.isNotEmpty($model.errorMessage))
     <p class="st-search-error">Search is temporarily unavailable. Please try again shortly.</p>
-    #elseif($model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
+    #elseif($utils.isNotEmpty($model.term) && $model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
     <p class="st-search-empty">Nothing matched that search. Try a different word, or a shorter phrase.</p>
     #end
     #showSearchResults($model)

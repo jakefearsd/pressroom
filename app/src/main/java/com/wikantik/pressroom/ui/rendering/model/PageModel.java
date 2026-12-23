@@ -164,6 +164,12 @@ public class PageModel implements Model {
     }
     
     
+    /** The page of the list being shown, counted from zero: what a later page's title names. */
+    public int getPageNumber() {
+        return pageRequest.getPageNum();
+    }
+
+
     /**
      * Absolute canonical URL of the page being rendered, for the
      * {@code <link rel="canonical">} tag emitted by the {@code #showSeoHead}

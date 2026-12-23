@@ -21,7 +21,7 @@ the webjars font urls, which a macro's style may not.
     color-scheme: light dark;
     --paper: #F7F9F9; --surface: #FFFFFF; --ink: #17262A; --ink-soft: #5A6E72; --line: #DCE4E4;
     --accent: #0F6E68; --accent-quiet: #E3F0EE; --focus: #2AA198; --on-accent: #FFFFFF;
-    --b1: #0F6E68; --b2: #9A6A1F; --b3: #3F5F8A; --b4: #2F7D4F; --b5: #7A4F7A; --b6: #A33B2E;
+    --b1: #0F6E68; --b2: #94651D; --b3: #3F5F8A; --b4: #2F7D4F; --b5: #7A4F7A; --b6: #A33B2E;
     --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
     --t-label: .75rem; --t-body: .90625rem; --t-read: 1rem; --t-head: 1.25rem; --t-site: 1.75rem;
@@ -65,13 +65,17 @@ body.fd-front img { max-width: 100%; }
 .fd-brand .fd-mark { width: 40px; height: 40px; border-radius: 8px; font-size: var(--t-head); }
 .fd-site a { font-family: var(--serif); font-size: var(--t-site); font-weight: 600; letter-spacing: -.01em;
     line-height: 1.1; }
-/* the search box: modest, a quiet field in the masthead's row; the submit
-   button stays for assistive technology and Enter searches */
-.fd-mast .site-search { flex: 0 1 18rem; margin: 0; }
+/* the search box: modest, a quiet field in the masthead's row; Enter searches,
+   and the submit button stays for assistive technology and the keyboard:
+   hidden until it has the focus, then shown over the end of the field, out of
+   the flow, so nothing moves */
+.fd-mast .site-search { position: relative; flex: 0 1 18rem; margin: 0; }
 .fd-mast .site-search input { width: 100%; height: 40px; padding: 0 14px; font: inherit; color: inherit;
-    border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
+    text-overflow: ellipsis; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
 .fd-mast .site-search input::placeholder { color: var(--ink-soft); }
-.site-search-go { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+.fd-mast .site-search-go { position: absolute; top: 0; right: 0; height: 100%; padding: 0 14px; font: inherit;
+    font-weight: 600; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
+.fd-mast .site-search-go:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
     white-space: nowrap; }
 .fd-tag { flex: 1 0 100%; color: var(--ink-soft); text-wrap: pretty; }
 /* the way in and out: its own quiet row above the brand, at the right */
