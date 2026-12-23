@@ -26,7 +26,7 @@ import { useLatest } from '../editor/useLatest';
 import { useCategories } from '../api/listQueries';
 import { entryKey, useCommentCounts, useEntry, useRevisions, useStrands } from '../editor/queries';
 import { FieldFeedback } from '../forms/FormProblem';
-import { requiredProblem } from '../forms/formWords';
+import { inFormWords, requiredProblem } from '../forms/formWords';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
@@ -276,7 +276,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     try {
       await action();
     } catch (failure) {
-      setError(failure);
+      setError(inFormWords(failure, t, { title: t('weblogEdit.title'), text: t('weblogEdit.content') }));
       setFailedSave(kind === 'save');
       if (failure instanceof ApiError && (failure.status === 401 || failure.code === CSRF_INVALID)) {
         keeper.flush();

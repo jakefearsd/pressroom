@@ -42,7 +42,7 @@ export const options = {
   timeZones: ['Europe/Berlin', 'UTC']
 };
 
-export const problem = (code: string, detail: string, errors?: { field: string; message: string }[], status = 400) =>
+export const problem = (code: string, detail: string, errors?: { field: string; message: string; code?: string }[], status = 400) =>
   HttpResponse.json({ code, detail, ...(errors ? { errors } : {}) }, { status });
 
 /** An MSW server over `handlers`, recording every unsafe request it serves. */
