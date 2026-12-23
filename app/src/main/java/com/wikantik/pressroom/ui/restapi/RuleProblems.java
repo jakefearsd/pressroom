@@ -37,6 +37,7 @@ public final class RuleProblems {
             case HANDLE_RESERVED -> ProblemCode.HANDLE_RESERVED;
             case HANDLE_IN_USE -> ProblemCode.HANDLE_IN_USE;
             case HANDLE_HELD_BY_SITE_PAGE -> ProblemCode.HANDLE_HELD_BY_SITE_PAGE;
+            case EMAIL_INVALID -> ProblemCode.EMAIL_INVALID;
         };
     }
 

@@ -118,7 +118,7 @@ describe('Profile', () => {
     expect(confirm).toHaveClass('is-invalid');
     // focus moves in an effect after the commit that marks the field: wait for it too
     await waitFor(() => { expect(confirm).toHaveFocus(); });
-    expect(screen.getByRole('alert')).toHaveTextContent('The passwords do not match.');
+    expect(document.getElementById('passwordConfirm-error')).toHaveTextContent('The passwords do not match.');
     expect(seen.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
@@ -133,7 +133,17 @@ describe('Profile', () => {
     expect(email).toHaveClass('is-invalid');
     // focus moves in an effect after the commit that marks the field: wait for it too
     await waitFor(() => { expect(email).toHaveFocus(); });
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
+    expect(screen.getByText('Enter a valid email address.')).toHaveAttribute('id', 'emailAddress-error');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('names an emptied field by its label, beside it, without calling the API', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPeople('/profile', editorBoot);
+    await user.clear(await screen.findByLabelText('Full name'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Full name is a required field')).toHaveAttribute('id', 'fullName-error');
+    expect(seen.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
   it('shows a wrong current password on its field in the JSP wording, and saves no other field', async () => {
@@ -151,7 +161,7 @@ describe('Profile', () => {
     await waitFor(() => { expect(current).toHaveAttribute('aria-invalid', 'true'); });
     // focus moves in an effect after the commit that marks the field: wait for it too
     await waitFor(() => { expect(current).toHaveFocus(); });
-    expect(screen.getByRole('alert')).toHaveTextContent('To change your password, enter your current password correctly.');
+    expect(screen.getByText('To change your password, enter your current password correctly.')).toHaveAttribute('id', 'currentPassword-error');
     expect(screen.queryByRole('status')).toBeNull();
     expect(seen.filter((s) => s.method === 'PATCH')).toEqual([]);
   });

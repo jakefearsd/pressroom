@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { ApiError } from '../api/problem';
+import { reveal } from '../lib/reveal';
 
 export interface FieldErrors {
   /** Whether the server refused this request field. */
@@ -8,9 +9,12 @@ export interface FieldErrors {
   message(field: string): string | undefined;
   /**
    * Props for the control: its id, `is-invalid` appended to `baseClass` and `aria-invalid`
-   * together (a sighted reader's red border and a screen reader's state are one fact).
+   * together (a sighted reader's red border and a screen reader's state are one fact), and `aria-describedby` for its
+   * FieldFeedback. A control with help text spreads `describedBy(field, helpId)` after it.
    */
-  props(field: string, baseClass?: string): { id: string; className: string; 'aria-invalid'?: true };
+  props(field: string, baseClass?: string): { id: string; className: string; 'aria-invalid'?: true; 'aria-describedby'?: string };
+  /** `aria-describedby` for a control whose message shows in a FieldFeedback with its id, kept beside its help text's id. */
+  describedBy(field: string, help?: string): { 'aria-describedby'?: string };
 }
 
 /**
@@ -36,7 +40,9 @@ export function useFieldErrors(error: unknown, idFor: (field: string) => string 
     for (const field of failed.keys()) {
       const control = document.getElementById(idFor(field));
       if (control !== null) {
-        control.focus();
+        // A picker keeps its value in a hidden input, which takes no focus: the button beside it does.
+        (control instanceof HTMLInputElement && control.type === 'hidden' ? control.parentElement?.querySelector('button') ?? control : control).focus();
+        reveal(document.getElementById(`${idFor(field)}-error`));
         return;
       }
     }
@@ -50,7 +56,11 @@ export function useFieldErrors(error: unknown, idFor: (field: string) => string 
     props: (field, baseClass = '') => ({
       id: idFor(field),
       className: failed.has(field) ? `${baseClass} is-invalid`.trim() : baseClass,
-      ...(failed.has(field) ? { 'aria-invalid': true as const } : {})
-    })
+      ...(failed.has(field) ? { 'aria-invalid': true as const, 'aria-describedby': `${idFor(field)}-error` } : {})
+    }),
+    describedBy: (field, help) => {
+      const ids = [...(help === undefined ? [] : [help]), ...(failed.has(field) ? [`${idFor(field)}-error`] : [])];
+      return ids.length === 0 ? {} : { 'aria-describedby': ids.join(' ') };
+    }
   };
 }

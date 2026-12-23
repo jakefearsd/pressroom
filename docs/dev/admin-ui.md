@@ -65,8 +65,18 @@ server-rendered is listed under "What stays JSP, and why".
   a weblog level wraps itself in `RequireLevel level handle`; a site-admin screen sits behind `RequireAdmin`. Both
   render the not-found treatment (or nothing and fetch nothing) for anyone else, as the API answers 404 for what the
   caller may not see. The server is still the authority; this is what the person is shown.
+- **A refused form**: say each problem once, beside its control. `forms/useFieldErrors` marks and focuses the fields a
+  problem names, `forms/FormProblem` is the banner for what no control shows (nothing when all are shown: list in
+  `controls` only fields that have a `FieldFeedback id={controlId}`), `forms/formWords` gives the form's own sentences:
+  `requiredProblem` before the call, `inFormWords` for the API's answer. **Memoise an error built in a render**: a new
+  `ApiError` each time takes the focus back at every key press.
+- **`lib/reveal`** (`useReveal`): a refusal is brought into the window, never animated; a success out of sight is pinned to
+  the top of it (`usePinned`), so Ctrl+S never moves the author. `ProblemBanner` and `ConflictPanel` do it by themselves; `still` marks a banner that answers nothing done on this screen. A success
+  line shows again for each new `messages` array, so pass the array a state holds, not one built in the JSX.
+- **`frame/ScrollMemory`**: a new screen starts at its top, Back returns to where it was left, a change of the query
+  alone moves nothing. The frame answers an unknown weblog with `NotFound` in place of the screen.
 - **`components/`**: `ConfirmDialog` and `FormDialog` (every confirmation; there is no `confirm()`), `ProblemBanner`
-  (an API problem in place, with `forms/useFieldErrors` marking the fields it names), `EmptyState`
+  (an API problem in place), `EmptyState`
   (`.empty-state`: one sentence, at most one primary action), `StatusPill` (`.status-pill.status-<state>`, the one
   pill for every entry and page state, plus the `unsaved` state of a new entry), `DateTime`, `Pager`,
   `PasswordFields` (show/hide and the "match" line).

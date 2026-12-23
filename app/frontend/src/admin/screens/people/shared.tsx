@@ -6,16 +6,6 @@ export function useHandle(): string {
   return useParams()['handle'] ?? '';
 }
 
-/**
- * The error the banner should print for a failed call. A refusal naming fields is printed by
- * its field messages alone: the detail joins the same messages and would say each twice.
- */
-export function bannerError(error: unknown): unknown {
-  return error instanceof ApiError && error.fieldErrors.length > 0
-    ? new ApiError(error.status, error.code, '', error.fieldErrors)
-    : error;
-}
-
 /** One line for a failure in a batch: "<what>: <why>". */
 export function failureLine(label: string, error: unknown): string {
   return `${label}: ${error instanceof Error ? (error instanceof ApiError ? (error.messages[0] ?? error.message) : error.message) : String(error)}`;

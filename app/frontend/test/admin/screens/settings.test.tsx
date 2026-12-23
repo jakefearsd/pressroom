@@ -290,6 +290,23 @@ describe('WeblogSettings', () => {
     expect(count).toHaveValue(999);
   });
 
+  it('says a refused address in the form\'s words, once, beside it, and drops the "saved" of the save before', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
+    server.use(http.patch(`${API}/weblogs/alpha`, () => {
+      const detail = 'emailAddress must be an email address, for example owner@example.com.';
+      return problem('request.invalidFields', detail, [{ field: 'emailAddress', message: detail, code: 'email.invalid' }]);
+    }));
+    await user.type(screen.getByLabelText('Email address of weblog owner'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a valid email address.')).toHaveAttribute('id', 'weblog_bean_emailAddress-error');
+    expect(screen.getByLabelText('Email address of weblog owner')).toHaveAttribute('aria-describedby', 'weblog_bean_emailAddress-error');
+    expect(document.getElementById('errors')).toBeNull();
+    expect(screen.queryByText('Settings saved.')).toBeNull();
+  });
+
   it('a clean save after a refusal clears the refusal: no error, no marked field, and says saved', async () => {
     const user = userEvent.setup();
     await open();
@@ -347,7 +364,8 @@ describe('WeblogSettings', () => {
   it('reports a weblog that cannot be read', async () => {
     server.use(http.get(`${API}/weblogs/alpha`, () => problem('weblog.notFound', 'No such weblog.', undefined, 404)));
     renderRoutes(appRoutes, '/weblogs/alpha/settings', { boot: editorBoot });
-    expect((await screen.findAllByText('No such weblog.')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
+    expect(screen.queryByText('No such weblog.')).toBeNull();
   });
 
   it('marks the section whose heading scrolls into the band, with an IntersectionObserver', async () => {

@@ -129,8 +129,10 @@ export function useMemberActions(handle: string) {
   const refresh = () => invalidateMembers(queries, handle);
   return {
     grant: useMutation({
-      mutationFn: (body: { userName: string; permission: MemberPermission }) =>
-        call(api.POST('/v1/weblogs/{handle}/members', { params: handlePath(handle), body })),
+      /** Someone `already` on the list gets the level; anyone else is added at it. */
+      mutationFn: ({ userName, permission, already }: { userName: string; permission: MemberPermission; already: boolean }) => (already
+        ? call(api.PATCH('/v1/weblogs/{handle}/members/{userName}', { params: { path: { handle, userName } }, body: { permission } }))
+        : call(api.POST('/v1/weblogs/{handle}/members', { params: handlePath(handle), body: { userName, permission } }))),
       onSuccess: refresh
     }),
     change: (userName: string, permission: MemberPermission) =>

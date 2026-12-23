@@ -114,6 +114,7 @@ describe('Templates screen', () => {
     list = { items: [], availableActions: [] };
     open('/weblogs/alpha/templates');
     expect(await screen.findByText('No templates yet.')).toBeInTheDocument();
+    expect(screen.getByText('Add one with the form above to shape a page yourself.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Action')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });

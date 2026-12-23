@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { call } from '../api/client';
 import { ApiError } from '../api/problem';
@@ -10,6 +10,7 @@ import { ProblemBanner } from '../components/ProblemBanner';
 import { Rich, escapeArg } from '../components/Rich';
 import { useApi, useBoot } from '../context';
 import { FieldFeedback, FormProblem } from '../forms/FormProblem';
+import { inFormWords } from '../forms/formWords';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
@@ -134,7 +135,8 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   });
 
   const leave = useLeavePrompt(buildPatch(valuesOf(saved), values) !== null);
-  const error: unknown = local ?? save.error ?? loadTheirs.error;
+  const error = useMemo(() => local ?? inFormWords(save.error ?? loadTheirs.error, t, { name: t('websiteSettings.websiteTitle') },
+    { 'email.invalid': t('personForm.error.email') }), [local, save.error, loadTheirs.error, t]);
   const currentVersion = conflictVersion(error, 'weblog.changed');
   const fields = useFieldErrors(error, idFor);
   const set = <K extends keyof Values>(key: K, value: Values[K]) => { setValues((v) => ({ ...v, [key]: value })); };
@@ -143,11 +145,12 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
     set,
     bind: (key, baseClass = 'form-control') => ({
       ...fields.props(key, baseClass),
+      ...fields.describedBy(key),
       name: `bean.${key}`,
       value: values[key] as string,
       onChange: (e: { target: { value: string } }) => { set(key, e.target.value as never); }
     }),
-    field: (key) => <FieldFeedback message={fields.message(key)} />
+    field: (key) => <FieldFeedback id={idFor(key)} message={fields.message(key)} />
   };
 
   const businessList = businesses.data?.items;
@@ -178,6 +181,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setLocal(null);
+    setMessage([]);
     const lat = values.placeLat.trim();
     const lng = values.placeLng.trim();
     // Not a number is a refusal of its own, caught here: Number('x') would reach the API as null.

@@ -1086,7 +1086,7 @@ class CommentsIT extends PressroomIT {
         openPath("/pressroom-ui/app/weblogs/new");
         $("#name").should(visible).setValue("Comments IT " + handle);
         $("#handle").setValue(handle);
-        $("#emailAddress").setValue(handle + "@example.invalid");
+        $("#emailAddress").setValue(handle + "@example.com");
         $("select[name='theme']").selectOptionByValue("journal");
         $("button[type='submit']").click();
         // The save lands on the React home (no flash message there): the new weblog's row is the evidence.

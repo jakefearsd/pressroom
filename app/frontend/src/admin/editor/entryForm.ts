@@ -123,10 +123,29 @@ export function formFromEntry(entry: EntryView, timeZone: string | undefined): E
   };
 }
 
+/**
+ * What a save does with the entry's state. 'draft' is Save draft, Unpublish and Unschedule; 'publish' is Publish,
+ * Update and Submit for review; 'keep' leaves the state as it is stored.
+ */
+export type SaveIntent = 'draft' | 'publish' | 'keep';
+
+/** Whether readers have the entry, or will at its time: saving it again publishes, and going back to a draft is its own button. */
+export const isLive = (status: string): boolean => status === 'PUBLISHED' || status === 'SCHEDULED';
+
+/**
+ * What Ctrl+S does: it never takes an entry out of the state it is in. A contributor's 'publish' lands in PENDING
+ * again (the server's ceiling); a publisher's would publish what waits for review, so theirs keeps the state.
+ */
+export function shortcutIntent(status: string, canPublish: boolean): SaveIntent {
+  if (status === 'PENDING') {
+    return canPublish ? 'keep' : 'publish';
+  }
+  return canPublish && isLive(status) ? 'publish' : 'draft';
+}
+
 export interface WriteContext {
   isNew: boolean;
-  /** 'draft' is the Save draft / Unpublish button; 'publish' is Publish, Update and Submit for review. */
-  intent: 'draft' | 'publish';
+  intent: SaveIntent;
   /** Publish rights on the weblog (the JSP's userAnAuthor). */
   canPublish: boolean;
   /** A site administrator (the JSP's isGlobalAdmin). */
@@ -157,8 +176,10 @@ export function buildWrite(form: EntryForm, ctx: WriteContext): EntryWrite {
     // The JSP never imported images; the API's default (import, best effort) would be new behaviour.
     importExternalImages: false
   };
-  body.status = ctx.intent === 'draft' ? 'DRAFT'
-    : publishedSoon(form.pubTime, ctx.tz, ctx.now) ? 'SCHEDULED' : 'PUBLISHED';
+  if (ctx.intent !== 'keep') {
+    body.status = ctx.intent === 'draft' ? 'DRAFT'
+      : publishedSoon(form.pubTime, ctx.tz, ctx.now) ? 'SCHEDULED' : 'PUBLISHED';
+  }
   if (form.pubTime !== '') {
     body.pubTime = form.pubTime;
   } else if (original?.pubTime !== undefined) {

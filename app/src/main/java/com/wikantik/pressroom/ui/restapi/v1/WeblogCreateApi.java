@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
@@ -62,7 +63,11 @@ public class WeblogCreateApi extends BaseApiController implements UISecurityEnfo
             }
             bean.setEmailAddress(siteAddress.trim());
         }
-        List<WeblogCreationRules.Violation> broken = WeblogCreationRules.check(bean, context);
+        List<WeblogCreationRules.Violation> broken = new ArrayList<>(WeblogCreationRules.check(bean, context));
+        WeblogCreationRules.Violation address = WeblogCreationRules.emailProblem(body.emailAddress(), user);
+        if (address != null) {
+            broken.add(address);
+        }
         RuleProblems.refuse(broken.stream().map(v -> new RuleProblems.Broken(v.field(),
                 RuleProblems.code(v.reason()), v.args(), v.status() == 409)).toList());
         Weblog weblog = WeblogCreationRules.create(bean, user, weblogger.getWeblogManager());

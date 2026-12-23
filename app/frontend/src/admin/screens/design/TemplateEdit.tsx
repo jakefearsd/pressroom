@@ -14,7 +14,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
-import { bannerError, useHandle, weblogAddress } from '../people/shared';
+import { useHandle, weblogAddress } from '../people/shared';
 import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 const FIELD_IDS: Record<string, string> = {
@@ -142,7 +142,7 @@ function TemplateForm({ handle, template }: { handle: string; template: Template
     <>
       {leave.dialog}
       <PageTitle>{t('pagesForm.title')}</PageTitle>
-      <ProblemBanner messages={saved} error={bannerError(stale === undefined ? update.error ?? loadTheirs.error : loadTheirs.error)} />
+      <ProblemBanner messages={saved} error={stale === undefined ? update.error ?? loadTheirs.error : loadTheirs.error} />
       {stale === undefined ? null : (
         <ConflictPanel message={t('conflict.template')} busy={update.isPending || loadTheirs.isPending}
                        onLoadTheirs={() => { loadTheirs.mutate(); }}

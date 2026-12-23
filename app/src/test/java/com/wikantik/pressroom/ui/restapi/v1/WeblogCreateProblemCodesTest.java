@@ -161,4 +161,16 @@ class WeblogCreateProblemCodesTest {
         oneField(send(400, "{" + VALID + ",\"timeZone\":\"Mars/Base\"}"), "timeZone", "timeZone.invalid",
                 "timeZone must be a time zone id, for example Europe/Berlin.");
     }
+
+    /**
+     * An address that is none is refused as the settings screen refuses it, and named with the other broken
+     * rules. Only one the request gives is judged: the caller's own, given or left out, is what it is.
+     */
+    @Test
+    void anAddressThatIsNoneIsEmailInvalid() throws Exception {
+        oneField(send(400, "{" + VALID + ",\"emailAddress\":\"not-an-address\"}"), "emailAddress", "email.invalid",
+                "email is not a valid address.");
+        JsonNode both = send(400, "{\"handle\":\"travels\",\"theme\":\"journal\",\"emailAddress\":\"x@\"}");
+        assertEquals(List.of("name=field.required", "emailAddress=email.invalid"), fieldCodes(both));
+    }
 }

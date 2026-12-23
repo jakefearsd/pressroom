@@ -193,7 +193,7 @@ class WeblogConfigMatrixIT extends PressroomIT {
         BrowserHealth.current().expectRefusal("/api/v1/weblogs/" + handle);
         $("button[type='submit'].btn-primary").should(visible).click();
 
-        $("#errors").should(exist);
+        $("#weblog_bean_newsletterListUuid-error").should(exist);
         $("#weblog_bean_newsletterListUuid").shouldHave(cssClass("is-invalid"));
         $("#weblog_bean_newsletterListUuid").shouldHave(attribute("aria-invalid", "true"));
         assertEquals("weblog_bean_newsletterListUuid",

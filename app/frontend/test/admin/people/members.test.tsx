@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { leavePromptTests } from '../screens/leavePrompt';
 import { API, open, problem, recordCalls, resetWorld, server, world, writes } from './harness';
 
 let members: { userName: string; screenName: string; kind: string; permission: string }[];
@@ -68,6 +69,7 @@ describe('Members screen', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Remove the selected members from this weblog?')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['maiia', 'lee']);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(writes()).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -128,9 +130,36 @@ describe('Members screen', () => {
     await user.type(name, 'newbie');
     await user.selectOptions(screen.getByLabelText('Permission'), 'EDIT_DRAFT');
     await user.click(screen.getByRole('button', { name: 'Add member' }));
-    expect(await screen.findByText('Permissions updated for newbie.')).toBeInTheDocument();
+    expect(await screen.findByText('newbie added as Limited.')).toBeInTheDocument();
     expect(writes()).toMatchObject([{ method: 'POST', path: '/weblogs/alpha/members', body: { userName: 'newbie', permission: 'EDIT_DRAFT' } }]);
     expect(name).toHaveValue('');
+  });
+
+  it('sets the level of someone already on the list, and says that instead of "added"', async () => {
+    const user = userEvent.setup();
+    server.use(http.patch(`${API}/weblogs/alpha/members/lee`, () => HttpResponse.json(member('lee', 'POST'))));
+    open('/weblogs/alpha/members');
+    await screen.findByText('lee');
+    await user.click(radio('Remove', 'lee'));
+    await user.type(screen.getByLabelText('Username'), ' lee ');
+    members = [member('jake', 'ADMIN'), member('maiia', 'POST'), member('lee', 'POST')];
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    expect(await screen.findByText('lee is now Author.')).toBeInTheDocument();
+    expect(writes()).toMatchObject([{ method: 'PATCH', path: '/weblogs/alpha/members/lee', body: { permission: 'POST' } }]);
+    // What was picked for them in the table is overtaken.
+    await waitFor(() => { expect(radio('Author', 'lee')).toBeChecked(); });
+  });
+
+  it('says which name it wants, and asks for one before asking the server', async () => {
+    const user = userEvent.setup();
+    open('/weblogs/alpha/members');
+    const name = await screen.findByLabelText('Username');
+    expect(name).toHaveAccessibleDescription('The name they sign in with, not their email address or display name.');
+    expect(name).toBeRequired();
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    expect(await screen.findByText('Username is a required field')).toHaveClass('invalid-feedback');
+    expect(name).toHaveFocus();
+    expect(writes()).toEqual([]);
   });
 
   it('puts an unknown user on the Username field', async () => {
@@ -181,4 +210,21 @@ describe('Members screen', () => {
     open('/weblogs/alpha/members');
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
   });
+});
+
+leavePromptTests('the members table', {
+  open: async () => {
+    server.use(http.patch(`${API}/weblogs/alpha/members/:name`, () => {
+      members = members.map((m) => (m.userName === 'maiia' ? member('maiia', 'EDIT_DRAFT') : m));
+      return HttpResponse.json(member('maiia', 'EDIT_DRAFT'));
+    }));
+    const { router } = open('/weblogs/alpha/members');
+    await screen.findByText('maiia');
+    return router;
+  },
+  edit: (user) => user.click(radio('Limited', 'maiia')),
+  save: async (user) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Members changed: 1.');
+  }
 });

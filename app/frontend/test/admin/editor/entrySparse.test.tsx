@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { APP_DRAFT_PREFIX } from '../../../src/admin/session/drafts';
-import { API, cm, lastRequest, open, problem, resetState, server, state, titleField } from './harness';
+import { API, cm, lastRequest, open, problem, resetState, server, state, titleField, typeInEditor } from './harness';
 
 /**
  * What the editor does when the server leaves optional things out (the API's types make nearly every
@@ -22,6 +22,7 @@ describe('saving when the answer is thin', () => {
     server.use(http.post(`${API}/weblogs/:handle/entries`, () => HttpResponse.json({ id: 'new1' }, { status: 201 })));
     const { router, unmount } = open('/weblogs/alpha/entries/new');
     await screen.findByLabelText('Category');
+    typeInEditor('Text');
     await userEvent.type(titleField(), 'Fresh');
     await click('Save draft');
     await waitFor(() => { expect(router.state.location.pathname).toBe('/weblogs/alpha/entries/new1'); });
@@ -87,6 +88,7 @@ describe('a new entry\'s starting point', () => {
     window.localStorage.setItem('pressroom.appLastCategory.v1:http://pressroom.test/pressroom:alpha', 'Deleted');
     open('/weblogs/alpha/entries/new');
     expect(await screen.findByLabelText('Category')).toHaveValue('Trips');
+    typeInEditor('Text');
     await userEvent.type(titleField(), 'Fresh');
     await click('Save draft');
     await waitFor(() => { expect(lastRequest('POST')).toBeDefined(); });
@@ -101,6 +103,7 @@ describe('a new entry\'s starting point', () => {
     }));
     open('/weblogs/alpha/entries/new');
     await screen.findByLabelText('Category');
+    typeInEditor('Text');
     await userEvent.type(titleField(), 'Uncategorised');
     await click('Save draft');
     await waitFor(() => { expect(lastRequest('POST')).toBeDefined(); });

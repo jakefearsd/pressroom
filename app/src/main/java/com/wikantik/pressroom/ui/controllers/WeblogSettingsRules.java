@@ -26,7 +26,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.validator.routines.EmailValidator;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.WeblogManager;
@@ -149,8 +148,7 @@ public final class WeblogSettingsRules {
                     "timeZone must be a time zone id, for example Europe/Berlin.", Reason.TIME_ZONE_INVALID));
         }
         String email = StringUtils.trimToNull(bean.getEmailAddress());
-        if (email != null && (email.length() > MAX_TEXT
-                || !EmailValidator.getInstance().isValid(email))) {
+        if (email != null && (email.length() > MAX_TEXT || !BusinessRules.isEmail(email))) {
             found.add(simple("emailAddress", "personForm.error.email",
                     "emailAddress must be an email address, for example owner@example.com.", Reason.EMAIL_INVALID));
         }

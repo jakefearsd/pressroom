@@ -167,11 +167,15 @@ describe('Frame', () => {
     expect(rail().querySelector('.rail-status-dot')).toBeNull();
   });
 
-  it('answers an unknown weblog with the problem detail and falls back to the handle', async () => {
+  it('answers an unknown weblog as an unknown page, once, with the way back and no menu for a blog that is not there', async () => {
     me = { ...me, globalAdmin: true, weblogs: [] };
-    renderRoutes(appRoutes, '/weblogs/ghost', { boot: adminBoot });
-    expect(await screen.findByText('No such weblog.')).toBeInTheDocument();
-    expect(screen.getAllByText('ghost').length).toBeGreaterThan(0);
+    renderRoutes(appRoutes, '/weblogs/ghost/entries', { boot: adminBoot });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByText('That page does not exist.').closest('.empty-state')).not.toBeNull();
+    expect(screen.queryByText('No such weblog.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(groups()).toEqual([]);
+    expect(within(rail()).queryByText('ghost')).toBeNull();
   });
 
   it('marks the entry whose React route is active, and links migrated screens client-side', async () => {
@@ -187,8 +191,12 @@ describe('Frame', () => {
   });
 
   it('shows a 404 inside the frame', async () => {
-    renderRoutes(appRoutes, '/nowhere', { boot: editorBoot });
+    const { router } = renderRoutes(appRoutes, '/nowhere', { boot: editorBoot });
     expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Page not found');
+    expect(document.title).toContain('Page not found');
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Main menu' }));
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('shows a failed meta call as an error banner, but leaves a 401 to the session-expired bar', async () => {

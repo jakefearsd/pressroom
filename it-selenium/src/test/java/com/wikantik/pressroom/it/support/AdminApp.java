@@ -102,7 +102,7 @@ public final class AdminApp {
         return $(".editor-btnrow .btn-primary");
     }
 
-    /** Save draft or Unpublish: the rail's secondary button. */
+    /** Save draft, Unpublish or Unschedule: the rail's secondary button. */
     public static SelenideElement saveDraftButton() {
         return $(".editor-btnrow .btn-secondary");
     }

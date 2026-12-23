@@ -91,6 +91,7 @@ class RuleProblemsTest {
         everythingWrong.setLocale("xx_YY");
         everythingWrong.setTimeZone("Mars/Olympus_Mons");
         found.addAll(WeblogCreationRules.check(everythingWrong, context));
+        found.add(WeblogCreationRules.emailProblem("not an address", user));
         for (String handle : List.of("my blog", "api", "taken", "about")) {
             CreateWeblogBean bean = new CreateWeblogBean();
             bean.setHandle(handle);

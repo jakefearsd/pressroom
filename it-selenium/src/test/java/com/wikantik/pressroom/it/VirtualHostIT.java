@@ -609,7 +609,7 @@ class VirtualHostIT extends PressroomIT {
         openPath("/pressroom-ui/app/weblogs/new");
         $("#name").should(visible).setValue("VHost IT " + handle);
         $("#handle").setValue(handle);
-        $("#emailAddress").setValue(handle + "@example.invalid");
+        $("#emailAddress").setValue(handle + "@example.com");
         $("select[name='theme']").selectOptionByValue("journal");
         $("button[type='submit']").click();
 

@@ -78,6 +78,7 @@ describe('RemoveWeblog', () => {
     who = me();
     server.use(http.get(`${API}/weblogs/alpha`, () => problem('weblog.notFound', 'No such weblog.', undefined, 404)));
     renderRoutes(appRoutes, '/weblogs/alpha/remove', { boot: editorBoot });
-    expect((await screen.findAllByText('No such weblog.')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('That page does not exist.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove weblog' })).toBeNull();
   });
 });

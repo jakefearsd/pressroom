@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, useNavigate } from 'react-router';
 import { flashState } from '../../session/flash';
@@ -9,6 +9,8 @@ import { PasswordField } from '../../components/PasswordFields';
 import { LoadingLine, retryFailed, stillLoading } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
+import { FieldFeedback, FormProblem } from '../../forms/FormProblem';
+import { requiredProblem } from '../../forms/formWords';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT, type Translate } from '../../i18n/messages';
@@ -17,11 +19,14 @@ import { useProfile } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
 import { browserStorage, countsMyVisits, setCountMyVisits } from '../../lib/staffDevice';
 import { ConnectedSignIn, SignInResult } from './ConnectedSignIn';
+import { inPersonWords } from './problemText';
 import { invalidateMe, invalidateProfile } from '../../api/invalidate';
 
 /** Request field -> control id (the JSP's). */
 const CONTROL: Record<string, string> = { newPassword: 'passwordText' };
 const controlId = (field: string) => CONTROL[field] ?? field;
+/** The fields whose refusal is said beside their control: all this form has. */
+const EXPLAINED: ReadonlySet<string> = new Set(['screenName', 'fullName', 'emailAddress', 'currentPassword', 'newPassword', 'passwordConfirm', 'locale', 'timeZone']);
 
 /** A wrong current password sits on its field in the JSP's words; the SSO refusal is the JSP's too. */
 function profileProblem(error: unknown, t: Translate): unknown {
@@ -32,7 +37,7 @@ function profileProblem(error: unknown, t: Translate): unknown {
     return new ApiError(error.status, error.code, '', [{ field: 'currentPassword', message: t('yourProfile.error.currentPassword') }]);
   }
   return error.code === 'user.ssoBound'
-    ? new ApiError(error.status, error.code, t('userSettings.error.ssoPassword'), error.fieldErrors) : error;
+    ? new ApiError(error.status, error.code, t('userSettings.error.ssoPassword'), error.fieldErrors) : inPersonWords(error, t);
 }
 
 /** Your profile (Profile.jsp): name, email, password, locale and time zone of the signed-in account. */
@@ -70,7 +75,8 @@ function ProfileForm({ profile, options }: {
   });
   const [baseline] = useState(() => JSON.stringify(form));
   const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
-  const [mismatch, setMismatch] = useState<ApiError | undefined>(undefined);
+  // What the form refuses by itself, before a call: a missing field, or passwords that differ.
+  const [unready, setUnready] = useState<ApiError | null>(null);
   const save = useAction(async () => {
     // The call a person can get wrong (the current password) goes first: a refusal then leaves the profile as it was.
     if (form.passwordText !== '') {
@@ -83,16 +89,24 @@ function ProfileForm({ profile, options }: {
     await invalidateProfile(queries);
     await invalidateMe(queries);
   });
-  const error = mismatch ?? profileProblem(save.error, t);
+  const error = useMemo(() => unready ?? profileProblem(save.error, t), [unready, save.error, t]);
   const fields = useFieldErrors(error, controlId);
   const set = (key: keyof typeof form, value: string) => { setForm((f) => ({ ...f, [key]: value })); };
 
   const submit = async () => {
     if (form.passwordText !== '' && form.passwordText !== form.passwordConfirm) {
-      setMismatch(new ApiError(400, 'client.passwordsNotSame', '', [{ field: 'passwordConfirm', message: t('yourProfile.passwordsNotSame') }]));
+      setUnready(new ApiError(400, 'client.passwordsNotSame', '', [{ field: 'passwordConfirm', message: t('yourProfile.passwordsNotSame') }]));
       return;
     }
-    setMismatch(undefined);
+    const missing = requiredProblem(t, [
+      ['screenName', t('userSettings.screenname'), form.screenName],
+      ['fullName', t('userSettings.fullname'), form.fullName],
+      ['emailAddress', t('userSettings.email'), form.emailAddress]
+    ]);
+    setUnready(missing);
+    if (missing !== null) {
+      return;
+    }
     if ((await save.run()).ok) {
       // The JSP redirected to the main menu (now the app home) with its "changes saved" message.
       leave.allowNext();
@@ -105,8 +119,9 @@ function ProfileForm({ profile, options }: {
       <label className="col-sm-3 col-form-label" htmlFor={field}>{label}</label>
       <div className="col-sm-9">
         <input type="text" {...fields.props(field, 'form-control')} name={field} maxLength={extra.max} value={form[field]}
-               {...(extra.autoFocus === true ? { autoFocus: true } : {})}
+               {...(extra.autoFocus === true ? { autoFocus: true } : {})} {...fields.describedBy(field)}
                onChange={(event) => { set(field, event.target.value); }} />
+        <FieldFeedback id={field} message={fields.message(field)} />
       </div>
     </div>
   );
@@ -114,9 +129,9 @@ function ProfileForm({ profile, options }: {
   return (
     <>
       {leave.dialog}
-      <ProblemBanner error={error} />
+      <FormProblem error={error} controls={(field) => EXPLAINED.has(field)} />
       <p className="subtitle">{t('yourProfile.subtitle')}</p>
-      <form className="form-stacked" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <form className="form-stacked" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <div className="row mb-3">
           <label className="col-sm-3 col-form-label" htmlFor="userName">{t('userSettings.username')}</label>
           <div className="col-sm-9">
@@ -134,7 +149,7 @@ function ProfileForm({ profile, options }: {
           <label className="col-sm-3 col-form-label" htmlFor="currentPassword">{t('yourProfile.currentPassword')}</label>
           <div className="col-sm-9">
             <PasswordField id="currentPassword" value={form.currentPassword} autoComplete="current-password"
-                           invalid={fields.invalid('currentPassword')} onChange={(v) => { set('currentPassword', v); }} />
+                           problem={fields.message('currentPassword')} onChange={(v) => { set('currentPassword', v); }} />
             <div className="form-text" id="currentPasswordTip">{t('yourProfile.currentPassword.tip')}</div>
           </div>
         </div>
@@ -142,14 +157,14 @@ function ProfileForm({ profile, options }: {
           <label className="col-sm-3 col-form-label" htmlFor="passwordText">{t('userSettings.password')}</label>
           <div className="col-sm-9">
             <PasswordField id="passwordText" value={form.passwordText} autoComplete="new-password"
-                           invalid={fields.invalid('newPassword')} onChange={(v) => { set('passwordText', v); }} />
+                           problem={fields.message('newPassword')} onChange={(v) => { set('passwordText', v); }} />
           </div>
         </div>
         <div className="row mb-3">
           <label className="col-sm-3 col-form-label" htmlFor="passwordConfirm">{t('userSettings.passwordConfirm')}</label>
           <div className="col-sm-9">
             <PasswordField id="passwordConfirm" value={form.passwordConfirm} autoComplete="new-password"
-                           matchWith={form.passwordText} invalid={fields.invalid('passwordConfirm')}
+                           matchWith={form.passwordText} problem={fields.message('passwordConfirm')}
                            onChange={(v) => { set('passwordConfirm', v); }} />
           </div>
         </div>
@@ -163,6 +178,7 @@ function ProfileForm({ profile, options }: {
                     onChange={(event) => { set('locale', event.target.value); }}>
               {options.locales.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
+            <FieldFeedback id="locale" message={fields.message('locale')} />
           </div>
         </div>
         <div className="row mb-3">
@@ -172,6 +188,7 @@ function ProfileForm({ profile, options }: {
                     onChange={(event) => { set('timeZone', event.target.value); }}>
               {options.timeZones.map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
+            <FieldFeedback id="timeZone" message={fields.message('timeZone')} />
           </div>
         </div>
 

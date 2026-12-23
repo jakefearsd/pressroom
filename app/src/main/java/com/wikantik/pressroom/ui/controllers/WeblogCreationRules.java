@@ -73,7 +73,8 @@ public final class WeblogCreationRules {
     /** What a {@link Violation} means, for the API's problem code. */
     public enum Reason {
         CREATION_DISABLED, ONE_BLOG_LIMIT, REQUIRED, TOO_LONG, THEME_NOT_OFFERED, LOCALE_INVALID,
-        TIME_ZONE_INVALID, HANDLE_INVALID, HANDLE_RESERVED, HANDLE_IN_USE, HANDLE_HELD_BY_SITE_PAGE
+        TIME_ZONE_INVALID, HANDLE_INVALID, HANDLE_RESERVED, HANDLE_IN_USE, HANDLE_HELD_BY_SITE_PAGE,
+        EMAIL_INVALID
     }
 
     /** The site's settings and managers the rules consult. */
@@ -154,6 +155,23 @@ public final class WeblogCreationRules {
         return found;
     }
 
+    /**
+     * The refusal of the address a creator gives for the weblog, or null: held to the settings screen's rule
+     * ({@link BusinessRules#isEmail}), or a typo is stored and readers' messages go nowhere. Blank gives none, and the
+     * person's own address, which stands in for it, is not judged: they could not create a weblog at all. An agent's
+     * own is no mailbox.
+     */
+    public static Violation emailProblem(String given, User user) {
+        String email = StringUtils.trimToNull(given);
+        boolean own = !user.isAgent() && email != null && email.equals(user.getEmailAddress());
+        if (email == null || own || BusinessRules.isEmail(email)) {
+            return null;
+        }
+        return new Violation("emailAddress", "personForm.error.email",
+                "emailAddress must be an email address, for example owner@example.com.", 400,
+                Reason.EMAIL_INVALID, List.of());
+    }
+
     /** A text field over {@link #MAX_TEXT}; {@code label} is the name its message gives it. */
     private static Violation tooLong(String field, String label) {
         return new Violation(field, "createWeblog.error.tooLong",
@@ -222,7 +240,7 @@ public final class WeblogCreationRules {
     public static Weblog create(CreateWeblogBean bean, User user, WeblogManager weblogs)
             throws WebloggerException {
         Weblog weblog = new Weblog(bean.getHandle(), user.getUserName(), bean.getName().trim(),
-                bean.getDescription(), bean.getEmailAddress(), bean.getTheme(),
+                bean.getDescription(), StringUtils.trim(bean.getEmailAddress()), bean.getTheme(),
                 bean.getLocale(), bean.getTimeZone());
         weblog.setCopyright(StringUtils.trimToNull(bean.getCopyright()));
         weblogs.addWeblog(weblog);

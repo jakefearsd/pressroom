@@ -12,11 +12,26 @@ are configured. With today's settings the sign-in works as before.
   That page goes through the staff sign-in and comes back. The admin area then stays open for up to 10 hours.
 - The password goes on working for everyone who has one, also while Keycloak is down.
 - Taking the administrator role from an account, or giving it, affects sessions opened through a provider at once.
+- After a save, the message is brought into view, wherever the page was scrolled.
+- A form names each missing or refused field by its label, once, beside the field. Creating a user, Profile, a new entry
+  or page and the Add redirect dialog check for missing fields before anything is sent.
+- A new screen opens at its top, and Back returns to where the list was. Changing a filter does not move the page.
+- An address of a blog that does not exist shows one "Page not found" page with a link to the main menu.
+- Members: adding someone says "added as Author", and doing it for someone already on the list says their new level.
+  Leaving with unsaved changes asks first, removing lists the names, and the Username box says which name it wants.
+- A new user starts with the language of the page you are on, not the first language of the list.
+- Create weblog refuses an email address that is not valid.
 
 ## Authors
 
 - An author with a password can connect the reader sign-in in Profile, once Keycloak is set up. A reader account that
   already uses that sign-in is merged: its comments, saves, follows and reading history move to the author's account.
+- Ctrl+S no longer takes a scheduled post off the schedule, or a post out of review. A scheduled post has the buttons
+  Update and Unschedule.
+- Unpublish says that readers can no longer see the post.
+- Publishing several entries says how many were published and how many are only scheduled.
+- The main menu links to Entries on the blogs you own too.
+- The box that pins a post across the site is now called "Pin to the top of the site-wide list".
 - Before a sign-in is disconnected, Profile says whether another one goes with it.
 - Disconnecting a sign-in ends what it opened: other sessions signed in through it have a reader's rights from then on.
 
@@ -33,6 +48,7 @@ are configured. With today's settings the sign-in works as before.
 
 - `GET` and `POST /api/v1/me/sign-ins` and `DELETE /api/v1/me/sign-ins/{kind}`, for a session signed in with a password.
 - A session limited to a reader's rights gets a 401 with the code `session.limited`.
+- `POST /api/v1/weblogs` refuses an `emailAddress` that is not valid with a 400, code `email.invalid`, as `PATCH` does.
 
 ## Operations
 

@@ -185,6 +185,41 @@ class WeblogCreateApiTest {
         assertEquals("desk@example.com", added.getValue().getEmailAddress());
     }
 
+    private String storedAddress(String json, User creator) throws Exception {
+        send(json, true, creator, "").andExpect(status().isCreated());
+        ArgumentCaptor<Weblog> added = ArgumentCaptor.forClass(Weblog.class);
+        verify(weblogManager).addWeblog(added.capture());
+        return added.getValue().getEmailAddress();
+    }
+
+    private static String withAddress(String address) {
+        return "{\"handle\":\"travels\",\"name\":\"Travels\",\"theme\":\"journal\",\"emailAddress\":\"" + address + "\"}";
+    }
+
+    @Test
+    void anAddressThatIsNoneCreatesNothing() throws Exception {
+        send(withAddress("not-an-address"), true)
+                .andExpect(status().isBadRequest())
+                .andExpect(errorFieldIs("emailAddress"));
+        send(withAddress("bot1@agents.invalid"), true, agent(), "")
+                .andExpect(status().isBadRequest())
+                .andExpect(errorFieldIs("emailAddress"));
+        verify(weblogManager, never()).addWeblog(any());
+    }
+
+    @Test
+    void aGivenAddressIsStoredTrimmed() throws Exception {
+        assertEquals("desk@example.com", storedAddress(withAddress(" desk@example.com "), jake()));
+    }
+
+    /** Characterisation: passed before the rule. The form sends back the account's own address it was filled with. */
+    @Test
+    void aPersonsOwnAddressIsNotJudgedAgain() throws Exception {
+        User local = jake();
+        local.setEmailAddress("jake@localhost");
+        assertEquals("jake@localhost", storedAddress(withAddress("jake@localhost"), local));
+    }
+
     @Test
     void aReservedHandleIsA400() throws Exception {
         ResultActions result = send("{\"handle\":\"API\",\"name\":\"x\",\"theme\":\"journal\"}", true)

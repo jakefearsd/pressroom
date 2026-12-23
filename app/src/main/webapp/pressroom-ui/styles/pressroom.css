@@ -2452,6 +2452,28 @@ span.button {
     --bs-alert-color: var(--ink);
 }
 
+/* Bootstrap draws the cross in black and turns it white only under its own
+   data-bs-theme="dark", which the admin does not set: it follows the system. */
+@media (prefers-color-scheme: dark) {
+    .btn-close {
+        filter: invert(1) grayscale(100%) brightness(200%);
+    }
+}
+
+/* A success line whose own place is scrolled out of sight (lib/reveal,
+   usePinned): it shows at the top of the window for its ten seconds, over the
+   sticky bars (20) and under Bootstrap's dialogs (1055). */
+.alert-pinned {
+    position: fixed;
+    z-index: 1030;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(36rem, calc(100vw - 32px));
+    margin: 0;
+}
+
 /* Flash messages render as a list even when there is only one of them, so
    the markup is the same shape whether one thing or five things happened.
    Bullets would read as a checklist rather than a confirmation. Moved here

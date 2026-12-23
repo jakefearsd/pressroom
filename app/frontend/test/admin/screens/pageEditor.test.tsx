@@ -55,7 +55,7 @@ describe('PageEditor: a new page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Edit page' })).toBeInTheDocument();
   });
 
-  it('puts a refused field on the field, focused, with the message in the banner', async () => {
+  it('puts a refused field on the field, focused, with its message beside it and the others in the banner', async () => {
     server.use(writing('post', '/weblogs/alpha/pages', () => problem(400, 'invalid.request', 'The page was not saved.', [
       { field: 'slug', message: 'That address is reserved. Choose another slug.', code: 'slug.reserved' },
       { field: 'canonicalUrl', message: 'Must be an absolute http(s) URL.' }])));
@@ -64,7 +64,10 @@ describe('PageEditor: a new page', () => {
     await user.type(input('page_bean_title'), 'Admin');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const banner = await screen.findByRole('alert');
-    expect(banner).toHaveTextContent('That address is reserved. Choose another slug.');
+    expect(banner).toHaveTextContent('The page was not saved.');
+    expect(banner).toHaveTextContent('Must be an absolute http(s) URL.');
+    expect(banner).not.toHaveTextContent('That address is reserved');
+    expect(screen.getByText('That address is reserved. Choose another slug.')).toHaveAttribute('id', 'page_bean_slug-error');
     expect(input('page_bean_slug')).toHaveClass('is-invalid');
     expect(input('page_bean_slug')).toHaveAttribute('aria-invalid', 'true');
     expect(input('page_bean_slug')).toHaveFocus();
@@ -72,6 +75,16 @@ describe('PageEditor: a new page', () => {
     expect(input('page_bean_title')).not.toHaveAttribute('aria-invalid');
     // Nothing was lost: the author's title is still there.
     expect(input('page_bean_title')).toHaveValue('Admin');
+  });
+
+  it('says a missing title beside the title and sends nothing', async () => {
+    const { user } = await open('/weblogs/alpha/pages/new');
+    await screen.findByLabelText('Title');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Title is a required field')).toHaveAttribute('id', 'page_bean_title-error');
+    expect(input('page_bean_title')).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it('creates a strand with its parts in a second step, and hides the whole panel for the site space', async () => {

@@ -8,8 +8,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDateTime } from '../components/DateTime';
 import { CSRF_INVALID, ProblemBanner, SUCCESS_DISMISS_MS } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
-import { CONTROL_IDS, OrganizeBox, PublishBox, SEO_FIELDS, SeoDrawer, type Setter } from '../editor/EntryRail';
-import { buildWrite, emptyForm, formFromEntry, type EntryForm, type EntryView } from '../editor/entryForm';
+import { CONTROL_IDS, OrganizeBox, PublishBox, saysBeside, SEO_FIELDS, SeoDrawer, type Setter } from '../editor/EntryRail';
+import { buildWrite, emptyForm, formFromEntry, isLive, shortcutIntent, type EntryForm, type EntryView, type SaveIntent } from '../editor/entryForm';
 import { EditorSurface, type SaveState } from '../editor/EditorSurface';
 import type { EditorHandle } from '../editor/CodeMirrorField';
 import { insertChosenMedia, mediaInsertText } from '../editor/mediaInsert';
@@ -25,6 +25,8 @@ import { Markup, markupArg } from '../components/Markup';
 import { useLatest } from '../editor/useLatest';
 import { useCategories } from '../api/listQueries';
 import { entryKey, useCommentCounts, useEntry, useRevisions, useStrands } from '../editor/queries';
+import { FieldFeedback } from '../forms/FormProblem';
+import { inFormWords, requiredProblem } from '../forms/formWords';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT, type Translate } from '../i18n/messages';
@@ -34,10 +36,12 @@ import { flashState } from '../session/flash';
 import { SessionExpiryBar } from '../session/SessionExpiryBar';
 import { invalidateEntries, invalidateEntryRevisions } from '../api/invalidate';
 import { LoadingLine, retryFailed } from '../components/QueryBoundary';
+import { usePinned } from '../lib/reveal';
 
 
 type Notice =
-  | { kind: 'saved'; status: string }
+  /** `was` is the state before the save, when it says more than the state after it. */
+  | { kind: 'saved'; status: string; was?: string }
   | { kind: 'restored' | 'kept' | 'unkept' | 'newsletter' | 'loadedTheirs' };
 
 /** What the route state may carry in: a just-created entry's save notice (the list's Duplicate sends `{message}`, shown by the frame). */
@@ -149,8 +153,9 @@ function noticeText(notice: Notice, t: Translate, server: EntryView | undefined,
       switch (notice.status) {
         case 'PUBLISHED': return t('weblogEdit.publishedEntry', server?.permalink ?? '');
         case 'SCHEDULED': return t('weblogEdit.scheduledEntry', server?.pubTime === undefined ? '' : formatDateTime(server.pubTime, tz));
-        case 'PENDING': return t('weblogEdit.submittedForReview');
-        default: return t('weblogEdit.draftSaved');
+        case 'PENDING': return t(notice.was === 'PENDING' ? 'generic.changes.saved' : 'weblogEdit.submittedForReview');
+        default: return t(notice.was === 'PUBLISHED' ? 'weblogEdit.unpublished.notice'
+          : notice.was === 'SCHEDULED' ? 'weblogEdit.unscheduled.notice' : 'weblogEdit.draftSaved');
       }
     case 'restored': return t('weblogEdit.revisionRestored');
     case 'kept': return t('weblogEdit.revisionKept');
@@ -163,6 +168,8 @@ function noticeText(notice: Notice, t: Translate, server: EntryView | undefined,
 /** The success banner (tiles/messages.jsp's #messages) for text that carries a link; it dismisses itself after 10 seconds. */
 function SuccessNotice({ text }: { text: string }) {
   const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  usePinned(box, true);
   const [closed, setClosed] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => { setClosed(true); }, SUCCESS_DISMISS_MS);
@@ -172,12 +179,15 @@ function SuccessNotice({ text }: { text: string }) {
     return null;
   }
   return (
-    <div id="messages" className="alert alert-success alert-dismissible fade show" role="status" aria-live="polite">
+    <div ref={box} id="messages" className="alert alert-success alert-dismissible fade show" role="status" aria-live="polite">
       <button type="button" className="btn-close" aria-label={t('generic.close')} onClick={() => { setClosed(true); }} />
       <ul><li><Markup text={text} /></li></ul>
     </div>
   );
 }
+
+/** What the writing guide says Ctrl+S does. */
+const SAVE_KEY_DOES = { update: 'weblogEdit.update', draft: 'weblogEdit.save', publish: 'weblogEdit.submitForReview', keep: 'generic.save' } as const;
 
 const SEO_SET: ReadonlySet<string> = new Set(SEO_FIELDS);
 const idFor = (field: string) => CONTROL_IDS[field] ?? field;
@@ -247,7 +257,8 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const counts = useCommentCounts(handle, entryId, weblog.commentsEnabled === true && canPublish);
 
   const status = server?.status ?? 'UNSAVED';
-  const live = canPublish && status === 'PUBLISHED';
+  const live = canPublish && isLive(status);
+  const onSaveKey = shortcutIntent(status, canPublish);
 
   /** Runs one server action: clears the last problem, shows a new one in place, and keeps unsaved text safe on a 401. */
   const running = useRef(false);
@@ -266,7 +277,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     try {
       await action();
     } catch (failure) {
-      setError(failure);
+      setError(inFormWords(failure, t, { title: t('weblogEdit.title'), text: t('weblogEdit.content') }));
       setFailedSave(kind === 'save');
       if (failure instanceof ApiError && (failure.status === 401 || failure.code === CSRF_INVALID)) {
         keeper.flush();
@@ -304,16 +315,40 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   const refreshEntries = () => { void invalidateEntries(queries, handle); };
 
   // A save refused because the text changed elsewhere: its intent is kept so Save mine anyway repeats it.
-  const lastIntent = useRef<'draft' | 'publish'>(server !== undefined && server.status !== 'DRAFT' ? 'publish' : 'draft');
+  const lastIntent = useRef<SaveIntent>(onSaveKey);
+  /** What the form can refuse by itself, in its own words: a new entry's missing title or text, a schedule without a time. */
+  const unreadyProblem = (intent: SaveIntent): ApiError | null => {
+    if (server === undefined) {
+      return requiredProblem(t, [['title', t('weblogEdit.title'), form.title], ['text', t('weblogEdit.content'), form.text]]);
+    }
+    // An emptied time means "now" to the server: Update on a scheduled post would send it out at once.
+    return status === 'SCHEDULED' && intent === 'publish' && form.pubTime === ''
+      ? new ApiError(400, 'pubTime.requiredForScheduled', '', [{ field: 'pubTime', message: t('weblogEdit.pubTime.scheduledNeedsTime') }]) : null;
+  };
   // `overwriteHash` is the stored text's hash from a conflict: sending it makes this write the one that wins.
-  const save = (intent: 'draft' | 'publish', overwriteHash?: string) => run(async () => {
+  const save = (intent: SaveIntent, overwriteHash?: string) => {
+    const unready = unreadyProblem(intent);
+    if (unready !== null) {
+      setNotice(null);
+      setFailedSave(false);
+      setError(unready);
+      return Promise.resolve();
+    }
+    return send(intent, overwriteHash);
+  };
+  const send = (intent: SaveIntent, overwriteHash?: string) => run(async () => {
     lastIntent.current = intent;
     const sentForm = form;
     // An overwrite diffs against the stored copy as it is now, so a field the author emptied is cleared even if it was gained elsewhere.
     const original = overwriteHash !== undefined && server !== undefined
       ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))
       : server;
-    const body = buildWrite(form, { isNew: server === undefined, intent, canPublish, siteAdmin, tz, now: Date.now(),
+    // Someone else published it (or took it back) meanwhile, and this save only meant to keep the state it was in: theirs stands.
+    const theirState = server !== undefined && original !== undefined && original.status !== server.status
+      && intent === shortcutIntent(status, canPublish);
+    const mine = theirState && form.pubTime === formFromEntry(server, tz).pubTime
+      ? { ...form, pubTime: formFromEntry(original, tz).pubTime } : form;
+    const body = buildWrite(mine, { isNew: server === undefined, intent: theirState ? 'keep' : intent, canPublish, siteAdmin, tz, now: Date.now(),
       ...(original === undefined ? {} : { original }) });
     if (overwriteHash !== undefined) {
       body.expectedContentHash = overwriteHash;
@@ -335,7 +370,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     const updated = await call(api.PATCH('/v1/weblogs/{handle}/entries/{id}', {
       params: { path: { handle, id: server.id ?? '' } }, body
     }));
-    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT' }, sentForm);
+    adopt(updated, { kind: 'saved', status: updated.status ?? 'DRAFT', was: status }, sentForm);
     refreshEntries();
   }, 'save');
 
@@ -396,7 +431,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
   };
 
   const saveRef = useLatest(save);
-  const onShortcutSave = useCallback(() => { void saveRef.current(live ? 'publish' : 'draft'); }, [live, saveRef]);
+  const onShortcutSave = useCallback(() => { void saveRef.current(onSaveKey); }, [onSaveKey, saveRef]);
   const onShortcutPublish = useCallback(() => { void saveRef.current('publish'); }, [saveRef]);
 
   const choose = (media: MediaChoice) => {
@@ -448,14 +483,14 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
       <p className="subtitle"><Markup text={t(server === undefined ? 'weblogEdit.subtitle.newEntry' : 'weblogEdit.subtitle.editEntry', markupArg(handle))} /></p>
       {noticeBanner}
       <SessionExpiryBar />
-      <EditorConflict error={error} code="entry.changed" saveRefused={failedSave} busy={busy}
+      <EditorConflict error={error} code="entry.changed" saveRefused={failedSave} busy={busy} saysBeside={saysBeside}
                       onLoadTheirs={() => { void loadTheirs(); }} compare={compareTheirs}
                       onOverwrite={(hash) => { void save(lastIntent.current, hash); }} />
       <EditorShell formId="entry" formProps={{ method: 'post' }} session={session}
                    onRestoreDraft={(text) => { setForm(parseDraft(text, form)); }}
                    onSubmit={(e) => { e.preventDefault(); }}
         main={<>
-          <textarea ref={titleBox} {...errors.props('title', 'editor-title')} name="bean.title" rows={1} maxLength={255}
+          <textarea ref={titleBox} {...errors.props('title', 'editor-title')} {...errors.describedBy('title')} name="bean.title" rows={1} maxLength={255}
                     autoFocus placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')}
                     value={form.title}
                     onChange={(e) => { set('title', e.target.value.replace(/\s*[\r\n]+\s*/g, ' ')); }}
@@ -465,6 +500,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
                         editor.current?.focus();
                       }
                     }} />
+          <FieldFeedback id={idFor('title')} message={errors.message('title')} />
           {server === undefined ? null : (
             <p className="editor-permalink" title={t('weblogEdit.permaLink')} role="status" aria-live="polite">
               {status === 'PUBLISHED' ? (
@@ -481,9 +517,10 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
             </p>
           )}
           <SummaryField form={form} set={set} />
+          <FieldFeedback id={idFor('text')} message={errors.message('text')} />
           <EditorSurface editorRef={editor} handle={handle} entryId={entryId} contextPath={contextPath} text={form.text}
                          onTextChange={(text) => { set('text', text); }} saveState={saveState}
-                         primaryActionKey="weblogEdit.post" saveActionKey={live ? 'weblogEdit.update' : 'weblogEdit.save'}
+                         primaryActionKey="weblogEdit.post" saveActionKey={SAVE_KEY_DOES[live ? 'update' : onSaveKey]}
                          onSave={onShortcutSave} onPublish={onShortcutPublish}
                          onChooseMedia={() => { setChooser('insert'); }} />
         </>}

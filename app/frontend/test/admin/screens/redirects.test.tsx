@@ -78,7 +78,7 @@ describe('Redirects', () => {
     await user.type(within(dialog).getByLabelText('Old path'), '/a');
     await user.type(within(dialog).getByLabelText('New path'), '/b');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('A redirect from /a already exists.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('There is already a redirect from that path.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Old path')).toHaveAttribute('aria-invalid', 'true');
     expect(within(dialog).getByLabelText('New path')).not.toHaveAttribute('aria-invalid');
   });
@@ -95,17 +95,22 @@ describe('Redirects', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => { expect(within(dialog).getByLabelText('New path')).toHaveAttribute('aria-invalid', 'true'); });
     expect(within(dialog).getByLabelText('Old path')).not.toHaveAttribute('aria-invalid');
+    expect(within(dialog).getByText(/^A path starts with \//)).toHaveAttribute('id', 'redirect_target-error');
+    expect(document.getElementById('feedback-area-add')).toBeNull();
   });
 
-  it('marks the target field for a refusal that names a field', async () => {
+  it('says a missing path beside its field, in the form\'s words, without asking the server', async () => {
     const user = userEvent.setup();
-    server.use(http.post(`${BLOG}/redirects`, () => problem(400, 'field.required', 'target is required', [{ field: 'target', message: 'target is required' }])));
+    let asked = 0;
+    server.use(http.post(`${BLOG}/redirects`, () => { asked++; return problem(400, 'field.required', 'target is required', [{ field: 'target', message: 'target is required' }]); }));
     show();
     await user.click(await screen.findByRole('button', { name: 'Add redirect' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Old path'), '/a');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => { expect(within(dialog).getByLabelText('New path')).toHaveAttribute('aria-invalid', 'true'); });
+    expect(within(dialog).getByText('New path is a required field')).toBeInTheDocument();
+    expect(asked).toBe(0);
   });
 
   it('removes a rule only after confirmation', async () => {

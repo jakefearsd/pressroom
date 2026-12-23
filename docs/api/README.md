@@ -2729,7 +2729,8 @@ When the site turns creation off, or allows one weblog per user and the caller
 has one, the answer is 403. `handle`, `name` and `theme` are required;
 `tagline`, `copyright` (plain text, at most 255 characters), `emailAddress`,
 `locale` and `timeZone` are optional, and an omitted
-`emailAddress`, `locale` or `timeZone` is the caller's own. A handle that is
+`emailAddress`, `locale` or `timeZone` is the caller's own. An `emailAddress`
+that is not a valid address is a 400 `email.invalid`, as it is on `PATCH`. A handle that is
 reserved for the site's own pages (`api`, `page`, `search` and the like) is a
 400, a handle already taken is a 409, and `frontpage` (the site-wide
 aggregator theme) is refused like any theme that is not enabled: the 400 lists

@@ -264,7 +264,7 @@ class PageIT extends PressroomIT {
         // The API refuses the save with a 409 (the address is held): declared, so the health check stays on.
         BrowserHealth.current().expectRefusal("/pages");
         $("#pageSaveButton").click();
-        $("#errors").shouldHave(text("trash"));
+        $("#page_bean_slug-error").shouldHave(text("trash"));
         BrowserHealth.current().settle();
 
         // Restore: back on the Pages list, as a draft, still not served.

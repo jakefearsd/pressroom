@@ -198,7 +198,7 @@ function ImportForm({ handle, dir, directories, onFolder, onImported, blocked }:
         <div className="col-sm-9">
           <input type="text" inputMode="url" autoComplete="off" name="url" {...fields.props('url', 'form-control')} required value={url}
                  onChange={(e) => { setUrl(e.target.value); }} />
-          <FieldFeedback message={fields.message('url')} />
+          <FieldFeedback id={IMPORT_IDS['url'] ?? 'url'} message={fields.message('url')} />
         </div>
       </div>
       <div className="row mb-3">
@@ -206,7 +206,7 @@ function ImportForm({ handle, dir, directories, onFolder, onImported, blocked }:
         <div className="col-sm-9">
           <input type="text" name="name" {...fields.props('name', 'form-control')} maxLength={255} value={name}
                  onChange={(e) => { setName(e.target.value); }} />
-          <FieldFeedback message={fields.message('name')} />
+          <FieldFeedback id={IMPORT_IDS['name'] ?? 'name'} message={fields.message('name')} />
         </div>
       </div>
       <div className="row mb-3">
@@ -216,7 +216,7 @@ function ImportForm({ handle, dir, directories, onFolder, onImported, blocked }:
                   onChange={(e) => { onFolder(e.target.value); }}>
             {directories.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
-          <FieldFeedback message={fields.message('directoryId')} />
+          <FieldFeedback id={IMPORT_IDS['directoryId'] ?? 'directoryId'} message={fields.message('directoryId')} />
         </div>
       </div>
       <button type="submit" className="btn btn-secondary" disabled={url.trim() === '' || importing.pending || guard.busy || blocked}>

@@ -112,12 +112,12 @@ class ErrorCasesIT extends PressroomIT {
         openPath(CREATE_WEBLOG);
         $("#name").should(visible).setValue("Clashing Blog");
         $("#handle").setValue(WEBLOG_HANDLE);
-        $("#emailAddress").setValue("clash@example.invalid");
+        $("#emailAddress").setValue("clash@example.com");
         BrowserHealth.current().expectRefusal("/api/v1/weblogs");
         $("button[type='submit']").click();
 
-        // The React screen refuses in place: the error banner, no success message.
-        $("#errors").should(exist);
+        // The React screen refuses in place: the message under the field, no success message.
+        $("#handle-error").should(exist);
         // Outcome, not page shape: a refusal may render errors or bounce, but
         // it must never report success.
         assertFalse($$("#messages").size() > 0,
@@ -135,10 +135,10 @@ class ErrorCasesIT extends PressroomIT {
         $("input[name='bean.password']").setValue("some-password");
         $("input[name='bean.emailAddress']").setValue("impostor@example.com");
         // The React form saves through the API: the refusal is the answer the screen shows in place, so
-        // wait for it (an error banner), not for a navigation that never comes.
+        // wait for it (the message under the field), not for a navigation that never comes.
         BrowserHealth.current().expectRefusal("/api/v1/admin/users");
         $("#save_button").click();
-        $("#errors").should(exist);
+        $("#bean_userName-error").should(exist);
         BrowserHealth.current().settle();
 
         assertFalse($$("#messages").size() > 0,
@@ -158,7 +158,7 @@ class ErrorCasesIT extends PressroomIT {
         loginAsAdmin();
         openPath(CREATE_WEBLOG);
         $("#name").should(visible).setValue("No Handle Blog");
-        $("#emailAddress").setValue("nohandle@example.invalid");
+        $("#emailAddress").setValue("nohandle@example.com");
         BrowserHealth.current().expectRefusal("/api/v1/weblogs");
         $("button[type='submit']").click();
 

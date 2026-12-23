@@ -55,6 +55,12 @@ describe('Home (the main menu)', () => {
       .toEqual(['Limited Blog', 'New entry', 'View blog']);
   });
 
+  it('gives a blog\'s own administrator the entries list: the owner holds every permission, limited included', async () => {
+    renderRoutes(appRoutes, '/', { boot: editorBoot });
+    await screen.findByText('Owner Blog');
+    expect(within(row('Owner Blog')).getByRole('link', { name: /^Entries/ })).toHaveAttribute('href', '/weblogs/own/entries');
+  });
+
   it('gives an author the entries list with its count and, when comments wait, the moderation pill', async () => {
     renderRoutes(appRoutes, '/', { boot: editorBoot });
     await screen.findByText('Author Blog');

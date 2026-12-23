@@ -28,10 +28,15 @@ export class ApiError extends Error {
     this.currentVersion = currentVersion;
   }
 
-  /** Every message a person should read: the detail, then each field's message, none twice (a one-field refusal's detail is its message). */
+  /** Whether the detail says nothing the field messages do not: the API builds it by joining them with a space. */
+  get detailRepeatsFields(): boolean {
+    return this.fieldErrors.length > 0 && this.detail === this.fieldErrors.map((e) => e.message).join(' ');
+  }
+
+  /** Every message a person should read: the detail, then each field's message, none twice. */
   get messages(): string[] {
     const fields = this.fieldErrors.map((e) => e.message).filter((m) => m !== '');
-    return [...new Set([...(this.detail === '' ? [] : [this.detail]), ...fields])];
+    return [...new Set([...(this.detail === '' || this.detailRepeatsFields ? [] : [this.detail]), ...fields])];
   }
 }
 
