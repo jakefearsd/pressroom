@@ -244,6 +244,7 @@ public final class McpToolCatalog {
             new Exclusion("POST " + W + "/entries/{id}/duplicate", "An editing-screen convenience: an agent has "
                     + "the entry's text and fields already, and entries create makes a draft from them."),
             sessionOnly("POST " + W + "/entries/{id}/send-newsletter"),
+            sessionOnly("POST " + W + "/entries/{id}/cancel-newsletter"),
             new Exclusion("POST " + W + "/media", "Multipart file upload; a tool call carries JSON. "
                     + "Use media import to add a file by URL."),
             new Exclusion("PUT " + W + "/media/{id}/content", "Multipart file replacement; a tool call carries "

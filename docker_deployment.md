@@ -970,42 +970,55 @@ use the form to test whether a given address is subscribed.
 
 ### Sending
 
-Compose and send one-off campaigns from listmonk's own console, or use the
-entry editor's **"Send as newsletter"** button — a synchronous, one-shot send
-to the weblog's configured list, stamping `newsletterSentAt` on the entry so
-it cannot be sent twice. The button needs a *second*, higher-privilege
-credential than the public subscribe endpoint above: a listmonk **API user**.
+There are three ways to mail a list: a one-off campaign written in listmonk's
+own console; the entry editor's **"Send as newsletter"** button, which mails one
+published post at once; and **"Email new posts automatically"** in a blog's
+settings, which mails each new post about an hour after it is published. A post
+is mailed once, whichever way it goes.
 
-1. In the listmonk console: **Admin → Users → + New**.
-2. Give it the **Super Admin** role (or a custom role with campaign
-   create/manage permissions) and set **Type** to *API*.
-3. Generate a token and copy both the username and the token immediately —
-   listmonk shows the token exactly once.
-4. Put both in `.env`:
+The last two need a *second* credential beside the public subscribe endpoint
+above: a listmonk **API user** that may create and start campaigns, and nothing
+else.
+
+1. In the listmonk console, make a **user role** (*Users → User roles*) with
+   the permissions `campaigns:manage` and `campaigns:send` only, and a **list
+   role** (*Users → List roles*) with *get* and *manage* on just the lists
+   Pressroom mails to. Not Super Admin: the token then opens subscribers and
+   settings too.
+2. *Users → + New*: type **API**, with those two roles. Copy the token at once;
+   listmonk shows it exactly once.
+3. Put both in Pressroom's `.env`, on the host:
 
    ```bash
    PRESSROOM_NEWSLETTER_LISTMONK_APIUSER=your-api-username
    PRESSROOM_NEWSLETTER_LISTMONK_APITOKEN=the-generated-token
    ```
 
-5. Redeploy (`./deploy.sh`). Leaving either blank disables only the "Send as newsletter"
-   button (`newsletter.notConfigured`) — the public subscribe form keeps
-   working regardless, since `ListmonkClient` checks the two credential tiers
-   (`isUnconfigured()` for subscribe, `isCampaignConfigured()` for sending)
-   independently.
+4. Redeploy (`./deploy.sh`). Leaving either blank disables sending
+   (`newsletter.notConfigured`); the public subscribe form keeps working, since
+   `ListmonkClient` checks the two credential tiers independently.
+5. In **Global Config → Newsletter emails**, fill in the postal address (it is
+   printed under every email, as the law asks of such mail) and, if answers
+   should reach you, the reply address.
 
-Sending is deliberately manual and synchronous, not queued: an editor clicks
-the button, the campaign sends in that same request, and
-`weblogentry.newsletter_sent_at` is stamped only once listmonk confirms — the
-editor who clicked IS the retry mechanism, since there is no background queue
-to retry on their behalf.
+A blog with a list can then turn on **Email new posts automatically**
+(*Settings → Newsletter*). What to expect of it:
 
-> **Not built:** triggering a campaign automatically when a post is
-> published. The per-blog list mapping and the API client both exist now
-> (above); what's still missing is a retry queue and a hook on *both* publish
-> paths (the editor's and the scheduler's — a hook on only the first silently
-> skips every scheduled post). Until that exists, publishing a post and
-> sending it as a newsletter stay two deliberate, separate acts.
+- Only posts published after it was turned on are mailed. One dated more than 24
+  hours back counts as an import and is not.
+- During the hour the post can be corrected, unpublished, or kept from being
+  mailed ("Don't email this post" in the editor). What goes out is the post as it
+  stands then. Posts from the scheduler and from agents are treated the same.
+- A send that fails is tried again after 5 minutes, 15 minutes, 1, 3 and 6
+  hours, then given up with an ERROR in the log. The editor says so, and the
+  button still works.
+- Once three of a blog's posts were mailed within 24 hours, the next is not
+  mailed automatically, so that a runaway agent cannot flood subscribers.
+- Only a signed-in person changes the setting; an API token cannot.
+- Deleting an unsent Pressroom campaign in listmonk's console leaves its post
+  unsendable: Pressroom only ever starts the campaign it made, so that nobody is
+  mailed twice. To let it make a new one, set that entry's `campaign_id` in
+  `pressroom_entry_mailing` to null.
 
 ## Reader sign-in (Google)
 

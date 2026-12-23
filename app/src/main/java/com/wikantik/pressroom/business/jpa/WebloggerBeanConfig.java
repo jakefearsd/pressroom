@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.business.jpa;
 
+import java.time.InstantSource;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -28,6 +29,7 @@ import com.wikantik.pressroom.business.EventManager;
 import com.wikantik.pressroom.business.FileContentManager;
 import com.wikantik.pressroom.business.FileContentManagerImpl;
 import com.wikantik.pressroom.business.FormSubmissionManager;
+import com.wikantik.pressroom.business.ListmonkClient;
 import com.wikantik.pressroom.business.MediaFileManager;
 import com.wikantik.pressroom.business.MultiWeblogURLStrategy;
 import com.wikantik.pressroom.business.PropertiesManager;
@@ -58,6 +60,8 @@ import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.business.discovery.JPADiscoveryManagerImpl;
 import com.wikantik.pressroom.business.discovery.TrafficSource;
 import com.wikantik.pressroom.business.plugins.PluginManager;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
+import com.wikantik.pressroom.business.newsletter.EntryMailings;
 import com.wikantik.pressroom.business.related.JPARelatedPostsManagerImpl;
 import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.related.SimilarityScorer;
@@ -295,6 +299,14 @@ public class WebloggerBeanConfig {
         return new JPARelatedPostsManagerImpl(weblogger, strategy, similarityScorer);
     }
 
+    /** Also an {@link EntryChangeListener}: it queues what is published on a weblog that mails its new posts. */
+    @Bean
+    public EntryMailer entryMailer(@Lazy Weblogger weblogger, JPAPersistenceStrategy strategy) {
+        // read once, when the tier is built, as every startup property is
+        ListmonkClient listmonk = ListmonkClient.fromConfig();
+        return new EntryMailer(weblogger, new EntryMailings(strategy), () -> listmonk, InstantSource.system());
+    }
+
     /** Umami's API, or an inert service when {@code analytics.umami.apiUrl} is blank. */
     @Bean
     public AnalyticsService analyticsService() {
@@ -339,6 +351,7 @@ public class WebloggerBeanConfig {
             EntryRenderer entryRenderer,
             DiscoveryManager discoveryManager,
             RelatedPostsManager relatedPostsManager,
+            EntryMailer entryMailer,
             AnalyticsManager analyticsManager) throws WebloggerException {
         return new JPAWebloggerImpl(
                 strategy,
@@ -366,6 +379,7 @@ public class WebloggerBeanConfig {
                 entryRenderer,
                 discoveryManager,
                 relatedPostsManager,
+                entryMailer,
                 analyticsManager);
     }
 }

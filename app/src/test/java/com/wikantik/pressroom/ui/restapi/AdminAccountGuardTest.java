@@ -139,4 +139,14 @@ class AdminAccountGuardTest {
     void anOrdinarySettingPassesForEveryCaller(Kind kind) {
         assertDoesNotThrow(() -> AdminAccountGuard.requireApiManageable(caller(kind), List.of("site.name")));
     }
+
+    /** Replies from subscribers must not be redirected by a token. */
+    @Test
+    void theNewsletterAddressesAreUiOnly() {
+        for (String name : List.of("newsletter.replyTo", "newsletter.postalAddress")) {
+            ApiException ex = assertThrows(ApiException.class,
+                    () -> AdminAccountGuard.requireApiManageable(caller(Kind.TOKEN), List.of(name)));
+            assertEquals(403, ex.getStatus());
+        }
+    }
 }

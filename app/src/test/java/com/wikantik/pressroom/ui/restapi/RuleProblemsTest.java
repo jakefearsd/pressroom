@@ -9,6 +9,8 @@ import com.wikantik.pressroom.business.BusinessManager;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
+import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
@@ -119,9 +121,12 @@ class RuleProblemsTest {
         other.setHandle("other");
         when(weblogs.getWeblogByCustomDomain("taken.example.org")).thenReturn(other);
         when(weblogs.getWeblogByCustomDomain("down.example.org")).thenThrow(new WebloggerException("down"));
+        Weblogger weblogger = com.wikantik.pressroom.business.MockWeblogger.create().weblogger();
+        // no Listmonk credentials, and no runtime properties, so no postal address either
+        when(weblogger.getEntryMailer()).thenReturn(mock(EntryMailer.class));
         WeblogSettingsRules.Context context =
                 new WeblogSettingsRules.Context(own, 30, "https://blog.example.com", businesses, weblogs, pages,
-                        com.wikantik.pressroom.business.MockWeblogger.create().weblogger());
+                        weblogger);
 
         List<WeblogSettingsRules.Violation> found = new ArrayList<>();
         WeblogConfigBean everythingWrong = new WeblogConfigBean();
@@ -157,6 +162,10 @@ class RuleProblemsTest {
             bean.setCustomDomain(customDomain);
             found.addAll(WeblogSettingsRules.check(bean, context));
         }
+        WeblogConfigBean mailsWithNoList = new WeblogConfigBean();
+        mailsWithNoList.setEntryDisplayCount(15);
+        mailsWithNoList.setNewsletterAuto(true);
+        found.addAll(WeblogSettingsRules.check(mailsWithNoList, context));
         when(weblogs.getWeblogByHandle("myblog", null)).thenReturn(own);
         List<String> eleven = new ArrayList<>();
         for (int i = 0; i < WeblogSettingsRules.MAX_RELATED_BLOGS + 1; i++) {

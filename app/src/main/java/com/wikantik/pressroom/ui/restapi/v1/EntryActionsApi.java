@@ -12,10 +12,9 @@ import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import com.wikantik.pressroom.WebloggerException;
-import com.wikantik.pressroom.business.ListmonkClient;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.ui.controllers.EntryDuplication;
-import com.wikantik.pressroom.ui.controllers.EntryNewsletter;
 import com.wikantik.pressroom.ui.controllers.UISecurityEnforced;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
@@ -39,7 +38,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * every subscriber is a bigger blast radius than editing a draft). {@code UISecurityEnforced} declares a permission
  * per controller, so, like {@link EntriesTrashApi}, these are a controller of their own beside {@link
  * EntriesWriteApi}'s {@code EDIT_DRAFT} writes. Each does exactly what its screen does, through the code both
- * call ({@link EntryDuplication}, {@link EntryNewsletter}).
+ * call ({@link EntryDuplication}, {@link EntryMailer}).
  */
 @Tag(name = "Entry actions", description = "Duplicate an entry into a new draft, or send it to the weblog's "
         + "newsletter list. Needs publish rights, as the screens that do them do.")
@@ -48,9 +47,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class EntryActionsApi extends BaseApiController implements UISecurityEnforced {
 
     private static final MessageSource MESSAGES = ProblemMessages.applicationResources();
-
-    /** Built on first use: {@code WebloggerConfig} is not necessarily loaded when Spring makes controllers. */
-    private ListmonkClient listmonkClient;
 
     /**
      * Copies an entry into a new draft titled "Copy of ...": a fresh id, no anchor of its own, none of the
@@ -75,7 +71,7 @@ public class EntryActionsApi extends BaseApiController implements UISecurityEnfo
                 .replacePath(request.getRequestURI().replaceFirst("/[^/]+/duplicate$", "/{id}"))
                 .buildAndExpand(copy.getId())
                 .toUri();
-        return ResponseEntity.created(location).body(shown.project(EntryDtos.toView(copy, permalink(copy))));
+        return ResponseEntity.created(location).body(shown.project(entryView(copy)));
     }
 
     /**
@@ -96,12 +92,13 @@ public class EntryActionsApi extends BaseApiController implements UISecurityEnfo
     public Object sendNewsletter(
             HttpServletRequest request, @PathVariable("id") String id,
             @Parameter(description = EntryFields.DESCRIPTION)
-            @RequestParam(value = "fields", required = false) List<String> fields) {
+            @RequestParam(value = "fields", required = false) List<String> fields)
+            throws WebloggerException {
         EntryFields shown = EntryFields.of(fields);
         WeblogEntry entry = requireEntry(request, id);
-        EntryNewsletter.Result result = EntryNewsletter.send(weblogger, this::listmonkClient, entry, permalink(entry));
+        EntryMailer.Result result = weblogger.getEntryMailer().send(entry);
         return switch (result.outcome()) {
-            case SENT -> shown.project(EntryDtos.toView(entry, permalink(entry)));
+            case SENT -> shown.project(entryView(entry));
             case NOT_PUBLISHED -> throw ApiException.problem(ProblemCode.NEWSLETTER_NOT_PUBLISHED);
             case ALREADY_SENT -> throw ApiException.problem(ProblemCode.NEWSLETTER_ALREADY_SENT);
             case NO_LIST -> throw ApiException.problem(ProblemCode.NEWSLETTER_NO_LIST);
@@ -112,26 +109,30 @@ public class EntryActionsApi extends BaseApiController implements UISecurityEnfo
         };
     }
 
-    /** The failure's own words; a failure with none still has to fill its message's placeholder. */
-    private static String detail(EntryNewsletter.Result result) {
-        return result.detail() == null ? "" : result.detail();
-    }
-
-    /** Package-private so a test can inject a mock without a real Listmonk instance. */
-    synchronized void setListmonkClient(ListmonkClient client) {
-        this.listmonkClient = client;
-    }
-
-    synchronized ListmonkClient listmonkClient() {
-        if (listmonkClient == null) {
-            listmonkClient = ListmonkClient.fromConfig();
+    /**
+     * Keeps the entry from being emailed automatically, for good; it can still be sent by hand. A 409 when no
+     * automatic email is waiting. Session only, as every choice about what subscribers are mailed.
+     */
+    @Operation(operationId = "entriesCancelNewsletter", summary = "Do not email the entry automatically "
+            + "(session only).")
+    @SessionOnly
+    @PostMapping("/{id}/cancel-newsletter")
+    @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = EntryDtos.EntryView.class)))
+    public Object cancelNewsletter(
+            HttpServletRequest request, @PathVariable("id") String id,
+            @Parameter(description = EntryFields.DESCRIPTION)
+            @RequestParam(value = "fields", required = false) List<String> fields) throws WebloggerException {
+        EntryFields shown = EntryFields.of(fields);
+        WeblogEntry entry = requireEntry(request, id);
+        if (!weblogger.getEntryMailer().cancel(entry)) {
+            throw ApiException.problem(ProblemCode.NEWSLETTER_NOT_WAITING);
         }
-        return listmonkClient;
+        return shown.project(entryView(entry));
     }
 
-    private String permalink(WeblogEntry entry) {
-        return weblogger.getUrlStrategy()
-                .getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
+    /** The failure's own words; a failure with none still has to fill its message's placeholder. */
+    private static String detail(EntryMailer.Result result) {
+        return result.detail() == null ? "" : result.detail();
     }
 
     @Override

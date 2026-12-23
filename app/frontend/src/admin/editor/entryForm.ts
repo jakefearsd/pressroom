@@ -84,6 +84,22 @@ export function localToInstant(local: string, timeZone: string | undefined): num
 }
 
 /** SaveIntent's rule: a time more than a minute ahead is a schedule, anything else is "now". */
+/** A post dated further back than this when it is published counts as an import, and is not emailed. */
+const NEWS_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a post published now with this date would be emailed on a blog that emails its new posts, as the server
+ * decides it: no date means now; else within the last 24 hours, and not before the setting was turned on.
+ */
+export function countsAsNew(pubTime: string, timeZone: string | undefined, since: string | undefined, now: number): boolean {
+  const at = localToInstant(pubTime, timeZone);
+  if (at === null) {
+    return true;
+  }
+  const on = since === undefined ? 0 : Date.parse(since);
+  return at > now - NEWS_MS && at >= on - on % 60_000;
+}
+
 export function publishedSoon(pubTime: string, timeZone: string | undefined, now: number): boolean {
   const at = localToInstant(pubTime, timeZone);
   return at !== null && at > now + ONE_MINUTE_MS;

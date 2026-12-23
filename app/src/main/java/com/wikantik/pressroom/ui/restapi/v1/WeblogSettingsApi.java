@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.themes.SharedTheme;
@@ -21,9 +22,12 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
 import com.wikantik.pressroom.ui.restapi.ResourceVersion;
 import com.wikantik.pressroom.ui.restapi.RuleProblems;
 import com.wikantik.pressroom.ui.restapi.auth.AdminScoped;
+import com.wikantik.pressroom.ui.restapi.auth.Caller;
 import com.wikantik.pressroom.ui.restapi.auth.SessionOnly;
+import com.wikantik.pressroom.ui.restapi.auth.SessionOnlyGuard;
 import com.wikantik.pressroom.ui.restapi.dto.AdminDtos;
 import com.wikantik.pressroom.util.cache.CacheManager;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -59,6 +63,18 @@ import org.springframework.web.bind.annotation.RestController;
 @AdminScoped
 public class WeblogSettingsApi extends BaseApiController implements UISecurityEnforced {
 
+    /**
+     * Whether new posts are mailed, and to which list while they are, is a person's choice (SA-25): a token,
+     * which may act on text written by others, never makes it. Sending the stored value back is no change.
+     */
+    private static void requireSessionToChangeMailing(Weblog weblog, WeblogConfigBean bean) {
+        boolean mails = weblog.isNewsletterAuto();
+        if (bean.isNewsletterAuto() != mails || mails && !Objects.equals(
+                StringUtils.trimToNull(bean.getNewsletterListUuid()), weblog.getNewsletterListUuid())) {
+            SessionOnlyGuard.require(Caller.current());
+        }
+    }
+
     @Operation(operationId = "weblogsUpdate")
     @PatchMapping("/{handle}")
     public AdminDtos.WeblogView update(HttpServletRequest request, @RequestBody AdminDtos.WeblogPatch body)
@@ -78,6 +94,7 @@ public class WeblogSettingsApi extends BaseApiController implements UISecurityEn
         }
 
         Set<String> touched = AdminDtos.applyPatch(bean, body, cleared);
+        requireSessionToChangeMailing(weblog, bean);
 
         List<WeblogSettingsRules.Violation> broken = WeblogSettingsRules.check(bean,
                 WeblogSettingsRules.Context.current(weblog, weblogger)).stream()

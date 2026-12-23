@@ -92,6 +92,13 @@ public enum ProblemCode {
     NEWSLETTER_NOT_CONFIGURED("newsletter.notConfigured", ProblemType.CONFLICT, 0),
     NEWSLETTER_SEND_FAILED("newsletter.sendFailed", ProblemType.UPSTREAM_FAILURE, 1),
     NEWSLETTER_SENT_NOT_RECORDED("newsletter.sentButNotRecorded", ProblemType.CONFLICT, 1),
+    /** Nothing to cancel: the entry's automatic email is not waiting (it went, or none was planned). */
+    NEWSLETTER_NOT_WAITING("newsletter.notWaiting", ProblemType.CONFLICT, 0),
+    /** {@code newsletterAuto} on a weblog with no newsletter list. */
+    NEWSLETTER_AUTO_NO_LIST("newsletterAuto.noList", ProblemType.INVALID_REQUEST, 0),
+    NEWSLETTER_AUTO_NOT_CONFIGURED("newsletterAuto.notConfigured", ProblemType.INVALID_REQUEST, 0),
+    /** The site setting {@code newsletter.postalAddress} is empty. */
+    NEWSLETTER_AUTO_NO_ADDRESS("newsletterAuto.noPostalAddress", ProblemType.INVALID_REQUEST, 0),
     /** The page is in the trash; restore it before changing it. */
     PAGE_IN_TRASH("page.trashed", ProblemType.CONFLICT, 0),
     /** Trash was asked for a page already in the trash. */
@@ -324,6 +331,7 @@ public enum ProblemCode {
     CONFIG_NOT_NUMBER("config.notNumber", ProblemType.INVALID_REQUEST, 1),
     /** {@code uploads.av.maxsize} above the largest file the server's multipart parser accepts. */
     CONFIG_ABOVE_UPLOAD_CAP("config.aboveUploadCap", ProblemType.INVALID_REQUEST, 2),
+    CONFIG_NOT_EMAIL("config.notEmail", ProblemType.INVALID_REQUEST, 1),
     /** {@code site.frontpage.weblog.handle} names the site space, which holds the site's pages and is no blog. */
     CONFIG_FRONT_DOOR_SITE_SPACE("config.frontDoorSiteSpace", ProblemType.INVALID_REQUEST, 0),
     /** {@code site.frontpage.page} changed to a slug that is not a published site page. */

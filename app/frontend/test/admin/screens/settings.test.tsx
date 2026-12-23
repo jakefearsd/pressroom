@@ -141,6 +141,36 @@ describe('WeblogSettings', () => {
     expect(document.getElementById('subscribe-form-status')).toHaveTextContent(words);
   });
 
+  it('turns emailing new posts on and off, saying what that does', async () => {
+    current = { ...alpha, newsletterListUuid: 'list-1', newsletterAuto: false };
+    await open();
+    const box = screen.getByRole('checkbox', { name: 'Email new posts automatically' });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/about an hour after it is published/)).toHaveClass('form-text');
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Settings saved.')).toBeInTheDocument();
+    expect(seen[0]?.body).toEqual({ newsletterAuto: true });
+    expect(screen.getByRole('checkbox', { name: 'Email new posts automatically' })).toBeChecked();
+  });
+
+  it.each([
+    ['newsletterAuto', 'newsletterAuto.noPostalAddress', 'an administrator must first set the postal address'],
+    ['newsletterAuto', 'newsletterAuto.notConfigured', 'it has no Listmonk API credentials'],
+    ['newsletterListUuid', 'newsletterAuto.noList', 'first set the newsletter list UUID']
+  ])('says once, beside %s and in its own words, why new posts cannot be emailed: %s', async (field, code, words) => {
+    server.use(http.patch(`${API}/weblogs/alpha`, () => problem(code, 'API words.', [{ field, message: 'API words.' }])));
+    await open();
+    const box = screen.getByRole('checkbox', { name: 'Email new posts automatically' });
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findAllByText(new RegExp(words))).toHaveLength(1);
+    expect(screen.queryByText(/API words/)).toBeNull();
+    const control = field === 'newsletterAuto' ? box : screen.getByLabelText('Newsletter list UUID');
+    expect(control).toHaveFocus();
+    expect(control).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('warns, as the JSP did, when the saved custom domain is outside the wildcard certificate zones', async () => {
     current = { ...alpha, customDomainOutsideCertZone: true };
     await open();

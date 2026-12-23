@@ -68,7 +68,7 @@ public class EntriesTrashApi extends BaseApiController implements UISecurityEnfo
         }
         weblogger.getWeblogEntryManager().restoreWeblogEntry(entry);
         weblogger.flush();
-        return shown.project(EntryDtos.toView(entry, permalink(entry)));
+        return shown.project(entryView(entry));
     }
 
     /**
@@ -90,11 +90,6 @@ public class EntriesTrashApi extends BaseApiController implements UISecurityEnfo
         EntryDeletion.deleteEntryForever(weblogger, entry);
         weblogger.flush();
         return ResponseEntity.noContent().build();
-    }
-
-    private String permalink(WeblogEntry entry) {
-        return weblogger.getUrlStrategy()
-                .getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
     }
 
     @Override

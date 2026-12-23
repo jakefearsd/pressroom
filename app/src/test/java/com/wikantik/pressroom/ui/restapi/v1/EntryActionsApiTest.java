@@ -1,6 +1,7 @@
 package com.wikantik.pressroom.ui.restapi.v1;
 
 import java.io.IOException;
+import java.time.InstantSource;
 import java.util.List;
 
 import com.wikantik.pressroom.WebloggerException;
@@ -9,6 +10,10 @@ import com.wikantik.pressroom.business.ListmonkClient;
 import com.wikantik.pressroom.business.URLStrategy;
 import com.wikantik.pressroom.business.WeblogEntryManager;
 import com.wikantik.pressroom.business.Weblogger;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
+import com.wikantik.pressroom.business.newsletter.EntryMailings;
+import com.wikantik.pressroom.business.newsletter.MailingStatus;
+import com.wikantik.pressroom.business.newsletter.NewsletterEmail;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogCategory;
@@ -32,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -43,9 +48,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * {@code POST .../entries/{id}/duplicate} and {@code .../send-newsletter}: the entries list's duplicate action and
+ * {@code POST .../entries/{id}/duplicate}, {@code .../send-newsletter} and {@code .../cancel-newsletter}: the entries list's duplicate action and
  * the editor's "Send as newsletter", through the services both screens share
- * ({@code EntryDuplication}, {@code EntryNewsletter}). The JSP controllers' own tests pin the services'
+ * ({@code EntryDuplication}, {@code EntryMailer}). The JSP controllers' own tests pin the services'
  * behaviour; these pin what the routes make of it: the status, the Location, and each refusal as a problem.
  */
 class EntryActionsApiTest {
@@ -56,6 +61,7 @@ class EntryActionsApiTest {
     private final WeblogEntryManager entries = mock(WeblogEntryManager.class);
     private final ListmonkClient listmonk = mock(ListmonkClient.class);
     private final Weblog weblog = new Weblog();
+    private final EntryMailings mailings = mock(EntryMailings.class);
     private final EntryActionsApi api = new EntryActionsApi();
     private WeblogEntry original;
 
@@ -63,8 +69,10 @@ class EntryActionsApiTest {
     void setUp() throws Exception {
         weblog.setId("w1");
         weblog.setHandle("myblog");
+        weblog.setName("My blog");
         weblog.setNewsletterListUuid(LIST_UUID);
         URLStrategy urls = mock(URLStrategy.class);
+        when(urls.getWeblogURL(any(), any(), eq(true))).thenReturn("https://blog.example/alpha/");
         when(urls.getWeblogEntryURL(any(), any(), any(), anyBoolean())).thenReturn("https://x.test/myblog/entry/a");
         EntryRenderer renderer = mock(EntryRenderer.class);
         when(renderer.transformedText(any())).thenReturn("<p>Body</p>");
@@ -72,7 +80,9 @@ class EntryActionsApiTest {
         when(weblogger.getUrlStrategy()).thenReturn(urls);
         when(weblogger.getEntryRenderer()).thenReturn(renderer);
         api.weblogger = weblogger;
-        api.setListmonkClient(listmonk);
+        when(weblogger.getEntryMailer()).thenReturn(
+                new EntryMailer(weblogger, mailings, () -> listmonk, InstantSource.system()));
+        when(listmonk.createCampaign(any(), any())).thenReturn(7L);
 
         original = new WeblogEntry();
         original.setId("e1");
@@ -152,10 +162,10 @@ class EntryActionsApiTest {
 
         ResultActions result = send("e1/send-newsletter").andExpect(status().isOk());
 
-        verify(listmonk).sendCampaign(eq(LIST_UUID), eq("Rome & Florence"), anyString());
+        verify(listmonk).createCampaign(eq(LIST_UUID), any());
+        verify(listmonk).startCampaign(7L);
         assertNotNull(original.getNewsletterSentAt());
-        verify(entries).saveWeblogEntry(original);
-        verify(weblogger).flush();
+        verify(entries, never()).saveWeblogEntry(any(WeblogEntry.class));
         JsonNode body = json(result);
         assertEquals("e1", body.get("id").asString());
         assertNotNull(body.get("newsletterSentAt"), "the view says when it went");
@@ -168,11 +178,11 @@ class EntryActionsApiTest {
 
         send("e1/send-newsletter").andExpect(status().isOk());
 
-        org.mockito.ArgumentCaptor<String> html = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(listmonk).sendCampaign(anyString(), anyString(), html.capture());
-        org.junit.jupiter.api.Assertions.assertTrue(html.getValue().contains("<p>Body</p>"), html.getValue());
-        org.junit.jupiter.api.Assertions.assertTrue(html.getValue().contains("https://x.test/myblog/entry/a"),
-                html.getValue());
+        ArgumentCaptor<NewsletterEmail> email = ArgumentCaptor.forClass(NewsletterEmail.class);
+        verify(listmonk).createCampaign(any(), email.capture());
+        assertEquals("Rome & Florence", email.getValue().subject());
+        assertTrue(email.getValue().html().contains("<p>Body</p>"), email.getValue().html());
+        assertTrue(email.getValue().html().contains("https://x.test/myblog/entry/a"), email.getValue().html());
     }
 
     @Test
@@ -182,7 +192,7 @@ class EntryActionsApiTest {
         JsonNode problem = json(send("e1/send-newsletter").andExpect(status().isConflict()));
 
         assertEquals("newsletter.notPublished", problem.get("code").asString());
-        verify(listmonk, never()).sendCampaign(any(), any(), any());
+        verify(listmonk, never()).createCampaign(any(), any());
     }
 
     @Test
@@ -192,7 +202,7 @@ class EntryActionsApiTest {
         JsonNode problem = json(send("e1/send-newsletter").andExpect(status().isConflict()));
 
         assertEquals("newsletter.alreadySent", problem.get("code").asString());
-        verify(listmonk, never()).sendCampaign(any(), any(), any());
+        verify(listmonk, never()).createCampaign(any(), any());
     }
 
     @Test
@@ -205,13 +215,13 @@ class EntryActionsApiTest {
         when(listmonk.isCampaignConfigured()).thenReturn(false);
         assertEquals("newsletter.notConfigured",
                 json(send("e1/send-newsletter").andExpect(status().isConflict())).get("code").asString());
-        verify(listmonk, never()).sendCampaign(any(), any(), any());
+        verify(listmonk, never()).createCampaign(any(), any());
     }
 
     @Test
     void aFailedSendIsA502LeavingNothingStampedSoItCanBeRetried() throws Exception {
         when(listmonk.isCampaignConfigured()).thenReturn(true);
-        doThrow(new IOException("listmonk is down")).when(listmonk).sendCampaign(any(), any(), any());
+        doThrow(new IOException("listmonk is down")).when(listmonk).createCampaign(any(), any());
 
         JsonNode problem = json(send("e1/send-newsletter").andExpect(status().isBadGateway()));
 
@@ -224,29 +234,49 @@ class EntryActionsApiTest {
     @Test
     void aSendThatWentButCouldNotBeRecordedSaysNotToSendAgain() throws Exception {
         when(listmonk.isCampaignConfigured()).thenReturn(true);
-        doThrow(new WebloggerException("db gone")).when(weblogger).flush();
+        // the first flush keeps the campaign's id, the second the stamp
+        doNothing().doThrow(new WebloggerException("db gone")).when(weblogger).flush();
 
         JsonNode problem = json(send("e1/send-newsletter").andExpect(status().isConflict()));
 
         assertEquals("newsletter.sentButNotRecorded", problem.get("code").asString());
         assertTrue(problem.get("detail").asString().contains("Do NOT send again"), problem.toString());
-        verify(listmonk).sendCampaign(any(), any(), any());
+        verify(listmonk).startCampaign(7L);
+    }
+
+    // ---------------------------------------------------- cancel-newsletter
+
+    @Test
+    void cancellingTheAutomaticEmailAnswersTheEntryAndSaysSo() throws Exception {
+        weblog.setNewsletterAutoSince(new java.sql.Timestamp(1000L));
+        EntryMailer mailer = mock(EntryMailer.class);
+        when(weblogger.getEntryMailer()).thenReturn(mailer);
+        when(mailer.cancel(original)).thenReturn(true);
+        when(mailer.status(original)).thenReturn(new MailingStatus(MailingStatus.State.CANCELLED, null));
+
+        JsonNode body = json(send("e1/cancel-newsletter").andExpect(status().isOk()));
+
+        assertEquals("CANCELLED", body.get("newsletterAuto").get("state").asString());
+        assertTrue(body.get("newsletterAuto").path("at").isMissingNode() || body.get("newsletterAuto").get("at").isNull());
     }
 
     @Test
-    void bothRoutesAreAPublishersAsTheJspScreensAre() {
+    void cancellingWhatIsNotWaitingIsRefused() throws Exception {
+        JsonNode problem = json(send("e1/cancel-newsletter").andExpect(status().isConflict()));
+
+        assertEquals("newsletter.notWaiting", problem.get("code").asString());
+        send("nope/cancel-newsletter").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theRoutesAreAPublishersAsTheJspScreensWere() {
         assertEquals(List.of(WeblogPermission.POST), api.requiredWeblogPermissionActions());
-    }
-
-    @Test
-    void theListmonkClientIsBuiltOnFirstUseWhenNoneWasInjected() {
-        assertNotNull(new EntryActionsApi().listmonkClient());
     }
 
     @Test
     void aFailureWithNoMessageStillAnswersWithoutTheWordNull() throws Exception {
         when(listmonk.isCampaignConfigured()).thenReturn(true);
-        doThrow(new IOException()).when(listmonk).sendCampaign(any(), any(), any());
+        doThrow(new IOException()).when(listmonk).createCampaign(any(), any());
 
         JsonNode problem = json(send("e1/send-newsletter").andExpect(status().isBadGateway()));
 

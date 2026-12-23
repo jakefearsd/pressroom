@@ -21,6 +21,7 @@ package com.wikantik.pressroom.business;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
@@ -171,6 +172,9 @@ public interface Weblogger {
      * background, stored, and read back by a page render.
      */
     RelatedPostsManager getRelatedPostsManager();
+
+    /** Mails posts to their weblog's newsletter list, by hand and automatically. */
+    EntryMailer getEntryMailer();
 
     /**
      * Registration with the analytics service, and which blogs are

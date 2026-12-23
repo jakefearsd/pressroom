@@ -136,7 +136,11 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
 
   const leave = useLeavePrompt(buildPatch(valuesOf(saved), values) !== null);
   const error = useMemo(() => local ?? inFormWords(save.error ?? loadTheirs.error, t, { name: t('websiteSettings.websiteTitle') },
-    { 'email.invalid': t('personForm.error.email') }), [local, save.error, loadTheirs.error, t]);
+    {
+      'email.invalid': t('personForm.error.email'), 'newsletterAuto.noList': t('websiteSettings.newsletterAuto.noList'),
+      'newsletterAuto.notConfigured': t('websiteSettings.newsletterAuto.notConfigured'),
+      'newsletterAuto.noPostalAddress': t('websiteSettings.newsletterAuto.noAddress')
+    }), [local, save.error, loadTheirs.error, t]);
   const currentVersion = conflictVersion(error, 'weblog.changed');
   const fields = useFieldErrors(error, idFor);
   const set = <K extends keyof Values>(key: K, value: Values[K]) => { setValues((v) => ({ ...v, [key]: value })); };
@@ -150,6 +154,7 @@ function SettingsForm({ handle, weblog }: { handle: string; weblog: WeblogView }
       value: values[key] as string,
       onChange: (e: { target: { value: string } }) => { set(key, e.target.value as never); }
     }),
+    flag: (key) => fields.props(key, 'form-check-input'),
     field: (key) => <FieldFeedback id={idFor(key)} message={fields.message(key)} />
   };
 

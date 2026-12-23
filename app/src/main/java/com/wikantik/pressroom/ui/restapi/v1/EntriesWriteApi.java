@@ -160,7 +160,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
                 .path("/{id}")
                 .buildAndExpand(entry.getId())
                 .toUri();
-        return ResponseEntity.created(location).body(shown.project(EntryDtos.toView(entry, permalink(entry))));
+        return ResponseEntity.created(location).body(shown.project(entryView(entry)));
     }
 
     @Operation(operationId = "entriesUpdate")
@@ -226,7 +226,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         weblogger.flush();
         notifyReviewers(entry, before);
 
-        return shown.project(EntryDtos.toView(entry, permalink(entry)));
+        return shown.project(entryView(entry));
     }
 
     /**
@@ -301,7 +301,7 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
                 requireAuthenticatedUser(request));
         weblogger.flush();
 
-        return shown.project(EntryDtos.toView(entry, permalink(entry)));
+        return shown.project(entryView(entry));
     }
 
     /**
@@ -466,11 +466,6 @@ public class EntriesWriteApi extends BaseApiController implements UISecurityEnfo
         List<String> warnings = new ArrayList<>(PreviewLint.warnings(unmarked));
         warnings.addAll(SeoBodies.warnings(weblogger, entry.getWebsite(), entry, unmarked));
         return new EntryDtos.PreviewView(html, warnings);
-    }
-
-    private String permalink(WeblogEntry entry) {
-        return weblogger.getUrlStrategy()
-                .getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
     }
 
     /** The entry editor's level; a contributor's limits are applied in the handler (see the class comment). */

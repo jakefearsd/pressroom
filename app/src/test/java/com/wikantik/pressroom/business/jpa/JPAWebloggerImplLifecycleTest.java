@@ -64,7 +64,7 @@ class JPAWebloggerImplLifecycleTest {
     private JPAWebloggerImpl weblogger(IndexManager indexManager, ThreadManager threadManager) {
         return new JPAWebloggerImpl(strategy, indexManager, media, files, null, null, null, null, null, null, null,
                 null, null, plugins, properties, themes, threadManager, users, weblogs, null, null, null, null, null,
-                null, analytics);
+                null, null, analytics);
     }
 
     @Test

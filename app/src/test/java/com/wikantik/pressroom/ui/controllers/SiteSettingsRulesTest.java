@@ -304,4 +304,21 @@ class SiteSettingsRulesTest {
         assertTrue(english.getProperty("configForm.error.privacyPage.notFound").endsWith(" " + naming));
         assertTrue(english.getProperty("api.problem.config.privacyPageUnpublished").endsWith(" " + naming));
     }
+
+    /** Where an answer to a newsletter goes: an address, or nowhere in particular. */
+    @Test
+    void theNewslettersReplyAddressIsAnEmailAddressOrEmpty() {
+        PropertyDef def = def("newsletter.replyTo", "string", "configForm.newsletterReplyTo");
+        for (String good : List.of("", "  ", " owner@example.com ")) {
+            assertEquals(List.of(), SiteSettingsRules.judge(Map.of("newsletter.replyTo", good), name -> def,
+                    Map.of(), pages).violations(), good);
+        }
+
+        List<RuleViolation> refused = SiteSettingsRules.judge(Map.of("newsletter.replyTo", "someone at home"),
+                name -> def, Map.of(), pages).violations();
+
+        assertEquals(1, refused.size());
+        assertEquals("newsletter.replyTo", refused.get(0).field());
+        assertEquals("configForm.error.newsletterReplyTo", refused.get(0).messageKey());
+    }
 }

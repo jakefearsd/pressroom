@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.business;
 
+import com.wikantik.pressroom.business.newsletter.NewsletterEmail;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -31,6 +32,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -60,6 +63,9 @@ class ListmonkClientTest {
     /** The lists response body, overridable per test so a uuid can be "missing". */
     private volatile String listsResponseBody =
             "{\"data\":{\"results\":[{\"id\":7,\"uuid\":\"" + LIST_UUID + "\"}]}}";
+    private final AtomicReference<String> lastMethodAndPath = new AtomicReference<>();
+    private volatile String errorBody = "{\"message\":\"boom\"}";
+    private volatile String campaignAnswer = "{\"data\":{\"id\":42}}";
     private final AtomicReference<String> campaignBody = new AtomicReference<>();
     private final AtomicReference<String> statusBody = new AtomicReference<>();
 
@@ -80,8 +86,9 @@ class ListmonkClientTest {
             respond(exchange, "lists", listsResponseBody);
         });
         server.createContext("/api/campaigns/", exchange -> {
-            // /api/campaigns/{id}/status
+            // /api/campaigns/{id} and /api/campaigns/{id}/status
             requestsSeen.add("status");
+            lastMethodAndPath.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
             lastAuthHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             statusBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             respond(exchange, "status", "{}");
@@ -90,7 +97,7 @@ class ListmonkClientTest {
             requestsSeen.add("campaigns");
             lastAuthHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             campaignBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            respond(exchange, "campaigns", "{\"data\":{\"id\":42}}");
+            respond(exchange, "campaigns", campaignAnswer);
         });
         server.start();
     }
@@ -98,7 +105,7 @@ class ListmonkClientTest {
     private void respond(com.sun.net.httpserver.HttpExchange exchange, String step, String okBody)
             throws IOException {
         int status = step.equals(failingStep) ? respondWith : 200;
-        byte[] out = (status == 200 ? okBody : "{\"message\":\"boom\"}").getBytes(StandardCharsets.UTF_8);
+        byte[] out = (status == 200 ? okBody : errorBody).getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, out.length);
         try (OutputStream os = exchange.getResponseBody()) { os.write(out); }
@@ -177,7 +184,49 @@ class ListmonkClientTest {
         assertEquals(tricky, body.get("email").asString(), lastBody.get());
     }
 
-    // ------------------------------------------------------------- sendCampaign
+    // -------------------------------------------------------------- campaigns
+
+    private static final NewsletterEmail EMAIL =
+            new NewsletterEmail("New trip report", "<p>Body</p>", "Body", "me@example.org");
+
+    /** The two calls a send makes, as {@code EntryMailer} makes them. */
+    private static void send(ListmonkClient client) throws IOException {
+        client.startCampaign(client.createCampaign(LIST_UUID, EMAIL));
+    }
+
+    @Test
+    void aCampaignCarriesThePlainTextPartAndTheReplyAddress() throws Exception {
+        assertEquals(42L, campaignClient().createCampaign(LIST_UUID, EMAIL));
+
+        JsonNode body = new ObjectMapper().readTree(campaignBody.get());
+        assertEquals("Body", body.get("altbody").asString());
+        assertEquals("me@example.org", body.get("headers").get(0).get("Reply-To").asString());
+        assertEquals(List.of("lists", "campaigns"), requestsSeen, "creating a campaign sends nothing");
+    }
+
+    @Test
+    void withNoReplyAddressNoHeaderIsSent() throws Exception {
+        campaignClient().createCampaign(LIST_UUID, new NewsletterEmail("s", "<p>b</p>", "b", null));
+
+        assertFalse(new ObjectMapper().readTree(campaignBody.get()).has("headers"), campaignBody.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 403, 500})
+    void aCampaignThatWasNotStartedIsAFailure(int status) {
+        failingStep = "status";
+        respondWith = status;
+
+        assertThrows(IOException.class, () -> campaignClient().startCampaign(42));
+    }
+
+    /** With no id to keep, starting it later could never be made safe. */
+    @Test
+    void aCreatedCampaignWithoutAnIdIsAFailure() {
+        campaignAnswer = "{\"data\":{}}";
+
+        assertThrows(IOException.class, () -> campaignClient().createCampaign(LIST_UUID, EMAIL));
+    }
 
     @Test
     void isCampaignConfiguredNeedsBaseUrlAndBothCredentials() {
@@ -191,8 +240,8 @@ class ListmonkClientTest {
     }
 
     @Test
-    void sendCampaignHitsAllThreeEndpointsInOrderWithBasicAuth() throws Exception {
-        campaignClient().sendCampaign(LIST_UUID, "New trip report", "<p>Body</p>");
+    void aSendHitsAllThreeEndpointsInOrderWithBasicAuth() throws Exception {
+        send(campaignClient());
 
         assertEquals(List.of("lists", "campaigns", "status"), requestsSeen,
                 "the list must be resolved, then the campaign created, then started -- in that order");
@@ -204,7 +253,7 @@ class ListmonkClientTest {
 
     @Test
     void theCampaignBodyCarriesTheSubjectHtmlListAndFixedFields() throws Exception {
-        campaignClient().sendCampaign(LIST_UUID, "New trip report", "<p>Body</p>");
+        send(campaignClient());
 
         JsonNode body = new ObjectMapper().readTree(campaignBody.get());
         assertEquals("New trip report", body.get("subject").asString(), campaignBody.get());
@@ -217,7 +266,7 @@ class ListmonkClientTest {
 
     @Test
     void theStatusBodyStartsTheCampaignRunning() throws Exception {
-        campaignClient().sendCampaign(LIST_UUID, "New trip report", "<p>Body</p>");
+        send(campaignClient());
 
         JsonNode body = new ObjectMapper().readTree(statusBody.get());
         assertEquals("running", body.get("status").asString(), statusBody.get());
@@ -228,7 +277,7 @@ class ListmonkClientTest {
         listsResponseBody = "{\"data\":{\"results\":[{\"id\":9,\"uuid\":\"some-other-uuid\"}]}}";
 
         IOException ex = assertThrows(IOException.class,
-                () -> campaignClient().sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                () -> send(campaignClient()));
 
         assertTrue(ex.getMessage().contains(LIST_UUID), ex.getMessage());
         assertEquals(List.of("lists"), requestsSeen,
@@ -241,7 +290,7 @@ class ListmonkClientTest {
         respondWith = 500;
 
         IOException ex = assertThrows(IOException.class,
-                () -> campaignClient().sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                () -> send(campaignClient()));
 
         assertTrue(ex.getMessage().toLowerCase().contains("list"), ex.getMessage());
     }
@@ -252,7 +301,7 @@ class ListmonkClientTest {
         respondWith = 500;
 
         IOException ex = assertThrows(IOException.class,
-                () -> campaignClient().sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                () -> send(campaignClient()));
 
         assertTrue(ex.getMessage().toLowerCase().contains("campaign"), ex.getMessage());
         assertEquals(List.of("lists", "campaigns"), requestsSeen,
@@ -265,7 +314,7 @@ class ListmonkClientTest {
         respondWith = 500;
 
         IOException ex = assertThrows(IOException.class,
-                () -> campaignClient().sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                () -> send(campaignClient()));
 
         assertTrue(ex.getMessage().toLowerCase().contains("start"), ex.getMessage());
         assertEquals(List.of("lists", "campaigns", "status"), requestsSeen);
@@ -282,7 +331,7 @@ class ListmonkClientTest {
         listsResponseBody = "this is not json";
 
         IOException ex = assertThrows(IOException.class,
-                () -> campaignClient().sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                () -> send(campaignClient()));
 
         assertTrue(ex.getMessage().toLowerCase().contains("list"), ex.getMessage());
     }
@@ -299,7 +348,7 @@ class ListmonkClientTest {
 
         try {
             IOException ex = assertThrows(IOException.class,
-                    () -> client.sendCampaign(LIST_UUID, "Subject", "<p>Body</p>"));
+                    () -> send(client));
             assertTrue(ex.getMessage().contains("interrupted"), ex.getMessage());
             assertTrue(Thread.currentThread().isInterrupted(),
                     "the interrupt flag must be restored, not swallowed");
@@ -323,5 +372,28 @@ class ListmonkClientTest {
 
         assertTrue(client.isUnconfigured());
         assertFalse(client.isCampaignConfigured());
+    }
+
+    @Test
+    void aDraftIsGivenTheContentAndListAsTheyAreNow() throws Exception {
+        assertTrue(campaignClient().updateCampaign(42, LIST_UUID, EMAIL));
+
+        assertEquals("PUT /api/campaigns/42", lastMethodAndPath.get());
+        assertTrue(statusBody.get().contains("\"altbody\""), statusBody.get());
+        assertTrue(statusBody.get().contains("\"lists\":["), statusBody.get());
+    }
+
+    /** Taken for "it went", so only listmonk's own words count: any other refusal must not end the tries. */
+    @Test
+    void onlyListmonkSayingSoMeansTheCampaignWasStarted() throws Exception {
+        failingStep = "status";
+        respondWith = 400;
+        assertThrows(IOException.class, () -> campaignClient().updateCampaign(42, LIST_UUID, EMAIL));
+
+        errorBody = "{\"message\":\"Cannot update a running or a finished campaign.\"}";
+        assertFalse(campaignClient().updateCampaign(42, LIST_UUID, EMAIL));
+
+        respondWith = 403;
+        assertThrows(IOException.class, () -> campaignClient().updateCampaign(42, LIST_UUID, EMAIL));
     }
 }

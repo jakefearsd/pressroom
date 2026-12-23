@@ -15,6 +15,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.business.ContentHashes;
 import com.wikantik.pressroom.pojos.JsonLdType;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.business.newsletter.MailingStatus;
 import com.wikantik.pressroom.pojos.WeblogEntry;
 import com.wikantik.pressroom.pojos.WeblogEntryTag;
 import com.wikantik.pressroom.ui.controllers.EntryFieldRules;
@@ -78,6 +79,17 @@ public final class EntryDtos {
     private EntryDtos() {
     }
 
+    /** The automatic email of an entry that has not been mailed. */
+    public record MailingView(
+            @Schema(description = "WAITING (it goes out at the given time), RETRYING (a try failed; the next is at "
+                    + "the given time), CANCELLED (a person chose not to email it), FAILED (every try failed) or "
+                    + "LIMITED (the weblog had emailed as many posts as it may in a day).",
+                    allowableValues = {"WAITING", "RETRYING", "CANCELLED", "FAILED", "LIMITED"})
+            String state,
+            @Schema(description = "When it goes out or is tried again; absent in the other states.")
+            Instant at) {
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record EntryView(
             String id, String anchor, String title, String summary, String text,
@@ -109,14 +121,28 @@ public final class EntryDtos {
                     + "a list asked for it with fields=views30d carries it (it costs one analytics read per list), "
                     + "and only when analytics is configured and the count is known: an entry with no recorded "
                     + "views is a known 0 once the blog has a complete snapshot, and absent before that.")
-            Long views30d) {
+            Long views30d,
+            @Schema(description = "How the entry's automatic email stands, on a weblog that emails its new posts "
+                    + "(newsletterAuto); absent when it was sent, when none is planned, and in a list.")
+            MailingView newsletterAuto) {
 
         /** This view with its 30-day views set (null leaves them absent). */
         public EntryView withViews30d(Long views) {
+            return with(views, newsletterAuto);
+        }
+
+        /** This view with how the entry's automatic email stands (null leaves it absent). */
+        public EntryView withNewsletterAuto(MailingStatus mailing) {
+            return with(views30d, mailing == null ? null
+                    : new MailingView(mailing.state().name(), mailing.at()));
+        }
+
+        private EntryView with(Long views, MailingView mailing) {
             return new EntryView(id, anchor, title, summary, text, contentHash, status, category, tags, pubTime,
                     updateTime, permalink, metaTitle, searchDescription, canonicalUrl, noindex, featuredImageId,
                     ogImageId, jsonLdType, geoLatitude, geoLongitude, eventStart, eventEnd, eventLocation,
-                    commentsClosed, pinned, strand, locale, pinnedToMain, newsletterSentAt, trashedAt, views);
+                    commentsClosed, pinned, strand, locale, pinnedToMain, newsletterSentAt, trashedAt, views,
+                    mailing);
         }
     }
 
@@ -210,6 +236,7 @@ public final class EntryDtos {
                 entry.getPinnedToMain(),
                 instant(entry.getNewsletterSentAt()),
                 instant(entry.getTrashedAt()),
+                null,
                 null);
     }
 

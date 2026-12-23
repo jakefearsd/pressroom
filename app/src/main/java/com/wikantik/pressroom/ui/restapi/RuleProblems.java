@@ -74,6 +74,9 @@ public final class RuleProblems {
             case RELATED_BLOGS -> ProblemCode.RELATED_BLOGS_UNKNOWN;
             case RELATED_BLOGS_TOO_MANY -> ProblemCode.RELATED_BLOGS_TOO_MANY;
             case RELATED_BLOGS_SELF -> ProblemCode.RELATED_BLOGS_SELF;
+            case NEWSLETTER_AUTO_NO_LIST -> ProblemCode.NEWSLETTER_AUTO_NO_LIST;
+            case NEWSLETTER_AUTO_NOT_CONFIGURED -> ProblemCode.NEWSLETTER_AUTO_NOT_CONFIGURED;
+            case NEWSLETTER_AUTO_NO_ADDRESS -> ProblemCode.NEWSLETTER_AUTO_NO_ADDRESS;
         };
     }
 

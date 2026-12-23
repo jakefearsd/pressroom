@@ -1,7 +1,7 @@
 import { useT } from '../../i18n/messages';
-import { Row, idFor, type SettingsFormApi } from './form';
+import { Check, Row, idFor, type SettingsFormApi } from './form';
 
-/** The listmonk list the subscribe form posts to, and what readers get meanwhile. */
+/** The listmonk list the subscribe form posts to, what readers get meanwhile, and whether new posts are emailed to it. */
 export function NewsletterSection({ form, note }: { form: SettingsFormApi; note: string }) {
   const t = useT();
   return (
@@ -16,6 +16,9 @@ export function NewsletterSection({ form, note }: { form: SettingsFormApi; note:
            )}>
         <input type="text" size={40} maxLength={64} {...form.bind('newsletterListUuid')} />{form.field('newsletterListUuid')}
       </Row>
+      <Check checked={form.values.newsletterAuto} onChange={(v) => { form.set('newsletterAuto', v); }}
+             label={t('websiteSettings.newsletterAuto')} help={t('websiteSettings.newsletterAuto.tip')}
+             name="bean.newsletterAuto" flag={form.flag('newsletterAuto')} error={form.field('newsletterAuto')} />
     </>
   );
 }

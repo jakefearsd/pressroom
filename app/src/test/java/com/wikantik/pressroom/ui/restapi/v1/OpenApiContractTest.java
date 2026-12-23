@@ -90,7 +90,7 @@ class OpenApiContractTest {
             "entriesList", "entriesGet", "entriesGetByAnchor", "entriesListRevisions", "entriesGetRevision",
             "entriesCreate", "entriesUpdate", "entriesRestoreRevision", "entriesKeepRevision",
             "entriesUnkeepRevision", "entriesTrash", "entriesRestore", "entriesDeleteForever", "entriesPreview",
-            "entriesPreviewNew", "entriesDuplicate", "entriesSendNewsletter",
+            "entriesPreviewNew", "entriesDuplicate", "entriesSendNewsletter", "entriesCancelNewsletter",
             "pagesList", "pagesGet", "pagesCreate", "pagesUpdate", "pagesListRevisions", "pagesGetRevision",
             "pagesRestoreRevision", "pagesKeepRevision", "pagesUnkeepRevision", "pagesReplaceParts", "pagesTrash",
             "pagesRestore", "pagesDeleteForever", "pagesPreview", "pagesPreviewNew",

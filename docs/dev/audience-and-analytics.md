@@ -75,12 +75,33 @@ already allows the fetch.
   `finally` on the worker (the `ReIndexEntryOperation` convention; an unreleased
   `EntityManager` leaks a connection). Found and not-found paths share one
   timing shape and message.
-- **"Send as newsletter" is manual, synchronous, and stamped-on-success** — no
-  queue; the human who clicked IS the retry. `EntryNewsletter` calls
-  `ListmonkClient.sendCampaign` in-request and stamps
-  `weblogentry.newsletter_sent_at` only after it returns. A send whose
-  stamp-save fails shows `newsletter.sentButNotRecorded`, so the editor is not
-  invited to double-mail.
+- **Posts are mailed by `business/newsletter/EntryMailer`**, for the editor's
+  "Send as newsletter" (`send`) and for "Email new posts automatically"
+  (`weblog.newsletter_auto_since`, null is off). Spec:
+  `docs/superpowers/specs/2026-12-23-automatic-newsletter-design.md`. It is an
+  `EntryChangeListener`, so one hook covers the editor, the scheduler, the API and
+  agents; `NewsletterTask` sends what is due each minute.
+- **Nobody is mailed twice, and the order of steps is why.** The campaign's id is
+  committed (`pressroom_entry_mailing`) before the campaign is started, and a
+  retry uses *that* campaign: it updates it to the post as it is now, then starts
+  it. listmonk refuses to change a campaign that was started, in words
+  `ListmonkClient` compares, and only those words mean "it went": any other
+  answer fails the try. Check them when listmonk is upgraded (changed words are
+  safe, but such a post ends as failed). Do not "fix" a retry by creating a new campaign. The narrow API role
+  cannot read a campaign's state (403), so there is no asking instead. `inFlight` keeps the task,
+  a click and a cancel apart within the one JVM.
+- **What is due is one SQL predicate** (`EntryMailings.LIVE`), read by the task and
+  by the editor's status, so they cannot disagree: hiding the blog or turning the
+  setting off stops a waiting post without touching its row (`auto_since` is
+  compared, not the post's date). Leaving PUBLISHED clears the wait, or a post
+  published again days later would be overdue and go at once.
+  `newsletter_sent_at` is stamped with a JPQL update, not a save, so the post's
+  update time and its feed entry do not move.
+- **listmonk reads the subject, body and text part as Go templates.** Author text
+  goes through `EmailHtml.withoutTemplates` or `NewsletterEmail.plain`; a raw `{{`
+  is a 400 when the campaign is created, or worse, runs.
+- A send whose stamp fails shows `newsletter.sentButNotRecorded`, so the editor is
+  not invited to double-mail; the task settles it on its next try, by the 400.
 
 ## Analytics
 Automatic per-weblog Umami tracking, a local cache of its numbers, and a

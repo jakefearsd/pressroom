@@ -55,6 +55,9 @@
             <basic name="newsletterListUuid">
                 <column name="newsletter_list_uuid" insertable="true" updatable="true" unique="false"/>
             </basic>
+            <basic name="newsletterAutoSince">
+                <column name="newsletter_auto_since" insertable="true" updatable="true" unique="false"/>
+            </basic>
             <basic name="customDomain">
                 <column name="custom_domain" insertable="true" updatable="true" unique="true"/>
             </basic>
@@ -186,6 +189,7 @@
             <transient name="localeInstance"/>
             <transient name="timeZoneInstance" />
             <transient name="subscribeFormShown"/>
+            <transient name="newsletterAuto"/>
 		</attributes>
 	</entity>
 </entity-mappings>

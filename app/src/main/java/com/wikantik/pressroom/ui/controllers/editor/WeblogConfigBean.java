@@ -20,6 +20,7 @@ package com.wikantik.pressroom.ui.controllers.editor;
 
 import org.apache.commons.lang3.StringUtils;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -68,6 +69,7 @@ public class WeblogConfigBean {
     private String about;
 
     private String newsletterListUuid;
+    private boolean newsletterAuto;
     private String customDomain;
 
     private String businessId;
@@ -297,6 +299,15 @@ public class WeblogConfigBean {
         this.newsletterListUuid = newsletterListUuid;
     }
 
+    /** Whether new posts are emailed to the list automatically. */
+    public boolean isNewsletterAuto() {
+        return newsletterAuto;
+    }
+
+    public void setNewsletterAuto(boolean newsletterAuto) {
+        this.newsletterAuto = newsletterAuto;
+    }
+
     public String getCustomDomain() {
         return customDomain;
     }
@@ -441,6 +452,7 @@ public class WeblogConfigBean {
         this.siteLogo = dataHolder.getSiteLogoId();
         this.favicon = dataHolder.getFaviconId();
         this.newsletterListUuid = dataHolder.getNewsletterListUuid();
+        this.newsletterAuto = dataHolder.isNewsletterAuto();
         this.customDomain = dataHolder.getCustomDomain();
         setIcon(dataHolder.getIconPath());
         setAbout(dataHolder.getAbout());
@@ -484,6 +496,10 @@ public class WeblogConfigBean {
         dataHolder.setIconPath(getIcon());
         dataHolder.setAbout(getAbout());
         dataHolder.setNewsletterListUuid(StringUtils.trimToNull(this.newsletterListUuid));
+        if (this.newsletterAuto != dataHolder.isNewsletterAuto()) {
+            // Only what is published from this moment on is mailed.
+            dataHolder.setNewsletterAutoSince(this.newsletterAuto ? new Timestamp(System.currentTimeMillis()) : null);
+        }
         dataHolder.setCustomDomain(StringUtils.trimToNull(this.customDomain));
         dataHolder.setPlaceType(StringUtils.trimToNull(this.placeType));
         dataHolder.setPlaceLocality(StringUtils.trimToNull(this.placeLocality));

@@ -14,6 +14,7 @@ import com.wikantik.pressroom.ui.controllers.WeblogOwnership;
 import com.wikantik.pressroom.ui.controllers.editor.WeblogConfigBean;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.dto.AdminDtos;
+import com.wikantik.pressroom.ui.restapi.dto.EntryDtos;
 import com.wikantik.pressroom.ui.restapi.FieldErrors;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -121,6 +122,21 @@ public abstract class BaseApiController {
             throw ApiException.problem(ProblemCode.ENTRY_NOT_FOUND);
         }
         return entry;
+    }
+
+    /**
+     * One entry as the API answers it: a list's row and, on a weblog that emails its new posts, how the entry's
+     * automatic email stands (a query, so a list leaves it out).
+     */
+    protected EntryDtos.EntryView entryView(WeblogEntry entry) throws WebloggerException {
+        EntryDtos.EntryView view = EntryDtos.toView(entry, permalink(entry));
+        return entry.getWebsite().isNewsletterAuto()
+                ? view.withNewsletterAuto(weblogger.getEntryMailer().status(entry)) : view;
+    }
+
+    /** The entry's absolute address. */
+    protected String permalink(WeblogEntry entry) {
+        return weblogger.getUrlStrategy().getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
     }
 
     /**

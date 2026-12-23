@@ -264,6 +264,8 @@ class ApiAuthorizationMatrixTest {
             row("POST   /v1/weblogs/{handle}/entries/{id}/duplicate", POST,  SITE_LOGIN, ON_POST),
             row("POST   /v1/weblogs/{handle}/entries/{id}/send-newsletter", POST, SITE_LOGIN, ON_POST,
                     Flag.SESSION_ONLY),
+            row("POST   /v1/weblogs/{handle}/entries/{id}/cancel-newsletter", POST, SITE_LOGIN, ON_POST,
+                    Flag.SESSION_ONLY),
             row("POST   /v1/weblogs/{handle}/entries/{id}/preview",   POST,  SITE_LOGIN, ON_DRAFT),
             row("POST   /v1/weblogs/{handle}/entries/preview",        POST,  SITE_LOGIN, ON_DRAFT),
             row("POST   /v1/weblogs/{handle}/entries/{id}/revisions/{revisionId}/restore", POST, SITE_LOGIN, ON_DRAFT),

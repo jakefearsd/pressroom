@@ -158,15 +158,17 @@ unstable while Pressroom is 0.x.
   nothing. The reviewers' notice goes out only when a write moves the entry into `PENDING`
   (`notifyReviewers` takes the status before the write; otherwise a contributor's agent patching
   its pending entry mailed them on every PATCH).
-- **Entry actions.** `EntryActionsApi` holds the two POST-level actions on an
-  existing entry, `POST .../entries/{id}/duplicate` and `.../send-newsletter`, in a controller of their own for the
+- **Entry actions.** `EntryActionsApi` holds the POST-level actions on an
+  existing entry, `POST .../entries/{id}/duplicate`, `.../send-newsletter` and `.../cancel-newsletter`, in a controller of their own for the
   same per-controller-permission reason: the entries list's Duplicate and the editor's "Send as
   newsletter" both need `POST`, where the rest of the entry writes take `EDIT_DRAFT`. Each calls shared code
-  (`EntryDuplication`, `EntryNewsletter`: the newsletter's outcomes are an enum the caller words
+  (`EntryDuplication`, `EntryMailer`: the newsletter's outcomes are an enum the caller words
   its own way, and its "stamp only after the send" rule lives there). Both are MCP `Exclusion`s: duplicate is an
   editing-screen convenience, and a send emails every subscriber, so it stays a person's decision. Send-newsletter
   is `@SessionOnly`: irreversible mail to every subscriber, so a token never sends it;
-  [SA-25](https://wiki.wikantik.com/SimpleAgilityDecisionLog).
+  [SA-25](https://wiki.wikantik.com/SimpleAgilityDecisionLog). For the same reason `WeblogSettingsApi` refuses a
+  token that changes `newsletterAuto`, or the list while it is on (the stored value sent back is no change).
+  One entry's view carries `newsletterAuto` (`BaseApiController.entryView`); a list's rows do not, as it costs a query.
   `GET .../entries` takes `startDate`/`endDate`, the entries page's date bounds (`EntryListQuery.startOfDay`/`endOfDay`,
   server time zone), strictly parsed. An entry's `pinnedToMain` is a site administrator's (`ContributorRules.isSiteAdmin`,
   `entry.needsSiteAdmin`, refused only when the value would change); `locale` is anyone's. A category's `image`
@@ -625,8 +627,8 @@ document (every `@RestController` there, found by scanning, with the `springdoc.
   `PASSWORD`, `UNRECOGNISED`) is refused on an admin account, the admin role, an agent or a UI-only
   setting. Admin accounts and the admin
   role are read-only through the API (403 `Admin accounts are managed in the admin UI.`).
-  `AdminAccountGuard.UI_ONLY_SETTINGS` (today `site.absoluteurl`, the base of every password-reset
-  link) are likewise never written through `PATCH /admin/config` (403, nothing applied); add a
+  `AdminAccountGuard.UI_ONLY_SETTINGS` (`site.absoluteurl`, the base of every password-reset
+  link, and `newsletter.replyTo` and `newsletter.postalAddress`, which every newsletter carries) are likewise never written through `PATCH /admin/config` (403, nothing applied); add a
   setting there to protect it. Agent accounts likewise: `requireNotAgent` answers 403 `Agent accounts are managed in the admin UI.`, and `patchUser` calls it before `requireNotAdmin`.
 - **The `SESSION` allowance in `AdminAccountGuard` and `TokensApi` is safe only because no UI-chain
   request forwards into `/api/**`.** A forwarded request inherits the security context (the MCP

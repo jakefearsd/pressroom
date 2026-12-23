@@ -32,6 +32,7 @@ import com.wikantik.pressroom.business.WeblogManager;
 import com.wikantik.pressroom.business.WeblogPageManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.discovery.DiscoveryEligibility;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.pojos.EntryOrder;
 import com.wikantik.pressroom.pojos.PageWidth;
@@ -104,7 +105,8 @@ public final class WeblogSettingsRules {
         SITE_IMAGES, SITE_LOGO, FAVICON, TOO_LONG, NOT_UUID,
         BUSINESS_UNKNOWN, FRONT_PAGE, PRIVACY_PAGE, PLACE_TYPE, PLACE_LOCALITY_REQUIRED, PLACE_COUNTRY, PLACE_LAT,
         PLACE_LNG, BOOKING_URL, CUSTOM_DOMAIN_MALFORMED, CUSTOM_DOMAIN_SITE_HOST, CUSTOM_DOMAIN_TAKEN,
-        CUSTOM_DOMAIN_UNCHECKABLE, RELATED_BLOGS, RELATED_BLOGS_TOO_MANY, RELATED_BLOGS_SELF
+        CUSTOM_DOMAIN_UNCHECKABLE, RELATED_BLOGS, RELATED_BLOGS_TOO_MANY, RELATED_BLOGS_SELF,
+        NEWSLETTER_AUTO_NO_LIST, NEWSLETTER_AUTO_NOT_CONFIGURED, NEWSLETTER_AUTO_NO_ADDRESS
     }
 
     /** What the rules need beyond the bean: the weblog itself, the site, three lookups and the media store's weblogger. */
@@ -165,6 +167,7 @@ public final class WeblogSettingsRules {
         tooLong("icon", "websiteSettings.icon", bean.getIcon(), MAX_TEXT, found);
         tooLong("about", "websiteSettings.about", bean.getAbout(), MAX_TEXT, found);
         mustBeUuid("newsletterListUuid", "websiteSettings.newsletterListUuid.invalid", bean.getNewsletterListUuid(), found);
+        checkNewsletterAuto(bean, context, found);
         checkBusiness(bean, context, found);
         checkFrontDoor(bean, context, found);
         checkPrivacyPage(bean, context, found);
@@ -172,6 +175,35 @@ public final class WeblogSettingsRules {
         checkCustomDomain(bean, context, found);
         checkRelatedBlogs(bean, context, found);
         return found;
+    }
+
+    /**
+     * Emailing new posts needs a list for as long as it is on. The site's side (listmonk's API, and the postal
+     * address the law asks of such mail) is asked for only when it is turned on: a site that loses either must
+     * not keep the blog from saving its other settings.
+     */
+    private static void checkNewsletterAuto(WeblogConfigBean bean, Context context, List<Violation> found) {
+        if (!bean.isNewsletterAuto()) {
+            return;
+        }
+        if (StringUtils.isBlank(bean.getNewsletterListUuid())) {
+            found.add(new Violation(List.of("newsletterListUuid", "newsletterAuto"),
+                    "websiteSettings.newsletterAuto.noList", null, null, "newsletterAuto needs a newsletter list.",
+                    false, Reason.NEWSLETTER_AUTO_NO_LIST, List.of()));
+        }
+        if (context.weblog().isNewsletterAuto()) {
+            return;
+        }
+        if (!context.weblogger().getEntryMailer().isConfigured()) {
+            found.add(simple("newsletterAuto", "websiteSettings.newsletterAuto.notConfigured",
+                    "newsletterAuto needs the site's Listmonk API credentials.",
+                    Reason.NEWSLETTER_AUTO_NOT_CONFIGURED));
+        }
+        if (StringUtils.isBlank(WebloggerRuntimeConfig.getProperty(EntryMailer.POSTAL_ADDRESS))) {
+            found.add(simple("newsletterAuto", "websiteSettings.newsletterAuto.noAddress",
+                    "newsletterAuto needs the site setting newsletter.postalAddress.",
+                    Reason.NEWSLETTER_AUTO_NO_ADDRESS));
+        }
     }
 
     /**

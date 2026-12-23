@@ -256,6 +256,22 @@
 
    </display-group>
 
+   <!-- The emails a weblog's posts are sent as (EntryMailer) -->
+   <display-group name="newsletterSettings" key="configForm.newsletterSettings">
+
+      <property-def  name="newsletter.replyTo"  key="configForm.newsletterReplyTo">
+         <type>string</type>
+         <default-value></default-value>
+      </property-def>
+      <property-def  name="newsletter.postalAddress"  key="configForm.newsletterPostalAddress">
+         <type>text</type>
+         <default-value></default-value>
+         <rows>3</rows>
+         <cols>40</cols>
+      </property-def>
+
+   </display-group>
+
    <!-- Automation API Settings Group -->
    <display-group name="apiSettings" key="configForm.apiSettings">
 

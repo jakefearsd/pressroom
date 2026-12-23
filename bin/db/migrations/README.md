@@ -13,8 +13,8 @@ schema-version row in the runtime properties table — has been removed.
 
 - `V001__schema_migrations.sql` — tracking table used by `migrate.sh`
 - `V002__baseline_schema.sql` — the complete baseline schema (20 tables)
-- `V003` onward — one change each; the chain currently runs to `V070`
-  (`V070__sso_identity.sql`). `SchemaMigrationTest` replays all of it.
+- `V003` onward — one change each; the chain currently runs to `V071`
+  (`V071__automatic_newsletter.sql`). `SchemaMigrationTest` replays all of it.
 
 The companion scripts live one directory up (`bin/db/`):
 

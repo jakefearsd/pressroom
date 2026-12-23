@@ -18,6 +18,7 @@
 package com.wikantik.pressroom.business;
 
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,6 +28,7 @@ import java.time.Duration;
 import java.util.Base64;
 
 import org.apache.commons.lang3.StringUtils;
+import com.wikantik.pressroom.business.newsletter.NewsletterEmail;
 import com.wikantik.pressroom.config.WebloggerConfig;
 
 import tools.jackson.databind.JsonNode;
@@ -42,7 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
  * here a reader can aim at an internal address.
  *
  * <p><b>Two credential tiers.</b> {@code subscribe} uses Listmonk's public
- * subscription endpoint and needs no credentials. {@code sendCampaign} uses
+ * subscription endpoint and needs no credentials. {@code createCampaign} and {@code startCampaign} use
  * the admin API (creating and starting a campaign is a privileged action,
  * unlike a reader opting themselves in) and requires
  * {@code newsletter.listmonk.apiuser}/{@code apitoken}, checked separately by
@@ -53,6 +55,9 @@ import tools.jackson.databind.node.ObjectNode;
 public class ListmonkClient {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** Listmonk 7's answer (campaigns.cantUpdate, English) to changing a campaign that was started. */
+    private static final String STARTED = "Cannot update a running or a finished campaign";
 
     private final String baseUrl;
     private final String apiUser;
@@ -102,7 +107,7 @@ public class ListmonkClient {
     }
 
     /**
-     * Whether the admin-API credentials {@link #sendCampaign} needs are
+     * Whether the admin-API credentials {@link #createCampaign} needs are
      * present, on top of the base URL {@link #isUnconfigured()} already
      * checks.
      */
@@ -129,24 +134,69 @@ public class ListmonkClient {
     }
 
     /**
-     * Creates a Listmonk campaign for {@code listUuid} and immediately starts
-     * it sending -- three admin-API calls in order: resolve the list's
-     * numeric id from its uuid, create the campaign, then flip it to
-     * "running" (Listmonk never sends on creation alone). Each step is
-     * synchronous and any failure raises an {@code IOException} that names
-     * the step that failed, so the caller -- and the author reading the
-     * error -- knows which leg of the send to investigate or retry.
+     * Creates a campaign for {@code listUuid} and returns its id. Listmonk never sends on creation alone:
+     * {@link #startCampaign} does that. A failure names the step, so the author reading the error knows which
+     * leg to look into.
      */
-    public void sendCampaign(String listUuid, String subject, String html) throws IOException {
-        int listId = resolveListId(listUuid);
-        int campaignId = createCampaign(listId, subject, html);
-        startCampaign(campaignId);
+    public long createCampaign(String listUuid, NewsletterEmail email) throws IOException {
+        HttpRequest request = campaignRequest("/api/campaigns", "POST", listUuid, email);
+        String step = "creating the newsletter campaign";
+        JsonNode id = readJson(accepted(send(request, step), step).body(), step).path("data").path("id");
+        if (!id.isIntegralNumber()) {
+            throw new IOException("Listmonk sent no campaign id while " + step);
+        }
+        return id.asLong();
+    }
+
+    /**
+     * Gives a campaign that has not been started this list and content.
+     *
+     * @return false when Listmonk says the campaign was started. Only its own words count: a 400 for any other
+     *         reason, or words it no longer uses, is a failure, never taken for "it went"
+     */
+    public boolean updateCampaign(long campaignId, String listUuid, NewsletterEmail email) throws IOException {
+        String step = "updating the newsletter campaign";
+        HttpResponse<String> response =
+                send(campaignRequest("/api/campaigns/" + campaignId, "PUT", listUuid, email), step);
+        if (response.statusCode() == HttpURLConnection.HTTP_BAD_REQUEST && response.body().contains(STARTED)) {
+            return false;
+        }
+        accepted(response, step);
+        return true;
+    }
+
+    private HttpRequest campaignRequest(String path, String method, String listUuid, NewsletterEmail email)
+            throws IOException {
+        ObjectNode body = JSON.createObjectNode();
+        body.put("name", email.subject());
+        body.put("subject", email.subject());
+        body.putArray("lists").add(resolveListId(listUuid));
+        body.put("type", "regular");
+        body.put("content_type", "html");
+        body.put("body", email.html());
+        body.put("altbody", email.text());
+        if (email.replyTo() != null) {
+            body.putArray("headers").addObject().put("Reply-To", email.replyTo());
+        }
+        return jsonRequest(path, method, body);
+    }
+
+    /** Starts a campaign sending. Listmonk starts a campaign only once; after a failure it may have started. */
+    public void startCampaign(long campaignId) throws IOException {
+        String step = "starting the newsletter campaign";
+        accepted(send(jsonRequest("/api/campaigns/" + campaignId + "/status", "PUT",
+                JSON.createObjectNode().put("status", "running")), step), step);
+    }
+
+    private HttpRequest jsonRequest(String path, String method, ObjectNode body) {
+        return authedRequest(path).header("Content-Type", "application/json")
+                .method(method, HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
     }
 
     private int resolveListId(String listUuid) throws IOException {
         HttpRequest request = authedRequest("/api/lists?per_page=all").GET().build();
-        HttpResponse<String> response = send(request, "looking up the newsletter list");
-        JsonNode results = readJson(response.body(), "looking up the newsletter list")
+        String step = "looking up the newsletter list";
+        JsonNode results = readJson(accepted(send(request, step), step).body(), step)
                 .path("data").path("results");
         for (JsonNode list : results) {
             if (listUuid.equals(list.path("uuid").asString())) {
@@ -154,35 +204,6 @@ public class ListmonkClient {
             }
         }
         throw new IOException("Listmonk has no list matching uuid " + listUuid);
-    }
-
-    private int createCampaign(int listId, String subject, String html) throws IOException {
-        ObjectNode body = JSON.createObjectNode();
-        body.put("name", subject);
-        body.put("subject", subject);
-        body.putArray("lists").add(listId);
-        body.put("type", "regular");
-        body.put("content_type", "html");
-        body.put("body", html);
-
-        HttpRequest request = authedRequest("/api/campaigns")
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
-                .build();
-        HttpResponse<String> response = send(request, "creating the newsletter campaign");
-        return readJson(response.body(), "creating the newsletter campaign")
-                .path("data").path("id").asInt();
-    }
-
-    private void startCampaign(int campaignId) throws IOException {
-        ObjectNode body = JSON.createObjectNode();
-        body.put("status", "running");
-
-        HttpRequest request = authedRequest("/api/campaigns/" + campaignId + "/status")
-                .header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
-                .build();
-        send(request, "starting the newsletter campaign");
     }
 
     private HttpRequest.Builder authedRequest(String path) {
@@ -195,15 +216,17 @@ public class ListmonkClient {
                 .header("Authorization", "Basic " + encoded);
     }
 
-    /** Sends the request and returns its body, or throws naming {@code step} on a non-2xx status. */
     private HttpResponse<String> send(HttpRequest request, String step) throws IOException {
-        HttpResponse<String> response;
         try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            return http.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted while " + step, ex);
         }
+    }
+
+    /** The response, or an exception naming {@code step} on a non-2xx status. */
+    private static HttpResponse<String> accepted(HttpResponse<String> response, String step) throws IOException {
         if (response.statusCode() / 100 != 2) {
             throw new IOException("Listmonk error while " + step + ": HTTP " + response.statusCode());
         }

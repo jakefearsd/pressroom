@@ -18,7 +18,7 @@ your site's own origin.
 ## Contents
 
 - [Quick start](#quick-start)
-- [Changes since 0.22.4](#changes-since-0224), [since 0.16.3](#changes-since-0163), [in 0.16.3](#changes-in-0163) and [in 0.16.0](#changes-in-0160)
+- [Changes since 0.25.0](#changes-since-0250), [since 0.22.4](#changes-since-0224), [since 0.16.3](#changes-since-0163), [in 0.16.3](#changes-in-0163) and [in 0.16.0](#changes-in-0160)
 - [Getting a token](#getting-a-token)
 - [Token scopes](#token-scopes)
 - [Making a request](#making-a-request), [Removing a value](#removing-a-value), [Pagination](#pagination)
@@ -94,6 +94,21 @@ is safe in CI:
 printf '%s\n' "$PASSWORD" | bin/pressroom-api auth login \
     --url https://example.com/pressroom --user admin --password-stdin
 ```
+
+## Changes since 0.25.0
+
+Additions only:
+
+- A weblog reads and writes `newsletterAuto`: whether each new post is emailed to its newsletter list about an hour
+  after it is published. Only a signed-in person changes it, or the list while it is on: with a token either is a
+  403 `auth.sessionOnly`. What a token publishes is emailed like any other post. New problem codes
+  `newsletterAuto.noList`, `newsletterAuto.notConfigured` and `newsletterAuto.noPostalAddress`. Adding the field
+  moves every weblog's `version` once.
+- One entry's view carries `newsletterAuto` (`{state, at}`) while its automatic email is waiting, is being retried or
+  was not sent, and the session-only `POST .../entries/{id}/cancel-newsletter` keeps it from being emailed (409
+  `newsletter.notWaiting` when nothing is waiting). See [Entries](#entries).
+- The site settings `newsletter.replyTo` and `newsletter.postalAddress`, readable here and changed only in the admin
+  UI (403 `setting.managedInAdminUi` otherwise), with the problem code `config.notEmail`.
 
 ## Changes since 0.22.4
 
@@ -616,6 +631,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `newsletter.notConfigured` | 409 | `conflict` | The site has no Listmonk API credentials. |
 | `newsletter.sendFailed` | 502 | `upstream-failure` | Listmonk refused the campaign or could not be reached; nothing was stamped, so the send can be retried. |
 | `newsletter.sentButNotRecorded` | 409 | `conflict` | The campaign was sent but the entry could not be marked; do not send again. |
+| `newsletter.notWaiting` | 409 | `conflict` | Cancel-newsletter was asked for an entry with no automatic email waiting: it was sent, it is being sent, or none was planned. |
 | `page.trashed` | 409 | `conflict` | The page is in the trash; restore it before changing it. |
 | `page.alreadyTrashed` | 409 | `conflict` | Trash was asked for a page already in the trash. |
 | `page.notInTrash` | 409 | `conflict` | Restore was asked for a page that is not in the trash. |
@@ -710,7 +726,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `mcp.argumentNotPathSegment` | 400 | `invalid-request` | MCP only: a value that becomes one path segment is empty, a dot segment, or holds `/`, `\` or `;`. |
 | `account.adminManagedInAdminUi` | 403 | `forbidden` | The API may not change a site administrator's account. |
 | `account.agentManagedInAdminUi` | 403 | `forbidden` | The API may not change an agent account. |
-| `setting.managedInAdminUi` | 403 | `forbidden` | A runtime setting the API reads but never writes (`site.absoluteurl`). |
+| `setting.managedInAdminUi` | 403 | `forbidden` | A runtime setting the API reads but never writes (`site.absoluteurl`, `newsletter.replyTo`, `newsletter.postalAddress`). |
 | `user.notFound` | 404 | `not-found` | No user has this user name. |
 | `user.nameInUse` | 409 | `conflict` | `userName` is taken (by an account of any status). |
 | `user.nameHasDisallowedCharacters` | 400 | `invalid-request` | `userName` holds a character the site does not allow in user names. |
@@ -732,6 +748,7 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `config.notInteger` | 400 | `invalid-request` | An integer setting that is not an integer. |
 | `config.notNumber` | 400 | `invalid-request` | A number setting that is not a number. |
 | `config.aboveUploadCap` | 400 | `invalid-request` | `uploads.av.maxsize` above the largest file the server accepts in one upload (953.67 MB). |
+| `config.notEmail` | 400 | `invalid-request` | `newsletter.replyTo` is not an email address (empty is allowed). |
 | `config.frontDoorSiteSpace` | 400 | `invalid-request` | `site.frontpage.weblog.handle` names the site space, which holds the site's pages and is no blog. |
 | `config.frontDoorPageUnpublished` | 400 | `invalid-request` | `site.frontpage.page` changed to a slug that is not a published site page. |
 | `config.frontDoorBothSet` | 400 | `invalid-request` | Both front-door settings would be non-empty after the patch. |
@@ -837,6 +854,9 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `relatedBlogs.unknown` | 400 | `invalid-request` | `relatedBlogs` names a handle that is not a public, listed blog of this site; an unknown handle, the site space, a hidden and an unlisted blog all read the same. |
 | `relatedBlogs.tooMany` | 400 | `invalid-request` | `relatedBlogs` names more than 10 blogs. |
 | `relatedBlogs.self` | 400 | `invalid-request` | `relatedBlogs` names the weblog itself. |
+| `newsletterAuto.noList` | 400 | `invalid-request` | `newsletterAuto` is on, or being turned on, and the weblog would have no `newsletterListUuid`. |
+| `newsletterAuto.notConfigured` | 400 | `invalid-request` | `newsletterAuto` cannot be turned on: the site has no Listmonk API credentials. |
+| `newsletterAuto.noPostalAddress` | 400 | `invalid-request` | `newsletterAuto` cannot be turned on: the site setting `newsletter.postalAddress` is empty. |
 | `auth.sessionOnly` | 403 | `forbidden` | A session-only route called with anything but an interactive signed-in session (a token, a password, or no session). |
 | `session.limited` | 401 | `unauthorized` | An administrator's session signed in through the public provider, which carries a reader's rights only. Browser sessions only: a token never gets it. |
 | `template.notFound` | 404 | `not-found` | No template has this id in the weblog. |
@@ -1024,6 +1044,7 @@ POST   /api/v1/weblogs/{handle}/entries/{id}/restore      restore (always to DRA
 POST   /api/v1/weblogs/{handle}/entries/{id}/delete-forever   permanent delete
 POST   /api/v1/weblogs/{handle}/entries/{id}/duplicate    copy into a new draft (publishers)
 POST   /api/v1/weblogs/{handle}/entries/{id}/send-newsletter   mail the entry to the weblog's list (publishers)
+POST   /api/v1/weblogs/{handle}/entries/{id}/cancel-newsletter   do not mail the entry automatically (publishers)
 POST   /api/v1/weblogs/{handle}/entries/{id}/preview       preview unsaved text
 POST   /api/v1/weblogs/{handle}/entries/preview            preview text for a new entry
 GET    /api/v1/weblogs/{handle}/entries/{id}/revisions     list revisions, newest first
@@ -1096,6 +1117,15 @@ the weblog has no `newsletterListUuid` (409 `newsletter.noList`), or the site ha
 `newsletter.notConfigured`). A send Listmonk refuses is a 502 `newsletter.sendFailed` with nothing stamped, so a retry
 is safe; one that went but could not be recorded is a 409 `newsletter.sentButNotRecorded`, whose `detail` says not
 to send again.
+
+**Automatic newsletter.** On a weblog with `newsletterAuto` on, an entry that becomes `PUBLISHED`, by any route, is
+emailed to the list about an hour later, once, as it stands then. Moving it out of `PUBLISHED` stops that. An entry
+published before the setting was turned on, or dated more than 24 hours back, is never emailed automatically. One
+entry's view (not a list's) carries `newsletterAuto`: `state` is `WAITING` or `RETRYING` with the time in `at`,
+`CANCELLED`, `FAILED` (six tries failed) or `LIMITED` (three of the weblog's entries had been emailed within a day);
+it is absent once the entry was sent or when no email is planned. `POST .../entries/{id}/cancel-newsletter`
+(publishers, session only) keeps a waiting entry from being emailed automatically, for good, and answers the entry; when
+none is waiting it is a 409 `newsletter.notWaiting`. In every state the entry can still be sent with send-newsletter.
 
 **Create:**
 
@@ -1321,7 +1351,8 @@ The names are `id`, `anchor`, `title`, `summary`, `text`, `contentHash`, `status
 `pubTime`, `updateTime` (when the entry was last changed), `permalink`, `metaTitle`, `searchDescription`,
 `canonicalUrl`, `noindex`, `featuredImageId`, `ogImageId`, `jsonLdType`, `geoLatitude`, `geoLongitude`, `eventStart`,
 `eventEnd`, `eventLocation`, `commentsClosed`, `pinned`, `strand`, `locale`, `pinnedToMain`, `newsletterSentAt`,
-`trashedAt` and `views30d` (only a list asked for it with `fields=views30d` carries it).
+`trashedAt`, `views30d` (only a list asked for it with `fields=views30d` carries it) and `newsletterAuto` (never in a
+list).
 
 A name `EntryView` does not have is a 400 on `fields` whose message lists the
 valid names. On create and update it is reported with the write's other field
@@ -2756,6 +2787,10 @@ property of either name is ignored and naming one in `clear` is a 400 on `clear`
 - `icon`: at most 255 characters.
 - `about`: at most 255 characters.
 - `newsletterListUuid`: the newsletter list's UUID.
+- `newsletterAutoSince` (read only): when that was turned on; an entry dated before it is not emailed.
+- `newsletterAuto`: email each new post to that list about an hour after it is published. Turning it on needs a list,
+  the site's Listmonk API credentials and the site setting `newsletter.postalAddress`. Session only, and so is
+  changing the list while it is on: a token gets a 403 `auth.sessionOnly`, except when it sends the stored value.
 - `businessId`: the id of an existing business profile; otherwise 400 `No such business.` `GET
   /api/v1/weblogs/{handle}/businesses` lists the ids the weblog may use (see
   [Business profiles](#business-profiles)).
@@ -3205,6 +3240,7 @@ call them. A caller who may not see the weblog still gets the 404 every weblog r
 | `DELETE /v1/weblogs/{handle}/submissions/{id}` | Delete one message (204); a bulk delete is a loop. | post |
 | `DELETE /v1/weblogs/{handle}` | Delete the weblog with everything on it, irreversibly (204). Confirming is the client's job. | admin |
 | `POST /v1/weblogs/{handle}/entries/{id}/send-newsletter` | Email the entry to the weblog's newsletter list (**not reachable with a token**: the mail goes to every subscriber and cannot be recalled). | post |
+| `POST /v1/weblogs/{handle}/entries/{id}/cancel-newsletter` | Keep a waiting entry from being emailed automatically. | post |
 
 Site administration and the caller's own account (a site admin, or any signed-in caller for the profile):
 

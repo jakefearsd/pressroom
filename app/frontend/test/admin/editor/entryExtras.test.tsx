@@ -208,6 +208,140 @@ describe('send as newsletter', () => {
   });
 });
 
+describe('new posts emailed automatically', () => {
+  const card = () => document.getElementById('newsletterCard');
+  beforeEach(() => {
+    state.entry['status'] = 'PUBLISHED';
+    (state.weblog as { newsletterAuto?: boolean }).newsletterAuto = true;
+  });
+
+  it('says before publishing that subscribers will be emailed, with nothing to press', async () => {
+    Object.assign(state.entry, { status: 'DRAFT', pubTime: undefined });
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('Subscribers are emailed about an hour after this post is published.');
+    expect(within(card() as HTMLElement).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('says it for a new post too', async () => {
+    open('/weblogs/alpha/entries/new');
+    await screen.findByLabelText('Title');
+    expect(card()).toHaveTextContent('about an hour after this post is published');
+  });
+
+  it('says nothing before publishing a post that was emailed already', async () => {
+    Object.assign(state.entry, { status: 'DRAFT', newsletterSentAt: '2026-02-01T10:00:00Z' });
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toBeNull();
+  });
+
+  it('shows when a published post goes out, and keeps it from being emailed on request', async () => {
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('Subscribers are emailed 2026-03-01 11:00.');
+    expect(screen.queryByRole('button', { name: 'Send as newsletter' })).toBeNull();
+    await click("Don't email this post");
+    expect(await screen.findByText('This post is not emailed automatically.')).toBeInTheDocument();
+    expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/e1/cancel-newsletter');
+    expect(screen.queryByRole('button', { name: "Don't email this post" })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send as newsletter' })).toBeInTheDocument();
+  });
+
+  it('sends a waiting post now, after the same confirmation', async () => {
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click('Send now');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send as newsletter' }));
+    expect(await screen.findByText('Campaign created and sending.')).toBeInTheDocument();
+    expect(lastRequest('POST')?.path).toBe('/weblogs/alpha/entries/e1/send-newsletter');
+  });
+
+  it('says a failed try is repeated, and when', async () => {
+    state.entry['newsletterAuto'] = { state: 'RETRYING', at: '2026-03-01T10:05:00Z' };
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('The email could not be sent. It is tried again 2026-03-01 11:05.');
+    expect(screen.getByRole('button', { name: "Don't email this post" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['FAILED', 'it is not tried again'],
+    ['LIMITED', 'as many posts as it may in a day'],
+    ['CANCELLED', 'not emailed automatically']
+  ])('says why nothing goes out and leaves sending to a person: %s', async (mailing, words) => {
+    state.entry['newsletterAuto'] = { state: mailing };
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent(words);
+    expect(screen.getByRole('button', { name: 'Send as newsletter' })).toBeInTheDocument();
+  });
+
+  it('still says a draft kept from being emailed stays so', async () => {
+    Object.assign(state.entry, { status: 'DRAFT', newsletterAuto: { state: 'CANCELLED' } });
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('This post is not emailed automatically.');
+    expect(within(card() as HTMLElement).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('does not promise an email for a date the server would not count as new', async () => {
+    Object.assign(state.entry, { status: 'DRAFT', pubTime: '2026-03-01T08:30:00Z' });
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('not emailed about this post, because of its date');
+  });
+
+  it('keeps the text it read, so a save after cancelling still finds out that someone changed it', async () => {
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    server.use(http.post(`${API}/weblogs/:handle/entries/:id/cancel-newsletter`, () =>
+      HttpResponse.json({ ...state.entry, text: 'Theirs', contentHash: 'theirs', newsletterAuto: { state: 'CANCELLED' } })));
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click("Don't email this post");
+    await screen.findByText('This post is not emailed automatically.');
+    expect(screen.getByRole('button', { name: 'Send as newsletter' })).toHaveFocus();
+    await userEvent.type(screen.getByDisplayValue('Rome trip'), '!');
+    await click('Update');
+    await waitFor(() => { expect(lastRequest('PATCH')?.body).toMatchObject({ expectedContentHash: 'h1' }); });
+  });
+
+  it('lets a contributor see how it stands, without buttons that would be refused', async () => {
+    (state.me as { weblogs: object[] }).weblogs = [{ handle: 'alpha', name: 'Alpha Blog', permission: 'EDIT_DRAFT' }];
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    expect(card()).toHaveTextContent('Subscribers are emailed 2026-03-01 11:00.');
+    expect(within(card() as HTMLElement).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('says it was sent when the email went while the editor was open', async () => {
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    server.use(http.post(`${API}/weblogs/:handle/entries/:id/cancel-newsletter`, () => {
+      delete state.entry['newsletterAuto'];
+      state.entry['newsletterSentAt'] = '2026-03-01T10:00:00Z';
+      return problem(409, 'newsletter.notWaiting', 'No automatic email is waiting for this entry.');
+    }));
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click("Don't email this post");
+    expect(await screen.findByRole('alert')).toHaveTextContent('No automatic email is waiting');
+    expect(document.getElementById('newsletterSentAt')).toHaveTextContent('Sent as newsletter 2026-03-01 11:00.');
+  });
+
+  it('shows a refused cancel', async () => {
+    state.entry['newsletterAuto'] = { state: 'WAITING', at: '2026-03-01T10:00:00Z' };
+    server.use(http.post(`${API}/weblogs/:handle/entries/:id/cancel-newsletter`, () =>
+      problem(409, 'newsletter.notWaiting', 'No automatic email is waiting for this entry.')));
+    open('/weblogs/alpha/entries/e1');
+    await ready();
+    await click("Don't email this post");
+    expect(await screen.findByRole('alert')).toHaveTextContent('No automatic email is waiting');
+  });
+});
+
 describe('delete (move to the Trash)', () => {
   it('asks, names the entry, moves it to the trash and goes to the entries list with the removed flash', async () => {
     const { router } = open('/weblogs/alpha/entries/e1');

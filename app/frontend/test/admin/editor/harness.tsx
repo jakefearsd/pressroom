@@ -102,6 +102,10 @@ export const server = setupServer(
     record('POST', request, null);
     return HttpResponse.json({ ...state.entry, newsletterSentAt: '2026-03-01T10:00:00Z' });
   }),
+  http.post(`${API}/weblogs/:handle/entries/:id/cancel-newsletter`, ({ request }) => {
+    record('POST', request, null);
+    return HttpResponse.json({ ...state.entry, newsletterAuto: { state: 'CANCELLED' } });
+  }),
   http.post(`${API}/weblogs/:handle/entries/:id/revisions/:rid/restore`, async ({ request }) => {
     record('POST', request, await request.json());
     return HttpResponse.json({ ...state.entry, title: 'Old title', text: 'old', contentHash: 'h3' });

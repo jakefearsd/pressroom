@@ -3,6 +3,7 @@ package com.wikantik.pressroom.ui.restapi;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.UserManager;
 import com.wikantik.pressroom.pojos.GlobalPermission;
@@ -110,10 +111,13 @@ public final class AdminAccountGuard {
      * the base of every password-reset and set-password link the mailer
      * builds: a stolen or prompt-injected admin token that could point it at
      * another host would be handed the reset token of an admin account, the
-     * takeover the rule above exists to stop. Global Config in the admin UI
-     * is unchanged.
+     * takeover the rule above exists to stop. The newsletter's reply address
+     * and postal address go out in every email under the site's name, and
+     * subscribers' answers go to the first (SA-25's reasoning). Global Config
+     * in the admin UI is unchanged.
      */
-    public static final Set<String> UI_ONLY_SETTINGS = Set.of("site.absoluteurl");
+    public static final Set<String> UI_ONLY_SETTINGS =
+            Set.of("site.absoluteurl", EntryMailer.REPLY_TO, EntryMailer.POSTAL_ADDRESS);
 
     /** Refuses, before anything is applied, a request naming a UI-only setting. */
     public static void requireApiManageable(Caller caller, Collection<String> settingNames) {

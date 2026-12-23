@@ -19,6 +19,7 @@ import { useEditorSession } from '../editor/useEditorSession';
 import { MediaChooser, type MediaChoice } from './media/MediaChooser';
 import { isImage } from './media/shared';
 import { NewsletterCard } from '../editor/NewsletterCard';
+import { countsAsNew } from '../editor/entryForm';
 import { SeoChecksCard } from '../editor/SeoChecksCard';
 import { RevisionsCard, type RevisionDiff } from '../editor/RevisionsCard';
 import { Markup, markupArg } from '../components/Markup';
@@ -230,6 +231,7 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     return null;
   });
   const [busy, setBusy] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const [saveTick, setSaveTick] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [chooser, setChooser] = useState<null | 'insert' | 'featuredImage' | 'ogImage'>(null);
@@ -374,13 +376,40 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     refreshEntries();
   }, 'save');
 
+  /**
+   * Takes over only what an answer says about the newsletter. Its text hash must not come along: the form still holds
+   * the text as it was read, and the next save has to find out if someone changed it since.
+   */
+  const adoptMailing = ({ newsletterAuto, newsletterSentAt }: EntryView) => {
+    setServer((current) => {
+      if (current === undefined) {
+        return current;
+      }
+      const next = { ...current };
+      delete next.newsletterAuto;
+      delete next.newsletterSentAt;
+      return { ...next, ...(newsletterAuto === undefined ? {} : { newsletterAuto }), ...(newsletterSentAt === undefined ? {} : { newsletterSentAt }) };
+    });
+  };
+  /** Sends or cancels; refused because the email went meanwhile, the card is brought up to date as well. */
+  const decideMailing = async (action: 'send-newsletter' | 'cancel-newsletter') => {
+    const path = { params: { path: { handle, id: pathId } } };
+    try {
+      adoptMailing(await call(action === 'send-newsletter'
+        ? api.POST('/v1/weblogs/{handle}/entries/{id}/send-newsletter', path)
+        : api.POST('/v1/weblogs/{handle}/entries/{id}/cancel-newsletter', path)));
+    } catch (refusal) {
+      if (refusal instanceof ApiError && (refusal.code === 'newsletter.notWaiting' || refusal.code === 'newsletter.alreadySent')) {
+        adoptMailing(await call(api.GET('/v1/weblogs/{handle}/entries/{id}', path)));
+      }
+      throw refusal;
+    }
+  };
   const sendNewsletter = () => run(async () => {
-    const sent = await call(api.POST('/v1/weblogs/{handle}/entries/{id}/send-newsletter', {
-      params: { path: { handle, id: pathId } }
-    }));
-    setServer(sent);
+    await decideMailing('send-newsletter');
     setNotice({ kind: 'newsletter' });
   });
+  const cancelNewsletter = () => run(() => decideMailing('cancel-newsletter'));
 
   const trash = () => run(async () => {
     await call(api.DELETE('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: pathId } } }));
@@ -543,9 +572,12 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
           {server?.id === undefined ? null : <SeoChecksCard handle={handle} entryId={server.id} version={`${server.contentHash ?? ''}:${server.updateTime ?? ''}`} />}
         </>}
         below={<>
-          {server !== undefined && status === 'PUBLISHED' ? (
-            <NewsletterCard sentAt={server.newsletterSentAt} listConfigured={(weblog.newsletterListUuid ?? '') !== ''}
-                            settingsHref={settingsHref} sending={busy} onSend={sendNewsletter} />
+          {status === 'PUBLISHED' || (weblog.newsletterAuto === true && server?.newsletterSentAt === undefined) ? (
+            <NewsletterCard published={status === 'PUBLISHED'} canSend={canPublish}
+                            countsAsNew={countsAsNew(form.pubTime, tz, weblog.newsletterAutoSince, openedAt)}
+                            sentAt={server?.newsletterSentAt} mailing={server?.newsletterAuto}
+                            listConfigured={(weblog.newsletterListUuid ?? '') !== ''} settingsHref={settingsHref}
+                            sending={busy} onSend={sendNewsletter} onCancelAuto={cancelNewsletter} />
           ) : null}
           {server === undefined ? null : (
             <RevisionsCard revisions={revisions.data ?? []} busy={busy} onDiff={compare} onRestore={(r) => { void restore(r); }} dirty={dirty}

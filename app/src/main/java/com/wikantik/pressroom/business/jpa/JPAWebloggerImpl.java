@@ -49,6 +49,7 @@ import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.analytics.AnalyticsManager;
 import com.wikantik.pressroom.business.discovery.DiscoveryManager;
 import com.wikantik.pressroom.business.plugins.PluginManager;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.business.related.RelatedPostsManager;
 import com.wikantik.pressroom.business.runnable.ThreadManager;
 import com.wikantik.pressroom.business.search.IndexManager;
@@ -92,6 +93,7 @@ public class JPAWebloggerImpl implements Weblogger {
     private final EntryRenderer        entryRenderer;
     private final DiscoveryManager     discoveryManager;
     private final RelatedPostsManager  relatedPostsManager;
+    private final EntryMailer          entryMailer;
     private final AnalyticsManager     analyticsManager;
     
     // what build this is, from pressroom-version.properties
@@ -126,6 +128,7 @@ public class JPAWebloggerImpl implements Weblogger {
         EntryRenderer        entryRenderer,
         DiscoveryManager     discoveryManager,
         RelatedPostsManager  relatedPostsManager,
+        EntryMailer          entryMailer,
         AnalyticsManager     analyticsManager) {
 
         this.strategy            = strategy;
@@ -153,6 +156,7 @@ public class JPAWebloggerImpl implements Weblogger {
         this.entryRenderer       = entryRenderer;
         this.discoveryManager    = discoveryManager;
         this.relatedPostsManager = relatedPostsManager;
+        this.entryMailer         = entryMailer;
         this.analyticsManager    = analyticsManager;
 
         Properties build = buildProperties();
@@ -295,6 +299,11 @@ public class JPAWebloggerImpl implements Weblogger {
     @Override
     public RelatedPostsManager getRelatedPostsManager() {
         return relatedPostsManager;
+    }
+
+    @Override
+    public EntryMailer getEntryMailer() {
+        return entryMailer;
     }
 
     @Override

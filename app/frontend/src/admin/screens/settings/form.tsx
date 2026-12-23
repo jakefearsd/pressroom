@@ -14,7 +14,7 @@ interface BaseValues {
   name: string; tagline: string; copyright: string; icon: string; about: string; emailAddress: string;
   entryDisplayCount: string; active: boolean; commentsEnabled: boolean; commentNotify: boolean;
   showMoreFromSite: boolean; shareRowEnabled: boolean; entryOrder: string; pageWidth: string;
-  frontPage: string; privacyPage: string; locale: string; timeZone: string; newsletterListUuid: string; businessId: string;
+  frontPage: string; privacyPage: string; locale: string; timeZone: string; newsletterListUuid: string; newsletterAuto: boolean; businessId: string;
   placeType: string; placeLocality: string; placeRegion: string; placeCountry: string;
   placeLat: string; placeLng: string; bookingUrl: string; customDomain: string; relatedBlogs: readonly string[];
 }
@@ -33,7 +33,7 @@ export function valuesOf(w: WeblogView): Values {
     showMoreFromSite: w.showMoreFromSite ?? true, shareRowEnabled: w.shareRowEnabled ?? true,
     entryOrder: w.entryOrder === 'OLDEST' ? 'OLDEST' : 'NEWEST', pageWidth: w.pageWidth === 'STANDARD' ? 'STANDARD' : 'WIDE',
     frontPage: text(w.frontPage), privacyPage: text(w.privacyPage), locale: text(w.locale), timeZone: text(w.timeZone),
-    newsletterListUuid: text(w.newsletterListUuid), businessId: text(w.businessId), placeType: text(w.placeType),
+    newsletterListUuid: text(w.newsletterListUuid), newsletterAuto: w.newsletterAuto ?? false, businessId: text(w.businessId), placeType: text(w.placeType),
     placeLocality: text(w.placeLocality), placeRegion: text(w.placeRegion), placeCountry: text(w.placeCountry),
     placeLat: num(w.placeLat), placeLng: num(w.placeLng), bookingUrl: text(w.bookingUrl),
     customDomain: text(w.customDomain), relatedBlogs: [...(w.relatedBlogs ?? [])].sort(),
@@ -49,7 +49,8 @@ const CLEARABLE = ['tagline', 'copyright', 'icon', 'about', 'newsletterListUuid'
   'favicon'] as const;
 const PLAIN_TEXT = ['name', 'emailAddress', 'locale', 'timeZone', 'entryOrder', 'pageWidth', 'sitePalette',
   'siteTypePair', 'siteHeader', 'siteDensity', 'siteImages'] as const;
-const FLAGS = ['active', 'commentsEnabled', 'commentNotify', 'showMoreFromSite', 'shareRowEnabled'] as const;
+const FLAGS = ['active', 'commentsEnabled', 'commentNotify', 'showMoreFromSite', 'shareRowEnabled',
+  'newsletterAuto'] as const;
 
 /**
  * The PATCH for what changed, or null when nothing did. A blank that replaces a value is a
@@ -109,6 +110,8 @@ export interface SettingsFormApi {
   set: <K extends keyof Values>(key: K, value: Values[K]) => void;
   bind: (key: keyof Values & string, baseClass?: string) => Record<string, unknown> & { value: string };
   field: (key: string) => ReactNode;
+  /** The props that let a refusal mark and focus a checkbox: id, class and the ARIA pair. */
+  flag: (key: keyof Values & string) => Record<string, unknown>;
 }
 
 export function Row({ id, label, children, help }: { id: string; label: string; children: ReactNode; help?: ReactNode }) {
@@ -120,18 +123,21 @@ export function Row({ id, label, children, help }: { id: string; label: string; 
   );
 }
 
-export function Check({ checked, onChange, label, help, name }: {
+/** `error` is the field's `flag` (form API) and feedback, for a box the server can refuse. */
+export function Check({ checked, onChange, label, help, name, flag, error }: {
   checked: boolean; onChange: (v: boolean) => void; label: string; help?: string; name: string;
+  flag?: Record<string, unknown>; error?: ReactNode;
 }) {
   return (
     <div className="row mb-3">
       <div className="offset-sm-3 col-sm-9">
         <div className="form-check">
           <label className="form-check-label">
-            <input type="checkbox" className="form-check-input" name={name} checked={checked}
+            <input type="checkbox" className="form-check-input" {...flag} name={name} checked={checked}
                    onChange={(e) => { onChange(e.target.checked); }} /> {label}
           </label>
         </div>
+        {error}
         {help === undefined ? null : <div className="form-text">{help}</div>}
       </div>
     </div>

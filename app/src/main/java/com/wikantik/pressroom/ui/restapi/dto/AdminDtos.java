@@ -338,6 +338,12 @@ public final class AdminDtos {
                               String theme,
                               String creatorUserName, String customDomain, String icon, String about,
                               String newsletterListUuid,
+                              @Schema(description = "Whether each new post is emailed to the newsletter list about "
+                                      + "an hour after it is published.")
+                              Boolean newsletterAuto,
+                              @Schema(description = "When newsletterAuto was turned on; absent while it is off. An "
+                                      + "entry dated before it is not emailed.")
+                              Instant newsletterAutoSince,
                               String businessId, String placeType, String placeLocality, String placeRegion,
                               String placeCountry, Double placeLat, Double placeLng, String bookingUrl,
                               @Schema(description = RELATED_BLOGS_VIEW_DESCRIPTION)
@@ -371,7 +377,7 @@ public final class AdminDtos {
                     entryDisplayCount, active, commentsEnabled, commentNotify, showMoreFromSite, shareRowEnabled,
                     entryOrder, pageWidth, frontPage, privacyPage, sitePalette, siteTypePair, siteHeader, siteDensity,
                     siteImages, siteLogo, favicon, editorTheme, theme, null, customDomain, icon, about,
-                    newsletterListUuid, null, null, null, null, null, null, null, null, null, absoluteUrl,
+                    newsletterListUuid, newsletterAuto, newsletterAutoSince, null, null, null, null, null, null, null, null, null, absoluteUrl,
                     subscribeForm, customDomainOutsideCertZone, null);
         }
     }
@@ -438,6 +444,10 @@ public final class AdminDtos {
                                @Schema(description = "The UUID of the newsletter list readers subscribe to. "
                                        + "Remove with clear.")
                                String newsletterListUuid,
+                               @Schema(description = "Email each new post to the newsletter list about an hour "
+                                       + "after it is published. Session only: a request with a token that "
+                                       + "changes this, or the list while this is on, is refused. Not clearable.")
+                               Boolean newsletterAuto,
                                @Schema(description = "Id of an existing business profile") String businessId,
                                @Schema(description = "LodgingBusiness, or omit; needs placeLocality") String placeType,
                                @Schema(description = "The place's town or city, at most 128 characters")
@@ -575,7 +585,8 @@ public final class AdminDtos {
                 weblog.siteSettings().images().name(), weblog.getSiteLogoId(), weblog.getFaviconId(),
                 weblog.getEditorTheme(),
                 weblog.getEditorTheme(), weblog.getCreatorUserName(), weblog.getCustomDomain(), weblog.getIconPath(),
-                weblog.getAbout(), weblog.getNewsletterListUuid(),
+                weblog.getAbout(), weblog.getNewsletterListUuid(), weblog.isNewsletterAuto(),
+                weblog.isNewsletterAuto() ? weblog.getNewsletterAutoSince().toInstant() : null,
                 weblog.getBusiness() == null ? null : weblog.getBusiness().getId(),
                 weblog.getPlaceType(), weblog.getPlaceLocality(), weblog.getPlaceRegion(),
                 weblog.getPlaceCountry(),
@@ -604,6 +615,7 @@ public final class AdminDtos {
                 site.palette().name(), site.typePair().name(), site.header().name(), site.density().name(),
                 site.images().name(), weblog.getSiteLogoId(), weblog.getFaviconId(), weblog.getEditorTheme(),
                 weblog.getCustomDomain(), weblog.getIconPath(), weblog.getAbout(), weblog.getNewsletterListUuid(),
+                weblog.isNewsletterAuto(),
                 weblog.getBusiness() == null ? null : weblog.getBusiness().getId(), weblog.getPlaceType(),
                 weblog.getPlaceLocality(), weblog.getPlaceRegion(), weblog.getPlaceCountry(), weblog.getPlaceLat(),
                 weblog.getPlaceLng(), weblog.getBookingUrl(), String.join(",", relatedBlogs));
@@ -688,6 +700,7 @@ public final class AdminDtos {
         setIfPresent(patch.icon(), bean::setIcon);
         setIfPresent(patch.about(), bean::setAbout);
         setIfPresent(patch.newsletterListUuid(), bean::setNewsletterListUuid);
+        setIfPresent(patch.newsletterAuto(), bean::setNewsletterAuto);
         setIfPresent(patch.businessId(), bean::setBusinessId);
         setIfPresent(patch.placeType(), bean::setPlaceType);
         setIfPresent(patch.placeLocality(), bean::setPlaceLocality);

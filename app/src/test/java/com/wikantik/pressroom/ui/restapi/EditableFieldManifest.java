@@ -70,7 +70,7 @@ final class EditableFieldManifest {
     static Resource weblogSettings() {
         return new Resource("weblogSettings", AdminDtos.WeblogPatch.class, sorted(
                 "name", "tagline", "copyright", "emailAddress", "locale", "timeZone", "entryDisplayCount", "active",
-                "customDomain", "icon", "about", "newsletterListUuid", "businessId", "placeType", "placeLocality",
+                "customDomain", "icon", "about", "newsletterListUuid", "newsletterAuto", "businessId", "placeType", "placeLocality",
                 "placeRegion", "placeCountry", "placeLat", "placeLng", "bookingUrl", "commentsEnabled",
                 "commentNotify", "showMoreFromSite", "shareRowEnabled", "entryOrder", "pageWidth", "frontPage",
                 "privacyPage", "sitePalette", "siteTypePair", "siteHeader", "siteDensity", "siteImages", "siteLogo",

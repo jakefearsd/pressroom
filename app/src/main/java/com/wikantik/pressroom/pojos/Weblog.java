@@ -21,6 +21,7 @@ package com.wikantik.pressroom.pojos;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -86,6 +87,7 @@ public class Weblog implements Serializable {
     private String  about;
     private String  creator;
     private String  newsletterListUuid;
+    private Timestamp newsletterAutoSince;
     private String  customDomain;
     private Business business;
     private String  placeType;
@@ -362,6 +364,7 @@ public class Weblog implements Serializable {
         this.setPlaceLng(other.getPlaceLng());
         this.setBookingUrl(other.getBookingUrl());
         this.setNewsletterListUuid(other.getNewsletterListUuid());
+        this.setNewsletterAutoSince(other.getNewsletterAutoSince());
         this.setRelatedWeblogIds(new HashSet<>(other.getRelatedWeblogIds()));
     }
     
@@ -693,6 +696,23 @@ public class Weblog implements Serializable {
 
     public void setNewsletterListUuid(String newsletterListUuid) {
         this.newsletterListUuid = newsletterListUuid;
+    }
+
+    /**
+     * When this weblog was set to email its new posts to the list automatically; null when it is not. A post
+     * published before then is never mailed on its own.
+     */
+    public Timestamp getNewsletterAutoSince() {
+        return newsletterAutoSince;
+    }
+
+    public void setNewsletterAutoSince(Timestamp newsletterAutoSince) {
+        this.newsletterAutoSince = newsletterAutoSince;
+    }
+
+    /** Whether new posts are emailed to the list automatically. */
+    public boolean isNewsletterAuto() {
+        return newsletterAutoSince != null;
     }
 
     /**

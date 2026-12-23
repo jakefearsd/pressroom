@@ -37,6 +37,7 @@ import com.wikantik.pressroom.business.PageReference;
 import com.wikantik.pressroom.business.UploadLimits;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.business.discovery.DiscoverySettings;
+import com.wikantik.pressroom.business.newsletter.EntryMailer;
 import com.wikantik.pressroom.config.runtime.PropertyDef;
 import com.wikantik.pressroom.config.runtime.PropertyType;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -55,7 +56,8 @@ import com.wikantik.pressroom.ui.restapi.ProblemCode;
  *       number must parse, a boolean is {@code true} or {@code false}, and a
  *       discovery setting lies in its range. String values are stored
  *       trimmed ({@link #normalise}). The video and audio limit is at most
- *       the server's multipart cap ({@link UploadLimits#MULTIPART_CAP_MEGABYTES}).</li>
+ *       the server's multipart cap ({@link UploadLimits#MULTIPART_CAP_MEGABYTES}). The
+ *       address replies to a newsletter go to is an email address, or empty.</li>
  *   <li>The front door: the site space is never the front-door blog (any
  *       case); a <em>changed</em> front-door page must be a published site
  *       page; and the two front-door settings are never both non-empty.</li>
@@ -120,7 +122,7 @@ public final class SiteSettingsRules {
             String value = normalise(def, entry.getValue());
             values.put(entry.getKey(), value);
             Optional<RuleViolation> typeProblem = checkValue(def, value);
-            typeProblem.or(() -> checkUploadCap(def, value)).ifPresent(violations::add);
+            typeProblem.or(() -> checkUploadCap(def, value)).or(() -> checkReplyTo(def, value)).ifPresent(violations::add);
         }
         violations.addAll(checkReferences(values, stored, pages));
         return new Judgement(values, violations);
@@ -164,6 +166,16 @@ public final class SiteSettingsRules {
         String cap = UploadLimits.MULTIPART_CAP_MEGABYTES.toPlainString();
         return Optional.of(RuleViolation.invalid(name, "configForm.error.aboveUploadCap", List.of(label(def), cap),
                 ProblemCode.CONFIG_ABOVE_UPLOAD_CAP, name, cap));
+    }
+
+    /** {@code newsletter.replyTo}: an email address, or empty for none. */
+    private static Optional<RuleViolation> checkReplyTo(PropertyDef def, String value) {
+        String name = def.getName();
+        if (!EntryMailer.REPLY_TO.equals(name) || value.isEmpty() || BusinessRules.isEmail(value)) {
+            return Optional.empty();
+        }
+        return Optional.of(RuleViolation.invalid(name, "configForm.error.newsletterReplyTo", List.of(),
+                ProblemCode.CONFIG_NOT_EMAIL, name));
     }
 
     /**

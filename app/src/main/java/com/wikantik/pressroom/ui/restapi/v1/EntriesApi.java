@@ -146,10 +146,11 @@ public class EntriesApi extends BaseApiController implements UISecurityEnforced 
     @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = EntryDtos.EntryView.class)))
     public Object get(HttpServletRequest request, @PathVariable("id") String id,
                       @Parameter(description = EntryFields.DESCRIPTION)
-                      @RequestParam(value = "fields", required = false) List<String> fields) {
+                      @RequestParam(value = "fields", required = false) List<String> fields)
+            throws WebloggerException {
         EntryFields shown = EntryFields.of(fields);
         WeblogEntry entry = requireEntry(request, id);
-        return shown.project(EntryDtos.toView(entry, permalink(entry)));
+        return shown.project(entryView(entry));
     }
 
     /**
@@ -164,7 +165,8 @@ public class EntriesApi extends BaseApiController implements UISecurityEnforced 
     public Object getByAnchor(HttpServletRequest request,
                               @PathVariable("anchor") String anchor,
                               @Parameter(description = EntryFields.DESCRIPTION)
-                              @RequestParam(value = "fields", required = false) List<String> fields) {
+                              @RequestParam(value = "fields", required = false) List<String> fields)
+            throws WebloggerException {
         EntryFields shown = EntryFields.of(fields);
         WeblogEntry entry = null;
         if (!anchor.isBlank()) {
@@ -178,7 +180,7 @@ public class EntriesApi extends BaseApiController implements UISecurityEnforced 
         if (entry == null || !requireActionWeblog(request).equals(entry.getWebsite())) {
             throw ApiException.problem(ProblemCode.ENTRY_NOT_FOUND);
         }
-        return shown.project(EntryDtos.toView(entry, permalink(entry)));
+        return shown.project(entryView(entry));
     }
 
     /**
@@ -213,11 +215,6 @@ public class EntriesApi extends BaseApiController implements UISecurityEnforced 
                     + "entry's current text.")
             @RequestParam(value = "against", required = false) String against) {
         return entryContent().diff(requireEntry(request, id), revisionId, against);
-    }
-
-    private String permalink(WeblogEntry entry) {
-        return weblogger.getUrlStrategy()
-                .getWeblogEntryURL(entry.getWebsite(), null, entry.getAnchor(), true);
     }
 
     @Override
