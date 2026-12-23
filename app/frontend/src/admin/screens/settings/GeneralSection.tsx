@@ -22,8 +22,8 @@ export function GeneralSection({ form, absolute, maxEntries, relatedBlogs }: {
       <div className="row mb-3">
         <span className="col-sm-3 col-form-label">{t('websiteSettings.weblogUrl')}</span>
         <div className="col-sm-9">
-          <a id="weblogAbsoluteUrl" href={absolute} target="_blank" rel="noopener noreferrer">{absolute}</a>
-          <button className={`clipbutton${copied() ? ' copied' : ''}`} type="button"
+          <a id="weblogAbsoluteUrl" href={absolute} target="_blank" rel="noopener noreferrer">{absolute}</a>{' '}
+          <button className={`btn btn-secondary btn-sm clipbutton${copied() ? ' copied' : ''}`} type="button"
                   aria-label={t('generic.copyToClipboard')}
                   onClick={() => { copy(absolute); }}>
             <img src={`${contextPath}/pressroom-ui/images/clippy.svg`} alt="" style={{ width: '0.9em', height: '0.9em' }} />

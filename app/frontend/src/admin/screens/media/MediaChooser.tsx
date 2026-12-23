@@ -132,7 +132,7 @@ export function MediaChooser({ handle, imagesOnly = false, kinds, hideCaptions =
                               ? <img src={thumbnailUrl(file)} alt={file.name} style={{ maxWidth: 120, maxHeight: 120 }} />
                               : <span className="bi bi-file-earmark fs-1" aria-hidden="true" />}
                           </div>
-                          <div className="mediaObjectInfo">{file.name}</div>
+                          <div className="mediaObjectInfo"><span className="media-name" title={file.name}>{file.name}</span></div>
                         </li>
                       ))}
                     </ul>

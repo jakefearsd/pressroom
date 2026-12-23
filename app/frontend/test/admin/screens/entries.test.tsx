@@ -50,9 +50,44 @@ describe('Entries', () => {
       expect(hidden(named(name))).toBe(true);
     }
     expect(hidden(named('Weblog entries'))).toBe(false);
-    expect(hidden(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'time' }).closest('td') as Element)).toBe(true);
-    expect(hidden(within(row).getByText('News').closest('td') as Element)).toBe(true);
+    expect(hidden(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'td > time' }).closest('td') as Element)).toBe(true);
+    expect(hidden(within(row).getByText('News', { selector: 'td' }).closest('td') as Element)).toBe(true);
     expect(hidden(row.querySelector('.entry-cell') as Element)).toBe(false);
+  });
+
+  it('keeps status and actions on a phone, and its table semantics when the row is laid out as a grid', async () => {
+    show();
+    const row = (await screen.findByRole('link', { name: 'First post' })).closest('tr') as HTMLElement;
+    // CSS lays the rows out as blocks on a narrow screen, which drops the table semantics unless they are stated.
+    const table = document.querySelector('table') as HTMLElement;
+    expect(table).toHaveAttribute('role', 'table');
+    for (const [selector, role] of [['thead', 'rowgroup'], ['tbody', 'rowgroup'], ['tr', 'row'], ['th', 'columnheader'], ['td', 'cell']] as const) {
+      const cells = [...table.querySelectorAll(selector)];
+      expect(cells.length).toBeGreaterThan(0);
+      expect(cells.filter((cell) => cell.getAttribute('role') !== role)).toEqual([]);
+    }
+    expect(table).toHaveClass('entries-table');
+    const status = row.querySelector('.entry-status') as HTMLElement;
+    expect(within(status).getByText('Published')).toBeInTheDocument();
+    expect(status).not.toHaveClass('hide-on-phone');
+    expect(row.querySelector('.entry-delete-btn')?.closest('td')).not.toHaveClass('hide-on-phone');
+  });
+
+  it('drops the updated date, then the publish date, then the category as the screen narrows', async () => {
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    const head = (name: string) => screen.getByRole('columnheader', { name });
+    expect(head('Updated')).toHaveClass('d-none', 'd-xxl-table-cell');
+    expect(head('Published')).toHaveClass('d-none', 'd-xl-table-cell');
+    expect(head('Category')).toHaveClass('d-none', 'd-lg-table-cell');
+  });
+
+  it('says under the title what a narrower screen has no column for: the date and the category', async () => {
+    show();
+    const meta = (await screen.findByRole('link', { name: 'First post' })).closest('td')?.querySelector('.entry-meta') as HTMLElement;
+    const published = meta.querySelector('.d-xl-none') as HTMLElement;
+    expect(published.querySelector('time')).not.toBeNull();
+    expect(meta.querySelector('.d-lg-none')).toHaveTextContent(/\w/);
   });
 
   it('links to the trash, which has no rail row, for someone who may open it', async () => {
@@ -74,11 +109,11 @@ describe('Entries', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Weblog entries');
     expect(screen.getByRole('link', { name: 'First post' })).toHaveAttribute('href', '/weblogs/blog/entries/e1');
     expect(within(row).getByText('Published', { selector: '.status-pill' })).toBeInTheDocument();
-    expect(within(row).getByText('News')).toBeInTheDocument();
+    expect(within(row).getByText('News', { selector: 'td' })).toBeInTheDocument();
     expect(within(row).getByText('first-post')).toHaveClass('data');
     expect(within(row).getByRole('link', { name: 'View' })).toHaveAttribute('href', 'https://x.test/blog/entry/first-post');
     expect(within(row).getByText('Pinned')).toHaveClass('entry-pinned');
-    expect(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'time' })).toBeInTheDocument();
+    expect(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'td > time' })).toBeInTheDocument();
     const draft = screen.getByRole('link', { name: "Maiia's trip" }).closest('tr') as HTMLElement;
     expect(within(draft).queryByRole('link', { name: 'View' })).toBeNull();
     const scheduled = screen.getByRole('link', { name: 'Later' }).closest('tr') as HTMLElement;

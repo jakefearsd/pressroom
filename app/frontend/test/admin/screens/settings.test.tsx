@@ -109,7 +109,9 @@ describe('WeblogSettings', () => {
     await open();
     expect(document.getElementById('weblogAbsoluteUrl')).toHaveAttribute('href', 'https://blog.example.com/alpha');
     expect(screen.queryByRole('link', { name: /^https:\/\/blog\.alpha/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+    const copy = screen.getByRole('button', { name: 'Copy to clipboard' });
+    expect(copy).toHaveClass('btn', 'btn-secondary', 'btn-sm');
+    await userEvent.click(copy);
     expect(writeText).toHaveBeenCalledWith('https://blog.example.com/alpha');
     await waitFor(() => { expect(document.querySelector('.clipbutton')).toHaveClass('copied'); });
   });

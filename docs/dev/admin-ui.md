@@ -101,6 +101,12 @@ server-rendered is listed under "What stays JSP, and why".
   `format`, `blocks`, `content`). The toolbar's tools, `InsertMenu` and the Rich slash menu are all drawn from it, so a
   new block is one `SHORTCODE_CARDS` entry and shows up in all three. `ToolbarMenu` (More and Preview) is the toolbar's
   small menu; the Preview menu panel stays in the document while closed. Details: entries.md, "Rich write mode".
+- **Tables on a narrow screen**: `CommentTable` becomes blocks where its box is under 680px (a container query on
+  `.comment-table-box`, because the rail takes a quarter of the window), and the entry list (`.entries-table`) becomes a
+  grid under 760px, the status under the title. Both state their table roles in the markup, since `display` drops them;
+  a cell added to either needs its `role`. Above that the entry list drops Updated under 1400px, Published under
+  1200px and Category and views under 992px (Bootstrap's `d-none d-*-table-cell`); the line under
+  the title then says the publish date (for a draft, when it was updated) and the category.
 - **`api/upload`**: one multipart XHR per file (fetch has no upload progress), two at a time, each with its own
   progress bar and its own refusal.
 

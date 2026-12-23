@@ -41,6 +41,22 @@ describe('CommentQueue', () => {
     expect(requests[0]?.searchParams.get('status')).toBe('PENDING');
   });
 
+  it('keeps its table semantics when a narrow screen shows the rows as blocks', async () => {
+    show();
+    const row = await rowOf('Rita Reader');
+    // CSS lays the rows out as blocks on a narrow screen, which drops the table semantics unless they are stated.
+    const table = document.querySelector('table') as HTMLElement;
+    expect(table).toHaveAttribute('role', 'table');
+    for (const [selector, role] of [['thead', 'rowgroup'], ['tbody', 'rowgroup'], ['tr', 'row'], ['th', 'columnheader'], ['td', 'cell']] as const) {
+      const cells = [...table.querySelectorAll(selector)];
+      expect(cells.length).toBeGreaterThan(0);
+      expect(cells.filter((cell) => cell.getAttribute('role') !== role)).toEqual([]);
+    }
+    expect(table).toHaveClass('comment-table');
+    expect(row.querySelector('.comment-body')).toHaveTextContent('Nice <b>post</b>');
+    expect(within(row.querySelector('.comment-actions') as HTMLElement).getAllByRole('button')).toHaveLength(3);
+  });
+
   it('emits its marker and an empty state when nothing waits', async () => {
     server.use(queue([]));
     show();

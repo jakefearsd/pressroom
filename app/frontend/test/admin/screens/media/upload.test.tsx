@@ -48,6 +48,7 @@ describe('Media upload form', () => {
     expect(document.querySelector('.pagetip')).toHaveTextContent('Use this page to upload new media files.');
     await waitFor(() => { expect(screen.getByLabelText('Folder')).toHaveValue('d-default'); });
     expect(document.getElementById('mediaDropZone')).toHaveClass('media-dropzone');
+    expect(document.getElementById('uploadedFiles')).toHaveClass('form-control');
     expect(screen.getByText('Drag files here, or click to choose')).toHaveClass('media-dropzone-hint');
     expect(document.querySelector('details.editor-details')).not.toHaveAttribute('open');
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();

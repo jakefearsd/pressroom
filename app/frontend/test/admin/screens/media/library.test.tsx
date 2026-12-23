@@ -28,6 +28,8 @@ beforeEach(() => {
 
 const open = (at = '/weblogs/alpha/media') => renderRoutes(appRoutes, at);
 const tiles = () => [...document.querySelectorAll('.mediaObject')].map((m) => m.getAttribute('aria-label'));
+const openSearch = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Search files' })); };
+const openNewFolder = async () => { await userEvent.click(await screen.findByRole('button', { name: 'New folder' })); };
 const listCalls = () => state.calls.filter((c) => c.method === 'GET' && c.path === '/media');
 
 describe('Media library browse', () => {
@@ -125,9 +127,87 @@ describe('Media library browse', () => {
   });
 });
 
+describe('Media library tools (files first)', () => {
+  const shown = (id: string) => document.getElementById(id) as HTMLElement;
+
+  it('offers Add as the one primary button and keeps search and new folder behind toggles', async () => {
+    open();
+    await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    const add = screen.getByRole('link', { name: 'Add media files' });
+    expect(add).toHaveClass('btn', 'btn-primary');
+    expect(add).toHaveAttribute('href', '/weblogs/alpha/media/upload?dir=d-default');
+    // The route sweep's marker is in the document whether or not the panel is open.
+    expect(document.querySelectorAll('#mediaFileSearchForm')).toHaveLength(1);
+    for (const [name, field] of [['Search files', 'beanName'], ['New folder', 'newDirectoryName']] as const) {
+      const toggle = screen.getByRole('button', { name });
+      const panel = shown(toggle.getAttribute('aria-controls') ?? '');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(panel).toHaveAttribute('hidden');
+      await userEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(panel).not.toHaveAttribute('hidden');
+      expect(panel).toContainElement(shown(field));
+      await userEvent.click(toggle);
+      expect(panel).toHaveAttribute('hidden');
+    }
+  });
+
+  it('shows an active search open, on arrival and when the address changes to one', async () => {
+    const { router } = open('/weblogs/alpha/media?q=a-');
+    await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    expect(screen.getByRole('button', { name: 'Search files' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('a-');
+    await userEvent.click(screen.getByRole('button', { name: 'Search files' }));
+    await act(() => router.navigate('/weblogs/alpha/media'));
+    await screen.findByLabelText('c-guide.pdf', { selector: '.mediaObject' });
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    await act(() => router.navigate('/weblogs/alpha/media?type=image'));
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+  });
+
+  it('leaves the primary button to the empty state in an empty folder', async () => {
+    state.files = [];
+    open();
+    await screen.findByText('No photos yet.');
+    expect(screen.getByRole('link', { name: 'Add media files' })).toHaveClass('btn-secondary');
+    expect(document.querySelectorAll('.btn-primary:not(#searchButton)')).toHaveLength(1);
+  });
+
+  it('claims no empty folder while the folders are still being read', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(http.get(`${API}/weblogs/alpha/media/directories`, async () => { await held; return HttpResponse.json(state.dirs); }));
+    open();
+    await screen.findByRole('heading', { level: 1, name: 'Media files' });
+    await screen.findByRole('link', { name: 'Add media files' });
+    expect(screen.queryByText('No photos yet.')).toBeNull();
+    answer();
+    await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+  });
+
+  it('gives a contributor the search and neither Add nor New folder', async () => {
+    state.me = { userName: 'jake', screenName: 'Jake', kind: 'PERSON', globalAdmin: false, tokenScope: {},
+      weblogs: [{ handle: 'alpha', name: 'Alpha Blog', permission: 'EDIT_DRAFT' }] };
+    open();
+    await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    expect(screen.getByRole('button', { name: 'Search files' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add media files' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
+  });
+
+  it('puts the name in an element of its own that can be cut to two lines, with the whole name as its title', async () => {
+    open();
+    const tile = await screen.findByLabelText('c-guide.pdf', { selector: '.mediaObject' });
+    const name = tile.closest('li')?.querySelector('.media-name');
+    expect(name).toHaveTextContent('c-guide.pdf');
+    expect(name).toHaveAttribute('title', 'c-guide.pdf');
+  });
+});
+
 describe('Media library search', () => {
   const search = async (fill: () => Promise<void>) => {
     await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    await openSearch();
     expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
     await fill();
     await userEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -322,6 +402,7 @@ describe('Media library folders', () => {
   it('creates a folder, shows it and says so', async () => {
     const { router } = open();
     await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    await openNewFolder();
     const button = screen.getByRole('button', { name: 'Create' });
     expect(button).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Folder name'), 'Berlin');
@@ -336,6 +417,7 @@ describe('Media library folders', () => {
     state.refusals.set('POST dirs', problem(409, 'directory.nameInUse', 'exists', [{ field: 'name', message: 'Already used.' }]));
     open();
     await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    await openNewFolder();
     await userEvent.type(screen.getByLabelText('Folder name'), 'trips');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText('A folder named "trips" already exists. Choose another name.')).toBeInTheDocument();
@@ -349,6 +431,7 @@ describe('Media library folders', () => {
     state.refusals.set('POST dirs', problem(400, 'directory.nameReserved', 'A folder cannot be named default.', [{ field: 'name', message: 'reserved' }]));
     open();
     await screen.findByLabelText('a-beach.jpg', { selector: '.mediaObject' });
+    await openNewFolder();
     await userEvent.type(screen.getByLabelText('Folder name'), 'default');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('A folder cannot be named default.');
@@ -360,6 +443,7 @@ describe('Media library folders', () => {
     open();
     expect(await screen.findByText('The folders could not be read.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    await openNewFolder();
     await userEvent.type(screen.getByLabelText('Folder name'), 'default');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText('A folder cannot be named default.')).toBeInTheDocument();
