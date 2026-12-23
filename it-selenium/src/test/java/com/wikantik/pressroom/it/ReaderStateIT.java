@@ -335,7 +335,7 @@ class ReaderStateIT extends PressroomIT {
         weblog.put("handle", handle);
         weblog.put("name", name);
         weblog.put("theme", "journal");
-        weblog.put("emailAddress", handle + "@example.invalid");
+        weblog.put("emailAddress", handle + "@example.com");
         HttpResponse<String> created = send(HttpRequest.newBuilder(api("/weblogs"))
                 .header("Content-Type", "application/json")
                 .POST(BodyPublishers.ofString(JSON.writeValueAsString(weblog))));

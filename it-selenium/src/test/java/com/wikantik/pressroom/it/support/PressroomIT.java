@@ -398,7 +398,7 @@ public abstract class PressroomIT {
         openPath("/pressroom-ui/app/weblogs/new");
         $("#name").should(com.codeborne.selenide.Condition.visible).setValue(name);
         $("#handle").setValue(handle);
-        $("#emailAddress").setValue(handle + "@example.invalid");
+        $("#emailAddress").setValue(handle + "@example.com");
         $("select[name='theme']").selectOptionByValue(themeId);
         $("button[type='submit']").click();
         // The screen navigates home with the created message in router state; the frame shows it as #messages.

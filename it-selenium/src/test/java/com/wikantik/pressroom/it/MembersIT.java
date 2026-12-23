@@ -120,7 +120,7 @@ class MembersIT extends PressroomIT {
 
         // --- grant at Author: the row, the flash, and it persists across a reload
         addMember(bob, "POST");
-        $("#messages").shouldHave(text("Permissions updated for " + bob));
+        $("#messages").shouldHave(text(bob + " added as Author."));
         $(radio(bob, "POST")).shouldBe(checked);
         openMembers();
         $(radio(bob, "POST")).shouldBe(checked);
@@ -197,7 +197,7 @@ class MembersIT extends PressroomIT {
         loginAsAdmin();
         openMembers();
         addMember(carol, "POST");
-        $("#messages").shouldHave(text("Permissions updated for " + carol));
+        $("#messages").shouldHave(text(carol + " added as Author."));
         logout();
 
         signInAs(carol, PASSWORD);
@@ -236,7 +236,7 @@ class MembersIT extends PressroomIT {
         loginAsAdmin();
         openMembers();
         addMember(alice, "ADMIN");
-        $("#messages").shouldHave(text("Permissions updated for " + alice));
+        $("#messages").shouldHave(text(alice + " added as Admin."));
         logout();
 
         signInAs(alice, PASSWORD);
@@ -252,12 +252,12 @@ class MembersIT extends PressroomIT {
 
         // An account that does not exist is refused in place.
         addMember("nosuchuser" + dave, "POST");
-        $("#errors").shouldHave(text("User not found."));
+        $("#grantUserName-error").shouldHave(text("User not found."));
         $(radio("nosuchuser" + dave, "POST")).shouldNot(exist);
 
         // An existing one is added by an admin member, not only by the site admin.
         addMember(dave, "EDIT_DRAFT");
-        $("#messages").shouldHave(text("Permissions updated for " + dave));
+        $("#messages").shouldHave(text(dave + " added as Limited."));
         $(radio(dave, "EDIT_DRAFT")).shouldBe(checked);
         logout();
 

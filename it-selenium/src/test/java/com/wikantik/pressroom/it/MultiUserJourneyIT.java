@@ -227,14 +227,14 @@ class MultiUserJourneyIT extends PressroomIT {
         openPath(CREATE_WEBLOG);
         $("#name").should(visible).setValue(name);
         $("#handle").setValue(handle);
-        $("#emailAddress").setValue(handle + "@example.invalid");
+        $("#emailAddress").setValue(handle + "@example.com");
 
         // Read back before submitting: the form runs jQuery validation on
         // submit, and a field that silently failed to take turns into a
         // client-side block that looks nothing like a typing problem.
         $("#name").shouldHave(value(name));
         $("#handle").shouldHave(value(handle));
-        $("#emailAddress").shouldHave(value(handle + "@example.invalid"));
+        $("#emailAddress").shouldHave(value(handle + "@example.com"));
         $("button[type='submit']").click();
 
         // The save redirects to the menu with a flash message. Waiting on that

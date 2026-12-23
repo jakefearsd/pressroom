@@ -38,9 +38,15 @@ index built before the removal until the entry's document is replaced
   card: `docs/design/editor/editor-writing-surface.html`); **emphasis elsewhere
   is weight, never size**. **The submit buttons follow the entry's state**: on
   an already-published entry an author sees **Update** (primary, re-publishes)
-  and **Unpublish** (back to draft), not Publish / Save draft, and Ctrl+S
-  (Cmd+S) clicks Update (the button carrying `data-save-shortcut`) — Ctrl+S
-  once clicked Save draft on a live entry and silently unpublished it. A new,
+  and **Unpublish** (back to draft), not Publish / Save draft; a scheduled entry
+  counts as live, with **Update** and **Unschedule**. **Ctrl+S (Cmd+S) never
+  takes an entry out of its state** (`shortcutIntent` in `editor/entryForm.ts`;
+  the button it stands for carries `data-save-shortcut`): it once unpublished a
+  live entry, and took a scheduled or waiting one back to a draft. A
+  contributor's resubmits a post that waits for review; a publisher's leaves
+  the state out of the PATCH, so correcting that post does not publish it. A
+  scheduled entry whose time was emptied is refused in the form, because an
+  empty time means now. A new,
   never-saved entry's status line reads "Not saved" (`editorNotYetSaved`). The
   newsletter/revisions boxes carry their own `<form>`s (own CSRF token and POST
   target), so the entry form must not wrap them.
