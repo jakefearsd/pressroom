@@ -1960,7 +1960,13 @@ custom domain) has no slot, and gets no comment block either.
 .contact-form button, .newsletter-subscribe button { margin-top: .75em; padding: .4em 1.2em; }
 .audience-hp { position: absolute; left: -9999px; top: -9999px; }
 .audience-message { margin-top: .75em; }
+.contact-form button[aria-disabled=true], .newsletter-subscribe button[aria-disabled=true] { opacity: .6; cursor: default; }
 </style>
+## Without JavaScript the slots stay empty, so they say why. A style element is
+## the one thing a noscript in the head may hold that can write at the slot, and
+## the sanitizer would strip a noscript written there. The words go in as a CSS
+## string: escapeJson's quote and backslash escapes are CSS's too.
+<noscript><style>.contact-form-slot::before, .subscribe-form-slot::before { content: "$utils.escapeJson($text.get("macro.weblog.formNeedsScript"))"; }</style></noscript>
 <script>
 var pressroomAudienceText = {
   name: "$utils.escapeJson($utils.escapeHTML($text.get("audience.contact.name")))",
@@ -1975,7 +1981,8 @@ var pressroomAudienceText = {
   subscribed: "$utils.escapeJson($text.get("audience.subscribe.done"))",
   failed: "$utils.escapeJson($text.get("audience.failed"))",
   invalid: "$utils.escapeJson($text.get("audience.invalid"))",
-  rateLimited: "$utils.escapeJson($text.get("audience.rateLimited"))"
+  rateLimited: "$utils.escapeJson($text.get("audience.rateLimited"))",
+  blank: "$utils.escapeJson($text.get("macro.weblog.fieldBlank"))"
 };
 document.addEventListener('DOMContentLoaded', function () {
   var loadedAt = Date.now();
@@ -1993,6 +2000,43 @@ document.addEventListener('DOMContentLoaded', function () {
     var p = container.querySelector('.audience-message');
     p.hidden = false;
     p.textContent = text;
+  }
+
+  // Whether the reader wrote something in the field. Only spaces get past the
+  // browser's own required check, so they are refused here, at the field; the
+  // refusal goes as soon as they type.
+  function filled(field, message) {
+    if (field.value.trim()) { return true; }
+    field.setCustomValidity(message);
+    field.addEventListener('input', function () { field.setCustomValidity(''); }, {once: true});
+    field.reportValidity();
+    return false;
+  }
+
+  // Sends a form's request on submit, one at a time, and empties the form once
+  // it is accepted. The button is aria-disabled, not disabled, meanwhile: a
+  // disabled button drops the keyboard focus to the top of the page.
+  function sendOnSubmit(form, wait, done, request, accepted) {
+    var button = form.querySelector('button');
+    var sending = false;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (sending || !Array.prototype.every.call(form.elements, function (field) {
+        return !field.required || filled(field, words.blank);
+      })) { return; }
+      sending = true;
+      button.setAttribute('aria-disabled', 'true');
+      showMessage(form, wait);
+      request().then(function (response) {
+        if (accepted(response)) { form.reset(); }
+        showMessage(form, accepted(response) ? done : failureText(response));
+      }).catch(function () {
+        showMessage(form, words.failed);
+      }).then(function () {
+        sending = false;
+        button.removeAttribute('aria-disabled');
+      });
+    });
   }
 
   // Both slots' data-endpoint is server-built (ContactShortcode/
@@ -2032,29 +2076,22 @@ document.addEventListener('DOMContentLoaded', function () {
       + '<label class="audience-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>'
       + '<button type="submit">' + words.send + '</button>'
       + '<p class="audience-message" role="status" hidden></p>';
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      showMessage(form, words.sending);
-      fetch(endpoint, {
+    sendOnSubmit(form, words.sending, words.sent, function () {
+      return fetch(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           weblog: handle,
-          name: form.name.value,
-          email: form.email.value,
-          subject: form.subject.value,
-          message: form.message.value,
-          website: form.website.value,
+          name: form.elements.name.value,
+          email: form.elements.email.value,
+          subject: form.elements.subject.value,
+          message: form.elements.message.value,
+          website: form.elements.website.value,
           elapsedMs: Date.now() - loadedAt,
           source: window.location.pathname
         })
-      }).then(function (response) {
-        showMessage(form, response.ok ? words.sent : failureText(response));
-        if (response.ok) { form.querySelector('button').disabled = true; }
-      }).catch(function () {
-        showMessage(form, words.failed);
       });
-    });
+    }, function (response) { return response.ok; });
     slot.appendChild(form);
   });
 
@@ -2069,25 +2106,18 @@ document.addEventListener('DOMContentLoaded', function () {
       + '<label class="audience-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>'
       + '<button type="submit">' + words.subscribe + '</button>'
       + '<p class="audience-message" role="status" hidden></p>';
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      showMessage(form, words.subscribing);
-      fetch(endpoint, {
+    sendOnSubmit(form, words.subscribing, words.subscribed, function () {
+      return fetch(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-          email: form.email.value,
+          email: form.elements.email.value,
           list_uuids: [uuid],
-          website: form.website.value,
+          website: form.elements.website.value,
           elapsedMs: Date.now() - loadedAt
         })
-      }).then(function (response) {
-        showMessage(form, (response.ok || response.status === 409)
-            ? words.subscribed : failureText(response));
-      }).catch(function () {
-        showMessage(form, words.failed);
       });
-    });
+    }, function (response) { return response.ok || response.status === 409; });
     slot.appendChild(form);
   });
 
@@ -2169,8 +2199,10 @@ document.addEventListener('DOMContentLoaded', function () {
       label: slot.getAttribute('data-msg-label'),
       noSignIn: slot.getAttribute('data-msg-no-sign-in'),
       closed: slot.getAttribute('data-msg-closed'),
-      notAllowed: slot.getAttribute('data-msg-not-allowed')
+      notAllowed: slot.getAttribute('data-msg-not-allowed'),
+      blank: slot.getAttribute('data-msg-blank')
     };
+    var draftKey = 'pressroom.comment.v1::' + entryId;
     var session = null;
     var pendingList, form, whoami, textarea, button, message;
 
@@ -2269,10 +2301,14 @@ document.addEventListener('DOMContentLoaded', function () {
           if (!link) { giveUp(); }
           button.disabled = true;
           whoami.textContent = '';
-          if (link) { whoami.appendChild(link); }
+          if (link) {
+            whoami.appendChild(link);
+            link.focus();
+          }
         } else if (!fresh.canPost) {
           button.disabled = true;
           say(reasonText(fresh.reason));
+          textarea.focus();
         } else {
           session = fresh;
           if (retried) {
@@ -2296,24 +2332,50 @@ document.addEventListener('DOMContentLoaded', function () {
       window.location.assign(target.href);
     }
 
+    // What the reader was writing when they deleted another comment, kept over
+    // the reload that follows, once. Storage can be blocked: then it is lost.
+    function keepDraft() {
+      try {
+        if (textarea.value.trim()) { window.sessionStorage.setItem(draftKey, textarea.value); }
+      } catch (e) {
+        return;
+      }
+    }
+
+    function keptDraft() {
+      try {
+        var draft = window.sessionStorage.getItem(draftKey);
+        window.sessionStorage.removeItem(draftKey);
+        return draft || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     // The comment exists. Held: say so and list it as awaiting. Published, or
     // an answer that could not be read: show the page as it now is.
     function posted(created, body) {
       textarea.value = '';
       var id = created && typeof created.id === 'string' ? created.id : '';
       if (id && created.status === 'PENDING') {
-        say(text.pending);
         addPending(id, body);
-        button.disabled = false;
+        backToTheBox(text.pending);
         return;
       }
       if (id && created.status === 'PUBLISHED') { say(text.published); }
       reloadAt(id);
     }
 
-    function failedPost() {
-      say(text.error);
+    // Disabling the button for the request dropped the focus to the top of the
+    // page; the box is where the reader goes on.
+    function backToTheBox(words) {
+      say(words);
       button.disabled = false;
+      textarea.focus();
+    }
+
+    function failedPost() {
+      backToTheBox(text.error);
     }
 
     function post(retried) {
@@ -2332,26 +2394,29 @@ document.addEventListener('DOMContentLoaded', function () {
           return null;
         }
         if (response.status === 429) {
-          say(text.rate);
+          backToTheBox(text.rate);
         } else if (response.status === 404) {
-          say(text.closed);
+          backToTheBox(text.closed);
         } else {
-          say(text.error);
+          failedPost();
         }
-        button.disabled = false;
         return null;
       }).catch(failedPost);
     }
 
-    // control is the Delete button, disabled while its request runs.
+    // control is the Delete button, disabled while its request runs. The page
+    // is drawn again after a delete: the count in the heading is the server's
+    // (each language has its own plural), and the reload ends in the box.
     function remove(id, target, control, retried) {
       function failed() {
         say(text.removeFailed);
         control.disabled = false;
+        control.focus();
       }
       send('DELETE', deleteUrl + encodeURIComponent(id) + '.rol').then(function (response) {
         if (response.status === 204) {
-          target.parentNode.removeChild(target);
+          keepDraft();
+          reloadAt('');
         } else if (sessionLost(response)) {
           recover(retried, function () { remove(id, target, control, true); }, failed);
         } else {
@@ -2391,6 +2456,7 @@ document.addEventListener('DOMContentLoaded', function () {
       textarea.maxLength = 4000;
       textarea.required = true;
       textarea.rows = 5;
+      textarea.value = keptDraft();
       var label = element('label', 'comment-label', text.label);
       label.htmlFor = textarea.id;
       button = element('button', 'comment-submit', text.post);
@@ -2405,7 +2471,7 @@ document.addEventListener('DOMContentLoaded', function () {
       form.appendChild(message);
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (textarea.value.trim()) { post(false); }
+        if (filled(textarea, text.blank)) { post(false); }
       });
       slot.appendChild(pendingList);
       slot.appendChild(form);
@@ -3781,7 +3847,7 @@ before a word, which Velocity can read as a directive or a macro call.
        data-msg-delete-confirm="$utils.escapeHTML($text.get("comments.deleteOwn.confirm"))" data-msg-post="$utils.escapeHTML($text.get("comments.post"))"
        data-msg-delete-failed="$utils.escapeHTML($text.get("comments.deleteOwn.failed"))" data-msg-closed="$utils.escapeHTML($text.get("comments.closed"))"
        data-msg-not-allowed="$utils.escapeHTML($text.get("comments.notAllowed"))" data-msg-label="$utils.escapeHTML($text.get("comments.label"))"
-       data-msg-no-sign-in="$utils.escapeHTML($text.get("comments.noSignIn"))"></div>
+       data-msg-no-sign-in="$utils.escapeHTML($text.get("comments.noSignIn"))" data-msg-blank="$utils.escapeHTML($text.get("macro.weblog.fieldBlank"))"></div>
   #end
 </section>
 #end
