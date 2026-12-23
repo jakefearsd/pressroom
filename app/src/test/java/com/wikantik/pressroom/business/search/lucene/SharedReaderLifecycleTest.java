@@ -198,15 +198,15 @@ class SharedReaderLifecycleTest {
     }
 
     @Test
-    void aSearchTheParserRejectsLetsGoOfItsReader() throws Exception {
+    void aSearchTooComplexToRunLetsGoOfItsReader() throws Exception {
         manager = initialized(new LuceneIndexManager(pressroom, indexDir.toString()));
         index(entry("first"));
-        assertThrows(WebloggerException.class, () -> search("\"" + WORD));
+        assertThrows(WebloggerException.class, () -> search("/(a|b)*a(a|b){24}/"));
         IndexReader before = currentReader();
 
         index(entry("second"));
 
-        assertEquals(0, before.getRefCount(), "a search whose query failed to parse kept its reader open");
+        assertEquals(0, before.getRefCount(), "a search whose query was refused kept its reader open");
     }
 
     @Test
