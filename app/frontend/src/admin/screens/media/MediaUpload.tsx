@@ -378,7 +378,7 @@ export function MediaUpload() {
                  onDrop={onDrop}
                  onClick={(e) => { if (e.target !== input.current) { input.current?.click(); } }}>
               <label htmlFor="uploadedFiles" className="visually-hidden">{t('mediaFileAdd.fileLocation')}</label>
-              <input type="file" name="uploadedFiles" id="uploadedFiles" multiple ref={input}
+              <input type="file" name="uploadedFiles" id="uploadedFiles" className="form-control" multiple ref={input}
                      onChange={(e) => { choose(e.target.files); }} />
               <p className="media-dropzone-hint">{t('mediaFileAdd.dropHint')}</p>
               {limits === null ? null : (

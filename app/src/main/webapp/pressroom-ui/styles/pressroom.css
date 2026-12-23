@@ -68,6 +68,12 @@ p {
     margin: 10px 0 10px;
 }
 
+/* The current tab: Bootstrap paints it in a fixed near-black, 1.21:1 on the
+   dark surface (AdminLayoutCssTest). */
+.nav-tabs {
+    --bs-nav-tabs-link-active-color: var(--ink);
+}
+
 .container {
     margin: 1em;
 }
@@ -382,8 +388,8 @@ label,
    than a variable; the checkmark/radio-dot glyph itself is Bootstrap's own
    white SVG (--bs-form-check-bg-image) and stays legible unchanged against
    --accent. Focus follows the same border-color/box-shadow:none convention
-   as .form-control:focus/.form-select:focus above -- the ring itself comes
-   from pressroom-tokens.css's global :focus-visible rule. */
+   as .form-control:focus/.form-select:focus above; the ring is the rule
+   after these. */
 .form-check-input {
     --bs-form-check-bg: var(--surface);
     border-color: var(--line);
@@ -397,6 +403,16 @@ label,
 .form-check-input:focus {
     border-color: var(--focus);
     box-shadow: none;
+}
+
+/* The ring buttons and links show. Bootstrap's :focus rules on these three
+   set `outline: 0` and outrank the global :focus-visible rule in
+   pressroom-tokens.css, so it is restated, as for .btn above. */
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
 }
 
 /* Quiet Instrument: labels-above layout for the two long settings forms
@@ -707,6 +723,13 @@ p.pagetip {
 
 .section-head:first-child {
     margin-top: 0;
+}
+
+/* A heading that opens a section of its own is a first child too, but
+   something stands above that section: it keeps the space. */
+section + section > .section-head:first-child,
+.media-import > .section-head:first-child {
+    margin-top: 32px;
 }
 
 /* The same demotion, for the one place headings still arrive at their
@@ -2147,20 +2170,27 @@ a.status-pill:hover { color: var(--ink); border-color: var(--accent); }
     font-size: 14.5px;
 }
 
-/* Sticky footer styles */
+/* The footer takes its own space, whatever its height, and sits at the bottom
+   of the window on a short page. The JSP layouts have banner, content and
+   footer straight in the body, the React shell has them in #pressroom-root. */
 
-html {
-    position: relative;
-    min-height: 100%;
-}
 body {
-    margin-bottom: 60px;
+    min-height: 100vh;
+}
+body,
+#pressroom-root {
+    display: flex;
+    flex-direction: column;
+}
+#pressroom-root {
+    flex: 1 0 auto;
+}
+main {
+    margin-bottom: 24px;
 }
 .footer {
-    position: absolute;
-    bottom: 0;
     width: 100%;
-    min-height: 60px;
+    margin-top: auto;
     overflow-wrap: anywhere;
     background-color: var(--paper);
     border-top: 1px solid var(--line);
@@ -2173,12 +2203,10 @@ body {
 /* A tile grows with its name and its "no alt text" mark; the tiles of a row
    are as tall as the tallest, so none runs under the next. */
 .align-images {
-    display:inline;
-    float:left;
-    margin:5px;
-    list-style-type:none;
-    width:140px;
-    height:160px;
+    display: block;
+    width: 140px;
+    min-height: 160px;
+    padding-bottom: 6px;
     border: 1px solid var(--line);
     text-align: center;
 }
@@ -2265,7 +2293,7 @@ span.button {
 }
 
 .media-dropzone-hint {
-    margin: 0;
+    margin: 8px 0 0;
     color: var(--ink-soft);
 }
 
