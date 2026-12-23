@@ -36,7 +36,7 @@ import { flashState } from '../session/flash';
 import { SessionExpiryBar } from '../session/SessionExpiryBar';
 import { invalidateEntries, invalidateEntryRevisions } from '../api/invalidate';
 import { LoadingLine, retryFailed } from '../components/QueryBoundary';
-import { useReveal } from '../lib/reveal';
+import { usePinned } from '../lib/reveal';
 
 
 type Notice =
@@ -168,7 +168,8 @@ function noticeText(notice: Notice, t: Translate, server: EntryView | undefined,
 /** The success banner (tiles/messages.jsp's #messages) for text that carries a link; it dismisses itself after 10 seconds. */
 function SuccessNotice({ text }: { text: string }) {
   const t = useT();
-  const box = useReveal<HTMLDivElement>();
+  const box = useRef<HTMLDivElement>(null);
+  usePinned(box, true);
   const [closed, setClosed] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => { setClosed(true); }, SUCCESS_DISMISS_MS);
@@ -342,7 +343,12 @@ function EntryEditorForm({ handle, entry, weblog, categories, level, siteAdmin, 
     const original = overwriteHash !== undefined && server !== undefined
       ? await call(api.GET('/v1/weblogs/{handle}/entries/{id}', { params: { path: { handle, id: server.id ?? '' } } }))
       : server;
-    const body = buildWrite(form, { isNew: server === undefined, intent, canPublish, siteAdmin, tz, now: Date.now(),
+    // Someone else published it (or took it back) meanwhile, and this save only meant to keep the state it was in: theirs stands.
+    const theirState = server !== undefined && original !== undefined && original.status !== server.status
+      && intent === shortcutIntent(status, canPublish);
+    const mine = theirState && form.pubTime === formFromEntry(server, tz).pubTime
+      ? { ...form, pubTime: formFromEntry(original, tz).pubTime } : form;
+    const body = buildWrite(mine, { isNew: server === undefined, intent: theirState ? 'keep' : intent, canPublish, siteAdmin, tz, now: Date.now(),
       ...(original === undefined ? {} : { original }) });
     if (overwriteHash !== undefined) {
       body.expectedContentHash = overwriteHash;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError } from '../api/problem';
 import { useT } from '../i18n/messages';
-import { useReveal } from '../lib/reveal';
+import { usePinned, useReveal } from '../lib/reveal';
 
 export const SUCCESS_DISMISS_MS = 10_000;
 
@@ -53,7 +53,8 @@ function Alert({ id, tone, role, items, dismissAfterMs, onRetry, still }: {
   id: string; tone: 'success' | 'danger'; role: string; items: readonly string[]; dismissAfterMs?: number; onRetry?: (() => void) | undefined; still: boolean;
 }) {
   const t = useT();
-  const box = useReveal<HTMLDivElement>({ refusal: tone === 'danger', still });
+  const box = useReveal<HTMLDivElement>({ refusal: true, still: still || tone === 'success' });
+  usePinned(box, tone === 'success' && !still);
   const [closed, setClosed] = useState(false);
   useEffect(() => {
     if (dismissAfterMs === undefined) {
@@ -83,7 +84,8 @@ function Alert({ id, tone, role, items, dismissAfterMs, onRetry, still }: {
 /**
  * Errors and messages as tiles/messages.jsp renders them. React escapes the text, so
  * callers pass plain text. Error lines are keyed by their text: new lines are a new banner. Each new
- * banner is brought into the window (lib/reveal), except a failed read's, which nobody asked for.
+ * banner is in the window (lib/reveal): an error is scrolled to, a success is pinned to the top for as long as it shows.
+ * Except a failed read's, which nobody asked for.
  */
 export function ProblemBanner({ messages = NONE, errors = NONE, error, onRetry, still = false }: Props) {
   const t = useT();

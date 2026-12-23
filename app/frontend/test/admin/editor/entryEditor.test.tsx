@@ -505,6 +505,44 @@ describe('the entry editor: refusals', () => {
       expect(patches[1]?.body).toHaveProperty('clear', expect.arrayContaining(['summary']));
     });
 
+    it('Save mine anyway leaves an entry published that a colleague published meanwhile, at their time', async () => {
+      await conflict();
+      state.entry = { ...state.entry, status: 'PUBLISHED', pubTime: '2026-03-01T09:30:00Z', contentHash: 'h5' };
+      await click('Save mine anyway');
+      await waitFor(() => { expect(state.requests.filter((r) => r.method === 'PATCH')).toHaveLength(2); });
+      const body = state.requests.filter((r) => r.method === 'PATCH')[1]?.body as Record<string, unknown>;
+      expect(body).toHaveProperty('text', 'Hello **Rome** typed');
+      expect(body).not.toHaveProperty('status');
+      expect(body['pubTime']).toMatch(/^2026-03-01T/);
+      expect(body['clear'] ?? []).not.toContain('pubTime');
+    });
+
+    it('the saved line is pinned when its place is out of sight, so Ctrl+S leaves me where I write', async () => {
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -900, 100, 40));
+      try {
+        open('/weblogs/alpha/entries/e1');
+        await loaded();
+        await click('Save draft');
+        await screen.findByText('Draft saved');
+        expect(document.getElementById('messages')).toHaveClass('alert-pinned');
+      } finally {
+        rect.mockRestore();
+      }
+    });
+
+    it('Save mine anyway still publishes when Publish is what I pressed', async () => {
+      stale();
+      open('/weblogs/alpha/entries/e1');
+      await loaded();
+      await typeInEditor(' typed');
+      await click('Publish');
+      await screen.findByText('This was changed elsewhere since you opened it.');
+      state.entry = { ...state.entry, status: 'PENDING', contentHash: 'h5' };
+      await click('Save mine anyway');
+      await waitFor(() => { expect(state.requests.filter((r) => r.method === 'PATCH')).toHaveLength(2); });
+      expect(state.requests.filter((r) => r.method === 'PATCH')[1]?.body).toHaveProperty('status', 'PUBLISHED');
+    });
+
     it('Save mine anyway sends my version against the current hash', async () => {
       await conflict();
       await click('Save mine anyway');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 const inWindow = (box: DOMRect) => box.top >= 0 && box.bottom <= window.innerHeight;
 
@@ -33,4 +33,29 @@ export function useReveal<E extends Element>({ refusal = false, still = false }:
     });
   }, [refusal, still]);
   return box;
+}
+
+function pinUnlessInSight(element: HTMLElement | null): void {
+  if (element === null) {
+    return;
+  }
+  // Measured out of the flow: laid out in it, even unpainted, it would have the browser scroll to make up for its height.
+  element.style.position = 'absolute';
+  const seen = inWindow(element.getBoundingClientRect());
+  element.style.position = '';
+  if (!seen) {
+    element.classList.add('alert-pinned');
+  }
+}
+
+/**
+ * For a message that says an action worked: when it would mount out of sight it is pinned to the top of the window
+ * (.alert-pinned) and the page does not move, so Ctrl+S in the middle of a long text leaves the author where they write.
+ */
+export function usePinned(box: RefObject<HTMLElement | null>, when: boolean): void {
+  useLayoutEffect(() => {
+    if (when) {
+      pinUnlessInSight(box.current);
+    }
+  }, [box, when]);
 }

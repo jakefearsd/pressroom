@@ -30,21 +30,31 @@ const settle = () => act(async () => { await Promise.resolve(); });
 const AT_ONCE = { block: 'nearest', behavior: 'instant' };
 
 describe('a message that answers a save', () => {
-  it('is scrolled into the window when it is above it, without animation', async () => {
+  it('is pinned to the top of the window when it is above it, and the page stays where the person was working', async () => {
     boxes['#messages'] = [-3314, -3260];
     renderInApp(<ProblemBanner messages={['Settings saved.']} />);
     await settle();
-    expect(scrolled).toEqual([{ what: '#messages', how: AT_ONCE }]);
+    expect(document.getElementById('messages')).toHaveClass('alert-pinned');
+    expect(scrolled).toEqual([]);
+  });
+
+  it('is scrolled into the window when it is an error, without animation', async () => {
+    boxes['#errors'] = [-3314, -3260];
+    renderInApp(<ProblemBanner errors={['Not saved.']} />);
+    await settle();
+    expect(document.getElementById('errors')).not.toHaveClass('alert-pinned');
+    expect(scrolled).toEqual([{ what: '#errors', how: AT_ONCE }]);
   });
 
   it('moves nothing when it is in the window already', async () => {
     boxes['#messages'] = [40, 90];
     renderInApp(<ProblemBanner messages={['Settings saved.']} />);
     await settle();
+    expect(document.getElementById('messages')).not.toHaveClass('alert-pinned');
     expect(scrolled).toEqual([]);
   });
 
-  it('is shown and scrolled to again when the same thing is said a second time', async () => {
+  it('is shown and pinned again when the same thing is said a second time', async () => {
     vi.useFakeTimers();
     try {
       let say: () => void = () => undefined;
@@ -60,7 +70,7 @@ describe('a message that answers a save', () => {
       expect(screen.queryByText('Page saved.')).toBeNull();
       await act(async () => { say(); await Promise.resolve(); });
       expect(screen.getByText('Page saved.')).toBeInTheDocument();
-      expect(scrolled).toHaveLength(2);
+      expect(document.getElementById('messages')).toHaveClass('alert-pinned');
     } finally {
       vi.useRealTimers();
     }
