@@ -92,7 +92,21 @@ function repeatTo(size: number, texts: readonly string[]): string {
   return parts.join('\n\n');
 }
 
+/** Whether the edit takes every character of the range, whatever it puts there (typing over a selected block does). */
+function deletesAll(tr: Transaction, from: number, to: number): boolean {
+  let all = false;
+  tr.changes.iterChangedRanges((fromA, toA) => { all ||= fromA <= from && to <= toA; });
+  return all;
+}
+
 describe('the card field', () => {
+  it('typing over a selected block replaces it', () => {
+    const start = EditorState.create({ doc: 'before\n\n[posts]\n\nafter', extensions, selection: { anchor: 8, head: 15 } });
+    const tr = start.update({ changes: { from: 8, to: 15, insert: 'x' }, userEvent: 'input.type' });
+    expect(tr.newDoc.toString()).toBe('before\n\nx\n\nafter');
+    expect(drawn(tr.state.field(cardField))).toEqual([]);
+  });
+
   it('after random edits the card field equals a rebuild, under a partial parse', () => {
     const corpus = loadCorpus();
     const big = { name: '400 KB', text: repeatTo(400_000, corpus.map((d) => d.text)) };
@@ -195,7 +209,7 @@ describe('the card field', () => {
               const b = tr.changes.mapPos(part.to, -1);
               const whole = tr.newDoc.sliceString(a, b) === text && tr.newDoc.lineAt(a).from === a && tr.newDoc.lineAt(b).to === b;
               const block = part.bar === null ? part : part.card;
-              const goneWithSelection = tr.changes.mapPos(block.from, 1) >= tr.changes.mapPos(block.to, -1)
+              const goneWithSelection = deletesAll(tr, block.from, block.to)
                 && tr.startState.selection.ranges.some((r) => !r.empty && r.from <= block.from && block.to <= r.to);
               expect({ where, part: text, ok: whole || goneWithSelection }).toEqual({ where, part: text, ok: true });
             }
