@@ -1730,6 +1730,89 @@ time.data {
     vertical-align: bottom;
 }
 
+/* The comment table where it does not fit its box (a phone, or a tablet with
+   the rail beside it): each row becomes one small line -- writer, entry, date
+   -- then the comment, then the actions. The box is what is measured, not the
+   window, because the rail takes a quarter of it. The markup states the table
+   roles this drops. */
+.comment-table-box {
+    container-type: inline-size;
+}
+
+.comment-writer .data,
+.comment-body {
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 680px) {
+    table.comment-table,
+    table.comment-table > thead,
+    table.comment-table > tbody {
+        display: block;
+    }
+
+    table.comment-table > thead > tr {
+        display: block;
+    }
+
+    /* Only the select-all box is left to see; the names stay for a screen reader. */
+    table.comment-table > thead > tr > th {
+        display: block;
+        width: auto !important;
+        padding: 0 0 8px;
+        border: 0;
+    }
+
+    table.comment-table > thead > tr > th:not(:has(input)) {
+        position: absolute;
+        width: 1px !important;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    table.comment-table > tbody > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+    }
+
+    table.comment-table > tbody > tr > td {
+        padding: 0;
+        border: 0;
+        font-size: 12px;
+    }
+
+    table.comment-table > tbody > tr > .comment-body {
+        order: 1;
+        flex: 1 0 100%;
+        font-size: 14.5px;
+    }
+
+    table.comment-table > tbody > tr > .comment-actions {
+        order: 2;
+        flex: 1 0 100%;
+        padding-top: 4px;
+    }
+
+    .comment-writer br {
+        display: none;
+    }
+
+    .comment-writer .data {
+        margin-left: 4px;
+    }
+}
+
+.comment-actions .btn + .btn {
+    margin-left: 4px;
+}
+
 /* ---- Row actions: one pattern on every list ----
    Edit and delete are icon buttons (each with an aria-label naming the row)
    in one unlabelled, right-aligned last column: Categories, Pages and
@@ -1795,6 +1878,58 @@ form + .row-action {
    secondary link to the published page for rows that have one. */
 .entry-title {
     font-weight: 600;
+}
+
+/* One long unbroken title must not set the width of the table, nor the other
+   columns squeeze an ordinary one to a word a line. */
+.entry-cell {
+    overflow-wrap: anywhere;
+    min-width: 160px;
+}
+
+/* A phone: checkbox, title and the two actions on the first line, the status
+   under the title. The markup states the table roles this drops. */
+@media (max-width: 760px) {
+    table.entries-table,
+    table.entries-table > thead,
+    table.entries-table > tbody {
+        display: block;
+    }
+
+    table.entries-table > * > tr {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        column-gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    /* !important: the header cells carry their desktop widths inline. */
+    table.entries-table > * > tr > * {
+        width: auto !important;
+        padding: 0;
+        border: 0;
+    }
+
+    table.entries-table .entry-cell {
+        min-width: 0;
+    }
+
+    table.entries-table > tbody > tr > .entry-status {
+        grid-column: 2;
+        grid-row: 2;
+        padding-top: 6px;
+    }
+
+    /* The status column's heading, for a screen reader only. */
+    table.entries-table > thead > tr > .entry-status {
+        position: absolute;
+        width: 1px !important;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 
 .entry-meta {

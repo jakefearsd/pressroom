@@ -55,6 +55,33 @@ describe('Entries', () => {
     expect(hidden(row.querySelector('.entry-cell') as Element)).toBe(false);
   });
 
+  it('keeps status and actions on a phone, and its table semantics when the row is laid out as a grid', async () => {
+    show();
+    const row = (await screen.findByRole('link', { name: 'First post' })).closest('tr') as HTMLElement;
+    // CSS lays the rows out as blocks on a narrow screen, which drops the table semantics unless they are stated.
+    const table = document.querySelector('table') as HTMLElement;
+    expect(table).toHaveAttribute('role', 'table');
+    for (const [selector, role] of [['thead', 'rowgroup'], ['tbody', 'rowgroup'], ['tr', 'row'], ['th', 'columnheader'], ['td', 'cell']] as const) {
+      const cells = [...table.querySelectorAll(selector)];
+      expect(cells.length).toBeGreaterThan(0);
+      expect(cells.filter((cell) => cell.getAttribute('role') !== role)).toEqual([]);
+    }
+    expect(table).toHaveClass('entries-table');
+    const status = row.querySelector('.entry-status') as HTMLElement;
+    expect(within(status).getByText('Published')).toBeInTheDocument();
+    expect(status).not.toHaveClass('hide-on-phone');
+    expect(row.querySelector('.entry-delete-btn')?.closest('td')).not.toHaveClass('hide-on-phone');
+  });
+
+  it('drops the updated date, then the publish date, then the category as the screen narrows', async () => {
+    show();
+    await screen.findByRole('link', { name: 'First post' });
+    const head = (name: string) => screen.getByRole('columnheader', { name });
+    expect(head('Updated')).toHaveClass('d-none', 'd-xxl-table-cell');
+    expect(head('Published')).toHaveClass('d-none', 'd-xl-table-cell');
+    expect(head('Category')).toHaveClass('d-none', 'd-lg-table-cell');
+  });
+
   it('links to the trash, which has no rail row, for someone who may open it', async () => {
     show();
     await screen.findByRole('link', { name: 'First post' });

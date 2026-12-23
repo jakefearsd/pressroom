@@ -337,38 +337,40 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       </SelectionBar>
       <BulkProgress progress={bulk.progress} />
       <div className="table-responsive">
-        <table className="pressroomtable table table-striped" width="100%">
-          <thead>
-            <tr>
-              <th scope="col" className="pressroomtable" style={{ width: '3%' }}>
+        {/* On a phone pressroom.css lays each row out as a grid (title and actions, the status under them), which drops
+            the table semantics: the roles state them. */}
+        <table className="pressroomtable table table-striped entries-table" width="100%" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="pressroomtable" style={{ width: '3%' }}>
                 <input type="checkbox" id="selectAllEntries" className="form-check-input" title={t('weblogEntryQuery.selectAll')} aria-label={t('weblogEntryQuery.selectAll')}
                        checked={allOn} onChange={(event) => {
                          setSelected(event.target.checked ? new Set(entries.flatMap((e) => (e.id === undefined ? [] : [e.id]))) : new Set());
                        }} />
               </th>
-              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '7%' }}>{t('weblogEntryQuery.pubTime')}</th>
-              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '7%' }}>{t('weblogEntryQuery.updateTime')}</th>
-              <th scope="col" className="pressroomtable">{t('weblogEntryQuery.title')}</th>
-              <th scope="col" className="pressroomtable" style={{ width: '10%' }}>{t('weblogEdit.status')}</th>
-              <th scope="col" className="pressroomtable hide-on-phone" style={{ width: '15%' }}>{t('weblogEntryQuery.category')}</th>
-              {viewsColumn ? <th scope="col" className="pressroomtable n hide-on-phone" style={{ width: '7%' }}>{t('entries.views30')}</th> : null}
-              <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
-              <th scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
+              <th role="columnheader" scope="col" className="pressroomtable hide-on-phone d-none d-xl-table-cell" style={{ width: '7%' }}>{t('weblogEntryQuery.pubTime')}</th>
+              <th role="columnheader" scope="col" className="pressroomtable hide-on-phone d-none d-xxl-table-cell" style={{ width: '7%' }}>{t('weblogEntryQuery.updateTime')}</th>
+              <th role="columnheader" scope="col" className="pressroomtable">{t('weblogEntryQuery.title')}</th>
+              <th role="columnheader" scope="col" className="pressroomtable entry-status" style={{ width: '10%' }}>{t('weblogEdit.status')}</th>
+              <th role="columnheader" scope="col" className="pressroomtable hide-on-phone d-none d-lg-table-cell" style={{ width: '15%' }}>{t('weblogEntryQuery.category')}</th>
+              {viewsColumn ? <th role="columnheader" scope="col" className="pressroomtable n hide-on-phone d-none d-lg-table-cell" style={{ width: '7%' }}>{t('entries.views30')}</th> : null}
+              <th role="columnheader" scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
+              <th role="columnheader" scope="col" className="pressroomtable" style={{ width: '3%' }}><span className="visually-hidden">{t('mainPage.actions')}</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {entries.map((entry) => {
               const id = entry.id ?? '';
               const title = entryTitle(entry);
               return (
-                <tr key={id}>
-                  <td>
+                <tr key={id} role="row">
+                  <td role="cell">
                     <input type="checkbox" className="form-check-input entry-select" aria-label={title}
                            checked={selected.has(id)} onChange={(event) => { toggle(id, event.target.checked); }} />
                   </td>
-                  <td className="data text-nowrap hide-on-phone"><DateTime value={entry.pubTime} /></td>
-                  <td className="data text-nowrap hide-on-phone"><DateTime value={entry.updateTime} /></td>
-                  <td className="entry-cell">
+                  <td role="cell" className="data text-nowrap hide-on-phone d-none d-xl-table-cell"><DateTime value={entry.pubTime} /></td>
+                  <td role="cell" className="data text-nowrap hide-on-phone d-none d-xxl-table-cell"><DateTime value={entry.updateTime} /></td>
+                  <td role="cell" className="entry-cell">
                     <Link className="entry-title" to={`/weblogs/${encodeURIComponent(handle)}/entries/${encodeURIComponent(id)}`}>{title}</Link>
                     <div className="entry-meta">
                       <span className="data">{entry.anchor}</span>
@@ -378,12 +380,12 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                       {entry.pinned === true ? <> &#183; <span className="entry-pinned">{t('weblogEntryQuery.pinned')}</span></> : null}
                     </div>
                   </td>
-                  <td><StatusPill status={entry.status ?? 'DRAFT'} when={entry.status === 'SCHEDULED' ? entry.pubTime : null} /></td>
-                  <td className="hide-on-phone">{entry.category}</td>
+                  <td role="cell" className="entry-status"><StatusPill status={entry.status ?? 'DRAFT'} when={entry.status === 'SCHEDULED' ? entry.pubTime : null} /></td>
+                  <td role="cell" className="hide-on-phone d-none d-lg-table-cell">{entry.category}</td>
                   {viewsColumn ? (
-                    <td className="n hide-on-phone">{entry.views30d === undefined ? '—' : new Intl.NumberFormat(boot.uiLocale).format(entry.views30d)}</td>
+                    <td role="cell" className="n hide-on-phone d-none d-lg-table-cell">{entry.views30d === undefined ? '—' : new Intl.NumberFormat(boot.uiLocale).format(entry.views30d)}</td>
                   ) : null}
-                  <td>
+                  <td role="cell">
                     {isAuthor ? null : (
                       <button type="button" className="btn btn-link p-0 align-baseline border-0"
                               aria-label={`${t('generic.duplicate')}: ${title}`} disabled={duplicating}
@@ -392,7 +394,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                       </button>
                     )}
                   </td>
-                  <td>
+                  <td role="cell">
                     <button type="button" className="btn btn-link p-0 align-baseline border-0 entry-delete-btn"
                             aria-label={`${t('generic.delete')}: ${title}`} onClick={() => { setRemoving(entry); }}>
                       <span className="bi bi-trash" aria-hidden="true" title={t('generic.delete')} />
