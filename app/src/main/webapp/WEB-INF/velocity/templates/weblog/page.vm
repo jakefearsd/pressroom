@@ -43,7 +43,7 @@ markup so a page does not look foreign inside any of them.
     #showMapAssets()
     #showContentAssets()
     #showEmbedAssets()
-    #showAudienceAssets()#if($model.page.parent)<style>.page-trail{font-size:.875em}.page-trail ol{display:flex;flex-wrap:wrap;gap:.25em .5em;margin:0 0 1em;padding:0;list-style:none}.page-trail li+li::before{content:"/";margin-right:.5em}</style>#end
+    #showAudienceAssets()#if($model.page.parent)<style>.page-trail{font-size:.875em;overflow-wrap:anywhere}.page-trail ol{display:flex;flex-wrap:wrap;gap:.25em .5em;margin:0 0 1em;padding:0;list-style:none}.page-trail li+li::before{content:"/";margin-right:.5em}</style>#end
 </head>
 <body>
 <header>

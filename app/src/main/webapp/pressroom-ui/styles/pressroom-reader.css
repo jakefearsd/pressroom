@@ -46,3 +46,6 @@ html body .you-menu-list {
 html body .you-menu-list li { display: block; margin: 0; padding: 0; }
 html body .you-menu-list a { display: block; padding: 7px 10px; border-radius: 5px; font-weight: 500; color: inherit; text-decoration: none; }
 html body .you-menu-list a:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+
+/* A printed post is the post (the showContentAssets macro's print rules). */
+@media print { .reader-row, .reader-follow-line, .entry-save-row { display: none; } }

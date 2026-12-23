@@ -1384,6 +1384,9 @@ covered by the img-src * data: every bundled head declares. Nothing else.
   padding: .4em .75em;
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   vertical-align: top;
+  /* The prose's "anywhere" is inherited and would shrink a cell to one letter:
+     the words hold, and the table scrolls inside itself. */
+  overflow-wrap: break-word;
 }
 :where($pressroomContentScope) th {
   font-weight: 600;
@@ -1406,6 +1409,20 @@ body :is($pressroomContentScope) :is(h2, h3, h4) > a.pressroom-heading-anchor:fo
 body :is($pressroomContentScope) :is(h2, h3, h4) > a.pressroom-heading-anchor:hover { opacity: 1; text-decoration: underline; }
 @media (hover: none) {
   body :is($pressroomContentScope) :is(h2, h3, h4) > a.pressroom-heading-anchor { opacity: .7; }
+}
+
+/* The shared lines that hold a typed title or search: a long word breaks. */
+.search-hits, .strand-bar, .pressroom-content > h1 { overflow-wrap: anywhere; }
+
+/* A printed post is the post: the website around it stays on the screen, and
+   nothing is cut off at the paper's edge. A shared part that is none of these
+   elements takes itself off the paper in its own macro's style block. */
+@media print {
+  nav, form, button, footer aside, .newsletter-prompt, .colophon-meta,
+  .pressroom-code-bar, .pressroom-code-lines, .pressroom-heading-anchor { display: none !important; }
+  :where($pressroomContentScope) :is(pre, pre code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  :where($pressroomContentScope) table { display: table; width: 100%; }
+  :where($pressroomContentScope) :is(th, td) { overflow-wrap: anywhere; }
 }
 </style>
 <script data-copy="$utils.escapeHTML($text.get('content.code.copy'))" data-copied="$utils.escapeHTML($text.get('content.code.copied'))" data-copy-failed="$utils.escapeHTML($text.get('content.code.copyFailed'))" data-anchor="$utils.escapeHTML($text.get('content.heading.anchor'))">
@@ -3393,6 +3410,7 @@ theme's own rules, with no hash or dollar sign in it.
 .blog-line.blog-line { margin: .5rem 0 0; font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, currentColor 70%, transparent); }
 .blog-line.blog-line a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
 .blog-line.blog-line a:hover { text-decoration-color: currentColor; }
+@media print { .blog-line.blog-line { display: none; } }
 </style>
 #set($blName = "<a class=""blog-line-name"" href=""$url.home"">$blWeblog.name</a>")
 #set($blDayText = $utils.formatDate($blStanding.latest, "d MMM yyyy"))
@@ -3472,6 +3490,7 @@ analytics script when a blog has one; they do nothing otherwise.
 .entry-more .entry-more-meta { font-size: .8125rem; color: color-mix(in srgb, currentColor 70%, transparent); }
 .entry-subscribe.entry-subscribe { margin: 2rem 0 0; padding: 1rem 0 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: .875rem; }
 .entry-subscribe.entry-subscribe .newsletter-prompt { margin: 0 0 .25rem; font-size: .875rem; color: color-mix(in srgb, currentColor 70%, transparent); }
+@media print { .entry-more, .entry-subscribe.entry-subscribe { display: none; } }
 </style>
 #if($aeShare)
 <nav class="entry-share" aria-label="$text.get("afterEntry.share")" data-url="$utils.escapeHTML($aeEntry.permalink)" data-title="$aeEntry.title">
@@ -3823,6 +3842,7 @@ before a word, which Velocity can read as a directive or a macro call.
   border-radius: 4px; opacity: .6; cursor: not-allowed; resize: none; }
 .comments .comment-delete { margin-left: auto; padding: 0; border: 0; background: none; color: inherit;
   font: inherit; font-size: .85em; text-decoration: underline; cursor: pointer; }
+@media print { .comments { display: none; } }
 </style>
 <section class="comments" id="comments" aria-labelledby="comments-heading">
   <h2 id="comments-heading">$text.get("comments.heading", [$entry.commentCount])</h2>

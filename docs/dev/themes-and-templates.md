@@ -122,6 +122,10 @@ resolve the old "see CLAUDE.md, <section>" pointers.
   joined by " — " (an em dash, as the admin layouts use): "Entry — Weblog",
   "Page — Weblog", "Category — Weblog", "Tagged x — Weblog", "October 2026 —
   Weblog" (date archive, from `$model.weblogDateLabel`), "Search: q — Site".
+  A later page of any list or search puts its number between the two,
+  "Category — Page 2 — Weblog", or first when there is no view, "Page 2 —
+  Weblog": the `showTitlePage` macro, from `$model.pageNumber` (zero-based;
+  key `macro.weblog.titlePage`), directly before the weblog's name.
   On a permalink or a page, a meta title set in the editor's SEO drawer is the
   WHOLE `<title>`, no weblog name appended, because the editor's search
   preview shows it alone. The shared fallback `templates/weblog/page.vm`
@@ -945,7 +949,9 @@ showSiteMasthead and showSiteFooter macros.
 `showSearchBox($weblog $placeholder)` (`weblog.vm`) prints
 `form.site-search[role=search][method=get]` posting to `$url.search`, with
 `input[type=search][name=q][maxlength=255][required]` and a submit button
-(`.site-search-go`, hidden visually in the themes' headers). Three wrappers
+(`.site-search-go`). The themes' headers and the site masthead hide the
+button with `:not(:focus)`: it shows over the end of the box while the
+keyboard is on it, out of the flow, so nothing moves. Three wrappers
 build the placeholder: `showBlogSearchBox($weblog)` ("Search {blog} and the
 rest of {site}"; "Search {blog}" when the site has no name or
 `$weblog.mayShowOtherBlogs` is false -- the blog's `showMoreFromSite` is off,
@@ -1032,6 +1038,15 @@ map assets without this macro fails the build.
   auto-detects: an unknown or absent language keeps its copy button and line
   numbers, with no colours. The gutter sits outside the `pre`, and the copy
   button copies `code.textContent` minus the trailing newline.
+- **Wide things.** A `pre` that scrolls is a tab stop (`scrollStop` in
+  `content-core.js`, kept up to date by a `ResizeObserver`), because only
+  Chrome makes one by itself. Table cells set `overflow-wrap: break-word`
+  over the prose's inherited `anywhere`, which would shrink a cell to one
+  letter instead of letting the table scroll.
+- **Print.** The macro's `@media print` block is every theme's: a printed post
+  is the post, without bars, menus, forms, lists or comments, and code wraps.
+  A theme adds only its own paper colours (portfolio, and the site theme's two
+  dark palettes). `ReaderPageStylesTest` pins these rules.
 - **Custom domains.** `ControlPlaneHostFilter` 301s `/pressroom-ui/**` to the
   site host. A redirected script is cross-origin and every theme's CSP is
   `script-src 'self'`, so the filter exempts exactly

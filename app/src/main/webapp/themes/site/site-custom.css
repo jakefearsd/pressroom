@@ -412,6 +412,10 @@ body.st-hd-minimal .st-menu-toggle:checked ~ .st-menu a {
     .st-step-fwd { grid-column: 1; text-align: left; }
 }
 
+/* A long word in a title, or in a page's name in the nav, breaks instead of
+   making the page wider than a phone. */
+.st-menu, .st-entry .st-title, .st-h1, .st-crumb, .st-step-title { overflow-wrap: anywhere; }
+
 /* ---- main column, prose, entry lists ---- */
 
 .st-main { max-width: var(--s-wrap); margin: 0 auto; padding: var(--s-space-6) var(--s-pad-x) var(--s-space-8); }
@@ -480,7 +484,10 @@ body.st .st-main:has(> .st-wrap) { max-width: none; padding-left: 0; padding-rig
     background: var(--s-surface);
     color: var(--s-ink);
     font: inherit;
+    text-overflow: ellipsis;
 }
+/* The browser's grey for a hint is under 4.5:1 on the dark palettes. */
+body.st ::placeholder { color: var(--s-ink-soft); opacity: 1; }
 .st-search button, .st-footer button {
     padding: var(--s-space-2) var(--s-space-4);
     border: 1px solid var(--s-accent);
@@ -715,7 +722,7 @@ body.st .reader-follow-masthead button, body.st .reader-save button {
 body.st .site-bar { --site-bar-surface: var(--s-surface); --site-bar-line: var(--s-line); }
 
 /* Page trail (sites phase 6): where a child page sits, quiet above its title. */
-.page-trail { margin: 0 0 var(--s-space-4); font-size: var(--s-fs-small); color: var(--s-ink-soft); }
+.page-trail { margin: 0 0 var(--s-space-4); font-size: var(--s-fs-small); color: var(--s-ink-soft); overflow-wrap: anywhere; }
 .page-trail ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
 .page-trail li + li::before { content: "/"; margin-right: .5rem; color: var(--s-line); }
 .page-trail a { color: inherit; text-decoration-color: var(--s-line); text-underline-offset: .2em; }
@@ -761,4 +768,21 @@ body.st-hd-minimal .st-menu .nav-sub > ul a { padding: 12px 0; white-space: norm
 @media (max-width: 40rem) {
     .st-menu .nav-sub summary { padding: 12px .75rem; }
     .st-menu .nav-sub > ul a { padding: 12px 0; border-bottom: 1px solid var(--s-line); }
+}
+
+/* ---- print ----
+ * Paper is white: the dark palettes print in chalk's inks. What is left out
+ * of a printed post is the showContentAssets macro's rule, for every theme. */
+@media print {
+    body.st:is(.st-pal-slate, .st-pal-ember) {
+        color-scheme: light;
+        --s-paper: #FFFFFF;
+        --s-surface: #FFFFFF;
+        --s-ink: #1F2328;
+        --s-ink-soft: #5F6670;
+        --s-line: #E3E3DE;
+        --s-accent: #2F5D8A;
+        --s-accent-ink: #FFFFFF;
+        --s-band: #EEF0EE;
+    }
 }
