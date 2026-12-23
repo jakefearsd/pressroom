@@ -36,3 +36,39 @@ behaviour stays as `2026-12-22-two-realm-sign-in-design.md` has it.
 | A14 | A media tile never overlaps the next, whatever the name |
 | A15 | Text boxes, selects and checkboxes show the same focus ring as buttons |
 | A21, A22 | No raw browser buttons in Settings or Upload; upload fits 390 px |
+
+## Reader pages
+
+All in journal, travel, portfolio and site, and on the front page where it has the same part.
+
+| Id | Done when |
+|---|---|
+| R1 | Any text a person types finds what its words find: `ferry!`, `coast/harbour`, `6" pipe`, `rent (weekly`, `where to eat?`, `AND`. The outage sentence appears only when search really failed. Valid query syntax still works |
+| R2 | At 390 px a title of one long word does not make any page wider than the window |
+| R3 | At 390 px a wide table scrolls inside itself and breaks no word into letters |
+| R4 | Portfolio: the share row, Keep reading and what follows line up with the post's text |
+| R6 | The contact and subscribe forms cannot be sent twice while sending, and empty themselves after success |
+| R7 | The search button is visible while it has keyboard focus, and nothing moves |
+| R8 | After a comment is deleted the count is right; after a delete, a held or a failed post, focus is in the comments section |
+| R9 | At 390 px the account page shows each comment's post, date and Delete without scrolling; each Delete names its post |
+| R10 | A printed post is the post: no bars, menus, forms or lists; code wraps; portfolio prints dark on white |
+| R14 | With JavaScript off, a page with a contact form says that the form needs it |
+| R15 | A field of only spaces is refused at the field, on contact and comments |
+| R16 | An empty search claims no failed match |
+| R17 | Search results mark no nav item as the current page |
+| R18 | A wrong date or feed address of a real blog links back to that blog; a hidden or unknown blog gets the plain page |
+| R19 | The search hint ends in an ellipsis, not in half a word |
+| R20 | Later pages of a list carry their page number in the title |
+| R21 | A code block that scrolls can be reached by keyboard in every browser |
+| R22 | Front-page blog names and the portfolio search hint reach 4.5:1 |
+| R23 | Two search regions on one page have different names |
+| R25 | A French count of one is singular |
+
+## Left for Jake
+
+- R5: portfolio titles never show on touch screens; showing them changes how the grid looks there.
+- R9's neighbour in the admin (contributors have no Entries link on Home): deliberate today.
+- R11: a reader who signs in from the sign-in page itself lands on a 403. Where should they land?
+- R12: no page links to the feed.
+- R24: categories with no posts are linked in the nav.
+- R13, a project of its own: Markdown pictures send the full original to phones.
