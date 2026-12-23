@@ -90,6 +90,11 @@ public class SearchServlet extends WeblogRequestServlet<WeblogSearchRequest> {
      * Handle GET requests for weblog pages.
      */
     @Override
+    void sendUnparsedNotFound(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        RenderingServletUtils.sendUnparsedNotFound(weblogger, request, response);
+    }
+
+    @Override
     WeblogSearchRequest parseRequest(HttpServletRequest request) throws WebloggerException {
         return new WeblogSearchRequest(weblogger, request);
     }

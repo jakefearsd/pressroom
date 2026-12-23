@@ -68,6 +68,16 @@ class FeedServletRenderingTest {
         TestUtils.endSession(true);
     }
 
+    /** /blog/feed names no feed: the 404 still offers the way back to the blog. */
+    @Test
+    void anAddressThatNamesNoFeedLeavesTheWeblogForTheErrorPage() throws Exception {
+        MockHttpServletRequest request = RenderingTestSupport
+                .anonymousGet("/pressroom-ui/rendering/feed", "/" + handle);
+
+        assertEquals(404, RenderingTestSupport.execute(RenderingTestSupport.feedServlet(), request).getStatus());
+        assertEquals("Test Weblog", request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_NAME));
+    }
+
     private MockHttpServletResponse feed(String typeAndFormat) throws Exception {
         MockHttpServletRequest request = RenderingTestSupport
                 .anonymousGet("/pressroom-ui/rendering/feed", "/" + handle + "/" + typeAndFormat);

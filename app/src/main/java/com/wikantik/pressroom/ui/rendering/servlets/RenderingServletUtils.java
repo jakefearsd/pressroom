@@ -26,6 +26,8 @@ import com.wikantik.pressroom.business.themes.ThemeManager;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.Template;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.ui.rendering.util.InvalidRequestException;
+import com.wikantik.pressroom.ui.rendering.util.WeblogRequest;
 import com.wikantik.pressroom.ui.rendering.util.cache.RenderCache;
 import com.wikantik.pressroom.util.I18nMessages;
 import com.wikantik.pressroom.ui.rendering.Renderer;
@@ -34,6 +36,7 @@ import com.wikantik.pressroom.ui.rendering.model.ModelLoader;
 import com.wikantik.pressroom.ui.rendering.velocity.VelocityRenderer;
 import com.wikantik.pressroom.util.cache.CachedContent;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
@@ -52,6 +55,16 @@ final class RenderingServletUtils {
 
     private static final Logger log = LoggerFactory.getLogger(RenderingServletUtils.class);
 
+    /**
+     * Request attributes a 404 decided inside a weblog leaves for the
+     * container's error page (pressroom-ui/errors/404.jsp), which offers the
+     * reader the way back to that weblog rather than only the site root.
+     * The error dispatch is a forward within the same request, so they
+     * survive it. The name is raw author input: the JSP escapes it.
+     */
+    static final String NOT_FOUND_WEBLOG_NAME = "pressroom.notFound.weblogName";
+    static final String NOT_FOUND_WEBLOG_URL = "pressroom.notFound.weblogUrl";
+
     private RenderingServletUtils() {}
 
     /**
@@ -59,6 +72,37 @@ final class RenderingServletUtils {
      */
     static void sendNotFound(HttpServletResponse response) throws IOException {
         sendError(response, HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /**
+     * A 404 for a request inside a weblog: leaves the weblog's name and address for the container's error page
+     * (see {@link #NOT_FOUND_WEBLOG_NAME}), then sends the 404.
+     */
+    static void sendNotFoundInWeblog(Weblogger weblogger, Weblog weblog, HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        request.setAttribute(NOT_FOUND_WEBLOG_NAME, weblog.getName());
+        request.setAttribute(NOT_FOUND_WEBLOG_URL, weblogger.getUrlStrategy().getWeblogURL(weblog, null, false));
+        sendNotFound(response);
+    }
+
+    /**
+     * A 404 for an address this servlet could not read: inside its weblog when the address opens with the handle of a
+     * visible one, else plain.
+     */
+    static void sendUnparsedNotFound(Weblogger weblogger, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        Weblog weblog = null;
+        try {
+            weblog = new WeblogRequest(weblogger, request).getWeblog();
+        } catch (InvalidRequestException | RuntimeException e) {
+            // the lookup may be what failed in the first place
+            log.debug("no weblog in {}", request.getPathInfo(), e);
+        }
+        if (weblog == null) {
+            sendNotFound(response);
+        } else {
+            sendNotFoundInWeblog(weblogger, weblog, request, response);
+        }
     }
 
     /** Sends the status as an error, resetting the response first if not yet committed. */

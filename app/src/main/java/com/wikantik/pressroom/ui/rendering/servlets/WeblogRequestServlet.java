@@ -73,6 +73,11 @@ abstract class WeblogRequestServlet<R extends WeblogRequest> extends HttpServlet
         return false;
     }
 
+    /** The 404 for an address that did not parse. The servlets a reader visits offer the way back to the weblog. */
+    void sendUnparsedNotFound(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        RenderingServletUtils.sendNotFound(response);
+    }
+
     /**
      * Parses the request, answers 404 for anything that does not parse or names no weblog (and for the site space reached other than by a forward, unless the subclass allows it), and otherwise hands the parsed request and its weblog to {@code serve}.
      */
@@ -89,7 +94,7 @@ abstract class WeblogRequestServlet<R extends WeblogRequest> extends HttpServlet
             weblog = parsed.getWeblog();
         } catch (WebloggerException | RuntimeException e) {
             log.debug("error creating weblog request", e);
-            RenderingServletUtils.sendNotFound(response);
+            sendUnparsedNotFound(request, response);
             return;
         }
         if (weblog == null) {

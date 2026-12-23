@@ -85,6 +85,11 @@ public class FeedServlet extends CachedRenderServlet<WeblogFeedRequest> {
 
 
     @Override
+    void sendUnparsedNotFound(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        RenderingServletUtils.sendUnparsedNotFound(weblogger, request, response);
+    }
+
+    @Override
     WeblogFeedRequest parseRequest(HttpServletRequest request) throws WebloggerException {
         return new WeblogFeedRequest(weblogger, request);
     }

@@ -21,6 +21,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,10 +133,36 @@ class PageServletRenderingTest {
                 .execute(RenderingTestSupport.pageServlet(), request);
 
         assertEquals(404, response.getStatus());
-        assertEquals("Test Weblog", request.getAttribute(PageServlet.NOT_FOUND_WEBLOG_NAME));
-        assertTrue(String.valueOf(request.getAttribute(PageServlet.NOT_FOUND_WEBLOG_URL))
+        assertEquals("Test Weblog", request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_NAME));
+        assertTrue(String.valueOf(request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_URL))
                         .endsWith("/pagerenderblog/"),
-                "the weblog's own address: " + request.getAttribute(PageServlet.NOT_FOUND_WEBLOG_URL));
+                "the weblog's own address: " + request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_URL));
+    }
+
+    /** An address the blog cannot read (no such month) is still inside the blog. */
+    @Test
+    void anUnreadableAddressLeavesTheWeblogForTheErrorPageToo() throws Exception {
+        for (String path : new String[] {"/pagerenderblog/date/20261301", "/pagerenderblog/date/abc"}) {
+            MockHttpServletRequest request = RenderingTestSupport.anonymousGet("/pressroom-ui/rendering/page", path);
+
+            assertEquals(404, RenderingTestSupport.execute(RenderingTestSupport.pageServlet(), request).getStatus());
+            assertEquals("Test Weblog", request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_NAME), path);
+        }
+    }
+
+    @Test
+    void anUnreadableAddressOfNoVisibleWeblogLeavesNothing() throws Exception {
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setVisible(Boolean.FALSE);
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.endSession(true);
+
+        for (String path : new String[] {"/pagerenderblog/date/abc", "/nosuchblog/date/abc", "/not-a-handle!/x"}) {
+            MockHttpServletRequest request = RenderingTestSupport.anonymousGet("/pressroom-ui/rendering/page", path);
+
+            assertEquals(404, RenderingTestSupport.execute(RenderingTestSupport.pageServlet(), request).getStatus());
+            assertNull(request.getAttribute(RenderingServletUtils.NOT_FOUND_WEBLOG_NAME), path);
+        }
     }
 
     @Test
