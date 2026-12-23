@@ -45,9 +45,12 @@ import com.wikantik.pressroom.pojos.WeblogEntry.PubStatus;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -137,28 +140,35 @@ class LuceneIndexManagerSearchTest {
     }
 
     /**
-     * A query Lucene's parser rejects (an unclosed phrase) fails the search,
-     * and the operation keeps the parser's message; the same index answers a
-     * well-formed query, so the failure is the query's, not the index's.
+     * People type punctuation. Text the query parser rejects (an unclosed quote, a slash, a stray bracket) is searched
+     * as its plain words; it used to answer that search was unavailable.
      */
-    @Test
-    void aQueryTheParserRejectsFailsTheSearch() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"\"ferry", "ferry!", "ferry! harbour", "ferry/harbour", "6\" ferry", "ferry (harbour",
+        "[ferry", "*ferry", "ferry?", "harbour ferry??", "ferry AND", "OR ferry", "ferry:harbour^", "\\ferry ~"})
+    void whatTheParserRejectsIsSearchedAsPlainWords(String typed) throws Exception {
         manager.initialize();
-        Weblog blog = weblog("parseblog");
-        index(entry("parse-1", blog, "General", "Parsable"));
+        Weblog blog = weblog("typedblog");
+        post("typed-1", blog, "Not the 6 inch ferry", "It leaves from the harbour", 1);
 
-        assertEquals(List.of("parse-1"), idsOf(manager.find(new SearchSpec(WORD, SearchSpec.Scope.BLOG, "parseblog", null, 0, 10), null)));
+        SearchHits found = find(typed, "typedblog");
 
-        WebloggerException ex = assertThrows(WebloggerException.class,
-                () -> manager.find(new SearchSpec("\"" + WORD, SearchSpec.Scope.BLOG, "parseblog", null, 0, 10), null));
-        assertEquals("Error executing search", ex.getMessage());
+        assertEquals(List.of("typed-1"), idsOf(found));
+        assertFalse(found.isAnyWordFallback(), "every word is in the post, so nothing fell back: " + typed);
+    }
 
-        try (SearchOperation op = new SearchOperation(manager)) {
-            op.setTerm("\"" + WORD);
-            op.run();
-            assertEquals(-1, op.getResultsCount());
-            assertNotNull(op.getParseError(), "the parser's complaint must be kept");
-        }
+    /** Query syntax that parses keeps its meaning. */
+    @Test
+    void validSyntaxStillWorks() throws Exception {
+        manager.initialize();
+        Weblog blog = weblog("syntaxblog");
+        post("syntax-1", blog, "Ferry harbour", "one", 1);
+        post("syntax-2", blog, "Ferry island", "two", 2);
+
+        assertEquals(List.of("syntax-2"), idsOf(find("ferry -harbour", "syntaxblog")));
+        assertEquals(List.of("syntax-1"), idsOf(find("\"ferry harbour\"", "syntaxblog")));
+        assertEquals(List.of("syntax-2"), idsOf(find("isl?nd", "syntaxblog")), "a wildcard inside a word");
+        assertEquals(List.of("syntax-2"), idsOf(find("isla*", "syntaxblog")));
     }
 
     /**

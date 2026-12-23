@@ -121,6 +121,19 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
     /** ... for this many words or more (fewer go straight to any word). */
     static final int MOST_WORDS_FROM = 3;
 
+    /**
+     * A question or exclamation mark that ends a word. To the parser the first is a wildcard for one more letter and
+     * the second excludes the next word; to the person who typed it, it is punctuation.
+     */
+    private static final java.util.regex.Pattern SENTENCE_END =
+            java.util.regex.Pattern.compile("(?<=[\\p{L}\\p{N}])[?!]+(?=\\s|$)");
+
+    /** The characters the query parser gives a meaning. */
+    private static final java.util.regex.Pattern SYNTAX =
+            java.util.regex.Pattern.compile("[-+&|!(){}\\[\\]^\"~*?:\\\\/<>=]");
+
+    private static final java.util.regex.Pattern OPERATOR = java.util.regex.Pattern.compile("\\b(?:AND|OR|NOT|TO)\\b");
+
     private static final java.util.regex.Pattern NOT_A_WORD = java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]+");
 
     // ~ Instance fields
@@ -302,15 +315,11 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
             log.error("Error searching index", e);
             parseError = e.getMessage();
 
-        } catch (ParseException e) {
-            // a query the reader mistyped: answered with the message in getParseError(), not logged
-            parseError = e.getMessage();
-
-        } catch (TooComplexToDeterminizeException | IndexSearcher.TooManyClauses e) {
+        } catch (ParseException | TooComplexToDeterminizeException | IndexSearcher.TooManyClauses e) {
             // The reader's query, not the index: a regular expression or
             // wildcard too complex to run, or more clauses than a search may
-            // hold. Answered like an unparsable query and not logged as an
-            // error: any anonymous reader can send one.
+            // hold (the parser reports those as a ParseException). Not logged
+            // as an error: any anonymous reader can send one.
             log.debug("Search query too complex to run: {}", e.getMessage());
             parseError = e.getMessage();
         }
@@ -335,7 +344,19 @@ public class SearchOperation extends ReadFromIndexOperation implements AutoClose
         MultiFieldQueryParser parser = new SearchedFieldsOnly(boosts.keySet().toArray(new String[0]),
                 analyzer, boosts);
         parser.setDefaultOperator(operator);
-        return parser.parse(words);
+        String typed = SENTENCE_END.matcher(words).replaceAll("");
+        try {
+            return parser.parse(typed);
+        } catch (ParseException notSyntax) {
+            log.debug("Searching the plain words: {}", notSyntax.getMessage());
+            return parser.parse(plainWords(typed));
+        }
+    }
+
+    /** The words without the parser's syntax: its characters become spaces, its operators ordinary words. */
+    private static String plainWords(String words) {
+        return OPERATOR.matcher(SYNTAX.matcher(words).replaceAll(" "))
+                .replaceAll(match -> match.group().toLowerCase(Locale.ROOT));
     }
 
     /**

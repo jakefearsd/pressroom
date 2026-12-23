@@ -201,11 +201,21 @@ class SearchResultsMacroTest {
                 check(broken, suffix, bundle, "search.showAll", n);
                 check(broken, suffix, bundle, "search.showAllCapped", n);
                 check(broken, suffix, bundle, "searchSummary.textCapped", 1, 10, n);
+                check(broken, suffix, bundle, "macro.weblog.searchhits", "word", n);
                 check(broken, suffix, bundle, "macro.weblog.searchhitsCapped", "word", n);
             }
             check(broken, suffix, bundle, "search.fromBlogNoPosts", "Blog");
         }
         assertTrue(broken.isEmpty(), String.join("\n", broken));
+    }
+
+    @Test
+    void oneHitIsSingularWhereTheLanguageHasOne() {
+        java.util.Map.of("_fr", "1</strong> entrée trouvée.", "_es", "1</strong> entrada encontrada.",
+                "_de", "1</strong> Eintrag für").forEach((suffix, singular) -> {
+            String line = MessageFormat.format(bundle(suffix).getString("macro.weblog.searchhits"), "word", 1);
+            assertTrue(line.contains(singular), line);
+        });
     }
 
     private static void check(List<String> broken, String suffix, ResourceBundle bundle, String key, Object... args) {
