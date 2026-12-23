@@ -74,7 +74,7 @@ export function PublishBox(p: PublishProps) {
       <div className="editor-statusrow">
         <StatusPill status={p.status} />
         {p.updateTime === undefined ? null : (
-          <span className="editor-when" title={t('weblogEdit.updateTime')}><DateTime value={p.updateTime} /></span>
+          <span className="editor-when">{t('weblogEntryQuery.updateTime')} <DateTime value={p.updateTime} /></span>
         )}
       </div>
       <label className="editor-field-label" htmlFor="entry_bean_pubTimeLocal">{t('weblogEdit.pubTime')}</label>

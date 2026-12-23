@@ -87,6 +87,14 @@ describe('what a save does to the state a post is in (A1)', () => {
   });
 });
 
+describe('the date beside the status', () => {
+  it('says it is when the entry was updated, so a scheduled one does not seem to go out then', async () => {
+    Object.assign(state.entry, { status: 'SCHEDULED', pubTime: '2027-01-01T09:00:00Z', updateTime: '2026-12-22T21:40:00Z' });
+    await openEntry();
+    expect(document.querySelector('.editor-when')).toHaveTextContent(/^Updated 2026-12-22/);
+  });
+});
+
 describe('unpublishing (A18)', () => {
   it('says that readers can no longer see the post', async () => {
     state.entry['status'] = 'PUBLISHED';
