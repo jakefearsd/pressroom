@@ -1,5 +1,6 @@
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { AppProviders } from '../../../src/admin/context';
 import { useBulk } from '../../../src/admin/lib/bulk';
 import { RequireLevel, useWeblogRights } from '../../../src/admin/lib/permission';
@@ -41,7 +42,7 @@ const NOT_FOUND = realMessages['app.notFound'] as string;
 
 describe('RequireLevel', () => {
   const guarded = (handle: string, level: 'edit_draft' | 'post' | 'admin', globalAdmin = false) => renderInApp(
-    <RequireLevel level={level} handle={handle}><p>secret</p></RequireLevel>,
+    <MemoryRouter><RequireLevel level={level} handle={handle}><p>secret</p></RequireLevel></MemoryRouter>,
     { fetchImpl: net(globalAdmin) });
 
   it('shows nothing until the account is known, then the content to a member who holds the level', async () => {

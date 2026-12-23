@@ -12,7 +12,9 @@ import { SessionExpiredBar } from '../session/SessionExpiredBar';
 import { Banner, type SwitcherOption } from './Banner';
 import { Footer } from './Footer';
 import { Rail, type RailWeblog } from './Rail';
-import { Fragment, useState, type ComponentType } from 'react';
+import { ScrollMemory } from './ScrollMemory';
+import { NotFound } from '../screens/NotFound';
+import { Fragment, useMemo, useState, type ComponentType } from 'react';
 
 /** The weblog level a rail entry or off-rail route needs; an entry for admins only needs none here. */
 function levelNeeded(target: { level: WeblogLevel } | { requires: Requirement }): WeblogLevel {
@@ -45,9 +47,8 @@ export function Frame() {
   const matches = useMatches();
   const flash = useFlash();
   const last = matches[matches.length - 1];
-  const scope = isFrameHandle(last?.handle) ? last.handle.scope : 'none';
+  const flashLines = useMemo(() => (flash === undefined ? [] : [flash]), [flash]);
   const handle = last?.params['handle'];
-  const Sidebar = isFrameHandle(last?.handle) ? last.handle.sidebar : undefined;
   // On a phone the rail is a drawer, open for the screen it was opened on: choosing where to go closes it.
   const [railOpenAt, setRailOpenAt] = useState<string | null>(null);
   const railOpen = railOpenAt === location.pathname;
@@ -58,6 +59,11 @@ export function Frame() {
   const siteSpace = handle !== undefined && handle === boot.site.siteSpaceHandle;
   const weblogQuery = useWeblog(siteSpace ? undefined : handle);
   const weblogView = weblogQuery.data;
+  // No such weblog (or none this person may see): one not-found page for the whole address, whatever screen it named.
+  const missing = weblogView === undefined && weblogQuery.error instanceof ApiError && weblogQuery.error.status === 404;
+  const scope = isFrameHandle(last?.handle) && !missing ? last.handle.scope : 'none';
+
+  const Sidebar = isFrameHandle(last?.handle) && !missing ? last.handle.sidebar : undefined;
 
   // The count badges come from the same /v1/me/weblogs read the home uses (one cache entry, shared).
   const mine = useMyWeblogs();
@@ -81,7 +87,7 @@ export function Frame() {
   let weblog: RailWeblog | undefined;
   if (siteSpace && handle !== undefined) {
     weblog = { handle, name: plainText(t('mainMenu.site.title')), visible: false, url: undefined };
-  } else if (handle !== undefined) {
+  } else if (handle !== undefined && !missing) {
     const domain = weblogView?.customDomain;
     weblog = {
       handle,
@@ -103,10 +109,11 @@ export function Frame() {
     return { handle: w.handle, name: w.name === '' ? w.handle : w.name, target: entryTarget(target, w.handle) };
   });
 
-  const failure = [me.error, meta.error, weblogQuery.error].find((e) => e !== null && !(e instanceof ApiError && e.status === 401));
+  const failure = [me.error, meta.error, missing ? null : weblogQuery.error].find((e) => e !== null && !(e instanceof ApiError && e.status === 401));
 
   return (
     <TimeZoneContext.Provider value={weblogView?.timeZone}>
+      <ScrollMemory />
       <Banner siteName={boot.site.name} switcher={switcher} currentHandle={handle} currentName={weblog?.name} />
       <div className="container-fluid">
         <div className="row">
@@ -125,11 +132,11 @@ export function Frame() {
             <SessionExpiredBar />
             <div className="card">
               <div className={`card-body${scope === 'none' ? '' : ' pressroom-content-body'}`}>
-                <ProblemBanner messages={flash === undefined ? [] : [flash]} />
+                <ProblemBanner messages={flashLines} still />
                 {/* Keyed by weblog: the weblog switcher keeps the screen, and a screen's own state (an unsaved
                     menu, a picked member change) must never reach the weblog it was not made for. */}
-                <Fragment key={handle ?? ''}><Outlet /></Fragment>
-                <ProblemBanner error={failure} />
+                <Fragment key={handle ?? ''}>{missing ? <NotFound /> : <Outlet />}</Fragment>
+                <ProblemBanner error={failure} still />
               </div>
             </div>
           </main>

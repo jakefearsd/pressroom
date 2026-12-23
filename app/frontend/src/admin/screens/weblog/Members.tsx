@@ -28,8 +28,7 @@ const LEVELS: readonly { value: MemberPermission; key: string }[] = [
 
 export function Members() {
   const handle = useHandle();
-  // Keyed: what was picked for one weblog's members is not another's.
-  return <MembersBody key={handle} handle={handle} />;
+  return <MembersBody handle={handle} />;
 }
 
 function MembersBody({ handle }: { handle: string }) {
