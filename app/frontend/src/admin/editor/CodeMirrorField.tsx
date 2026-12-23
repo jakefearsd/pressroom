@@ -224,6 +224,8 @@ export function CodeMirrorField(props: CodeMirrorFieldProps) {
       onChanges: (changes: ChangeDesc) => { latest.current.onDocChange?.(changes); }
     });
     editor.current = created as EditorHandle;
+    // The stand-in carries the id a refusal names (`text`); what focuses it means the editor that hides it.
+    textarea.focus = () => { created.focus(); };
     // The browser suite's seam (it/support/Editor.java), the names the JSP editors' page script gave: the one
     // place a test reads or replaces the text without naming the editor's DOM.
     const seam = window as unknown as Record<string, unknown>;

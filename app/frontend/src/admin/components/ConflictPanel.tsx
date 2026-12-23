@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/problem';
 import { useT } from '../i18n/messages';
 import { lineDiff } from '../lib/lineDiff';
+import { useReveal } from '../lib/reveal';
 import { Diff } from './Diff';
 
 /** The two texts a Compare sets side by side: what the server holds now, and what the author has on screen. */
@@ -30,6 +31,7 @@ interface Props {
  */
 export function ConflictPanel({ message, onLoadTheirs, onOverwrite, compare, busy = false }: Props) {
   const t = useT();
+  const box = useReveal<HTMLDivElement>();
   const [view, setView] = useState<{ state: 'loading' } | { state: 'failed' } | { state: 'ready'; diff: string } | null>(null);
   // Which Compare the answer belongs to: Hide moves it on, so a late answer is dropped.
   const request = useRef(0);
@@ -46,7 +48,7 @@ export function ConflictPanel({ message, onLoadTheirs, onOverwrite, compare, bus
     );
   };
   return (
-    <div id="conflict" className="alert alert-danger conflict-panel" role="alert">
+    <div ref={box} id="conflict" className="alert alert-danger conflict-panel" role="alert">
       <p className="conflict-message">{message ?? t('conflict.message')}</p>
       <div className="d-flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onLoadTheirs}>{t('conflict.loadTheirs')}</button>

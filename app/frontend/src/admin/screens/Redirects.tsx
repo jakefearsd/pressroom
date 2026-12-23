@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { call } from '../api/client';
 import { invalidateRedirects } from '../api/invalidate';
@@ -11,6 +11,9 @@ import { Markup, markupArg } from '../components/Markup';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 import { useApi } from '../context';
+import { ApiError } from '../api/problem';
+import { FieldFeedback } from '../forms/FormProblem';
+import { inFormWords, requiredProblem } from '../forms/formWords';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
@@ -107,30 +110,46 @@ function AddDialog({ handle, onAdded, onCancel }: { handle: string; onAdded: (so
   const api = useApi();
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
-  const [error, setError] = useState<unknown>(null);
+  const [refusal, setRefusal] = useState<unknown>(null);
   const saving = useBusy();
+  const error = useMemo(() => {
+    const path = t('redirects.error.path');
+    return inFormWords(refusal, t, { source: t('redirects.source'), target: t('redirects.target') }, {
+      'redirect.pathNotRelative': path, 'redirect.pathHasQuery': path, 'redirect.pathHasBackslash': path, 'redirect.pathHasControlCharacters': path,
+      'redirect.targetIsSource': t('redirects.error.targetIsSource'), 'redirect.sourceInUse': t('redirects.error.sourceInUse'),
+      'redirect.sourceIsTarget': t('redirects.error.sourceIsTarget'), 'redirect.targetRedirected': t('redirects.error.targetRedirected')
+    });
+  }, [refusal, t]);
   const fields = useFieldErrors(error, (field) => (field === 'source' || field === 'target' ? IDS[field] : field));
 
   const save = () => saving.once(async () => {
-    setError(null);
+    const missing = requiredProblem(t, [['source', t('redirects.source'), source], ['target', t('redirects.target'), target]]);
+    setRefusal(missing);
+    if (missing !== null) {
+      return;
+    }
     try {
       const made = await call(api.POST('/v1/weblogs/{handle}/redirects', {
         params: { path: { handle } }, body: { source: source.trim(), target: target.trim() }
       }));
       onAdded(made.source ?? source.trim());
     } catch (failure) {
-      setError(failure);
+      setRefusal(failure);
     }
   });
+
+  // A refusal of a path is said under it; the footer keeps what concerns neither.
+  const besideItsField = error instanceof ApiError && (fields.invalid('source') || fields.invalid('target'));
 
   const field = (key: 'source' | 'target', label: string, help: string, value: string, set: (v: string) => void) => (
     <div className="row mb-3">
       <label className="col-sm-3 col-form-label" htmlFor={IDS[key]}>{label}</label>
       <div className="col-sm-9">
-        <input type="text" name={key} maxLength={255} {...fields.props(key, 'form-control')} value={value}
+        <input type="text" name={key} maxLength={255} {...fields.props(key, 'form-control')} {...fields.describedBy(key, `${IDS[key]}_help`)} value={value}
                onChange={(event) => { set(event.target.value); }}
                onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save(); } }} />
-        <div className="form-text">{help}</div>
+        <FieldFeedback id={IDS[key]} message={fields.message(key)} />
+        <div className="form-text" id={`${IDS[key]}_help`}>{help}</div>
       </div>
     </div>
   );
@@ -138,7 +157,7 @@ function AddDialog({ handle, onAdded, onCancel }: { handle: string; onAdded: (so
   return (
     <FormDialog title={t('redirects.add.title')} saveLabel={t('generic.save')} pending={saving.busy}
                 onSave={() => { void save(); }} onCancel={onCancel}
-                note={error === null ? undefined : <p id="feedback-area-add" role="alert" style={{ color: 'var(--bad)' }}>{failureText(error)}</p>}>
+                note={error === null || besideItsField ? undefined : <p id="feedback-area-add" role="alert" style={{ color: 'var(--bad)' }}>{failureText(error)}</p>}>
       <form id="redirectAddForm" className="form-stacked" onSubmit={(event) => { event.preventDefault(); }}>
         {field('source', t('redirects.source'), t('redirects.add.sourceHelp'), source, setSource)}
         {field('target', t('redirects.target'), t('redirects.add.targetHelp'), target, setTarget)}

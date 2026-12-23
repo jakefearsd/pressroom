@@ -87,7 +87,7 @@ function WeblogRow({ weblog, customThemes }: { weblog: MyWeblog; customThemes: b
         <AppLink className="btn btn-primary btn-sm" target={railTarget('entryAdd', handle)}>
           {t('yourWebsites.newEntry')}
         </AppLink>
-        {weblog.actions.includes('edit_draft') ? null : (
+        {limited ? null : (
           <AppLink className="quiet-link" target={railTarget('entries', handle)}>
             {t('yourWebsites.editEntries')} <span className="data">{weblog.entryCount}</span>
           </AppLink>

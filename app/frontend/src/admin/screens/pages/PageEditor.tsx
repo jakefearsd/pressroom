@@ -10,6 +10,8 @@ import type { SaveState } from '../../editor/EditorSurface';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
+import { FieldFeedback } from '../../forms/FormProblem';
+import { inFormWords, requiredProblem } from '../../forms/formWords';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
@@ -88,6 +90,10 @@ const CONTROL_IDS: Record<string, string> = {
   searchDescription: 'seo_metaDescription', canonicalUrl: 'seo_canonicalUrl', noindex: 'seo_noindex',
   ogImageId: 'seo_ogImage_clear', text: 'edit_content', parent: 'page_bean_parent'
 };
+
+/** The fields whose refusal is said beside their control; the banner says the others. */
+const EXPLAINED: ReadonlySet<string> = new Set(['title', 'slug', 'parent']);
+const saysBeside = (field: string) => EXPLAINED.has(field);
 
 const OPTIONAL = ['metaTitle', 'searchDescription', 'canonicalUrl', 'ogImageId'] as const;
 
@@ -297,7 +303,15 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
       onSaved({ ...result, reseed });
     }
   });
-  const fields = useFieldErrors(save.error ?? partsRefusal, (field) => CONTROL_IDS[field] ?? field);
+  // A page without a title is refused here, before it is sent.
+  const [unready, setUnready] = useState<ApiError | null>(null);
+  const saveError = useMemo(() => unready ?? inFormWords(save.error, t,
+    { title: t('weblogEdit.title'), slug: t('weblogPagesForm.slug') }, {
+      'slug.reserved': t('pageEdit.error.slugReserved'), 'slug.hasSlash': t('pageEdit.error.slugInvalid'),
+      'slug.invalidCharacter': t('pageEdit.error.slugCharacters'), 'slug.heldByTrashedPage': t('pageEdit.error.slugInTrash'),
+      'slug.inUse': t('pageEdit.error.slugTaken')
+    }), [unready, save.error, t]);
+  const fields = useFieldErrors(saveError ?? partsRefusal, (field) => CONTROL_IDS[field] ?? field);
   const field = (name: string, baseClass = '') => fields.props(name, baseClass);
   const liveChildren = page?.id === undefined ? 0 : childCount(livePages, page.id);
   const hasChildren = page?.id !== undefined && liveChildren + childCount(trashedPages, page.id) > 0;
@@ -321,6 +335,11 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   const saving = useRef(false);
   const saveOnce = (overwriteHash?: string) => {
     if (!saving.current) {
+      const missing = requiredProblem(t, [['title', t('weblogEdit.title'), form.title]]);
+      setUnready(missing);
+      if (missing !== null) {
+        return;
+      }
       saving.current = true;
       sentForm.current = form;
       save.mutate(overwriteHash, { onSettled: () => { saving.current = false; } });
@@ -362,7 +381,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
   return (
     <>
       <ProblemBanner error={loadFailure} />
-      <EditorConflict error={save.error} bannerError={save.error ?? trash.error} code="page.changed"
+      <EditorConflict error={save.error} bannerError={saveError ?? trash.error} saysBeside={saysBeside} code="page.changed"
                       busy={save.isPending || loadingTheirs} onLoadTheirs={() => { void loadTheirs(); }}
                       compare={compareTheirs} onOverwrite={(hash) => { saveOnce(hash); }} />
       <EditorShell formId="pageEditForm" formProps={{ noValidate: true }} session={session} onSubmit={submit}
@@ -373,12 +392,13 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
           }
         }}
         main={<>
-          <textarea {...field('title', 'editor-title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
+          <textarea {...field('title', 'editor-title')} {...fields.describedBy('title')} name="bean.title" rows={1} maxLength={255} autoFocus={!afterSave}
                     placeholder={t('weblogEdit.title')} aria-label={t('weblogEdit.title')} value={form.title}
                     onChange={(e) => { set('title', e.target.value); }} />
+          <FieldFeedback id="page_bean_title" message={fields.message('title')} />
           <p className="editor-permalink" role="status" aria-live="polite">
             <span className="editor-slug-prefix">{base ?? ''}</span>
-            <input type="text" {...field('slug', 'editor-slug')} name="bean.slug" value={form.slug} maxLength={255}
+            <input type="text" {...field('slug', 'editor-slug')} {...fields.describedBy('slug')} name="bean.slug" value={form.slug} maxLength={255}
                    aria-label={t('weblogPagesForm.slug')} onChange={(e) => { set('slug', e.target.value); }} />
             {published && publicUrl !== undefined ? (
               <>
@@ -391,6 +411,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
               </>
             ) : null}
           </p>
+          <FieldFeedback id="page_bean_slug" message={fields.message('slug')} />
           {page?.frontDoor === true && page.absoluteUrl !== undefined ? (
             <p className="form-text editor-permalink-note">{t('pageEdit.frontDoorNote', page.absoluteUrl)}</p>
           ) : null}
@@ -428,7 +449,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
             <p className="rail-group-label">{t('pageEdit.navigationGroup')}</p>
             <label className="editor-field-label" htmlFor="page_bean_parent">{t('pageEdit.parent')}</label>
             <select {...field('parent', 'form-select')} name="bean.parent" value={form.parent}
-                    disabled={hasChildren} {...(fields.invalid('parent') ? { 'aria-describedby': 'page_bean_parent-error' } : {})}
+                    disabled={hasChildren} {...fields.describedBy('parent')}
                     onChange={(e) => { set('parent', e.target.value); }}>
               <option value="">{t('pageEdit.parent.none')}</option>
               {form.parent === '' || parents.some((p) => p.id === form.parent) ? null : (
@@ -440,9 +461,7 @@ function PageForm({ handle, page, onSaved, afterSave, partsRefusal }: {
                 </option>
               ))}
             </select>
-            {fields.invalid('parent') ? (
-              <div id="page_bean_parent-error" className="invalid-feedback d-block">{fields.message('parent')}</div>
-            ) : null}
+            <FieldFeedback id="page_bean_parent" message={fields.message('parent')} />
             {hasChildren ? <div className="form-text">{t('pageEdit.parent.hasChildren')}</div> : null}
             {address === undefined ? null : (
               <div id="page_parent_address" className="form-text">{t('pageEdit.parent.address', address)}</div>

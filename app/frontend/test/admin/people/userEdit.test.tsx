@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
-import { API, handlers, heading, problem, recording, renderPeople, seen, server, fakeServer } from './harness';
+import { API, handlers, heading, problem, recording, renderPeople, seen, server, fakeServer, adminBoot } from './harness';
 import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
@@ -35,6 +35,11 @@ beforeEach(() => {
 });
 
 const label = (name: string) => screen.findByLabelText(name);
+/** Fills in what a new account must have besides its user name. */
+const nameAndEmail = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.type(screen.getByLabelText('Full name'), 'New Bie');
+  await user.type(screen.getByLabelText('Email'), 'n@example.com');
+};
 
 describe('New person', () => {
   it('creates a person with an emailed link by default, sending no password', async () => {
@@ -63,6 +68,7 @@ describe('New person', () => {
     server.use(http.post(`${API}/admin/users`, recording(() => HttpResponse.json(ada, { status: 201 }))));
     const { router } = renderPeople('/admin/users/new');
     await user.type(await label('Username'), 'newbie');
+    await nameAndEmail(user);
     await user.click(screen.getByRole('radio', { name: 'Set a password now' }));
     await user.click(screen.getByRole('radio', { name: 'Site admin' }));
     await user.type(screen.getByLabelText('Password'), 'longenough1');
@@ -77,6 +83,7 @@ describe('New person', () => {
     server.use(http.post(`${API}/admin/users`, recording(() => HttpResponse.json(ada, { status: 201 }))));
     const { router } = renderPeople('/admin/users/new');
     await user.type(await label('Username'), 'newbie');
+    await nameAndEmail(user);
     await user.click(screen.getByLabelText('Enabled'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => { expect(router.state.location.pathname).toBe('/admin/users'); });
@@ -89,6 +96,7 @@ describe('New person', () => {
     server.use(http.post(`${API}/admin/users`, recording(() => HttpResponse.json(ada, { status: 201 }))));
     const { router } = renderPeople('/admin/users/new');
     await user.type(await label('Username'), 'newbie');
+    await nameAndEmail(user);
     expect(screen.queryByRole('radio', { name: 'Email a set-password link' })).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Set a password now' })).toBeNull();
     await user.type(screen.getByLabelText('Password'), 'longenough1');
@@ -104,14 +112,47 @@ describe('New person', () => {
       [{ field: 'userName', message: 'Username already in use.' }])));
     const { router } = renderPeople('/admin/users/new');
     await user.type(await label('Username'), 'ada');
+    await nameAndEmail(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const field = await screen.findByLabelText('Username');
     await waitFor(() => { expect(field).toHaveClass('is-invalid'); });
     expect(field).toHaveAttribute('aria-invalid', 'true');
     // focus moves in an effect after the commit that marks the field: wait for it too
     await waitFor(() => { expect(field).toHaveFocus(); });
-    expect(screen.getByRole('alert')).toHaveTextContent('Username already in use.');
+    // Said once, beside the field.
+    expect(screen.getByText('Username already in use.')).toHaveAttribute('id', 'bean_userName-error');
+    expect(field).toHaveAttribute('aria-describedby', 'bean_userName_help bean_userName-error');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(router.state.location.pathname).toBe('/admin/users/new');
+  });
+
+  it('names every missing field by its label, beside it, before asking the server', async () => {
+    const user = userEvent.setup();
+    renderPeople('/admin/users/new');
+    await user.click(await screen.findByRole('radio', { name: 'Set a password now' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    for (const [text, id] of [['Username', 'bean_userName'], ['Full name', 'bean_fullName'], ['Email', 'bean_email'], ['Password', 'bean_password']] as const) {
+      expect(await screen.findByText(`${text} is a required field`)).toHaveAttribute('id', `${id}-error`);
+    }
+    expect(screen.queryByText('Screen name is a required field')).toBeNull();
+    await waitFor(() => { expect(screen.getByLabelText('Username')).toHaveFocus(); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(seen.filter((s) => s.method === 'POST')).toEqual([]);
+  });
+
+  it('starts with the language of the page, not the first of the list', async () => {
+    server.use(http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ ...options,
+      locales: [{ id: '', name: '' }, { id: 'de', name: 'German' }, { id: 'en_US', name: 'English (United States)' }] })));
+    const { unmount } = renderPeople('/admin/users/new', { ...adminBoot, uiLocale: 'en-US' });
+    expect(await screen.findByLabelText('Locale')).toHaveValue('en_US');
+    expect(within(screen.getByLabelText('Locale')).queryByRole('option', { name: '' })).toBeNull();
+    unmount();
+    // The page's language without a country still beats the first of the list, and an unknown one takes the first real choice.
+    const second = renderPeople('/admin/users/new', { ...adminBoot, uiLocale: 'en' });
+    expect(await screen.findByLabelText('Locale')).toHaveValue('en_US');
+    second.unmount();
+    renderPeople('/admin/users/new', { ...adminBoot, uiLocale: 'fi' });
+    expect(await screen.findByLabelText('Locale')).toHaveValue('de');
   });
 
   it('shows the JSP wording when the mail cannot be sent', async () => {
@@ -119,6 +160,7 @@ describe('New person', () => {
     server.use(http.post(`${API}/admin/users`, () => problem(400, 'user.mailNotConfigured', 'Mail is off.')));
     renderPeople('/admin/users/new');
     await user.type(await label('Username'), 'newbie');
+    await nameAndEmail(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No outgoing mail is configured; set a password directly instead.');
   });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FieldFeedback } from '../forms/FormProblem';
 import { useT } from '../i18n/messages';
 
 export type MatchState = 'empty' | 'match' | 'mismatch';
@@ -19,8 +20,8 @@ interface FieldProps {
   autoComplete?: string;
   /** On a confirm field: the new-password value to compare with; shows the live match line. */
   matchWith?: string;
-  /** The server refused this field: `is-invalid` and `aria-invalid` together. */
-  invalid?: boolean;
+  /** Why this field was refused, shown under it (`<id>-error`) with `is-invalid` and `aria-invalid` on the input. */
+  problem?: string | undefined;
 }
 
 /**
@@ -31,7 +32,7 @@ interface FieldProps {
  * type=password when its form submits or the page is left, so password managers still see
  * a password field.
  */
-export function PasswordField({ id, name, value, onChange, autoComplete, matchWith, invalid }: FieldProps) {
+export function PasswordField({ id, name, value, onChange, autoComplete, matchWith, problem }: FieldProps) {
   const t = useT();
   const [shown, setShown] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -53,8 +54,8 @@ export function PasswordField({ id, name, value, onChange, autoComplete, matchWi
     <>
       <div className="input-group">
         <input ref={input} id={id} name={name ?? id} type={shown ? 'text' : 'password'}
-               className={invalid === true ? 'form-control is-invalid' : 'form-control'} value={value}
-               autoComplete={autoComplete} {...(invalid === true ? { 'aria-invalid': true as const } : {})}
+               className={problem !== undefined ? 'form-control is-invalid' : 'form-control'} value={value}
+               autoComplete={autoComplete} {...(problem === undefined ? {} : { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` })}
                onChange={(event) => { onChange(event.target.value); }} />
         <button type="button" className="btn btn-outline-secondary password-reveal"
                 aria-controls={id} aria-label={action} title={action}
@@ -62,6 +63,7 @@ export function PasswordField({ id, name, value, onChange, autoComplete, matchWi
           <span className={shown ? 'bi bi-eye-slash' : 'bi bi-eye'} aria-hidden="true" />
         </button>
       </div>
+      <FieldFeedback id={id} message={problem} />
       {matchWith === undefined ? null : (
         <div id={`${id}-match`}
              className={`form-text password-match${state === 'match' ? ' is-match' : ''}${state === 'mismatch' ? ' is-mismatch' : ''}`}

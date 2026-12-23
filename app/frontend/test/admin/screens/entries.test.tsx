@@ -338,6 +338,18 @@ describe('Entries', () => {
     expect(patched.sort()).toEqual(['e2:{"status":"PUBLISHED"}', 'e3:{"status":"PUBLISHED"}']);
   });
 
+  it('says which of the published ones only wait for their time', async () => {
+    const user = userEvent.setup();
+    server.use(http.patch(`${BLOG}/entries/:id`, ({ params }) =>
+      HttpResponse.json({ id: params['id'], status: params['id'] === 'e3' ? 'SCHEDULED' : 'PUBLISHED' })));
+    show();
+    await user.click(await screen.findByLabelText("Maiia's trip"));
+    await user.click(screen.getByLabelText('Later'));
+    await user.click(screen.getByRole('button', { name: 'Publish selected' }));
+    expect(await screen.findByText('Entries published: 1.')).toBeInTheDocument();
+    expect(screen.getByText('Entries scheduled: 1.')).toBeInTheDocument();
+  });
+
   it('reports each entry a bulk action could not change, by title and reason', async () => {
     const user = userEvent.setup();
     server.use(http.patch(`${BLOG}/entries/:id`, ({ params }) => params['id'] === 'e3'

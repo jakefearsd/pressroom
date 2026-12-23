@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAccountCount, useAllWeblogs, useConfig, useSaveSettings } from '../api/siteQueries';
 import { ProblemBanner } from '../components/ProblemBanner';
@@ -41,12 +41,13 @@ export function Setup() {
     setSaved(false);
     save.mutate({ [BLOG]: blog, [AGGREGATED]: String(aggregated) }, { onSuccess: () => { setSaved(true); } });
   };
+  const savedLines = useMemo(() => (saved ? [t('frontpageConfig.values.saved')] : []), [saved, t]);
   const link = (id: string, to: string, text: string) => <Link id={id} to={to}>{text}</Link>;
 
   return (
     <>
       <PageTitle>{t('index.heading')}</PageTitle>
-      <ProblemBanner messages={saved ? [t('frontpageConfig.values.saved')] : []}
+      <ProblemBanner messages={savedLines}
                      errors={weblogs.isError ? [t('frontpageConfig.weblogs.error')] : []}
                      error={accounts.error ?? config.error ?? save.error}
                      onRetry={retryFailed(accounts, config)} />

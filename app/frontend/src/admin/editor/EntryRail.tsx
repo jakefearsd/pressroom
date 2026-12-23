@@ -2,12 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { call } from '../api/client';
+import { FieldFeedback } from '../forms/FormProblem';
 import type { FieldErrors } from '../forms/useFieldErrors';
 import { DateTime } from '../components/DateTime';
 import { StatusPill } from '../components/StatusPill';
 import { useApi } from '../context';
 import { useT } from '../i18n/messages';
-import type { EntryForm, EntryView } from './entryForm';
+import { isLive, shortcutIntent, type EntryForm, type EntryView } from './entryForm';
 import { TagsField } from './TagsField';
 
 /** SeoLimits.TITLE_MAX / DESCRIPTION_MAX / DESCRIPTION_MIN: not on any API route yet, so mirrored here (a test pins the Java). */
@@ -29,6 +30,11 @@ export const CONTROL_IDS: Readonly<Record<string, string>> = {
   eventEnd: 'seo_eventEnd', eventLocation: 'seo_eventLocation', featuredImageId: 'seo_featuredImageId',
   ogImageId: 'seo_ogImageId', text: 'edit_content', pinnedToMain: 'entry_bean_pinnedToMain'
 };
+
+/** The controls with no room for a message of their own (single tick boxes nothing refuses today): the banner says it for them. */
+const UNEXPLAINED: ReadonlySet<string> = new Set(['noindex', 'commentsClosed', 'pinnedToMain']);
+/** Whether the editor says why it refused `field` beside its control. */
+export const saysBeside = (field: string): boolean => field in CONTROL_IDS && !UNEXPLAINED.has(field);
 
 export type Setter = <K extends keyof EntryForm>(key: K, value: EntryForm[K]) => void;
 
@@ -55,9 +61,13 @@ interface PublishProps {
 /** Publish rail box: status pill, publish time, the submit buttons, pin, strand and pinned-to-main. */
 export function PublishBox(p: PublishProps) {
   const t = useT();
-  const live = p.canPublish && p.status === 'PUBLISHED';
+  const live = p.canPublish && isLive(p.status);
+  const onShortcut = shortcutIntent(p.status, p.canPublish);
   const shortcut = `${/Mac|iP(hone|[oa]d)/.test(navigator.platform) ? '\u2318' : 'Ctrl'}+S`;
   const publishKey = live ? 'weblogEdit.update' : p.canPublish ? 'weblogEdit.post' : 'weblogEdit.submitForReview';
+  const draftKey = !live ? 'weblogEdit.save' : p.status === 'SCHEDULED' ? 'weblogEdit.unschedule' : 'weblogEdit.unpublish';
+  // On the button Ctrl+S stands for; on neither when it keeps the state (a publisher correcting a post that waits for review).
+  const mark = (intent: 'draft' | 'publish') => (onShortcut === intent ? { 'data-save-shortcut': true, title: shortcut } : {});
   return (
     <div className="editor-box">
       <p className="rail-group-label">{t('weblogEdit.publishGroup')}</p>
@@ -70,12 +80,13 @@ export function PublishBox(p: PublishProps) {
       <label className="editor-field-label" htmlFor="entry_bean_pubTimeLocal">{t('weblogEdit.pubTime')}</label>
       <input type="datetime-local" {...p.errors.props('pubTime', 'editor-dt')} name="bean.pubTimeLocal"
              value={p.form.pubTime} onChange={(e) => { p.set('pubTime', e.target.value); }} />
+      <FieldFeedback id="entry_bean_pubTimeLocal" message={p.errors.message('pubTime')} />
       <div className="editor-tz">{p.tz}</div>
       <div className="editor-btnrow">
-        <button type="button" className="btn btn-primary" disabled={p.saving} {...(live ? { 'data-save-shortcut': true, title: shortcut } : {})}
+        <button type="button" className="btn btn-primary" disabled={p.saving} {...mark('publish')}
                 onClick={() => { p.onSave('publish'); }}>{t(publishKey)}</button>
-        <button type="button" className="btn btn-secondary" disabled={p.saving} {...(live ? {} : { 'data-save-shortcut': true, title: shortcut })}
-                onClick={() => { p.onSave('draft'); }}>{t(live ? 'weblogEdit.unpublish' : 'weblogEdit.save')}</button>
+        <button type="button" className="btn btn-secondary" disabled={p.saving} {...mark('draft')}
+                onClick={() => { p.onSave('draft'); }}>{t(draftKey)}</button>
       </div>
       {p.entryId === undefined ? null : (
         <button type="button" name="fullPreview" className="editor-preview-link" onClick={p.onFullPreview}>
@@ -90,6 +101,7 @@ export function PublishBox(p: PublishProps) {
                      name="bean.pinned" checked={p.form.pinned}
                      onChange={(e) => { p.set('pinned', e.target.checked); }} /> {t('weblogEdit.pinned')}
             </label>
+            <FieldFeedback id="entry_bean_pinned" message={p.errors.message('pinned')} />
           </div>
           <label className="editor-field-label" htmlFor="entry_bean_strandPageId">{t('weblogEdit.strand')}</label>
           <select {...p.errors.props('strand', 'form-select')} name="bean.strandPageId" value={p.form.strand}
@@ -99,6 +111,7 @@ export function PublishBox(p: PublishProps) {
               <option key={s.id} value={s.id}>{s.title}{s.trashed ? ` ${t('strand.inTrash')}` : ''}</option>
             ))}
           </select>
+          <FieldFeedback id="entry_bean_strandPageId" message={p.errors.message('strand')} />
         </>
       ) : null}
       {p.siteAdmin ? (
@@ -127,16 +140,20 @@ export function OrganizeBox({ handle, form, set, errors, categories }: {
               onChange={(e) => { set('category', e.target.value); }}>
         {categories.map((name) => <option key={name} value={name}>{name}</option>)}
       </select>
+      <FieldFeedback id="entry_bean_categoryId" message={errors.message('category')} />
       <TagsField handle={handle} value={form.tags} onChange={(next) => { set('tags', next); }} errors={errors} field="tags" />
+      <FieldFeedback id="entry_bean_tagsAsString" message={errors.message('tags')} />
     </div>
   );
 }
 
-function Field({ id, label, children }: { id?: string; label: string; children: ReactNode }) {
+/** A labelled control of the SEO drawer with, under it, why the server refused it. */
+function Field({ id, label, problem, children }: { id: string; label: string; problem: string | undefined; children: ReactNode }) {
   return (
     <>
-      <label className="editor-field-label" {...(id === undefined ? {} : { htmlFor: id })}>{label}</label>
+      <label className="editor-field-label" htmlFor={id}>{label}</label>
       {children}
+      <FieldFeedback id={id} message={problem} />
     </>
   );
 }
@@ -168,6 +185,7 @@ function ImagePicker({ target, label, id, handle, pickedUrl, errors, onChoose, o
           {t('weblogEdit.clearImage')}
         </button>
       )}
+      <FieldFeedback message={errors.message(field)} />
     </div>
   );
 }
@@ -202,6 +220,7 @@ export function SeoDrawer(p: SeoProps) {
   // Measured the way themes print it: the meta title when set, else the entry title, a dash and the weblog name.
   const titleLen = metaTitle !== '' ? chars(metaTitle) : entryTitle !== '' ? chars(`${entryTitle} — ${p.weblogName}`) : 0;
   const descLen = chars(form.searchDescription.trim());
+  const showEvent = form.jsonLdType === 'EVENT' || (['eventStart', 'eventEnd', 'eventLocation'] as const).some((f) => p.errors.invalid(f));
   return (
     <div className="editor-box">
       <button type="button" className={`editor-drawer${open ? '' : ' collapsed'}`} aria-expanded={open}
@@ -210,7 +229,7 @@ export function SeoDrawer(p: SeoProps) {
       </button>
       <div id="collapseSeo" className={`collapse${open ? ' show' : ''}`}>
         <div className="editor-drawer-body">
-          <Field id="seo_metaTitle" label={t('weblogEdit.metaTitle')}>
+          <Field id="seo_metaTitle" label={t('weblogEdit.metaTitle')} problem={p.errors.message('metaTitle')}>
             <input type="text" {...p.errors.props('metaTitle', 'form-control')} name="bean.metaTitle" maxLength={255}
                    aria-describedby="seo_metaTitle_count" value={form.metaTitle}
                    onChange={(e) => { p.set('metaTitle', e.target.value); }} />
@@ -219,7 +238,7 @@ export function SeoDrawer(p: SeoProps) {
             <span className="seo-count-n">{titleLen}</span> / {SEO_TITLE_MAX} {t('weblogEdit.seoCount.title')}
             {titleLen > SEO_TITLE_MAX ? <> <span className="seo-count-over text-warning">{t('weblogEdit.seoCount.over')}</span></> : null}
           </div>
-          <Field id="seo_metaDescription" label={t('weblogEdit.metaDescription')}>
+          <Field id="seo_metaDescription" label={t('weblogEdit.metaDescription')} problem={p.errors.message('searchDescription')}>
             <input type="text" {...p.errors.props('searchDescription', 'form-control')} id="seo_metaDescription"
                    name="bean.searchDescription" maxLength={255} aria-describedby="seo_metaDescription_count"
                    value={form.searchDescription} onChange={(e) => { p.set('searchDescription', e.target.value); }} />
@@ -243,7 +262,7 @@ export function SeoDrawer(p: SeoProps) {
           <ImagePicker target="ogImage" label={t('weblogEdit.ogImage')} id={form.ogImageId}
                        handle={p.handle} pickedUrl={p.pickedUrls.ogImage} errors={p.errors}
                        onChoose={() => { p.onPick('ogImage'); }} onClear={() => { p.onClearPick('ogImage'); }} />
-          <Field id="seo_canonicalUrl" label={t('weblogEdit.canonicalUrl')}>
+          <Field id="seo_canonicalUrl" label={t('weblogEdit.canonicalUrl')} problem={p.errors.message('canonicalUrl')}>
             <input type="text" {...p.errors.props('canonicalUrl', 'form-control')} name="bean.canonicalUrl" maxLength={255}
                    value={form.canonicalUrl} onChange={(e) => { p.set('canonicalUrl', e.target.value); }} />
           </Field>
@@ -268,7 +287,7 @@ export function SeoDrawer(p: SeoProps) {
               </Link>
             ) : null}
           </div>
-          <Field id="seo_jsonldType" label={t('weblogEdit.jsonLdType')}>
+          <Field id="seo_jsonldType" label={t('weblogEdit.jsonLdType')} problem={p.errors.message('jsonLdType')}>
             <select {...p.errors.props('jsonLdType', 'form-select')} name="bean.jsonLdType" value={form.jsonLdType}
                     onChange={(e) => { p.set('jsonLdType', e.target.value); }}>
               <option value="BLOG_POSTING">{t('weblogEdit.jsonLdType.blogPosting')}</option>
@@ -281,30 +300,30 @@ export function SeoDrawer(p: SeoProps) {
           </Field>
           <div className="form-text">{t('weblogEdit.jsonLdType.tip')}</div>
           <div id="seo_row_geo">
-            <Field id="seo_geoLatitude" label={t('weblogEdit.geoLatitude')}>
+            <Field id="seo_geoLatitude" label={t('weblogEdit.geoLatitude')} problem={p.errors.message('geoLatitude')}>
               <input type="number" step="any" min={-90} max={90} {...p.errors.props('geoLatitude', 'form-control')}
                      name="bean.geoLatitude" value={form.geoLatitude}
                      onChange={(e) => { p.set('geoLatitude', e.target.value); }} />
             </Field>
-            <Field id="seo_geoLongitude" label={t('weblogEdit.geoLongitude')}>
+            <Field id="seo_geoLongitude" label={t('weblogEdit.geoLongitude')} problem={p.errors.message('geoLongitude')}>
               <input type="number" step="any" min={-180} max={180} {...p.errors.props('geoLongitude', 'form-control')}
                      name="bean.geoLongitude" value={form.geoLongitude}
                      onChange={(e) => { p.set('geoLongitude', e.target.value); }} />
             </Field>
             <div className="form-text">{t('weblogEdit.geoCoordinates.tip')}</div>
           </div>
-          {/* The event rows stay in the DOM when hidden, so switching type never drops what the author typed. */}
-          <div id="seo_row_event" style={form.jsonLdType === 'EVENT' ? {} : { display: 'none' }}>
-            <Field id="seo_eventStart" label={t('weblogEdit.eventStart')}>
+          {/* The event rows stay in the DOM when hidden, so switching type never drops what the author typed; one that was refused shows. */}
+          <div id="seo_row_event" style={showEvent ? {} : { display: 'none' }}>
+            <Field id="seo_eventStart" label={t('weblogEdit.eventStart')} problem={p.errors.message('eventStart')}>
               <input type="datetime-local" {...p.errors.props('eventStart', 'form-control')} name="bean.eventStartLocal"
                      value={form.eventStart} onChange={(e) => { p.set('eventStart', e.target.value); }} />
             </Field>
             <div className="form-text">{t('weblogEdit.eventStart.tip')}</div>
-            <Field id="seo_eventEnd" label={t('weblogEdit.eventEnd')}>
+            <Field id="seo_eventEnd" label={t('weblogEdit.eventEnd')} problem={p.errors.message('eventEnd')}>
               <input type="datetime-local" {...p.errors.props('eventEnd', 'form-control')} name="bean.eventEndLocal"
                      value={form.eventEnd} onChange={(e) => { p.set('eventEnd', e.target.value); }} />
             </Field>
-            <Field id="seo_eventLocation" label={t('weblogEdit.eventLocation')}>
+            <Field id="seo_eventLocation" label={t('weblogEdit.eventLocation')} problem={p.errors.message('eventLocation')}>
               <input type="text" {...p.errors.props('eventLocation', 'form-control')} name="bean.eventLocation" maxLength={255}
                      value={form.eventLocation} onChange={(e) => { p.set('eventLocation', e.target.value); }} />
             </Field>

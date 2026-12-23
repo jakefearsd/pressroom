@@ -217,8 +217,9 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
   const refresh = () => invalidateEntries(queries, handle);
   const path = (id: string) => ({ params: { path: { handle, id } } });
 
-  const finish = async (outcome: { ok: number; failed: { item: EntryView; error: unknown }[] }, successKey: string) => {
-    setMessages(outcome.ok > 0 ? [t(successKey, outcome.ok)] : []);
+  const finish = async (outcome: { ok: number; failed: { item: EntryView; error: unknown }[] }, successKey: string,
+    said = outcome.ok > 0 ? [t(successKey, outcome.ok)] : []) => {
+    setMessages(said);
     setErrors(outcome.failed.length === 0 ? [] : [
       t('weblogEntryQuery.bulkFailed', outcome.failed.length),
       ...outcome.failed.map((f) => t('bulk.itemFailed', entryTitle(f.item), failureText(f.error)))
@@ -268,9 +269,21 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
 
   const publish = async () => {
     reset();
-    const outcome = await bulk.run(chosen, (entry) =>
-      call(api.PATCH('/v1/weblogs/{handle}/entries/{id}', { ...path(entry.id ?? ''), body: { status: 'PUBLISHED' } })));
-    await finish(outcome, isAuthor ? 'weblogEntryQuery.bulkSubmitted' : 'weblogEntryQuery.bulkPublished');
+    // One whose time is still to come is scheduled, not published: the server's answer says which.
+    let scheduled = 0;
+    const outcome = await bulk.run(chosen, async (entry) => {
+      const saved = await call(api.PATCH('/v1/weblogs/{handle}/entries/{id}', { ...path(entry.id ?? ''), body: { status: 'PUBLISHED' } }));
+      scheduled += saved.status === 'SCHEDULED' ? 1 : 0;
+    });
+    if (isAuthor) {
+      await finish(outcome, 'weblogEntryQuery.bulkSubmitted');
+      return;
+    }
+    const published = outcome.ok - scheduled;
+    await finish(outcome, 'weblogEntryQuery.bulkPublished', [
+      ...(published > 0 ? [t('weblogEntryQuery.bulkPublished', published)] : []),
+      ...(scheduled > 0 ? [t('weblogEntryQuery.bulkScheduled', scheduled)] : [])
+    ]);
   };
 
   const addTag = async () => {

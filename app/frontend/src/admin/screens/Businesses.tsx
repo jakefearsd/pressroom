@@ -14,7 +14,7 @@ export function Businesses() {
   const list = useBusinesses();
   const remove = useDeleteBusiness();
   const [asked, setAsked] = useState<BusinessView | null>(null);
-  const [deleted, setDeleted] = useState<string | undefined>();
+  const [deleted, setDeleted] = useState<string[]>([]);
 
   const typeLabels: Record<string, string> = {
     Organization: t('businesses.type.Organization'),
@@ -32,14 +32,14 @@ export function Businesses() {
     }
     const target = asked;
     setAsked(null);
-    setDeleted(undefined);
-    remove.mutate(target.id, { onSuccess: () => { setDeleted(t('businesses.deleted', target.name)); } });
+    setDeleted([]);
+    remove.mutate(target.id, { onSuccess: () => { setDeleted([t('businesses.deleted', target.name)]); } });
   };
 
   return (
     <>
       <PageTitle>{t('businesses.title')}</PageTitle>
-      <ProblemBanner messages={deleted === undefined ? [] : [deleted]}
+      <ProblemBanner messages={deleted}
                      error={list.error ?? remove.error} onRetry={retryOf(list)} />
       <p className="subtitle">{t('businesses.subtitle')}</p>
       <div id="businesses-list-marker">

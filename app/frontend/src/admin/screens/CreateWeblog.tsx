@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { call } from '../api/client';
 import { ApiError } from '../api/problem';
@@ -8,6 +8,7 @@ import { useProfile } from '../api/peopleQueries';
 import { ProblemBanner } from '../components/ProblemBanner';
 import { useApi, useBoot } from '../context';
 import { FieldFeedback, FormProblem } from '../forms/FormProblem';
+import { inFormWords } from '../forms/formWords';
 import { useFieldErrors } from '../forms/useFieldErrors';
 import { PageTitle } from '../frame/PageTitle';
 import { useT } from '../i18n/messages';
@@ -49,7 +50,9 @@ export function CreateWeblog() {
     }
   });
 
-  const error: unknown = local ?? create.error;
+  const error = useMemo(() => local ?? inFormWords(create.error, t, {
+    name: t('generic.name'), handle: t('createWebsite.handle'), theme: t('createWebsite.theme')
+  }, { 'email.invalid': t('personForm.error.email') }), [local, create.error, t]);
   const fields = useFieldErrors(error);
   const features = meta.data?.features;
   const choices = options.data;
@@ -100,17 +103,17 @@ export function CreateWeblog() {
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="name">{t('generic.name')}</label>
               <div className="col-sm-9">
-                <input type="text" autoFocus size={30} maxLength={255} required {...fields.props('name', 'form-control')} name="name"
+                <input type="text" autoFocus size={30} maxLength={255} required {...fields.props('name', 'form-control')} {...fields.describedBy('name')} name="name"
                        value={name} onChange={(e) => { setName(e.target.value); }} />
-                <FieldFeedback message={fields.message('name')} />
+                <FieldFeedback id="name" message={fields.message('name')} />
               </div>
             </div>
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="handle">{t('createWebsite.handle')}</label>
               <div className="col-sm-9">
-                <input type="text" size={30} maxLength={48} required {...fields.props('handle', 'form-control')} name="handle"
+                <input type="text" size={30} maxLength={48} required {...fields.props('handle', 'form-control')} {...fields.describedBy('handle')} name="handle"
                        value={handle} onChange={(e) => { setHandle(e.target.value); }} />
-                <FieldFeedback message={fields.message('handle')} />
+                <FieldFeedback id="handle" message={fields.message('handle')} />
               </div>
             </div>
             <p className="form-text mb-3">
@@ -119,41 +122,41 @@ export function CreateWeblog() {
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="emailAddress">{t('createWebsite.emailAddress')}</label>
               <div className="col-sm-9">
-                <input type="email" size={40} maxLength={255} {...fields.props('emailAddress', 'form-control validate-email')} name="emailAddress"
+                <input type="email" size={40} maxLength={255} {...fields.props('emailAddress', 'form-control validate-email')} {...fields.describedBy('emailAddress')} name="emailAddress"
                        value={chosenEmail} onChange={(e) => { setEmail(e.target.value); }} />
-                <FieldFeedback message={fields.message('emailAddress')} />
+                <FieldFeedback id="emailAddress" message={fields.message('emailAddress')} />
               </div>
             </div>
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="locale">{t('createWebsite.locale')}</label>
               <div className="col-sm-9">
-                <select {...fields.props('locale', 'form-select')} name="locale" value={chosenLocale}
+                <select {...fields.props('locale', 'form-select')} {...fields.describedBy('locale')} name="locale" value={chosenLocale}
                         onChange={(e) => { setLocale(e.target.value); }}>
                   {chosenLocale === '' ? <option value="" /> : null}
                   {(choices?.locales ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
-                <FieldFeedback message={fields.message('locale')} />
+                <FieldFeedback id="locale" message={fields.message('locale')} />
               </div>
             </div>
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="timeZone">{t('createWebsite.timezone')}</label>
               <div className="col-sm-9">
-                <select {...fields.props('timeZone', 'form-select')} name="timeZone" value={chosenZone}
+                <select {...fields.props('timeZone', 'form-select')} {...fields.describedBy('timeZone')} name="timeZone" value={chosenZone}
                         onChange={(e) => { setTimeZone(e.target.value); }}>
                   {chosenZone === '' ? <option value="" /> : null}
                   {(choices?.timeZones ?? []).map((z) => <option key={z} value={z}>{z}</option>)}
                 </select>
-                <FieldFeedback message={fields.message('timeZone')} />
+                <FieldFeedback id="timeZone" message={fields.message('timeZone')} />
               </div>
             </div>
             <div className="row mb-3">
               <label className="col-sm-3 col-form-label" htmlFor="theme">{t('createWebsite.theme')}</label>
               <div className="col-sm-9">
-                <select {...fields.props('theme', 'form-select')} name="theme" value={chosenTheme}
+                <select {...fields.props('theme', 'form-select')} {...fields.describedBy('theme')} name="theme" value={chosenTheme}
                         onChange={(e) => { setTheme(e.target.value); }}>
                   {themes.map((th) => <option key={th.id} value={th.id}>{th.name}</option>)}
                 </select>
-                <FieldFeedback message={fields.message('theme')} />
+                <FieldFeedback id="theme" message={fields.message('theme')} />
                 <p id="themedescription">{themeChoice?.description ?? ''}</p>
                 <p>
                   {themeChoice?.previewPath === undefined ? null : (

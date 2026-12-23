@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { ApiError } from '../../../src/admin/api/problem';
 import { Markup, markupArg } from '../../../src/admin/components/Markup';
-import { bannerError, failureLine, weblogAddress } from '../../../src/admin/screens/people/shared';
+import { failureLine, weblogAddress } from '../../../src/admin/screens/people/shared';
 
 describe('Markup', () => {
   const html = (text: string) => render(<p><Markup text={text} /></p>).container.firstElementChild?.innerHTML;
@@ -31,14 +31,6 @@ describe('Markup', () => {
 });
 
 describe('screen helpers', () => {
-  it('prints a field refusal by its field messages only, and leaves other errors alone', () => {
-    const refused = new ApiError(400, 'x', 'A. B.', [{ field: 'a', message: 'A.' }, { field: 'b', message: 'B.' }]);
-    expect((bannerError(refused) as ApiError).messages).toEqual(['A.', 'B.']);
-    const plain = new ApiError(409, 'x', 'Whole.', []);
-    expect(bannerError(plain)).toBe(plain);
-    expect(bannerError(null)).toBeNull();
-  });
-
   it('labels a failure with what it was about', () => {
     expect(failureLine('lee', new ApiError(409, 'x', 'No.', []))).toBe('lee: No.');
     expect(failureLine('lee', new ApiError(500, 'x', '', []))).toBe('lee: x (500)');

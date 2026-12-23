@@ -9,7 +9,7 @@ import { ProblemBanner } from '../../components/ProblemBanner';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
-import { bannerError, useHandle } from '../people/shared';
+import { useHandle } from '../people/shared';
 import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 /** ThemeTemplate.ComponentType's readable names, as the Action column printed them. */
@@ -65,7 +65,7 @@ function TemplatesBody({ handle }: { handle: string }) {
   return (
     <>
       <PageTitle>{t('pagesForm.title')}</PageTitle>
-      <ProblemBanner messages={notice} error={bannerError(create.error ?? remove.error ?? list.error)}
+      <ProblemBanner messages={notice} error={create.error ?? remove.error ?? list.error}
                      onRetry={retryOf(list)} />
       <PendingLine query={list} />
       <p className="subtitle"><Markup text={t('pagesForm.subtitle', markupArg(handle))} /></p>

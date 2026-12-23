@@ -21,6 +21,12 @@ describe('toApiError', () => {
     expect(error.messages).toEqual([line]);
   });
 
+  it('says each problem once when the detail is every field message in a row', () => {
+    const error = toApiError(400, { code: 'request.invalidFields', detail: 'title is required. text is required.',
+      errors: [{ field: 'title', message: 'title is required.' }, { field: 'text', message: 'text is required.' }] });
+    expect(error.messages).toEqual(['title is required.', 'text is required.']);
+  });
+
   it('survives a body that is not a problem', () => {
     const error = toApiError(502, undefined);
     expect(error.code).toBe('http.502');

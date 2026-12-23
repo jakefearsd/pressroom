@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { ApiError } from '../api/problem';
+import { reveal } from '../lib/reveal';
 
 export interface FieldErrors {
   /** Whether the server refused this request field. */
@@ -11,6 +12,8 @@ export interface FieldErrors {
    * together (a sighted reader's red border and a screen reader's state are one fact).
    */
   props(field: string, baseClass?: string): { id: string; className: string; 'aria-invalid'?: true };
+  /** `aria-describedby` for a control whose message shows in a FieldFeedback with its id, kept beside its help text's id. */
+  describedBy(field: string, help?: string): { 'aria-describedby'?: string };
 }
 
 /**
@@ -37,6 +40,7 @@ export function useFieldErrors(error: unknown, idFor: (field: string) => string 
       const control = document.getElementById(idFor(field));
       if (control !== null) {
         control.focus();
+        reveal(document.getElementById(`${idFor(field)}-error`));
         return;
       }
     }
@@ -51,6 +55,10 @@ export function useFieldErrors(error: unknown, idFor: (field: string) => string 
       id: idFor(field),
       className: failed.has(field) ? `${baseClass} is-invalid`.trim() : baseClass,
       ...(failed.has(field) ? { 'aria-invalid': true as const } : {})
-    })
+    }),
+    describedBy: (field, help) => {
+      const ids = [...(help === undefined ? [] : [help]), ...(failed.has(field) ? [`${idFor(field)}-error`] : [])];
+      return ids.length === 0 ? {} : { 'aria-describedby': ids.join(' ') };
+    }
   };
 }

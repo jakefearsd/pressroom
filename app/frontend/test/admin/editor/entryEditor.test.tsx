@@ -123,6 +123,7 @@ describe('the entry editor: loading', () => {
     }));
     open('/weblogs/alpha/entries/new');
     await screen.findByLabelText('Category');
+    typeInEditor('Text');
     await userEvent.type(titleField(), 'Twice');
     await userEvent.keyboard('{Control>}s{/Control}{Control>}s{/Control}');
     await waitFor(() => { expect(state.requests.filter((r) => r.method === 'POST')).toHaveLength(1); });
@@ -267,7 +268,7 @@ describe('the entry editor: saving', () => {
     await screen.findByText(/Entry published\./);
     expect(bodyOf('PATCH')['status']).toBe('PUBLISHED');
     await click('Unpublish');
-    await screen.findByText('Draft saved');
+    await screen.findByText(/^Unpublished\./);
     expect(bodyOf('PATCH')['status']).toBe('DRAFT');
   });
 
@@ -365,7 +366,7 @@ describe('the entry editor: roles', () => {
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
     expect(screen.queryByLabelText(/Pin/)).toBeNull();
     expect(screen.queryByLabelText('Strand')).toBeNull();
-    expect(screen.queryByLabelText('Pinned to main')).toBeNull();
+    expect(screen.queryByLabelText('Pin to the top of the site-wide list')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send as newsletter' })).toBeNull();
     await click('Submit for review');
     await waitFor(() => { expect(lastRequest('PATCH')).toBeDefined(); });
@@ -383,7 +384,7 @@ describe('the entry editor: roles', () => {
     await waitFor(() => { expect(within(strand).getByRole('option', { name: 'Old series (in the trash)' })).toBeInTheDocument(); });
     expect(within(strand).getByRole('option', { name: 'Italy' })).toBeInTheDocument();
     expect(strand).toHaveValue('s9');
-    expect(screen.queryByLabelText('Pinned to main')).toBeNull();
+    expect(screen.queryByLabelText('Pin to the top of the site-wide list')).toBeNull();
     await userEvent.selectOptions(strand, 's1');
     await userEvent.click(screen.getByRole('checkbox', { name: /Pin to the top/ }));
     await click('Save draft');
@@ -408,7 +409,7 @@ describe('the entry editor: roles', () => {
     (state.me as { globalAdmin: boolean }).globalAdmin = true;
     open('/weblogs/alpha/entries/e1', adminBoot);
     await loaded();
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Pinned to main' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Pin to the top of the site-wide list' }));
     await click('Save draft');
     await screen.findByText('Draft saved');
     expect(bodyOf('PATCH')['pinnedToMain']).toBe(true);
@@ -424,9 +425,10 @@ describe('the entry editor: refusals', () => {
     open('/weblogs/alpha/entries/e1');
     await loaded();
     await click('Save draft');
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Canonical URL must be a full http:// or https:// address.');
-    expect(alert).toHaveTextContent('Publish date/time is invalid.');
+    // What went wrong overall in the banner, each field's message once, beside the field.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some fields are wrong.');
+    expect(screen.getByText('Canonical URL must be a full http:// or https:// address.')).toHaveAttribute('id', 'seo_canonicalUrl-error');
+    expect(screen.getByText('Publish date/time is invalid.')).toHaveClass('invalid-feedback');
     const canonical = screen.getByLabelText('Canonical URL');
     expect(canonical).toHaveAttribute('aria-invalid', 'true');
     expect(canonical).toHaveClass('is-invalid');

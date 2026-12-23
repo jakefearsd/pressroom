@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { call } from '../../api/client';
 import { invalidateSignIns } from '../../api/invalidate';
@@ -15,12 +15,12 @@ import { useAction } from '../../lib/useAction';
 const PARAMETER = 'signin';
 
 /** What connecting came to, in the words for it; undefined for anything the server never sends. */
-function outcome(result: string | null, t: Translate): { ok: boolean; text: string } | undefined {
+function outcome(result: string | null, t: Translate): { ok: boolean; lines: string[] } | undefined {
   switch (result) {
-    case 'connected': return { ok: true, text: t('yourProfile.signIn.result.connected') };
-    case 'merged': return { ok: true, text: t('yourProfile.signIn.result.merged') };
-    case 'taken': return { ok: false, text: t('yourProfile.signIn.result.taken') };
-    case 'failed': return { ok: false, text: t('yourProfile.signIn.result.failed') };
+    case 'connected': return { ok: true, lines: [t('yourProfile.signIn.result.connected')] };
+    case 'merged': return { ok: true, lines: [t('yourProfile.signIn.result.merged')] };
+    case 'taken': return { ok: false, lines: [t('yourProfile.signIn.result.taken')] };
+    case 'failed': return { ok: false, lines: [t('yourProfile.signIn.result.failed')] };
     default: return undefined;
   }
 }
@@ -42,11 +42,11 @@ export function SignInResult() {
       }, { replace: true });
     }
   }, [present, setSearch]);
-  const ended = outcome(result, t);
+  const ended = useMemo(() => outcome(result, t), [result, t]);
   if (ended === undefined) {
     return null;
   }
-  return ended.ok ? <ProblemBanner messages={[ended.text]} /> : <ProblemBanner errors={[ended.text]} />;
+  return ended.ok ? <ProblemBanner messages={ended.lines} /> : <ProblemBanner errors={ended.lines} />;
 }
 
 /**

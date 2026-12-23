@@ -13,7 +13,7 @@ import { PageTitle } from '../../frame/PageTitle';
 import { useT } from '../../i18n/messages';
 import { DraftBar } from '../../session/DraftBar';
 import { useDraftKeeper } from '../../session/useDraftKeeper';
-import { bannerError, useHandle } from '../people/shared';
+import { useHandle } from '../people/shared';
 import { PendingLine, retryOf } from '../../components/QueryBoundary';
 
 export function Stylesheet() {
@@ -57,7 +57,7 @@ function StylesheetBody({ handle }: { handle: string }) {
   return (
     <>
       <PageTitle>{t('stylesheetEdit.title')}</PageTitle>
-      <ProblemBanner messages={notice} error={bannerError(failure)} onRetry={retryOf(query)} />
+      <ProblemBanner messages={notice} error={failure} onRetry={retryOf(query)} />
       <PendingLine query={query} />
       <p className="subtitle">{t('stylesheetEdit.subtitle')}</p>
       {view === undefined ? null : view.exists ? (

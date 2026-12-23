@@ -33,9 +33,17 @@ describe('FormProblem', () => {
     expect(alert).not.toHaveTextContent('Shown beside it');
   });
 
-  it('falls back to the error message when there is nothing else to say, and drops blank lines', () => {
+  it('shows no raw code when there is nothing else to say: the status in a sentence', () => {
     show(new ApiError(500, 'server.error', '', [{ field: 'x', message: '' }]));
-    expect(screen.getByRole('alert')).toHaveTextContent('server.error (500)');
+    expect(screen.getByRole('alert')).toHaveTextContent('500');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('server.error');
+  });
+
+  it('shows nothing when every message is beside its control, also when the detail only repeats them', () => {
+    const both = [{ field: 'a', message: 'A is missing.' }, { field: 'b', message: 'B is missing.' }];
+    show(new ApiError(400, 'field.required', '', both), () => true);
+    show(new ApiError(400, 'request.invalidFields', 'A is missing. B is missing.', both), () => true);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('passes any other failure to the banner', () => {

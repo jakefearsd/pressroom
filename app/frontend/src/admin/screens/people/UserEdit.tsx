@@ -1,18 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLeavePrompt } from '../../lib/useLeavePrompt';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { flashState } from '../../session/flash';
 import { call } from '../../api/client';
+import type { ApiError } from '../../api/problem';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PasswordField } from '../../components/PasswordFields';
 import { LoadingLine, retryFailed, stillLoading } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
+import { FieldFeedback, FormProblem } from '../../forms/FormProblem';
+import { requiredProblem } from '../../forms/formWords';
 import { useFieldErrors } from '../../forms/useFieldErrors';
 import { PageTitle } from '../../frame/PageTitle';
 import { useApi, useBoot } from '../../context';
 import { useT } from '../../i18n/messages';
-import { inJspWords } from './problemText';
+import { inJspWords, inPersonWords } from './problemText';
 import { useMeta, useWeblogOptions } from '../../api/queries';
 import { useUser, type UserView } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
@@ -26,6 +29,15 @@ const CONTROL: Record<string, string> = {
   administrator: 'bean_administrator', writer: 'bean_writer'
 };
 const controlId = (field: string) => CONTROL[field] ?? field;
+/** The fields whose refusal is said beside their control; the banner says the tick boxes'. */
+const EXPLAINED: ReadonlySet<string> = new Set(['userName', 'screenName', 'fullName', 'password', 'emailAddress', 'locale', 'timeZone']);
+
+/** The offered language that is the page's own (its tag says en-US, the list's ids en_US), else one of the same language, else the first. */
+function pageLocale(ids: readonly string[], uiLocale: string): string {
+  const wanted = uiLocale.replace('-', '_');
+  const language = wanted.split('_')[0] ?? '';
+  return ids.find((id) => id === wanted) ?? ids.find((id) => id === language || id.startsWith(`${language}_`)) ?? ids[0] ?? '';
+}
 
 interface Form {
   userName: string;
@@ -92,7 +104,8 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
   const queries = useQueryClient();
   const creating = account === undefined;
   const sso = account?.sso === true;
-  const localeIds = options.locales.map((l) => l.id);
+  // The JVM's list starts with a locale that has no name: nobody chooses it, so only an account that holds it is shown it.
+  const locales = options.locales.filter((l) => l.id !== '' || account?.locale === '');
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [form, setForm] = useState<Form>({
     userName: account?.userName ?? '',
@@ -100,7 +113,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
     fullName: account?.fullName ?? '',
     password: '',
     emailAddress: account?.emailAddress ?? '',
-    locale: account?.locale ?? (localeIds.includes(boot.uiLocale) ? boot.uiLocale : localeIds[0] ?? ''),
+    locale: account?.locale ?? pageLocale(locales.map((l) => l.id), boot.uiLocale),
     timeZone: account?.timeZone ?? (options.timeZones.includes(browserZone) ? browserZone : options.timeZones[0] ?? 'UTC'),
     enabled: account?.enabled ?? true,
     administrator: account?.globalRoles?.includes('admin') === true,
@@ -143,13 +156,27 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
     return t('userAdmin.passwordLinkSent', account?.emailAddress ?? '');
   });
 
-  const failure = inJspWords(save.error ?? sendLink.error, t);
-  const fields = useFieldErrors(save.error, controlId);
+  const [unready, setUnready] = useState<ApiError | null>(null);
+  const failure = useMemo(() => unready ?? inPersonWords(inJspWords(save.error ?? sendLink.error, t), t), [unready, save.error, sendLink.error, t]);
+  const fields = useFieldErrors(failure, controlId);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setNotices([]);
     sendLink.reset();
+    // An empty screen name is filled in from the user name when an account is made, not when it is changed.
+    const missing = requiredProblem(t, [
+      ['userName', t('userSettings.username'), form.userName],
+      ...(creating ? [] : [['screenName', t('userSettings.screenname'), form.screenName] as const]),
+      ['fullName', t('userSettings.fullname'), form.fullName],
+      ...(creating && mode === 'now' ? [['password', t('userSettings.password'), form.password] as const] : []),
+      ['emailAddress', t('userSettings.email'), form.emailAddress]
+    ]);
+    setUnready(missing);
+    if (missing !== null) {
+      save.reset();
+      return;
+    }
     if ((await save.run()).ok) {
       const flash = creating
         ? (mode === 'link' ? t('userAdmin.userCreatedLinkSent') : t('createUser.add.success', form.userName))
@@ -160,6 +187,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
   };
   const confirmedLink = async () => {
     setConfirmLink(false);
+    setUnready(null);
     save.reset();
     const outcome = await sendLink.run();
     setNotices(outcome.ok ? [outcome.value] : []);
@@ -173,8 +201,9 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
                value={String(form[field])} maxLength={extra.max ?? 255}
                {...(extra.readOnly === true ? { readOnly: true } : {})}
                {...(extra.autoFocus === true ? { autoFocus: true } : {})}
-               {...(extra.help === undefined ? {} : { 'aria-describedby': `${controlId(field)}_help` })}
+               {...fields.describedBy(field, extra.help === undefined ? undefined : `${controlId(field)}_help`)}
                onChange={(event) => { set(field, event.target.value as never); }} />
+        <FieldFeedback id={controlId(field)} message={fields.message(field)} />
         {extra.help === undefined ? null : <div className="form-text" id={`${controlId(field)}_help`}>{extra.help}</div>}
       </div>
     </div>
@@ -184,14 +213,15 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
     <>
       {leave.dialog}
       <PageTitle>{t(creating ? 'userAdmin.title.createNewUser' : 'userAdmin.title.editUser')}</PageTitle>
-      <ProblemBanner messages={notices} error={failure} />
+      <ProblemBanner messages={notices} />
+      <FormProblem error={failure} controls={(field) => EXPLAINED.has(field)} />
       <p className="subtitle">
         {creating ? t('userAdmin.subtitle.createNewUser', form.userName) : t('userAdmin.subtitle.editUser', form.userName)}
       </p>
       {creating ? <p className="pagetip">{t('userAdmin.addInstructions')}</p> : null}
       {sso ? <p className="form-text" id="ssoBoundMarker">{t('userAdmin.ssoBound')}</p> : null}
 
-      <form className="form-stacked" onSubmit={(event) => { void submit(event); }}>
+      <form className="form-stacked" noValidate onSubmit={(event) => { void submit(event); }}>
         {creating
           ? text('userName', t('userSettings.username'), { autoFocus: true, max: 30, help: t('userAdmin.tip.userName') })
           : text('userName', t('userSettings.username'), { readOnly: true, max: 30, help: t('userSettings.tip.username') })}
@@ -221,7 +251,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
               <label className="col-sm-3 col-form-label" htmlFor="bean_password">{t('userSettings.password')}</label>
               <div className="col-sm-9">
                 <PasswordField id="bean_password" name="bean.password" value={form.password} autoComplete="new-password"
-                               invalid={fields.invalid('password')} onChange={(v) => { set('password', v); }} />
+                               problem={fields.message('password')} onChange={(v) => { set('password', v); }} />
                 <div className="form-text">{creating ? t('personForm.password.tip') : t('userAdmin.tip.password')}</div>
               </div>
             </div>
@@ -235,8 +265,9 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
           <div className="col-sm-9">
             <select {...fields.props('locale', 'form-select')} name="bean.locale" value={form.locale}
                     onChange={(event) => { set('locale', event.target.value); }}>
-              {options.locales.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              {locales.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
+            <FieldFeedback id="bean_locale" message={fields.message('locale')} />
           </div>
         </div>
 
@@ -247,6 +278,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
                     onChange={(event) => { set('timeZone', event.target.value); }}>
               {options.timeZones.map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
+            <FieldFeedback id="bean_timeZone" message={fields.message('timeZone')} />
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import { ConflictPanel, conflictHash, type ConflictTexts } from '../components/ConflictPanel';
-import { ProblemBanner } from '../components/ProblemBanner';
+import { FormProblem } from '../forms/FormProblem';
 
 /**
  * Where an editor shows what its last action answered: the conflict panel (Load theirs, Compare, Save mine anyway)
@@ -7,7 +7,7 @@ import { ProblemBanner } from '../components/ProblemBanner';
  * ordinary problem banner otherwise. `saveRefused` false (a refused restore, say) keeps the banner: only a refused
  * save may be repeated over the top.
  */
-export function EditorConflict({ error, code, saveRefused = true, busy, onLoadTheirs, compare, onOverwrite, bannerError = error }: {
+export function EditorConflict({ error, code, saveRefused = true, busy, onLoadTheirs, compare, onOverwrite, bannerError = error, saysBeside = () => false }: {
   error: unknown;
   code: 'entry.changed' | 'page.changed';
   saveRefused?: boolean;
@@ -18,9 +18,11 @@ export function EditorConflict({ error, code, saveRefused = true, busy, onLoadTh
   onOverwrite: (hash: string) => void;
   /** What the banner shows when there is no conflict (the editor's other failures may join the save's). */
   bannerError?: unknown;
+  /** Whether the editor shows a refused field's message beside its control: the banner leaves those out. */
+  saysBeside?: (field: string) => boolean;
 }) {
   const hash = conflictHash(error, code);
-  return hash === undefined || !saveRefused ? <ProblemBanner error={bannerError} /> : (
+  return hash === undefined || !saveRefused ? <FormProblem error={bannerError} controls={saysBeside} /> : (
     <ConflictPanel busy={busy} onLoadTheirs={onLoadTheirs} compare={compare} onOverwrite={() => { onOverwrite(hash); }} />
   );
 }
