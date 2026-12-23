@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { ApiError } from '../../../src/admin/api/problem';
+import { FieldFeedback } from '../../../src/admin/forms/FormProblem';
 import { useFieldErrors } from '../../../src/admin/forms/useFieldErrors';
 
 function Form({ error, idFor }: { error: unknown; idFor?: (field: string) => string }) {
@@ -31,10 +32,28 @@ describe('useFieldErrors', () => {
     expect(screen.getByText('slug bad')).toBeInTheDocument();
   });
 
+  it('ties each refused control to its message, and a picker\'s hidden value to the button that changes it', () => {
+    function Picker() {
+      const errors = useFieldErrors(new ApiError(400, 'c', '', [{ field: 'image', message: 'Gone.' }]));
+      return (
+        <div role="group" aria-label="Image">
+          <input type="hidden" {...errors.props('image')} />
+          <button type="button" {...errors.describedBy('image')}>Choose</button>
+          <FieldFeedback id="image" message={errors.message('image')} />
+        </div>
+      );
+    }
+    render(<><Form error={problem} /><Picker /></>);
+    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-describedby', 'title-error');
+    expect(screen.getByRole('button', { name: 'Choose' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Choose' })).toHaveAccessibleDescription('Gone.');
+  });
+
   it('leaves controls alone without field errors, and ignores a non-problem error', () => {
     const { rerender } = render(<Form error={null} />);
     expect(screen.getByLabelText('Title')).not.toHaveClass('is-invalid');
     expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-describedby');
     expect(screen.getByLabelText('Slug')).toHaveAttribute('class', '');
     expect(screen.getByText('no title message')).toBeInTheDocument();
     rerender(<Form error={new Error('boom')} />);

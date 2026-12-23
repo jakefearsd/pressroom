@@ -18,16 +18,19 @@ const messageBesideControlInSight = () => [...document.querySelectorAll('.invali
 /**
  * For a message that answers what the person just did: on mount it is brought into the window, wherever the page was
  * scrolled. It waits for the effects of the same render, because a refusal also puts the focus in the field it names
- * (forms/useFieldErrors); a `refusal` whose message shows beside that field leaves the window there.
+ * (forms/useFieldErrors); a `refusal` whose message shows beside that field leaves the window there,
+ * and what the banner says besides is pinned to the top of it.
  */
-export function useReveal<E extends Element>({ refusal = false, still = false }: { refusal?: boolean; still?: boolean } = {}): RefObject<E | null> {
+export function useReveal<E extends HTMLElement>({ refusal = false, still = false }: { refusal?: boolean; still?: boolean } = {}): RefObject<E | null> {
   const box = useRef<E>(null);
   useEffect(() => {
     if (still) {
       return;
     }
     queueMicrotask(() => {
-      if (!(refusal && messageBesideControlInSight())) {
+      if (refusal && messageBesideControlInSight()) {
+        pinUnlessInSight(box.current);
+      } else {
         reveal(box.current);
       }
     });

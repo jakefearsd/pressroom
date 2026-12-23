@@ -113,6 +113,17 @@ describe('a refusal and the field it names', () => {
     expect(scrolled).toEqual([]);
   });
 
+  it('pins the banner when it says more than the message beside the field, which keeps the window', async () => {
+    boxes['#errors'] = [-500, -460];
+    boxes['#email-error'] = [300, 320];
+    renderInApp(<Form error={new ApiError(400, 'c', '', [
+      { field: 'email', message: 'Enter an address.' }, { field: 'noindex', message: 'Not allowed here.' }])} />);
+    await settle();
+    expect(document.getElementById('errors')).toHaveClass('alert-pinned');
+    expect(document.getElementById('errors')).toHaveTextContent('Not allowed here.');
+    expect(scrolled).toEqual([]);
+  });
+
   it('brings the message beside the field into the window when the field alone is in it', async () => {
     boxes['#email-error'] = [window.innerHeight + 5, window.innerHeight + 25];
     renderInApp(<Form error={new ApiError(400, 'c', 'Enter an address.', [{ field: 'email', message: 'Enter an address.' }])} />);

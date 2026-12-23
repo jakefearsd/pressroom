@@ -179,13 +179,13 @@ function ImagePicker({ target, label, id, handle, pickedUrl, errors, onChoose, o
       <div className="mb-2">
         <img id={`seo_${target}_preview`} src={src} alt="" style={{ maxHeight: '120px', ...(src === undefined ? { display: 'none' } : {}) }} />
       </div>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={onChoose}>{t('weblogEdit.chooseImage')}</button>
+      <button type="button" className="btn btn-secondary btn-sm" {...errors.describedBy(field)} onClick={onChoose}>{t('weblogEdit.chooseImage')}</button>
       {id === '' ? null : (
         <button type="button" className="btn btn-outline-danger btn-sm" id={`seo_${target}_clear`} onClick={onClear}>
           {t('weblogEdit.clearImage')}
         </button>
       )}
-      <FieldFeedback message={errors.message(field)} />
+      <FieldFeedback id={`seo_${field}`} message={errors.message(field)} />
     </div>
   );
 }
@@ -231,7 +231,7 @@ export function SeoDrawer(p: SeoProps) {
         <div className="editor-drawer-body">
           <Field id="seo_metaTitle" label={t('weblogEdit.metaTitle')} problem={p.errors.message('metaTitle')}>
             <input type="text" {...p.errors.props('metaTitle', 'form-control')} name="bean.metaTitle" maxLength={255}
-                   aria-describedby="seo_metaTitle_count" value={form.metaTitle}
+                   {...p.errors.describedBy('metaTitle', 'seo_metaTitle_count')} value={form.metaTitle}
                    onChange={(e) => { p.set('metaTitle', e.target.value); }} />
           </Field>
           <div id="seo_metaTitle_count" className="form-text seo-count" aria-live="polite">
@@ -240,7 +240,7 @@ export function SeoDrawer(p: SeoProps) {
           </div>
           <Field id="seo_metaDescription" label={t('weblogEdit.metaDescription')} problem={p.errors.message('searchDescription')}>
             <input type="text" {...p.errors.props('searchDescription', 'form-control')} id="seo_metaDescription"
-                   name="bean.searchDescription" maxLength={255} aria-describedby="seo_metaDescription_count"
+                   name="bean.searchDescription" maxLength={255} {...p.errors.describedBy('searchDescription', 'seo_metaDescription_count')}
                    value={form.searchDescription} onChange={(e) => { p.set('searchDescription', e.target.value); }} />
           </Field>
           <div id="seo_metaDescription_count" className="form-text seo-count" aria-live="polite">
