@@ -3211,7 +3211,7 @@ Site administration and the caller's own account (a site admin, or any signed-in
 | `GET`, `PATCH /v1/admin/agents/{userName}` | One agent with its live `tokens`; change `{name, notes (empty clears), siteAdmin, enabled}` (a field left out is left alone). A person's account is `agent.notFound`. |
 | `POST /v1/admin/agents/{userName}/tokens` | Mint a token for the agent: `{label, role, weblog?, expiresAt?}` as `POST /v1/tokens` takes them; 201 with the secret, shown once. The pin must be a weblog the agent belongs to (any weblog for a site-admin agent): `token.weblogNotMember`. |
 | `DELETE /v1/admin/agents/{userName}/tokens/{id}` | Revoke one of that agent's tokens (204); any other id is `token.notFound`. |
-| `GET /v1/admin/tokens[?all=true]` | Every user's tokens, newest first, `{items}` each with `owner`, `ownerKind`, `issuedBy` and `live`; `all` adds revoked and expired ones. |
+| `GET /v1/admin/tokens[?all=true]` | Every user's tokens, newest first, `{items}` each with `owner`, `ownerKind`, `ownerEnabled` (false: the token is refused while the account is disabled), `issuedBy` and `live`; `all` adds revoked and expired ones. |
 | `DELETE /v1/admin/tokens/{id}` | Revoke any token (204). |
 | `POST /v1/admin/users/{userName}/weblogs` | Give an account (a person or an agent) a role: `{handle, permission}`, 201 with `{handle, name, permission}`. |
 | `PATCH`, `DELETE /v1/admin/users/{userName}/weblogs/{weblogHandle}` | Change the account's level `{permission}` there, or remove it (204). |

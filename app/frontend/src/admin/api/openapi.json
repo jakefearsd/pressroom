@@ -10194,6 +10194,10 @@
             "type" : "string",
             "description" : "PERSON or AGENT: what kind of account the owner is."
           },
+          "ownerEnabled" : {
+            "type" : "boolean",
+            "description" : "False when the owner's account is disabled: the token is then refused until it is enabled again."
+          },
           "issuedBy" : {
             "type" : "string",
             "description" : "The user name of whoever issued it (the stored id when that account is gone); absent on a token issued before issuers were recorded."
@@ -10203,7 +10207,7 @@
             "description" : "Neither revoked nor expired."
           }
         },
-        "required" : [ "id", "live", "owner", "ownerKind" ]
+        "required" : [ "id", "live", "owner", "ownerEnabled", "ownerKind" ]
       },
       "SitePageChoice" : {
         "type" : "object",

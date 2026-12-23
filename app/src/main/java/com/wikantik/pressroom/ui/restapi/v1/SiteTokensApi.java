@@ -54,7 +54,8 @@ public class SiteTokensApi extends BaseApiController implements UISecurityEnforc
             TokenDtos.TokenView view = TokenDtos.toView(token);
             items.add(new TokenDtos.SiteTokenView(view.id(), view.label(), view.scopeWeblog(), view.scopeRole(),
                     view.created(), view.lastUsedAt(), view.expiresAt(), view.revokedAt(),
-                    token.getUser().getUserName(), token.getUser().getKind().name(), row.getIssuedBy(),
+                    token.getUser().getUserName(), token.getUser().getKind().name(),
+                    Boolean.TRUE.equals(token.getUser().getEnabled()), row.getIssuedBy(),
                     row.isLive()));
         }
         return new TokenDtos.SiteTokenPage(items);

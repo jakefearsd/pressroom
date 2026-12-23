@@ -61,6 +61,7 @@ export function SiteTokens() {
                 <tr key={row.id}>
                   <td>
                     {row.owner}
+                    {row.ownerEnabled === false ? <div className="entry-meta">{t('apiTokens.ownerDisabled')}</div> : null}
                     {row.issuedBy !== undefined && row.issuedBy !== '' && row.issuedBy !== row.owner ? (
                       <div className="entry-meta">{t('apiTokens.issuedBy')}: <span className="data">{row.issuedBy}</span></div>
                     ) : null}

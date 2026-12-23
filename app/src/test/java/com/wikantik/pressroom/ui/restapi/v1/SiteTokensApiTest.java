@@ -99,6 +99,19 @@ class SiteTokensApiTest {
         assertTrue(all.path("items").path(0).path("issuedBy").isMissingNode());
     }
 
+    /** The filter refuses a disabled owner's token, so the list says which ones those are. */
+    @Test
+    void aDisabledOwnerIsMarked() throws Exception {
+        pat.setEnabled(Boolean.TRUE);
+        bot.setEnabled(Boolean.FALSE);
+        when(tokens.getAllTokens(false)).thenReturn(List.of(token("t1", pat, null), token("t2", bot, null)));
+
+        JsonNode items = SessionOnlyApiSupport.body(support.send(get("/v1/admin/tokens"), null)).path("items");
+
+        assertTrue(items.path(0).path("ownerEnabled").asBoolean());
+        assertFalse(items.path(1).path("ownerEnabled").asBoolean(true));
+    }
+
     @Test
     void anIssuerWhoseAccountIsGoneShowsTheStoredId() throws Exception {
         when(tokens.getAllTokens(false)).thenReturn(List.of(token("t1", pat, "id-gone")));

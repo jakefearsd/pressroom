@@ -43,6 +43,9 @@ public final class TokenDtos {
             @Schema(description = "PERSON or AGENT: what kind of account the owner is.",
                     requiredMode = Schema.RequiredMode.REQUIRED)
             String ownerKind,
+            @Schema(description = "False when the owner's account is disabled: the token is then refused until it is "
+                    + "enabled again.", requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean ownerEnabled,
             @Schema(description = "The user name of whoever issued it (the stored id when that account is gone); "
                     + "absent on a token issued before issuers were recorded.")
             String issuedBy,

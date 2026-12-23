@@ -213,18 +213,25 @@ describe('My tokens', () => {
 });
 
 const siteRows = [
-  { id: 'a1', owner: 'jake', ownerKind: 'PERSON', issuedBy: 'jake', label: 'Mine', scopeRole: 'ADMIN', created: '2026-11-01T10:00:00Z', live: true },
-  { id: 'a2', owner: 'bot', ownerKind: 'AGENT', issuedBy: 'jake', label: 'Poster', scopeRole: 'POST', scopeWeblog: 'alpha',
+  { id: 'a1', owner: 'jake', ownerKind: 'PERSON', ownerEnabled: true, issuedBy: 'jake', label: 'Mine', scopeRole: 'ADMIN', created: '2026-11-01T10:00:00Z', live: true },
+  { id: 'a2', owner: 'bot', ownerKind: 'AGENT', ownerEnabled: false, issuedBy: 'jake', label: 'Poster', scopeRole: 'POST', scopeWeblog: 'alpha',
     created: '2026-10-01T10:00:00Z', lastUsedAt: '2026-11-02T10:00:00Z', expiresAt: '2026-12-01T10:00:00Z', live: true },
-  { id: 'a3', owner: 'bot', ownerKind: 'AGENT', issuedBy: 'bot', label: 'Old', scopeRole: 'READ', created: '2026-01-01T10:00:00Z',
+  { id: 'a3', owner: 'bot', ownerKind: 'AGENT', ownerEnabled: false, issuedBy: 'bot', label: 'Old', scopeRole: 'READ', created: '2026-01-01T10:00:00Z',
     revokedAt: '2026-02-01T10:00:00Z', live: false },
-  { id: 'a4', owner: 'jake', ownerKind: 'PERSON', label: 'Lapsed', scopeRole: 'READ', created: '2026-01-01T10:00:00Z', expiresAt: '2026-01-02T10:00:00Z', live: false }
+  { id: 'a4', owner: 'jake', ownerKind: 'PERSON', ownerEnabled: true, label: 'Lapsed', scopeRole: 'READ', created: '2026-01-01T10:00:00Z', expiresAt: '2026-01-02T10:00:00Z', live: false }
 ];
 
 describe('Site tokens', () => {
   beforeEach(() => {
     server.use(http.get(`${API}/admin/tokens`, recording(({ request }) => HttpResponse.json({
       items: new URL(request.url).searchParams.get('all') === 'true' ? siteRows : siteRows.filter((r) => r.live) }))));
+  });
+
+  it('says when a token does nothing because its owner is disabled', async () => {
+    renderPeople('/admin/tokens');
+    const row = (await screen.findByText('Poster')).closest('tr') as HTMLElement;
+    expect(row).toHaveTextContent('Account disabled: refused until it is enabled');
+    expect(screen.getByText('Mine').closest('tr')).not.toHaveTextContent('Account disabled');
   });
 
   it('lists every live token with owner, issuer, kind, scope and state', async () => {
