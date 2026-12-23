@@ -377,6 +377,14 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
                       {entry.status === 'PUBLISHED' && entry.permalink !== undefined ? (
                         <> &#183; <a className="quiet-link" href={entry.permalink} target="_blank" rel="noopener">{t('generic.view')}</a></>
                       ) : null}
+                      {/* What the columns no longer show at this width. A scheduled entry's time is in its status. */}
+                      {entry.pubTime !== undefined && entry.status !== 'SCHEDULED' ? (
+                        <span className="d-xl-none"> &#183; <DateTime value={entry.pubTime} /></span>
+                      ) : null}
+                      {entry.pubTime === undefined && entry.updateTime !== undefined ? (
+                        <span className="d-xxl-none"> &#183; {t('weblogEntryQuery.updateTime')} <DateTime value={entry.updateTime} /></span>
+                      ) : null}
+                      {entry.category === undefined ? null : <span className="d-lg-none"> &#183; {entry.category}</span>}
                       {entry.pinned === true ? <> &#183; <span className="entry-pinned">{t('weblogEntryQuery.pinned')}</span></> : null}
                     </div>
                   </td>

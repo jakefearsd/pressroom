@@ -50,8 +50,8 @@ describe('Entries', () => {
       expect(hidden(named(name))).toBe(true);
     }
     expect(hidden(named('Weblog entries'))).toBe(false);
-    expect(hidden(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'time' }).closest('td') as Element)).toBe(true);
-    expect(hidden(within(row).getByText('News').closest('td') as Element)).toBe(true);
+    expect(hidden(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'td > time' }).closest('td') as Element)).toBe(true);
+    expect(hidden(within(row).getByText('News', { selector: 'td' }).closest('td') as Element)).toBe(true);
     expect(hidden(row.querySelector('.entry-cell') as Element)).toBe(false);
   });
 
@@ -82,6 +82,14 @@ describe('Entries', () => {
     expect(head('Category')).toHaveClass('d-none', 'd-lg-table-cell');
   });
 
+  it('says under the title what a narrower screen has no column for: the date and the category', async () => {
+    show();
+    const meta = (await screen.findByRole('link', { name: 'First post' })).closest('td')?.querySelector('.entry-meta') as HTMLElement;
+    const published = meta.querySelector('.d-xl-none') as HTMLElement;
+    expect(published.querySelector('time')).not.toBeNull();
+    expect(meta.querySelector('.d-lg-none')).toHaveTextContent(/\w/);
+  });
+
   it('links to the trash, which has no rail row, for someone who may open it', async () => {
     show();
     await screen.findByRole('link', { name: 'First post' });
@@ -101,11 +109,11 @@ describe('Entries', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Weblog entries');
     expect(screen.getByRole('link', { name: 'First post' })).toHaveAttribute('href', '/weblogs/blog/entries/e1');
     expect(within(row).getByText('Published', { selector: '.status-pill' })).toBeInTheDocument();
-    expect(within(row).getByText('News')).toBeInTheDocument();
+    expect(within(row).getByText('News', { selector: 'td' })).toBeInTheDocument();
     expect(within(row).getByText('first-post')).toHaveClass('data');
     expect(within(row).getByRole('link', { name: 'View' })).toHaveAttribute('href', 'https://x.test/blog/entry/first-post');
     expect(within(row).getByText('Pinned')).toHaveClass('entry-pinned');
-    expect(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'time' })).toBeInTheDocument();
+    expect(within(row).getByText('2026-03-01 09:30 UTC', { selector: 'td > time' })).toBeInTheDocument();
     const draft = screen.getByRole('link', { name: "Maiia's trip" }).closest('tr') as HTMLElement;
     expect(within(draft).queryByRole('link', { name: 'View' })).toBeNull();
     const scheduled = screen.getByRole('link', { name: 'Later' }).closest('tr') as HTMLElement;
