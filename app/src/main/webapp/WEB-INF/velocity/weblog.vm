@@ -1990,8 +1990,8 @@ custom domain) has no slot, and gets no comment block either.
 ## Without JavaScript the slots stay empty, so they say why. A style element is
 ## the one thing a noscript in the head may hold that can write at the slot, and
 ## the sanitizer would strip a noscript written there. The words go in as a CSS
-## string: escapeJson's quote and backslash escapes are CSS's too.
-<noscript><style>.contact-form-slot::before, .subscribe-form-slot::before { content: "$utils.escapeJson($text.get("macro.weblog.formNeedsScript"))"; }</style></noscript>
+## string, which cssString escapes; escapeJson would garble every accent.
+<noscript><style>.contact-form-slot::before, .subscribe-form-slot::before { content: "$utils.cssString($text.get("macro.weblog.formNeedsScript"))"; }</style></noscript>
 <script>
 var pressroomAudienceText = {
   name: "$utils.escapeJson($utils.escapeHTML($text.get("audience.contact.name")))",
@@ -2228,6 +2228,8 @@ document.addEventListener('DOMContentLoaded', function () {
       blank: slot.getAttribute('data-msg-blank')
     };
     var draftKey = 'pressroom.comment.v1::' + entryId;
+    // Taken out of storage whatever the page turns out to offer, so it never waits for the next person here.
+    var draft = keptDraft();
     var session = null;
     var pendingList, form, whoami, textarea, button, message;
 
@@ -2369,9 +2371,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function keptDraft() {
       try {
-        var draft = window.sessionStorage.getItem(draftKey);
+        var kept = window.sessionStorage.getItem(draftKey);
         window.sessionStorage.removeItem(draftKey);
-        return draft || '';
+        return kept || '';
       } catch (e) {
         return '';
       }
@@ -2481,7 +2483,7 @@ document.addEventListener('DOMContentLoaded', function () {
       textarea.maxLength = 4000;
       textarea.required = true;
       textarea.rows = 5;
-      textarea.value = keptDraft();
+      textarea.value = draft;
       var label = element('label', 'comment-label', text.label);
       label.htmlFor = textarea.id;
       button = element('button', 'comment-submit', text.post);

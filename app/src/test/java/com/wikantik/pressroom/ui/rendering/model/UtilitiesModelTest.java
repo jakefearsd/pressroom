@@ -1006,6 +1006,14 @@ class UtilitiesModelTest {
         assertEquals("?", model().initials(null));
     }
 
+    /** JSON's escapes are not CSS's: there a backslash and u is the letter u, so an accent would come out as "u00fc". */
+    @Test
+    void cssStringKeepsEveryLanguageAndEscapesWhatWouldEndIt() {
+        assertEquals("für スクリプト c'est", model().cssString("für スクリプト c'est"));
+        assertEquals("a\\22 b\\5c c\\3c /style\\3e d\\a e", model().cssString("a\"b\\c</style>d\ne"));
+        assertEquals("", model().cssString(null));
+    }
+
     // --- titleWithName: a <title> carries the blog's name only when it fits ---
 
     @Test

@@ -156,5 +156,13 @@ class ReaderListAndSearchRenderingTest {
         String block = page.substring(start, page.indexOf("</noscript>", start));
         assertTrue(block.contains(".contact-form-slot::before"), block);
         assertTrue(block.contains("content: \"This form needs JavaScript."), block);
+
+        Weblog managed = TestUtils.getManagedWebsite(weblog);
+        managed.setLocale("ja");
+        TestUtils.weblogger().getWeblogManager().saveWeblog(managed);
+        TestUtils.endSession(true);
+        RenderingTestSupport.clearRenderCaches();
+        assertTrue(list("", null).contains("content: \"このフォームには JavaScript が必要です。"),
+                "readable in the blog's language, not as character numbers");
     }
 }

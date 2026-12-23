@@ -186,6 +186,17 @@ test('the kept comment comes back once', async () => {
   assert.equal(p.window.sessionStorage.length, 0);
 });
 
+test('a kept comment never waits for the next person: a page with no box drops it too', async () => {
+  const p = await commentsPage(() => json(204));
+  p.window.sessionStorage.setItem('pressroom.comment.v1::e1', 'Half a thought');
+  p.window.fetch = () => Promise.resolve(json(200, { signedIn: false }));
+  p.window.document.body.innerHTML = COMMENTS;
+  p.window.document.dispatchEvent(new p.window.Event('DOMContentLoaded'));
+  await settle();
+  assert.equal(p.$('.comment-form'), null);
+  assert.equal(p.window.sessionStorage.length, 0);
+});
+
 test('a delete that failed gives the focus back to its button', async () => {
   const p = await commentsPage(() => json(500));
   p.$('.comment-delete').focus();

@@ -474,6 +474,25 @@ public class UtilitiesModel implements Model {
     }
 
     /**
+     * Text for a quoted CSS string in a {@code <style>} (a {@code content:} value). Not {@link #escapeJson}: CSS reads
+     * JSON's backslash-u as the letter u, so every accent would show as its number.
+     */
+    public String cssString(String str) {
+        if (str == null) {
+            return "";
+        }
+        StringBuilder css = new StringBuilder(str.length());
+        str.chars().forEach(c -> {
+            if (c < ' ' || c == '"' || c == '\\' || c == '<' || c == '>') {
+                css.append('\\').append(Integer.toHexString(c)).append(' ');
+            } else {
+                css.append((char) c);
+            }
+        });
+        return css.toString();
+    }
+
+    /**
      * The schema.org type of the permalink's article block: {@code TechArticle}
      * for an entry typed TECH_ARTICLE, {@code BlogPosting} for everything else
      * (including null). The block's properties are the same either way.
