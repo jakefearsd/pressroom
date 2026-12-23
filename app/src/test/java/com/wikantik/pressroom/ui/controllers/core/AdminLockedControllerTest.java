@@ -24,6 +24,7 @@ import org.springframework.ui.ExtendedModelMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockStatic;
@@ -57,8 +58,8 @@ class AdminLockedControllerTest {
 
     @ParameterizedTest
     @CsvSource({"not_connected,not_connected", "unavailable,unavailable", "refused,refused", "<script>,refused",
-        ",refused"})
-    void theReasonIsOneOfThree(String asked, String shown) {
+        ",refused", "waiting,waiting"})
+    void theReasonIsOneOfFour(String asked, String shown) {
         assertEquals(".AdminLocked", controller.show(asked, "/pressroom/pressroom-ui/app/", request, response, model));
 
         assertEquals(shown, model.getAttribute("lockedReason"));
@@ -111,10 +112,25 @@ class AdminLockedControllerTest {
 
         assertTrue(page.contains("href=\"${fn:escapeXml(tryAgainUrl)}\""), page);
         assertTrue(page.contains("<c:param name=\"return\" value=\"${tryAgainUrl}\"/>"), page);
-        assertTrue(page.replaceAll("\\s+", " ").contains("<c:if test=\"${stillReader}\"> <p class=\"empty-state-body\">"
+        assertTrue(page.replaceAll("\\s+", " ").contains("<c:if test=\"${stillReader and lockedReason != 'waiting'}\"> <p class=\"empty-state-body\">"
                 + "<spring:message code=\"adminLocked.stillReader\"/></p> </c:if>"), page);
+        assertTrue(page.contains("href=\"${fn:escapeXml(unlockHereUrl)}\""), page);
         for (String moves : new String[] {"<script", "http-equiv", "sendRedirect", "onclick"}) {
             assertFalse(page.contains(moves), moves);
         }
+    }
+
+    /** It looks again whether the other tab's unlock is through, and only that one moves. */
+    @Test
+    void onlyTheWaitingPageOpensThePageByItself() {
+        for (String reason : new String[] {"refused", "unavailable", "not_connected"}) {
+            controller.show(reason, "/pressroom/pressroom-ui/app/x", request, response, model);
+            assertNull(response.getHeader("Refresh"), reason);
+        }
+        controller.show("waiting", "/pressroom/pressroom-ui/app/x?a=1&b=2", request, response, model);
+        assertEquals("2;url=/pressroom/pressroom-ui/app/x?a=1&b=2", response.getHeader("Refresh"));
+        assertEquals("/pressroom/pressroom-ui/sso/start?via=staff&return=%2Fpressroom%2Fpressroom-ui%2Fapp%2Fx%3Fa%3D1%26b%3D2",
+                model.getAttribute("unlockHereUrl"));
+        assertEquals("adminLocked.waitingTitle", model.getAttribute("pageTitle"));
     }
 }

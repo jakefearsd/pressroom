@@ -893,20 +893,51 @@ class StaffSignInWiringTest {
         assertEquals(admin.getUserName() + "[admin, reader]", whoami());
     }
 
+    /** "Unlock it here" on the page of a tab that waits. */
+    private static final String PEOPLE_BY_HAND = "/pressroom-ui/sso/start?via=staff&return=" + encoded("/pressroom-ui/app/people");
+
+    /** A browser opening its tabs again: one asks the realm, the rest wait, and all of them open. */
+    @Test
+    void ofSeveralPagesOneUnlocksAndTheOthersOpenAfterIt() throws Exception {
+        signInPublicly();
+        String state = authorize(open(APP));
+        assertLocked("waiting", open("/pressroom-ui/app/people"));
+        assertLocked("waiting", open("/pressroom-ui/app/profile"));
+
+        assertEquals(APP, callback(state));
+        assertEquals(200, perform("/pressroom-ui/whoami.rol").getResponse().getStatus());
+        assertEquals(admin.getUserName() + "[admin, reader]", whoami());
+    }
+
+    /** What ends the first one's round trip lets the next page try, whatever the answer was. */
+    @Test
+    void aRefusedUnlockLetsTheNextPageTry() throws Exception {
+        signInPublicly();
+        authorize(open(APP));
+        String state = state(perform("/pressroom-ui/sso/authorize/internal"));
+        assertLocked("waiting", open("/pressroom-ui/app/people"));
+        assertLocked("waiting", callback(state));
+        assertLocked("refused", redirect(at("/pressroom-ui/sso/internal/callback").param("error", "access_denied")
+                .param("state", authorize(PEOPLE_BY_HAND))));
+
+        assertEquals(APP, callback(authorize(open(APP))));
+    }
+
     @Test
     void twoUnlocksAtOnceBothLeaveASession() throws Exception {
         signInPublicly();
         String first = authorize(open(APP));
-        String second = authorize(open("/pressroom-ui/app/people"));
+        assertLocked("waiting", open("/pressroom-ui/app/people"));
+        String second = authorize(PEOPLE_BY_HAND);
 
-        assertLocked("refused", callback(first));
+        assertLocked("waiting", callback(first));
         assertEquals(admin.getUserName() + "[reader]", whoami());
         assertEquals("/pressroom-ui/app/people", callback(second), "the overtaken one did not spend this one's turn");
         assertEquals(admin.getUserName() + "[admin, reader]", whoami());
 
         session.removeAttribute(SsoUnlock.SESSION_ATTRIBUTE);
         first = authorize(open(APP));
-        second = authorize(open("/pressroom-ui/app/people"));
+        second = authorize(PEOPLE_BY_HAND);
         assertEquals("/pressroom-ui/app/people", callback(second));
         assertEquals("/", callback(first));
         assertEquals(admin.getUserName() + "[admin, reader]", whoami());
@@ -925,9 +956,9 @@ class StaffSignInWiringTest {
     void tryAgainInAnUnlockedSessionChangesNothing() throws Exception {
         signInPublicly();
         String first = authorize(open(APP));
-        String second = authorize(open("/pressroom-ui/app/people"));
+        String second = authorize(PEOPLE_BY_HAND);
         String locked = callback(first);
-        assertLocked("refused", locked);
+        assertLocked("waiting", locked);
         assertEquals("/pressroom-ui/app/people", callback(second));
         String csrf = csrfToken();
         Object unlock = session.getAttribute(SsoUnlock.SESSION_ATTRIBUTE);
@@ -968,10 +999,10 @@ class StaffSignInWiringTest {
         Object ceremony = session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE);
         String byHand = state(perform("/pressroom-ui/sso/authorize/internal"));
 
-        assertRefused("refused", callback(byHand));
+        assertRefused("waiting", callback(byHand));
 
         assertEquals(ceremony, session.getAttribute(SsoCeremony.SESSION_ATTRIBUTE), "and it uses up nothing");
-        assertEquals(APP, callback(authorize(open(APP))), "a fresh start works");
+        assertEquals(APP, unlock(), "a fresh start works");
     }
 
     // ------------------------------------------------------------------ tokens that do not check out
@@ -1072,7 +1103,7 @@ class StaffSignInWiringTest {
         open(APP);
         String state = state(perform("/pressroom-ui/sso/authorize/oidc"));
 
-        assertLocked("refused", callback(state));
+        assertLocked("waiting", callback(state));
 
         assertEquals(admin.getUserName() + "[reader]", whoami());
     }

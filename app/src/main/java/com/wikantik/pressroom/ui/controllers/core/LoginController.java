@@ -27,6 +27,7 @@ import com.wikantik.pressroom.config.WebloggerRuntimeConfig;
 import com.wikantik.pressroom.ui.controllers.BaseController;
 import com.wikantik.pressroom.ui.core.security.sso.ReturnPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SignInMark;
+import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSettings;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Controller;
@@ -96,6 +97,7 @@ public class LoginController extends BaseController {
             addError(model, ssoMessage, request);
         }
 
+        model.addAttribute("ssoOtherAccount", SsoPaths.ERROR_REFUSED.equals(ssoCode));
         // spring:message arguments are not escaped, so the label is escaped here.
         model.addAttribute("ssoEnabled", sso.enabled());
         String label = HtmlUtils.htmlEscape(sso.providerLabel());

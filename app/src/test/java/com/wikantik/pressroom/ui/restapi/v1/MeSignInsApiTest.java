@@ -21,8 +21,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -30,6 +32,8 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -39,6 +43,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import com.wikantik.pressroom.ui.core.PressroomContext;
 import java.util.List;
 import java.util.UUID;
 
@@ -65,6 +70,8 @@ class MeSignInsApiTest {
     private String id;
     private User me;
 
+    private PasswordEncoder previousEncoder;
+
     @BeforeEach
     void setUp() throws Exception {
         TestUtils.setupWeblogger();
@@ -79,12 +86,15 @@ class MeSignInsApiTest {
         }
         users().grantRole("editor", me);
         TestUtils.endSession(true);
+        previousEncoder = PressroomContext.getPasswordEncoder();
+        PressroomContext.setPasswordEncoder(PasswordEncoderFactories.createDelegatingPasswordEncoder());
         signIn("password");
     }
 
     @AfterEach
     void tearDown() throws Exception {
         SecurityContextHolder.clearContext();
+        PressroomContext.setPasswordEncoder(previousEncoder);
         TestUtils.endSession(false);
         TestUtils.teardownUser(me.getUserName());
         TestUtils.endSession(true);
@@ -170,11 +180,50 @@ class MeSignInsApiTest {
         MockHttpSession session = new MockHttpSession();
         assertProblem(404, "signIn.notFound", askToConnect(OFF, session));
         assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
-        assertProblem(404, "signIn.notFound", send(OPEN, INTERNAL, withMe(post("/v1/me/sign-ins"))));
+        assertProblem(404, "signIn.notFound", send(OPEN, INTERNAL, withMe(post("/v1/me/sign-ins"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":\"password\"}")));
     }
 
     private MockHttpServletResponse askToConnect(SsoSettings open, MockHttpSession session) throws Exception {
-        return send(open, INTERNAL, withMe(post("/v1/me/sign-ins")).session(session));
+        return askToConnect(open, session, TestUtils.TEST_PASSWORD);
+    }
+
+    private MockHttpServletResponse askToConnect(SsoSettings open, MockHttpSession session, String password)
+            throws Exception {
+        return send(open, INTERNAL, withMe(post("/v1/me/sign-ins")).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":" + password(password) + "}"));
+    }
+
+    private static String password(String value) {
+        return value == null ? "null" : '"' + value + '"';
+    }
+
+    /** An open session must not be a way to find the password out; the right one waits as well. */
+    @Test
+    void aSessionThatGuessesIsStopped() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        for (int i = 0; i < 3; i++) {
+            assertProblem(400, "profile.currentPasswordWrong", askToConnect(OPEN, session, "guess" + i));
+        }
+        assertProblem(429, "request.throttled", askToConnect(OPEN, session));
+
+        assertEquals(204, askToConnect(OPEN, new MockHttpSession()).getStatus(), "another session is not stopped");
+    }
+
+    /**
+     * As for a new password: a session somebody left open must not be enough to give them a way in of their own, which
+     * would outlast it and every change of the password.
+     */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "wrong"})
+    void askingTakesThePasswordAgain(String wrong) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        MockHttpServletResponse answer = askToConnect(OPEN, session, wrong);
+
+        assertEquals(400, answer.getStatus(), answer.getContentAsString());
+        assertTrue(answer.getContentAsString().contains("profile.currentPasswordWrong"), answer.getContentAsString());
+        assertNull(session.getAttribute(SsoConnectPermit.SESSION_ATTRIBUTE));
     }
 
     @Test

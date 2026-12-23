@@ -10,7 +10,6 @@ import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.business.Weblogger;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.ui.controllers.AccountRules;
-import com.wikantik.pressroom.ui.controllers.PasswordRules;
 import com.wikantik.pressroom.ui.core.security.CredentialStampFilter;
 import com.wikantik.pressroom.ui.restapi.ApiException;
 import com.wikantik.pressroom.ui.restapi.FieldErrors;
@@ -98,7 +97,7 @@ public class MeProfileApi {
         } else if (user.isAgent()) {
             errors.add("newPassword", ProblemCode.USER_NOT_A_PERSON);
         } else {
-            if (!PasswordRules.matchesCurrent(user, body.currentPassword())) {
+            if (!CurrentPassword.matches(request, user, body.currentPassword())) {
                 errors.add("currentPassword", ProblemCode.PROFILE_CURRENT_PASSWORD_WRONG);
             }
             RuleProblems.add(errors, AccountRules.passwordViolation("newPassword", body.newPassword(), true));

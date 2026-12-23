@@ -4,7 +4,9 @@ import { useSearchParams } from 'react-router';
 import { call } from '../../api/client';
 import { invalidateSignIns } from '../../api/invalidate';
 import { useSignIns } from '../../api/peopleQueries';
+import { ApiError } from '../../api/problem';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { PasswordField } from '../../components/PasswordFields';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { retryFailed } from '../../components/QueryBoundary';
 import { useApi, useBoot } from '../../context';
@@ -61,9 +63,10 @@ export function ConnectedSignIn() {
   const { contextPath } = useBoot();
   const signIns = useSignIns();
   const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState('');
   const offered = signIns.data?.offered;
   const connect = useAction(async () => {
-    await call(api.POST('/v1/me/sign-ins'));
+    await call(api.POST('/v1/me/sign-ins', { body: { currentPassword: password } }));
     leaveFor(`${contextPath}/pressroom-ui/sso/start?connect=1`);
   });
   const disconnect = useAction(async () => {
@@ -72,6 +75,10 @@ export function ConnectedSignIn() {
     }
     await invalidateSignIns(queries);
   });
+  const code = connect.error instanceof ApiError ? connect.error.code : undefined;
+  const wrongPassword = code === 'profile.currentPasswordWrong';
+  const connectProblem = code === 'request.throttled'
+    ? new ApiError(429, code, t('yourProfile.error.tooManyAttempts'), []) : connect.error;
   if (signIns.data === undefined) {
     return signIns.error ? <ProblemBanner error={signIns.error} onRetry={retryFailed(signIns)} /> : null;
   }
@@ -83,7 +90,7 @@ export function ConnectedSignIn() {
   return (
     <section className="mt-4" aria-labelledby="signInHeading">
       <h2 className="section-head" id="signInHeading">{t('yourProfile.signIn.title')}</h2>
-      <ProblemBanner error={connect.error ?? disconnect.error} />
+      <ProblemBanner error={wrongPassword ? undefined : connectProblem ?? disconnect.error} />
       {signIns.data.connected ? (
         <>
           <p>{staff ? t('yourProfile.signIn.staff.connected') : t('yourProfile.signIn.public.connected', provider)}</p>
@@ -92,13 +99,20 @@ export function ConnectedSignIn() {
           </button>
         </>
       ) : (
-        <>
+        <form className="form-stacked" onSubmit={(e) => { e.preventDefault(); void connect.run(); }}>
           <p className="form-text" id="signInMergeNotice">{t('yourProfile.signIn.mergeNotice')}</p>
-          <button type="button" className="btn btn-secondary" id="connectSignIn" aria-describedby="signInMergeNotice"
-                  disabled={connect.pending} onClick={() => { void connect.run(); }}>
+          <div className="row mb-3">
+            <label className="col-sm-3 col-form-label" htmlFor="signInPassword">{t('yourProfile.signIn.password')}</label>
+            <div className="col-sm-9">
+              <PasswordField id="signInPassword" value={password} autoComplete="current-password" onChange={setPassword}
+                             problem={wrongPassword ? t('yourProfile.signIn.error.password') : undefined} />
+            </div>
+          </div>
+          <button type="submit" className="btn btn-secondary" id="connectSignIn" aria-describedby="signInMergeNotice"
+                  disabled={connect.pending || password === ''}>
             {staff ? t('yourProfile.signIn.staff.connect') : t('yourProfile.signIn.public.connect', provider)}
           </button>
-        </>
+        </form>
       )}
       {asking ? (
         <ConfirmDialog confirmLabel={t('yourProfile.signIn.disconnect')} pending={disconnect.pending}

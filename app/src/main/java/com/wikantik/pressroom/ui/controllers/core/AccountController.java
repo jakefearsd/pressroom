@@ -18,6 +18,7 @@
 package com.wikantik.pressroom.ui.controllers.core;
 
 import java.io.IOException;
+import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import java.util.ArrayList;
 import com.wikantik.pressroom.ui.controllers.SecurityRequirements;
 import java.util.EnumSet;
@@ -399,6 +400,9 @@ public class AccountController extends BaseController {
         }
         if (users.checkPermission(new GlobalPermission(List.of(GlobalPermission.ADMIN)), account)) {
             return "account.delete.admin";
+        }
+        if (SessionRights.currentIsLimited()) {
+            return "account.delete.limited";
         }
         // Entries name their creator by username with no foreign key: deleting a
         // writer would orphan the bylines and hand them to the next account of that name.

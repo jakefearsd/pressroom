@@ -2732,6 +2732,15 @@
         "tags" : [ "Connected sign-ins" ],
         "summary" : "Allow this session to start connecting the offered sign-in, once and within minutes (session only).",
         "operationId" : "meSignInsConnect",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignInConnect"
+              }
+            }
+          }
+        },
         "responses" : {
           "204" : {
             "description" : "Done; no body. Go to /pressroom-ui/sso/start?connect=1 next."
@@ -7911,6 +7920,15 @@
           "revokedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "SignInConnect" : {
+        "type" : "object",
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "description" : "The account's current password: a signed-in session alone must not be enough to give someone a way in of their own. Required."
           }
         }
       },

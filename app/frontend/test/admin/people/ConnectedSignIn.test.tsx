@@ -23,7 +23,33 @@ function offering(offered: string | null, label: string | null = null, connected
 
 const START = `${editorBoot.contextPath}/pressroom-ui/sso/start?connect=1`;
 
+/** The password's field in this section; the profile form has one of its own. */
+const passwordField = () => {
+  const field = document.getElementById('signInPassword');
+  if (!field) {
+    throw new Error('no password field');
+  }
+  return field;
+};
+
 describe('Connected sign-in', () => {
+  it('says at the field that the password is wrong, and goes nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    offering('staff');
+    server.use(http.post(`${API}/me/sign-ins`, () => problem(400, 'profile.currentPasswordWrong', 'Server words.')));
+    renderPeople('/profile', editorBoot);
+    await screen.findByRole('button', { name: 'Connect staff sign-in' });
+    await user.type(passwordField(), 'nope{Enter}');
+    await waitFor(() => { expect(passwordField()).toHaveAccessibleDescription(/That is not your current password/); });
+    expect(leaveFor).not.toHaveBeenCalled();
+    expect(screen.queryByText('Server words.')).toBeNull();
+
+    server.use(http.post(`${API}/me/sign-ins`, () => problem(429, 'request.throttled', 'Server words.')));
+    await user.type(passwordField(), '{Enter}');
+    expect(await screen.findByText('Too many attempts. Wait a few minutes, then try again.')).toBeVisible();
+    expect(screen.queryByText('Server words.')).toBeNull();
+  });
+
   it('offers an administrator the staff sign-in, with the merge notice before the button', async () => {
     offering('staff');
     renderPeople('/profile', editorBoot);
@@ -43,9 +69,12 @@ describe('Connected sign-in', () => {
       return new HttpResponse(null, { status: 204 });
     })));
     renderPeople('/profile', editorBoot);
-    await user.click(await screen.findByRole('button', { name: 'Connect Google sign-in' }));
+    const button = await screen.findByRole('button', { name: 'Connect Google sign-in' });
+    expect(button).toBeDisabled();
+    await user.type(passwordField(), 'my password');
+    await user.click(button);
     await waitFor(() => { expect(leaveFor).toHaveBeenCalledExactlyOnceWith(START); });
-    expect(seen).toEqual([{ method: 'POST', path: '/me/sign-ins', body: undefined }]);
+    expect(seen).toEqual([{ method: 'POST', path: '/me/sign-ins', body: { currentPassword: 'my password' } }]);
   });
 
   it('stays and says why when it may not start', async () => {
@@ -53,7 +82,8 @@ describe('Connected sign-in', () => {
     offering('staff');
     server.use(http.post(`${API}/me/sign-ins`, () => problem(403, 'signIn.passwordRequired', 'Use your password.')));
     renderPeople('/profile', editorBoot);
-    await user.click(await screen.findByRole('button', { name: 'Connect staff sign-in' }));
+    await screen.findByRole('button', { name: 'Connect staff sign-in' });
+    await user.type(passwordField(), 'my password{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Use your password.');
     expect(leaveFor).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Connect staff sign-in' })).toBeEnabled();

@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 /**
@@ -41,6 +42,10 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
 
     private static final Logger log = LoggerFactory.getLogger("pressroom.sso");
     private static final int MAX_LOGGED_CODE = 64;
+    /** Spring's word for a callback whose request the session does not hold. */
+    private static final String NO_REQUEST = "authorization_request_not_found";
+    /** Session attribute: the sign-in under way has been started over already. */
+    static final String STARTED_OVER = "pressroom.sso.startedOver";
 
     private final WebloggerProvider webloggerProvider;
 
@@ -62,12 +67,46 @@ public class SsoFailureHandler implements AuthenticationFailureHandler {
                 SsoSignOut.keep(session, SsoSettings.PUBLIC_ID, refused.idToken());
                 session.setAttribute(PressroomAuthorizationRequestResolver.ASK_WHO, true);
             }
+            String again = startOver(request, exception);
+            if (again != null) {
+                log.info("Reader sign-in overtaken by another; sent on ({})", reason(exception));
+                response.sendRedirect(again);
+                return;
+            }
             String code = code(exception);
             log.warn("Reader sign-in refused or failed: {} ({})", code, reason(exception));
             response.sendRedirect(SsoPaths.loginError(request.getContextPath(), code));
         } finally {
             PersistenceSession.release(webloggerProvider);
         }
+    }
+
+    /**
+     * What becomes of an answer to a request the session no longer holds: a second tab has made one since, or the
+     * person has gone back to it. Nothing is wrong with them, so whoever is signed in goes on as they are, and anybody
+     * else is asked for at the provider again, who mostly knows them by now. Never twice in a row, or two
+     * tabs could overtake each other for ever; and only with a session, where that can be remembered.
+     *
+     * @return where to go, or null when the sign-in has failed
+     */
+    private static String startOver(HttpServletRequest request, AuthenticationException exception) {
+        HttpSession session = request.getSession(false);
+        if (session == null || request.getParameter(OAuth2ParameterNames.CODE) == null
+                || !NO_REQUEST.equals(oauthErrorCode(exception))) {
+            return null;
+        }
+        String contextPath = request.getContextPath();
+        if (StoredSignIn.of(session) != null) {
+            return contextPath + "/";
+        }
+        if (session.getAttribute(STARTED_OVER) != null) {
+            // The login page is where it stops, so the next one is the person's own and a first time again.
+            session.removeAttribute(STARTED_OVER);
+            return null;
+        }
+        session.setAttribute(STARTED_OVER, true);
+        return SsoPaths.publicStart(contextPath, ReturnPaths.sanitize(
+                session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE) instanceof String path ? path : null, contextPath));
     }
 
     private static String code(AuthenticationException exception) {

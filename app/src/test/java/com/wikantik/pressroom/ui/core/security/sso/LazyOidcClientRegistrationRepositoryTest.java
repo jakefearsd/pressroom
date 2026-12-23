@@ -8,10 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -20,6 +29,7 @@ import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -73,17 +83,21 @@ class LazyOidcClientRegistrationRepositoryTest {
     void failureTriesThreeTimesThenAnswersNullAndRecoversLater() {
         AtomicInteger calls = new AtomicInteger();
         AtomicBoolean up = new AtomicBoolean(false);
-        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, iss -> {
+        AtomicLong seconds = new AtomicLong();
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, SsoSettings.PUBLIC_ID, SsoPaths.CALLBACK, iss -> {
             calls.incrementAndGet();
             if (!up.get()) {
                 throw new IllegalArgumentException("connect timed out");
             }
             return stubBuilder(iss);
-        });
+        }, () -> TimeUnit.SECONDS.toNanos(seconds.get()));
         assertNull(repo.findByRegistrationId("oidc"));
         assertEquals(3, calls.get());
         assertFalse(repo.tryResolveOnce());
         up.set(true);
+        assertNull(repo.findByRegistrationId("oidc"), "a provider just found absent is left alone for a moment");
+        assertEquals(4, calls.get());
+        seconds.set(10);
         assertNotNull(repo.findByRegistrationId("oidc"));
     }
 
@@ -222,5 +236,79 @@ class LazyOidcClientRegistrationRepositoryTest {
         var found = repo.findByRegistrationId(SsoSettings.PUBLIC_ID);
         assertSame(found, repo.known());
         assertEquals(1, asked.get());
+    }
+
+    /** A provider that takes a connection and says nothing costs one wait of several seconds, not three. */
+    @Test
+    void aSlowFailureIsNotRepeated() {
+        AtomicInteger calls = new AtomicInteger();
+        AtomicLong seconds = new AtomicLong();
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, SsoSettings.PUBLIC_ID, SsoPaths.CALLBACK, iss -> {
+            calls.incrementAndGet();
+            seconds.addAndGet(5);
+            throw new IllegalStateException("read timed out");
+        }, () -> TimeUnit.SECONDS.toNanos(seconds.get()));
+
+        assertNull(repo.findByRegistrationId("oidc"));
+        assertEquals(1, calls.get());
+    }
+
+    /**
+     * Anybody can start a sign-in, and the blogs are served by the same threads: a provider that hangs may hold one of
+     * them, not all.
+     */
+    @Test
+    @Timeout(20)
+    void whileOneAsksASilentProviderTheOthersAreToldNoAtOnce() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch answer = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, iss -> {
+            calls.incrementAndGet();
+            asked.countDown();
+            try {
+                answer.await();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            return stubBuilder(iss);
+        });
+        try (ExecutorService threads = Executors.newCachedThreadPool()) {
+            Future<ClientRegistration> first = threads.submit(() -> repo.findByRegistrationId("oidc"));
+            asked.await();
+            List<Future<ClientRegistration>> others = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                others.add(threads.submit(() -> repo.findByRegistrationId("oidc")));
+            }
+            try {
+                for (Future<ClientRegistration> other : others) {
+                    assertNull(other.get(5, TimeUnit.SECONDS));
+                }
+            } finally {
+                answer.countDown();
+            }
+            assertNotNull(first.get(5, TimeUnit.SECONDS));
+            assertEquals(1, calls.get());
+            assertNotNull(repo.findByRegistrationId("oidc"));
+        }
+    }
+
+    /** Right after a start the first sign-ins come together: a provider that answers serves them all. */
+    @Test
+    @Timeout(20)
+    void theOthersWaitForAProviderThatAnswers() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        var repo = new LazyOidcClientRegistrationRepository(SETTINGS, iss -> {
+            calls.incrementAndGet();
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(200));
+            return stubBuilder(iss);
+        });
+        try (ExecutorService threads = Executors.newCachedThreadPool()) {
+            List<Callable<ClientRegistration>> all = Collections.nCopies(20, () -> repo.findByRegistrationId("oidc"));
+            for (Future<ClientRegistration> one : threads.invokeAll(all)) {
+                assertNotNull(one.get());
+            }
+        }
+        assertEquals(1, calls.get());
     }
 }

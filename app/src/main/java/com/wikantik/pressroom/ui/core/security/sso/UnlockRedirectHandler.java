@@ -6,7 +6,9 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -25,7 +27,8 @@ import org.springframework.security.web.access.AccessDeniedHandlerImpl;
  *
  * <p>An unlock that cannot succeed is not started: with the staff sign-in off, no staff identity on the
  * account, or a store that cannot say, the browser goes to the page that explains
- * ({@link SsoPaths#LOCKED}). That page never redirects, so no failure can become a loop.
+ * ({@link SsoPaths#LOCKED}). That page stays where it is, so no failure can become a loop. While another page
+ * of the same browser is unlocking, this one waits there instead, and looks again ({@link UnlockTurn}).
  */
 public class UnlockRedirectHandler implements AccessDeniedHandler {
 
@@ -34,14 +37,21 @@ public class UnlockRedirectHandler implements AccessDeniedHandler {
     private final AccessDeniedHandler otherwise = new AccessDeniedHandlerImpl();
     private final StaffSignIns staff;
     private final WebloggerProvider webloggerProvider;
+    private final Clock clock;
 
     /**
      * @param staff             whether the account can unlock
      * @param webloggerProvider answers "is the tier up?" for the release on the way out
      */
     public UnlockRedirectHandler(StaffSignIns staff, WebloggerProvider webloggerProvider) {
+        this(staff, webloggerProvider, Clock.systemUTC());
+    }
+
+    /** @param clock dates an unlock's turn ({@link UnlockTurn}) */
+    UnlockRedirectHandler(StaffSignIns staff, WebloggerProvider webloggerProvider, Clock clock) {
         this.staff = staff;
         this.webloggerProvider = webloggerProvider;
+        this.clock = clock;
     }
 
     /** The UI chain's refusal. A redirect ends the request inside the chain, so it releases. */
@@ -93,6 +103,10 @@ public class UnlockRedirectHandler implements AccessDeniedHandler {
         String returnPath = ReturnPaths.sanitize(
                 request.getRequestURI() + (query == null ? "" : "?" + query), contextPath);
         String obstacle = obstacle(limited.getName());
+        HttpSession session = request.getSession(false);
+        if (obstacle == null && session != null && !UnlockTurn.take(session, clock.instant(), returnPath)) {
+            obstacle = SsoPaths.LOCKED_WAITING;
+        }
         response.sendRedirect(obstacle == null ? SsoPaths.staffStart(contextPath, returnPath)
                 : SsoPaths.locked(contextPath, obstacle, returnPath));
     }

@@ -9,9 +9,11 @@ The rest is a pass over the screens and pages people use every day.
 
 ## Administrators
 
-- A staff sign-in, once it is set up. An administrator can connect it to their account in Profile, with the password.
+- A staff sign-in, once it is set up. An administrator can connect it to their account in Profile, after typing the
+  password again.
 - An administrator can then sign in as a reader does. The session has a reader's rights until an admin page is opened.
   That page goes through the staff sign-in and comes back. The admin area then stays open for up to 10 hours.
+  Several admin tabs opened at once unlock together.
 - The password goes on working for everyone who has one, also while Keycloak is down.
 - Taking the administrator role from an account, or giving it, affects sessions opened through a provider at once.
 - After a save, the message shows at the top of the window, wherever the page was scrolled, and the page does not move.
@@ -52,6 +54,9 @@ The rest is a pass over the screens and pages people use every day.
 - "Delete my account" signs out at Keycloak too.
 - After a sign-in that Pressroom refused, the next attempt asks at the provider who is there, so the next person at a
   shared computer is not taken for the last one.
+- "Sign out to use another account" is there after a refused sign-in.
+- Two sign-ins at once in two tabs no longer end in an error.
+- A session with a reader's rights only cannot delete an administrator's or author's account: that takes the password.
 - A sign-in no longer depends on the provider staying the same: an account is found by its Google ID after a move from
   Google to Keycloak and back.
 - Search takes what people type: a question mark, a quote or a bracket no longer answers that search is unavailable.
@@ -79,7 +84,8 @@ The rest is a pass over the screens and pages people use every day.
 - Two addresses that Keycloak posts sign-outs to, under `/pressroom-ui/sso/backchannel/`. They must be reachable from the
   Keycloak host.
 
-- A call to a sign-in provider is given up after a few seconds.
+- A call to a sign-in provider is given up after a few seconds, and a provider that is down no longer holds the requests
+  that serve the blogs.
 
 ## Upgrading
 

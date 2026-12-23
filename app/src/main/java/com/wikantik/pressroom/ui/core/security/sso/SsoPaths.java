@@ -43,6 +43,8 @@ public final class SsoPaths {
     public static final String ERROR_UNKNOWN_STAFF = "unknown_staff";
     /** {@link #LOCKED} only: the account has no identity at the staff realm. */
     public static final String LOCKED_NOT_CONNECTED = "not_connected";
+    /** {@link #LOCKED} only: another page of this browser is unlocking ({@link UnlockTurn}); this one looks again. */
+    public static final String LOCKED_WAITING = "waiting";
 
     /** The start parameter that chooses the staff realm, with {@link #VIA_STAFF}. */
     static final String VIA = "via";
@@ -60,7 +62,7 @@ public final class SsoPaths {
     }
 
     /** @return the start of the staff sign-in under {@code contextPath}, coming back to {@code returnPath} */
-    static String staffStart(String contextPath, String returnPath) {
+    public static String staffStart(String contextPath, String returnPath) {
         return contextPath + START + "?" + VIA + "=" + VIA_STAFF + "&return=" + encoded(returnPath);
     }
 
@@ -72,6 +74,11 @@ public final class SsoPaths {
     /** @return Profile, told what connecting came to */
     static String connectEnded(String contextPath, String result) {
         return contextPath + PROFILE + "?signin=" + result;
+    }
+
+    /** @return the start of the public sign-in under {@code contextPath}, coming back to {@code returnPath} */
+    static String publicStart(String contextPath, String returnPath) {
+        return contextPath + START + "?return=" + encoded(returnPath);
     }
 
     static String encoded(String returnPath) {

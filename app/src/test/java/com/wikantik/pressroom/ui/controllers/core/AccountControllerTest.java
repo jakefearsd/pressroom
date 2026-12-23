@@ -17,6 +17,7 @@
  */
 package com.wikantik.pressroom.ui.controllers.core;
 
+import com.wikantik.pressroom.ui.core.security.sso.SsoSessions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
@@ -67,6 +68,7 @@ import jakarta.servlet.http.HttpSession;
 import com.wikantik.pressroom.ui.core.security.sso.SsoSignOut;
 import com.wikantik.pressroom.ui.core.security.sso.SsoTestRegistrations;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -1120,5 +1122,26 @@ class AccountControllerTest {
         u.setFullName("Reader X");
         u.setEnabled(Boolean.TRUE);
         return u;
+    }
+
+    /**
+     * What a session that may do less than its account is left with is a reader's; ending the account of someone who has
+     * a password is more than that.
+     */
+    @Test
+    void aLimitedSessionDoesNotDeleteTheAccount() throws Exception {
+        AccountController controller = mockedController();
+        User account = account("ann");
+        when(mocked.userManager().getWeblogPermissions(account)).thenReturn(List.of());
+        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+        SecurityContextHolder.setContext(new SecurityContextImpl(SsoSessions.limited("ann")));
+        try {
+            assertEquals("redirect:/pressroom-ui/account.rol",
+                    controller.deleteAccount(requestFor(account), new MockHttpServletResponse(), flash));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        assertEquals(List.of("account.delete.limited"), flashErrors(flash));
+        verify(mocked.userManager(), never()).removeUser(any());
     }
 }

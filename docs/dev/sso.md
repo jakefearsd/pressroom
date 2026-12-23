@@ -40,8 +40,10 @@ Code: `ui/core/security/sso/`, `business/sso/`, `boot/SsoConfig.java`, `boot/Sec
   `SsoConfig.SsoEnabledConfig`.
 
 **Discovery is lazy.** `LazyOidcClientRegistrationRepository` builds a registration on first use: three attempts, a
-cached success, never blocking startup. No failure is cached: the sign-in answers `unavailable`, and the next one tries
-again. `OidcDiscoverySelfCheck` asks each configured provider once the application is up, on a thread of its own, and
+cached success, never blocking startup. Anybody can start a sign-in, on the threads that serve the blogs, so a provider
+that is down or silent may not hold many: one request asks, the others wait a second at most, a failure that took over
+2 seconds is not tried again at once, and after any failure every sign-in answers `unavailable` for 10 seconds without
+asking. `OidcDiscoverySelfCheck` asks each configured provider once the application is up, on a thread of its own, and
 only logs: INFO "OIDC discovery reachable" on success. The metadata must name the issuer that was asked
 (`SsoHttp.discover`), or a provider could have another's tokens believed.
 
@@ -65,6 +67,9 @@ merge. Never an email address, a token or a secret; a cause is named by its clas
    **Pressroom username** as its name and the account's stored roles as authorities. Nothing in a token grants a role.
 5. `SsoSuccessHandler` redirects to the return path, or to `/`. `SsoFailureHandler` goes to the login page with
    `?sso=failed`, `?sso=refused` or `?sso=no_google_id`.
+   An answer to a request that the session no longer holds (a second tab has made one since, or the Back button) is no
+   failure of the person's: whoever is signed in goes on, and anybody else is sent to start again, but never twice in a
+   row (`SsoFailureHandler.startOver`).
 
 - **A sign-in starts on the Absolute URL's host.** On any other scheme, host or port, the start first redirects to
   itself there, before touching the session. The provider returns the browser to the Absolute URL's host, where a
@@ -192,8 +197,15 @@ It is an `UNLOCK` for a limited session, otherwise a `STAFF_SIGN_IN` (the login 
   sign-in needs the staff pair and never creates an account (`StaffSignIns`).
 - **`UnlockRedirectHandler` turns a limited session's refused page GET into the unlock**, for the UI chain and for
   `PressroomHandlerInterceptor`. One that cannot succeed goes straight to `/pressroom-ui/admin-locked.rol`, and so does
-  every failed one. That page never redirects, and the filter refuses an unlock that would leave the session limited:
-  either would be a loop.
+  every failed one. That page stays where it is, and the filter refuses an unlock that would leave the session limited:
+  otherwise either would be a loop.
+- **One unlock at a time in a browser** (`UnlockTurn`). A browser that opens its tabs again asks for several admin pages
+  at once; the session can finish only the last ceremony, and the realm answers the rest with a login form of its own. The
+  first page has the turn; the others go to the locked page with the reason `waiting`, which asks for its page again every
+  2 seconds (a `Refresh` header from `AdminLockedController`, for that reason only). The turn ends with the callback,
+  whatever it answered, when the start finds the realm unavailable, or after three minutes. "Unlock it here" takes it over, and
+  so does the page that has it when it is opened again after 2 seconds: whoever was stopped on the realm's own page is not
+  told to wait for themselves.
 - **`via=staff` starts nothing in a session that is unlocked or signed in by password**; it goes to the return path. It
   would replace the session's sign-in and change the CSRF token that its other tabs hold. For the same reason "Try
   again" on the locked page is the refused page itself.
@@ -203,7 +215,7 @@ It is an `UNLOCK` for a limited session, otherwise a `STAFF_SIGN_IN` (the login 
 
 ### Where Keycloak keeps the person
 
-Three refusals happen on Keycloak's own error page, which does not lead back. Nothing changes in Pressroom. Seen with
+Some stops happen on Keycloak's own error page, which does not lead back. Nothing changes in Pressroom. Seen with
 26.8.4:
 
 | Keycloak says | Why | What the person does |
@@ -211,6 +223,11 @@ Three refusals happen on Keycloak's own error page, which does not lead back. No
 | "User ... does not exist. Please contact your administrator." | The staff realm does not know that Google account | Opens Pressroom again and uses the right Google account, or asks for an account in `internal` |
 | "You are already authenticated as different user", or "Unexpected error when authenticating with identity provider" | Another person's session is open in that realm in this browser (they signed out at Google alone, or share it) | Signs out of the realm itself, on its account page, and starts again. Otherwise it repeats until that session ends: after 30 idle minutes in `internal`, after 14 idle days in `accounts` |
 | "Unexpected error", or a question whether to link to an existing account | Two first sign-ins of one person at the same moment | Starts again; the first one made the account |
+| "Your login attempt timed out. Login will start from the beginning", with a form | Two tabs started a sign-in in the same moment in a browser new to the realm | Clicks "Sign in with Google" there, which goes on normally. Admin tabs take turns instead (`UnlockTurn`) |
+
+**A refused person gets a way to another account**: "Sign out to use another account", on the login page
+(`?sso=refused`) and on the locked page (`refused`), is `logout.rol`, which ends the realm's session too, also when nobody
+is signed in here (the refused token is kept for it).
 
 An unlock asks for no fresh sign-in, so in the second case the realm answers with the person it has, Pressroom refuses,
 and "Try again" is refused until that session ends.
@@ -221,6 +238,9 @@ From Profile (`ConnectedSignIn.tsx`), once: the staff sign-in for an administrat
 with a password. `SsoConnections` holds the rules. `start?connect=1` asks it, and `SsoCeremonyFilter` asks again at the
 callback, under a lock on the account.
 
+- **It takes the account's password again.** A connection outlasts the session and every change of the password, so an
+  open session alone must not be enough: `POST /api/v1/me/sign-ins` wants `currentPassword`, as changing it does. Wrong ones
+  count for the session as at the login form (`CurrentPassword`, `login.throttle.*`), or it could be guessed here.
 - **It starts from Profile's button only.** The session cookie is `SameSite=Lax`, so any page can send a signed-in
   browser to `start?connect=1`. The button first calls `POST /api/v1/me/sign-ins`, which needs the CSRF token and leaves
   an `SsoConnectPermit` in the session: for that username and kind, for 3 minutes, used up by the next start. A start
@@ -235,8 +255,9 @@ callback, under a lock on the account.
 - **Google itself as the public provider is the one exemption**: it supports neither parameter, gets
   `prompt=select_account`, and says no `auth_time`.
 - **Keycloak 26.8.4 passes `prompt=login` on to the provider behind it**, unless that provider has a `prompt` setting of
-  its own in Keycloak. Google does not document `prompt=login`, and what it does with it is untested. If Google refuses,
-  set `prompt` to `select_account` on the realm's Google provider (`docker_deployment.md`, step 2).
+  its own in Keycloak. Google does not document `prompt=login`, so both realms' Google provider has `select_account`
+  (`keycloak-products.py` in the suite). Google then lets the person choose the account at every visit to the realm that
+  needs Google.
 - **The session does not change**: not who is signed in, its id or its CSRF token, and nothing is unlocked. A request made
   while connecting is marked (`PressroomAuthorizationRequestResolver.CONNECTING`), so Spring's `oauth2Login` never gets
   its callback, even when the ceremony is gone.

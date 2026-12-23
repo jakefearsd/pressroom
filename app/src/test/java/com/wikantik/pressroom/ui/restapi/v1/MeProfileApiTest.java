@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -193,6 +194,21 @@ class MeProfileApiTest {
                 "profile.currentPasswordWrong", "currentPassword");
         assertEquals(before, me.getPassword());
         verify(users, never()).saveUser(any());
+    }
+
+    /** An open session must not be a way to find the password out; the right one waits as well. */
+    @Test
+    void aSessionThatGuessesIsStopped() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        for (int i = 0; i < 3; i++) {
+            refused(send(put("/v1/me/password").session(session), "{\"currentPassword\":\"guess\",\"newPassword\":\"a brand new one\"}"),
+                    400, "profile.currentPasswordWrong", "currentPassword");
+        }
+        String right = "{\"currentPassword\":\"old password\",\"newPassword\":\"a brand new one\"}";
+        refused(send(put("/v1/me/password").session(session), right), 429, "request.throttled", null);
+        verify(users, never()).saveUser(any());
+
+        assertEquals(204, status(send(put("/v1/me/password"), right)), "another session is not stopped");
     }
 
     @Test

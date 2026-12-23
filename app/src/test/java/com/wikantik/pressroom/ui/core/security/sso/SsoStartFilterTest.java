@@ -476,4 +476,28 @@ class SsoStartFilterTest {
         when(offers.usePermit(any(), any())).thenThrow(new WebloggerException("store down"));
         assertEquals("/pressroom/pressroom-ui/app/profile?signin=failed", connect(offers, signedIn).getRedirectedUrl());
     }
+
+    /** The realm cannot be asked: the pages that wait for this unlock find that out for themselves. */
+    @Test
+    void anUnlockThatCannotStartEndsItsTurn() throws Exception {
+        SecurityContextHolder.setContext(new SecurityContextImpl(SsoSessions.publicSignIn("jake", "admin")));
+        MockHttpServletRequest request = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/"));
+        UnlockTurn.take(request.getSession(), Instant.now(), "/other");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        staffFilter(id -> null, true).doFilter(request, response, new MockFilterChain());
+
+        assertEquals("/pressroom-ui/admin-locked.rol?reason=unavailable&return=%2Fpressroom-ui%2Fapp%2F",
+                response.getRedirectedUrl());
+        assertTrue(UnlockTurn.take(request.getSession(), Instant.now(), "/other"));
+    }
+
+    /** "Unlock here" on the waiting page takes the turn over, so the other pages wait for this one. */
+    @Test
+    void anUnlockStartedByHandHasTheTurn() throws Exception {
+        SecurityContextHolder.setContext(new SecurityContextImpl(SsoSessions.publicSignIn("jake", "admin")));
+        MockHttpServletRequest request = viaStaff(get("", "/pressroom-ui/sso/start", "/pressroom-ui/app/"));
+        staffFilter(SsoTestRegistrations.both(), true).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        assertFalse(UnlockTurn.take(request.getSession(), Instant.now(), "/other"));
+    }
 }

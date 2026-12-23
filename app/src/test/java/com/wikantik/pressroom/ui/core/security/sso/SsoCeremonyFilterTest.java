@@ -437,4 +437,33 @@ class SsoCeremonyFilterTest {
         verify(identities, atLeastOnce()).add("u2", ReaderClaims.GOOGLE_ISSUER, "g2");
         assertSame(byPassword, SecurityContextHolder.getContext().getAuthentication());
     }
+
+    // ------------------------------------------------------------------ whose turn it is
+
+    /** Unlocked or refused, the round trip is over and the pages that wait may go on. */
+    @Test
+    void aFinishedUnlockEndsItsTurn() throws Exception {
+        UnlockTurn.take(session, Instant.now(), "/other");
+        throughTheRealm(aConnectedAdministrator(), new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/"));
+        assertEquals("/pressroom-ui/app/", response.getRedirectedUrl());
+        assertTrue(UnlockTurn.take(session, Instant.now(), "/other"), "the turn is free again");
+
+        started(SsoCeremony.Kind.UNLOCK);
+        filter(true).doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), new MockHttpServletResponse(), chain);
+        assertTrue(UnlockTurn.take(session, Instant.now(), "/other"), "and after a refusal");
+    }
+
+    /** Overtaken by another tab, whose unlock will open this page too. */
+    @Test
+    void aStrayCallbackWaitsForTheUnlockUnderWay() throws Exception {
+        aConnectedAdministrator();
+        UnlockTurn.take(session, Instant.now(), "/other");
+        session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE,
+                new SsoCeremony(SsoCeremony.Kind.UNLOCK, NAME, "/pressroom-ui/app/").sentWith("another"));
+        filter(true).doFilter(callback(SsoPaths.STAFF_CALLBACK, SsoSettings.STAFF_ID), response, chain);
+
+        assertEquals("/pressroom-ui/admin-locked.rol?reason=waiting&return=%2Fpressroom-ui%2Fapp%2F",
+                response.getRedirectedUrl());
+        assertFalse(UnlockTurn.take(session, Instant.now(), "/other"), "the other tab's turn stays");
+    }
 }

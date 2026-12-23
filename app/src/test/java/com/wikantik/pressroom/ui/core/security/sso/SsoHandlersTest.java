@@ -36,11 +36,13 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 /** Spec flow step 6, "Errors", "Logging" and criterion 32. */
 class SsoHandlersTest {
@@ -366,5 +368,62 @@ class SsoHandlersTest {
         new SsoFailureHandler(provider).onAuthenticationFailure(callback("", null),
                 new MockHttpServletResponse(), new BadCredentialsException("x"));
         verify(provider, never()).getWeblogger();
+    }
+
+    // ------------------------------------------------------------- a sign-in overtaken by another tab's
+
+    private static final OAuth2AuthenticationException NO_REQUEST =
+            new OAuth2AuthenticationException(new OAuth2Error("authorization_request_not_found"));
+
+    private String failed(MockHttpServletRequest req, OAuth2AuthenticationException why) throws Exception {
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        new SsoFailureHandler(provider).onAuthenticationFailure(req, res, why);
+        return res.getRedirectedUrl();
+    }
+
+    /** Two tabs, or the Back button: the provider knows who it is by now, so asking again needs nobody. Once. */
+    @Test
+    void anAnswerToARequestNoLongerHeldStartsOnceMore() throws Exception {
+        MockHttpServletRequest req = callback("/pressroom", "/pressroom/blog/?a=1&b=2");
+        req.setParameter("code", "c");
+
+        assertEquals("/pressroom/pressroom-ui/sso/start?return=%2Fpressroom%2Fblog%2F%3Fa%3D1%26b%3D2",
+                failed(req, NO_REQUEST));
+        assertEquals("/pressroom/pressroom-ui/login.rol?sso=failed", failed(req, NO_REQUEST));
+
+        // The login page has stopped it, so what the person starts from there is a first time again.
+        assertEquals("/pressroom/pressroom-ui/sso/start?return=%2Fpressroom%2Fblog%2F%3Fa%3D1%26b%3D2",
+                failed(req, NO_REQUEST));
+
+        // A sign-in that works makes the next mishap a first one again.
+        new SsoSuccessHandler(provider, sessions).onAuthenticationSuccess(req, new MockHttpServletResponse(),
+                reader("reader-abcdefghij", false));
+        assertEquals("/pressroom/pressroom-ui/sso/start?return=%2Fpressroom%2F", failed(req, NO_REQUEST));
+    }
+
+    /** Whoever is signed in stays so: another sign-in could be a lesser one than theirs. */
+    @Test
+    void somebodySignedInIsSentOnInstead() throws Exception {
+        MockHttpServletRequest req = callback("/pressroom", null);
+        req.setParameter("code", "c");
+        req.getSession().setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(new TestingAuthenticationToken("jake", null, "admin")));
+
+        assertEquals("/pressroom/", failed(req, NO_REQUEST));
+    }
+
+    /** Without a session there is nothing to remember the first try by, so a browser that keeps no cookie would go round. */
+    @Test
+    void withoutASessionACodeOrThatReasonItFails() throws Exception {
+        MockHttpServletRequest noSession = new MockHttpServletRequest("GET", "/pressroom-ui/sso/callback");
+        noSession.setParameter("code", "c");
+        assertEquals("/pressroom-ui/login.rol?sso=failed", failed(noSession, NO_REQUEST));
+
+        assertEquals("/pressroom-ui/login.rol?sso=failed", failed(callback("", null), NO_REQUEST));
+
+        MockHttpServletRequest other = callback("", null);
+        other.setParameter("code", "c");
+        assertEquals("/pressroom-ui/login.rol?sso=failed", failed(other,
+                new OAuth2AuthenticationException(new OAuth2Error("invalid_token_response"))));
     }
 }

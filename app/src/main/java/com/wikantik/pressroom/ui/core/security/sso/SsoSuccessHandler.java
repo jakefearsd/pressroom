@@ -57,6 +57,7 @@ public class SsoSuccessHandler implements AuthenticationSuccessHandler {
                 SsoUnlock.forget(session);
                 Object stored = session.getAttribute(ReturnPaths.SESSION_ATTRIBUTE);
                 session.removeAttribute(ReturnPaths.SESSION_ATTRIBUTE);
+                session.removeAttribute(SsoFailureHandler.STARTED_OVER);
                 if (isOverAlready(session, authentication)) {
                     StoredSignIn.end(session);
                     SecurityContextHolder.clearContext();

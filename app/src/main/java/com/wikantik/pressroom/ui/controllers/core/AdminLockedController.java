@@ -24,6 +24,7 @@ import com.wikantik.pressroom.ui.core.security.sso.SessionRights;
 import com.wikantik.pressroom.ui.core.security.sso.SsoPaths;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Set;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -33,13 +34,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Where an unlock that did not happen ends: says why the admin area stayed locked, and offers to try
- * again or to use the password. It decides nothing and never redirects, which is what keeps a refused
- * unlock from going round in a loop. Anyone may read it, signed in or not.
+ * again or to use the password. It decides nothing, and stays where it is, which is what keeps a refused
+ * unlock from going round in a loop; only while another page of the browser is unlocking does it look again by itself. Anyone may read it, signed in or not.
  */
 @Controller
 @RequestMapping("/pressroom-ui")
 public class AdminLockedController extends BaseController {
 
+    private static final Set<String> REASONS = Set.of(SsoPaths.LOCKED_NOT_CONNECTED, SsoPaths.ERROR_UNAVAILABLE,
+            SsoPaths.LOCKED_WAITING);
+    private static final int LOOK_AGAIN_SECONDS = 2;
     private static final String ADMIN_HOME = "/pressroom-ui/app/";
 
     @Override
@@ -53,7 +57,7 @@ public class AdminLockedController extends BaseController {
     }
 
     /**
-     * @param reason     {@code not_connected}, {@code unavailable} or {@code refused}; anything else is refused
+     * @param reason     {@code not_connected}, {@code unavailable}, {@code waiting} or {@code refused}; anything else is refused
      * @param returnPath the admin page that was asked for
      */
     @GetMapping("/admin-locked.rol")
@@ -69,8 +73,14 @@ public class AdminLockedController extends BaseController {
             // Nothing usable was asked for, and the site's front page needs no unlock.
             back = contextPath + ADMIN_HOME;
         }
-        model.addAttribute("lockedReason", SsoPaths.LOCKED_NOT_CONNECTED.equals(reason)
-                || SsoPaths.ERROR_UNAVAILABLE.equals(reason) ? reason : SsoPaths.ERROR_REFUSED);
+        model.addAttribute("lockedReason", reason != null && REASONS.contains(reason) ? reason : SsoPaths.ERROR_REFUSED);
+        if (SsoPaths.LOCKED_WAITING.equals(reason)) {
+            // Not a loop: the page is let through, starts an unlock of its own once the other's turn is over, or
+            // comes back here for another reason.
+            response.setHeader("Refresh", LOOK_AGAIN_SECONDS + ";url=" + back);
+            model.addAttribute("pageTitle", "adminLocked.waitingTitle");
+            model.addAttribute("unlockHereUrl", SsoPaths.staffStart(contextPath, back));
+        }
         // The page itself, not the staff sign-in: a limited session is sent on to its unlock from there, and
         // one that another tab has unlocked since must not have its sign-in replaced.
         model.addAttribute("tryAgainUrl", back);

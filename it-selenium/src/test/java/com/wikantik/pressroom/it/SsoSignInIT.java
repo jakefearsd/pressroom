@@ -341,6 +341,9 @@ class SsoSignInIT extends PressroomIT {
     @Test
     void forgedStateAndGarbageCodeFailClosed() throws Exception {
         startSignIn();
+        // Once it may be another tab that has overtaken this one, so the provider is asked again.
+        openPath(CALLBACK + "?code=x&state=forged");
+        assertTrue(WebDriverRunner.url().contains("/protocol/openid-connect/auth"), WebDriverRunner.url());
         openPath(CALLBACK + "?code=x&state=forged");
         assertLoginPageSays("failed", FAILED_TEXT);
         assertSentToLogIn(sessionCookie(), "a forged state signed someone in");

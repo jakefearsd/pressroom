@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import com.wikantik.pressroom.ui.restapi.FieldErrors;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,10 +70,17 @@ public class MeSignInsApi {
             + "sign-in, once and within minutes (session only).")
     @ApiResponse(responseCode = "204", description = "Done; no body. Go to /pressroom-ui/sso/start?connect=1 next.")
     @PostMapping
-    public ResponseEntity<Void> connect(HttpServletRequest request) throws WebloggerException {
+    public ResponseEntity<Void> connect(HttpServletRequest request,
+            @RequestBody(required = false) MetaDtos.SignInConnect body) throws WebloggerException {
         User user = requireUser(request);
         if (!signedInWithPassword()) {
             throw ApiException.problem(ProblemCode.SIGN_IN_PASSWORD_REQUIRED);
+        }
+        // Connecting outlasts this session and every change of the password, so the session alone is not enough.
+        if (!CurrentPassword.matches(request, user, body == null ? null : body.currentPassword())) {
+            FieldErrors errors = new FieldErrors();
+            errors.add("currentPassword", ProblemCode.PROFILE_CURRENT_PASSWORD_WRONG);
+            errors.throwIfAny();
         }
         if (!connections.permit(user, request.getSession(false))) {
             throw ApiException.problem(ProblemCode.SIGN_IN_NOT_FOUND);

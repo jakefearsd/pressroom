@@ -263,6 +263,9 @@ class SsoLoginWiringTest {
         MockHttpSession session = new MockHttpSession();
         authorize(session);
         onMvc.perform(get("/pressroom-ui/sso/callback").session(session).param("code", "c").param("state", "forged"))
+                .andExpect(redirectedUrl("/pressroom-ui/sso/start?return=%2F"))
+                .andExpect(unauthenticated());
+        onMvc.perform(get("/pressroom-ui/sso/callback").session(session).param("code", "c").param("state", "forged"))
                 .andExpect(redirectedUrl("/pressroom-ui/login.rol?sso=failed"))
                 .andExpect(unauthenticated());
     }
@@ -382,6 +385,7 @@ class SsoLoginWiringTest {
             MockHttpSession failed = new MockHttpSession();
             results.add(startOnTheAbsoluteUrlsHost(failed));
             results.add(authorizeStep(failed));
+            failed.setAttribute("pressroom.sso.startedOver", true);
             results.add(onMvc.perform(get("/pressroom-ui/sso/callback").session(failed)
                             .param("code", "c").param("state", "forged"))
                     .andExpect(redirectedUrl("/pressroom-ui/login.rol?sso=failed"))

@@ -36,6 +36,9 @@ function profileProblem(error: unknown, t: Translate): unknown {
   if (error.code === 'profile.currentPasswordWrong') {
     return new ApiError(error.status, error.code, '', [{ field: 'currentPassword', message: t('yourProfile.error.currentPassword') }]);
   }
+  if (error.code === 'request.throttled') {
+    return new ApiError(error.status, error.code, t('yourProfile.error.tooManyAttempts'), []);
+  }
   return error.code === 'user.ssoBound'
     ? new ApiError(error.status, error.code, t('userSettings.error.ssoPassword'), error.fieldErrors) : inPersonWords(error, t);
 }

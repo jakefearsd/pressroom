@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -143,11 +144,13 @@ public class SsoStartFilter extends OncePerRequestFilter {
             }
             String elsewhere = notHere(request, returnPath, ceremony);
             if (elsewhere != null) {
+                endTurn(request);
                 response.sendRedirect(elsewhere);
                 return;
             }
             HttpSession session = request.getSession();
             if (staff) {
+                UnlockTurn.begin(session, Instant.now(), returnPath);
                 session.setAttribute(SsoCeremony.SESSION_ATTRIBUTE, ceremony);
             } else {
                 // An abandoned ceremony must not claim the public callback that follows.
@@ -157,6 +160,14 @@ public class SsoStartFilter extends OncePerRequestFilter {
             response.sendRedirect(contextPath + SsoPaths.AUTHORIZE_BASE + "/" + registrationId(ceremony));
         } finally {
             PersistenceSession.release(webloggerProvider);
+        }
+    }
+
+    /** Nothing starts here: a page that waits for this one tries for itself. */
+    private static void endTurn(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            UnlockTurn.end(session);
         }
     }
 

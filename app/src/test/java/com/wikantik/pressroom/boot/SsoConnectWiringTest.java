@@ -32,6 +32,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -928,7 +929,9 @@ class SsoConnectWiringTest {
 
     private MockHttpServletResponse askToConnect(boolean withToken) throws Exception {
         org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder ask =
-                post(URI.create(HOST + "/api/v1/me/sign-ins")).servletPath("/api").session(session);
+                post(URI.create(HOST + "/api/v1/me/sign-ins")).servletPath("/api").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + TestUtils.TEST_PASSWORD + "\"}");
         if (withToken) {
             String token = csrfToken();
             MockHttpServletRequest page = new MockHttpServletRequest();
@@ -936,7 +939,13 @@ class SsoConnectWiringTest {
                     () -> new DefaultCsrfToken(SecurityConfig.CSRF_HEADER_NAME, "_csrf", token));
             ask.header(SecurityConfig.CSRF_HEADER_NAME, ((CsrfToken) page.getAttribute("_csrf")).getToken());
         }
-        return mvc.perform(ask).andReturn().getResponse();
+        PasswordEncoder previous = PressroomContext.getPasswordEncoder();
+        PressroomContext.setPasswordEncoder(context.getBean(PasswordEncoder.class));
+        try {
+            return mvc.perform(ask).andReturn().getResponse();
+        } finally {
+            PressroomContext.setPasswordEncoder(previous);
+        }
     }
 
     private String callback(String realm, MvcResult authorize) throws Exception {

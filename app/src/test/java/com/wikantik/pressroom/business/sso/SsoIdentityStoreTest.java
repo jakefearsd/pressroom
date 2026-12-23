@@ -110,6 +110,9 @@ class SsoIdentityStoreTest {
 
         store.remove(ada.getId(), ISSUER);
         TestUtils.endSession(true);
+        // The row is dated by the millisecond in which its transaction starts, which is the next statement. A person's
+        // reconnecting takes a trip through the realm; this does not.
+        Thread.sleep(5);
         assertEquals(Optional.empty(), store.connectedAt(ada.getId(), ISSUER, sub));
         store.add(ada.getId(), ISSUER, sub);
         TestUtils.endSession(true);

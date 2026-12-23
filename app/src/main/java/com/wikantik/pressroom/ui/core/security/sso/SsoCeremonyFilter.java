@@ -177,6 +177,7 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         }
         requests.removeAuthorizationRequest(request, response);
         session.removeAttribute(SsoCeremony.SESSION_ATTRIBUTE);
+        UnlockTurn.end(session);
         try {
             return finish(ceremony, sent, request, response);
         } catch (ReaderSignInRefused | WebloggerException | RuntimeException ex) {
@@ -340,9 +341,13 @@ public class SsoCeremonyFilter extends OncePerRequestFilter {
         if (signedIn == null) {
             return SsoPaths.loginError(contextPath, SsoPaths.ERROR_FAILED);
         }
-        return SessionRights.isLimited(rights.effectiveUnreleased(signedIn, request.getSession(false)))
-                ? SsoPaths.locked(contextPath, SsoPaths.ERROR_REFUSED, ceremony == null ? root : ceremony.returnPath())
-                : root;
+        HttpSession session = request.getSession(false);
+        String back = ceremony == null ? root : ceremony.returnPath();
+        if (!SessionRights.isLimited(rights.effectiveUnreleased(signedIn, session))) {
+            return root;
+        }
+        boolean overtaken = session != null && UnlockTurn.underWay(session, clock.instant());
+        return SsoPaths.locked(contextPath, overtaken ? SsoPaths.LOCKED_WAITING : SsoPaths.ERROR_REFUSED, back);
     }
 
     /** Whether this is about connecting: by the ceremony, or by a request that outlived its own. */

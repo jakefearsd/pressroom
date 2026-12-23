@@ -43,6 +43,10 @@
     </c:url>
     <a class="sso-continue" id="ssoSignIn" href="${fn:escapeXml(ssoStartUrl)}"
        data-umami-event="sign-in" data-umami-event-via="login-page">${ssoMark}<span><spring:message code="login.reader.continueWith" arguments="${ssoLabelArgs}"/></span></a>
+    <%-- Refused, the browser is still signed in at the provider as that person; signing out ends it there. --%>
+    <c:if test="${ssoOtherAccount}">
+    <p class="mt-3"><a id="ssoOtherAccount" href="<c:url value='/pressroom-ui/logout.rol'/>"><spring:message code="login.sso.otherAccount"/></a></p>
+    </c:if>
     <details id="authorSignIn" class="author-sign-in"<c:if test="${authorSignInOpen}"> open</c:if>>
         <summary><spring:message code="login.reader.authorSignIn"/></summary>
 </c:if>

@@ -45,6 +45,8 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import static com.codeborne.selenide.Condition.disabled;
+import static com.codeborne.selenide.Condition.disappear;
 import static com.codeborne.selenide.Condition.exactText;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
@@ -148,6 +150,8 @@ class TwoRealmSignInIT extends PressroomIT {
         signInAs("tr_merge", ADMIN_PASSWORD);
         openPath(PROFILE);
         $("#connectSignIn").shouldBe(visible).shouldHave(exactText("Connect staff sign-in"));
+        $("#connectSignIn").shouldBe(disabled);
+        $("#signInPassword").setValue(ADMIN_PASSWORD);
         awaitNewPageAfter(() -> $("#connectSignIn").click());
         google.confirmPassword("merge-it");
 
@@ -343,6 +347,8 @@ class TwoRealmSignInIT extends PressroomIT {
 
         inAnotherTab(() -> {
             openPath(PROFILE);
+            $("#adminLockedHere").shouldBe(visible);
+            clickAndAwaitNewPage($("#adminLockedHere"));
             google.signIn("owner-it", KeycloakLoginPage.passwordOf("owner-it"));
             assertOn(PROFILE);
         });
@@ -355,6 +361,27 @@ class TwoRealmSignInIT extends PressroomIT {
         assertEquals(contextPath() + "/", currentPath(), "the overtaken unlock ended at " + WebDriverRunner.url());
         assertEquals(ADMINISTRATOR, menu(unlocked), "the overtaken unlock spoiled the other");
         assertEquals(unlocked, sessionCookie());
+    }
+
+    /** A browser that opens its tabs again: one asks who is there, and the other opens by itself after it. */
+    @Test
+    void aSecondAdminTabWaitsAndOpensByItself() throws Exception {
+        signInWithKeycloak("owner-it", contextPath() + "/");
+        forgetRealm(GOOGLE);
+        openPath(PROFILE);
+        assertAtGoogle();
+
+        inAnotherTab(() -> {
+            openPath(ADMIN_PAGE);
+            $("#adminLockedHere").shouldBe(visible);
+            Selenide.switchTo().window(0);
+            google.signIn("owner-it", KeycloakLoginPage.passwordOf("owner-it"));
+            assertOn(PROFILE);
+            Selenide.switchTo().window(1);
+            $("#adminLockedHere").should(disappear);
+            assertOn(ADMIN_PAGE);
+        });
+        assertEquals(ADMINISTRATOR, menu(sessionCookie()));
     }
 
     // ---------------------------------------------------------- criterion 15

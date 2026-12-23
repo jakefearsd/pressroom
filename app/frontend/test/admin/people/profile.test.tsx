@@ -146,6 +146,17 @@ describe('Profile', () => {
     expect(seen.filter((s) => s.method !== 'GET')).toEqual([]);
   });
 
+  it('says to wait when the current password was guessed too often', async () => {
+    const user = userEvent.setup({ delay: null });
+    server.use(http.put(`${API}/me/password`, () => problem(429, 'request.throttled', 'Server words.')));
+    renderPeople('/profile', editorBoot);
+    await user.type(await screen.findByLabelText('Current password'), 'nope');
+    await user.type(screen.getByLabelText('Password'), 'newpassword1');
+    await user.type(screen.getByLabelText('Confirm password'), 'newpassword1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Too many attempts. Wait a few minutes, then try again.')).toBeVisible();
+  });
+
   it('shows a wrong current password on its field in the JSP wording, and saves no other field', async () => {
     const user = userEvent.setup({ delay: null });
     server.use(

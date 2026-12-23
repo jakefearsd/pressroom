@@ -233,6 +233,13 @@ public final class MetaDtos {
             String newPassword) {
     }
 
+    /** What connecting a sign-in takes. */
+    public record SignInConnect(
+            @Schema(description = "The account's current password: a signed-in session alone must not be enough "
+                    + "to give someone a way in of their own. Required.")
+            String currentPassword) {
+    }
+
     /** The caller's own account, read-only; no password, hash or token. */
     public record ProfileView(
             @Schema(description = "The account's user name.", requiredMode = Schema.RequiredMode.REQUIRED)

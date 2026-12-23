@@ -1172,26 +1172,30 @@ signs in with the password: Google would give them a new reader account.
 Before it, jakemon's alert `BackofficeKeycloakDown` becomes critical. From here on,
 Keycloak being down closes the staff sign-in.
 
-1. Run `keycloak-products.py` in the suite. Give each administrator an account in
-   `internal` with the email address of their Google account.
-2. **Replace Keycloak's temporary bootstrap administrator** with a permanent one
+1. In the suite, keep the output of `keycloak-products.py --check` and back up
+   Keycloak's database. Then run `keycloak-products.py`, and `--check` once more: it
+   must end without a WRONG.
+2. Give each administrator an account in `internal` with the email address of their
+   Google account. **One Google account unlocks one Pressroom account.** A person with
+   two administrator accounts connects one of them; the other goes on with its
+   password, or needs a Google account and an `internal` account of its own.
+3. **Replace Keycloak's temporary bootstrap administrator** with a permanent one
    that has two-factor. From this step on, whoever administers Keycloak can let
    themselves into the admin area. Run the script first, because it signs in as
    the temporary one.
-3. Set the three `PRESSROOM_SSO_INTERNAL_OIDC_*` variables and run `./deploy.sh`.
-4. **Check the start:** the log has "OIDC discovery reachable" twice, and the login
+4. Set the three `PRESSROOM_SSO_INTERNAL_OIDC_*` variables and run `./deploy.sh`.
+5. **Check the start:** the log has "OIDC discovery reachable" twice, and the login
    page shows "Staff sign-in".
-5. **Connect once with a real Google account.** Sign in with the password, open
-   Profile, and connect the staff sign-in. This is a trial as well as a step.
-   Connecting asks for a fresh sign-in (`prompt=login`), and Keycloak 26.8.4 passes
-   that on to Google. Google does not document it, and how it reacts is
-   **untested**. If Google refuses, set `prompt` to `select_account` on the Google
-   provider of that realm in Keycloak, and connect again. Step 2 is not done
-   before this has worked.
-6. **Check the unlock:** sign out. Sign in with the Google button and read a page.
+6. **Check that Keycloak reaches Pressroom**, with the `curl` line above, from the
+   Keycloak host. Only 400 is right.
+7. **Connect once with a real Google account.** Sign in with the password, open
+   Profile, type the password again and connect the staff sign-in. Google asks which
+   account to use. This is a trial as well as a step: everything else was rehearsed
+   with a stand-in for Google. Step 2 is not done before it has worked.
+8. **Check the unlock:** sign out. Sign in with the Google button and read a page.
    Open an admin page: it goes through the staff realm and comes back to that
    page.
-7. **Check signing out:** sign out in Pressroom. "Staff sign-in" then goes to
+9. **Check signing out:** sign out in Pressroom. "Staff sign-in" then goes to
    Google again. Then unlock once more, and sign out on the realm's own account
    page, `<Keycloak>/realms/internal/account/`. The next admin page asks for the
    unlock again, and the log says "Signed out at the staff realm".
@@ -1232,7 +1236,8 @@ which fills it in.
 3. Set the public variables as in the table and run `./deploy.sh`. Readers who were
    signed in sign in again.
 4. **Check the account:** a reader from before the switch signs in, goes straight
-   to Google, and finds the same name, comments and saves. A person new to the site
+   to Google, which asks which account to use, and finds the same name, comments and
+   saves. A person new to the site
    gets one new account.
 5. **Connect once with a real Google account here too**, from an author's Profile
    (an account with a password that is not an administrator). It is the same trial
