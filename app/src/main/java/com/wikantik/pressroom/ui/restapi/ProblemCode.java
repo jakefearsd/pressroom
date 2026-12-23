@@ -571,6 +571,10 @@ public enum ProblemCode {
     MEMBER_SELF_CHANGE("member.selfChange", ProblemType.CONFLICT, 0),
     /** The change would leave the weblog with no admin. */
     MEMBER_LAST_ADMIN("member.lastAdmin", ProblemType.CONFLICT, 0),
+    /** One of several changes would leave a weblog with no admin; {0} names every such weblog. */
+    MEMBER_LAST_ADMIN_OF("member.lastAdminOf", ProblemType.CONFLICT, 1),
+    /** An agent was asked to take weblogs over: it cannot sign in, so nobody could run them. */
+    MEMBER_AGENT_TAKES_OVER("member.agentTakesOver", ProblemType.INVALID_REQUEST, 0),
     /** No contact-form message has this id in the weblog. */
     SUBMISSION_NOT_FOUND("submission.notFound", ProblemType.NOT_FOUND, 0),
     /** No agent account has this user name (a person's account is not one). */

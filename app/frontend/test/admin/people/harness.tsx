@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { appRoutes } from '../../../src/admin/router';
 import { peopleRoutes } from '../../../src/admin/screens/people/routes';
+import type { AccountOverview } from '../../../src/admin/api/peopleQueries';
 import type { Bootstrap } from '../../../src/admin/bootstrap';
 import { adminBoot, editorBoot, renderInApp, renderRoutes } from '../support';
 
@@ -20,6 +21,16 @@ export interface Call {
 }
 
 export const calls: Call[] = [];
+
+/** An account as the overview read gives it: an enabled author with a password, changed as the test needs. */
+export function account(userName: string, change: Partial<AccountOverview> = {}): AccountOverview {
+  return { userName, screenName: userName, fullName: userName, emailAddress: `${userName}@example.com`, kind: 'PERSON', enabled: true,
+    siteAdmin: false, writer: true, password: true, publicSignIn: false, staffSignIn: false,
+    created: '2026-01-02T03:04:00Z', weblogs: [], tokens: [], ...change };
+}
+
+/** The overview read's answer for these accounts. */
+export const overview = (items: AccountOverview[]) => ({ items, publicSignInLabel: 'Google', staffSignInConfigured: false });
 
 export interface World {
   permission: string;
@@ -50,6 +61,7 @@ export const server = setupServer(
   http.get(`${API}/meta`, () => HttpResponse.json({
     version: '1.2.3', siteUrl: 'https://blog.example.com', features: world.features, limits: {}
   })),
+  http.get(`${API}/admin/accounts`, () => HttpResponse.json(overview([]))),
   http.get(`${API}/me/weblogs`, () => HttpResponse.json({ weblogs: [] })),
   http.get(`${API}/weblogs/:handle`, () => HttpResponse.json(world.weblog))
 );

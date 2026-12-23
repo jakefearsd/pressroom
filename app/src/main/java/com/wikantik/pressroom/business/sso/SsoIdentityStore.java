@@ -11,8 +11,12 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -28,6 +32,7 @@ public class SsoIdentityStore {
             "SELECT user_id FROM pressroom_sso_identity WHERE issuer = ?1 AND subject = ?2";
     private static final String OF = "SELECT issuer, subject FROM pressroom_sso_identity"
             + " WHERE user_id = ?1 ORDER BY issuer, subject";
+    private static final String ISSUERS = "SELECT DISTINCT user_id, issuer FROM pressroom_sso_identity";
     /** To the millisecond the column holds. A row deleted and added again has another. */
     private static final String CONNECTED_AT = "SELECT CAST(extract(epoch FROM created) * 1000 AS bigint)"
             + " FROM pressroom_sso_identity WHERE user_id = ?1 AND issuer = ?2 AND subject = ?3";
@@ -61,6 +66,16 @@ public class SsoIdentityStore {
     public Optional<String> findUserId(String issuer, String subject) throws WebloggerException {
         return rows(query(FIND).setParameter(1, issuer).setParameter(2, subject)).stream()
                 .findFirst().map(String.class::cast);
+    }
+
+    /** The providers each account holds an identity at, by account id, in one read. An account with none is absent. */
+    public Map<String, Set<String>> issuersByAccount() throws WebloggerException {
+        Map<String, Set<String>> issuers = new HashMap<>();
+        for (Object row : rows(query(ISSUERS))) {
+            Object[] columns = (Object[]) row;
+            issuers.computeIfAbsent((String) columns[0], id -> new HashSet<>()).add((String) columns[1]);
+        }
+        return issuers;
     }
 
     /** The account's identities, ordered by issuer then subject. */

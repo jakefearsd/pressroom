@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
@@ -566,6 +567,19 @@ public class JPAUserManagerImpl implements UserManager {
                 WeblogPermission.class);
         q.setParameter(1, weblog.getHandle());
         return q.getResultList();
+    }
+
+    @Override
+    public Map<String, List<WeblogPermission>> getMembershipsByUserName() throws WebloggerException {
+        return strategy.getNamedQuery("WeblogPermission.getAll", WeblogPermission.class).getResultList().stream()
+                .collect(Collectors.groupingBy(WeblogPermission::getUserName));
+    }
+
+    @Override
+    public Map<String, List<String>> getRolesByUserName() throws WebloggerException {
+        return strategy.getNamedQuery("UserRole.getAll", UserRole.class).getResultList().stream()
+                .collect(Collectors.groupingBy(UserRole::getUserName,
+                        Collectors.mapping(UserRole::getRole, Collectors.toList())));
     }
 
     @Override

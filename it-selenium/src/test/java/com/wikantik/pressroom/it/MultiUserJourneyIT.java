@@ -29,6 +29,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import static com.codeborne.selenide.Condition.checked;
 import static com.codeborne.selenide.Condition.disappear;
 import static com.codeborne.selenide.Condition.exist;
+import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.value;
 import static com.codeborne.selenide.Condition.visible;
 import static com.codeborne.selenide.Selenide.$;
@@ -190,6 +191,59 @@ class MultiUserJourneyIT extends PressroomIT {
         assertTrue(url.endsWith("/weblogs/" + blogB + "/entries"),
                 "choosing Blog B from the switcher must land on its entries list, the screen it was on: " + url);
 
+        logout();
+    }
+
+    /**
+     * An administrator puts several people's weblogs in one person's hands from Admin &rarr; Users, without opening any
+     * of them: the question names every change, the new administrator can work in the weblogs at once, and whoever was
+     * taken off cannot any more.
+     */
+    @Test
+    void anAdminGathersWeblogsUnderOnePersonInOneStep() {
+        String suffix = Long.toString(System.nanoTime(), 36);
+        String dora = "dora" + suffix;
+        String emil = "emil" + suffix;
+        String doraBlog = "dorablog" + suffix;
+        String emilBlog = "emilblog" + suffix;
+
+        loginAsAdmin();
+        createUser(dora, "Dora " + suffix);
+        createUser(emil, "Emil " + suffix);
+        logout();
+        signInAs(dora, PASSWORD);
+        createWeblog(doraBlog, "Dora's Blog " + suffix);
+        logout();
+        signInAs(emil, PASSWORD);
+        createWeblog(emilBlog, "Emil's Blog " + suffix);
+        logout();
+
+        loginAsAdmin();
+        openPath("/pressroom-ui/app/admin/users?view=weblogs&account=" + dora);
+        $("#handoverAccount").should(visible).shouldHave(value(dora));
+        $("tr[data-weblog='" + doraBlog + "'] input").click();
+        $("tr[data-weblog='" + emilBlog + "'] input").click();
+        $("#handoverOthers").selectOptionByValue("REMOVE");
+        $("#handoverButton").click();
+        $("div[role='dialog']").shouldHave(text(dora + " becomes an administrator of: " + emilBlog))
+                .shouldHave(text(emil + " is taken off: " + emilBlog));
+        confirmReactDialog();
+        $("#messages").shouldHave(text(dora));
+        // The administrators' cell: the weblog's own name and handle hold the other person's name too.
+        $("tr[data-weblog='" + emilBlog + "'] td:nth-child(3)").shouldHave(text(dora)).shouldNotHave(text(emil));
+        logout();
+
+        signInAs(dora, PASSWORD);
+        openPath(AdminApp.entries(emilBlog));
+        $("#entries-list-marker").should(exist);
+        $("#weblogSwitcher").should(exist);
+        logout();
+
+        signInAs(emil, PASSWORD);
+        BrowserHealth.current().expectRefusal("/weblogs/" + emilBlog);
+        openPath(AdminApp.entries(emilBlog));
+        BrowserHealth.current().settle();
+        assertTrue($$("#entries-list-marker").isEmpty(), "Emil still works in the weblog they were taken off");
         logout();
     }
 

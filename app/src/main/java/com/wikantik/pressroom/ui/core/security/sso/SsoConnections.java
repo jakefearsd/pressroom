@@ -15,7 +15,12 @@ import com.wikantik.pressroom.ui.restapi.auth.Caller;
 import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -209,6 +214,30 @@ public class SsoConnections {
         String issuer = settings(kind).issuer();
         return issuer.equals(account.getSsoIssuer())
                 || identities.get().of(account.getId()).stream().anyMatch(row -> row.issuer().equals(issuer));
+    }
+
+    /**
+     * The sign-ins each of these accounts holds, by account id, in one read. An identity from Google counts as the
+     * public one whichever provider that is today: a realm that took over from Google finds the account by it.
+     */
+    public Map<String, Set<Kind>> connectedKinds(Collection<User> accounts) throws WebloggerException {
+        Map<String, Set<String>> rows = identities.get().issuersByAccount();
+        Map<String, Set<Kind>> kinds = new HashMap<>();
+        for (User account : accounts) {
+            Set<String> issuers = new HashSet<>(rows.getOrDefault(account.getId(), Set.of()));
+            if (account.getSsoIssuer() != null) {
+                issuers.add(account.getSsoIssuer());
+            }
+            Set<Kind> held = EnumSet.noneOf(Kind.class);
+            if (issuers.contains(open.issuer()) || issuers.contains(ReaderClaims.GOOGLE_ISSUER)) {
+                held.add(Kind.PUBLIC);
+            }
+            if (staff.enabled() && issuers.contains(staff.issuer())) {
+                held.add(Kind.STAFF);
+            }
+            kinds.put(account.getId(), held);
+        }
+        return kinds;
     }
 
     /** What people call that sign-in's provider; null for the staff one, which the screen names itself. */

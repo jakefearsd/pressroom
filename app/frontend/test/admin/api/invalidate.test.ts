@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { QueryClient } from '@tanstack/react-query';
 import {
-  invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidatePages, invalidateRedirects, invalidateWeblogList, invalidateCategories, invalidateBusinesses, invalidateUsers
+  invalidateAgent, invalidateComments, invalidateCounts, invalidateEntries, invalidateMedia, invalidateMemberships, invalidatePages, invalidateRedirects, invalidateSiteTokens, invalidateWeblogList, invalidateCategories, invalidateBusinesses, invalidateUsers
 } from '../../../src/admin/api/invalidate';
 
 function spied() {
@@ -35,7 +35,15 @@ describe('cache invalidation helpers (spec 2.3)', () => {
     const { qc, keys } = spied();
     await invalidateBusinesses(qc);
     await invalidateUsers(qc);
-    expect(keys).toEqual([['admin', 'businesses'], ['weblogBusinesses'], ['users'], ['admin', 'accountCount']]);
+    expect(keys).toEqual([['admin', 'businesses'], ['weblogBusinesses'], ['accounts'], ['admin', 'accountCount']]);
+  });
+
+  it('memberships, agents and tokens also drop the accounts overview; memberships the caller\'s own weblogs too', async () => {
+    const { qc, keys } = spied();
+    await invalidateMemberships(qc);
+    await invalidateAgent(qc, 'bot');
+    await invalidateSiteTokens(qc);
+    expect(keys).toEqual([['userWeblogs'], ['accounts'], ['me'], ['agent', 'bot'], ['accounts'], ['siteTokens'], ['accounts']]);
   });
 
   it('the list of all weblogs is the one the site pickers read, and every blog\'s list of related-blog choices', async () => {

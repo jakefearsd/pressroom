@@ -211,6 +211,52 @@ public final class Memberships {
         AdminLog.record("membership.changed", actor, details(target, weblog) + " level=" + level);
     }
 
+    /**
+     * Brings {@code target}'s membership of {@code weblog} to {@code level}, or to none for {@link #REMOVE}, by
+     * whichever of {@link #grant}, {@link #change} and {@link #remove} that takes. The level it holds already
+     * changes, and records, nothing. The caller has judged the request, and flushes.
+     */
+    public static void bring(UserManager users, Weblog weblog, User actor, User target, String level)
+            throws WebloggerException {
+        WeblogPermission current = users.getWeblogPermission(weblog, target);
+        if (REMOVE.equals(level)) {
+            if (current != null) {
+                remove(users, weblog, actor, target);
+            }
+        } else if (current == null) {
+            grant(users, weblog, actor, target, level);
+        } else if (!level.equals(actionFor(strongestLevel(current)))) {
+            change(users, weblog, actor, target, level);
+        }
+    }
+
+    /**
+     * Makes {@code target} an administrator of {@code weblog} and brings every other administrator to
+     * {@code others}: a level, {@link #REMOVE}, or null to leave them. Members below administrator are not touched,
+     * and neither is a row whose account is gone. The caller flushes.
+     */
+    public static void takeOver(UserManager users, Weblog weblog, User actor, User target, String others)
+            throws WebloggerException {
+        bring(users, weblog, actor, target, WeblogPermission.ADMIN);
+        if (others == null) {
+            return;
+        }
+        // A copy: what is brought down below may be one of the rows read.
+        for (WeblogPermission permission : List.copyOf(users.getWeblogPermissions(weblog))) {
+            if (!permission.hasAction(WeblogPermission.ADMIN) || permission.getUserName().equals(target.getUserName())) {
+                continue;
+            }
+            User other = users.getUserByUserName(permission.getUserName(), null);
+            if (other != null) {
+                if (REMOVE.equals(others)) {
+                    remove(users, weblog, actor, other);
+                } else {
+                    change(users, weblog, actor, other, others);
+                }
+            }
+        }
+    }
+
     /** Removes {@code target}'s membership of {@code weblog} and records it. The caller flushes. */
     public static void remove(UserManager users, Weblog weblog, User actor, User target)
             throws WebloggerException {

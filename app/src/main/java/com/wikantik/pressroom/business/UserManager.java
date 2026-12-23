@@ -282,6 +282,15 @@ public interface UserManager {
             throws WebloggerException;
 
     /**
+     * Every account's weblog permissions by user name, in one query, for the
+     * accounts screen. An account that holds none is absent.
+     */
+    Map<String, List<WeblogPermission>> getMembershipsByUserName() throws WebloggerException;
+
+    /** Every account's roles by user name, in one query. An account that holds none is absent. */
+    Map<String, List<String>> getRolesByUserName() throws WebloggerException;
+
+    /**
      * The distinct screen names of every account holding a permission on any
      * weblog (a member of it, pending or not), in one query. The account page
      * refuses a reader's display name that matches one of these.

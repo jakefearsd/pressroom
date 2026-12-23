@@ -930,6 +930,12 @@ section + section > .section-head:first-child,
     color: var(--ink);
 }
 
+/* Bootstrap's own placeholder colour is for a white page: on the dark one it cannot be read. */
+.form-control::placeholder {
+    color: var(--ink-soft);
+    opacity: 1;
+}
+
 .editor-title::placeholder {
     color: var(--ink-soft);
     opacity: .5;
@@ -1958,6 +1964,42 @@ form + .row-action {
 .entry-meta {
     font-size: 12px;
     color: var(--ink-soft);
+}
+
+/* Users: the heading of one group of accounts (site administrators, authors, agents, readers), in the caps label's
+   face. It heads rows of the same table, so it keeps their plane when the pointer is on it. */
+table.pressroomtable > tbody > tr.account-group > th,
+table.pressroomtable > tbody > tr.account-group:hover > th {
+    padding-top: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    background: none;
+}
+
+/* What an administrator should look at, under the account or weblog it is about. */
+.account-note {
+    font-size: 12px;
+    color: var(--warn);
+}
+
+/* On a phone the date breaks before its time, so the last column stays in the window. */
+@media (max-width: 767.98px) {
+    #userListTable time.data {
+        white-space: normal;
+    }
+}
+
+/* An account's notes are a row of their own, the table's width on a phone too: no line between the two. */
+table.pressroomtable > tbody > tr.account-noted > td {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+table.pressroomtable > tbody > tr.account-noted + tr > td {
+    padding-top: 0;
 }
 
 /* "Pinned" on a pinned post's row: in words, a shade above the line it sits in. */

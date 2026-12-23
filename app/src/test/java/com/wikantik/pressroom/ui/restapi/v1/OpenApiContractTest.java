@@ -115,7 +115,8 @@ class OpenApiContractTest {
             "submissionsList", "submissionsDelete", "submissionsMarkRead", "weblogsDelete",
             "agentsList", "agentsCreate", "agentsGet", "agentsUpdate", "agentsMintToken", "agentsRevokeToken",
             "siteTokensList", "siteTokensRevoke", "meProfileUpdate", "mePasswordChange", "meSignInsGet", "meSignInsConnect", "meSignInsDelete",
-            "userWeblogsGrant", "userWeblogsChange", "userWeblogsRemove", "siteThemeGet", "siteThemeSet");
+            "userWeblogsChangeAll", "userWeblogsTakeOver", "accountsList",
+            "siteThemeGet", "siteThemeSet");
 
     /**
      * Request bodies the API defines as an open map of names to values, by

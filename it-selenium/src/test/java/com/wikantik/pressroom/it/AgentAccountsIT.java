@@ -58,10 +58,7 @@ class AgentAccountsIT extends PressroomIT {
         loginAsAdmin();
         createAgent(agent, false);
 
-        $("#userWeblogsAddHandle").selectOptionByValue(WEBLOG_HANDLE);
-        $("#userWeblogsAddLevel").selectOptionByValue("POST");
-        $("#userWeblogsAddButton").click();
-        $("#userWeblogsTable").shouldHave(text(WEBLOG_HANDLE));
+        setLevel("POST");
 
         String secret = mintOnThisPage("bootstrap", "POST", WEBLOG_HANDLE);
         String snippet = $("#mcpSnippet").getValue();
@@ -103,9 +100,7 @@ class AgentAccountsIT extends PressroomIT {
                 Map.of("name", "whoami", "arguments", Map.of()))).statusCode());
 
         // Leave the shared weblog as it was.
-        $("#userWeblogsTable button.btn-secondary:not([type='submit'])").click();
-        confirmReactDialog();
-        $("#userWeblogsTable").shouldNot(exist);
+        setLevel("NONE");
         logout();
     }
 
@@ -315,6 +310,15 @@ class AgentAccountsIT extends PressroomIT {
         }
         $("#agentCreateButton").click();
         $("#agentPage").should(exist);
+    }
+
+    /** Sets the agent's level on the shared weblog in the page's table and saves it. */
+    private void setLevel(String level) {
+        $("#level-" + WEBLOG_HANDLE).should(visible).selectOptionByValue(level);
+        $("#userWeblogsSave").click();
+        $$("#messages").findBy(text("Weblogs saved.")).should(exist);
+        BrowserHealth.current().settle();
+        $("#level-" + WEBLOG_HANDLE).shouldHave(com.codeborne.selenide.Condition.value(level));
     }
 
     private void openAgentPage(String userName) {

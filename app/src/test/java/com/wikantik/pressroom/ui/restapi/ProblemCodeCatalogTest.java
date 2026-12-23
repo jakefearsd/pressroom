@@ -321,7 +321,7 @@ class ProblemCodeCatalogTest {
                         "member.levelInvalid",
                         "member.groupBloggingOff",
                         "member.selfChange",
-                        "member.lastAdmin",
+                        "member.lastAdmin", "member.lastAdminOf", "member.agentTakesOver",
                         "submission.notFound",
                         "agent.notFound",
                         "password.tooShort",

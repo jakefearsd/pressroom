@@ -83,6 +83,7 @@ class SecurityDeclarationSnapshotTest {
             Map.entry("RelatedPostsApi", "user=true weblog=true weblogActions=[admin] globalActions=[] siteSpace=false"),
             Map.entry("SeoController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
             Map.entry("SiteDirectoryController", "user=false weblog=false weblogActions=[] globalActions=[] siteSpace=false"),
+            Map.entry("AccountsApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),
             Map.entry("SiteTokensApi", "user=true weblog=false weblogActions=[] globalActions=[admin] siteSpace=false"),
             Map.entry("StylesheetApi", "user=true weblog=true weblogActions=[admin] globalActions=[login] siteSpace=false"),
             Map.entry("SubmissionsApi", "user=true weblog=true weblogActions=[post] globalActions=[login] siteSpace=false"),

@@ -979,7 +979,8 @@ Whole-controller `@SessionOnly` (class level, plus `@AdminScoped`):
 `AgentsApi` (`/v1/admin/agents`: list, create, get, patch, mint and revoke tokens), `SiteTokensApi`
 (`/v1/admin/tokens`), `MeProfileApi` (`PATCH /v1/me/profile`, `PUT /v1/me/password`; no `@AdminScoped`, any signed-in
 caller), `MeSignInsApi` (`GET` and `POST /v1/me/sign-ins`, `DELETE /v1/me/sign-ins/{kind}`; no `@AdminScoped`, and it asks for
-itself that the session signed in with the password, which `@SessionOnly` does not) and `UserWeblogsApi` (`/v1/admin/users/{userName}/weblogs`, per method). The shared code is in
+itself that the session signed in with the password, which `@SessionOnly` does not), `UserWeblogsApi` (`/v1/admin/users/{userName}/weblogs`, per method) and `AccountsApi`
+(`/v1/admin/accounts`: it names every account's sign-ins and tokens). The shared code is in
 `ui.controllers`: `AgentAccounts` (name and notes rules, create, update, enable, with the audit lines), `TokenOps`
 (mint and revoke with `token.minted`/`token.revoked`), `AccountRules`
 (`passwordViolation`, `ssoAdminProblem`, `selfLockoutProblems`, shared by the API routes),

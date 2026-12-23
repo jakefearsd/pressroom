@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { editorBoot } from '../support';
-import { API, cacheText, fakeServer, handlers, problem, recording, renderPeople, renderPeopleWithCache, seen, server } from './harness';
+import { account, overview, API, cacheText, fakeServer, handlers, problem, recording, renderPeople, renderPeopleWithCache, seen, server } from './harness';
 import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
@@ -14,6 +14,8 @@ fakeServer();
 beforeEach(() => {
   agent = { ...agent, enabled: true, siteAdmin: false, name: 'Poster Bot' };
   server.use(
+    http.get(`${API}/admin/accounts`, () => HttpResponse.json(overview([account('bot', { kind: 'AGENT', password: false,
+      tokens: [{ id: 't1', label: 'prod', scopeRole: 'POST', scopeWeblog: 'alpha' }] })]))),
     http.get(`${API}/admin/agents/bot`, () => HttpResponse.json(agent)),
     http.get(`${API}/admin/agents/newbot`, () => HttpResponse.json({ ...agent, userName: 'newbot' })),
     http.get(`${API}/admin/users/newbot/weblogs`, () => HttpResponse.json({ items: [] })),
@@ -90,6 +92,7 @@ describe('Agent page', () => {
     expect(screen.getByLabelText('Site administrator')).not.toBeChecked();
     expect(screen.getByText('Enabled')).toHaveClass('status-pill', 'status-enabled');
     expect(screen.getByText('Its tokens work.')).toBeInTheDocument();
+    expect(await screen.findByText('Agent. Signs in with: API tokens: 1. Can manage: alpha.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Weblogs' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'API tokens' })).toBeInTheDocument();
     expect(await screen.findByText('prod')).toBeInTheDocument();

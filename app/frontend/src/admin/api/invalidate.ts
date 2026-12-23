@@ -92,14 +92,25 @@ export const invalidateProfile = (qc: QueryClient) => qc.invalidateQueries({ que
 export const invalidateSignIns = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['signIns'] });
 export const invalidateMyTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['myTokens'] });
 export const invalidateUsers = (qc: QueryClient) => Promise.all([
-  qc.invalidateQueries({ queryKey: ['users'] }),
+  qc.invalidateQueries({ queryKey: ['accounts'] }),
   // Setup's "create a user" step counts accounts.
   qc.invalidateQueries({ queryKey: ['admin', 'accountCount'] })
 ]);
 export const invalidateUser = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['user', userName] });
-export const invalidateUserWeblogs = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['userWeblogs', userName] });
-export const invalidateAgent = (qc: QueryClient, userName: string) => qc.invalidateQueries({ queryKey: ['agent', userName] });
-export const invalidateSiteTokens = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['siteTokens'] });
+/** Who may do what on which weblog: every account's roles, since handing weblogs over changes several, and the caller's own. */
+export const invalidateMemberships = (qc: QueryClient) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['userWeblogs'] }),
+  qc.invalidateQueries({ queryKey: ['accounts'] }),
+  qc.invalidateQueries({ queryKey: ['me'] })
+]);
+export const invalidateAgent = (qc: QueryClient, userName: string) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['agent', userName] }),
+  qc.invalidateQueries({ queryKey: ['accounts'] })
+]);
+export const invalidateSiteTokens = (qc: QueryClient) => Promise.all([
+  qc.invalidateQueries({ queryKey: ['siteTokens'] }),
+  qc.invalidateQueries({ queryKey: ['accounts'] })
+]);
 export const invalidateBusinesses = (qc: QueryClient) => Promise.all([
   qc.invalidateQueries({ queryKey: ['admin', 'businesses'] }),
   // The weblog settings' business picker.

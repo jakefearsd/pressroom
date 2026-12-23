@@ -10,7 +10,6 @@ beforeEach(() => {
   server.use(
     http.get(`${API}/me`, () => HttpResponse.json({ userName: 'jake', screenName: 'Jake', kind: 'PERSON', globalAdmin: true, tokenScope: {}, weblogs: [] })),
     http.get(`${API}/meta`, () => HttpResponse.json({ features: { customThemes: true, groupBlogging: true }, limits: {} })),
-    http.get(`${API}/admin/users`, () => HttpResponse.json({ items: [], offset: 0, limit: 200, hasMore: false })),
     http.get(`${API}/me/profile`, () => HttpResponse.json({ userName: 'jake', kind: 'PERSON' })),
     http.get(`${API}/meta/weblog-options`, () => HttpResponse.json({ themes: [], locales: [], timeZones: [] }))
   );

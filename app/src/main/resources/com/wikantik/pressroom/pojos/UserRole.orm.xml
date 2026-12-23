@@ -7,6 +7,10 @@
             access="PROPERTY">
         <table name="userrole"/>
         
+        <named-query name="UserRole.getAll">
+            <query>SELECT r FROM UserRole r</query>
+        </named-query>
+
         <named-query name="UserRole.getByUserName">
             <query>SELECT r FROM UserRole r WHERE r.userName = ?1</query>
         </named-query>

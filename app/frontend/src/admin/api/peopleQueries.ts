@@ -10,26 +10,12 @@ export type TokenView = components['schemas']['TokenView'];
 export type SiteTokenView = components['schemas']['SiteTokenView'];
 export type WeblogView = components['schemas']['WeblogView'];
 
-export type Kind = 'people' | 'agents' | undefined;
+export type AccountOverview = components['schemas']['AccountOverview'];
 
-/** Every account for the tab and filter: all pages, the JSP listed them all. */
-export function useUsers(kind: Kind, q: string) {
+/** Every account with its sign-ins, memberships and live tokens: one read for the Users screen and an account's summary. */
+export function useAccounts() {
   const api = useApi();
-  return useQuery({
-    queryKey: ['users', kind ?? 'all', q],
-    queryFn: async () => {
-      const items: UserView[] = [];
-      for (let offset = 0; ; offset += 200) {
-        const page = await call(api.GET('/v1/admin/users', {
-          params: { query: { limit: 200, offset, ...(kind ? { kind } : {}), ...(q === '' ? {} : { q }) } }
-        }));
-        items.push(...page.items);
-        if (!page.hasMore) {
-          return items;
-        }
-      }
-    }
-  });
+  return useQuery({ queryKey: ['accounts'], queryFn: () => call(api.GET('/v1/admin/accounts')) });
 }
 
 /** One account by user name; null when there is no such account (404 `user.notFound`). */

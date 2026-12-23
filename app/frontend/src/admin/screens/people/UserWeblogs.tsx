@@ -1,19 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { call } from '../../api/client';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { EmptyState } from '../../components/EmptyState';
+import { PendingLine, retryFailed } from '../../components/QueryBoundary';
 import { ProblemBanner } from '../../components/ProblemBanner';
 import { useApi } from '../../context';
 import { useT } from '../../i18n/messages';
 import { useMeta } from '../../api/queries';
-import { useUserWeblogs } from '../../api/peopleQueries';
+import { useAccounts, useUserWeblogs } from '../../api/peopleQueries';
 import { useAllWeblogs } from '../../api/siteQueries';
 import { useAction } from '../../lib/useAction';
-import { invalidateUserWeblogs } from '../../api/invalidate';
+import { invalidateMemberships } from '../../api/invalidate';
+import { mayTakeOver } from './accounts';
 
-type Level = 'ADMIN' | 'POST' | 'EDIT_DRAFT';
+type Level = 'ADMIN' | 'POST' | 'EDIT_DRAFT' | 'NONE';
 
 /** The Members page's levels and labels. */
 function LevelOptions() {
@@ -23,143 +23,119 @@ function LevelOptions() {
       <option value="ADMIN">{t('memberPermissions.administrator')}</option>
       <option value="POST">{t('memberPermissions.author')}</option>
       <option value="EDIT_DRAFT">{t('memberPermissions.limited')}</option>
+      <option value="NONE">{t('userWeblogs.none')}</option>
     </>
   );
 }
 
 /**
- * The Weblogs section of an account's page, person or agent (UserWeblogs.jsp): the
- * memberships with change and remove (remove asks first) and the add form while group
- * blogging is on and there is a weblog left to add. The API field is `weblogHandle` in the
- * path and `handle` in the body, never `weblog` (which names the action weblog).
+ * The Weblogs section of an account's page, person or agent: every weblog with the account's level on it, changed one by
+ * one or all together and saved at once. The save is all or nothing, so a refusal leaves the table as it was typed.
+ *
+ * `onDirty` tells the page of unsaved levels: a router holds one leave prompt, and it is the page's.
  */
-export function UserWeblogs({ userName }: { userName: string }) {
+export function UserWeblogs({ userName, onDirty }: { userName: string; onDirty: (dirty: boolean) => void }) {
   const t = useT();
   const api = useApi();
   const queries = useQueryClient();
   const memberships = useUserWeblogs(userName);
   const meta = useMeta();
   const everyWeblog = useAllWeblogs();
-  const [levels, setLevels] = useState<Record<string, string>>({});
-  const [addHandle, setAddHandle] = useState<string | undefined>(undefined);
-  const [addLevel, setAddLevel] = useState('POST');
-  const [removing, setRemoving] = useState<string | null>(null);
+  const account = useAccounts().data?.items.find((a) => a.userName === userName);
+  const [edits, setEdits] = useState<Record<string, Level>>({});
+  const [all, setAll] = useState<Level>('ADMIN');
   const [messages, setMessages] = useState<string[]>([]);
-
-  const act = useAction(async (op: () => Promise<string>) => {
-    const message = await op();
-    await invalidateUserWeblogs(queries, userName);
-    return message;
+  const save = useAction(async (changes: { handle: string; permission: Level }[]) => {
+    await call(api.PATCH('/v1/admin/users/{userName}/weblogs', { params: { path: { userName } }, body: { changes } }));
+    await invalidateMemberships(queries);
   });
-  const run = async (op: () => Promise<string>) => {
+
+  const held = new Map((memberships.data ?? []).map((m) => [m.handle, m.permission as Level]));
+  const stored = (handle: string): Level => held.get(handle) ?? 'NONE';
+  const rows = (everyWeblog.data?.items ?? []).flatMap((w) => (w.handle === undefined ? [] : [{ handle: w.handle, name: w.name ?? w.handle }]))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const changes = rows.flatMap(({ handle }) => {
+    const level = edits[handle];
+    return level === undefined || level === stored(handle) ? [] : [{ handle, permission: level }];
+  });
+  const dirty = changes.length > 0;
+  useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
+
+  // Nobody new comes in while group blogging is off; what is there can still be lowered or taken away.
+  const open = (handle: string) => meta.data?.features.groupBlogging === true || held.has(handle);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setMessages([]);
-    const outcome = await act.run(op);
-    if (outcome.ok) {
-      setMessages([outcome.value]);
+    if ((await save.run(changes)).ok) {
+      setEdits({});
+      setMessages([t('userWeblogs.saved')]);
     }
   };
-
-  const rows = memberships.data ?? [];
-  const held = new Set(rows.map((m) => m.handle));
-  const available = (everyWeblog.data?.items ?? []).filter((w) => w.handle !== undefined && !held.has(w.handle));
-  const groupBlogging = meta.data?.features.groupBlogging === true;
-  const chosen = addHandle !== undefined && available.some((w) => w.handle === addHandle) ? addHandle : available[0]?.handle;
-
-  const change = (handle: string, level: string) => run(async () => {
-    await call(api.PATCH('/v1/admin/users/{userName}/weblogs/{weblogHandle}', {
-      params: { path: { userName, weblogHandle: handle } }, body: { permission: level as Level }
-    }));
-    return t('userWeblogs.changed', handle);
-  });
-  const remove = (handle: string) => run(async () => {
-    await call(api.DELETE('/v1/admin/users/{userName}/weblogs/{weblogHandle}', {
-      params: { path: { userName, weblogHandle: handle } }
-    }));
-    return t('userWeblogs.removed', handle);
-  });
-  const grant = (handle: string, level: string) => run(async () => {
-    await call(api.POST('/v1/admin/users/{userName}/weblogs', {
-      params: { path: { userName } }, body: { handle, permission: level as Level }
-    }));
-    return t('userWeblogs.granted', handle);
-  });
+  const loaded = memberships.data !== undefined && everyWeblog.data !== undefined && meta.data !== undefined;
+  const reader = account !== undefined && !account.writer && !account.siteAdmin && held.size === 0;
 
   return (
     <section id="userWeblogsSection" className="mt-4">
       <h2 className="section-head">{t('userAdmin.userWeblogs')}</h2>
-      <ProblemBanner messages={messages} error={act.error ?? memberships.error} />
-
-      {rows.length > 0 ? (
-        <div className="table-responsive">
-          <table className="pressroomtable table" id="userWeblogsTable">
-            <tbody>
-              <tr>
-                <th scope="col">{t('generic.name')}</th>
-                <th scope="col">{t('userWeblogs.level')}</th>
-                <th scope="col"><span className="visually-hidden">{t('userWeblogs.remove')}</span></th>
-              </tr>
-              {rows.map((m) => (
-                <tr key={m.handle}>
-                  <td>
-                    <Link to={`/weblogs/${encodeURIComponent(m.handle)}`}>{m.name === '' ? m.handle : m.name}</Link>
-                    {' '}<span className="data">{m.handle}</span>
-                  </td>
-                  <td>
-                    <form className="d-flex flex-wrap gap-2 align-items-center"
-                          onSubmit={(event) => { event.preventDefault(); void change(m.handle, levels[m.handle] ?? m.permission); }}>
-                      <label className="visually-hidden" htmlFor={`level-${m.handle}`}>{t('userWeblogs.level')}</label>
-                      <select className="form-select form-select-sm" id={`level-${m.handle}`}
-                              value={levels[m.handle] ?? m.permission}
-                              onChange={(event) => { setLevels({ ...levels, [m.handle]: event.target.value }); }}>
+      <ProblemBanner messages={messages} error={save.error} />
+      <ProblemBanner error={memberships.error ?? everyWeblog.error}
+                     {...(loaded ? {} : { onRetry: retryFailed(memberships, everyWeblog) })} />
+      {!loaded ? <PendingLine query={memberships.data === undefined ? memberships : everyWeblog} /> : reader ? (
+        <p className="form-text" id="userWeblogsReader">{t('userWeblogs.reader')}</p>
+      ) : (
+        <form id="userWeblogsForm" onSubmit={(event) => { void submit(event); }}>
+          {account?.siteAdmin === true && account.kind === 'PERSON'
+            ? <p className="form-text" id="userWeblogsSiteAdmin">{t('userWeblogs.siteAdmin')}</p> : null}
+          {meta.data?.features.groupBlogging === true ? null
+            : <p className="form-text" id="userWeblogsGroupBloggingOff">{t('userWeblogs.groupBloggingOff')}</p>}
+          <div className="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div>
+              <label htmlFor="userWeblogsAll" className="form-label">{t('userWeblogs.setAll')}</label>
+              <select className="form-select" id="userWeblogsAll" value={all} onChange={(event) => { setAll(event.target.value as Level); }}>
+                <LevelOptions />
+              </select>
+            </div>
+            <button type="button" className="btn btn-secondary" id="userWeblogsSetAll" disabled={save.pending}
+                    onClick={() => { setEdits(Object.fromEntries(rows.filter((w) => open(w.handle)).map((w) => [w.handle, all]))); }}>
+              {t('userWeblogs.setAll.apply')}
+            </button>
+            {account !== undefined && mayTakeOver(account) ? (
+              <Link id="userWeblogsTakeOver" to={`/admin/users?${new URLSearchParams({ view: 'weblogs', account: userName }).toString()}`}>
+                {t('userWeblogs.takeOver')}
+              </Link>
+            ) : null}
+          </div>
+          <div className="table-responsive">
+            <table className="pressroomtable table" id="userWeblogsTable">
+              <thead>
+                <tr>
+                  <th scope="col">{t('generic.name')}</th>
+                  <th scope="col">{t('userWeblogs.level')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ handle, name }) => (
+                  <tr key={handle}>
+                    <td>
+                      <Link to={`/weblogs/${encodeURIComponent(handle)}`}>{name}</Link>
+                      {' '}<span className="data">{handle}</span>
+                    </td>
+                    <td>
+                      <select className="form-select form-select-sm" id={`level-${handle}`} aria-label={t('userWeblogs.levelOn', name)}
+                              value={edits[handle] ?? stored(handle)} disabled={!open(handle) || save.pending}
+                              onChange={(event) => { setEdits({ ...edits, [handle]: event.target.value as Level }); }}>
                         <LevelOptions />
                       </select>
-                      <button type="submit" className="btn btn-secondary btn-sm" disabled={act.pending}>{t('userWeblogs.change')}</button>
-                    </form>
-                  </td>
-                  <td>
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={act.pending}
-                            onClick={() => { setRemoving(m.handle); }}>{t('userWeblogs.remove')}</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : memberships.data === undefined ? null : (
-        <EmptyState title={t('empty.userWeblogs.title')}
-                    {...(groupBlogging && available.length > 0 ? { body: t('userWeblogs.empty.body') } : {})} />
-      )}
-
-      {meta.data === undefined || everyWeblog.data === undefined ? null : !groupBlogging ? (
-        <p className="form-text" id="userWeblogsGroupBloggingOff">{t('userWeblogs.groupBloggingOff')}</p>
-      ) : available.length === 0 ? (
-        <p className="form-text">{t('userWeblogs.noOtherWeblogs')}</p>
-      ) : (
-        <form className="d-flex flex-wrap align-items-end gap-2 mt-3" id="userWeblogsAddForm"
-              onSubmit={(event) => { event.preventDefault(); if (chosen !== undefined) { void grant(chosen, addLevel); } }}>
-          <div>
-            <label htmlFor="userWeblogsAddHandle" className="form-label">{t('userWeblogs.weblog')}</label>
-            <select className="form-select" id="userWeblogsAddHandle" value={chosen}
-                    onChange={(event) => { setAddHandle(event.target.value); }}>
-              {available.map((w) => <option key={w.handle} value={w.handle}>{w.name} ({w.handle})</option>)}
-            </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div>
-            <label htmlFor="userWeblogsAddLevel" className="form-label">{t('userWeblogs.level')}</label>
-            <select className="form-select" id="userWeblogsAddLevel" value={addLevel}
-                    onChange={(event) => { setAddLevel(event.target.value); }}>
-              <LevelOptions />
-            </select>
-          </div>
-          <button type="submit" className="btn btn-secondary" id="userWeblogsAddButton" disabled={act.pending}>{t('userWeblogs.add')}</button>
+          <button type="submit" className="btn btn-primary" id="userWeblogsSave" disabled={!dirty || save.pending}>
+            {t('userWeblogs.save')}
+          </button>
         </form>
-      )}
-
-      {removing === null ? null : (
-        <ConfirmDialog title={t('userWeblogs.remove.confirm', removing)} confirmLabel={t('userWeblogs.remove')}
-                       onCancel={() => { setRemoving(null); }}
-                       pending={act.pending}
-                       onConfirm={() => { void remove(removing).then(() => { setRemoving(null); }); }} />
       )}
     </section>
   );

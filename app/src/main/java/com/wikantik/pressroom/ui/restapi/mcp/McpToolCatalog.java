@@ -286,9 +286,9 @@ public final class McpToolCatalog {
             sessionOnly("DELETE /v1/me/sign-ins/{kind}"),
             sessionOnly("GET /v1/admin/site-theme"),
             sessionOnly("PUT /v1/admin/site-theme"),
-            sessionOnly("POST /v1/admin/users/{userName}/weblogs"),
-            sessionOnly("PATCH /v1/admin/users/{userName}/weblogs/{weblogHandle}"),
-            sessionOnly("DELETE /v1/admin/users/{userName}/weblogs/{weblogHandle}"));
+            sessionOnly("GET /v1/admin/accounts"),
+            sessionOnly("PATCH /v1/admin/users/{userName}/weblogs"),
+            sessionOnly("POST /v1/admin/users/{userName}/weblogs/take-over"));
 
     /**
      * The reason every session-only route (SA-18) is excluded: an {@code Exclusion} with exactly this

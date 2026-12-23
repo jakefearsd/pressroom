@@ -123,20 +123,30 @@ public final class AdminDtos {
             List<MetaDtos.WeblogMembership> items) {
     }
 
-    /** Grants an account a role on a weblog, at once: the person page's "add to a weblog" form. */
-    public record UserWeblogGrant(
+    /** Several of an account's memberships, saved together from its page. */
+    public record UserWeblogsPatch(
+            @Schema(description = "The levels to set. A weblog left out keeps the level the account has there. "
+                    + "Required.")
+            List<UserWeblogLevel> changes) {
+    }
+
+    /** The level an account is to hold on one weblog. */
+    public record UserWeblogLevel(
             @Schema(description = "The handle of an existing weblog (never the site space). Required.")
             String handle,
-            @Schema(description = "ADMIN, POST or EDIT_DRAFT. Required.",
-                    allowableValues = {"ADMIN", "POST", "EDIT_DRAFT"})
+            @Schema(description = "ADMIN, POST, EDIT_DRAFT, or NONE to take the account off the weblog. Required.",
+                    allowableValues = {"ADMIN", "POST", "EDIT_DRAFT", "NONE"})
             String permission) {
     }
 
-    /** Changes the level an account holds on a weblog. */
-    public record UserWeblogChange(
-            @Schema(description = "ADMIN, POST or EDIT_DRAFT. Required.",
-                    allowableValues = {"ADMIN", "POST", "EDIT_DRAFT"})
-            String permission) {
+    /** Makes the account an administrator of these weblogs, and says what becomes of their other administrators. */
+    public record WeblogTakeOver(
+            @Schema(description = "The handles of existing weblogs (never the site space). Required.")
+            List<String> handles,
+            @Schema(description = "What becomes of each weblog's other administrators: KEEP leaves them, AUTHOR "
+                    + "makes them authors, REMOVE takes them off the weblog. Required.",
+                    allowableValues = {"KEEP", "AUTHOR", "REMOVE"})
+            String others) {
     }
 
     /**

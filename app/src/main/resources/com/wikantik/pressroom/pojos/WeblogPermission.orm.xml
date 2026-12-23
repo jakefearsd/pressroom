@@ -8,6 +8,10 @@
             class="com.wikantik.pressroom.pojos.WeblogPermission" access="PROPERTY">
         <discriminator-value>Weblog</discriminator-value>
 
+        <named-query name="WeblogPermission.getAll">
+            <query>SELECT p FROM WeblogPermission p</query>
+        </named-query>
+
         <named-query name="WeblogPermission.getByUserName">
             <query>SELECT p FROM WeblogPermission p WHERE p.userName = ?1</query>
         </named-query>

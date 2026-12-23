@@ -22,10 +22,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.wikantik.pressroom.TestUtils;
 import com.wikantik.pressroom.pojos.User;
 import com.wikantik.pressroom.pojos.Weblog;
+import com.wikantik.pressroom.pojos.WeblogPermission;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -582,6 +584,23 @@ class UserQueryAndRoleTest {
             assertTrue(names.contains("Alice Member " + aliceName), "the weblog's creator is a member: " + names);
             assertFalse(names.contains("Bob Outsider " + bobName), "bob holds no weblog permission: " + names);
             assertEquals(names.size(), names.stream().distinct().count(), "each name once: " + names);
+        } finally {
+            TestUtils.teardownWeblog(blog.getId());
+            TestUtils.endSession(true);
+        }
+    }
+
+    /** The accounts screen lists everybody: roles and memberships of all accounts, each in one query. */
+    @Test
+    void rolesAndMembershipsOfEveryAccountComeInOneReadEach() throws Exception {
+        Weblog blog = TestUtils.setupWeblog("uqoverview", users().getUserByUserName(aliceName));
+        TestUtils.endSession(true);
+        try {
+            assertEquals(Set.copyOf(users().getRoles(users().getUserByUserName(aliceName))),
+                    Set.copyOf(users().getRolesByUserName().get(aliceName)));
+            List<WeblogPermission> alices = users().getMembershipsByUserName().get(aliceName);
+            assertEquals(List.of(blog.getHandle()), alices.stream().map(WeblogPermission::getObjectId).toList());
+            assertNull(users().getMembershipsByUserName().get(bobName));
         } finally {
             TestUtils.teardownWeblog(blog.getId());
             TestUtils.endSession(true);

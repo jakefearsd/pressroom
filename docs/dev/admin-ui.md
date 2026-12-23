@@ -212,8 +212,21 @@ button and checks the icon font loaded).
 - **An admin cannot lock themselves out**: on their own account the person editor refuses unticking Administrator
   (`userAdmin.cantChangeOwnRole`) and Enabled (`userAdmin.error.cantDisableSelf`), checked in `AdminApi.patchUser`
   (`AccountRules.selfLockoutProblems`) before anything on the form is applied.
-- **Admin > Users is a list**: every account, All / People / Agents tabs and a `q` filter the server applies
-  (`UserManager.getAccounts`). No endpoint may let a non-admin list every account.
+- **Admin > Users answers "who can do what"** (`screens/people/UserList.tsx` over `GET /v1/admin/accounts`, one read
+  with a fixed number of queries, filtered in the browser). Accounts are grouped by what they can do: site
+  administrators, authors, agents, readers (the first 50, the rest behind a button). The wording is decided in
+  `accounts.ts`, which has no text of its own: how an account signs in, what it can manage (an agent reaches what its
+  live tokens reach, not what the agent may do) and what needs a look (`notesOn`). An account's page opens with the
+  same facts (`AccountSummary`). No endpoint may let a non-admin list every account.
+- **There is no "super administrator" role, on purpose.** A site administrator already has every right on every
+  weblog (`GlobalPermission.ADMIN`); no further account type would add any. A membership on top of that decides two
+  things only: the weblog is in the person's main menu, and they get its comment mail
+  (`MailCommentNotifier.adminAddresses`). Gathering the weblogs under one person is therefore a matter of
+  memberships: the **Weblogs tab** (`/admin/users?view=weblogs`, `account=<name>` preselects the person,
+  `WeblogAccess.tsx`) lists who runs each weblog and hands any number of them over in one call
+  (`userWeblogsTakeOver`), the other administrators staying, becoming authors or leaving. The question before it names
+  every account that gains or loses a role. Only an enabled person who may hold a role is offered: an agent or a
+  disabled account could not run a weblog. `weblog.creator` is not changed; no screen shows it.
 - **Global Config validates `site.privacy.page`** as a page reference (`PageReference`): `slug` is a published site
   page, `handle/slug` a published page on that blog. Checked by `SiteSettingsRules` (shared with
   `PATCH /api/v1/admin/config`) only when the value changed; an unknown or draft page, or a lookup that throws,
@@ -436,9 +449,11 @@ Cards `docs/design/tables/tables-users.html`, `forms/forms-agent-page.html`, `fo
   Weblogs section and the token section. No password field and no set-password link; the person page sends an agent
   there, and the API refuses a person-only change on one (`user.notAPerson`).
 - **The Weblogs section** (`screens/people/UserWeblogs.tsx` over `UserWeblogsApi`) is on a person's page and an
-  agent's page alike, with the Members page's rules: a weblog keeps one Admin, nothing is granted while
-  `groupblogging.enabled` is off (the section says so), a reader is never granted. Its weblog field is `handle` and
-  the token form's is `pin`: a field named `weblog` is read by `PressroomHandlerInterceptor` as the action weblog.
+  agent's page alike: every weblog with the account's level, one Save for all of them (`userWeblogsChangeAll`, all or
+  nothing). It has the Members page's rules: a weblog keeps one Admin, nothing is granted while `groupblogging.enabled`
+  is off (the section says so), a reader is never granted. A router holds one leave prompt, so the section reports
+  unsaved levels to its page (`onDirty`) and the page's prompt covers both. The token form's weblog field is `pin`: a
+  field named `weblog` is read by `PressroomHandlerInterceptor` as the action weblog.
 - **Both membership screens share `Memberships`**: the Members page (React, over `MembersApi`) accepts only
   `Memberships.LEVELS` (Admin, Author, Limited; `-1` removes) from `perm-<id>` and `permissionString`, refusing the
   whole save otherwise (`userWeblogs.error.level`), and records `membership.granted|changed|removed` through

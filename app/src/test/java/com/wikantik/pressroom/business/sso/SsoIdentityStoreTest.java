@@ -13,11 +13,14 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,6 +70,20 @@ class SsoIdentityStoreTest {
         assertEquals(List.of(new SsoIdentity(ISSUER, sub), new SsoIdentity(OTHER, sub)), store.of(ada.getId()));
         assertEquals(Optional.empty(), store.findUserId(ISSUER, sub + "-nobody"));
         assertEquals(List.of(), store.of(bob.getId()));
+    }
+
+    /** What the accounts screen reads: every account's providers in one query, never a subject. */
+    @Test
+    void theIssuersOfEveryAccountComeInOneRead() throws Exception {
+        store.add(ada.getId(), ISSUER, sub);
+        store.add(ada.getId(), ISSUER, sub + "-2");
+        store.add(ada.getId(), OTHER, sub);
+        TestUtils.endSession(true);
+
+        Map<String, Set<String>> all = store.issuersByAccount();
+
+        assertEquals(Set.of(ISSUER, OTHER), all.get(ada.getId()));
+        assertNull(all.get(bob.getId()));
     }
 
     @Test

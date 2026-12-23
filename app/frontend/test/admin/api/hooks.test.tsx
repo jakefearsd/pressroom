@@ -5,7 +5,7 @@ import { AppProviders } from '../../../src/admin/context';
 import { useWeblog, useWeblogBusinesses, useWeblogPages, useWeblogThemes } from '../../../src/admin/api/queries';
 import { useMediaFile } from '../../../src/admin/api/media';
 import { useAllWeblogs, useSiteAction } from '../../../src/admin/api/siteQueries';
-import { useAgent, useSiteTokens, useUser, useUserWeblogs, useUsers } from '../../../src/admin/api/peopleQueries';
+import { useAccounts, useAgent, useSiteTokens, useUser, useUserWeblogs } from '../../../src/admin/api/peopleQueries';
 import { ApiError } from '../../../src/admin/api/problem';
 import { editorBoot } from '../support';
 
@@ -79,18 +79,11 @@ describe('account queries', () => {
     expect((ann.result.current.error as ApiError).status).toBe(403);
   });
 
-  it('pages through every account, 200 at a time, passing the filters', async () => {
-    const net = network({
-      '/admin/users': (url) => url.searchParams.get('offset') === '0'
-        ? { body: { items: [{ userName: 'a' }], hasMore: true } }
-        : { body: { items: [{ userName: 'b' }], hasMore: false } }
-    });
-    const { result } = renderHook(() => useUsers('agents', 'bo'), { wrapper: net.wrapper });
-    await waitFor(() => { expect(result.current.data).toEqual([{ userName: 'a' }, { userName: 'b' }]); });
-    expect(net.seen).toHaveLength(2);
-    expect(net.seen[0]).toContain('kind=agents');
-    expect(net.seen[0]).toContain('q=bo');
-    expect(net.seen[1]).toContain('offset=200');
+  it('reads the accounts overview once', async () => {
+    const net = network({ '/admin/accounts': () => ({ body: { items: [{ userName: 'a' }] } }) });
+    const { result } = renderHook(() => useAccounts(), { wrapper: net.wrapper });
+    await waitFor(() => { expect(result.current.data).toEqual({ items: [{ userName: 'a' }] }); });
+    expect(net.seen).toEqual(['/admin/accounts']);
   });
 
   it('pages through every weblog, and stays idle when told to', async () => {

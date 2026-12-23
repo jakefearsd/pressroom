@@ -16,6 +16,7 @@ import { useAgent, useUserWeblogs, type AgentView } from '../../api/peopleQuerie
 import { useAllWeblogs } from '../../api/siteQueries';
 import { TokenSection } from './tokens';
 import { useAction } from '../../lib/useAction';
+import { AccountSummary } from './AccountFacts';
 import { UserWeblogs } from './UserWeblogs';
 import { invalidateAgent } from '../../api/invalidate';
 
@@ -44,7 +45,8 @@ function AgentDetails({ agent }: { agent: AgentView }) {
   const userName = agent.userName;
   const [form, setForm] = useState({ name: agent.name, notes: agent.notes ?? '', siteAdmin: agent.siteAdmin });
   const [baseline, setBaseline] = useState(() => JSON.stringify(form));
-  const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
+  const [weblogsDirty, setWeblogsDirty] = useState(false);
+  const leave = useLeavePrompt(JSON.stringify(form) !== baseline || weblogsDirty);
   const [messages, setMessages] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<'enable' | 'disable' | null>(null);
   const memberships = useUserWeblogs(userName);
@@ -54,7 +56,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
     ? (everyWeblog.data?.items ?? []).map((w) => ({ handle: w.handle ?? '', name: w.name ?? '' }))
     : (memberships.data ?? []).map((m) => ({ handle: m.handle, name: m.name }));
 
-  const refresh = () => invalidateAgent(queries, userName);
+  const refresh = async () => { await invalidateAgent(queries, userName); };
   const save = useAction(async () => {
     await call(api.PATCH('/v1/admin/agents/{userName}', { params: { path: { userName } }, body: form }));
     await refresh();
@@ -82,6 +84,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
       <PageTitle>{t('agent.title')}</PageTitle>
       <ProblemBanner messages={messages} error={save.error ?? setEnabled.error} />
       <p className="subtitle">{t('agent.subtitle', userName)}</p>
+      <AccountSummary userName={userName} />
 
       <h2 className="section-head">{t('agent.details')}</h2>
       <form className="form-stacked" id="agentDetailsForm"
@@ -142,7 +145,7 @@ function AgentDetails({ agent }: { agent: AgentView }) {
                        onCancel={() => { setConfirming(null); }} onConfirm={() => { confirmed(true); }} />
       )}
 
-      <UserWeblogs userName={userName} />
+      <UserWeblogs userName={userName} onDirty={setWeblogsDirty} />
 
       <TokenSection listHeading={t('agent.tokens')} tokens={agent.tokens ?? []} choices={choices}
                     mint={(body) => call(api.POST('/v1/admin/agents/{userName}/tokens', { params: { path: { userName } }, body }))}

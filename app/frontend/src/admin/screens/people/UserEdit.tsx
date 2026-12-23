@@ -19,6 +19,7 @@ import { inJspWords, inPersonWords } from './problemText';
 import { useMeta, useWeblogOptions } from '../../api/queries';
 import { useUser, type UserView } from '../../api/peopleQueries';
 import { useAction } from '../../lib/useAction';
+import { AccountSummary } from './AccountFacts';
 import { UserWeblogs } from './UserWeblogs';
 import { invalidateUser, invalidateUsers } from '../../api/invalidate';
 
@@ -121,7 +122,8 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
     passwordMode: 'link'
   });
   const [baseline] = useState(() => JSON.stringify(form));
-  const leave = useLeavePrompt(JSON.stringify(form) !== baseline);
+  const [weblogsDirty, setWeblogsDirty] = useState(false);
+  const leave = useLeavePrompt(JSON.stringify(form) !== baseline || weblogsDirty);
   const mode = creating && !mailConfigured ? 'now' : form.passwordMode;
   const [notices, setNotices] = useState<string[]>([]);
   const [confirmLink, setConfirmLink] = useState(false);
@@ -181,7 +183,10 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
       const flash = creating
         ? (mode === 'link' ? t('userAdmin.userCreatedLinkSent') : t('createUser.add.success', form.userName))
         : t('userAdmin.userSaved');
-      leave.allowNext();
+      // Saving the person does not save the levels below: with some unsaved, the prompt asks.
+      if (!weblogsDirty) {
+        leave.allowNext();
+      }
       void navigate('/admin/users', { state: flashState(flash) });
     }
   };
@@ -219,6 +224,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
         {creating ? t('userAdmin.subtitle.createNewUser', form.userName) : t('userAdmin.subtitle.editUser', form.userName)}
       </p>
       {creating ? <p className="pagetip">{t('userAdmin.addInstructions')}</p> : null}
+      {creating ? null : <AccountSummary userName={form.userName} />}
       {sso ? <p className="form-text" id="ssoBoundMarker">{t('userAdmin.ssoBound')}</p> : null}
 
       <form className="form-stacked" noValidate onSubmit={(event) => { void submit(event); }}>
@@ -343,7 +349,7 @@ function UserForm({ account, options }: { account?: UserView; options: Options }
                        onCancel={() => { setConfirmLink(false); }} onConfirm={() => { void confirmedLink(); }} />
       ) : null}
 
-      {creating ? null : <UserWeblogs userName={form.userName} />}
+      {creating ? null : <UserWeblogs userName={form.userName} onDirty={setWeblogsDirty} />}
     </>
   );
 }

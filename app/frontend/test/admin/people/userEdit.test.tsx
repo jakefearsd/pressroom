@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
-import { API, handlers, heading, problem, recording, renderPeople, seen, server, fakeServer, adminBoot } from './harness';
+import { account, API, handlers, heading, overview, problem, recording, renderPeople, seen, server, fakeServer, adminBoot } from './harness';
 import { leavePromptTests } from '../screens/leavePrompt';
 
 const { http, HttpResponse } = handlers;
@@ -284,122 +284,127 @@ describe('Edit person', () => {
 });
 
 describe('The account\'s weblogs', () => {
-  it('lists the memberships with the Members page levels', async () => {
+  const levels = (...userNames: Parameters<typeof account>[]) => {
+    server.use(http.get(`${API}/admin/accounts`, () => HttpResponse.json(overview(userNames.map((args) => account(...args))))));
+  };
+  const level = (name: string) => screen.findByLabelText(`Level on ${name}`);
+  const changes = () => seen.filter((s) => s.method === 'PATCH' && s.path === '/admin/users/ada/weblogs').map((s) => s.body);
+  const saveWeblogs = () => screen.getByRole('button', { name: 'Save weblogs' });
+
+  it('lists every weblog with the account\'s level on it', async () => {
     renderPeople('/admin/users/ada');
     const section = (await screen.findByRole('heading', { name: 'Weblogs' })).closest('section') as HTMLElement;
     expect(section.id).toBe('userWeblogsSection');
-    const table = await within(section).findByRole('table');
-    expect(table.id).toBe('userWeblogsTable');
-    const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByText('alpha')).toHaveClass('data');
-    expect(within(rows[0] as HTMLElement).getByLabelText('Level')).toHaveValue('ADMIN');
-    expect(within(rows[1] as HTMLElement).getByLabelText('Level')).toHaveValue('POST');
+    expect((await within(section).findByRole('table')).id).toBe('userWeblogsTable');
+    expect(await level('Alpha')).toHaveValue('ADMIN');
+    expect(await level('Beta')).toHaveValue('POST');
+    expect(await level('Gamma')).toHaveValue('NONE');
+    expect(within(await level('Gamma')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Admin', 'Author', 'Limited', 'No role']);
+    expect(saveWeblogs()).toBeDisabled();
   });
 
-  it('changes a level', async () => {
+  it('saves several changes in one call, and only the changes', async () => {
     const user = userEvent.setup();
-    server.use(http.patch(`${API}/admin/users/ada/weblogs/beta`, recording(() => HttpResponse.json({ handle: 'beta', name: 'Beta', permission: 'EDIT_DRAFT' }))));
+    server.use(http.patch(`${API}/admin/users/ada/weblogs`, recording(() => {
+      held = [memberships[0] as (typeof memberships)[number], { handle: 'gamma', name: 'Gamma', permission: 'EDIT_DRAFT' }];
+      return HttpResponse.json({ items: held });
+    })));
     renderPeople('/admin/users/ada');
-    const table = await screen.findByRole('table', { name: '' });
-    const row = within(table).getAllByRole('row')[2] as HTMLElement;
-    await user.selectOptions(within(row).getByLabelText('Level'), 'EDIT_DRAFT');
-    await user.click(within(row).getByRole('button', { name: 'Change' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Changed the level on beta.');
-    expect(seen.find((s) => s.method === 'PATCH')?.body).toEqual({ permission: 'EDIT_DRAFT' });
+    await user.selectOptions(await level('Beta'), 'NONE');
+    await user.selectOptions(await level('Gamma'), 'EDIT_DRAFT');
+    await user.click(saveWeblogs());
+    expect(await screen.findByRole('status')).toHaveTextContent('Weblogs saved.');
+    expect(changes()).toEqual([{ changes: [{ handle: 'beta', permission: 'NONE' }, { handle: 'gamma', permission: 'EDIT_DRAFT' }] }]);
+    expect(await level('Beta')).toHaveValue('NONE');
+    expect(await level('Gamma')).toHaveValue('EDIT_DRAFT');
+    expect(saveWeblogs()).toBeDisabled();
   });
 
-  it('sends one level change for two clicks on Change', async () => {
+  it('sets every weblog to one level at once, to be saved like any change', async () => {
+    const user = userEvent.setup();
+    server.use(http.patch(`${API}/admin/users/ada/weblogs`, recording(() => HttpResponse.json({ items: held }))));
+    renderPeople('/admin/users/ada');
+    await level('Alpha');
+    expect(screen.getByLabelText('Set every weblog to')).toHaveValue('ADMIN');
+    await user.click(screen.getByRole('button', { name: 'Set' }));
+    expect(await level('Gamma')).toHaveValue('ADMIN');
+    expect(changes()).toEqual([]);
+    await user.click(saveWeblogs());
+    await screen.findByRole('status');
+    expect(changes()).toEqual([{ changes: [{ handle: 'beta', permission: 'ADMIN' }, { handle: 'gamma', permission: 'ADMIN' }] }]);
+  });
+
+  it('sends one save for two clicks', async () => {
     const user = userEvent.setup({ delay: null });
-    server.use(http.patch(`${API}/admin/users/ada/weblogs/beta`, recording(async () => {
-      await delay(120);
-      return HttpResponse.json({ handle: 'beta', name: 'Beta', permission: 'EDIT_DRAFT' });
-    })));
+    server.use(http.patch(`${API}/admin/users/ada/weblogs`, recording(async () => { await delay(120); return HttpResponse.json({ items: held }); })));
     renderPeople('/admin/users/ada');
-    const table = await screen.findByRole('table');
-    const row = within(table).getAllByRole('row')[2] as HTMLElement;
-    await user.selectOptions(within(row).getByLabelText('Level'), 'EDIT_DRAFT');
-    const change = within(row).getByRole('button', { name: 'Change' });
-    await user.click(change);
-    expect(change).toBeDisabled();
-    await user.click(change);
-    expect(await screen.findByRole('status')).toHaveTextContent('Changed the level on beta.');
-    expect(seen.filter((s) => s.method === 'PATCH')).toHaveLength(1);
+    await user.selectOptions(await level('Beta'), 'ADMIN');
+    await user.click(saveWeblogs());
+    expect(saveWeblogs()).toBeDisabled();
+    await user.click(saveWeblogs());
+    await screen.findByRole('status');
+    expect(changes()).toHaveLength(1);
   });
 
-  it('removes only after confirming, then refreshes', async () => {
+  it('shows a refused save in place and keeps what was chosen', async () => {
     const user = userEvent.setup();
-    server.use(http.delete(`${API}/admin/users/ada/weblogs/beta`, recording(() => {
-      held = [memberships[0] as (typeof memberships)[number]];
-      return new HttpResponse(null, { status: 204 });
-    })));
+    server.use(http.patch(`${API}/admin/users/ada/weblogs`, () => problem(409, 'member.lastAdminOf', 'Alpha would have no administrator.')));
     renderPeople('/admin/users/ada');
-    const table = await screen.findByRole('table');
-    await user.click(within(within(table).getAllByRole('row')[2] as HTMLElement).getByRole('button', { name: 'Remove' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Remove this account from beta?');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(seen.some((s) => s.method === 'DELETE')).toBe(false);
-    await user.click(within(within(table).getAllByRole('row')[2] as HTMLElement).getByRole('button', { name: 'Remove' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Removed from beta.');
-    await waitFor(() => { expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2); });
+    await user.selectOptions(await level('Alpha'), 'NONE');
+    await user.click(saveWeblogs());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Alpha would have no administrator.');
+    expect(await level('Alpha')).toHaveValue('NONE');
   });
 
-  it('sends one removal for two clicks on the confirm', async () => {
-    const user = userEvent.setup({ delay: null });
-    server.use(http.delete(`${API}/admin/users/ada/weblogs/beta`, recording(async () => {
-      await delay(120);
-      held = [memberships[0] as (typeof memberships)[number]];
-      return new HttpResponse(null, { status: 204 });
-    })));
-    renderPeople('/admin/users/ada');
-    const table = await screen.findByRole('table');
-    await user.click(within(within(table).getAllByRole('row')[2] as HTMLElement).getByRole('button', { name: 'Remove' }));
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' });
-    await user.click(confirm);
-    expect(confirm).toBeDisabled();
-    await user.click(confirm);
-    expect(await screen.findByRole('status')).toHaveTextContent('Removed from beta.');
-    expect(seen.filter((s) => s.method === 'DELETE')).toHaveLength(1);
-  });
-
-  it('adds the account to a weblog it is not in, Author by default', async () => {
+  it('asks before leaving with unsaved levels, also when the person was saved', async () => {
     const user = userEvent.setup();
-    server.use(http.post(`${API}/admin/users/ada/weblogs`, recording(() => HttpResponse.json({ handle: 'gamma', name: 'Gamma', permission: 'POST' }, { status: 201 }))));
-    renderPeople('/admin/users/ada');
-    const handle = await screen.findByLabelText('Weblog');
-    expect([...within(handle).getAllByRole('option')].map((o) => o.textContent)).toEqual(['Gamma (gamma)']);
-    expect(screen.getByLabelText('Level', { selector: '#userWeblogsAddLevel' })).toHaveValue('POST');
-    await user.click(screen.getByRole('button', { name: 'Add to weblog' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Added to gamma.');
-    expect(seen.find((s) => s.method === 'POST')?.body).toEqual({ handle: 'gamma', permission: 'POST' });
+    server.use(http.patch(`${API}/admin/users/ada`, recording(() => HttpResponse.json(ada))));
+    const { router } = renderPeople('/admin/users/ada');
+    await user.selectOptions(await level('Beta'), 'ADMIN');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/users/ada');
   });
 
-  it('shows a refused grant in place', async () => {
-    const user = userEvent.setup();
-    server.use(http.post(`${API}/admin/users/ada/weblogs`, () => problem(409, 'member.groupBloggingOff', 'Group blogging is off.')));
-    renderPeople('/admin/users/ada');
-    await user.click(await screen.findByRole('button', { name: 'Add to weblog' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Group blogging is off.');
-  });
-
-  it('explains the missing add form: group blogging off, or already everywhere', async () => {
+  it('opens no new weblog while group blogging is off, but still lowers what is there', async () => {
     features = { groupBlogging: false, mailConfigured: true };
-    const { unmount } = renderPeople('/admin/users/ada');
-    expect(await screen.findByText('Group blogging is turned off, so an account cannot be added to a weblog here.')).toHaveAttribute('id', 'userWeblogsGroupBloggingOff');
-    expect(screen.queryByRole('button', { name: 'Add to weblog' })).toBeNull();
-    unmount();
-    features = { groupBlogging: true, mailConfigured: true };
-    held = [...memberships, { handle: 'gamma', name: 'Gamma', permission: 'POST' }];
+    const user = userEvent.setup();
     renderPeople('/admin/users/ada');
-    expect(await screen.findByText('This account is already a member of every weblog.')).toBeInTheDocument();
+    expect(await level('Gamma')).toBeDisabled();
+    expect(await level('Beta')).toBeEnabled();
+    expect(screen.getByText('Group blogging is turned off, so an account cannot be added to a weblog here.')).toHaveAttribute('id', 'userWeblogsGroupBloggingOff');
+    await user.click(screen.getByRole('button', { name: 'Set' }));
+    expect(await level('Gamma')).toHaveValue('NONE');
+    expect(await level('Beta')).toHaveValue('ADMIN');
   });
 
-  it('shows the empty state with a pointer to the form', async () => {
-    held = [];
+  it('tells a site administrator what a role still adds, and leads to handing weblogs over', async () => {
+    levels(['ada', { siteAdmin: true }]);
     renderPeople('/admin/users/ada');
-    expect(await screen.findByText('No weblogs yet.')).toHaveClass('empty-state-title');
-    expect(screen.getByText('Add one with the form below.')).toHaveClass('empty-state-body');
+    expect(await screen.findByText(/A site administrator can manage every weblog without a role/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hand weblogs over from other administrators' }))
+      .toHaveAttribute('href', '/admin/users?view=weblogs&account=ada');
+  });
+
+  it('offers a reader no level', async () => {
+    held = [];
+    levels(['rae', { writer: false }]);
+    renderPeople('/admin/users/rae');
+    expect(await screen.findByText('A reader cannot hold a role on a weblog.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save weblogs' })).toBeNull();
+  });
+
+  it('opens with what the account is, how it signs in, what it can manage and its live tokens', async () => {
+    levels(['ada', { siteAdmin: true, publicSignIn: true, lastActive: '2026-12-22T10:00:00Z',
+      tokens: [{ id: 't1', label: 'cli', scopeRole: 'ADMIN' }, { id: 't2', label: 'feed', scopeRole: 'READ', scopeWeblog: 'alpha', expiresAt: '2027-01-01T00:00:00Z' }] }]);
+    renderPeople('/admin/users/ada');
+    expect(await screen.findByText('Site admin. Signs in with: Password \u00B7 Google \u00B7 API tokens: 2. Can manage: Every weblog.')).toBeInTheDocument();
+    const summary = document.getElementById('accountSummary') as HTMLElement;
+    expect(summary).toHaveTextContent('Created 2026-01-02 03:04 UTC. Last active: 2026-12-22 10:00 UTC.');
+    expect(within(summary).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'cli (Admin, All its weblogs). Expires: Never', 'feed (Read, alpha). Expires: 2027-01-01 00:00 UTC']);
+    expect(within(summary).getByRole('link', { name: 'Manage API tokens' })).toHaveAttribute('href', '/admin/tokens');
+    expect(within(summary).getByText(/never expires/)).toHaveClass('account-note');
   });
 
   it('keeps a non-admin out of the account page', async () => {
@@ -413,8 +418,7 @@ describe('The account\'s weblogs', () => {
 leavePromptTests('UserEdit', {
   savedPath: '/admin/users',
   open: async () => {
-    server.use(http.patch(`${API}/admin/users/ada`, recording(() => HttpResponse.json(ada))),
-      http.get(`${API}/admin/users`, () => HttpResponse.json({ items: [ada], offset: 0, limit: 200, hasMore: false })));
+    server.use(http.patch(`${API}/admin/users/ada`, recording(() => HttpResponse.json(ada))));
     const { router } = renderPeople('/admin/users/ada');
     await screen.findByDisplayValue('Ada L');
     return router;

@@ -853,6 +853,8 @@ stable, case-sensitive string of two dotted lowerCamel segments,
 | `member.groupBloggingOff` | 409 | `conflict` | Group blogging is off: nobody new may be granted a role (changes and removals still work). |
 | `member.selfChange` | 409 | `conflict` | A member asked to lower or remove their own role. |
 | `member.lastAdmin` | 409 | `conflict` | The change would leave the weblog with no admin. |
+| `member.lastAdminOf` | 409 | `conflict` | A change to several weblogs would leave these with no admin (`{0}`, their handles); nothing was changed. |
+| `member.agentTakesOver` | 400 | `invalid-request` | An agent account cannot take weblogs over: nobody could sign in to run them. |
 | `submission.notFound` | 404 | `not-found` | No contact-form message has this id in the weblog. |
 | `agent.notFound` | 404 | `not-found` | No agent account has this user name (a person's account is not one). |
 | `password.tooShort` | 400 | `invalid-request` | A password is shorter than the minimum length (`{0}`, at present 8). |
@@ -3214,8 +3216,9 @@ Site administration and the caller's own account (a site admin, or any signed-in
 | `DELETE /v1/admin/agents/{userName}/tokens/{id}` | Revoke one of that agent's tokens (204); any other id is `token.notFound`. |
 | `GET /v1/admin/tokens[?all=true]` | Every user's tokens, newest first, `{items}` each with `owner`, `ownerKind`, `ownerEnabled` (false: the token is refused while the account is disabled), `issuedBy` and `live`; `all` adds revoked and expired ones. |
 | `DELETE /v1/admin/tokens/{id}` | Revoke any token (204). |
-| `POST /v1/admin/users/{userName}/weblogs` | Give an account (a person or an agent) a role: `{handle, permission}`, 201 with `{handle, name, permission}`. |
-| `PATCH`, `DELETE /v1/admin/users/{userName}/weblogs/{weblogHandle}` | Change the account's level `{permission}` there, or remove it (204). |
+| `GET /v1/admin/accounts` | Every account for the Users screen, `{items, publicSignInLabel, staffSignInConfigured}`: names, kind, enabled, site administrator, writer, how it signs in (`password`, `publicSignIn`, `staffSignIn`), created, last active, its weblogs with the level on each, and its live tokens (never a secret). |
+| `PATCH /v1/admin/users/{userName}/weblogs` | Set the account's level (a person's or an agent's) on several weblogs, all or none: `{changes: [{handle, permission}]}` with ADMIN, POST, EDIT_DRAFT or NONE. Answers the list of memberships. |
+| `POST /v1/admin/users/{userName}/weblogs/take-over` | Make a person an administrator of several weblogs, all or none: `{handles, others}`. `others` says what becomes of their other administrators: KEEP, AUTHOR or REMOVE. Answers the list of memberships. |
 | `GET /v1/me/comments[?status=PENDING&offset=&limit=]` | The comment approval queue across every blog where the caller holds `post` or better (the main menu's `canModerate`; a site admin sees only blogs they are a member of): `{items, offset, limit, hasMore, total}`, newest first, limit at most 100. Each item is a comment (as `GET /v1/weblogs/{handle}/comments` returns it) plus `weblog` (`{handle, name}`) and `entryPermalink`. Act on it with that blog's comment routes. |
 | `PATCH /v1/me/profile` | The caller's own `{screenName, fullName, emailAddress, locale, timeZone}`; a field left out is left alone. Answers the profile. |
 | `PUT /v1/me/password` | Change the caller's own password: `{currentPassword, newPassword}`. 204; the account's other sessions end. After three wrong ones the session gets `request.throttled` (429) for 5 minutes, here and at `POST /v1/me/sign-ins`. |
@@ -3233,8 +3236,7 @@ The agent rules are the agent screen's: a name that is not blank and at most 255
 user name of letters and digits that is not taken (409 `user.nameInUse`), an optional valid address; disabling an
 agent ends every one of its tokens on its next request. The memberships rules are the person page's: group blogging
 must be on to grant (409 `member.groupBloggingOff`), a reader account holds none (400 `member.readerAccount`), a
-weblog keeps at least one admin (409 `member.lastAdmin`), an account with no role there is `member.notFound`, and
-the person page has no rule against changing one's own role. The profile rules are `AccountRules`', the ones the
+weblog keeps at least one admin (409 `member.lastAdminOf`, naming the weblogs), and the person page has no rule against changing one's own role. The profile rules are `AccountRules`', the ones the
 user patch applies; `PUT /v1/me/password` needs the current password (`profile.currentPasswordWrong`) and refuses a
 single-sign-on account (`user.ssoBound`) and an agent (`user.notAPerson`). Every change writes the same
 `pressroom.admin` line the screen does. A token's secret is never logged.

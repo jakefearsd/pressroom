@@ -45,6 +45,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import com.wikantik.pressroom.ui.core.PressroomContext;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -117,6 +119,34 @@ class MeSignInsApiTest {
         assertOffered("staff", null, true, ask(OPEN, INTERNAL));
         assertOffered(null, null, false, ask(OPEN, OFF));
         assertOffered(null, null, false, ask(OFF, INTERNAL));
+    }
+
+    /**
+     * The accounts screen's question, for everybody at once. A Google identity is the public sign-in whatever its
+     * provider is today: the realm that took over from Google finds the account by it.
+     */
+    @Test
+    void theAccountsScreenLearnsWhichSignInsEachAccountHolds() throws Exception {
+        identities.add(me.getId(), GOOGLE, "g-" + id);
+        TestUtils.endSession(true);
+        SsoConnections both = connections(OPEN, INTERNAL);
+        assertEquals(Set.of(SsoConnections.Kind.PUBLIC), both.connectedKinds(List.of(now())).get(me.getId()));
+
+        identities.add(me.getId(), STAFF, "s-" + id);
+        TestUtils.endSession(true);
+        assertEquals(Set.of(SsoConnections.Kind.PUBLIC, SsoConnections.Kind.STAFF),
+                both.connectedKinds(List.of(now())).get(me.getId()));
+        assertEquals(Set.of(SsoConnections.Kind.PUBLIC),
+                connections(OPEN, OFF).connectedKinds(List.of(now())).get(me.getId()));
+
+        // The two columns of an account made by a sign-in count as well.
+        User bound = new User();
+        bound.setId("no-rows");
+        bound.setSsoIssuer(PUBLIC);
+        User local = new User();
+        local.setId("neither");
+        assertEquals(Map.of("no-rows", Set.of(SsoConnections.Kind.PUBLIC), "neither", Set.of()),
+                both.connectedKinds(List.of(bound, local)));
     }
 
     /** Until the operator sets one of the new settings, Profile is as it was. */
@@ -425,10 +455,13 @@ class MeSignInsApiTest {
 
     private MockHttpServletResponse send(SsoSettings open, SsoSettings staff, MockHttpServletRequestBuilder request)
             throws Exception {
-        SsoConnections connections = new SsoConnections(open, staff, TestUtils.provider(), () -> identities,
-                () -> mock(ReaderMerge.class), () -> mock(CommentService.class), Clock.systemUTC());
-        return MockMvcBuilders.standaloneSetup(new MeSignInsApi(connections))
+        return MockMvcBuilders.standaloneSetup(new MeSignInsApi(connections(open, staff)))
                 .setControllerAdvice(new ApiExceptionHandler()).build().perform(request).andReturn().getResponse();
+    }
+
+    private SsoConnections connections(SsoSettings open, SsoSettings staff) {
+        return new SsoConnections(open, staff, TestUtils.provider(), () -> identities,
+                () -> mock(ReaderMerge.class), () -> mock(CommentService.class), Clock.systemUTC());
     }
 
     private static JsonNode body(MockHttpServletResponse answer) throws Exception {

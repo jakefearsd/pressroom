@@ -7,7 +7,6 @@ import { useMediaList } from '../../../src/admin/api/media';
 import { useMembers } from '../../../src/admin/api/people';
 import { usePage, usePageRevisions, usePages, useStrandCandidates } from '../../../src/admin/api/pages';
 import { useAllWeblogs, useBusinesses } from '../../../src/admin/api/siteQueries';
-import { useUsers } from '../../../src/admin/api/peopleQueries';
 import { editorBoot } from '../support';
 
 /** What each query asks the server for: the request each hook builds from what the screen passes it. */
@@ -87,15 +86,10 @@ describe('reading every page of a long list', () => {
     expect(net.seen.map((u) => u.searchParams.get('offset'))).toEqual(['0', '200']);
   });
 
-  it('asks for the weblogs and accounts 200 at a time, moving forward each page, and names only the filters given', async () => {
+  it('asks for the weblogs 200 at a time, moving forward each page', async () => {
     const blogs = network((url) => ({ items: [{ handle: url.searchParams.get('offset') ?? '' }], hasMore: url.searchParams.get('offset') === '0' }));
     const all = renderHook(() => useAllWeblogs(), { wrapper: blogs.wrapper });
     await waitFor(() => { expect(all.result.current.data).toEqual({ items: [{ handle: '0' }, { handle: '200' }] }); });
-
-    const users = network(() => ({ items: [], hasMore: false }));
-    const { result } = renderHook(() => useUsers(undefined, ''), { wrapper: users.wrapper });
-    await settle(() => result.current);
-    expect(params(users.seen[0] as URL)).toEqual({ limit: ['200'], offset: ['0'] });
   });
 });
 
