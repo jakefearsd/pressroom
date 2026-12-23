@@ -47,6 +47,21 @@ export function gutterText(count) {
   return numbers.join('\n');
 }
 
+/* Makes a box a tab stop exactly while it scrolls sideways, so the keyboard
+   can reach what it hides: Chrome does this by itself, other browsers do not.
+   Only a tab stop this put there is taken away again, and never from under
+   the reader's focus. */
+export function scrollStop(box) {
+  const scrolls = box.scrollWidth > box.clientWidth;
+  if (scrolls && !box.hasAttribute('tabindex')) {
+    box.setAttribute('tabindex', '0');
+    box.setAttribute('data-pressroom-scrolls', '1');
+  } else if (!scrolls && box.hasAttribute('data-pressroom-scrolls') && box.ownerDocument.activeElement !== box) {
+    box.removeAttribute('tabindex');
+    box.removeAttribute('data-pressroom-scrolls');
+  }
+}
+
 /* What the copy button puts on the clipboard: the code, without the newline
    commonmark appended. Never the gutter, which is not in the code element. */
 export function copyableText(text) {
