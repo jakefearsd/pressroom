@@ -17,12 +17,9 @@ import { useT } from '../i18n/messages';
 import { useBulk } from '../lib/bulk';
 import { failureText } from '../lib/errors';
 import { useFeedback } from '../lib/useFeedback';
+import { entryTitle } from '../lib/entryTitle';
 import { invalidateEntries } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
-
-function titleOf(entry: EntryView): string {
-  return entry.title !== undefined && entry.title !== '' ? entry.title : (entry.anchor ?? entry.id ?? '');
-}
 
 /**
  * The entry trash (Trash.jsp): restore, delete forever and empty trash. Emptying runs
@@ -48,14 +45,14 @@ export function Trash() {
   const acting = useBusy();
   const restore = (entry: EntryView) => acting.once(() => feedback.run(async () => {
     await call(api.POST('/v1/weblogs/{handle}/entries/{id}/restore', path(entry)));
-    feedback.setMessages([t('trash.restored', titleOf(entry))]);
+    feedback.setMessages([t('trash.restored', entryTitle(entry))]);
     await refresh();
   }));
 
   const deleteForever = (entry: EntryView) => acting.once(async () => {
     await feedback.run(async () => {
       await call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry)));
-      feedback.setMessages([t('trash.deletedForever', titleOf(entry))]);
+      feedback.setMessages([t('trash.deletedForever', entryTitle(entry))]);
       await refresh();
     });
     setForever(null);
@@ -65,7 +62,7 @@ export function Trash() {
     feedback.reset();
     const outcome = await bulk.run(entries, (entry) => call(api.POST('/v1/weblogs/{handle}/entries/{id}/delete-forever', path(entry))));
     feedback.setMessages(outcome.ok > 0 ? [t('trash.emptied', outcome.ok)] : []);
-    feedback.setErrors(outcome.failed.map((f) => t('bulk.itemFailed', titleOf(f.item), failureText(f.error))));
+    feedback.setErrors(outcome.failed.map((f) => t('bulk.itemFailed', entryTitle(f.item), failureText(f.error))));
     setConfirmEmpty(false);
     await refresh();
   });
@@ -82,7 +79,7 @@ export function Trash() {
         {trash.data === undefined ? <PendingLine query={trash} /> : (
           <TrashTable rows={entries} loaded rowKey={(entry) => entry.id}
                       columns={[
-                        { header: t('trash.column.title'), cell: titleOf },
+                        { header: t('trash.column.title'), cell: entryTitle },
                         { header: t('trash.column.trashed'), width: '15%', className: 'data', cell: (entry) => <DateTime value={entry.trashedAt} /> },
                         { header: t('trash.column.category'), width: '15%', cell: (entry) => entry.category }
                       ]}

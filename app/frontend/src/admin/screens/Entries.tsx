@@ -22,6 +22,7 @@ import { failureText } from '../lib/errors';
 import { useFeedback } from '../lib/useFeedback';
 import { usePagedParams } from '../lib/usePagedParams';
 import { useWeblogRights } from '../lib/permission';
+import { entryTitle } from '../lib/entryTitle';
 import { invalidateEntries } from '../api/invalidate';
 import { PendingLine, retryOf } from '../components/QueryBoundary';
 
@@ -41,10 +42,6 @@ const DEFAULT_SORT = 'UPDATE_TIME';
 const MORE_PARAMS = ['category', 'tags', 'startDate', 'endDate'] as const;
 
 const FILTER_PARAMS = ['status', 'category', 'tags', 'text', 'startDate', 'endDate'] as const;
-
-function titleOf(entry: EntryView): string {
-  return entry.title !== undefined && entry.title !== '' ? entry.title : (entry.anchor ?? entry.id ?? '');
-}
 
 function withParam(params: URLSearchParams, name: string, value: string | null): string {
   const next = new URLSearchParams(params);
@@ -224,7 +221,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
     setMessages(outcome.ok > 0 ? [t(successKey, outcome.ok)] : []);
     setErrors(outcome.failed.length === 0 ? [] : [
       t('weblogEntryQuery.bulkFailed', outcome.failed.length),
-      ...outcome.failed.map((f) => t('bulk.itemFailed', titleOf(f.item), failureText(f.error)))
+      ...outcome.failed.map((f) => t('bulk.itemFailed', entryTitle(f.item), failureText(f.error)))
     ]);
     setSelected(new Set());
     await refresh();
@@ -260,7 +257,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
     reset();
     try {
       await call(api.DELETE('/v1/weblogs/{handle}/entries/{id}', path(entry.id ?? '')));
-      setMessages([t('weblogEdit.entryRemoved', titleOf(entry))]);
+      setMessages([t('weblogEdit.entryRemoved', entryTitle(entry))]);
       await refresh();
     } catch (failure) {
       setProblem(failure);
@@ -362,7 +359,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
           <tbody>
             {entries.map((entry) => {
               const id = entry.id ?? '';
-              const title = titleOf(entry);
+              const title = entryTitle(entry);
               return (
                 <tr key={id}>
                   <td>
@@ -410,7 +407,7 @@ function EntryRows({ handle, entries, filtered, base, viewsColumn }: {
       {removing === null ? null : (
         <ConfirmDialog title={t('weblogEntryRemove.removeWeblogEntry')} confirmLabel={t('weblogEntryRemove.moveToTrash')}
                        pending={trashing.busy} onConfirm={() => { void trashOne(removing); }} onCancel={() => { setRemoving(null); }}>
-          <p><strong>{titleOf(removing)}</strong></p>
+          <p><strong>{entryTitle(removing)}</strong></p>
           <p>{t('weblogEntryRemove.areYouSure')}</p>
         </ConfirmDialog>
       )}

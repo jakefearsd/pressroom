@@ -95,6 +95,8 @@ server-rendered is listed under "What stays JSP, and why".
   separate editor bundle any more. **Test seams** the browser suite names (`it/support/Editor.java`):
   `window.pressroomGetEntryText`, `window.pressroomSetEntryText` (`CodeMirrorField`) and
   `window.pressroomUploadImages` (`EditorSurface`). They are production code; do not remove or rename them.
+- **`editor/useDropdown`**: open/close, focus and arrow keys for every toolbar menu (`InsertMenu`, `ToolbarMenu`). `lib/entryTitle`
+  is what a list calls an entry with no title.
 - **`editor/rich/commandRegistry`**: the one list of editor commands (`editorCommands()`, `commandsIn(group)`; groups
   `format`, `blocks`, `content`). The toolbar's tools, `InsertMenu` and the Rich slash menu are all drawn from it, so a
   new block is one `SHORTCODE_CARDS` entry and shows up in all three. `ToolbarMenu` (More and Preview) is the toolbar's

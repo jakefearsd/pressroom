@@ -1,15 +1,9 @@
 import { useParams } from 'react-router';
 import { ApiError } from '../../api/problem';
-import { useBoot } from '../../context';
 
 /** The `:handle` of a weblog-scoped route. */
 export function useHandle(): string {
   return useParams()['handle'] ?? '';
-}
-
-/** Whether the signed-in user is this account (the JSP's selfRow). */
-export function useIsSelf(userName: string): boolean {
-  return useBoot().user.userName === userName;
 }
 
 /**

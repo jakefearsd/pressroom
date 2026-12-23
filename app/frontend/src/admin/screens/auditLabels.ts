@@ -25,7 +25,6 @@ export const GAP_LABEL_KEYS = {
   entry_link_broken: 'audit.gap.entry_link_broken'
 } as const satisfies Record<string, string>;
 
-export type GapCode = keyof typeof GAP_LABEL_KEYS;
 
 /** The sentence for a gap code, or the "Other: code" line for one this build has no words for. */
 export function gapWords(t: (key: string, ...args: string[]) => string, code: string): string {

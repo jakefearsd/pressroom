@@ -8,7 +8,6 @@ export type UserView = components['schemas']['UserView'];
 export type AgentView = components['schemas']['AgentView'];
 export type TokenView = components['schemas']['TokenView'];
 export type SiteTokenView = components['schemas']['SiteTokenView'];
-export type Membership = components['schemas']['WeblogMembership'];
 export type WeblogView = components['schemas']['WeblogView'];
 
 export type Kind = 'people' | 'agents' | undefined;
