@@ -385,18 +385,4 @@ public final class MailUtil {
                                        String subject, String content) throws MessagingException {
         sendMessage(from, replyTo, to, null, null, subject, content, "text/plain; charset=utf-8");
     }
-
-    /**
-     * This method is used to send a HTML Message
-     *
-     * @param from e-mail address of sender
-     * @param to e-mail address(es) of recipients
-     * @param subject subject of e-mail
-     * @param content the body of the e-mail
-     * @throws MessagingException the exception to indicate failure
-     */
-    public static void sendHTMLMessage(String from, String[] to, String[] cc, String[] bcc, String subject,
-                                       String content) throws MessagingException {
-        sendMessage(from, to, cc, bcc, subject, content, "text/html; charset=utf-8");
-    }
 }

@@ -114,8 +114,7 @@ public class UtilitiesModel implements Model {
         parsedRequest = ModelLoader.requireRequest(initData, ParsedRequest.class, "UtilitiesModel");
         
         // extract weblog object if possible
-        if(parsedRequest instanceof WeblogRequest) {
-            WeblogRequest weblogRequest = (WeblogRequest) parsedRequest;
+        if (parsedRequest instanceof WeblogRequest weblogRequest) {
             weblog = weblogRequest.getWeblog();
         }
 

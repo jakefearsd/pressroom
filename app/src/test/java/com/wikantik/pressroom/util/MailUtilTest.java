@@ -297,18 +297,10 @@ class MailUtilTest {
     // -------------------------------------------------------------- content
 
     @Test
-    void aTextMessageIsSentAsPlainTextAndAnHtmlOneAsHtml() throws Exception {
+    void aTextMessageIsSentAsPlainText() throws Exception {
         MailUtil.sendTextMessage("sender@example.invalid",
                 new String[]{"to@example.invalid"}, null, null, "plain", "just words");
         assertTrue(mail.onlyMessage().getContentType().startsWith("text/plain"),
-                "got: " + mail.onlyMessage().getContentType());
-
-        MockMailProvider.uninstall();
-        mail = MockMailProvider.install();
-
-        MailUtil.sendHTMLMessage("sender@example.invalid",
-                new String[]{"to@example.invalid"}, null, null, "rich", "<p>markup</p>");
-        assertTrue(mail.onlyMessage().getContentType().startsWith("text/html"),
                 "got: " + mail.onlyMessage().getContentType());
     }
 

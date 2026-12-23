@@ -18,193 +18,115 @@
 
 package com.wikantik.pressroom.ui.controllers.editor;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.CustomTemplateRendition;
 import com.wikantik.pressroom.pojos.TemplateRendition.RenditionType;
-import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.WeblogTemplate;
 
-
 /**
- * Form bean for TemplateEdit action.
+ * What an edit of one template may change. A template's action (WEBLOG, STYLESHEET, CUSTOM) is not here:
+ * it is fixed once the template exists.
  */
 public class TemplateEditBean {
-    private static final Logger log = LoggerFactory.getLogger(TemplateEditBean.class);
- 
-    private String id;
+
     private String name;
-    private ComponentType action;
     private String description;
     private String link;
-    private String contentsStandard;
+    private String contents;
     private boolean navbar;
     private boolean hidden;
-    private Boolean autoContentType = Boolean.FALSE;
-    private String manualContentType;
-    private String type;
+    /** Null or empty: the rendering engine chooses. */
+    private String contentType;
 
-    // template ID of standard template version
-    private String standardTemplateId;
-    
-    
-    public String getId() {
-        return this.id;
-    }
-    
-    public void setId( String id ) {
-        this.id = id;
-    }
-    
     public String getName() {
-        return this.name;
+        return name;
     }
-    
-    public void setName( String name ) {
+
+    public void setName(String name) {
         this.name = name;
     }
-    
-	public void setAction(ComponentType action) {
-		this.action = action;
-	}
 
-	public ComponentType getAction() {
-		return action;
-	}
-    
     public String getDescription() {
-        return this.description;
+        return description;
     }
-    
-    public void setDescription( String description ) {
+
+    public void setDescription(String description) {
         this.description = description;
     }
 
     public String getLink() {
-        return this.link;
+        return link;
     }
-    
-    public void setLink( String link ) {
+
+    public void setLink(String link) {
         this.link = link;
     }
 
-    public String getContentsStandard() {
-        return this.contentsStandard;
+    public String getContents() {
+        return contents;
     }
 
-    public void setContentsStandard( String contents ) {
-        this.contentsStandard = contents;
+    public void setContents(String contents) {
+        this.contents = contents;
     }
 
     public boolean isNavbar() {
-        return this.navbar;
+        return navbar;
     }
-    
-    public void setNavbar( boolean navbar ) {
+
+    public void setNavbar(boolean navbar) {
         this.navbar = navbar;
     }
-    
+
     public boolean isHidden() {
-        return this.hidden;
+        return hidden;
     }
-    
-    public void setHidden( boolean hidden ) {
+
+    public void setHidden(boolean hidden) {
         this.hidden = hidden;
     }
-    
-    public Boolean getAutoContentType() {
-        return autoContentType;
+
+    public String getContentType() {
+        return contentType;
     }
-    
-    public void setAutoContentType(Boolean autoContentType) {
-        this.autoContentType = autoContentType;
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
     }
-    
-    public String getManualContentType() {
-        return manualContentType;
-    }
-    
-    public void setManualContentType(String manualContentType) {
-        this.manualContentType = manualContentType;
-    }
-    
-    
+
     /**
-     * Copies the form onto the template and its STANDARD rendition. Persists
-     * nothing: the bean is pure (the data binder instantiates it), so the
-     * controller's save path is what calls {@code saveTemplateRendition} on
-     * the rendition this leaves behind -- reachable afterwards through
-     * {@code dataHolder.getTemplateRendition(RenditionType.STANDARD)} in both
-     * branches below, because the rendition constructor registers itself with
-     * the template.
+     * Copies the edit onto the template and its STANDARD rendition. Persists nothing:
+     * {@code CustomTemplates.save} stores both, the rendition through
+     * {@code dataHolder.getTemplateRendition(RenditionType.STANDARD)}, which the rendition's
+     * constructor registers itself for.
      */
     public void copyTo(WeblogTemplate dataHolder) throws WebloggerException {
-
-        if (dataHolder.getTemplateRendition(RenditionType.STANDARD) != null) {
-            // if we have a template, then set it
-            CustomTemplateRendition tc = dataHolder.getTemplateRendition(RenditionType.STANDARD);
-            tc.setTemplate(contentsStandard);
-        } else {
-            // otherwise create it, then set it -- with the edited contents, not
-            // an empty string. Writing "" here silently threw away everything
-            // the user had typed whenever the template had no STANDARD
-            // rendition yet, and still reported the save as successful. The
-            // column is NOT NULL, hence the fallback for an absent field.
-            CustomTemplateRendition tc = new CustomTemplateRendition(dataHolder, RenditionType.STANDARD);
-            tc.setTemplate(contentsStandard == null ? "" : contentsStandard);
+        CustomTemplateRendition rendition = dataHolder.getTemplateRendition(RenditionType.STANDARD);
+        if (rendition == null) {
+            rendition = new CustomTemplateRendition(dataHolder, RenditionType.STANDARD);
         }
+        // The column is NOT NULL.
+        rendition.setTemplate(contents == null ? "" : contents);
+        dataHolder.setOutputContentType(contentType == null || contentType.isEmpty() ? null : contentType);
 
-        // the rest of the template properties can be modified only when
-        // dealing with a CUSTOM weblog template. Never its action: what a
-        // template is (WEBLOG, STYLESHEET, CUSTOM) is fixed once it exists,
-        // and a posted bean.action would make a second WEBLOG or STYLESHEET
-        // template out of a custom one. The bean's action is for display.
+        // The rest can be changed only on a CUSTOM template.
         if (dataHolder.isCustom()) {
-            dataHolder.setName(getName());
-            dataHolder.setDescription(getDescription());
-            dataHolder.setLink(getLink());
-            dataHolder.setNavbar(isNavbar());
-            dataHolder.setHidden(isHidden());
+            dataHolder.setName(name);
+            dataHolder.setDescription(description);
+            dataHolder.setLink(link);
+            dataHolder.setNavbar(navbar);
+            dataHolder.setHidden(hidden);
         }
     }
-    
-    
+
     public void copyFrom(WeblogTemplate dataHolder) throws WebloggerException {
-        this.id = dataHolder.getId();
         this.name = dataHolder.getName();
-        this.action = dataHolder.getAction();
         this.description = dataHolder.getDescription();
         this.link = dataHolder.getLink();
-
-        if (dataHolder.getTemplateRendition(RenditionType.STANDARD) != null) {
-            this.contentsStandard = dataHolder.getTemplateRendition(RenditionType.STANDARD).getTemplate();
-        } else {
-            this.contentsStandard = "";
-        }
-		log.debug("Standard: {}", this.contentsStandard);
-
+        CustomTemplateRendition rendition = dataHolder.getTemplateRendition(RenditionType.STANDARD);
+        this.contents = rendition == null ? "" : rendition.getTemplate();
         this.navbar = dataHolder.isNavbar();
         this.hidden = dataHolder.isHidden();
-        setManualContentType(dataHolder.getOutputContentType());
-        if(getManualContentType() != null) {
-            setAutoContentType(Boolean.FALSE);
-        }
-    }
-
-    public String getStandardTemplateId() {
-        return standardTemplateId;
-    }
-
-    public void setStandardTemplateId(String standardTemplateId) {
-        this.standardTemplateId = standardTemplateId;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public void setType(String type) {
-        this.type = type;
+        this.contentType = dataHolder.getOutputContentType();
     }
 }

@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
-import org.apache.commons.lang3.StringUtils;
 import com.wikantik.pressroom.WebloggerException;
 import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.Weblog;
@@ -117,14 +116,11 @@ public class TemplatesApi extends WeblogAdminApi {
             bean.setHidden(body.hidden());
         }
         if (body.contents() != null) {
-            bean.setContentsStandard(body.contents());
+            bean.setContents(body.contents());
         }
         if (body.contentType() != null) {
             ColumnLimits.requireMaxLength("contentType", body.contentType(), ColumnLimits.TEMPLATE_OUTPUT_TYPE);
-            bean.setAutoContentType(StringUtils.isEmpty(body.contentType()));
-            bean.setManualContentType(StringUtils.isEmpty(body.contentType()) ? null : body.contentType());
-        } else {
-            bean.setAutoContentType(StringUtils.isEmpty(template.getOutputContentType()));
+            bean.setContentType(body.contentType());
         }
         if (template.isCustom()) {
             RuleProblems.refuseViolations(CustomTemplates.editProblems(weblogger, weblog, template, bean.getName(),

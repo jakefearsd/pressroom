@@ -90,7 +90,6 @@ final class UmamiClient {
     private final HttpClient http;
     private final boolean urlValid;
     private volatile String token;
-    private int logins;
 
     UmamiClient(String baseUrl, String username, String password) {
         this(baseUrl, username, password, CONNECT_TIMEOUT, REQUEST_TIMEOUT);
@@ -116,11 +115,6 @@ final class UmamiClient {
 
     Duration requestTimeout() {
         return requestTimeout;
-    }
-
-    /** How many times this client has logged in (tests). */
-    synchronized int loginCount() {
-        return logins;
     }
 
     Reply get(String path) throws AnalyticsException {
@@ -157,7 +151,6 @@ final class UmamiClient {
     }
 
     private synchronized void login() throws AnalyticsException {
-        logins++;
         Reply reply = exchange("POST", "/api/auth/login",
                 JSON.writeValueAsString(Map.of("username", username, "password", password)), null);
         if (reply.status() != 200) {

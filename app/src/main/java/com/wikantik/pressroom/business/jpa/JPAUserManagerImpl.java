@@ -436,9 +436,8 @@ public class JPAUserManagerImpl implements UserManager {
     public boolean checkPermission(PressroomPermission perm, User user) throws WebloggerException {
 
         // if permission a weblog permission
-        if (perm instanceof WeblogPermission) {
+        if (perm instanceof WeblogPermission permToCheck) {
             // if user has specified permission in weblog return true
-            WeblogPermission permToCheck = (WeblogPermission)perm;
             try {
                 PressroomPermission existingPerm = getWeblogPermission(permToCheck.getObjectId(), user);
                 if (existingPerm != null && existingPerm.implies(perm)) {

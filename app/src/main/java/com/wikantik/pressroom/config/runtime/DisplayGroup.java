@@ -52,10 +52,6 @@ public class DisplayGroup {
         return this.propertyDefs.add(prop);
     }
     
-    public boolean removePropertyDef(PropertyDef prop) {
-        return this.propertyDefs.remove(prop);
-    }
-    
 
     @Override
     public String toString() {

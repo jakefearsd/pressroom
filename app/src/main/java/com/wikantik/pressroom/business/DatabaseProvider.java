@@ -198,10 +198,6 @@ public class DatabaseProvider  {
         return type;
     }
 
-    public String getJndiName() {
-        return jndiName;
-    }
-
     public String getJdbcDriverClass() {
         return jdbcDriverClass;
     }

@@ -39,8 +39,6 @@ public final class DateUtil {
     public static final long MILLIS_IN_DAY = 86_400_000;
     
     // a bunch of date formats
-    private static final String FORMAT_DEFAULT_DATE = "dd.MM.yyyy";
-    private static final String FORMAT_DEFAULT_DATE_MINIMAL = "d.M.yy";
     private static final String FORMAT_6CHARS = "yyyyMM";
     private static final String FORMAT_8CHARS = "yyyyMMdd";
     
@@ -280,24 +278,6 @@ public final class DateUtil {
         }
     }
 
-    // convenience method that returns friendly data format
-    // using full month, day, year digits.
-    public static SimpleDateFormat fullDateFormat() {
-        return friendlyDateFormat(false);
-    }
-
-    /** 
-     * Returns a "friendly" date format.
-     * @param minimalFormat Should the date format allow single digits.
-     **/
-    public static SimpleDateFormat friendlyDateFormat(boolean minimalFormat) {
-        if (minimalFormat) {
-            return new SimpleDateFormat(FORMAT_DEFAULT_DATE_MINIMAL, Locale.ROOT);
-        }
-        
-        return new SimpleDateFormat(FORMAT_DEFAULT_DATE, Locale.ROOT);
-    }
-
     // convenience method returns minimal date format
     public static SimpleDateFormat get8charDateFormat() {
         return new SimpleDateFormat(FORMAT_8CHARS, Locale.ROOT);
@@ -323,10 +303,6 @@ public final class DateUtil {
         // http://www.w3.org/Protocols/rfc822/Overview.html#z28
         // Using Locale.US to fix ROL-725 and ROL-628
         return new SimpleDateFormat(FORMAT_RFC_822, Locale.US);
-    }
-
-    public static String fullDate(Date date) {
-        return format(date, fullDateFormat());
     }
 
     // convenience method returns 8 char day stamp YYYYMMDD

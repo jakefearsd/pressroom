@@ -18,9 +18,7 @@
 package com.wikantik.pressroom.config.runtime;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 
 /**
@@ -35,9 +33,7 @@ public class ConfigDef {
     private List<DisplayGroup> displayGroups;
     private String name;
 
-    Map<String, PropertyDef> propertyDefs;
-    
-    
+
     public ConfigDef() {
         this.displayGroups = new ArrayList<>();
     }
@@ -50,10 +46,6 @@ public class ConfigDef {
         return this.displayGroups.add(group);
     }
     
-    public boolean removeDisplayGroup(DisplayGroup group) {
-        return this.displayGroups.remove(group);
-    }
-
 
     @Override
     public String toString() {
@@ -74,17 +66,5 @@ public class ConfigDef {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    public PropertyDef getPropertyDef( String name ) {
-        if ( propertyDefs == null ) {
-            propertyDefs = new HashMap<>();
-            for (DisplayGroup displayGroup : getDisplayGroups()) {
-                for (PropertyDef propertyDef : displayGroup.getPropertyDefs()) {
-                    propertyDefs.put( propertyDef.getName(), propertyDef );
-                }
-            }
-        }
-        return propertyDefs.get( name );
     }
 }

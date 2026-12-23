@@ -30,8 +30,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 
-import jakarta.activation.FileTypeMap;
-import jakarta.activation.MimetypesFileTypeMap;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
@@ -54,6 +52,7 @@ import com.wikantik.pressroom.pojos.ThemeTemplate.ComponentType;
 import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogTemplate;
 import com.wikantik.pressroom.pojos.WeblogTheme;
+import com.wikantik.pressroom.util.Utilities;
 import com.wikantik.pressroom.util.PressroomMessages;
 
 /**
@@ -65,31 +64,6 @@ import com.wikantik.pressroom.util.PressroomMessages;
 public class ThemeManagerImpl implements ThemeManager {
 
 	private static final Logger log = LoggerFactory.getLogger(ThemeManagerImpl.class);
-
-	private static final FileTypeMap map;
-	static {
-		// TODO: figure out why PNG is missing from Java MIME types
-		map = FileTypeMap.getDefaultFileTypeMap();
-		if (map instanceof MimetypesFileTypeMap mftm) {
-			registerPngMimeType(mftm);
-		}
-	}
-
-	/**
-	 * Extracted from the static initializer above so a test can drive the
-	 * failure path directly with a throwing {@code MimetypesFileTypeMap}
-	 * subclass -- {@code addMimeTypes} has no declared or documented failure
-	 * mode for the literal, well-formed string this is called with, so the
-	 * real JDK implementation cannot be made to throw from a black-box test,
-	 * and the static initializer itself runs at most once per JVM.
-	 */
-	static void registerPngMimeType(MimetypesFileTypeMap map) {
-		try {
-			map.addMimeTypes("image/png png PNG");
-		} catch (Exception ex) {
-			log.debug("Could not register PNG mime type", ex);
-		}
-	}
 
 	private final Weblogger pressroom;
 	// directory where themes are kept
@@ -182,9 +156,6 @@ public class ThemeManagerImpl implements ThemeManager {
 				log.warn("Unable to lookup theme {}", weblog.getEditorTheme());
 			}
 		}
-
-		// TODO: if somehow the theme is still null should we provide some
-		// kind of fallback option like a default theme?
 
 		return weblogTheme;
 	}
@@ -404,7 +375,7 @@ public class ThemeManagerImpl implements ThemeManager {
 		mf.setWeblog(weblog);
 		mf.setName(justName);
 		mf.setOriginalPath(justPath + "/" + justName);
-		mf.setContentType(map.getContentType(justName));
+		mf.setContentType(Utilities.getContentTypeFromFileName(justName));
 		mf.setLength(resource.getLength());
 
 		log.debug("    Saving file: {}", justName);

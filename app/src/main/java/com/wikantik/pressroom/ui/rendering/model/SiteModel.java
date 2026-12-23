@@ -81,11 +81,11 @@ public class SiteModel implements Model {
         // we expect the init data to contain a weblogRequest object
         this.weblogRequest = ModelLoader.requireRequest(initData, WeblogRequest.class, "SiteModel");
         
-        if (weblogRequest instanceof WeblogPageRequest) {
-            ThemeTemplate weblogPage = ((WeblogPageRequest)weblogRequest).getWeblogPage();
+        if (weblogRequest instanceof WeblogPageRequest pageRequest) {
+            ThemeTemplate weblogPage = pageRequest.getWeblogPage();
             pageLink = (weblogPage != null) ? weblogPage.getLink() : null;
-            pageNum = ((WeblogPageRequest)weblogRequest).getPageNum();
-            tags = ((WeblogPageRequest)weblogRequest).getTags();
+            pageNum = pageRequest.getPageNum();
+            tags = pageRequest.getTags();
         } else if (weblogRequest instanceof WeblogFeedRequest) {
             this.feedRequest = (WeblogFeedRequest) weblogRequest;
             tags = feedRequest.getTags();

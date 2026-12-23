@@ -23,7 +23,6 @@
 
 package com.wikantik.pressroom.config.runtime;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 /**
  * Represents the definition of a single runtime property.
@@ -58,14 +57,6 @@ public class PropertyDef {
 
     public String getName() {
         return name;
-    }
-
-    @SuppressFBWarnings(
-            value = "UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR",
-            justification = "name is a required element of runtimeConfigDefs.xml; the digester sets it "
-                    + "through setName before any definition is read.")
-    public String getNameWithUnderbars() {
-        return name.replace(".", "_");
     }
 
     public void setName(String name) {

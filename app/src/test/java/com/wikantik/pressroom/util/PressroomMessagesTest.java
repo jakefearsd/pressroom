@@ -123,18 +123,6 @@ public class PressroomMessagesTest {
     }
 
     @Test
-    public void aMessageCanBeRewrittenInPlace() {
-        // The setters exist for callers that adjust a message after adding it;
-        // if they stopped working the change would be silently dropped.
-        PressroomMessage message = new PressroomMessage("original.key", new String[]{"a"});
-        message.setKey("replacement.key");
-        message.setArgs(new String[]{"b"});
-
-        assertEquals("replacement.key", message.getKey());
-        assertArrayEquals(new String[]{"b"}, message.getArgs());
-    }
-
-    @Test
     public void twoCollectorsDoNotShareTheirLists() {
         // The lists are instance state; a static slip here would leak one
         // request's validation errors into another's.

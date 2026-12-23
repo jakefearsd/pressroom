@@ -78,12 +78,7 @@ public class WeblogCategory implements Serializable, Comparable<WeblogCategory> 
     @Override
     public boolean equals(Object other) {
         
-        if (other == null) {
-            return false;
-        }
-        
-        if (other instanceof WeblogCategory) {
-            WeblogCategory o = (WeblogCategory) other;
+        if (other instanceof WeblogCategory o) {
             return new EqualsBuilder()
                 .append(getName(), o.getName())
                 .append(getWeblog(), o.getWeblog())

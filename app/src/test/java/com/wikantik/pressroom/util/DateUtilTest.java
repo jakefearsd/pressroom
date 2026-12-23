@@ -285,14 +285,6 @@ public class DateUtilTest {
         }
 
         @Test
-        public void theFriendlyFormatsKeepTheirDocumentedShape() {
-            // These strings appear in the admin UI; the minimal form drops
-            // leading zeroes and uses a two digit year.
-            Date d = dateIn(TimeZone.getDefault(), 2004, Calendar.JUNE, 4, 21, 20, 30, 0);
-            assertEquals("04.06.2004", DateUtil.fullDate(d));
-        }
-
-        @Test
         public void everyFormatterHandsBackAFreshInstanceBecauseTheyAreNotThreadSafe() {
             // SimpleDateFormat is mutable and not thread safe; sharing one
             // between concurrent request threads corrupts the output. Each
@@ -304,7 +296,6 @@ public class DateUtilTest {
             assertNotSame(DateUtil.getIso8601DateFormat(), DateUtil.getIso8601DateFormat(), why);
             assertNotSame(DateUtil.getIso8601DayDateFormat(), DateUtil.getIso8601DayDateFormat(), why);
             assertNotSame(DateUtil.getRfc822DateFormat(), DateUtil.getRfc822DateFormat(), why);
-            assertNotSame(DateUtil.fullDateFormat(), DateUtil.fullDateFormat(), why);
         }
     }
 

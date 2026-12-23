@@ -50,17 +50,7 @@ public class RuntimeConfigDefs {
         return this.configDefs.add(config);
     }
     
-    public boolean removeConfigDef(ConfigDef config) {
-        return this.configDefs.remove(config);
-    }
-    
-    
     public List<ConfigDef> getConfigDefs() {
         return configDefs;
     }
-
-    public void setConfigDefs(List<ConfigDef> configDefs) {
-        this.configDefs = configDefs;
-    }
-    
 }

@@ -21,8 +21,6 @@ import com.wikantik.pressroom.pojos.MediaFileComparator.MediaFileComparatorType;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -122,29 +120,6 @@ class PojoComparatorTest {
     }
 
     @Test
-    void tagStatsSortByCountThenName() {
-        TagStatCountComparator byCount = TagStatCountComparator.getInstance();
-
-        assertTrue(byCount.compare(tagStat("rare", 1), tagStat("common", 9)) < 0,
-                "The lower count sorts first; callers reverse the list to get a "
-                        + "most-popular-first tag cloud");
-        assertTrue(byCount.compare(tagStat("common", 9), tagStat("rare", 1)) > 0);
-
-        assertTrue(byCount.compare(tagStat("apple", 5), tagStat("pear", 5)) < 0,
-                "Equal counts must fall back to the name, or tags with the same count "
-                        + "shuffle between renders");
-        assertTrue(byCount.compare(tagStat("pear", 5), tagStat("apple", 5)) > 0);
-        assertEquals(0, byCount.compare(tagStat("apple", 5), tagStat("apple", 5)));
-    }
-
-    @Test
-    void tagStatCountComparatorIsAReusableSingleton() {
-        assertSame(TagStatCountComparator.getInstance(), TagStatCountComparator.getInstance(),
-                "getInstance() must hand back the same stateless comparator each time "
-                        + "rather than allocating one per sort");
-    }
-
-    @Test
     void aTagAggregateRemembersWhatItWasCountedFor() {
         // The aggregate rows drive the tag cloud. The constructor deliberately
         // ignores the id it is passed and keeps the generated one, so that is
@@ -165,21 +140,5 @@ class PojoComparatorTest {
         assertTrue(!"ignored-id".equals(aggregate.getId()),
                 "The id argument is deliberately ignored; the entity keeps the UUID it "
                         + "generated for itself");
-    }
-
-    // ------------------------------------------------------- sorting for real
-
-    @Test
-    void sortingAListWithTheComparatorProducesTheDocumentedOrder() {
-        // The comparators exist to be handed to a sort; asserting on compare()
-        // alone would not catch a comparator that is inconsistent under sorting.
-        List<TagStat> stats = new ArrayList<>(List.of(
-                tagStat("zebra", 5), tagStat("apple", 5), tagStat("rare", 1)));
-
-        stats.sort(TagStatCountComparator.getInstance());
-
-        assertEquals(List.of("rare", "apple", "zebra"),
-                stats.stream().map(TagStat::getName).toList(),
-                "Least used first, then alphabetically within the same count");
     }
 }

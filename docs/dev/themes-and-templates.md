@@ -279,9 +279,9 @@ space (`GET /v1/admin/site-theme`).
 - Add/edit/remove live in `TemplatesApi` (the React Templates and Template edit
   screens call it); it resolves client ids through `WeblogOwnership` (pinned by
   `TemplatesApiTest`).
-- **An existing template's action is fixed.** `TemplateEditBean.copyTo` never
-  applies `bean.action` (a crafted POST could turn a custom template into a
-  second WEBLOG/STYLESHEET one); the editor shows the action without sending it.
+- **An existing template's action is fixed.** `TemplateEditBean` does not carry it
+  (it could turn a custom template into a second WEBLOG/STYLESHEET one); the
+  editor shows the action without sending it.
 - A CUSTOM template gets `link = name` and is served publicly at
   `/<handle>/page/<link>` — including on a weblog running a *shared* theme,
   via `WeblogSharedTheme.getTemplateByLink`'s fallback to the weblog's own

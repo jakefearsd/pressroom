@@ -163,8 +163,8 @@ public final class CustomTemplates {
 
     /**
      * Stores {@code bean} on {@code template} as the Template Edit page does: the markup on its STANDARD
-     * rendition, a custom template's name, link and flags, and the output content type (absent or
-     * {@code autoContentType} means the engine chooses). Persists, flushes and expires the template's pages.
+     * rendition, the output content type (none means the engine chooses), and a custom template's name, link
+     * and flags. Persists, flushes and expires the template's pages.
      */
     public static void save(Weblogger weblogger, WeblogTemplate template, TemplateEditBean bean)
             throws WebloggerException {
@@ -173,11 +173,6 @@ public final class CustomTemplates {
         // none) but persists nothing; the rendition is saved before the template itself.
         weblogger.getWeblogManager().saveTemplateRendition(template.getTemplateRendition(RenditionType.STANDARD));
         template.setLastModified(new Date());
-        if (bean.getAutoContentType() == null || !bean.getAutoContentType()) {
-            template.setOutputContentType(bean.getManualContentType());
-        } else {
-            template.setOutputContentType(null);
-        }
         weblogger.getWeblogManager().saveTemplate(template);
         weblogger.flush();
         CacheManager.invalidate(template);

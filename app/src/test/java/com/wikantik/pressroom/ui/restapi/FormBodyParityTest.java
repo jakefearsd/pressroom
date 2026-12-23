@@ -56,14 +56,7 @@ class FormBodyParityTest {
                         Map.of("frontPageId", "frontPage", "privacyPageId", "privacyPage"),
                         Map.of("handle", "The weblog's handle is the route's path variable and never changes.")),
                 new Parity("TemplateEditBean -> template", TemplateEditBean.class, EditableFieldManifest.template(),
-                        Map.of("contentsStandard", "contents", "manualContentType", "contentType"),
-                        Map.of("id", "The template's id is the update route's path variable.",
-                                "action", "What a template is for is fixed once it exists; the form shows it.",
-                                "autoContentType", "The API's empty contentType means the engine chooses; the "
-                                        + "form's checkbox is that choice.",
-                                "standardTemplateId", "The STANDARD rendition's id, round-tripped by the form; "
-                                        + "the API addresses the template, not its renditions.",
-                                "type", "A hidden form field the page does not use; no surface edits it.")));
+                        Map.of(), Map.of()));
     }
 
     @ParameterizedTest(name = "{0}")

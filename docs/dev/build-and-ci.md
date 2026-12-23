@@ -103,6 +103,8 @@ checkout: the package move (to `com.wikantik.pressroom`) is recorded there.
 ```bash
 mvn test                        # all tests
 mvn test -Dtest=TestClassName   # one class
+mvn -o -pl app test -Dskip.npm -Dskip.installnodenpm -Dtest=TestClassName  # the same without npm ci and Vitest
+(cd app/frontend && npm test)   # the frontend's half alone; can run beside the line above
 mvn clean test && mvn jacoco:report -pl app  # coverage: app/target/site/jacoco/index.html
 ```
 

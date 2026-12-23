@@ -90,8 +90,8 @@ public class PressroomMessages
     }
     public static class PressroomMessage
     {
-        private String mKey;
-        private String[] mArgs;
+        private final String mKey;
+        private final String[] mArgs;
         public PressroomMessage(String key, String[] args)
         {
             mKey = key;
@@ -104,10 +104,6 @@ public class PressroomMessages
         {
             return mArgs == null ? null : mArgs.clone();
         }
-        public void setArgs(String[] args)
-        {
-            mArgs = copyOf(args);
-        }
         /** A copy, so no caller shares the array (null stays null). */
         private static String[] copyOf(String[] args)
         {
@@ -116,10 +112,6 @@ public class PressroomMessages
         public String getKey()
         {
             return mKey;
-        }
-        public void setKey(String key)
-        {
-            mKey = key;
         }
     }
 }
