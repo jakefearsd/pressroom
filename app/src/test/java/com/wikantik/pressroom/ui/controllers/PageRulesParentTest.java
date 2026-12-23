@@ -17,6 +17,7 @@ import com.wikantik.pressroom.pojos.Weblog;
 import com.wikantik.pressroom.pojos.WeblogPage;
 import com.wikantik.pressroom.ui.controllers.RuleViolation.Kind;
 import com.wikantik.pressroom.ui.restapi.ProblemCode;
+import org.eclipse.persistence.config.QueryHints;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -373,6 +374,10 @@ class PageRulesParentTest {
         assertEquals(1, update.executeUpdate());
         commit();
         strategy().getEntityManager(false).getEntityManagerFactory().getCache().evictAll();
+        // The search index reads each saved page on its own thread, and may put a row it read before the update back
+        // into the cache after the line above: every page is read again over whatever is there.
+        strategy().getEntityManager(false).createQuery("SELECT p FROM WeblogPage p")
+                .setHint(QueryHints.REFRESH, true).getResultList();
         TestUtils.endSession(true);
     }
 }
