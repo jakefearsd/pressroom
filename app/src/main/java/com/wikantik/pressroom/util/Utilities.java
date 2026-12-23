@@ -2,6 +2,7 @@ package com.wikantik.pressroom.util;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -200,15 +201,7 @@ public final class Utilities {
     // ------------------------------------------------------------------------
     /** Convert string array to string with delimeters. */
     public static String stringArrayToString(String[] stringArray, String delim) {
-        StringBuilder bldr = new StringBuilder();
-        for (String s : stringArray) {
-            if (bldr.length() > 0) {
-                bldr.append(delim).append(s);
-            } else {
-                bldr.append(s);
-            }
-        }
-        return bldr.toString();
+        return stringListToString(Arrays.asList(stringArray), delim);
     }
 
     // ------------------------------------------------------------------------
@@ -293,10 +286,7 @@ public final class Utilities {
         // now determine if the string fits within the limit limit
         // if it does, go straight to return, do not pass 'go' and collect $200
         if (str2.length() > limit) {
-            // the last space within the limit, if it is past the lower bound
-            // the string is cut there; otherwise at the limit itself
-            int loc = str2.lastIndexOf(' ', limit);
-            str2 = loc >= lower ? str2.substring(0, loc) : str2.substring(0, limit);
+            str2 = cutAtWord(str2, lower, limit);
 
             // HTML was removed from original str: cut the original at the same
             // visible character, then add back the tags that follow so none is
@@ -365,24 +355,20 @@ public final class Utilities {
         // now determine if the string fits within the limit limit
         // if it does, go straight to return, do not pass 'go' and collect $200
         if (str2.length() > limit) {
-            // the magic location int
-            int loc;
-
-            // first we determine where the next space appears after lower
-            loc = str2.lastIndexOf(' ', limit);
-
-            // now we'll see if the location is greater than the lower limit
-            if (loc >= lower) {
-                // yes it was, so we'll cut it off here
-                str2 = str2.substring(0, loc);
-            } else {
-                // no it wasnt, so we'll cut it off at the limit limit
-                str2 = str2.substring(0, limit);
-            }
+            str2 = cutAtWord(str2, lower, limit);
             // the string was truncated, so we append the appendToEnd String
             return str2 + appendToEnd;
         }
         return str;
+    }
+
+    /**
+     * Text longer than {@code limit}, cut at the last space within the limit when that is past the lower bound, else
+     * at the limit itself.
+     */
+    private static String cutAtWord(String text, int lower, int limit) {
+        int space = text.lastIndexOf(' ', limit);
+        return text.substring(0, space >= lower ? space : limit);
     }
 
     /**
@@ -426,31 +412,7 @@ public final class Utilities {
      * Convert a byte array into a Base64 string (as used in mime formats)
      */
     public static String toBase64(byte[] aValue) {
-
-        final String strBase64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-        int byte1;
-        int byte2;
-        int byte3;
-        int iByteLen = aValue.length;
-        StringBuilder tt = new StringBuilder();
-
-        for (int i = 0; i < iByteLen; i += 3) {
-            boolean bByte2 = (i + 1) < iByteLen;
-            boolean bByte3 = (i + 2) < iByteLen;
-            byte1 = aValue[i] & 0xFF;
-            byte2 = bByte2 ? (aValue[i + 1] & 0xFF) : 0;
-            byte3 = bByte3 ? (aValue[i + 2] & 0xFF) : 0;
-
-            tt.append(strBase64Chars.charAt(byte1 / 4))
-                    .append(strBase64Chars
-                    .charAt((byte2 / 16) + ((byte1 & 0x3) * 16)))
-                    .append(bByte2 ? strBase64Chars.charAt((byte3 / 64)
-                    + ((byte2 & 0xF) * 4)) : '=')
-                    .append(bByte3 ? strBase64Chars.charAt(byte3 & 0x3F) : '=');
-        }
-
-        return tt.toString();
+        return Base64.getEncoder().encodeToString(aValue);
     }
 
     /**
