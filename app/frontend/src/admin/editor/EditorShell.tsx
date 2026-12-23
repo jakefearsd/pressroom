@@ -29,7 +29,7 @@ export function EditorShell({ formId, formProps, session, onRestoreDraft, onSubm
             <DraftBar keeper={session.keeper} onRestore={onRestoreDraft} />
             {main}
           </div>
-          <div className="editor-rail">{rail}</div>
+          <div className="editor-rail-track"><div className="editor-rail">{rail}</div></div>
         </form>
         {below}
       </div>

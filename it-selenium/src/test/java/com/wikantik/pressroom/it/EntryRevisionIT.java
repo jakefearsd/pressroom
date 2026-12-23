@@ -27,6 +27,7 @@ import static com.codeborne.selenide.CollectionCondition.sizeGreaterThanOrEqual;
 import static com.codeborne.selenide.Condition.disappear;
 import static com.codeborne.selenide.Condition.text;
 import static com.codeborne.selenide.Condition.visible;
+import static com.codeborne.selenide.Selenide.executeJavaScript;
 import static com.codeborne.selenide.Selenide.$;
 import static com.codeborne.selenide.Selenide.$$;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,12 @@ class EntryRevisionIT extends PressroomIT {
         // --- the card is there, with the one revision ------------------------
         $("#entryRevisionsCard").should(visible);
         $$("#entryRevisionsTable tr").shouldHave(sizeGreaterThanOrEqual(1));
+        // Scrolled to the end, the sticky rail above it must not cover it.
+        double gap = ((Number) executeJavaScript("""
+                scrollTo(0, document.body.scrollHeight);
+                return document.querySelector('#entryRevisionsCard').getBoundingClientRect().top
+                    - document.querySelector('.editor-rail').getBoundingClientRect().bottom;""")).doubleValue();
+        assertTrue(gap >= 0, "the publish rail covers the revisions card by " + -gap + "px");
 
         // --- compare shows what changed --------------------------------------
         $(".revision-diff-button").click();
