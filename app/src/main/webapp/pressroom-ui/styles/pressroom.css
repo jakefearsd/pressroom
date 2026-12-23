@@ -598,10 +598,6 @@ label,
     margin: 0 0.5em;
 }
 
-.date-form {
-    margin: 10px;
-}
-
 /* The one-line orientation sentence under a page title. Used on ~15 admin
    screens and, until now, styled NOWHERE -- so it rendered as body prose at
    full ink and full size, competing with the title above it. Same quiet
@@ -657,27 +653,6 @@ p.pagetip {
     color: var(--ink-soft);
 }
 
-.mm_subtable_label {
-    width: 8em;
-    font-weight: bold; 
-}
-
-/* .card already sets --surface/--line/radius; this second, later rule used
-   to force a literal white background here too, which -- exactly like the
-   sign-in body rule above -- fought dark mode on every "Your weblogs" card. */
-.yourWeblogBox {
-    background: var(--surface);
-    padding: 1em;
-}
-
-table.mm_table td {
-    padding: 0.3em;
-}
-
-table.mm_table_actions td {
-    padding: 0.1em;
-}
-
 /* edit entry page */
 
 /* Quiet Instrument: card/section headers label quietly instead of
@@ -712,8 +687,7 @@ table.mm_table_actions td {
 
 .card-header h2,
 .card-header h3,
-.card-header h4,
-.card-header .card-title {
+.card-header h4 {
     margin: 0;
     padding: 0;
     font: inherit;
@@ -796,13 +770,6 @@ table.mm_table_actions td {
     letter-spacing: .08em;
     text-transform: uppercase;
     color: var(--ink-soft);
-}
-
-/* MediaFileSidebar's "Add Media File" link used to bold itself with an
-   inline style="font-weight:bold" when it was the current action -- weight
-   600, not the browser's 700 "bold", is this app's one emphasis value. */
-.sidebar-current-action {
-    font-weight: 600;
 }
 
 /* Collapse-toggle chevron: BS3's Glyphicons Halflings font is gone, so this is a
@@ -1249,11 +1216,6 @@ table.mm_table_actions td {
 
 .menu-row-error p {
     margin: 0;
-}
-
-.pages-order-form {
-    display: inline-block;
-    margin: 0 0 0 8px;
 }
 
 /* The SEO card's Google-result preview. These lived in a page-local <style>
