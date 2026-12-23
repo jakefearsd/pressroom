@@ -37,6 +37,17 @@
 <c:url var="clearHistoryUrl" value="/pressroom-ui/account!clearHistory.rol"/>
 <c:url var="saveHistoryUrl" value="/pressroom-ui/account!saveHistorySetting.rol"/>
 
+<%-- On a phone a comment's cells stack: side by side they were wider than the
+     screen, and its post, date and Delete were out of sight. --%>
+<style>
+@media (max-width: 575.98px) {
+    .account-comments tbody, .account-comments tr, .account-comments td { display: block; width: auto; }
+    .account-comments .account-comments-head { display: none; }
+    .account-comments tr { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+    .account-comments td { padding: .125rem .5rem; border: 0; text-align: start; }
+}
+</style>
+
 <div id="accountPage">
 
     <%-- Saved, Following and Reading history (0.18.0): the reader's own
@@ -147,8 +158,8 @@
         <c:choose>
         <c:when test="${not empty comments}">
         <div class="table-responsive">
-        <table class="pressroomtable table table-striped">
-            <tr>
+        <table class="pressroomtable table table-striped account-comments">
+            <tr class="account-comments-head">
                 <th scope="col" class="pressroomtable"><spring:message code="account.column.status"/></th>
                 <th scope="col" class="pressroomtable"><spring:message code="comments.column.comment"/></th>
                 <th scope="col" class="pressroomtable"><spring:message code="comments.column.entry"/></th>
@@ -185,7 +196,7 @@
                         <input type="hidden" name="id" value="${fn:escapeXml(c.id)}"/>
                         <button type="submit" class="row-action row-action-danger"
                                 data-confirm="${fn:escapeXml(deleteCommentConfirm)}"
-                                aria-label="<spring:message code='account.comment.delete'/>"><span class="bi bi-trash" aria-hidden="true"></span></button>
+                                aria-label="<spring:message code="account.comment.deleteOn"><spring:argument value="${fn:escapeXml(entryTitles[c.entry.id])}"/></spring:message>"><span class="bi bi-trash" aria-hidden="true"></span></button>
                     </form>
                 </td>
             </tr>
