@@ -2170,6 +2170,8 @@ body {
 
 /* media files */
 
+/* A tile grows with its name and its "no alt text" mark; the tiles of a row
+   are as tall as the tallest, so none runs under the next. */
 .align-images {
     display:inline;
     float:left;
@@ -2201,11 +2203,24 @@ body {
 }
 
 .mediaObjectInfo {
+    padding: 0 4px;
     font-size: 12px;
 }
 
+/* Two lines of the name; the whole of it is the title. */
+.media-name {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* An outline, so that lighting a tile moves nothing. */
 .highlight {
-    border: 3px solid var(--accent);
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
 }
 
 span.button {
@@ -2287,7 +2302,55 @@ span.button {
 }
 
 #imageGrid > div > ul {
-    padding-left:0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@media (max-width: 760px) {
+    /* Two tiles side by side on a 390px phone; folder and sort on one row. */
+    #imageGrid > .card-body {
+        padding: 8px;
+    }
+
+    #imageGrid > div > ul {
+        gap: 8px;
+    }
+
+    .media-view-controls > div {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    #viewDirectoryMenu,
+    #sortByMenu {
+        width: 100%;
+    }
+}
+
+/* What Search files and New folder open, above the files. */
+.media-tool-panel {
+    margin-bottom: 16px;
+    padding: 12px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.media-tool-panel .list-actions {
+    margin: 12px 0 0;
+}
+
+#createDirectoryForm {
+    max-width: 420px;
+}
+
+.media-search-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px 14px;
 }
 
 

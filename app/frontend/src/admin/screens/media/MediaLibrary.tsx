@@ -68,7 +68,7 @@ function Tile({ file, selectable, selected, onToggle, onOpen }: {
           <input type="checkbox" className="form-check-input" name="selectedMediaFiles" value={file.id}
                  aria-label={name} checked={selected} onChange={onToggle} />
         ) : null}
-        {' '}{name}
+        {' '}<span className="media-name" title={name}>{name}</span>
         {selectable && isImage(file) && (file.altText ?? '').trim() === '' ? (
           <button type="button" className="media-alt-missing" data-alt-fix data-media-file-id={file.id}
                   title={t('mediaFileView.altMissing.tip')}
@@ -85,7 +85,8 @@ function Tile({ file, selectable, selected, onToggle, onOpen }: {
  * MediaFileView.jsp and its sidebar: browse a folder (or search the weblog), sort, select and
  * move/delete/start-an-entry, create and delete folders, set a folder private. The folder, sort
  * and search ride in the URL (`dir`, `sort`, `q`, `type`, `size`, `unit`, `tags`) so a reload or
- * a link lands on the same view. A contributor sees the files, none of the controls.
+ * a link lands on the same view. The files come first: Add is the primary button, New folder and
+ * Search files open their forms on demand. A contributor sees the files and the search, none of the controls.
  */
 export function MediaLibrary() {
   const t = useT();
@@ -124,6 +125,17 @@ export function MediaLibrary() {
   const fieldErrors = useFieldErrors(folderError, () => 'newDirectoryName');
   const [draft, setDraft] = useState<Criteria | null>(null);
   const form = draft ?? criteria;
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(searching);
+  // A search that arrives in the address (a link, back or forward) is shown open; closing the panel is left to the
+  // person. Adjusted during render, as Entries does for its More filters.
+  const [sawSearching, setSawSearching] = useState(searching);
+  if (sawSearching !== searching) {
+    setSawSearching(searching);
+    if (searching) {
+      setSearchOpen(true);
+    }
+  }
 
   const report = (messageList: string[], errorList: string[], error: unknown = null) => {
     setMessages(messageList);
@@ -252,7 +264,8 @@ export function MediaLibrary() {
   const folderOptions = directories.map((d) => <option key={d.id} value={d.id}>{d.name}</option>);
   const addUrl = `/weblogs/${encodeURIComponent(handle)}/media/upload${dirId === undefined ? '' : `?dir=${encodeURIComponent(dirId)}`}`;
   const showForm = !searching || files.length > 0;
-  const loading = list.isPending && dirs.isSuccess && (searching || dirId !== undefined);
+  // Until the folders are read nothing is known of the files: no empty state yet.
+  const loading = dirs.isPending || (list.isPending && dirs.isSuccess && (searching || dirId !== undefined));
 
   return (
     <>
@@ -263,18 +276,29 @@ export function MediaLibrary() {
       <PendingLine query={dirs} />
 
       <div className="media-tools">
-        {canManage ? (
-          <div className="sidebar-group">
-            <p className="sidebar-label">{t('mediaFileSidebar.actions')}</p>
-            <Link to={addUrl}><span className="bi bi-image" aria-hidden="true" /> {t('mediaFileSidebar.add')}</Link>
-          </div>
-        ) : null}
+        <div className="list-actions">
+          {canManage ? (
+            // An empty folder's invitation carries the primary button itself.
+            <Link to={addUrl} className={`btn btn-sm ${list.isSuccess && !searching && files.length === 0 ? 'btn-secondary' : 'btn-primary'}`}>
+              {t('mediaFileSidebar.add')}
+            </Link>
+          ) : null}
+          {canManage && !searching ? (
+            <button type="button" id="media-new-folder-toggle" className="btn btn-link btn-sm" aria-expanded={folderOpen}
+                    aria-controls="media-new-folder" onClick={() => { setFolderOpen((open) => !open); }}>
+              {t('mediaFileView.addDirectory')}
+            </button>
+          ) : null}
+          <button type="button" id="media-search-toggle" className="btn btn-link btn-sm" aria-expanded={searchOpen}
+                  aria-controls="media-search" onClick={() => { setSearchOpen((open) => !open); }}>
+            {t('mediaFileView.searchFiles')}
+          </button>
+        </div>
 
         {canManage && !searching ? (
-          <div className="sidebar-group">
-            <p className="sidebar-label"><span className="bi bi-folder2-open" aria-hidden="true" /> {t('mediaFileView.addDirectory')}</p>
+          <div id="media-new-folder" className="media-tool-panel" hidden={!folderOpen}>
             <form id="createDirectoryForm" onSubmit={(e) => { void createFolder(e); }}>
-              <label htmlFor="newDirectoryName">{t('mediaFileView.directoryName')}</label>
+              <label htmlFor="newDirectoryName" className="form-label">{t('mediaFileView.directoryName')}</label>
               <div className="input-group">
                 <input type="text" name="newDirectoryName" maxLength={255} {...fieldErrors.props('name', 'form-control')}
                        value={folderName} onChange={(e) => { setFolderName(e.target.value); }} />
@@ -285,44 +309,55 @@ export function MediaLibrary() {
           </div>
         ) : null}
 
-        <div className="sidebar-group">
-          <p className="sidebar-label">{t('mediaFileView.search')}</p>
+        <div id="media-search" className="media-tool-panel" hidden={!searchOpen}>
           <form id="mediaFileSearchForm" className="form-stacked" onSubmit={search}>
-            <label htmlFor="beanName">{t('generic.name')}</label>
-            <input type="text" id="beanName" maxLength={255} className="form-control" value={form.q}
-                   onChange={(e) => { setDraft({ ...form, q: e.target.value }); }} />
-            <label htmlFor="beanType">{t('mediaFileView.type')}</label>
-            <select id="beanType" className="form-select" value={form.type}
-                    onChange={(e) => { setDraft({ ...form, type: e.target.value }); }}>
-              <option value="">{t('mediaFileView.any')}</option>
-              <option value="image">{t('mediaFileView.image')}</option>
-              <option value="video">{t('mediaFileView.video')}</option>
-              <option value="audio">{t('mediaFileView.audio')}</option>
-              <option value="other">{t('mediaFileView.others')}</option>
-            </select>
-            <label id="beanSizeLabel" htmlFor="beanSize">{t('mediaFileView.largerThan')}</label>
-            <div className="input-group">
-              <input type="number" min={0} id="beanSize" className="form-control" value={form.size}
-                     onChange={(e) => { setDraft({ ...form, size: e.target.value }); }} />
-              <select aria-labelledby="beanSizeLabel" className="form-select" value={form.unit}
-                      onChange={(e) => { setDraft({ ...form, unit: e.target.value }); }}>
-                <option value="bytes">{t('mediaFileView.bytes')}</option>
-                <option value="kb">{t('mediaFileView.kb')}</option>
-                <option value="mb">{t('mediaFileView.mb')}</option>
-              </select>
+            <div className="media-search-fields">
+              <div>
+                <label className="form-label" htmlFor="beanName">{t('generic.name')}</label>
+                <input type="text" id="beanName" maxLength={255} className="form-control" value={form.q}
+                       onChange={(e) => { setDraft({ ...form, q: e.target.value }); }} />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="beanType">{t('mediaFileView.type')}</label>
+                <select id="beanType" className="form-select" value={form.type}
+                        onChange={(e) => { setDraft({ ...form, type: e.target.value }); }}>
+                  <option value="">{t('mediaFileView.any')}</option>
+                  <option value="image">{t('mediaFileView.image')}</option>
+                  <option value="video">{t('mediaFileView.video')}</option>
+                  <option value="audio">{t('mediaFileView.audio')}</option>
+                  <option value="other">{t('mediaFileView.others')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="form-label" id="beanSizeLabel" htmlFor="beanSize">{t('mediaFileView.largerThan')}</label>
+                <div className="input-group">
+                  <input type="number" min={0} id="beanSize" className="form-control" value={form.size}
+                         onChange={(e) => { setDraft({ ...form, size: e.target.value }); }} />
+                  <select aria-labelledby="beanSizeLabel" className="form-select" value={form.unit}
+                          onChange={(e) => { setDraft({ ...form, unit: e.target.value }); }}>
+                    <option value="bytes">{t('mediaFileView.bytes')}</option>
+                    <option value="kb">{t('mediaFileView.kb')}</option>
+                    <option value="mb">{t('mediaFileView.mb')}</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="form-label" htmlFor="beanTags">{t('mediaFileView.tags')}</label>
+                <input type="text" id="beanTags" maxLength={50} className="form-control" value={form.tags}
+                       onChange={(e) => { setDraft({ ...form, tags: e.target.value }); }} />
+              </div>
             </div>
-            <label htmlFor="beanTags">{t('mediaFileView.tags')}</label>
-            <input type="text" id="beanTags" maxLength={50} className="form-control" value={form.tags}
-                   onChange={(e) => { setDraft({ ...form, tags: e.target.value }); }} />
-            <button type="submit" id="searchButton" className="btn btn-primary" disabled={!isSearch(form)}>
-              {t('mediaFileView.search')}
-            </button>
-            {searching ? (
-              <button type="button" id="resetButton" className="btn btn-secondary"
-                      onClick={() => { setDraft(null); go({ q: undefined, type: undefined, size: undefined, unit: undefined, tags: undefined }); }}>
-                {t('mediaFileView.reset')}
+            <div className="list-actions">
+              <button type="submit" id="searchButton" className="btn btn-secondary" disabled={!isSearch(form)}>
+                {t('mediaFileView.search')}
               </button>
-            ) : null}
+              {searching ? (
+                <button type="button" id="resetButton" className="btn btn-link"
+                        onClick={() => { setDraft(null); go({ q: undefined, type: undefined, size: undefined, unit: undefined, tags: undefined }); }}>
+                  {t('mediaFileView.reset')}
+                </button>
+              ) : null}
+            </div>
           </form>
         </div>
       </div>
