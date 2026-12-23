@@ -14,16 +14,16 @@
     ## list is joined by hand because List#toString would put its brackets into
     ## the title (the same bug #showAutodiscoveryLinks fixed for its own).
     #if($model.weblogCategory)
-    <title>$utils.escapeHTML($model.weblogCategory.name) — $model.weblog.name</title>
+    <title>$utils.escapeHTML($model.weblogCategory.name) — #showTitlePage()$model.weblog.name</title>
     #elseif($model.tags && !$model.tags.isEmpty())
     #set($tagTitle = "")
     #foreach($titleTag in $model.tags)#if($tagTitle != "")#set($tagTitle = "${tagTitle}, ")#end#set($tagTitle = "${tagTitle}${titleTag}")#end
-    <title>Tagged $utils.escapeHTML($tagTitle) — $model.weblog.name</title>
+    <title>Tagged $utils.escapeHTML($tagTitle) — #showTitlePage()$model.weblog.name</title>
     #elseif($model.weblogDateLabel)
     ## A date archive (/date/202610): "October 2026", in the weblog's locale.
-    <title>$utils.escapeHTML($model.weblogDateLabel) — $model.weblog.name</title>
+    <title>$utils.escapeHTML($model.weblogDateLabel) — #showTitlePage()$model.weblog.name</title>
     #else
-    <title>$model.weblog.name</title>
+    <title>#showTitlePage()$model.weblog.name</title>
     #end
     #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)

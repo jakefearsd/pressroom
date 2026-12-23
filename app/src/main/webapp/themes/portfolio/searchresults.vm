@@ -11,9 +11,9 @@
     ## (escapeXml10), so it is emitted bare here exactly like
     ## $model.weblog.name above; escaping it again would double-encode.
     #if($utils.isNotEmpty($model.term))
-    <title>Search: $model.term — $model.weblog.name</title>
+    <title>Search: $model.term — #showTitlePage()$model.weblog.name</title>
     #else
-    <title>Search results — $model.weblog.name</title>
+    <title>Search results — #showTitlePage()$model.weblog.name</title>
     #end
     #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)
@@ -65,7 +65,7 @@
     ## because a failed search also reports zero hits.
     #if($utils.isNotEmpty($model.errorMessage))
     <p class="pf-search-error">Search is temporarily unavailable. Please try again shortly.</p>
-    #elseif($model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
+    #elseif($utils.isNotEmpty($model.term) && $model.hits == 0 && $model.otherHits.isEmpty() && $model.pageHits.isEmpty())
     <p class="pf-search-empty">No entries matched that search. Try a different word, or a shorter phrase.</p>
     #end
     #showSearchResults($model)

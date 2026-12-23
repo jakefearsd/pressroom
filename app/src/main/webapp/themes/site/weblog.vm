@@ -11,15 +11,15 @@
     ## bare. $model.weblogCategory.name is raw and is escaped here; the tag
     ## list is joined by hand so List#toString's brackets stay out.
     #if($model.weblogCategory)
-    <title>$utils.escapeHTML($model.weblogCategory.name) — $model.weblog.name</title>
+    <title>$utils.escapeHTML($model.weblogCategory.name) — #showTitlePage()$model.weblog.name</title>
     #elseif($model.tags && !$model.tags.isEmpty())
     #set($tagTitle = "")
     #foreach($titleTag in $model.tags)#if($tagTitle != "")#set($tagTitle = "${tagTitle}, ")#end#set($tagTitle = "${tagTitle}${titleTag}")#end
-    <title>Tagged $utils.escapeHTML($tagTitle) — $model.weblog.name</title>
+    <title>Tagged $utils.escapeHTML($tagTitle) — #showTitlePage()$model.weblog.name</title>
     #elseif($model.weblogDateLabel)
-    <title>$utils.escapeHTML($model.weblogDateLabel) — $model.weblog.name</title>
+    <title>$utils.escapeHTML($model.weblogDateLabel) — #showTitlePage()$model.weblog.name</title>
     #else
-    <title>$model.weblog.name</title>
+    <title>#showTitlePage()$model.weblog.name</title>
     #end
     #showFavicon($model.weblog)
     #showAutodiscoveryLinks($model.weblog)

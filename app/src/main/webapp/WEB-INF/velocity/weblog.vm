@@ -505,6 +505,14 @@ caller passes nothing and gets no og:image on such a view, as before.
 
 
 #**
+The page number of a list's later pages, for its <title> element, printed
+before the blog's name: "Page 2 — " on the second page, nothing on the first
+(and on anything that has no pages). $model.pageNumber counts from zero.
+*#
+#macro(showTitlePage)#if($model.pageNumber > 0)#set($tpNumber = $model.pageNumber + 1)$text.get("macro.weblog.titlePage", ["$tpNumber"]) — #end#end
+
+
+#**
 Emits the text for an entry page's <title> element: the entry's SEO meta
 title when one is set, else the entry title (raw, exactly as the themes
 have always emitted it). The meta title is a new field so it is
@@ -2856,8 +2864,8 @@ always was.
     <ul class="rCategory">
     ## "All" is the current view only on the plain entry list: not on a
     ## category, tag, date archive, permalink or static page, each of which
-    ## shows less than all ($model.weblogDate is the archive's yyyyMM[dd]).
-    #set($catsAllCurrent = !$model.weblogCategory && !$model.permalink && !$model.page && !($model.tags && !$model.tags.isEmpty()) && !$model.weblogDate)
+    ## shows less than all ($model.weblogDate is the archive's yyyyMM[dd]), and no item on search results.
+    #set($catsAllCurrent = !$model.searchResults && !$model.weblogCategory && !$model.permalink && !$model.page && !($model.tags && !$model.tags.isEmpty()) && !$model.weblogDate)
     ## With a front door the root is a page, so this item is the one link to
     ## the post listing and says so: "Posts", not "All".
     #if ($model.weblog.hasFrontDoor())
@@ -2874,7 +2882,7 @@ always was.
     #foreach($cat in $cats)
         ## aria-current="page" on the category's own view; on a permalink the
         ## entry's category is the current item of the set, not this page.
-        #if ($model.weblogCategory && $model.weblogCategory.name == $cat.name)
+        #if (!$model.searchResults && $model.weblogCategory && $model.weblogCategory.name == $cat.name)
             <li class="selected"><a href="$url.category($cat.name)" aria-current="page">$utils.escapeHTML($cat.name)</a></li>
         #elseif ($model.permalink && $model.weblogEntry.category.name == $cat.name)
             <li class="selected"><a href="$url.category($cat.name)" aria-current="true">$utils.escapeHTML($cat.name)</a></li>
@@ -3060,8 +3068,8 @@ The search box at the top of a front page or a blog's home: one input, GET
 form.site-search, posting to $url.search (the blog's own search, or the site's
 at /search on the front page, whichever $url this render holds). No script is
 needed to search, an empty query is refused by the required attribute, and
-the submit button is there for assistive technology and the pages that show
-it (the themes hide it visually in the header).
+the submit button is there for assistive technology, for the keyboard and for the
+pages that show it (the themes' headers hide it until it has the focus).
 
 $placeholder arrives already escaped, because it lands inside an attribute
 and $text.get does not escape its arguments. The weblog argument is the
@@ -3179,7 +3187,8 @@ each stylesheet); nothing here is styled inline.
 #macro(showWeblogSearchAgainForm $weblog)
     <div id="searchAgain">
         #if($model.hits > 0)<p class="search-hits">#if($model.capped)$text.get( "macro.weblog.searchhitsCapped", [$model.term, $model.hits])#else$text.get( "macro.weblog.searchhits", [$model.term, $model.hits])#end</p>#end
-        <form role="search" method="get" action="$url.search">
+        ## named, because a results page has the footer's search form as well
+        <form role="search" aria-label="$text.get("macro.weblog.searchagain")" method="get" action="$url.search">
           <input type="text" id="q-again" name="q" class="text medium" required maxlength="255" value="$model.term" aria-label="$text.get( "macro.weblog.searchbutton" )" />
           #set( $cats = $model.weblog.getWeblogCategories())
           #if(!$site && $cats && $cats.size() > 1)

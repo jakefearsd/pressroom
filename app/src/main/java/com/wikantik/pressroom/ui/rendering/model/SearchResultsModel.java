@@ -316,6 +316,12 @@ public class SearchResultsModel extends PageModel {
 		return true;
 	}
 
+	/** The page of results found, not the one asked for: the index clamps a page past the end. */
+	@Override
+	public int getPageNumber() {
+		return outcome.offset() / RESULTS_PER_PAGE;
+	}
+
 	// override page model and return search results pager
 	@Override
 	public WeblogEntriesPager getWeblogEntriesPager() {

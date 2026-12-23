@@ -876,6 +876,7 @@ class SearchServletRenderingTest {
         String second = siteSearchBody("zorbix", "page", "1");
         assertEquals(1, count(second, "<li class=\"search-hit\">"), second);
         assertTrue(second.contains("rel=\"prev\""), second);
+        assertTrue(second.contains("<title>Search: zorbix — Page 2 — "), "a later page says so in its title:\n" + second);
 
         // one paging control, after the list: results first
         for (String page : List.of(body, second)) {
