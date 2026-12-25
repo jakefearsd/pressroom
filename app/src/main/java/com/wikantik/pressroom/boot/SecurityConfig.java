@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.wikantik.pressroom.business.Colophon;
 import com.wikantik.pressroom.business.WebloggerProvider;
 import com.wikantik.pressroom.config.WebloggerConfig;
 import com.wikantik.pressroom.ui.core.PressroomContext;
@@ -74,6 +75,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
@@ -361,8 +363,14 @@ public class SecurityConfig {
             // decision; not a @Bean, for the reason above.
             .addFilterAfter(new SessionRightsFilter(rights(sessionRights, webloggerProvider)),
                     CredentialStampFilter.class)
-            // Pressroom's media-file editor uses iframes.
-            .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin));
+            .headers(headers -> headers
+                    // Pressroom's media-file editor uses iframes.
+                    .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
+                    // Spring's no-store for everything but versioned static assets.
+                    .cacheControl(HeadersConfigurer.CacheControlConfig::disable)
+                    .addHeaderWriter(new StaticAssetCacheHeaderWriter(assetVersion())))
+            // Lets that writer see an error's status; its class comment says why.
+            .addFilterAfter(new StaticAssetCacheHeaderWriter.StatusFirstFilter(), HeaderWriterFilter.class);
 
         // Reader sign-in (single sign-on): the bean exists only when SSO is on --
         // see SsoConfig. With it off, nothing is added and the sign-in paths 404.
@@ -392,6 +400,17 @@ public class SecurityConfig {
      * ({@code ApiPasswordScopeTest} tries each spelling).
      */
     static final String[] TOKEN_RESOURCE = {"/api/v1/tokens", "/api/v1/tokens/*"};
+
+    /**
+     * The {@code ?v=} the templates put on this application's scripts and
+     * stylesheets ({@code Colophon.version}), or empty in development
+     * ({@code themes.reload.mode}), where those files change and the version
+     * does not.
+     */
+    private static String assetVersion() {
+        return WebloggerConfig.getBooleanProperty("themes.reload.mode")
+                ? "" : Colophon.of(null, null, Clock.systemUTC()).version();
+    }
 
     /**
      * The token resource's chain: everything {@link #apiSecurityFilterChain}

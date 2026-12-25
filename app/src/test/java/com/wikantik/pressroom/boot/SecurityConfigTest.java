@@ -175,6 +175,7 @@ class SecurityConfigTest {
                 "/api/mcp",
                 "/api/pressroom-ui/admin/globalConfig.rol",
                 "/api/pressroom-ui/menu.rol",
+                "/webjars/photoswipe/5.4.3/dist/photoswipe.css",
         })
         @ResponseBody
         String ok() {
@@ -244,6 +245,27 @@ class SecurityConfigTest {
                 .andExpect(status().isOk())
                 .andExpect(result -> assertEquals("SAMEORIGIN",
                         result.getResponse().getHeader("X-Frame-Options")));
+    }
+
+    /**
+     * The chain's no-store default covers pages, not versioned static assets
+     * (StaticAssetCacheHeaderWriter): with it, every page view fetched the
+     * fonts and stylesheets again. A missing asset keeps the default.
+     */
+    @Test
+    void aVersionedAssetMayBeKeptAndAPageMayNot() throws Exception {
+        mockMvc.perform(get("/webjars/photoswipe/5.4.3/dist/photoswipe.css"))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertEquals(List.of("public, max-age=31536000, immutable"),
+                        result.getResponse().getHeaders("Cache-Control")));
+        String noStore = "no-cache, no-store, max-age=0, must-revalidate";
+        mockMvc.perform(get("/stubblog/entry/hello"))
+                .andExpect(result -> assertEquals(List.of(noStore),
+                        result.getResponse().getHeaders("Cache-Control")));
+        mockMvc.perform(get("/webjars/photoswipe/5.4.3/dist/missing.css"))
+                .andExpect(status().isNotFound())
+                .andExpect(result -> assertEquals(List.of(noStore),
+                        result.getResponse().getHeaders("Cache-Control")));
     }
 
     /**

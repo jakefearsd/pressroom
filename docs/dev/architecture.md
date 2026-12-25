@@ -138,6 +138,15 @@ recording inside a transaction stays hand-written).
   urlencoded form's names and values, and `NulRejectingJsonModule` for one in
   a JSON body. The filter reads no other body type (a multipart upload is left
   for the multipart resolver).
+- **Cache headers**: `StaticAssetCacheHeaderWriter` writes them for the UI
+  chain. `/webjars/<name>/<version>/...`, and `/pressroom-ui/scripts|styles`
+  asked for with `?v=<the running version>`, answer `public, max-age=31536000,
+  immutable`; every other response keeps Spring Security's `no-store` unless it
+  set its own policy. So a reader asset linked without `?v=` is fetched again on
+  every page view: add the version. An error, an HTML page, a response that
+  sets a cookie and `/pressroom-ui/app/` (authors only) are never kept. With
+  `themes.reload.mode` on (development) only webjars are, because the
+  application's files change there while its version does not.
 - **CSRF Protection**: Spring Security built-in, automatic on all POST forms
 
 ### Database Schema
