@@ -127,7 +127,7 @@ describe('PageEditor: a new page', () => {
   it('offers unsaved text from an earlier visit and restores every field', async () => {
     const snapshot = { title: 'Lost title', slug: 'lost', text: 'lost body', status: 'PUBLISHED' };
     window.localStorage.setItem(`${APP_DRAFT_PREFIX}jake:alpha:pageEdit:new`,
-      JSON.stringify({ text: JSON.stringify(snapshot), at: Date.parse('2026-11-25T10:15:00Z') }));
+      JSON.stringify({ text: JSON.stringify(snapshot), at: Date.now() }));
     const { user } = await open('/weblogs/alpha/pages/new');
     const bar = await screen.findByText(/Unsaved changes from/);
     expect(bar.closest('#draftRecoveryBar')).not.toBeNull();

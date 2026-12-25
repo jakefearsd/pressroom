@@ -74,7 +74,7 @@ describe('the page editor navigation fields', () => {
   it('a stored snapshot that still holds navOrder restores without it', async () => {
     const snapshot = { title: 'Lost title', slug: 'lost', text: 'lost body', status: 'PUBLISHED', navOrder: '4' };
     window.localStorage.setItem(`${APP_DRAFT_PREFIX}jake:alpha:pageEdit:new`,
-      JSON.stringify({ text: JSON.stringify(snapshot), at: Date.parse('2026-11-25T10:15:00Z') }));
+      JSON.stringify({ text: JSON.stringify(snapshot), at: Date.now() }));
     server.use(writing('post', '/weblogs/alpha/pages', () => HttpResponse.json(page({ id: 'p9' }), { status: 201 })));
     const { user } = open('/weblogs/alpha/pages/new');
     await user.click(await screen.findByRole('button', { name: 'Restore' }));

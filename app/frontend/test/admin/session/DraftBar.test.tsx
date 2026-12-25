@@ -20,6 +20,7 @@ function Editor() {
 }
 
 beforeEach(() => { window.localStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('DraftBar', () => {
   it('offers nothing when there is no draft', () => {
@@ -28,6 +29,8 @@ describe('DraftBar', () => {
   });
 
   it('offers the unsaved text with its time, and restore puts it back', () => {
+    // The clock is fixed too: a draft older than 30 days is no longer offered.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-25T12:00:00Z') });
     window.localStorage.setItem(KEY, JSON.stringify({ text: 'lost work', at: Date.parse('2026-11-25T10:15:00Z') }));
     renderInApp(<TimeZoneContext.Provider value="UTC"><Editor /></TimeZoneContext.Provider>);
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes from 2026-11-25 10:15.');
