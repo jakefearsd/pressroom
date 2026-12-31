@@ -623,6 +623,14 @@ day-to-day monitoring; wire up an external uptime check against the public
 `https://<domain>/pressroom-ui/login.rol` URL (200 OK) for outside-in
 monitoring, since that's the only thing actually exposed to the internet.
 
+The same port serves Prometheus metrics at `/actuator/prometheus`. A scraper
+reads them from the `app` container's own address on the Docker network, so
+this needs no published port either:
+
+```bash
+docker compose exec app curl -sf http://localhost:8090/actuator/prometheus | grep '^pressroom_'
+```
+
 Logs:
 
 ```bash

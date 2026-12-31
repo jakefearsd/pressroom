@@ -312,6 +312,14 @@ limitations under the License.
             </exclusions>
         </dependency>
 
+        <!-- /actuator/prometheus on the management port, scraped by jakemon.
+             Version from Boot's BOM. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- Replaces the explicit spring-security-* version pins below with BOM
              governance; spring-security-taglibs isn't pulled in by this starter
              and stays declared explicitly further down. -->

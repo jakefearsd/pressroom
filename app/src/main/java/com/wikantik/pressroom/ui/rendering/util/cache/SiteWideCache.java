@@ -58,6 +58,7 @@ public final class SiteWideCache implements CacheHandler {
     // keep cached content
     private final boolean cacheEnabled;
     private final Cache contentCache;
+    private final CacheLookups lookups = new CacheLookups();
     
     // keep a cached version of last expired time
     private ExpiringCacheEntry lastUpdateTime;
@@ -157,6 +158,7 @@ public final class SiteWideCache implements CacheHandler {
             log.debug("HIT {}", key);
         }
         
+        lookups.record(entry);
         return entry;
     }
     
@@ -180,6 +182,11 @@ public final class SiteWideCache implements CacheHandler {
     }
     
     
+    /** How often {@code get} had something to serve, since start-up. */
+    public CacheLookups lookups() {
+        return lookups;
+    }
+
     public void clear() {
         
         if (expireAll()) {

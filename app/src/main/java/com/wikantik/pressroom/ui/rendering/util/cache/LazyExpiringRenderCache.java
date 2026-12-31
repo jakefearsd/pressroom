@@ -59,6 +59,7 @@ abstract class LazyExpiringRenderCache {
 
     private final Logger log;
     private final Cache contentCache;
+    private final CacheLookups lookups = new CacheLookups();
 
     /**
      * @param cacheId      the cache's own property prefix; every
@@ -122,6 +123,7 @@ abstract class LazyExpiringRenderCache {
             log.debug("MISS {}", key);
         }
 
+        lookups.record(entry);
         return entry;
     }
 
@@ -139,6 +141,11 @@ abstract class LazyExpiringRenderCache {
 
         contentCache.remove(key);
         log.debug("REMOVE {}", key);
+    }
+
+    /** How often {@code get} had something to serve, since start-up. */
+    public CacheLookups lookups() {
+        return lookups;
     }
 
     public void clear() {

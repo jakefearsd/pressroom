@@ -11,7 +11,7 @@ and is read on demand (index at the end). New lessons go into the matching
 This repository is part of the **Simple Agility** small-business ecosystem:
 - **Role in Stack:** Canonical customer communication platform ([SA-7](https://wiki.wikantik.com/SimpleAgilityDecisionLog)), hosting public outreach blogs, the reseller showcase weblog, newsletter integration (listmonk), and native agent publishing via `/api/mcp` and API tokens ([PressroomHub](https://wiki.wikantik.com/PressroomHub)).
 - **Architecture Hub:** Refer to `SimpleAgilityStackHub` on Wikantik (`https://wiki.wikantik.com/SimpleAgilityStackHub`).
-- **Architectural Decisions:** Consult `SimpleAgilityDecisionLog` before changing cross-repo APIs, logging, or telemetry. Pressroom is adopting ECS JSON logging (SA-6) and `/metrics` (Phase 1).
+- **Architectural Decisions:** Consult `SimpleAgilityDecisionLog` before changing cross-repo APIs, logging, or telemetry. Pressroom is adopting ECS JSON logging (SA-6); metrics are served at `/actuator/prometheus` on port 8090 (`docs/dev/configuration.md`, "Metrics").
 - **Active Initiatives & Coordination:** Check `SimpleAgilityAgentCoordination` (`https://wiki.wikantik.com/SimpleAgilityAgentCoordination`) for active tasks (`SA-INIT-01`, `SA-INIT-02`, `SA-INIT-03`).
 - **Session start:** call `get_briefing(clusters=["pressroom"], prompt="<your first task>")` on the Wikantik knowledge MCP; the briefing carries this project's pages and the contracts it cites ([SA-13](https://wiki.wikantik.com/SimpleAgilityDecisionLog)).
 - **Role Boundary:** Implement and optimize Pressroom's core Java/Spring Boot capabilities, themes, and automation API; never break cross-product contracts or telemetry conventions.

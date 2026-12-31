@@ -6,7 +6,7 @@ Read before changing this area. "See CLAUDE.md, <section>" pointers resolve thro
 
 ### Key Configuration Locations
 - **Boot Config**: `app/src/main/resources/application.properties` (server
-  port/context-path, filter ordering, actuator exposure)
+  port/context-path, filter ordering, actuator exposure: "Metrics" below)
 - **Dev Properties**: `app/src/test/resources/pressroom-boot-dev.properties`
   (loaded via `-Dpressroom.custom.config` by `./pressroom dev` and NetBeans
   run/debug actions)
@@ -139,6 +139,30 @@ sizes a fixed cache and stays startup-scoped; only the switch is hot.
 - `rememberme.enabled`, `themes.reload.mode`, `users.firstUserAdmin` —
   structurally boot-scoped.
 - `search.enabled` — gates whether a Lucene index is built.
+
+## Metrics
+
+`GET /actuator/prometheus` on the management port (8090), beside
+`/actuator/health`, in Prometheus text format. jakemon scrapes it from the app
+container's own address: 8090 is never published on the host and Caddy never
+routes to it (`ProductionComposeTest`, `PrometheusEndpointTest`). The contract is
+the wiki page `SimpleAgilityTelemetryContract`, section 1.
+
+- **Never emit a label named `service`, `service_instance` or `instance`**,
+  through `management.metrics.tags` or on a meter: the plane attaches them.
+- **Our own meters are in `boot/PressroomMetrics`** and start with `pressroom_`.
+  A label's values come from a short fixed list: no weblog, page, user or free
+  text. `PrometheusEndpointTest.ourOwnMetricsAreExactlyThese` pins every series,
+  so a new one is added there first.
+  - `pressroom_build_info{version}`: always 1.
+  - `pressroom_render_cache_lookups_total{cache,result}`: `cache` is `page`,
+    `feed` or `site`, `result` is `hit` or `miss`. An entry found but older than
+    the weblog is a miss. `CacheManager.getStats()` counts it as a hit and goes
+    back to zero on a flush, so do not export that instead.
+- The rest is Spring Boot's: `jvm_*`, `process_*`, `http_server_requests_seconds`
+  and so on. Blog pages, feeds and media are served by plain servlets, not Spring
+  MVC, so they all share `uri="UNKNOWN"` (or `NOT_FOUND`, `REDIRECTION`).
+- Spring Security's per-filter observations stay off (`ObservationPolicyTest`).
 
 ## Generated secrets and reader throttles
 

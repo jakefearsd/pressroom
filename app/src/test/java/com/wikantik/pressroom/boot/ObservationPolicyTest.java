@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
  * filter of its chain in an observation of its own when an
  * {@code ObservationRegistry} exists, and on a cached page that bookkeeping
  * was a third of the CPU: the front page went from 20.7k to 32.3k requests a
- * second without it, p99 7.2 to 3.0 ms (profiling, 2026-11-06). Nothing reads
- * those timers (only {@code health} is exposed). The per-request
- * {@code http.server.requests} observation, which a {@code /metrics}
- * endpoint would export, is a different prefix and stays on.
+ * second without it, p99 7.2 to 3.0 ms (profiling, 2026-11-06). Since then
+ * {@code /actuator/prometheus} has come to export every meter, and nobody has
+ * asked for those. The per-request {@code http.server.requests} observation,
+ * which that endpoint does export, is a different prefix and stays on.
  */
 class ObservationPolicyTest {
 
